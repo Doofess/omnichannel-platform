@@ -111,10 +111,56 @@ class AuthRepositoryTest {
         assertEquals(1, signedOutCallbacks)
     }
 
-    @Test fun `adoptVerified with tokens imports them and without tokens refreshes`() = runBlocking {
+    @Test fun `adoptVerified imports the minted session`() = runBlocking {
         repo.adoptVerified(SessionTokens(access_token = "acc", refresh_token = "ref", expires_in = 3600))
-        repo.adoptVerified(null)
-        assertEquals(listOf("import:acc:ref", "refresh"), gateway.calls)
+        assertEquals(listOf("import:acc:ref"), gateway.calls)
+        assertEquals(SessionStatus.Authenticated("u1"), repo.session.value)
+    }
+
+    @Test fun `notice_after_session_revoked`() {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        assertFalse(repo.sessionEnded.value)
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(401, "SESSION_REVOKED"))
+        assertTrue(repo.sessionEnded.value)
+    }
+
+    @Test fun `notice_when_the_kit_drops_the_session`() {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        assertFalse(repo.sessionEnded.value)
+        // A rejected refresh: the kit signs the session out on its own, no local sign-out runs.
+        gateway.status.value = SessionStatus.NotAuthenticated
+        assertTrue(repo.sessionEnded.value)
+        assertTrue(gateway.calls.isEmpty())
+    }
+
+    @Test fun `notice_when_a_failed_refresh_ends_in_sign_out`() {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        gateway.status.value = SessionStatus.RefreshFailure
+        assertFalse(repo.sessionEnded.value)
+        gateway.status.value = SessionStatus.NotAuthenticated
+        assertTrue(repo.sessionEnded.value)
+    }
+
+    @Test fun `no_notice_after_sign_out`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"signed_out":true},"request_id":"r"}""").build())
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.signOut()
+        assertEquals(SessionStatus.NotAuthenticated, repo.session.value)
+        assertFalse(repo.sessionEnded.value)
+    }
+
+    @Test fun `no_notice_at_cold_start_without_session`() {
+        gateway.status.value = SessionStatus.Initializing
+        gateway.status.value = SessionStatus.NotAuthenticated
+        assertFalse(repo.sessionEnded.value)
+    }
+
+    @Test fun `consume_clears_the_notice`() {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        gateway.status.value = SessionStatus.NotAuthenticated
+        assertTrue(repo.sessionEnded.value)
+        repo.consumeSessionEnded()
+        assertFalse(repo.sessionEnded.value)
     }
 
     @Test fun `an invalid recovery link leaves the session signed out`() = runBlocking {

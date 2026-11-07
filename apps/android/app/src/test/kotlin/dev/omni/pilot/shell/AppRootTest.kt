@@ -69,12 +69,12 @@ class AppRootTest {
         )
     }
 
-    @Test fun `with no session the sign-in screen shows`() {
+    @Test fun `with no session the phone screen shows and there is no email field`() {
         val s = services(SessionStatus.NotAuthenticated)
-        env!!.fake.on("GET", "/auth/configuration", Answer.ok("""{"signup_methods":[],"passkey_supported":false,"phone_code_digits":6}"""))
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("email") }
-        rule.onNodeWithTag("email").assertIsDisplayed()
+        rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
+        rule.onNodeWithTag("phone-input").assertIsDisplayed()
+        assertTrue(!rule.onAllTags("email"))
     }
 
     @Test fun `with a home route the five tabs show in order with their Hebrew titles`() {
@@ -163,14 +163,12 @@ class AppRootTest {
 
     @Test fun `the phone code step and countdown survive the composition being recreated`() {
         val now = 1_700_000_000_000L
-        val s = services(SessionStatus.Authenticated("u1"), now)
+        val s = services(SessionStatus.NotAuthenticated, now)
         val fake = env!!.fake
-        fake.on("GET", "/me", Answer.ok(meJson(phoneRequired = true)))
         fake.on(
-            "POST", "/auth/phone-challenges",
+            "POST", "/auth/sign-in/codes",
             Answer.ok("""{"challenge_id":"c1","expires_at":"2026-10-29T10:00:00Z","resend_after":"${Instant.ofEpochMilli(now + 90_000)}"}"""),
         )
-        runBlocking { s.gate.refreshMe() }
         val shown = mutableStateOf(true)
         rule.setContent { if (shown.value) AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
@@ -183,7 +181,7 @@ class AppRootTest {
         shown.value = true
         rule.waitUntil(5_000) { rule.onAllTags("code-input") }
         rule.onNodeWithTag("countdown").assertTextEquals(hebrew(K.COMMON_TRY_AGAIN_IN, "seconds" to 90))
-        assertEquals(1, fake.requestsTo("POST", "/auth/phone-challenges").size)
+        assertEquals(1, fake.requestsTo("POST", "/auth/sign-in/codes").size)
     }
 
     private fun tap(tag: String) {
@@ -197,7 +195,6 @@ class AppRootTest {
     @Test fun `signed out, the branch button on sign-in shows the public page with the hours and no team, with no credentials, and Back returns`() {
         val s = services(SessionStatus.NotAuthenticated)
         val fake = env!!.fake
-        fake.on("GET", "/auth/configuration", Answer.ok("""{"signup_methods":[],"passkey_supported":false,"phone_code_digits":6}"""))
         fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("branch-open") }
@@ -213,7 +210,7 @@ class AppRootTest {
         }
         assertTrue(fake.requests.none { "/team" in it.path || "/card" in it.path })
         tap("branch-public-back")
-        rule.waitUntil(5_000) { rule.onAllTags("email") }
+        rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
         assertTrue(!rule.onAllTags("branch-public"))
     }
 

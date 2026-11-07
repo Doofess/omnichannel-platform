@@ -125,7 +125,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
         AppServices(
             api = api, auth = authRepository, gate = gate, prefs = prefs,
             pilotBranchId = BuildInfo.pilotBranchId, googleClientId = BuildInfo.googleWebClientId,
-            scope = scope, clock = System::currentTimeMillis,
+            scope = scope, clock = System::currentTimeMillis, installationId = installationId,
             push = push.takeIf { pushEnabled }, pendingTap = pendingTap,
             external = AndroidExternalLinks(app), images = images, pdf = pdf, prep = prep, storage = storage,
         )

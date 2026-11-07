@@ -3,7 +3,6 @@ package dev.omni.pilot.gate
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Admission
 import dev.omni.pilot.api.model.Me
-import dev.omni.pilot.api.model.MeDeskVerificationState
 
 /** What the gate knows: no session, an account read, or an account read that failed. */
 sealed interface GateInput {
@@ -14,17 +13,18 @@ sealed interface GateInput {
     data object MeFailed : GateInput
 }
 
-enum class GateRoute { SignIn, DeskPending, Phone, FormOfAddress, Pending, Home, Retry }
+enum class GateRoute { PhoneSignIn, FormOfAddress, Pending, Home, Retry }
 
-/** The order of `apps/mobile/src/gate.ts`: sign-in, phone (or its desk request), profile, admission, home. */
+/**
+ * Phone sign-in (one route for the phone, the code and, later, the desk ticket), profile, admission, home. A session
+ * means a verified phone, so `phone_verification_required` and `desk_verification` of `me` are no longer read.
+ */
 fun nextRoute(input: GateInput): GateRoute = when (input) {
-    GateInput.NoSession -> GateRoute.SignIn
+    GateInput.NoSession -> GateRoute.PhoneSignIn
     GateInput.MeFailed -> GateRoute.Retry
     is GateInput.Loaded -> {
         val me = input.me
         when {
-            me.phone_verification_required ->
-                if (me.desk_verification?.state == MeDeskVerificationState.OPEN) GateRoute.DeskPending else GateRoute.Phone
             me.profile_completion_required -> GateRoute.FormOfAddress
             rolesAt(me, input.pilotBranchId).isEmpty() -> GateRoute.Pending
             else -> GateRoute.Home

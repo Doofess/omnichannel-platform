@@ -65,10 +65,6 @@ import dev.omni.pilot.api.model.Notification
 import dev.omni.pilot.api.model.NotificationRead
 import dev.omni.pilot.api.model.Operation
 import dev.omni.pilot.api.model.Package
-import dev.omni.pilot.api.model.PhoneChallengeBody
-import dev.omni.pilot.api.model.PhoneChallengeIssued
-import dev.omni.pilot.api.model.PhoneVerified
-import dev.omni.pilot.api.model.PhoneVerifyBody
 import dev.omni.pilot.api.model.Preferences
 import dev.omni.pilot.api.model.PreferencesBody
 import dev.omni.pilot.api.model.PreparedReminder
@@ -84,6 +80,10 @@ import dev.omni.pilot.api.model.RevokeDeviceBody
 import dev.omni.pilot.api.model.RetirePriceBody
 import dev.omni.pilot.api.model.SeriesList
 import dev.omni.pilot.api.model.SeriesWriteResult
+import dev.omni.pilot.api.model.SignInCodeBody
+import dev.omni.pilot.api.model.SignInCodeIssued
+import dev.omni.pilot.api.model.SignInCompleted
+import dev.omni.pilot.api.model.SignInVerifyBody
 import dev.omni.pilot.api.model.SignoutBody
 import dev.omni.pilot.api.model.SignupProfileBody
 import dev.omni.pilot.api.model.StaffCard
@@ -180,11 +180,13 @@ suspend fun ApiClient.signOut(body: SignoutBody, m: Mutation) {
     unit("POST", "/auth/signout", body, SignoutBody.serializer(), mutation = m)
 }
 
-suspend fun ApiClient.startPhoneChallenge(body: PhoneChallengeBody, m: Mutation): PhoneChallengeIssued =
-    one("POST", "/auth/phone-challenges", PhoneChallengeIssued.serializer(), body, PhoneChallengeBody.serializer(), mutation = m)
+/** A public route: no bearer and no acting role. The caller's [Mutation] key is reused after a lost answer (the server replays on install id and key). */
+suspend fun ApiClient.signInStartCode(body: SignInCodeBody, m: Mutation): SignInCodeIssued =
+    one("POST", "/auth/sign-in/codes", SignInCodeIssued.serializer(), body, SignInCodeBody.serializer(), mutation = m, bearer = false)
 
-suspend fun ApiClient.verifyPhoneChallenge(id: String, body: PhoneVerifyBody, m: Mutation): PhoneVerified =
-    one("POST", "/auth/phone-challenges/${enc(id)}/verify", PhoneVerified.serializer(), body, PhoneVerifyBody.serializer(), mutation = m)
+/** A public route. The code is single-use, so the call carries a fresh idempotency key and is never replayed. */
+suspend fun ApiClient.signInVerify(id: String, body: SignInVerifyBody): SignInCompleted =
+    one("POST", "/auth/sign-in/codes/${enc(id)}/verify", SignInCompleted.serializer(), body, SignInVerifyBody.serializer(), bearer = false)
 
 suspend fun ApiClient.openDeskRequest(body: DeskRequestBody, m: Mutation): DeskRequestOpened =
     one("POST", "/auth/desk-verification", DeskRequestOpened.serializer(), body, DeskRequestBody.serializer(), mutation = m)

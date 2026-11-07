@@ -9,6 +9,7 @@ import dev.omni.pilot.api.model.SignoutBody
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.signOut
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,8 +48,36 @@ class AuthRepository(
     /** True after a confirm link signed the user in; the sign-in screen shows its banner once and calls [consumeConfirmed]. */
     val justConfirmed: StateFlow<Boolean> = _justConfirmed.asStateFlow()
 
+    private val _sessionEnded = MutableStateFlow(false)
+
+    /**
+     * True once the server ended the session (a `SESSION_REVOKED` or `UNAUTHENTICATED` answer, or the kit dropping a
+     * refresh the server rejected); the sign-in screen shows its notice and calls [consumeSessionEnded]. A sign-out
+     * the person asked for never sets it, and neither does a cold start without a session.
+     */
+    val sessionEnded: StateFlow<Boolean> = _sessionEnded.asStateFlow()
+
     private val endMutex = Mutex()
+
+    // Set inside endMutex when this repository ends the session itself, so the status watcher below does not take that
+    // end for one the kit made. The watcher clears it on the NotAuthenticated it expected (or when a session arrives).
+    private val endingLocally = AtomicBoolean(false)
+
     private val signedOutCallbacks = CopyOnWriteArrayList<suspend () -> Unit>()
+
+    init {
+        scope.launch {
+            var previous: SessionStatus? = null
+            gateway.sessionStatus.collect { status ->
+                val wasSignedIn = previous is SessionStatus.Authenticated || previous == SessionStatus.RefreshFailure
+                if (status == SessionStatus.NotAuthenticated && wasSignedIn && !endingLocally.getAndSet(false)) {
+                    _sessionEnded.value = true
+                }
+                if (status is SessionStatus.Authenticated) endingLocally.set(false)
+                previous = status
+            }
+        }
+    }
 
     /** Called after every local sign-out (clear the acting role, forget the push registration). */
     fun addOnSignedOut(callback: suspend () -> Unit) {
@@ -67,9 +96,9 @@ class AuthRepository(
     suspend fun signInWithGoogle(idToken: String, nonce: String): Result<Unit> =
         attempt { gateway.signInWithGoogleIdToken(idToken, nonce) }
 
-    /** After phone verification: take the session the server minted, or refresh the one we have. */
-    suspend fun adoptVerified(session: SessionTokens?) {
-        if (session != null) gateway.importSession(session.access_token, session.refresh_token) else gateway.refreshSession()
+    /** After a code or desk sign-in: take the session the server minted. */
+    suspend fun adoptVerified(session: SessionTokens) {
+        gateway.importSession(session.access_token, session.refresh_token)
     }
 
     suspend fun setNewPassword(p: String): Result<Unit> = attempt {
@@ -125,6 +154,10 @@ class AuthRepository(
         _justConfirmed.value = false
     }
 
+    fun consumeSessionEnded() {
+        _sessionEnded.value = false
+    }
+
     /** Tells the server this installation signed out (best effort), then ends the local session whatever the answer. */
     suspend fun signOut() {
         endMutex.withLock {
@@ -150,12 +183,15 @@ class AuthRepository(
                 // still loading from storage has nothing to end, and its stored copy may be valid.
                 val status = gateway.sessionStatus.first()
                 if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return@withLock
+                _sessionEnded.value = true
                 endLocally()
             }
         }
     }
 
+    /** Only called inside [endMutex]. */
     private suspend fun endLocally() {
+        endingLocally.set(true)
         _recoveryPending.value = false
         _justConfirmed.value = false
         try {

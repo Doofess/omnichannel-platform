@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,7 +60,6 @@ import dev.omni.pilot.members.MembersViewModel
 import dev.omni.pilot.members.PurchasesModel
 import dev.omni.pilot.members.SeriesFormViewModel
 import dev.omni.pilot.onboarding.AdmissionChecker
-import dev.omni.pilot.onboarding.DeskPendingScreen
 import dev.omni.pilot.onboarding.DeskPendingViewModel
 import dev.omni.pilot.onboarding.FormOfAddressScreen
 import dev.omni.pilot.onboarding.FormOfAddressViewModel
@@ -69,7 +69,7 @@ import dev.omni.pilot.onboarding.PendingScreen
 import dev.omni.pilot.onboarding.PendingViewModel
 import dev.omni.pilot.onboarding.PhoneScreen
 import dev.omni.pilot.onboarding.PhoneViewModel
-import dev.omni.pilot.onboarding.SignInScreen
+import dev.omni.pilot.onboarding.SignInFinisher
 import dev.omni.pilot.onboarding.SignInViewModel
 import dev.omni.pilot.push.PushRegistrar
 import dev.omni.pilot.push.RequestNotificationPermissionOnce
@@ -107,6 +107,8 @@ class AppServices(
     val googleClientId: String,
     val scope: CoroutineScope,
     val clock: () -> Long,
+    /** This installation's id (a UUID kept across sign-outs); the public sign-in routes carry it. */
+    val installationId: suspend () -> String = { "00000000-0000-4000-8000-000000000000" },
     /** Non-null only when push is on: the notification permission is then asked for after the first Home. */
     val push: PushRegistrar? = null,
     /** A tapped push notification, until the signed-in shell has opened it. */
@@ -132,8 +134,11 @@ class AppServices(
     /** Shared by the phone and pending screens: only an admission answer carries the branch WhatsApp link. */
     private val checker by lazy { AdmissionChecker(api, IdempotentCall(), pilotBranchId, gate::refreshMe) }
 
+    /** Ends every sign-in in the app scope: import the session, check admission, then let the gate route. */
+    val finisher: SignInFinisher by lazy { SignInFinisher(auth, checker, gate, scope) }
+
     fun signIn() = SignInViewModel(auth, api, googleClientId, scope)
-    fun phone() = PhoneViewModel(api, auth, IdempotentCall(), clock, pilotBranchId, checker, scope)
+    fun phone() = PhoneViewModel(api, IdempotentCall(), clock, installationId, pilotBranchId, finisher, scope)
     fun pending() = PendingViewModel(checker, clock, scope)
     fun deskPending() = DeskPendingViewModel(api, IdempotentCall(), gate::refreshMe)
     fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)
@@ -283,11 +288,19 @@ private fun Routed(services: AppServices) {
         newPasswordVisible -> NewPasswordScreen(newPassword)
         gate.loading -> Box(Modifier.fillMaxSize().background(LocalOmniColors.current.bg).testTag("splash"))
         else -> when (gate.route) {
-            GateRoute.SignIn ->
+            GateRoute.PhoneSignIn ->
                 if (showPublicBranch) PublicBranch(services, gate.route, onBack = { showPublicBranch = false })
-                else SignInScreen(services.retained(gate.route.name) { services.signIn() }, onOpenBranch = { showPublicBranch = true })
-            GateRoute.Phone -> PhoneScreen(services.retained(gate.route.name) { services.phone() }, gate.me?.desk_verification?.state, signOut)
-            GateRoute.DeskPending -> DeskPendingScreen(services.retained(gate.route.name) { services.deskPending() }, gate.me?.desk_verification, signOut)
+                else {
+                    val phone = services.retained(gate.route.name) { services.phone() }
+                    val sessionEnded by services.auth.sessionEnded.collectAsState()
+                    LaunchedEffect(Unit) { phone.loadBranchLink() }
+                    PhoneScreen(
+                        phone,
+                        sessionEnded,
+                        onNoticeSeen = services.auth::consumeSessionEnded,
+                        onOpenBranch = { showPublicBranch = true },
+                    )
+                }
             GateRoute.FormOfAddress -> FormOfAddressScreen(services.retained(gate.route.name) { services.formOfAddress() }, signOut)
             GateRoute.Pending ->
                 if (showPublicBranch) PublicBranch(services, gate.route, onBack = { showPublicBranch = false })

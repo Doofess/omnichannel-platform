@@ -39,23 +39,13 @@ class GateTest {
 
     private fun desk(state: MeDeskVerificationState) = MeDeskVerification(state = state, branch_id = branch)
 
-    @Test fun `gate - no session goes to sign-in`() {
-        assertEquals(GateRoute.SignIn, nextRoute(GateInput.NoSession))
+    @Test fun `no_session_routes_to_phone_sign_in`() {
+        assertEquals(GateRoute.PhoneSignIn, nextRoute(GateInput.NoSession))
     }
 
-    @Test fun `gate - phone verification comes first`() {
-        val m = me(phoneRequired = true, profileRequired = true, branches = listOf(branchEntry(admission = "admitted")))
-        assertEquals(GateRoute.Phone, route(m))
-    }
-
-    @Test fun `gate - an open desk request goes to desk pending, no request to the phone screen`() {
-        assertEquals(GateRoute.DeskPending, route(me(phoneRequired = true, desk = desk(MeDeskVerificationState.OPEN))))
-        assertEquals(GateRoute.Phone, route(me(phoneRequired = true)))
-    }
-
-    @Test fun `gate - a declined or expired desk request keeps the phone screen`() {
-        assertEquals(GateRoute.Phone, route(me(phoneRequired = true, desk = desk(MeDeskVerificationState.DECLINED))))
-        assertEquals(GateRoute.Phone, route(me(phoneRequired = true, desk = desk(MeDeskVerificationState.EXPIRED))))
+    @Test fun `gate - the phone and desk fields of me are no longer read`() {
+        val m = me(phoneRequired = true, desk = desk(MeDeskVerificationState.OPEN), branches = listOf(branchEntry(admission = "admitted")))
+        assertEquals(GateRoute.Home, route(m))
     }
 
     @Test fun `gate - profile completion comes after the phone and before admission`() {
@@ -85,10 +75,8 @@ class GateTest {
         assertEquals(GateRoute.Home, route(me(branches = listOf(branchEntry(admission = "admitted")))))
     }
 
-    @Test fun `gate - staff with a verified phone go home, without one to the phone screen`() {
-        val staff = listOf(branchEntry(roles = listOf(StaffRole.MANAGER)))
-        assertEquals(GateRoute.Home, route(me(branches = staff)))
-        assertEquals(GateRoute.Phone, route(me(phoneRequired = true, branches = staff)))
+    @Test fun `gate - staff go home`() {
+        assertEquals(GateRoute.Home, route(me(branches = listOf(branchEntry(roles = listOf(StaffRole.MANAGER))))))
     }
 
     @Test fun `gate - a staff role only goes home`() {

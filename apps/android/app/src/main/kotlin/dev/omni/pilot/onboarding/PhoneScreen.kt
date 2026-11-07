@@ -8,10 +8,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
-import dev.omni.pilot.api.model.MeDeskVerificationState
+import dev.omni.pilot.api.model.Locale
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
@@ -27,31 +29,32 @@ import kotlinx.coroutines.launch
 private const val CODE_LENGTH = 6
 
 /**
- * S-02. Enter a phone number, receive a six-digit WhatsApp code and verify it. [deskState] is the account's last desk
- * request: a declined or expired one is explained above the number.
+ * S-02, the signed-out screen. Enter a phone number, receive a six-digit WhatsApp code and verify it. [sessionEnded]
+ * shows the "you were signed out" notice until a code is sent ([onNoticeSeen]). The branch WhatsApp button is the
+ * information for a number that has no account (D093); [onOpenBranch] opens the public branch page.
  */
 @Composable
 fun PhoneScreen(
     vm: PhoneViewModel,
-    deskState: MeDeskVerificationState?,
-    onSignOut: () -> Unit,
+    sessionEnded: Boolean,
+    onNoticeSeen: () -> Unit,
+    onOpenBranch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
+    val locale = if (ctx.lang == Lang.he) Locale.he else Locale.en
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
     var input by rememberSaveable { mutableStateOf("+972") }
     var code by rememberSaveable { mutableStateOf("") }
     val countdownRunning = state.countdownSeconds > 0
 
-    Screen(title = str(K.PHONE_TITLE), modifier = modifier) {
+    Screen(title = str(K.SIGN_IN_TITLE), modifier = modifier) {
+        if (sessionEnded) {
+            Banner(str(K.AUTH_SESSION_ENDED_REVOKED), tone = BannerTone.Info, modifier = Modifier.testTag("session-ended"))
+        }
         MutedText(str(K.PHONE_NEUTRAL))
-        if (deskState == MeDeskVerificationState.DECLINED) {
-            Banner(str(K.DESK_PENDING_DECLINED), tone = BannerTone.Danger, modifier = Modifier.testTag("desk-notice"))
-        }
-        if (deskState == MeDeskVerificationState.EXPIRED) {
-            Banner(str(K.DESK_PENDING_EXPIRED), tone = BannerTone.Danger, modifier = Modifier.testTag("desk-notice"))
-        }
         if (state.step == PhoneStep.Enter) {
             OmniTextField(
                 value = input,
@@ -76,7 +79,10 @@ fun PhoneScreen(
         if (state.step == PhoneStep.Enter) {
             OmniButton(
                 text = str(K.PHONE_SEND),
-                onClick = { scope.launch { vm.send(input) } },
+                onClick = {
+                    onNoticeSeen()
+                    scope.launch { vm.send(input, locale) }
+                },
                 busy = state.busy,
                 enabled = !countdownRunning,
                 modifier = Modifier.testTag("send-code"),
@@ -93,7 +99,8 @@ fun PhoneScreen(
                 text = str(K.PHONE_RESEND),
                 onClick = {
                     code = ""
-                    scope.launch { vm.resend() }
+                    onNoticeSeen()
+                    scope.launch { vm.resend(locale) }
                 },
                 variant = ButtonVariant.Secondary,
                 enabled = !state.busy && !countdownRunning,
@@ -108,16 +115,16 @@ fun PhoneScreen(
                 variant = ButtonVariant.Secondary,
                 modifier = Modifier.testTag("change-number"),
             )
-            if (state.deskOffered) {
-                OmniButton(
-                    text = str(K.PHONE_DESK_INSTEAD),
-                    onClick = { scope.launch { vm.deskInstead() } },
-                    variant = ButtonVariant.Secondary,
-                    enabled = !state.busy,
-                    modifier = Modifier.testTag("desk-instead"),
-                )
-            }
         }
-        OmniButton(str(K.ACCOUNT_SIGN_OUT), onClick = onSignOut, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("sign-out"))
+        // Only a web link to the branch is offered (the view model keeps https links only).
+        state.whatsappUrl?.let { url ->
+            OmniButton(
+                str(K.PENDING_WHATSAPP),
+                onClick = { uriHandler.openUri(url) },
+                variant = ButtonVariant.Secondary,
+                modifier = Modifier.testTag("whatsapp"),
+            )
+        }
+        OmniButton(str(K.BRANCH_OPEN), onClick = onOpenBranch, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("branch-open"))
     }
 }

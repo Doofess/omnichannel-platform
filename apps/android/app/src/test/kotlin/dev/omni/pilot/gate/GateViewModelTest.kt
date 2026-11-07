@@ -5,6 +5,7 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.meJson
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -33,7 +34,7 @@ class GateViewModelTest {
     @Test fun `no session gives the sign-in route without reading me`() {
         val e = env(SessionStatus.NotAuthenticated)
         val s = e.gate.awaitSettled()
-        assertEquals(GateRoute.SignIn, s.route)
+        assertEquals(GateRoute.PhoneSignIn, s.route)
         assertNull(s.me)
         assertTrue(e.fake.requests.isEmpty())
     }
@@ -74,12 +75,32 @@ class GateViewModelTest {
         assertFalse(s.loading)
     }
 
-    @Test fun `a refresh that finds the phone required moves the route`() {
-        val e = env(SessionStatus.Authenticated("u1"))
-        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")), Answer.ok(meJson(phoneRequired = true)))
-        assertEquals(GateRoute.Home, e.gate.awaitSettled().route)
-        runBlocking { e.gate.refreshMe() }
-        assertEquals(GateRoute.Phone, e.gate.state.value.route)
+    @Test fun `routing_waits_for_hold_routing`() {
+        val e = env(SessionStatus.NotAuthenticated)
+        // The account has no branch entry (Pending) until the block has run its admission step.
+        var admitted = false
+        e.fake.on("GET", "/me") { Answer.ok(if (admitted) meJson() else meJson(admission = null)) }
+        assertEquals(GateRoute.PhoneSignIn, e.gate.awaitSettled().route)
+        val routes = java.util.concurrent.CopyOnWriteArrayList<GateRoute>()
+        e.scope.launch { e.gate.state.collect { routes += it.route } }
+        var routeInside: GateRoute? = null
+        var readsInside = -1
+        runBlocking {
+            e.gate.holdRouting {
+                // The session arrives, as when a sign-in imports it: the gate must not read me or move yet.
+                e.gateway.status.value = SessionStatus.Authenticated("u1")
+                delay(300)
+                routeInside = e.gate.state.value.route
+                readsInside = e.fake.requestsTo("GET", "/me").size
+                admitted = true
+            }
+        }
+        assertEquals(GateRoute.PhoneSignIn, routeInside)
+        assertEquals(0, readsInside)
+        val s = runBlocking { withTimeout(5_000) { e.gate.state.first { it.route == GateRoute.Home } } }
+        assertNotNull(s.me)
+        // The route changed once: a repeat of the same route (the gate's loading flag) is not a change.
+        assertEquals(listOf(GateRoute.PhoneSignIn, GateRoute.Home), routes.toList().fold(emptyList<GateRoute>()) { acc, r -> if (acc.lastOrNull() == r) acc else acc + r })
     }
 
     @Test fun `signing out clears me and returns to sign-in`() {
@@ -87,7 +108,7 @@ class GateViewModelTest {
         e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
         assertEquals(GateRoute.Home, e.gate.awaitSettled().route)
         e.gateway.status.value = SessionStatus.NotAuthenticated
-        val s = runBlocking { withTimeout(5_000) { e.gate.state.first { it.route == GateRoute.SignIn } } }
+        val s = runBlocking { withTimeout(5_000) { e.gate.state.first { it.route == GateRoute.PhoneSignIn } } }
         assertNull(s.me)
         assertFalse(s.loading)
     }

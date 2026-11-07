@@ -28,7 +28,7 @@ class GateViewModel(
     private val pilotBranchId: String,
     scope: CoroutineScope,
 ) {
-    private val _state = MutableStateFlow(GateState(GateRoute.SignIn, null, loading = true))
+    private val _state = MutableStateFlow(GateState(GateRoute.PhoneSignIn, null, loading = true))
     val state: StateFlow<GateState> = _state.asStateFlow()
 
     // One read at a time, so an older answer cannot land after a newer one.
@@ -40,12 +40,23 @@ class GateViewModel(
                 when (status) {
                     // supabase-kt sets Initializing on every stop of the app, and the screen must survive a trip to another app.
                     SessionStatus.Initializing -> if (_state.value.me == null) _state.value = _state.value.copy(loading = true)
-                    SessionStatus.NotAuthenticated -> _state.value = GateState(GateRoute.SignIn, null, loading = false)
+                    SessionStatus.NotAuthenticated -> _state.value = GateState(GateRoute.PhoneSignIn, null, loading = false)
                     // A failed refresh keeps the stored session: the read below decides (offline gives Retry, a 401 ends it).
                     is SessionStatus.Authenticated, SessionStatus.RefreshFailure -> refreshMe()
                 }
             }
         }
+    }
+
+    /**
+     * Runs [block] while holding the read lock, so no `/me` read and no route change happens inside it (a session that
+     * arrives inside waits for the lock), then reads `/me` once. A sign-in uses it so the route goes from the sign-in
+     * screen straight to its destination, never through an intermediate one. [block] must not call [refreshMe].
+     */
+    suspend fun <T> holdRouting(block: suspend () -> T): T {
+        val result = readLock.withLock { block() }
+        refreshMe()
+        return result
     }
 
     /** Reads `/me` again and re-derives the route. A failure keeps what was shown, or gives [GateRoute.Retry] when nothing was. */

@@ -10,7 +10,7 @@ class FakeAuthGateway(initial: SessionStatus = SessionStatus.NotAuthenticated) :
     val status = MutableStateFlow(initial)
     override val sessionStatus: Flow<SessionStatus> = status
 
-    val calls = mutableListOf<String>()
+    val calls: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     var signInError: Throwable? = null
     var signUpOutcome = SignUpOutcome.ConfirmEmail
     var deepLinkResult = true
@@ -43,8 +43,12 @@ class FakeAuthGateway(initial: SessionStatus = SessionStatus.NotAuthenticated) :
         status.value = SessionStatus.Authenticated("u1")
     }
 
+    /** When set, [importSession] suspends on it (after recording the call) before the status flips. */
+    @Volatile var importGate: CompletableDeferred<Unit>? = null
+
     override suspend fun importSession(access: String, refresh: String) {
         calls += "import:$access:$refresh"
+        importGate?.await()
         status.value = SessionStatus.Authenticated("u1")
     }
 

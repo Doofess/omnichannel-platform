@@ -1,7 +1,10 @@
 package dev.omni.pilot.api
 
 import dev.omni.pilot.api.model.Me
-import dev.omni.pilot.api.model.PhoneVerifyBody
+import dev.omni.pilot.api.model.Client
+import dev.omni.pilot.api.model.Locale
+import dev.omni.pilot.api.model.SignInCodeBody
+import dev.omni.pilot.api.model.SignInVerifyBody
 import dev.omni.pilot.api.model.SignoutBody
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
@@ -53,12 +56,25 @@ class ApiClientTest {
         assertEquals("member", req.headers["x-acting-role"])
         assertEquals("k".repeat(32), req.headers["idempotency-key"])
         assertEquals("application/json", req.headers["accept"])
-        server.enqueue(ok("""{"data":{"verified":true,"next":"admission"},"request_id":"r"}"""))
-        client().verifyPhoneChallenge("c 1", PhoneVerifyBody(code = "123456"), Mutation("k".repeat(32)))
+        server.enqueue(ok("""{"data":{"session":{"access_token":"a","refresh_token":"r","expires_in":3600},"account_id":"a1"},"request_id":"r"}"""))
+        client().signInVerify("c 1", SignInVerifyBody(code = "123456", install_id = "i1"))
         val post = server.takeRequest()
         assertEquals("application/json", post.headers["content-type"])
-        assertEquals("/api/v1/auth/phone-challenges/c%201/verify", post.url.encodedPath)
-        assertEquals("""{"code":"123456"}""", post.body!!.utf8())
+        assertEquals("/api/v1/auth/sign-in/codes/c%201/verify", post.url.encodedPath)
+        assertEquals("""{"code":"123456","install_id":"i1"}""", post.body!!.utf8())
+        // A public route: no bearer, but still an idempotency key.
+        assertNull(post.headers["authorization"])
+        assertEquals("k".repeat(32), post.headers["idempotency-key"])
+    }
+
+    @Test fun `the code request is public and keeps the caller's idempotency key`() = runBlocking {
+        server.enqueue(ok("""{"data":{"challenge_id":"c1","expires_at":"x","resend_after":"y"},"request_id":"r"}"""))
+        client().signInStartCode(SignInCodeBody("+972509700001", "i1", Locale.he, Client.android), Mutation("m".repeat(32)))
+        val post = server.takeRequest()
+        assertEquals("/api/v1/auth/sign-in/codes", post.url.encodedPath)
+        assertNull(post.headers["authorization"])
+        assertEquals("m".repeat(32), post.headers["idempotency-key"])
+        assertEquals("""{"phone_e164":"+972509700001","install_id":"i1","locale":"he","client":"android"}""", post.body!!.utf8())
     }
 
     @Test fun `a problem body becomes ApiProblem with code and retry_after_seconds and calls onProblem`() = runBlocking {
