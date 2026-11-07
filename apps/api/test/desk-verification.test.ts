@@ -97,7 +97,9 @@ describe('desk verification over the API (D201)', () => {
       member: { id: m.memberId, display_name: `member-${m.customerId}` },
     });
     expect(Object.keys(items[0] ?? {}).sort()).toEqual([
+      'client',
       'id',
+      'kind',
       'member',
       'phone_e164',
       'reference',
@@ -105,6 +107,7 @@ describe('desk verification over the API (D201)', () => {
       'staff',
       'version',
     ]);
+    expect(items[0]).toMatchObject({ kind: 'attach', client: null });
     expect(items[0]?.['staff']).toBeNull();
     const meDesk = mine.data?.['desk_verification'] as Record<string, unknown>;
     expect(items[0]?.['reference']).toBe(meDesk['reference']);

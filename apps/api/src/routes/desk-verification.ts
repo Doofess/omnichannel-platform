@@ -42,6 +42,8 @@ interface ListedRow extends Record<string, unknown> {
   staff_id: string | null;
   staff_name: string | null;
   version: number;
+  kind: string;
+  client: string | null;
 }
 
 const iso = (v: Date | string): string => (v instanceof Date ? v.toISOString() : new Date(v).toISOString());
@@ -109,7 +111,7 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
       try {
         return await tx.execute<ListedRow>(sql`
           select id, phone_e164, requested_at, reference, member_id, member_name, staff_id, staff_name,
-                 version::int as version
+                 version::int as version, kind, client
           from app.desk_requests_open()`);
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
@@ -124,6 +126,8 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
         member: r.member_id === null ? null : { id: r.member_id, display_name: r.member_name ?? '' },
         staff: r.staff_id === null ? null : { id: r.staff_id, display_name: r.staff_name ?? '' },
         version: r.version,
+        kind: r.kind,
+        client: r.client,
       })),
     });
   });
@@ -133,6 +137,17 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     const id = idParam(c);
     const body = parseBody(await jsonObject(c), DeskApproveBody);
     return runIdempotent(c, 'desk_request.approve', { id, ...body }, async (tx) => {
+      // A sign-in request is approved with the typed reference, by its own function. The kind is read from the staff
+      // list (the table itself is closed to the API); a request that is not listed goes to the attach function, which
+      // answers DESK_REQUEST_CLOSED.
+      const kinds = await tx.execute<{ kind: string }>(sql`select kind from app.desk_requests_open() where id = ${id}::uuid`);
+      if (kinds[0]?.kind === 'sign_in') {
+        const data = await callJson(
+          tx,
+          sql`select app.desk_sign_in_approve(${id}::uuid, ${body.reference ?? null}, ${body.member_id}::uuid, ${body.staff_id}::uuid) as r`,
+        );
+        return { status: 200, data };
+      }
       const data = await callJson(
         tx,
         sql`select app.desk_request_approve(${id}::uuid, ${body.member_id}::uuid, ${body.staff_id}::uuid) as r`,

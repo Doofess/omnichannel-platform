@@ -127,6 +127,23 @@ export const AdmissionResult = z.object({
 });
 export type AdmissionResult = z.output<typeof AdmissionResult>;
 
+/** A desk sign-in was opened. The pickup token is shown once: only its digest is stored. */
+export const DeskSignInOpened = z.object({
+  reference: z.string(),
+  pickup_token: z.string(),
+  expires_at: z.string(),
+});
+export type DeskSignInOpened = z.output<typeof DeskSignInOpened>;
+
+/** The state of a desk sign-in. `approved` carries the session exactly once; any later poll reads `claimed`. */
+export const DeskSignInStatus = z.object({
+  state: open(['open', 'approved', 'declined', 'withdrawn', 'expired', 'claimed']),
+  session: SessionTokens.optional(),
+  account_id: z.string().optional(),
+  device: z.object({ device_token: z.string(), expires_at: z.string() }).optional(),
+});
+export type DeskSignInStatus = z.output<typeof DeskSignInStatus>;
+
 export const DeskRequestOpened = z.object({ state: open(['open']), requested_at: z.string(), reference: z.string() });
 export type DeskRequestOpened = z.output<typeof DeskRequestOpened>;
 
@@ -144,6 +161,9 @@ export const DeskRequestItem = z.object({
   member: z.object({ id: z.string(), display_name: z.string() }).nullable(),
   staff: z.object({ id: z.string(), display_name: z.string() }).nullable(),
   version: z.number().int(),
+  /** `sign_in` for a request to sign in at the desk; `client` is the app that asked (null for a phone-attach request). */
+  kind: open(['attach', 'sign_in']).optional(),
+  client: open(['android', 'windows']).nullable().optional(),
 });
 export type DeskRequestItem = z.output<typeof DeskRequestItem>;
 

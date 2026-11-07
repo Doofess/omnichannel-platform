@@ -48,9 +48,27 @@ export type DeskRequestBody = z.output<typeof DeskRequestBody>;
 /** The subjects the staff member was shown for the request's phone (null = none shown); at least one is required.
  *  Approval binds that member and/or verifies that staff member's phone, and only if they are still current (D203). */
 export const DeskApproveBody = z
-  .strictObject({ member_id: ID.nullable(), staff_id: ID.nullable() })
+  .strictObject({
+    member_id: ID.nullable(),
+    staff_id: ID.nullable(),
+    /** The six characters the person's screen shows. Required for a sign-in request, ignored for a phone-attach one. */
+    reference: z.string().regex(/^[0-9A-Fa-f]{6}$/).optional(),
+  })
   .refine((b) => b.member_id !== null || b.staff_id !== null, { message: 'A member or a staff member is required.' });
 export type DeskApproveBody = z.output<typeof DeskApproveBody>;
+
+/** A person with no session asks a branch desk for one (desk sign-in). `install_id` is the app install asking. */
+export const DeskSignInBody = z.strictObject({
+  branch_id: ID,
+  phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
+  install_id: ID,
+  client: z.enum(['android', 'windows']),
+});
+export type DeskSignInBody = z.output<typeof DeskSignInBody>;
+
+/** The secret the opening device holds; the server keeps only its SHA-256 (43 characters of base64url = 32 bytes). */
+export const PickupBody = z.strictObject({ pickup_token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
+export type PickupBody = z.output<typeof PickupBody>;
 
 export const PreferencesBody = z
   .strictObject({

@@ -2461,6 +2461,7 @@ internal object ErrorsEn {
         "RECOVERY_IN_PROGRESS" to "Account recovery is already in progress.",
         "ACCOUNT_DISABLED" to "This account is turned off. Contact reception.",
         "DESK_SIGN_IN_REQUIRED" to "This account has not been used for a long time. Sign in at reception to use a new device.",
+        "DESK_REFERENCE_MISMATCH" to "The request reference does not match. Check the reference on the screen.",
         "REVOCATION_UNCONFIRMED" to "The access removal has not been confirmed yet.",
         "SLOT_UNAVAILABLE" to "That time was just taken. Please choose another.",
         "VERSION_CONFLICT" to "This was updated in the meantime. Refresh and try again.",
@@ -2495,10 +2496,10 @@ internal object ErrorsEn {
         "IMPORT_COLLISION" to "The import conflicts with existing data.",
         "IMPORT_INVALID" to "The import file is not valid.",
         "IMPORT_STALE" to "The import is out of date. It needs validating again.",
-        "POLICY_UNRESOLVED" to "This rule has not been defined yet.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "POLICY_UNRESOLVED" to "This rule has not been defined yet.",
         "CREDIT_RETURN_POLICY_UNRESOLVED" to "The workout return policy has not been defined yet.",
         "OPERATION_EXPIRED" to "This operation expired. Start again.",
         "CLIENT_UPDATE_REQUIRED" to "This version of the app is no longer supported. Update it to continue.",
@@ -2579,6 +2580,7 @@ internal object ErrorsHe {
         "RECOVERY_IN_PROGRESS" to HeEntry.Plain("שחזור החשבון כבר בתהליך."),
         "ACCOUNT_DISABLED" to HeEntry.Plain("החשבון הזה לא פעיל. ניתן לפנות לקבלה."),
         "DESK_SIGN_IN_REQUIRED" to HeEntry.Plain("החשבון לא היה בשימוש זמן רב. צריך אישור בקבלה כדי להיכנס במכשיר חדש."),
+        "DESK_REFERENCE_MISMATCH" to HeEntry.Forms("מזהה הבקשה לא תואם. בדוק את המזהה שעל המסך.", "מזהה הבקשה לא תואם. בדקי את המזהה שעל המסך.", "מזהה הבקשה לא תואם. בדוק/י את המזהה שעל המסך."),
         "REVOCATION_UNCONFIRMED" to HeEntry.Plain("ביטול הגישה עדיין לא אושר."),
         "SLOT_UNAVAILABLE" to HeEntry.Forms("המועד הזה נתפס הרגע. בחר מועד אחר.", "המועד הזה נתפס הרגע. בחרי מועד אחר.", "המועד הזה נתפס הרגע. בחר/י מועד אחר."),
         "VERSION_CONFLICT" to HeEntry.Plain("הפרטים עודכנו בינתיים. צריך לרענן ולנסות שוב."),
@@ -2613,10 +2615,10 @@ internal object ErrorsHe {
         "IMPORT_COLLISION" to HeEntry.Plain("הייבוא מתנגש עם נתונים קיימים."),
         "IMPORT_INVALID" to HeEntry.Plain("קובץ הייבוא אינו תקין."),
         "IMPORT_STALE" to HeEntry.Plain("הייבוא כבר לא עדכני. צריך לבדוק אותו שוב."),
-        "POLICY_UNRESOLVED" to HeEntry.Plain("הכלל הזה עדיין לא הוגדר."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "POLICY_UNRESOLVED" to HeEntry.Plain("הכלל הזה עדיין לא הוגדר."),
         "CREDIT_RETURN_POLICY_UNRESOLVED" to HeEntry.Plain("מדיניות החזרת האימון עדיין לא הוגדרה."),
         "OPERATION_EXPIRED" to HeEntry.Forms("תוקף הפעולה פג. התחל מחדש.", "תוקף הפעולה פג. התחילי מחדש.", "תוקף הפעולה פג. התחל/י מחדש."),
         "CLIENT_UPDATE_REQUIRED" to HeEntry.Plain("הגרסה הזו של האפליקציה כבר לא נתמכת. צריך לעדכן אותה כדי להמשיך."),

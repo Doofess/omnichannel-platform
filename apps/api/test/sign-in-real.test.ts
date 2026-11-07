@@ -3,9 +3,9 @@ import { createClient } from '@supabase/supabase-js';
 import { decodeJwt } from 'jose';
 import { afterAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
-import { randomPhone, registerPhone, seedBranch, seedMember } from '../../../tests/integration/db/support/fixtures.js';
+import { randomPhone, registerPhone, seedBranch, seedMember, seedStaffActor } from '../../../tests/integration/db/support/fixtures.js';
 import { supabaseSessionMinter } from '../src/auth/session-minter.js';
-import { SUPABASE_URL, testApp } from './support/harness.js';
+import { SUPABASE_URL, testApp, tokenFor } from './support/harness.js';
 
 // Phone sign-in server plan, Task 2, against the local Supabase Auth server: the account's Auth user is made by the
 // admin API with the synthetic email, and the minted session is a real GoTrue session. The local stack's secret key
@@ -83,6 +83,72 @@ describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', ()
       expect((await owner`select count(*)::int as n from app.session_access where account_id = ${accountId}::uuid`)[0]!['n']).toBe(2);
     } finally {
       if (accountId !== '') {
+        await owner`delete from app.session_access where account_id = ${accountId}::uuid`;
+        await owner`delete from app.app_accounts where id = ${accountId}::uuid`;
+        await admin.auth.admin.deleteUser(accountId);
+      }
+    }
+  });
+
+  it('a desk sign-in against local Auth mints a session the API resolves', async () => {
+    const admin = createClient(SUPABASE_URL, SECRET_KEY ?? '', { auth: { persistSession: false, autoRefreshToken: false } });
+    const b = await seedBranch();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(b, { phone });
+    await registerPhone(b, memberId, phone);
+    const staff = await seedStaffActor(b, 'receptionist', { write: true });
+    const staffToken = await tokenFor(staff);
+    const post = (path: string, body: unknown) =>
+      t.app.request(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+    let accountId = '';
+    try {
+      const opened = await post('/api/v1/auth/desk-sign-in', {
+        branch_id: b.branchId,
+        phone_e164: phone,
+        install_id: randomUUID(),
+        client: 'android',
+      });
+      expect(opened.status).toBe(201);
+      const o = ((await opened.json()) as { data: { reference: string; pickup_token: string } }).data;
+
+      const listed = await t.app.request(`/api/v1/branches/${b.branchId}/desk-verifications`, {
+        headers: { authorization: `Bearer ${staffToken}`, 'x-acting-role': 'receptionist' },
+      });
+      const item = ((await listed.json()) as { data: { items: { id: string; reference: string }[] } }).data.items.find(
+        (i) => i.reference === o.reference,
+      );
+      const approved = await t.app.request(`/api/v1/branches/${b.branchId}/desk-verifications/${item!.id}/approve`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${staffToken}`,
+          'x-acting-role': 'receptionist',
+          'idempotency-key': randomUUID(),
+        },
+        body: JSON.stringify({ member_id: memberId, staff_id: null, reference: o.reference }),
+      });
+      expect(approved.status).toBe(200);
+
+      const polled = await post('/api/v1/auth/desk-sign-in/status', { pickup_token: o.pickup_token });
+      expect(polled.status).toBe(200);
+      const data = ((await polled.json()) as { data: { state: string; account_id: string; session: { access_token: string } } }).data;
+      accountId = data.account_id;
+      expect(data.state).toBe('approved');
+      const [user] = await owner`select email from auth.users where id = ${accountId}::uuid`;
+      expect(user!['email']).toBe(`${accountId}@accounts.invalid`);
+
+      const me = await t.app.request('/api/v1/me', { headers: { authorization: `Bearer ${data.session.access_token}` } });
+      expect(me.status).toBe(200);
+      const meData = ((await me.json()) as { data: Record<string, unknown> }).data;
+      expect(meData['account_id']).toBe(accountId);
+      expect(meData['phone_verification_required']).toBe(false);
+      const [proof] = await owner`select proof from app.session_access where account_id = ${accountId}::uuid`;
+      expect(proof!['proof']).toBe('desk');
+    } finally {
+      if (accountId !== '') {
+        await owner`delete from app.member_auth_bindings where account_id = ${accountId}::uuid`;
+        await owner`delete from app.desk_verification_requests where claimed_account_id = ${accountId}::uuid`;
         await owner`delete from app.session_access where account_id = ${accountId}::uuid`;
         await owner`delete from app.app_accounts where id = ${accountId}::uuid`;
         await admin.auth.admin.deleteUser(accountId);
