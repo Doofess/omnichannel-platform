@@ -89,3 +89,51 @@ BEGIN
    WHERE c.id = v_id;
 END
 $$;
+
+-- 3. Numbers only demo organizations hold are sent nothing unless the operator listed them -------------------------------
+
+-- A demo organization's trainer (the store reviewers' shared login) holds members.register, so they can register any
+-- number into the demo organization. Such a number must not be sent a real WhatsApp code to a stranger's phone.
+
+-- True when at least one phone_registry or staff_members row holds the phone and every such row is in an is_demo
+-- organization. DEFINER because app_api cannot read other organizations' rows.
+CREATE FUNCTION app.phone_rows_all_demo(p_phone text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT COALESCE((SELECT pg_catalog.bool_and(o.is_demo)
+                     FROM (SELECT rg.organization_id FROM app.phone_registry rg WHERE rg.phone_e164 = p_phone
+                           UNION ALL
+                           SELECT sm.organization_id FROM app.staff_members sm WHERE sm.phone_e164 = p_phone) h
+                     JOIN app.organizations o ON o.id = h.organization_id), false)
+$$;
+REVOKE ALL ON FUNCTION app.phone_rows_all_demo(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.phone_rows_all_demo(text) TO app_api;
+
+-- As in 20261107000700, the inner part now being app.phone_rows_all_demo (the same result).
+CREATE OR REPLACE FUNCTION app.sign_in_review_phone_ok(p_phone text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (SELECT 1 FROM app.review_phones rp WHERE rp.phone_e164 = p_phone)
+     AND app.phone_rows_all_demo(p_phone)
+$$;
+
+-- As in 20261107000100, plus: a number only demo organizations hold is eligible only when the operator listed it in
+-- app.review_phones. An ineligible number already gets the decoy digest and the same answer, and nothing is sent.
+CREATE OR REPLACE FUNCTION app.sign_in_code_eligible(p_phone text, p_client text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT ((p_client = 'android' AND EXISTS (
+            SELECT 1
+              FROM app.phone_registry r
+              JOIN app.member_records m
+                ON m.organization_id = r.organization_id AND m.branch_id = r.branch_id AND m.id = r.member_id
+             WHERE r.phone_e164 = p_phone AND m.admission_state = 'registered'))
+      OR (p_client IN ('android', 'windows') AND EXISTS (
+            SELECT 1 FROM app.staff_members sm
+             WHERE sm.phone_e164 = p_phone AND sm.state IN ('active', 'invited'))))
+     AND (NOT app.phone_rows_all_demo(p_phone)
+          OR EXISTS (SELECT 1 FROM app.review_phones rp WHERE rp.phone_e164 = p_phone))
+$$;

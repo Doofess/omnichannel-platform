@@ -90,6 +90,30 @@ describe('sign_in_review_phone_ok', () => {
     expect(await reviewOk(phone)).toBe(true);
   });
 
+  it('sign_in_code_eligible is false for a number only a demo organization holds, until the operator lists it', async () => {
+    const eligible = async (phone: string, client = 'android') =>
+      (await owner`select app.sign_in_code_eligible(${phone}, ${client}) as ok`)[0]!['ok'] as boolean;
+    const demo = await seedBranch();
+    await makeDemo(demo.orgId);
+    const memberPhone = await memberPhoneIn(demo);
+    expect(await eligible(memberPhone)).toBe(false); // a demo trainer could register any number
+    const staffPhone = randomPhone();
+    await seedStaff(demo.orgId, staffPhone);
+    expect(await eligible(staffPhone, 'windows')).toBe(false);
+    await listReview(memberPhone);
+    await listReview(staffPhone);
+    expect(await eligible(memberPhone)).toBe(true);
+    expect(await eligible(staffPhone, 'windows')).toBe(true);
+
+    // A number a normal organization also holds, and a number only a normal organization holds, are unaffected.
+    const normal = await seedBranch();
+    const shared = await memberPhoneIn(demo);
+    await seedStaff(normal.orgId, shared);
+    expect(await eligible(shared)).toBe(true);
+    expect(await eligible(await memberPhoneIn(normal))).toBe(true);
+    expect(await eligible(randomPhone())).toBe(false); // a number nobody holds is still not eligible
+  });
+
   it('app_api can neither read nor write app.review_phones', async () => {
     const phone = randomPhone();
     await expect(asApiRaw((tx) => tx`insert into app.review_phones (phone_e164) values (${phone})`)).rejects.toMatchObject({

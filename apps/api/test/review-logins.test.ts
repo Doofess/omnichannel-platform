@@ -118,12 +118,28 @@ describe('review logins on POST /auth/sign-in/codes', () => {
     expect(((await (await verify(t, id, REVIEW_CODE, install)).json()) as Json).code).toBe('CHALLENGE_INVALID');
   });
 
-  it('a number in REVIEW_LOGINS and a demo organization that the operator has not listed in app.review_phones gets a real code', async () => {
+  it('a number the demo organization registered but the operator did not list is sent nothing and gets the same 201', async () => {
+    const demoMember = await memberNumber({ operatorListed: false });
+    const t = appListing([]);
+    const { res, install } = await requestCode(t, demoMember);
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as Json;
+    expect(Object.keys(body.data).sort()).toEqual(['challenge_id', 'expires_at', 'resend_after']);
+    expect(t.fake.sent).toEqual([]);
+    const id = body.data['challenge_id'] as string;
+    for (const code of [REVIEW_CODE, '123456']) {
+      expect(((await (await verify(t, id, code, install)).json()) as Json).code).toBe('CHALLENGE_INVALID');
+    }
+  });
+
+  it('a number in REVIEW_LOGINS and a demo organization that the operator has not listed in app.review_phones is sent nothing', async () => {
     const demoMember = await memberNumber({ operatorListed: false });
     const t = appListing([{ phone_e164: demoMember, code: REVIEW_CODE }]);
     const { id, install } = await codeFor(t, demoMember);
-    expect(t.fake.sent.map((s) => s.phoneE164)).toEqual([demoMember]);
-    expect(((await (await verify(t, id, REVIEW_CODE, install)).json()) as Json).code).toBe('CHALLENGE_INVALID');
+    expect(t.fake.sent).toEqual([]);
+    for (const code of [REVIEW_CODE, '123456']) {
+      expect(((await (await verify(t, id, code, install)).json()) as Json).code).toBe('CHALLENGE_INVALID');
+    }
   });
 
   it('an unlisted number in a demo organization is treated like any other number', async () => {
