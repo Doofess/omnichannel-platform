@@ -84,8 +84,8 @@ describe('app.phone_challenges table', () => {
       select column_name from information_schema.columns
       where table_schema = 'app' and table_name = 'phone_challenges'`;
     const names = cols.map((r) => r['column_name'] as string);
-    // the only code-like column is the keyed digest (D200): never the code itself
-    expect(names.filter((n) => /code|otp|token|secret/i.test(n))).toEqual(['code_digest']);
+    // the only code-like columns are the keyed digest (D200) and the timestamp a correct code was seen: never the code itself
+    expect(names.filter((n) => /code|otp|token|secret/i.test(n))).toEqual(['code_digest', 'code_matched_at']);
     const [priv] = await owner`
       select has_table_privilege('app_api', 'app.phone_challenges', 'SELECT') as s,
              has_table_privilege('app_api', 'app.phone_challenges', 'INSERT') as i,

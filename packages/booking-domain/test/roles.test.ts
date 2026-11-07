@@ -42,6 +42,7 @@ const MATRIX: [Permission, StaffRole[]][] = [
   ['members.activity', MGR_NO_FITNESS],
   ['members.admission', MGR_NO_FITNESS],
   ['members.desk_verify', ['receptionist', ...MGR_NO_FITNESS]],
+  ['members.sessions_revoke', MGR_NO_FITNESS],
   ['availability.manage_any', MGR],
   ['standing.manage_any', MGR],
   ['branch.hours_and_info', MGR_NO_FITNESS],
@@ -50,6 +51,8 @@ const MATRIX: [Permission, StaffRole[]][] = [
   ['import.approve', MGR_NO_FITNESS],
   ['staff.admin', MGR_NO_FITNESS],
   ['staff.grant_branch_manager', ['area_manager', 'chain_admin']],
+  ['staff.sessions_revoke', MGR_NO_FITNESS],
+  ['accounts.recover', MGR_NO_FITNESS],
 ];
 
 describe('roles', () => {

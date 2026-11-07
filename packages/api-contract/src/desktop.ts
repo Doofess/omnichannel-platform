@@ -30,6 +30,15 @@ export const DesktopQuickSessionBody = z.strictObject({
 });
 export type DesktopQuickSessionBody = z.output<typeof DesktopQuickSessionBody>;
 
+const PIN = z.string().regex(/^\d{4}$/, 'Must be four digits.');
+
+/** The Windows PIN: exactly four digits. A set PIN is refused if it is too simple (PIN_TOO_SIMPLE). */
+export const PinBody = z.strictObject({ pin: PIN });
+export type PinBody = z.output<typeof PinBody>;
+
+export const PinSessionBody = z.strictObject({ device_token: DEVICE_TOKEN, pin: PIN });
+export type PinSessionBody = z.output<typeof PinSessionBody>;
+
 export const DesktopRevokeBody = z.strictObject({ device_token: DEVICE_TOKEN });
 export type DesktopRevokeBody = z.output<typeof DesktopRevokeBody>;
 

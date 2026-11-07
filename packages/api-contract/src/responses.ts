@@ -71,6 +71,8 @@ export const Me = z.object({
   branches: z.array(MeBranch),
   capabilities: z.array(z.string()),
   passkey_enrollment_available: z.boolean(),
+  /** Whether a Windows PIN is set for the account. Absent (an older server) reads as not set. */
+  pin_set: z.boolean().optional(),
 });
 export type Me = z.output<typeof Me>;
 
@@ -89,6 +91,14 @@ export const PhoneChallengeIssued = z.object({
 });
 export type PhoneChallengeIssued = z.output<typeof PhoneChallengeIssued>;
 
+/** A sign-in code was asked for. The answer is the same for every well-formed number (D181). */
+export const SignInCodeIssued = z.object({
+  challenge_id: z.string(),
+  expires_at: z.string(),
+  resend_after: z.string(),
+});
+export type SignInCodeIssued = z.output<typeof SignInCodeIssued>;
+
 /** The fresh Supabase session a verification returns: sent once with the first response, never on a replay. */
 export const SessionTokens = z.object({
   access_token: z.string(),
@@ -96,6 +106,14 @@ export const SessionTokens = z.object({
   expires_in: z.number().int(),
 });
 export type SessionTokens = z.output<typeof SessionTokens>;
+
+/** A signed-in phone: the session and the account. `device` is the remembered-device token of a Windows sign-in. */
+export const SignInCompleted = z.object({
+  session: SessionTokens,
+  account_id: z.string(),
+  device: z.object({ device_token: z.string(), expires_at: z.string() }).optional(),
+});
+export type SignInCompleted = z.output<typeof SignInCompleted>;
 
 export const PhoneVerified = z.object({
   verified: z.literal(true),
@@ -110,6 +128,23 @@ export const AdmissionResult = z.object({
   branch_whatsapp_url: z.string().nullable(),
 });
 export type AdmissionResult = z.output<typeof AdmissionResult>;
+
+/** A desk sign-in was opened. The pickup token is shown once: only its digest is stored. */
+export const DeskSignInOpened = z.object({
+  reference: z.string(),
+  pickup_token: z.string(),
+  expires_at: z.string(),
+});
+export type DeskSignInOpened = z.output<typeof DeskSignInOpened>;
+
+/** The state of a desk sign-in. `approved` carries the session exactly once; any later poll reads `claimed`. */
+export const DeskSignInStatus = z.object({
+  state: open(['open', 'approved', 'declined', 'withdrawn', 'expired', 'claimed']),
+  session: SessionTokens.optional(),
+  account_id: z.string().optional(),
+  device: z.object({ device_token: z.string(), expires_at: z.string() }).optional(),
+});
+export type DeskSignInStatus = z.output<typeof DeskSignInStatus>;
 
 export const DeskRequestOpened = z.object({ state: open(['open']), requested_at: z.string(), reference: z.string() });
 export type DeskRequestOpened = z.output<typeof DeskRequestOpened>;
@@ -128,6 +163,9 @@ export const DeskRequestItem = z.object({
   member: z.object({ id: z.string(), display_name: z.string() }).nullable(),
   staff: z.object({ id: z.string(), display_name: z.string() }).nullable(),
   version: z.number().int(),
+  /** `sign_in` for a request to sign in at the desk; `client` is the app that asked (null for a phone-attach request). */
+  kind: open(['attach', 'sign_in']).optional(),
+  client: open(['android', 'windows']).nullable().optional(),
 });
 export type DeskRequestItem = z.output<typeof DeskRequestItem>;
 
@@ -152,5 +190,18 @@ export const Notification = z.object({
 });
 export type Notification = z.output<typeof Notification>;
 
-export const NotificationRead = z.object({ id: z.string(), read_at: z.string() });
+/** What a manager's session revoke ended: app sessions and remembered desktop devices. */
+export const SessionsRevoked = z.object({ revoked_sessions: z.number().int(), revoked_devices: z.number().int() });
+export type SessionsRevoked = z.output<typeof SessionsRevoked>;
+
+/** A started account recovery: awaiting the person's next sign-in with the new number, or completed (no account). */
+export const RecoveryStarted = z.object({
+  recovery_id: z.string(),
+  state: open(['awaiting_verification', 'completed']),
+  revoked_sessions: z.number().int(),
+  revoked_devices: z.number().int(),
+});
+export type RecoveryStarted = z.output<typeof RecoveryStarted>;
+
+export const NotificationRead =z.object({ id: z.string(), read_at: z.string() });
 export type NotificationRead = z.output<typeof NotificationRead>;

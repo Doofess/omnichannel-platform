@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   DesktopCodeBody,
   DesktopCodeStartBody,
@@ -6,15 +6,20 @@ import {
   DesktopQuickSessionBody,
   DesktopQuickStartBody,
   DesktopRevokeBody,
+  PinBody,
+  PinSessionBody,
 } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
+import { mintAndRegister } from '../auth/sign-in-flow.js';
 import { withActor, withPublicWrite, type Tx } from '../db/client.js';
 import { deviceDigest, DESKTOP_DEVICE_TTL_SECONDS, newDeviceToken } from '../desktop/devices.js';
+import { PIN_SALT_BYTES, pinDigest, pinPepperFrom, pinTooSimple } from '../desktop/pin.js';
 import { idParam, jsonObject, parseBody } from '../http/body.js';
-import { RetryableError } from '../http/problem.js';
+import { clientIp, ipDigest, ipKeyFrom } from '../http/client-ip.js';
+import { PinInvalidError, RetryableError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { beginAttempt, failIssue, failVerify, markVerified, startChallenge, type Issued } from '../verification/challenges.js';
@@ -28,12 +33,8 @@ import {
   MAX_PER_HOUR,
   RESEND_AFTER_MS,
 } from '../verification/limits.js';
+import { limitsFor, takePublicLimit } from '../verification/public-limits.js';
 import { atLeast, sendQuietly } from '../verification/send.js';
-
-type DesktopDeps = Pick<
-  AppDeps,
-  'db' | 'codeSender' | 'codeKey' | 'newCode' | 'codeIssueFloorMs' | 'codeSendDeadlineMs' | 'sessionMinter' | 'now'
->;
 
 interface Attempted {
   accountId: string;
@@ -60,8 +61,10 @@ async function liveDevice(tx: Tx, digest: Buffer): Promise<{ accountId: string; 
  * Secrets (device token, access and refresh tokens, codes) never enter an idempotency record, a log or an error: the
  * routes that carry them are not recorded by `runIdempotent`, and their challenge state machine makes them single-use.
  */
-export function desktopAuthRoutes(deps: DesktopDeps): Hono<AppEnv> {
+export function desktopAuthRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
+  const limits = limitsFor(deps);
+  const ipKey = ipKeyFrom(deps.env);
   const now = (): Date => deps.now?.() ?? new Date();
 
   // ---- with a session ------------------------------------------------------------------------------------------
@@ -151,6 +154,28 @@ export function desktopAuthRoutes(deps: DesktopDeps): Hono<AppEnv> {
     return ok(c, { device_token: token, expires_at: new Date(expires).toISOString() }, { status: 201 });
   });
 
+  // The caller's own PIN. The session must have proved a WhatsApp or desk code in the last ten minutes (a PIN sign-in is
+  // not such a session); the database judges that and the staff grant. The PIN is hashed out of the idempotency record.
+  routes.put('/pin', async (c) => {
+    const body = parseBody(await jsonObject(c), PinBody);
+    if (pinTooSimple(body.pin)) throw new DomainError('PIN_TOO_SIMPLE');
+    const accountId = c.get('actor').accountId;
+    const res = await runIdempotent(
+      c,
+      'desktop.pin_set',
+      body,
+      async (tx) => {
+        const salt = randomBytes(PIN_SALT_BYTES);
+        const digest = pinDigest(pinPepperFrom(deps.env), accountId, salt, body.pin);
+        await tx.execute(sql`select app.desktop_pin_set(${digest}::bytea, ${salt}::bytea)`);
+        return { status: 200, data: {} };
+      },
+      { secretFields: ['pin'] },
+    );
+    // Success has no body. A rejection, or another status, goes through as the problem it is.
+    return res.status === 200 ? c.body(null, 204) : res;
+  });
+
   // ---- without a session: the device token is the credential --------------------------------------------------
 
   routes.post('/quick-challenges', async (c) => {
@@ -210,12 +235,17 @@ export function desktopAuthRoutes(deps: DesktopDeps): Hono<AppEnv> {
     const next = newDeviceToken();
     let deviceExpires: string | undefined;
     try {
-      const done = await withPublicWrite(deps.db, (tx) =>
-        tx.execute<{ expires_at: string }>(sql`
+      // One transaction: the code is spent, the device moves to its new token, the session is registered (assured: it
+      // proved a fresh code) and a PIN lock is cleared. If any step fails, none of them happened.
+      const done = await withPublicWrite(deps.db, async (tx) => {
+        const rows = await tx.execute<{ expires_at: string }>(sql`
           select expires_at::text as expires_at
             from app.desktop_quick_complete(${challengeId}::uuid, ${digest}::bytea, ${deviceDigest(next)}::bytea,
-                                            make_interval(secs => ${DESKTOP_DEVICE_TTL_SECONDS}))`),
-      );
+                                            make_interval(secs => ${DESKTOP_DEVICE_TTL_SECONDS}))`);
+        await tx.execute(sql`select app.session_register_for(${attempt.accountId}::uuid, ${session.session_id}::uuid, 'desktop_code')`);
+        await tx.execute(sql`select app.desktop_pin_unlock(${challengeId}::uuid)`);
+        return rows;
+      });
       deviceExpires = done[0]?.expires_at;
       if (deviceExpires === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
     } catch (err) {
@@ -232,6 +262,54 @@ export function desktopAuthRoutes(deps: DesktopDeps): Hono<AppEnv> {
       expires_at: session.expires_at,
       device_token: next,
       device_expires_at: new Date(deviceExpires).toISOString(),
+    });
+  });
+
+  // PIN sign-in: the device token plus the four digits. Not recorded for idempotency (the answer carries tokens). The try
+  // is reserved in a transaction of its own before the comparison, so a guess counts whatever happens next; five wrong
+  // tries on an account lock the PIN, and only a code (quick, desk or WhatsApp sign-in) unlocks it.
+  routes.post('/pin-sessions', async (c) => {
+    const body = parseBody(await jsonObject(c), PinSessionBody);
+    if (deps.sessionMinter === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
+    const digest = deviceDigest(body.device_token);
+
+    // Each limit in a transaction of its own, so a refused request still counts against the address.
+    await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.pinIpTenMinutes, ipDigest(ipKey, clientIp(c))));
+    await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.pinDevice, digest));
+
+    const attempt = await withPublicWrite(deps.db, async (tx) => {
+      const rows = await tx.execute<{ account_id: string; pin_digest: Buffer; salt: Buffer; attempts_left: number }>(
+        sql`select account_id, pin_digest, salt, attempts_left from app.desktop_pin_attempt(${digest}::bytea)`,
+      );
+      return rows[0];
+    });
+    if (attempt === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
+
+    // Constant-time comparison. The digest is 32 bytes on both sides.
+    const given = pinDigest(pinPepperFrom(deps.env), attempt.account_id, Buffer.from(attempt.salt), body.pin);
+    const stored = Buffer.from(attempt.pin_digest);
+    if (stored.length !== given.length || !timingSafeEqual(given, stored)) {
+      throw new PinInvalidError(Number(attempt.attempts_left));
+    }
+
+    // The session is minted outside any transaction; completing registers it and rotates the device token in one.
+    const next = newDeviceToken();
+    const device = { expiresAt: '' };
+    const minted = await mintAndRegister(deps, attempt.account_id, async (tx, sessionId) => {
+      const rows = await tx.execute<{ expires_at: string }>(sql`
+        select expires_at::text as expires_at
+          from app.desktop_pin_complete(${digest}::bytea, ${deviceDigest(next)}::bytea, ${sessionId}::uuid,
+                                        make_interval(secs => ${DESKTOP_DEVICE_TTL_SECONDS}))`);
+      const expires = rows[0]?.expires_at;
+      if (expires === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
+      device.expiresAt = new Date(expires).toISOString();
+    });
+    return ok(c, {
+      access_token: minted.access_token,
+      refresh_token: minted.refresh_token,
+      expires_at: minted.expires_at,
+      device_token: next,
+      device_expires_at: device.expiresAt,
     });
   });
 

@@ -2976,3 +2976,53 @@ The first trials found three problems, all fixed before this commit:
 **Next action:** the owner reviews the plan and picks how it runs; then S1 on the local stack, then T1-T8. P1 must not serve real users, staging included, until plan R ships the S1 configuration.
 
 **Commit or PR / uncommitted work:** committed on branch `docs/phone-sign-in-plan`; PR with auto-merge.
+
+## 2026-11-07 - Claude - phone sign-in server (P1): contract, client calls and plan-time rulings
+
+**Changed files:** `packages/api-contract/src/openapi/manifest.ts`, `packages/api-contract/openapi.json`, the generated Kotlin models under `apps/android/app/src/main/kotlin/dev/omni/pilot/api/model` (27 new files; the 227 tracked models whose only change was a line ending were restored), `packages/api-client/src/client.ts`, `packages/api-contract/test/openapi.test.ts`, `packages/api-client/test/client.test.ts`, `packages/api-client/test/desktop.test.ts`, `docs/API.md` (new section "Phone sign-in (P1, beside the old routes)"), `docs/pilot/AUTHENTICATION.md` (one paragraph), `docs/DECISIONS.md` (one implementation note, "Phone sign-in server rulings", no new rows), `docs/STATUS.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`. The same branch holds Tasks S1 and 1-7 (the server: code sign-in, limits, desk sign-in, sliding sessions, Windows PIN, account recovery, review logins).
+
+**Decision source:** D376-D379 and D383-D386 are the user's answers. The owner also answered on 2026-11-07: fitness managers are left out of `staff.sessions_revoke`, `members.sessions_revoke` and `accounts.recover`; the seven P1 error texts were approved as drafted, with קוד אישי as the fixed Hebrew term for the Windows PIN; and execution ran task by task with Sonnet workers and a controller gate. The other plan-time rulings are Claude's, not user decisions, and are listed in the DECISIONS implementation note.
+
+**Verification:** commands and results of this task (Task 8):
+
+- Step 2 RED, `npx -y pnpm@12.4.1 exec vitest run --project domain packages/api-client/test/client.test.ts packages/api-client/test/desktop.test.ts packages/api-contract/test/openapi.test.ts`: 10 new tests failed for the expected reason, `client.signInStartCode is not a function` (and the same for `signInVerify`, `deskSignInOpen`, `deskSignInStatus`, `revokeStaffSessions`, `revokeMemberSessions`, `recoverAccount`, `desktopPinSession`, `desktopSetPin`), and the OpenAPI test found no `/auth/sign-in/codes` path.
+- Step 4 GREEN, the same command: 3 files, 91 tests passed. `node scripts/openapi/check.mjs`: `openapi.json is current.`
+- `npx -y pnpm@12.4.1 typecheck`: no errors (all twelve projects).
+- `openapi:kotlin` wrote 255 files; 227 tracked files differed only by line endings and were restored with `git checkout`; 27 files are new and none of the tracked models changed in substance. Two new top-level Kotlin names, `Locale` and `Client` (enums from the request bodies), do not clash with anything: no Kotlin file imports `dev.omni.pilot.api.model.*`, and files that use `java.util.Locale` import it explicitly.
+- Full gate after the final fix pass, at 28945e0 (`npx supabase db reset`, then `bash scripts/gate.sh` with the local stack's Auth keys exported): typecheck ok; db 76 files, 1437 passed; api 86 files, 1659 passed; domain 793 of 794 passed, the one failure being `packages/member-import/test/paths.test.ts > paths > a_sibling_folder_with_the_same_prefix_is_outside`, which also failed in the baseline run before Task 1 (not this branch); desktop 78 files, 921 passed; hooks 227 tests, 0 failed. Android (`bash scripts/android-gate.sh`, not part of CI): 1694 unit tests passed, lint and the debug APK built, and the drift, Kotlin model, strings and calendar-vector checks were ok.
+- Each task ended with the same gate after a db reset (recorded per task in the executor's ledger). Two one-off failures on the way: a desktop `updateLog` test failed once and passed on rerun, and an api fixture once drew a test phone another test process held (`randomPhone`, deferred minor below).
+- Final whole-branch review (Opus, fresh context, 3b40821..7b6120e): no Critical. Three Important findings, plus two the controller re-graded to Important, were fixed test-first in one pass (12d44fa..28945e0), each with a test seen failing first: a code sign-in registers a session only for an enabled account that still holds the challenge's phone (a race with recovery); a correct code gives its attempt back, so an Auth or mint failure after it costs no attempt and no failed check; the desk per-number quota is keyed by number and address and each desk limit commits on its own, so one stranger cannot block a number's desk fallback; numbers that only demo organizations hold are sent nothing unless the operator listed them in `app.review_phones` (on the new and the old code path, judged per eligibility row); and re-running the demo seed no longer skips staff numbers (found by the gate, not the review).
+
+S1 result (the Auth spike, run on the local stack before Task 1):
+
+| Check | Config 1 (email provider off: auth + auth.email enable_signup = false) | Config 2 (auth.email enable_signup = true) |
+|---|---|---|
+| A1 admin create user, API id | PASS 200 | PASS 200 |
+| A2 generate_link magiclink | PASS 200 | PASS 200 |
+| A3 verify token_hash | PASS 200 | PASS 200 |
+| R1 signup | PASS 422, no user | PASS 422, no user |
+| R2 password grant | PASS 422 | PASS 400 |
+| R3 otp create_user | PASS 422, no user | PASS 422, no user |
+| R4 magiclink | PASS 422, no user | PASS 422, no user |
+| R5 recover (recorded) | 400 | 429 |
+| R6 PUT password then password grant | PASS (PUT 200, grant 422) | FAIL (PUT 200, grant 200) |
+| R7 PUT email | PASS (500, email unchanged, no new_email) | PASS (same) |
+| R8 id_token google | PASS 400 | PASS 400 |
+| R9 anonymous signup | PASS 422 | PASS 422 |
+| R10 identities/authorize | PASS 404 | PASS 404 |
+| R11 PUT phone | PASS (500, phone empty, no new_phone) | PASS (same) |
+Decision: Option A stands; configuration 1 (email provider off). R makes it permanent. Config restored, `git status --short supabase` empty.
+
+**Open questions / blockers:**
+
+- Owner questions, unresolved, both accepted for P1: (a) anyone who knows a registered number can use up that number's hourly sign-in code cap (decoy requests must count, D181, or the cap would reveal who is registered), so the person waits or signs in at the desk; (b) the desk sign-in per-number hourly quota is now keyed by number and address (final review), so one stranger can no longer use up a number's desk fallback; many addresses can still clutter one branch's desk list, because there is no per-branch cap on open desk requests yet; (c) only an area manager or a chain admin can desk-approve or recover a branch manager (the rank ceiling); with no area manager in the pilot, the operator handles a branch manager's lost phone by hand.
+- Deferred minors from the final review, for the owner: `desktop_pin_complete` takes the device and PIN rows before the account while recovery and revoke take the account first, so a rare deadlock aborts one of them (the person or the manager retries); the `desktop.pin_locked` audit row is written even when the 5th try is correct; desk approval of a staff subject checks the organization but not the approver's branch (no effect with one branch); a Windows desk claim for staff who lost their grant between approval and claim may mint and revoke a session on each poll until the 30 minutes end (not fully traced); a member-only recovery of a person who is also staff leaves the staff row on the old number; `randomPhone` in the test fixtures draws 9 random digits per test process, so about 1% of gate runs collide on the live-phone unique index and need a rerun; style nits (`OPTIONS ={`, `=z`, unqualified `upper`/`substr`/`replace` in `desk_requests_open`, one long comment line).
+- Still open, in no plan yet: account deletion that also deletes `auth.users`; notices to a person's other devices on a desk sign-in, a PIN lockout or a PIN change (deferred from critique C1, DECISIONS note item 14); sizing the send budget and the global cap to launch-day volume and Meta's 250-recipient tier; a short re-mint window when a verify answer is lost; changing the PIN with the current PIN instead of a code.
+- Follow-up plans, in this order, each needing its own plan: P2 (Android: phone and code screens, desk sign-in with polling, the staff approval list with the typed reference, revoke and recovery screens, the D093 pending screen, initials until D209's photo upload); P3 (Windows: phone and code or desk, then set PIN; the photo-and-PIN sign-in and the quick-code unlock; the device token in `remembered.bin`; masked PIN boxes; a manager control to forget one PC, which needs a new server route revoking one `desktop_devices` row with reason `forgotten`); R (removal, after P2 and P3: email, Google, Apple and Microsoft sign-in, the old routes and the writers of `phone_attach`, `complete_phone_attach`, `desktop_device_issue` and the pending path of `admit_account`, the S1 configuration, the `omnipilot://` redirects, a raised `token_verifications`, the `supabase-config.test.ts` additions including `enable_manual_linking = false` and `double_confirm_changes = true`, the hosted dashboard changes including the production `inactivity_timeout = "2160h"` and a raised token-verification rate limit, the `DESKTOP_MIN_VERSION` bump, required contract fields, the error and string removals, and the AGENTS.md, CLAUDE.md and docs rewrites).
+- P1 must not serve real users, staging included, until plan R ships the S1 configuration (configuration 1, the email provider off) and R1-R11 pass.
+
+**Owner actions:** put `PIN_PEPPER`, `IP_KEY` and `REVIEW_LOGINS` in 1Password ("GymBro staging - API keys") and in Vercel staging (`IP_KEY` and `PIN_PEPPER` fall back to keys derived from `REQUEST_DIGEST_KEY`, but set `PIN_PEPPER` before P3 ships); run `pnpm review:seed-demo` against any database that serves review logins; apply the hosted Auth settings, which plan R lists.
+
+**Next action:** merge this PR (auto-merge after CI `check`); the owner answers the open questions above; then the P2 (Android) and P3 (Windows) plans.
+
+**Commit or PR / uncommitted work:** branch `feat/phone-sign-in-server` (S1, Tasks 1-8 and the final-review fixes), PR with auto-merge.

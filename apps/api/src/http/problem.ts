@@ -85,6 +85,17 @@ function problem(code: ErrorCode, detail: string, requestId: string, extra: Reco
   });
 }
 
+/** PIN_INVALID with the tries left before the PIN locks, so the client can say so. */
+export class PinInvalidError extends DomainError {
+  readonly attemptsLeft: number;
+
+  constructor(attemptsLeft: number) {
+    super('PIN_INVALID');
+    this.name = 'PinInvalidError';
+    this.attemptsLeft = attemptsLeft;
+  }
+}
+
 /** A DomainError that tells the client when to retry (sent as Retry-After). */
 export class RetryableError extends DomainError {
   readonly retryAfterSeconds: number;
@@ -213,6 +224,9 @@ export function replayProblem(stored: Record<string, unknown>, requestId: string
 }
 
 function toProblemBody(err: unknown, requestId: string, extra: Record<string, unknown>): Response {
+  if (err instanceof PinInvalidError) {
+    return problem(err.code, 'Wrong PIN.', requestId, { ...extra, attempts_left: err.attemptsLeft });
+  }
   if (err instanceof VersionConflictError) {
     return problem(err.code, 'The resource changed; reload it and retry.', requestId, {
       ...extra,

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { DomainError } from '@omni/booking-domain';
 import { createApp, type AppDeps } from '../src/app.js';
 import type { Db } from '../src/db/client.js';
-import { mapPgError } from '../src/http/problem.js';
+import { mapPgError, PinInvalidError, toProblem } from '../src/http/problem.js';
 import { memoryObjectStore } from '../src/media/store.js';
 import { DisabledCodeSender } from '../src/verification/code-sender.js';
 
@@ -70,6 +70,12 @@ describe('problem+json mapping', () => {
     expect(res.status).toBe(409);
     expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
     expect(((await res.json()) as { code: string }).code).toBe('VERSION_CONFLICT');
+  });
+
+  it('PinInvalidError → 401 with attempts_left', async () => {
+    const res = toProblem(new PinInvalidError(3), 'r1');
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ code: 'PIN_INVALID', attempts_left: 3 });
   });
 
   it('success responses carry request id and no-store', async () => {

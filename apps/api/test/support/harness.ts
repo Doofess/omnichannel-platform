@@ -7,6 +7,7 @@ import type { Env } from '../../src/env.js';
 import { ok } from '../../src/http/respond.js';
 import { memoryObjectStore } from '../../src/media/store.js';
 import { FakeCodeSender, type CodeSender } from '../../src/verification/code-sender.js';
+import { PUBLIC_LIMITS, type PublicLimit, type PublicLimitName } from '../../src/verification/public-limits.js';
 import { owner } from '../../../../tests/integration/db/support/db.js';
 import {
   seedAccount,
@@ -90,6 +91,15 @@ export const testEnv: Env = {
 /** Generated per test run; never a committed secret. */
 export const testCodeKey = randomBytes(32);
 
+function isolatedLimits(): Record<PublicLimitName, PublicLimit> {
+  const suffix = randomUUID();
+  const out = {} as Record<PublicLimitName, PublicLimit>;
+  for (const [name, limit] of Object.entries(PUBLIC_LIMITS) as [PublicLimitName, PublicLimit][]) {
+    out[name] = { ...limit, bucket: `${limit.bucket}:${suffix}` };
+  }
+  return out;
+}
+
 /** `fake` is the FakeCodeSender behind `codeSender` unless the caller passes its own. The generator is fixed at 123456. */
 export function testApp(overrides: Partial<AppDeps> = {}) {
   const fake = new FakeCodeSender();
@@ -105,6 +115,9 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     newCode: () => '123456',
     codeIssueFloorMs: 0,
     ...overrides,
+    // Every testApp has its own limit buckets, so tests (and test files) never count against each other; a caller's
+    // override replaces the whole entry and so names its own bucket.
+    publicLimits: { ...isolatedLimits(), ...overrides.publicLimits },
   };
   const app = createApp(deps);
   // Test-only routes: they echo the resolved session and actor. They carry no guard of their own,

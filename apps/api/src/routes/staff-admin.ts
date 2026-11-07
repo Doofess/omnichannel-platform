@@ -1,5 +1,13 @@
-import { CreateStaffBody, DeactivateStaffBody, PHONE_E164, StaffRolesBody } from '@omni/api-contract';
+import {
+  CreateStaffBody,
+  DeactivateStaffBody,
+  PHONE_E164,
+  RevokeSessionsBody,
+  StaffRolesBody,
+  type SessionsRevoked,
+} from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
+import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import { requirePermission } from '../auth/permissions.js';
@@ -55,6 +63,20 @@ export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
       status: 200,
       data: await deactivateStaff(tx, actor, id, body, operationId),
     }));
+  });
+
+  // A manager ends every session of a staff member (lost phone, left the job). D384: the fitness manager has no part in it.
+  routes.post('/branches/:branch_id/staff/:id/sessions/revoke', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    requirePermission(actor.role, 'staff.sessions_revoke', 'STAFF_GRANT_REQUIRED');
+    const body = parseBody(await jsonObject(c), RevokeSessionsBody);
+    return runIdempotent(c, 'staff.sessions_revoke', { staff_id: id, ...body }, async (tx) => {
+      const rows = await tx.execute<{ r: SessionsRevoked }>(
+        sql`select app.staff_sessions_revoke(${id}::uuid, ${body.reason}) as r`,
+      );
+      return { status: 200, data: rows[0]!.r };
+    });
   });
 
   return routes;

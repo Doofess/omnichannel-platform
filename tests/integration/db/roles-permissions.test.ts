@@ -68,6 +68,7 @@ describe('role values', () => {
  * coarse manager-family check that the API's fine-grained check backs (spec section 3).
  */
 const ALLOWED: Record<string, string> = {
+  'function:account_outranks': 'D297 ceiling across organizations (the conditions of staff_outranks_actor)',
   'function:actor_has_role': 'defines the manager family: argument manager matches the family members',
   'function:actor_may_write_appointment': 'relational arms for member, trainer, consultant and receptionist; the manager family goes through role_in_manager_family and actor_can',
   'function:actor_owns_profile': 'provider kind or own provider record (a trainer or consultant provider), not a manager question',

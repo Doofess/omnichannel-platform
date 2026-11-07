@@ -12,13 +12,14 @@ import { checkReceipts, dispatchPush, type DispatchResult } from './push.js';
 import { cleanMedia } from './media.js';
 import { emitDueReminders, type EmitResult } from './reminders.js';
 import { bookStandingOccurrences, queueStandingHoursNotices } from './standing.js';
+import { runSweeps, type SweepCounts } from './sweeps.js';
 
-// Plan 4, Task 8: the worker runner. One pass runs the steps (periods, standing, standingHours, reminders, outbox, push, receipts, media) in order; a failing step is logged by error code only
+// Plan 4, Task 8: the worker runner. One pass runs the steps (periods, standing, standingHours, reminders, outbox, push, receipts, media, sweeps) in order; a failing step is logged by error code only
 // (never tokens, message text or the error message) and does not stop the later steps or the loop.
 
 export const PASS_INTERVAL_MS = 15_000;
 
-export type StepName = 'periods' | 'standing' | 'standingHours' | 'reminders' | 'outbox' | 'push' | 'receipts' | 'media';
+export type StepName = 'periods' | 'standing' | 'standingHours' | 'reminders' | 'outbox' | 'push' | 'receipts' | 'media' | 'sweeps';
 
 export type Steps = {
   materializePeriods: typeof materializePeriods;
@@ -30,6 +31,7 @@ export type Steps = {
   dispatchPush: typeof dispatchPush;
   checkReceipts: typeof checkReceipts;
   cleanMedia: typeof cleanMedia;
+  runSweeps: typeof runSweeps;
 };
 
 export type RunDeps = {
@@ -59,6 +61,8 @@ export type RunResult = {
   receipts: { checked: number; invalid: number } | null;
   /** Files removed from storage (retired, or never attached within 24 hours). */
   media: { removed: number } | null;
+  /** Housekeeping rows removed (public limit events older than a day). */
+  sweeps: SweepCounts | null;
   /** Error code per failed step. */
   errors: Partial<Record<StepName, string>>;
 };
@@ -70,9 +74,9 @@ function errorCode(err: unknown): string {
 
 export async function runOnce(deps: RunDeps): Promise<RunResult> {
   const runId = deps.runId ?? randomUUID();
-  const steps: Steps = { materializePeriods, publishDuePeriods, bookStandingOccurrences, queueStandingHoursNotices, emitDueReminders, processOutbox, dispatchPush, checkReceipts, cleanMedia, ...deps.steps };
+  const steps: Steps = { materializePeriods, publishDuePeriods, bookStandingOccurrences, queueStandingHoursNotices, emitDueReminders, processOutbox, dispatchPush, checkReceipts, cleanMedia, runSweeps, ...deps.steps };
   const scope = { branchId: deps.branchId };
-  const result: RunResult = { periods: null, standing: null, standingHours: null, reminders: null, outbox: null, push: null, receipts: null, media: null, errors: {} };
+  const result: RunResult = { periods: null, standing: null, standingHours: null, reminders: null, outbox: null, push: null, receipts: null, media: null, sweeps: null, errors: {} };
 
   const step = async <T>(name: StepName, fn: () => Promise<T>): Promise<T | null> => {
     try {
@@ -115,6 +119,7 @@ export async function runOnce(deps: RunDeps): Promise<RunResult> {
   result.receipts = await step('receipts', () => steps.checkReceipts(deps.db, deps.transport, deps.clock, scope));
   const store = deps.store;
   if (store !== undefined) result.media = await step('media', () => steps.cleanMedia(deps.db, store, deps.clock));
+  result.sweeps = await step('sweeps', () => steps.runSweeps(deps.db));
   return result;
 }
 
@@ -188,6 +193,7 @@ export async function main(
         console.log(`worker standing: booked ${pass.standing.booked} skipped ${pass.standing.skipped}`);
       }
       if (pass.media !== null && pass.media.removed > 0) console.log(`worker media: removed ${pass.media.removed}`);
+      if (pass.sweeps !== null && pass.sweeps.limitEvents > 0) console.log(`worker sweeps: removed ${pass.sweeps.limitEvents} limit events`);
       for (const [name, code] of Object.entries(pass.errors)) console.error(`worker step failed: ${name} ${code}`);
       if (once) break;
       await sleep(PASS_INTERVAL_MS, stop.signal);

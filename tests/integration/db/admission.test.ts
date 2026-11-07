@@ -36,6 +36,14 @@ async function registered(b: Branch, phone = randomPhone()) {
   return { memberId, registryId, phone };
 }
 
+/**
+ * One live account holds a verified phone (app_accounts_verified_phone_live_key), so a second claimant of a member's
+ * phone exists only after the first account's phone changed: its binding to the member stays.
+ */
+async function movePhoneAway(accountId: string): Promise<void> {
+  await owner`update app.app_accounts set verified_phone_e164 = ${randomPhone()} where id = ${accountId}`;
+}
+
 async function liveBindings(b: Branch, accountId: string) {
   return owner`select member_id, phone_proof_revision::int as proof, registry_revision::int as registry
     from app.member_auth_bindings
@@ -82,14 +90,16 @@ describe('app.admit_account: the caller', () => {
     const revoked = await seedVerifiedActor(m.phone);
     await owner`update app.session_access set state = 'revoked' where id = ${revoked.sessionId}`;
     await expectRule(admit(revoked, b), 'UNAUTHENTICATED');
-    const stale = await seedVerifiedActor(m.phone);
+    // The caller is judged before the phone, and one live account holds a phone (app_accounts_verified_phone_live_key),
+    // so the others hold a phone of their own.
+    const stale = await seedVerifiedActor();
     await owner`update app.app_accounts set security_epoch = 1 where id = ${stale.accountId}`;
     await expectRule(admit(stale, b), 'UNAUTHENTICATED');
-    const disabled = await seedVerifiedActor(m.phone);
+    const disabled = await seedVerifiedActor();
     await owner`update app.app_accounts set access_state = 'disabled' where id = ${disabled.accountId}`;
     await expectRule(admit(disabled, b), 'UNAUTHENTICATED');
     // another account's session id
-    const foreign = { ...(await seedVerifiedActor(m.phone)), sessionId: (await seedVerifiedActor()).sessionId };
+    const foreign = { ...(await seedVerifiedActor()), sessionId: (await seedVerifiedActor()).sessionId };
     await expectRule(admit(foreign, b), 'UNAUTHENTICATED');
   });
 
@@ -217,6 +227,7 @@ describe('app.admit_account: lookup', () => {
     await owner`update app.member_auth_bindings set revoked_at = now(), revocation_reason = 'test'
       where account_id = ${first.accountId}`;
     await owner`update app.member_records set admission_state = 'revoked' where id = ${m.memberId}`;
+    await movePhoneAway(first.accountId); // one live account holds a phone: the first gives it up before the second takes it
     const second = await seedVerifiedActor(m.phone);
     const r = await admit(second, b);
     expect(r).toEqual(await admit(await seedVerifiedActor(), b));
@@ -226,11 +237,10 @@ describe('app.admit_account: lookup', () => {
 });
 
 describe('app.admit_account: same-phone race', () => {
-  it('the second account waits for the first and loses with IDENTITY_BINDING_CONFLICT (no id in the message)', async () => {
+  it('a second account that later takes the phone loses with IDENTITY_BINDING_CONFLICT (no id in the message)', async () => {
     const b = await seedBranch();
     const m = await registered(b);
     const a = await seedVerifiedActor(m.phone);
-    const c = await seedVerifiedActor(m.phone);
 
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
@@ -251,16 +261,16 @@ describe('app.admit_account: same-phone race', () => {
     ]) {
       await expect(row).rejects.toMatchObject({ code: '55P03' });
     }
-    const loser = admit(c, b).then(
-      (v) => ({ ok: true as const, v }),
-      (e: unknown) => ({ ok: false as const, e }),
-    );
-    const early = await Promise.race([loser, new Promise<'waiting'>((r) => setTimeout(() => r('waiting'), 400))]);
-    expect(early).toBe('waiting');
     release();
     expect((await winner).state).toBe('admitted');
 
-    const out = await loser;
+    // Two live accounts cannot hold one phone at once, so the claim comes after the first account's phone changed.
+    await movePhoneAway(a.accountId);
+    const c = await seedVerifiedActor(m.phone);
+    const out = await admit(c, b).then(
+      (v) => ({ ok: true as const, v }),
+      (e: unknown) => ({ ok: false as const, e }),
+    );
     expect(out.ok).toBe(false);
     if (out.ok) return;
     expect(out.e).toMatchObject({ code: 'P0001', message: 'IDENTITY_BINDING_CONFLICT' });
@@ -272,18 +282,13 @@ describe('app.admit_account: same-phone race', () => {
     expect(await liveBindings(b, a.accountId)).toHaveLength(1);
   });
 
-  it('exactly one of several simultaneous claims is admitted, the rest conflict', async () => {
+  it('several simultaneous admissions of one account bind the member once', async () => {
+    // Two accounts cannot hold one phone at once (app_accounts_verified_phone_live_key), so the race is the one account's.
     const b = await seedBranch();
     const m = await registered(b);
-    const claimants = await Promise.all([1, 2, 3, 4].map(() => seedVerifiedActor(m.phone)));
-    const results = await Promise.allSettled(claimants.map((x) => admit(x, b)));
-    const won = results.filter((r) => r.status === 'fulfilled');
-    const lost = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
-    expect(won).toHaveLength(1);
-    expect(lost).toHaveLength(3);
-    for (const l of lost) {
-      expect(l.reason).toMatchObject({ code: 'P0001', message: 'IDENTITY_BINDING_CONFLICT' });
-    }
+    const claimant = await seedVerifiedActor(m.phone);
+    const results = await Promise.allSettled([1, 2, 3, 4].map(() => admit(claimant, b)));
+    expect(results.every((r) => r.status === 'fulfilled' && r.value.state === 'admitted')).toBe(true);
     const [count] = await owner`select count(*)::int as n from app.member_auth_bindings
       where member_id = ${m.memberId} and revoked_at is null`;
     expect(count?.['n']).toBe(1);
@@ -292,7 +297,9 @@ describe('app.admit_account: same-phone race', () => {
   it('a later claim by another account conflicts as well', async () => {
     const b = await seedBranch();
     const m = await registered(b);
-    await admit(await seedVerifiedActor(m.phone), b);
+    const first = await seedVerifiedActor(m.phone);
+    await admit(first, b);
+    await movePhoneAway(first.accountId);
     await expectRule(admit(await seedVerifiedActor(m.phone), b), 'IDENTITY_BINDING_CONFLICT');
   });
 });

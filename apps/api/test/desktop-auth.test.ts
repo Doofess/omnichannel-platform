@@ -4,47 +4,18 @@ import { decodeJwt } from 'jose';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
-  seedAuthSession,
   seedBranch,
   seedMemberActor,
   seedStaffActor,
   type Actor,
 } from '../../../tests/integration/db/support/fixtures.js';
 import { resolveSession } from '../src/auth/session.js';
-import { supabaseSessionMinter, type MintedSession, type SessionMinter } from '../src/auth/session-minter.js';
+import { supabaseSessionMinter } from '../src/auth/session-minter.js';
 import { DomainError } from '@omni/booking-domain';
-import { SUPABASE_URL, signToken, testApp, tokenFor } from './support/harness.js';
+import { FakeMinter } from './support/fake-minter.js';
+import { SUPABASE_URL, testApp, tokenFor } from './support/harness.js';
 
 // Plan 23, Task 3: desktop sign-in. VERIFY_MODE=fake: the fake sender records every send and the code is always 123456.
-
-/** A minter that makes a real, signed token for a real Auth session row, so the minted access token works on /me. */
-class FakeMinter implements SessionMinter {
-  readonly minted: string[] = [];
-  /** Access tokens handed to revoke(). */
-  readonly revoked: string[] = [];
-  failWith: DomainError | undefined;
-  revokeFails = false;
-  /** Runs after a session was made, before mint returns: lets a test break the step that follows. */
-  afterMint: ((accountId: string) => Promise<void>) | undefined;
-  lastAccessToken: string | undefined;
-  async mint(accountId: string): Promise<MintedSession> {
-    if (this.failWith !== undefined) throw this.failWith;
-    this.minted.push(accountId);
-    const sessionId = await seedAuthSession(accountId);
-    const access = await signToken({ sub: accountId, session_id: sessionId });
-    this.lastAccessToken = access;
-    await this.afterMint?.(accountId);
-    return {
-      access_token: access,
-      refresh_token: `refresh-${randomUUID()}`,
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
-    };
-  }
-  async revoke(accessToken: string): Promise<void> {
-    this.revoked.push(accessToken);
-    if (this.revokeFails) throw new Error('auth server down');
-  }
-}
 
 const minter = new FakeMinter();
 const { app, db, fake } = testApp({ sessionMinter: minter });
@@ -56,6 +27,9 @@ beforeEach(() => {
   minter.minted.length = 0;
   minter.failWith = undefined;
   minter.revoked.length = 0;
+  minter.created.length = 0;
+  minter.deleted.length = 0;
+  minter.createUserBarrier(0);
   minter.revokeFails = false;
   minter.afterMint = undefined;
   minter.lastAccessToken = undefined;
@@ -151,8 +125,8 @@ describe('full sign-in: WhatsApp code, then a device token', () => {
     const data = (await json(issued)).data as { device_token: string; expires_at: string };
     expect(data.device_token).toMatch(TOKEN_SHAPE);
     const days = (new Date(data.expires_at).getTime() - Date.now()) / 86_400_000;
-    expect(days).toBeGreaterThan(29.9);
-    expect(days).toBeLessThan(30.1);
+    expect(days).toBeGreaterThan(89.9);
+    expect(days).toBeLessThan(90.1);
   });
 
   it('a wrong code is CHALLENGE_INVALID and gives no device; another account cannot use the challenge', async () => {

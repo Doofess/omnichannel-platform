@@ -12,7 +12,9 @@ import {
   ReassignConsultantBody,
   RegisterMemberBody,
   RevokeBody,
+  RevokeSessionsBody,
   UpdateClientNumberBody,
+  type SessionsRevoked,
 } from '@omni/api-contract';
 import { DomainError, PILOT_TIME_ZONE, localDateOf, STAFF_ROLES, type Permission } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
@@ -276,6 +278,20 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'member.revoke_admission', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 200, data: await revokeAdmission(tx, actor, id, body, operationId, today) };
+    });
+  });
+
+  // A manager ends every session of a member (lost phone). D384: the fitness manager has no part in it.
+  routes.post('/branches/:branch_id/members/:id/sessions/revoke', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    requirePermission(actor.role, 'members.sessions_revoke', 'STAFF_GRANT_REQUIRED');
+    const body = parseBody(await jsonObject(c), RevokeSessionsBody);
+    return runIdempotent(c, 'members.sessions_revoke', { member_id: id, ...body }, async (tx) => {
+      const rows = await tx.execute<{ r: SessionsRevoked }>(
+        sql`select app.member_sessions_revoke(${id}::uuid, ${body.reason}) as r`,
+      );
+      return { status: 200, data: rows[0]!.r };
     });
   });
 

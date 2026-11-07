@@ -1,5 +1,12 @@
+import { PHONE_E164 } from '@omni/api-contract';
 import { z } from 'zod';
 import { parsePushTokenKey } from './notify/token-crypto.js';
+
+const REVIEW_LOGIN_LIST = z
+  .array(z.strictObject({ phone_e164: z.string().regex(PHONE_E164), code: z.string().regex(/^\d{6}$/) }))
+  .max(5);
+
+export type ReviewLogin = { phone_e164: string; code: string };
 
 const EnvSchema = z
   .object({
@@ -43,6 +50,38 @@ const EnvSchema = z
     DESKTOP_MIN_VERSION: z.preprocess(
       (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
       z.string().regex(/^\d+\.\d+\.\d+$/).optional(),
+    ),
+    // Keys the digests of client IP addresses used as public-limit keys (phone sign-in). Not required, even on Vercel:
+    // the staging project may run `main` as VERCEL_ENV=production and must keep booting before the owner adds it.
+    // Without it a key derived from REQUEST_DIGEST_KEY is used (ipKeyFrom).
+    IP_KEY: z.string().min(32).optional(),
+    // Keys the digests of Windows PINs. Not required, for the same staging reason as IP_KEY; without it a key derived from
+    // REQUEST_DIGEST_KEY is used (pinPepperFrom). Setting it later makes every stored PIN fail, and those people unlock
+    // with the quick code, so the owner sets it before the first real member signs in.
+    PIN_PEPPER: z.string().min(32).optional(),
+    // Store-review logins: a JSON list of at most five {phone_e164, code}. A listed number signs in with its fixed six-digit
+    // code, but only while the operator also lists it in app.review_phones and every row that holds the number is in an
+    // is_demo organization (app.sign_in_review_phone_ok).
+    // Parsed to the array; an empty value counts as unset. A secret: never log it, and no issue text repeats a value.
+    REVIEW_LOGINS: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z
+        .string()
+        .transform((raw, ctx) => {
+          let value: unknown;
+          try {
+            value = JSON.parse(raw);
+          } catch {
+            value = undefined;
+          }
+          const parsed = REVIEW_LOGIN_LIST.safeParse(value);
+          if (!parsed.success) {
+            ctx.addIssue({ code: 'custom', message: 'REVIEW_LOGINS must be a JSON list of a phone and a six-digit code' });
+            return z.NEVER;
+          }
+          return parsed.data;
+        })
+        .optional(),
     ),
     APPLE_ENABLED: z
       .enum(['true', 'false'])

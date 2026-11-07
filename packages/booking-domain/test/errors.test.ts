@@ -16,7 +16,7 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.PRICE_RETIRED).toBe(409);
   });
   it('contains every §6 code exactly once', () => {
-    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(106);
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(113);
   });
   it('couples codes take their counterpart statuses', () => {
     expect(ERROR_HTTP_STATUS.PARTNER_INACTIVE).toBe(ERROR_HTTP_STATUS.MEMBER_INACTIVE);

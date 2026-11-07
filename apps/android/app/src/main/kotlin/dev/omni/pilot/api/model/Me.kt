@@ -16,4 +16,5 @@ data class Me(
     val branches: List<MeBranch>,
     val capabilities: List<String>,
     val passkey_enrollment_available: Boolean,
+    val pin_set: Boolean? = null,
 )

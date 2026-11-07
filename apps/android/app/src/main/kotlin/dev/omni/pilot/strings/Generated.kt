@@ -2459,6 +2459,13 @@ internal object ErrorsEn {
         "DESK_REQUEST_CLOSED" to "This request is no longer open.",
         "IDENTITY_BINDING_CONFLICT" to "This account is already linked to a different identity. Please contact reception.",
         "RECOVERY_IN_PROGRESS" to "Account recovery is already in progress.",
+        "ACCOUNT_DISABLED" to "This account is turned off. Contact reception.",
+        "DESK_SIGN_IN_REQUIRED" to "This account has not been used for a long time. Sign in at reception to use a new device.",
+        "DESK_REFERENCE_MISMATCH" to "The request reference does not match. Check the reference on the screen.",
+        "PIN_INVALID" to "Wrong PIN.",
+        "PIN_TOO_SIMPLE" to "This PIN is too simple. Choose four other digits.",
+        "PIN_NOT_SET" to "No PIN is set yet. Sign in with a WhatsApp code.",
+        "PHONE_CHANGE_NEEDS_RECOVERY" to "This number belongs to an active account. Change it through account recovery.",
         "REVOCATION_UNCONFIRMED" to "The access removal has not been confirmed yet.",
         "SLOT_UNAVAILABLE" to "That time was just taken. Please choose another.",
         "VERSION_CONFLICT" to "This was updated in the meantime. Refresh and try again.",
@@ -2489,6 +2496,9 @@ internal object ErrorsEn {
         "DEVICE_BINDING_CONFLICT" to "This device is already linked to another account.",
         "IMPORT_ALREADY_EXISTS" to "This import already exists.",
         "IMPORT_NOT_VALIDATED" to "The import has not been validated yet.",
+    )
+
+    private fun part1(): Map<String, String> = mapOf(
         "IMPORT_APPROVAL_REQUIRED" to "The import is waiting for manager approval.",
         "IMPORT_COLLISION" to "The import conflicts with existing data.",
         "IMPORT_INVALID" to "The import file is not valid.",
@@ -2496,9 +2506,6 @@ internal object ErrorsEn {
         "POLICY_UNRESOLVED" to "This rule has not been defined yet.",
         "CREDIT_RETURN_POLICY_UNRESOLVED" to "The workout return policy has not been defined yet.",
         "OPERATION_EXPIRED" to "This operation expired. Start again.",
-    )
-
-    private fun part1(): Map<String, String> = mapOf(
         "CLIENT_UPDATE_REQUIRED" to "This version of the app is no longer supported. Update it to continue.",
         "PHONE_NOT_REGISTERED" to "No member or staff member is registered with this number in this branch. Check the details.",
         "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
@@ -2575,6 +2582,13 @@ internal object ErrorsHe {
         "DESK_REQUEST_CLOSED" to HeEntry.Plain("הבקשה הזאת כבר לא פתוחה."),
         "IDENTITY_BINDING_CONFLICT" to HeEntry.Forms("החשבון הזה כבר מקושר לזהות אחרת. פנה לקבלה.", "החשבון הזה כבר מקושר לזהות אחרת. פני לקבלה.", "החשבון הזה כבר מקושר לזהות אחרת. פנה/י לקבלה."),
         "RECOVERY_IN_PROGRESS" to HeEntry.Plain("שחזור החשבון כבר בתהליך."),
+        "ACCOUNT_DISABLED" to HeEntry.Plain("החשבון הזה לא פעיל. ניתן לפנות לקבלה."),
+        "DESK_SIGN_IN_REQUIRED" to HeEntry.Plain("החשבון לא היה בשימוש זמן רב. צריך אישור בקבלה כדי להיכנס במכשיר חדש."),
+        "DESK_REFERENCE_MISMATCH" to HeEntry.Forms("מזהה הבקשה לא תואם. בדוק את המזהה שעל המסך.", "מזהה הבקשה לא תואם. בדקי את המזהה שעל המסך.", "מזהה הבקשה לא תואם. בדוק/י את המזהה שעל המסך."),
+        "PIN_INVALID" to HeEntry.Plain("הקוד האישי שגוי."),
+        "PIN_TOO_SIMPLE" to HeEntry.Forms("הקוד האישי פשוט מדי. בחר ארבע ספרות אחרות.", "הקוד האישי פשוט מדי. בחרי ארבע ספרות אחרות.", "הקוד האישי פשוט מדי. בחר/י ארבע ספרות אחרות."),
+        "PIN_NOT_SET" to HeEntry.Plain("עדיין לא נקבע קוד אישי. צריך להיכנס עם קוד אימות בוואטסאפ."),
+        "PHONE_CHANGE_NEEDS_RECOVERY" to HeEntry.Plain("המספר הזה שייך לחשבון פעיל. ניתן להחליף אותו רק בשחזור חשבון."),
         "REVOCATION_UNCONFIRMED" to HeEntry.Plain("ביטול הגישה עדיין לא אושר."),
         "SLOT_UNAVAILABLE" to HeEntry.Forms("המועד הזה נתפס הרגע. בחר מועד אחר.", "המועד הזה נתפס הרגע. בחרי מועד אחר.", "המועד הזה נתפס הרגע. בחר/י מועד אחר."),
         "VERSION_CONFLICT" to HeEntry.Plain("הפרטים עודכנו בינתיים. צריך לרענן ולנסות שוב."),
@@ -2605,6 +2619,9 @@ internal object ErrorsHe {
         "DEVICE_BINDING_CONFLICT" to HeEntry.Plain("המכשיר כבר מקושר לחשבון אחר."),
         "IMPORT_ALREADY_EXISTS" to HeEntry.Plain("הייבוא הזה כבר קיים."),
         "IMPORT_NOT_VALIDATED" to HeEntry.Plain("הייבוא טרם נבדק."),
+    )
+
+    private fun part1(): Map<String, HeEntry> = mapOf(
         "IMPORT_APPROVAL_REQUIRED" to HeEntry.Plain("הייבוא ממתין לאישור מנהל."),
         "IMPORT_COLLISION" to HeEntry.Plain("הייבוא מתנגש עם נתונים קיימים."),
         "IMPORT_INVALID" to HeEntry.Plain("קובץ הייבוא אינו תקין."),
@@ -2612,9 +2629,6 @@ internal object ErrorsHe {
         "POLICY_UNRESOLVED" to HeEntry.Plain("הכלל הזה עדיין לא הוגדר."),
         "CREDIT_RETURN_POLICY_UNRESOLVED" to HeEntry.Plain("מדיניות החזרת האימון עדיין לא הוגדרה."),
         "OPERATION_EXPIRED" to HeEntry.Forms("תוקף הפעולה פג. התחל מחדש.", "תוקף הפעולה פג. התחילי מחדש.", "תוקף הפעולה פג. התחל/י מחדש."),
-    )
-
-    private fun part1(): Map<String, HeEntry> = mapOf(
         "CLIENT_UPDATE_REQUIRED" to HeEntry.Plain("הגרסה הזו של האפליקציה כבר לא נתמכת. צריך לעדכן אותה כדי להמשיך."),
         "PHONE_NOT_REGISTERED" to HeEntry.Forms("המספר הזה לא רשום למנוי או לצוות בסניף. בדוק את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדקי את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדוק/י את הפרטים."),
         "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן לא ניתן לקבוע אימון זוגי חדש."),
