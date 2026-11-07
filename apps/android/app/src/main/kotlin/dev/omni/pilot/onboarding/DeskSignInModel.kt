@@ -13,6 +13,7 @@ import dev.omni.pilot.strings.K
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +36,9 @@ data class DeskSignInState(
 /**
  * Sign-in by desk approval (D378). [open] asks for a request and seals its pickup token before anything else; [poll]
  * asks the server what became of it. An `approved` answer carries the session exactly once, so the ticket is cleared
- * whether or not [SignInFinisher] succeeds, and the session goes through the finisher, which runs in the app scope.
+ * whether or not [SignInFinisher] succeeds, and the session goes through the finisher. [open] and [poll] run in [scope]
+ * (the app's) and the caller waits for them: the screen stopping (turned off, Home, a rotation) cancels the caller, not
+ * the call that carries the pickup token or the one-time session, so its answer still lands here (review I3).
  */
 class DeskSignInModel(
     private val api: ApiClient,
@@ -43,7 +46,7 @@ class DeskSignInModel(
     private val installationId: suspend () -> String,
     private val pilotBranchId: String,
     private val finisher: SignInFinisher,
-    @Suppress("unused") private val scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(store.load().let { DeskSignInState(ticket = it, lastPhone = it?.phone) })
     val state: StateFlow<DeskSignInState> = _state.asStateFlow()
@@ -52,7 +55,9 @@ class DeskSignInModel(
     private val polling = AtomicBoolean(false)
 
     /** Asks for a desk request for [phone] (E.164). True when a ticket is held afterwards; false leaves [DeskSignInState.error]. */
-    suspend fun open(phone: String, reason: String? = null): Boolean {
+    suspend fun open(phone: String, reason: String? = null): Boolean = scope.async { openNow(phone, reason) }.await()
+
+    private suspend fun openNow(phone: String, reason: String?): Boolean {
         if (!opening.compareAndSet(false, true)) return _state.value.ticket != null
         _state.update { it.copy(busy = true, error = null, notice = null, lastPhone = phone) }
         try {
@@ -78,7 +83,9 @@ class DeskSignInModel(
      * One status call. Nothing changes while the request is open or the call fails (a rate limit, the network, a server
      * error): the next poll asks again.
      */
-    suspend fun poll() {
+    suspend fun poll() = scope.async { pollNow() }.await()
+
+    private suspend fun pollNow() {
         val ticket = _state.value.ticket ?: return
         if (!polling.compareAndSet(false, true)) return
         try {

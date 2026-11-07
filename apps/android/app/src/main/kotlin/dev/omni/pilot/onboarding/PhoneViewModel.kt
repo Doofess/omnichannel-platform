@@ -19,6 +19,7 @@ import dev.omni.pilot.strings.K
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -84,7 +85,12 @@ data class PhoneState(
     val deskOffered: Boolean get() = step == PhoneStep.Code && countdownSeconds == 0
 }
 
-/** S-02. The person enters a phone number, receives a six-digit WhatsApp code and verifies it. */
+/**
+ * S-02. The person enters a phone number, receives a six-digit WhatsApp code and verifies it. Send, verify and the desk
+ * request run in [scope] (the app's) and the caller waits for them: a rotation that disposes the screen cancels the
+ * caller, not a call the server acts on once (a code sent, a session minted), so its answer lands in this model, which
+ * outlives the screen (review I2).
+ */
 class PhoneViewModel(
     private val api: ApiClient,
     private val calls: IdempotentCall,
@@ -93,7 +99,7 @@ class PhoneViewModel(
     private val pilotBranchId: String,
     private val finisher: SignInFinisher,
     val desk: DeskSignInModel,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(PhoneState())
     val state: StateFlow<PhoneState> = _state.asStateFlow()
@@ -105,8 +111,9 @@ class PhoneViewModel(
     // next "wrong code" or "expired" answer for this challenge unreliable: it reads as "request a new one".
     private var answerLost = false
 
-    private suspend fun single(block: suspend () -> Unit) {
-        if (!inFlight.compareAndSet(false, true)) return
+    /** One operation at a time, run in the app scope; the caller waits for it, but cancelling the caller does not stop it. */
+    private suspend fun single(block: suspend () -> Unit) = scope.async {
+        if (!inFlight.compareAndSet(false, true)) return@async
         _state.update { it.copy(busy = true) }
         try {
             block()
@@ -114,7 +121,7 @@ class PhoneViewModel(
             _state.update { it.copy(busy = false) }
             inFlight.set(false)
         }
-    }
+    }.await()
 
     /** Sends a code to [raw] (what the person typed), in the language [locale] the screen shows. Ignored while a request runs or the resend wait is on. */
     suspend fun send(raw: String, locale: Locale) = single {
@@ -148,8 +155,8 @@ class PhoneViewModel(
     suspend fun resend(locale: Locale) = send(_state.value.phone, locale)
 
     /**
-     * Checks [code]. One shot: a good code signs in through [SignInFinisher], which runs in the app scope, so leaving
-     * the screen (a rotation) in the middle of it does not stop the sign-in.
+     * Checks [code]. One shot: a good code signs in through [SignInFinisher]; both run in the app scope, so leaving the
+     * screen (a rotation) in the middle of either does not stop the sign-in.
      */
     suspend fun verify(code: String) = single {
         _state.update { it.copy(error = null) }

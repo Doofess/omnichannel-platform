@@ -295,12 +295,65 @@ class PhoneViewModelTest {
         // The verify answer is in and the session is being taken: the person rotates the phone.
         caller.cancel()
         caller.join()
-        assertFalse(vm.state.value.busy)
+        // The sign-in goes on in the app scope, so the screen that comes back shows it still running.
+        assertTrue(vm.state.value.busy)
         inImport.complete(Unit)
         withTimeout(10_000) { while (env.fake.requestsTo("POST", "/me/admission-checks").isEmpty()) delay(10) }
+        withTimeout(10_000) { while (vm.state.value.busy) delay(10) }
         delay(200)
         assertEquals(1, env.fake.requestsTo("POST", "/me/admission-checks").size)
         assertEquals(1, env.gateway.calls.count { it.startsWith("import:") })
+    }
+
+    // Review I2: the calls themselves ran in the screen's scope, so a rotation while one was out cancelled it after the
+    // server had acted (a code sent, a session minted). The answer is held until the caller is gone, then must land.
+    @Test fun `a code sent while the screen goes away still moves to the code step`() = runBlocking {
+        env.fake.on("POST", challenge, issued(90_000))
+        val held = env.fake.hold("POST", challenge)
+        val vm = vm(env.scope)
+        val caller = launch { vm.send("0500009999", Locale.he) }
+        withTimeout(10_000) { while (!held.isReached) delay(10) }
+        caller.cancel()
+        caller.join()
+        held.release()
+        withTimeout(10_000) { while (vm.state.value.challengeId == null) delay(10) }
+        assertEquals(PhoneStep.Code, vm.state.value.step)
+        assertEquals(1, env.fake.requestsTo("POST", challenge).size)
+    }
+
+    @Test fun `a verify answer that lands after the screen went away still signs in`() = runBlocking {
+        env.fake.on("POST", challenge, issued(90_000))
+        env.fake.on("POST", "$challenge/c1/verify", completed)
+        env.fake.on("POST", "/me/admission-checks", admitted)
+        val vm = vm(env.scope)
+        vm.send("0500009999", Locale.he)
+        val held = env.fake.hold("POST", "$challenge/c1/verify")
+        val caller = launch { vm.verify("123456") }
+        withTimeout(10_000) { while (!held.isReached) delay(10) }
+        caller.cancel()
+        caller.join()
+        held.release()
+        withTimeout(10_000) { while (env.fake.requestsTo("POST", "/me/admission-checks").isEmpty()) delay(10) }
+        assertEquals(1, env.gateway.calls.count { it.startsWith("import:") })
+        assertEquals(1, env.fake.requestsTo("POST", "$challenge/c1/verify").size)
+    }
+
+    @Test fun `a desk request opened while the screen goes away keeps its ticket`() = runBlocking {
+        env.fake.on("POST", challenge, issued(90_000))
+        env.fake.on("POST", deskOpen, deskOpened)
+        val vm = vm(env.scope)
+        vm.send("0500009999", Locale.he)
+        now += 91_000
+        withTimeout(10_000) { while (!vm.state.value.deskOffered) delay(10) }
+        val held = env.fake.hold("POST", deskOpen)
+        val caller = launch { vm.deskInstead() }
+        withTimeout(10_000) { while (!held.isReached) delay(10) }
+        caller.cancel()
+        caller.join()
+        held.release()
+        withTimeout(10_000) { while (vm.desk.state.value.ticket == null) delay(10) }
+        assertEquals("A1B2C3", vm.desk.state.value.ticket?.reference)
+        assertEquals(1, env.fake.requestsTo("POST", deskOpen).size)
     }
 
     @Test fun `wrong_code_shows_challenge_invalid`() = runTest {

@@ -7,7 +7,10 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.testDeskTickets
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -123,6 +126,38 @@ class DeskSignInModelTest {
         assertNull(store.load())
         assertTrue(env.gateway.calls.any { it.startsWith("import:") })
         assertEquals(1, env.fake.requestsTo("POST", "/me/admission-checks").size)
+    }
+
+    // Review I3: the poll ran in the screen's lifecycle, so the screen turning off while the approved answer was out
+    // cancelled the one call that carries the session; the next poll then read `claimed`. The answer is held until the
+    // poller is gone, then must still sign the person in.
+    @Test fun `an approved answer that lands after the poller stopped still signs in`() = runBlocking {
+        store.save(ticket)
+        env.fake.on("POST", status, statusJson("approved", session = true))
+        val m = model()
+        val held = env.fake.hold("POST", status)
+        val poller = launch { m.poll() }
+        withTimeout(10_000) { while (!held.isReached) delay(10) }
+        poller.cancel()
+        poller.join()
+        held.release()
+        withTimeout(10_000) { while (m.state.value.ticket != null) delay(10) }
+        assertTrue(env.gateway.calls.any { it.startsWith("import:") })
+        assertNull(m.state.value.notice)
+        assertNull(store.load())
+    }
+
+    @Test fun `a desk request opened while the caller goes away keeps its ticket`() = runBlocking {
+        env.fake.on("POST", open, opened)
+        val m = model()
+        val held = env.fake.hold("POST", open)
+        val caller = launch { m.open(phone) }
+        withTimeout(10_000) { while (!held.isReached) delay(10) }
+        caller.cancel()
+        caller.join()
+        held.release()
+        withTimeout(10_000) { while (m.state.value.ticket == null) delay(10) }
+        assertEquals(ticket, store.load())
     }
 
     @Test fun `approved_imports_before_clearing`() {
