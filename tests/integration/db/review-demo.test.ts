@@ -1,0 +1,242 @@
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { demoMain } from '../../../packages/branch-setup/src/demo-cli.js';
+import { seedDemo } from '../../../packages/branch-setup/src/demo.js';
+import postgres from 'postgres';
+import { DATABASE_URL, asApi, asApiRaw, expectRule, owner, roleUrl } from './support/db.js';
+import {
+  randomPhone,
+  registerPhone,
+  seedAccount,
+  seedBranch,
+  seedMember,
+  seedSession,
+  seedStaff,
+  seedStaffActor,
+} from './support/fixtures.js';
+
+// Phone sign-in server plan, Task 7: store-review logins and the demo organization. A review number signs in with a
+// fixed code, but only when every row that holds the number is in an organization the operator marked is_demo.
+
+/** A member of a fresh organization whose number is registered, as a signed-in member's would be. */
+async function memberPhoneIn(b: { orgId: string; branchId: string }): Promise<string> {
+  const phone = randomPhone();
+  const { memberId } = await seedMember(b, { phone });
+  await registerPhone(b, memberId, phone);
+  return phone;
+}
+
+const makeDemo = (orgId: string) => owner`update app.organizations set is_demo = true where id = ${orgId}`;
+const reviewOk = async (phone: string) =>
+  (await owner`select app.sign_in_review_phone_ok(${phone}) as ok`)[0]!['ok'] as boolean;
+
+describe('organizations.is_demo', () => {
+  it('app_api cannot set is_demo', async () => {
+    const b = await seedBranch();
+    const manager = await seedStaffActor(b, 'manager', { write: true });
+    const ctx = { orgId: b.orgId, branchId: b.branchId, actor: manager };
+    await expectRule(
+      asApi(ctx, (tx) => tx`update app.organizations set is_demo = true where id = ${b.orgId}`),
+      'FORBIDDEN',
+    );
+    // the same manager still edits the rest of the row, and the flag stays false
+    await asApi(ctx, (tx) => tx`update app.organizations set name = ${'renamed-' + b.orgId} where id = ${b.orgId}`);
+    expect((await owner`select is_demo from app.organizations where id = ${b.orgId}`)[0]!['is_demo']).toBe(false);
+  });
+
+  it('the database owner sets and clears it', async () => {
+    const b = await seedBranch();
+    await makeDemo(b.orgId);
+    expect((await owner`select is_demo from app.organizations where id = ${b.orgId}`)[0]!['is_demo']).toBe(true);
+    await owner`update app.organizations set is_demo = false where id = ${b.orgId}`;
+    expect((await owner`select is_demo from app.organizations where id = ${b.orgId}`)[0]!['is_demo']).toBe(false);
+  });
+});
+
+describe('sign_in_review_phone_ok', () => {
+  it('is false with no rows, false when one row is in a normal organization, true when every row is in demo organizations', async () => {
+    expect(await reviewOk(randomPhone())).toBe(false);
+
+    const a = await seedBranch();
+    const phone = await memberPhoneIn(a);
+    expect(await reviewOk(phone)).toBe(false); // a normal organization
+    await makeDemo(a.orgId);
+    expect(await reviewOk(phone)).toBe(true); // every row is in a demo organization
+
+    const normal = await seedBranch();
+    await seedStaff(normal.orgId, phone); // the same number is also staff in a normal organization
+    expect(await reviewOk(phone)).toBe(false);
+
+    const demoToo = await seedBranch();
+    await makeDemo(demoToo.orgId);
+    const staffPhone = randomPhone();
+    await seedStaff(demoToo.orgId, staffPhone); // a staff-only number in a demo organization
+    expect(await reviewOk(staffPhone)).toBe(true);
+  });
+
+  it('app_api may call it', async () => {
+    const b = await seedBranch();
+    await makeDemo(b.orgId);
+    const phone = await memberPhoneIn(b);
+    const rows = await asApiRaw((tx) => tx`select app.sign_in_review_phone_ok(${phone}) as ok`);
+    expect(rows[0]!['ok']).toBe(true);
+  });
+});
+
+describe('seedDemo', () => {
+  const ids = () => ({ orgId: randomUUID(), branchId: randomUUID(), trainerId: randomUUID(), memberId: randomUUID(), customerId: randomUUID() });
+
+  it('creates one demo organization with a trainer and a member assigned to them, and a second run creates nothing', async () => {
+    const one = ids();
+    const input = { memberPhone: randomPhone(), trainerPhone: randomPhone(), ids: one };
+    const first = await seedDemo(owner, input);
+    expect(first.created).toBeGreaterThan(0);
+
+    expect((await owner`select is_demo from app.organizations where id = ${one.orgId}`)[0]!['is_demo']).toBe(true);
+    const hours = await owner`select count(*)::int as n from app.branch_opening_hours where branch_id = ${one.branchId}`;
+    expect(hours[0]!['n']).toBe(8);
+    const [trainer] = await owner`
+      select state, account_id, phone_e164 from app.staff_members where id = ${one.trainerId} and organization_id = ${one.orgId}`;
+    expect(trainer).toMatchObject({ state: 'invited', account_id: null, phone_e164: input.trainerPhone });
+    const grants = await owner`
+      select role from app.staff_role_grants where staff_id = ${one.trainerId} and branch_id = ${one.branchId} and revoked_at is null`;
+    expect(grants.map((g) => g['role'])).toEqual(['trainer']);
+    const [assignment] = await owner`
+      select trainer_staff_id, valid_until from app.trainer_assignments where member_id = ${one.memberId}`;
+    expect(assignment).toMatchObject({ trainer_staff_id: one.trainerId, valid_until: null });
+    const [member] = await owner`select phone_e164, active, admission_state from app.member_records where id = ${one.memberId}`;
+    expect(member).toMatchObject({ phone_e164: input.memberPhone, active: true, admission_state: 'registered' });
+    expect((await owner`select count(*)::int as n from app.phone_registry where member_id = ${one.memberId}`)[0]!['n']).toBe(1);
+    // the review gate follows from the rows
+    expect(await reviewOk(input.memberPhone)).toBe(true);
+    expect(await reviewOk(input.trainerPhone)).toBe(true);
+
+    const second = await seedDemo(owner, input);
+    expect(second.created).toBe(0);
+  });
+
+  it('refuses a login that is not the database owner, and writes nothing', async () => {
+    const one = ids();
+    const notOwner = postgres(roleUrl('app_operator', 'local-only-operator'), { max: 1, onnotice: () => {} });
+    try {
+      await expect(seedDemo(notOwner, { memberPhone: randomPhone(), trainerPhone: randomPhone(), ids: one })).rejects.toThrow('NOT_OWNER');
+    } finally {
+      await notOwner.end({ timeout: 5 });
+    }
+    expect((await owner`select 1 from app.organizations where id = ${one.orgId}`).length).toBe(0);
+  });
+});
+
+describe('demoMain', () => {
+  const lines = () => {
+    const out: string[] = [];
+    return { out, push: (l: string) => out.push(l) };
+  };
+  const logins = (member: string, trainer: string) =>
+    JSON.stringify([
+      { phone_e164: member, code: '246810' },
+      { phone_e164: trainer, code: '135790' },
+    ]);
+
+  it('refuses a non-local database without --confirm, before connecting, and prints no phone or code', async () => {
+    const member = randomPhone();
+    const trainer = randomPhone();
+    const l = lines();
+    const code = await demoMain(
+      [],
+      { SETUP_DATABASE_URL: 'postgresql://postgres@db.invalid:5432/postgres', REVIEW_LOGINS: logins(member, trainer) },
+      l.push,
+    );
+    expect(code).toBe(2);
+    expect(l.out).toEqual(['Refused: add --confirm 1e1fe872 for a non-local database.']);
+  });
+
+  it('refuses a wrong --confirm value', async () => {
+    const l = lines();
+    const code = await demoMain(
+      ['--confirm', '58f26f81'],
+      { SETUP_DATABASE_URL: 'postgresql://postgres@db.invalid:5432/postgres', REVIEW_LOGINS: logins(randomPhone(), randomPhone()) },
+      l.push,
+    );
+    expect(code).toBe(2);
+    expect(l.out).toEqual(['Refused: add --confirm 1e1fe872 for a non-local database.']);
+  });
+
+  it.each([undefined, '', 'not json', '[]', JSON.stringify([{ phone_e164: '+972500000099', code: '246810' }])])(
+    'refuses REVIEW_LOGINS %j, which does not name a member and a trainer',
+    async (value) => {
+      const l = lines();
+      const code = await demoMain([], { SETUP_DATABASE_URL: DATABASE_URL, REVIEW_LOGINS: value }, l.push);
+      expect(code).toBe(2);
+      expect(l.out).toEqual(['Refused: REVIEW_LOGINS must list the member first and the trainer second.']);
+    },
+  );
+
+  it('seeds the local database, then a second run creates nothing, and neither prints a phone or a code', async () => {
+    const member = randomPhone();
+    const trainer = randomPhone();
+    const env = { SETUP_DATABASE_URL: DATABASE_URL, REVIEW_LOGINS: logins(member, trainer) };
+    const first = lines();
+    expect(await demoMain([], env, first.push)).toBe(0);
+    const second = lines();
+    expect(await demoMain([], env, second.push)).toBe(0);
+    expect(second.out).toContain('Created 0 rows.');
+    for (const line of [...first.out, ...second.out]) {
+      expect(line).not.toContain(member);
+      expect(line).not.toContain(trainer);
+      expect(line).not.toContain('246810');
+      expect(line).not.toContain('135790');
+    }
+  });
+});
+
+describe('sign_in_lookup for a review number', () => {
+  const MONTHS = (n: number) => `${n} months`;
+
+  /** An enabled account holding the phone and last used `months` ago. */
+  async function accountUnusedFor(phone: string, months: number): Promise<string> {
+    const id = await seedAccount();
+    await owner`
+      update app.app_accounts
+         set verified_phone_e164 = ${phone}, phone_verified_at = now(), phone_proof_revision = 1,
+             created_at = now() - ${MONTHS(months + 1)}::interval
+       where id = ${id}`;
+    await seedSession(id);
+    await owner`
+      update app.session_access
+         set signed_in_at = now() - ${MONTHS(months)}::interval, created_at = now() - ${MONTHS(months)}::interval,
+             last_seen_at = now() - ${MONTHS(months)}::interval
+       where account_id = ${id}`;
+    return id;
+  }
+  const dormant = async (phone: string) =>
+    (await asApiRaw((tx) => tx`select dormant from app.sign_in_lookup(${phone})`))[0]!['dormant'] as boolean;
+
+  it('a review number unused for 13 months is not dormant; the same in a normal organization is', async () => {
+    const demo = await seedBranch();
+    await makeDemo(demo.orgId);
+    const reviewPhone = await memberPhoneIn(demo);
+    await accountUnusedFor(reviewPhone, 13);
+    expect(await dormant(reviewPhone)).toBe(false);
+
+    const normal = await seedBranch();
+    const normalPhone = await memberPhoneIn(normal);
+    await accountUnusedFor(normalPhone, 13);
+    expect(await dormant(normalPhone)).toBe(true);
+
+    // a number held by a normal organization as well is not a review number, so it is dormant too
+    const both = await seedBranch();
+    const mixedPhone = await memberPhoneIn(demo);
+    await seedStaff(both.orgId, mixedPhone);
+    await accountUnusedFor(mixedPhone, 13);
+    expect(await dormant(mixedPhone)).toBe(true);
+  });
+
+  it('an account used a month ago is not dormant, in either kind of organization', async () => {
+    const demo = await seedBranch();
+    await makeDemo(demo.orgId);
+    const phone = await memberPhoneIn(demo);
+    await accountUnusedFor(phone, 1);
+    expect(await dormant(phone)).toBe(false);
+  });
+});

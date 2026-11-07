@@ -139,6 +139,54 @@ describe('IP_KEY (phone sign-in public limits)', () => {
   });
 });
 
+describe('REVIEW_LOGINS (store-review logins)', () => {
+  const issuePaths = (value: string): PropertyKey[][] => {
+    try {
+      parseEnv({ ...BASE, VERIFY_MODE: 'fake', REVIEW_LOGINS: value });
+    } catch (err) {
+      return (err as { issues: { path: PropertyKey[] }[] }).issues.map((i) => i.path);
+    }
+    return [];
+  };
+  const entry = (n: number) => ({ phone_e164: `+97250000000${n}0`, code: '246810' });
+
+  it('is optional, and a valid JSON list parses to the array', () => {
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake' }).REVIEW_LOGINS).toBeUndefined();
+    const list = [entry(1), entry(2)];
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake', REVIEW_LOGINS: JSON.stringify(list) }).REVIEW_LOGINS).toEqual(list);
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake', REVIEW_LOGINS: JSON.stringify([]) }).REVIEW_LOGINS).toEqual([]);
+  });
+
+  it('an empty value counts as unset, so the API still starts', () => {
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake', REVIEW_LOGINS: '' }).REVIEW_LOGINS).toBeUndefined();
+  });
+
+  it('REVIEW_LOGINS must be a JSON list of a phone and a six-digit code', () => {
+    expect(issuePaths('not json')).toEqual([['REVIEW_LOGINS']]);
+    expect(issuePaths(JSON.stringify({ phone_e164: '+972500000010', code: '246810' }))).toEqual([['REVIEW_LOGINS']]);
+    expect(issuePaths(JSON.stringify([{ phone_e164: 'abc', code: '246810' }]))).toEqual([['REVIEW_LOGINS']]);
+    expect(issuePaths(JSON.stringify([{ phone_e164: '+972500000010', code: '24681' }]))).toEqual([['REVIEW_LOGINS']]);
+    expect(issuePaths(JSON.stringify([{ phone_e164: '+972500000010', code: '2468101' }]))).toEqual([['REVIEW_LOGINS']]);
+    expect(issuePaths(JSON.stringify([{ phone_e164: '+972500000010', code: 'abcdef' }]))).toEqual([['REVIEW_LOGINS']]);
+    expect(issuePaths(JSON.stringify([{ phone_e164: '+972500000010', code: '246810', extra: 1 }]))).toEqual([['REVIEW_LOGINS']]);
+    expect(issuePaths(JSON.stringify([1, 2, 3, 4, 5, 6].map(entry)))).toEqual([['REVIEW_LOGINS']]);
+    expect(issuePaths(JSON.stringify([1, 2, 3, 4, 5].map(entry)))).toEqual([]);
+  });
+
+  it('the error text never contains the code', () => {
+    const bad = { ...BASE, VERIFY_MODE: 'fake', REVIEW_LOGINS: JSON.stringify([{ phone_e164: 'abc', code: '246810' }]) };
+    expect(() => parseEnv(bad)).toThrow();
+    let text = '';
+    try {
+      parseEnv(bad);
+    } catch (err) {
+      text = `${String(err)} ${JSON.stringify((err as { issues: unknown }).issues)}`;
+    }
+    expect(text).not.toBe('');
+    expect(text).not.toContain('246810');
+  });
+});
+
 describe('DESKTOP_MIN_VERSION', () => {
   it('is optional and must be major.minor.patch', () => {
     expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake' }).DESKTOP_MIN_VERSION).toBeUndefined();

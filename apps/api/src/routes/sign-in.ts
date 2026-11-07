@@ -69,6 +69,16 @@ export function signInRoutes(deps: AppDeps): Hono<AppEnv> {
           throw err;
         }
 
+        // A store-review number (REVIEW_LOGINS) whose rows are all in demo organizations is given its fixed code instead
+        // of a generated one and is sent nothing. The database decides; the limits above and the answer below are the same
+        // as for any number (D181). The fixed code only ever leaves here as a digest.
+        let reviewCode: string | null = null;
+        const listed = deps.env.REVIEW_LOGINS?.find((e) => e.phone_e164 === phone);
+        if (listed !== undefined) {
+          const [verdict] = await tx.execute<{ ok: boolean }>(sql`select app.sign_in_review_phone_ok(${phone}) as ok`);
+          if (verdict?.ok === true) reviewCode = listed.code;
+        }
+
         const rows = await tx.execute<{
           challenge_id: string | null;
           expires_at: string | null;
@@ -79,7 +89,7 @@ export function signInRoutes(deps: AppDeps): Hono<AppEnv> {
           select challenge_id, expires_at::text as expires_at, resend_after::text as resend_after, wait_seconds, send
             from app.sign_in_code_start(
               ${id}::uuid, ${phone}, ${body.client}, ${body.install_id.toLowerCase()}::uuid, ${clientKey}::text,
-              ${codeDigest(deps.codeKey, id, code)}::bytea, ${codeDigest(deps.codeKey, id, unguessable())}::bytea,
+              ${codeDigest(deps.codeKey, id, reviewCode ?? code)}::bytea, ${codeDigest(deps.codeKey, id, unguessable())}::bytea,
               ${ip}::bytea, make_interval(secs => ${CHALLENGE_TTL_MS / 1000}), make_interval(secs => ${RESEND_AFTER_MS / 1000}),
               ${MAX_PER_HOUR}::int, ${MAX_FAILED_CHECKS_PER_DAY}::int)`);
         const row = rows[0];
@@ -91,7 +101,7 @@ export function signInRoutes(deps: AppDeps): Hono<AppEnv> {
         }
 
         // The daily send budget is spent only for a code that is really sent. Past it the answer stays the same 201.
-        let send = row.send === true;
+        let send = row.send === true && reviewCode === null;
         if (send) {
           const used = await spendPublicBudget(tx, limits.sendGlobalDay, Buffer.alloc(1));
           if (used === null) {

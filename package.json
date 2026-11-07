@@ -15,6 +15,7 @@
     "typecheck": "tsc -p packages/booking-domain/tsconfig.json && tsc -p tests/integration/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/api-contract/tsconfig.json && tsc -p packages/api-client/tsconfig.json && npx tsc -p packages/strings/tsconfig.json && tsc -p packages/client-core/tsconfig.json && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json && tsc -p apps/desktop/tsconfig.e2e.json && tsc -p packages/member-import/tsconfig.json && tsc -p packages/branch-setup/tsconfig.json",
     "member-import": "tsx packages/member-import/src/cli.ts",
     "branch-setup": "tsx packages/branch-setup/src/cli.ts",
+    "review:seed-demo": "tsx packages/branch-setup/src/demo-cli.ts",
     "openapi:generate": "tsx scripts/openapi/generate.ts",
     "strings:kotlin": "tsx packages/strings/scripts/generate-kotlin.ts",
     "openapi:check": "node scripts/openapi/check.mjs",
