@@ -2962,3 +2962,17 @@ The first trials found three problems, all fixed before this commit:
 **Next action:** review and merge the docs PR; then the UI/UX setup in claude-setup (D374) and a sign-in plan for D376-D379.
 
 **Commit or PR / uncommitted work:** committed on branch `docs/idea-pipeline-decisions`; PR to follow.
+
+## 2026-11-07 - Claude - phone sign-in server plan and owner answers D383-D386
+
+**Changed files:** `docs/DECISIONS.md` (new rows D383-D386), `docs/superpowers/specs/2026-11-07-phone-sign-in-design.md` (new: the sign-in design, with the accepted critique as section 8), `docs/superpowers/plans/2026-11-07-phone-sign-in-server.md` (new: the P1 server plan, S1 and T1-T8), `docs/STATUS.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D383-D386 are the user's explicit answers on 2026-11-07 (AskUserQuestion, the recommended options each time) to the critique's four owner questions. The design, the critique and the plan are Claude's work (a research and critique workflow, then workflow wf_31cd8fa7-69a: an Opus draft, two independent Opus reviews and a fix pass). Their plan-time defaults are not user decisions; the plan's Task 8 records them as an implementation note. D384's row says "manager family", but the plan leaves the fitness manager out of the revoke and recovery permissions, as `members.admission` does (assistant default, plan T8 note item 13), for the owner to confirm.
+
+**Verification:** docs only; no code was built or run. The two reviewers checked the plan's paths, functions, columns, migration numbering and error count (106) against the code, and the fix pass applied their findings. D383-D386 were inserted with a byte-preserving script, and `docs/DECISIONS.md` kept its CRLF count. `node scripts/update-manifest.mjs` ran after `git add`, and the commit hook accepted the manifest.
+
+**Open questions:** the fitness manager on the revoke and recovery permissions (above); the owner's approval of the seven new error texts in the plan's strings table, Hebrew included; where staff photos come from (design Q1) and where the form-of-address question goes (design Q2), both for P2 and P3; the hosted token-verification rate limit and the daily send budget against launch-day volume; area and chain managers' tour rights and how long tour guest data is kept (D382); the trademark search for the final name (D372).
+
+**Next action:** the owner reviews the plan and picks how it runs; then S1 on the local stack, then T1-T8. P1 must not serve real users, staging included, until plan R ships the S1 configuration.
+
+**Commit or PR / uncommitted work:** committed on branch `docs/phone-sign-in-plan`; PR with auto-merge.

@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 231648,
-      "sha256": "d3b67b4efafc56d49448998bb7a2fc573436c19c16f36bac0351f7d640c84417"
+      "bytes": 233999,
+      "sha256": "ce61e2cba112bb25ccb88eecc7ededbd449d06d3c8991777ffb8de544b6c2b6f"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 65026,
-      "sha256": "c6a27c2c02eb1a1ad04e0ae8e0bbb409e1a7bba6297aa88c697f28c494bc0b47"
+      "bytes": 65633,
+      "sha256": "5ec68161c0b38af8da6de29fad536e2a259937875766a2ec166be5fef3f24878"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 434758,
-      "sha256": "7b23b24ea3d188a94938b64b84d333e5f6c48c68ed823632ca8b6985f2447c81"
+      "bytes": 437113,
+      "sha256": "07699f6c0bb43b709320b18caaf167dace0dca6332001147c8fa71a4e36bf52b"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3132,6 +3132,16 @@
       "path": "docs/superpowers/plans/2026-11-07-branch-setup.md",
       "bytes": 17148,
       "sha256": "0f748803f87b4ac8bc961389da6b53c78d3a1ac5c35b66f7a4ff0f05fbb7a142"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-07-phone-sign-in-server.md",
+      "bytes": 122760,
+      "sha256": "b7584c75ef18da7586d50cff4fdfb3fff45d0fdd0bb67be766fbd9bd09c79374"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-11-07-phone-sign-in-design.md",
+      "bytes": 45341,
+      "sha256": "dfff812c9868be1759b7a0395b2c748e04c83264ce7551ef24e62e1e35cb8f44"
     }
   ]
 }
