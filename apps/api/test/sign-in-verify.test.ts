@@ -175,6 +175,31 @@ describe('POST /auth/sign-in/codes/:id/verify', () => {
     expect(minter.created).toHaveLength(1); // the account made by the first try is the one the retry found
   });
 
+  it('a correct code costs no attempt: four wrong codes, then the right code failing to mint twice, then the right code signs in', async () => {
+    const { id, install } = await codeFor(await memberPhoneNumber());
+    for (let i = 0; i < 4; i += 1) expect((await verify(id, '000000', install)).status).toBe(401);
+    minter.failWith = new DomainError('TEMPORARILY_UNAVAILABLE');
+    expect((await verify(id, '123456', install)).status).toBe(503);
+    expect((await verify(id, '123456', install)).status).toBe(503);
+    minter.failWith = undefined;
+    const res = await verify(id, '123456', install);
+    expect([res.status, res.status === 200 ? undefined : await problem(res)]).toEqual([200, undefined]);
+  });
+
+  it('retries of a correct code during an Auth outage do not pause the number', async () => {
+    const roomy = testApp({
+      sessionMinter: minter,
+      publicLimits: { checkIpHour: { bucket: `check:${randomUUID()}`, max: 1000, windowSeconds: 3600 } },
+    });
+    const { id, install } = await codeFor(await memberPhoneNumber(), roomy.app);
+    minter.failWith = new DomainError('TEMPORARILY_UNAVAILABLE');
+    for (let i = 0; i < 11; i += 1) expect((await verify(id, '123456', install, roomy.app)).status).toBe(503);
+    minter.failWith = undefined;
+    const res = await verify(id, '123456', install, roomy.app);
+    expect([res.status, res.status === 200 ? undefined : await problem(res)]).toEqual([200, undefined]);
+    await roomy.db.$client.end({ timeout: 1 });
+  });
+
   it('a failure after the mint revokes the minted session', async () => {
     const { id, install } = await codeFor(await memberPhoneNumber());
     // The Auth session vanishes between the mint and the registration.

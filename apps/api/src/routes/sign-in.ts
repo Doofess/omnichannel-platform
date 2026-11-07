@@ -154,6 +154,8 @@ export function signInRoutes(deps: AppDeps): Hono<AppEnv> {
 
     // 2. The code, compared in constant time. A wrong code leaves the counted attempt and the open challenge as they are.
     if (!codeMatches(deps.codeKey, id, body.code, attempt.code_digest)) throw new DomainError('CHALLENGE_INVALID');
+    // A correct code gives its attempt back, in a transaction of its own, so a later Auth or mint failure costs the person nothing.
+    await withPublicWrite(deps.db, (tx) => tx.execute(sql`select app.sign_in_code_matched(${id}::uuid, ${install}::uuid)`));
 
     // 3. The account. A disabled, recovery-locked or dormant one refuses after the challenge is spent.
     let accountId: string;

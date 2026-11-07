@@ -174,6 +174,40 @@ describe('sign_in_code_attempt', () => {
   });
 });
 
+describe('sign_in_code_matched', () => {
+  const matched = (challenge: string, install: string) =>
+    asApiRaw((tx) => tx`select app.sign_in_code_matched(${challenge}::uuid, ${install}::uuid)`);
+  const row = async (id: string) =>
+    (await owner`select attempts, code_matched_at is not null as matched, state from app.phone_challenges where id = ${id}`)[0]!;
+
+  it('sign_in_code_matched gives the attempt back and marks the challenge; sign_in_consume accepts a matched challenge with no attempts left counted', async () => {
+    const { phone } = await registeredPhone();
+    const install = randomUUID();
+    const [c] = await asApiRaw((tx) => start(tx, { phone, install }));
+    const id = c!.challenge_id as string;
+
+    await attempt(id, install);
+    expect(await row(id)).toMatchObject({ attempts: 1, matched: false });
+    await matched(id, randomUUID()); // another install: nothing happens
+    expect(await row(id)).toMatchObject({ attempts: 1, matched: false });
+    await matched(id, install);
+    expect(await row(id)).toMatchObject({ attempts: 0, matched: true, state: 'open' });
+    await matched(id, install); // asked again: the attempt is not given back twice
+    expect(await row(id)).toMatchObject({ attempts: 0, matched: true });
+    await matched(randomUUID(), install); // an unknown challenge is not an error
+
+    await asApiRaw((tx) => tx`select app.sign_in_consume(${id}::uuid)`);
+    expect(await row(id)).toMatchObject({ state: 'verified' });
+  });
+
+  it('sign_in_consume still refuses a challenge nobody checked', async () => {
+    const { phone } = await registeredPhone();
+    const install = randomUUID();
+    const [c] = await asApiRaw((tx) => start(tx, { phone, install }));
+    await expectRule(asApiRaw((tx) => tx`select app.sign_in_consume(${c!.challenge_id}::uuid)`), 'CHALLENGE_INVALID');
+  });
+});
+
 describe('phone_challenges shape', () => {
   it('a sign_in row with an account is refused by the shape CHECK', async () => {
     const acct = await seedAccount();
