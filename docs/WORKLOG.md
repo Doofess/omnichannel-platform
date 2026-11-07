@@ -2915,3 +2915,36 @@ The first trials found three problems, all fixed before this commit:
 **Next action:** merge this PR. Then the user connects the Samsung by USB, with USB debugging on, and runs the script, or asks Claude to.
 
 **Commit or PR / uncommitted work:** `feat/android-phone-testing`, PR with auto-merge.
+
+## 2026-11-07 — Claude — Android test app: port guard in the API runner, a fresh account for the manager phone
+
+**Changed files:** `apps/api/src/port-in-use.ts` (new), `apps/api/test/port-in-use.test.ts` (new), `apps/api/src/dev.ts`, `scripts/android-device.sh`, `scripts/android/device-setup.mts`, `apps/android/README.md`, `docs/STATUS.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decisions:** none new. The user asked to "fix the problems you have hit" while building the phone script (PR #94). Each one is fixed at its cause:
+- **The leftover `wrangler dev`** (the bookandry site, started by Claude) held `127.0.0.1:8787`. It is stopped, by PID.
+- **The API started beside another program.** On Windows, the API's listen on every address succeeded while another program held `127.0.0.1` on the same port, so `adb reverse` and the emulator's `10.0.2.2` reached that program. `apps/api/src/dev.ts` now checks both `127.0.0.1` and `::1` first, through the new `portInUse` in `apps/api/src/port-in-use.ts`. If either answers, it exits 1 with "Port N is already in use on this PC". `scripts/android-device.sh` runs the same check before its build (exit 2), instead of its own inline copy.
+- **The manager phone was tied to an old local account.** The first local account to verify 050-970-0001 keeps the manager row: another account verifying it is refused (STAFF_PHONE_TAKEN). branch-setup also links every enabled account that verified the phone, so unlinking the row alone was undone by the next run. That was seen on a trial run, at version 4. The setup step now names the account that holds the number. `--new-account` runs before branch-setup and, in one transaction:
+  - disables the enabled local accounts that verified the phone (a disabled account no longer holds the number, as `tests/integration/db/desk-verification.test.ts` pins);
+  - sets the manager row back to `invited` with no account.
+
+  The next account to verify the phone then becomes the manager. A wrong argument prints the usage and exits 2.
+
+**Verification:**
+- `npx -y pnpm@12.4.1 exec vitest run --project api apps/api/test/port-in-use.test.ts`: RED first (module not found), then 3/3. The tests cover a free port, a port held on `127.0.0.1` only, and a port held on `::1` only.
+- The guard:
+  - with a test program holding `127.0.0.1:<port>`, `dev.ts` exited 1 with the message, and the script exited 2;
+  - on a free port, `dev.ts` printed "api listening on http://localhost:8790".
+- The setup step:
+  - without the flag, it printed "050-970-0001 is linked to the local account tester@example.com…";
+  - with `--new-account`, it printed "Disabled the local account tester@example.com…";
+  - a plain re-run linked nothing: the row stayed `invited` and unlinked;
+  - `--bogus` exited 2 with the usage.
+- **End to end through the API on port 8790:** a brand-new synthetic account signed up on the local Supabase and verified +972509700001 with the code 123456, which answered `{"verified":true,"next":"admission"}`. `/me` then listed Landmark with `staff_roles: ["manager"]` on the same staff row. `--new-account` then disabled that check account. A second `--new-account` printed "No local account holds 050-970-0001", and the row is `invited` again, ready for the user's own sign-up on the Samsung.
+- `npx -y pnpm@12.4.1 typecheck` passed. `device-setup.mts`, which is in no tsconfig, passed `tsc --noEmit --strict` on its own. `bash -n scripts/android-device.sh` passed. The `api` project passed: 75 files, 1544 passed and 6 skipped.
+- The API process started for the check was stopped by PID.
+
+**Open questions / follow-ups:** none for this change. Still to do: a staging build to use away from the PC, after Meta Step 2.
+
+**Next action:** merge this PR. Then the user connects the Samsung by USB, runs `bash scripts/android-device.sh`, creates an account in the app and verifies 050-970-0001 with the code 123456.
+
+**Commit or PR / uncommitted work:** `fix/dev-port-guard`, PR with auto-merge.

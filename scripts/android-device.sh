@@ -4,9 +4,13 @@
 #   2. builds and installs the debug app ("GymBro (dev)") pointed at 127.0.0.1;
 #   3. forwards the phone's ports for the API (8790, or OMNI_DEVICE_API_PORT) and Supabase (54321) to this PC through adb;
 #   4. runs the local API there with VERIFY_MODE=dev (code 123456, nothing is sent) until Ctrl+C.
+# --new-account frees the manager phone from the local account that verified it before, for a fresh sign-up.
 # Local only: no cloud resource and no 1Password value. The local stack is shared by every worktree, so this script
 # never starts, stops or resets it. The API port is not the usual 8787, which `wrangler dev` also takes by default.
 set -euo pipefail
+if [ $# -gt 1 ] || { [ $# -eq 1 ] && [ "$1" != --new-account ]; }; then
+  echo "Usage: bash scripts/android-device.sh [--new-account]"; exit 2
+fi
 cd "$(dirname "$0")/.." || exit 2
 L="${TMPDIR:-/tmp}/omni-android-device"
 mkdir -p "$L"
@@ -19,20 +23,8 @@ ADB="$SDK/platform-tools/adb"
 [ -x "$ADB" ] || [ -x "$ADB.exe" ] || { echo "adb not found in $SDK/platform-tools (install Android SDK Platform-Tools)"; exit 2; }
 if ! java -version 2>&1 | head -1 | grep -q '"17\.'; then echo "java 17 required"; exit 2; fi
 
-# 1. the API port must be free on both loopback addresses: adb forwards to 127.0.0.1, and another server holding that
-#    address alone would answer the phone while the API still starts on the IPv6 side
-port_free() {
-  node -e "
-    const net = require('node:net'), port = Number(process.argv[1]);
-    let left = 2, open = false;
-    for (const host of ['127.0.0.1', '::1']) {
-      let done = false;
-      const s = net.connect({ host, port });
-      const end = (o) => { if (done) return; done = true; open ||= o; s.destroy(); if (--left === 0) process.exit(open ? 1 : 0); };
-      s.setTimeout(1500, () => end(false)); s.on('connect', () => end(true)); s.on('error', () => end(false));
-    }" "$1"
-}
-if ! port_free "$PORT"; then
+# 1. the API port must be free on both loopback addresses (the API runner checks again; this fails before the build)
+if ! npx tsx apps/api/src/port-in-use.ts "$PORT"; then
   echo "Port $PORT is already in use on this PC. Stop that program, or pick another port: OMNI_DEVICE_API_PORT=8791"; exit 2
 fi
 
@@ -60,7 +52,7 @@ if [ -z "${ANDROID_SERIAL:-}" ]; then
 fi
 
 # 4. the API role's local password, then the branch and its manager
-npx tsx scripts/android/device-setup.mts
+npx tsx scripts/android/device-setup.mts "$@"
 
 # 5. build and install (BuildConfig takes the URLs at build time)
 if [ ! -f apps/android/local.properties ]; then
@@ -89,7 +81,7 @@ unset VERCEL_ENV
 cat <<'EOF'
 
 On the phone, open "GymBro (dev)":
-  - Create an account with any email and password (local only; no email is sent).
+  - Sign in with the account named above, or create one with any email and password (local only; no email is sent).
   - Phone: 050-970-0001, code 123456. That number is the manager of Gold's Gym Landmark.
   - Keep the phone connected; this window runs the API until Ctrl+C.
 

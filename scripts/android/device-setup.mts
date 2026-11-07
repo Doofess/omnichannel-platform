@@ -1,6 +1,9 @@
 // Prepares the local stack for the Android test build on a phone (scripts/android-device.sh): the API login role's
 // local-only password, then the Landmark organization, branch and a synthetic first manager through branch-setup
 // (D368). Local database only; the phone and the operator id are synthetic, and no code is ever sent.
+// The first local account to verify the manager phone keeps it: another account verifying it is refused
+// (STAFF_PHONE_TAKEN), and branch-setup links every enabled account that verified it. --new-account disables those
+// local accounts and sets the manager row back to invited, so the next account to verify the phone becomes the manager.
 import postgres from 'postgres';
 import { main } from '../../packages/branch-setup/src/cli.js';
 import { LANDMARK } from '../../packages/branch-setup/src/spec.js';
@@ -13,10 +16,37 @@ const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const MANAGER_PHONE = '+972509700001';
 const OPERATOR_ID = '00000000-0000-4000-8000-000000000001';
 
+const args = process.argv.slice(2);
+if (args.some((a) => a !== '--new-account')) {
+  process.stdout.write('Usage: bash scripts/android-device.sh [--new-account]\n');
+  process.exit(2);
+}
+const newAccount = args.includes('--new-account');
+
 const sql = postgres(DB, { max: 1, connect_timeout: 5, onnotice: () => {} });
 try {
   // The same local-only password the database tests set (tests/integration/db/support/global-setup.ts).
   await sql.unsafe(`ALTER ROLE app_api_authenticator PASSWORD 'local-only-app-api'`);
+
+  // Before branch-setup, whose link step would otherwise link the old account again. A disabled account no longer
+  // holds the phone (tests/integration/db/desk-verification.test.ts).
+  if (newAccount) {
+    const released = await sql.begin(async (tx) => {
+      const gone = await tx<{ email: string | null }[]>`
+        update app.app_accounts a set access_state = 'disabled' from auth.users u
+         where u.id = a.id and a.verified_phone_e164 = ${MANAGER_PHONE} and a.access_state = 'enabled'
+        returning u.email`;
+      await tx`update app.staff_members set account_id = null, state = 'invited'
+                where organization_id = ${LANDMARK.orgId} and phone_e164 = ${MANAGER_PHONE}
+                  and account_id is not null and state <> 'disabled'`;
+      return gone.map((g) => g.email ?? 'an account without an email');
+    });
+    process.stdout.write(
+      released.length === 0
+        ? 'No local account holds 050-970-0001.\n'
+        : `Disabled the local account ${released.join(', ')}; the next account to verify 050-970-0001 becomes the manager.\n`,
+    );
+  }
 
   const code = await main(
     ['apply', '--manager-name', 'מנהל בדיקה'],
@@ -34,6 +64,17 @@ try {
   if ((r?.n ?? 0) === 0) {
     process.stdout.write('The local Landmark branch has another manager, so 050-970-0001 would not get in as one.\n');
     process.exit(1);
+  }
+
+  const [linked] = await sql<{ email: string | null }[]>`
+    select u.email
+      from app.staff_members s join auth.users u on u.id = s.account_id
+     where s.organization_id = ${LANDMARK.orgId} and s.phone_e164 = ${MANAGER_PHONE} and s.state <> 'disabled'`;
+  if (linked !== undefined) {
+    process.stdout.write(
+      `050-970-0001 belongs to the local account ${linked.email ?? 'without an email'}: sign in with it on the phone,\n` +
+        'or start over with a new account: bash scripts/android-device.sh --new-account\n',
+    );
   }
 } finally {
   await sql.end({ timeout: 1 });
