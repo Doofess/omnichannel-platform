@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 22932,
-      "sha256": "b52ee56b2b797aadf738f6771a4695e7cd3dd5812ce4848b0e3fd7f0344b5d65"
+      "bytes": 22983,
+      "sha256": "ca0101a0ddb3a00dd1ad1889acd80b3ebe7a95f21b1ad0204a9ea013e90a62c2"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 231628,
-      "sha256": "12c30d807a929c3fbca3e4d9a9e80bae008eb53b32d8c75212b23bd33b7269b7"
+      "bytes": 231648,
+      "sha256": "d3b67b4efafc56d49448998bb7a2fc573436c19c16f36bac0351f7d640c84417"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 70059,
-      "sha256": "d10187943ad3e3cb31aae02b1577954435443d0f53ffa51d40864fe356a10170"
+      "bytes": 70181,
+      "sha256": "e5f51e122570b608520d578f52ff52953025103400442fdfda94b0ecaddab32b"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 434605,
-      "sha256": "d81032afaead2a86155c21a1a60ce55c55ded30924343865bb26263209b502a2"
+      "bytes": 434758,
+      "sha256": "7b23b24ea3d188a94938b64b84d333e5f6c48c68ed823632ca8b6985f2447c81"
     },
     {
       "path": "FILE_MANIFEST.json",

@@ -2957,7 +2957,7 @@ The first trials found three problems, all fixed before this commit:
 
 **Verification:** a byte-preserving Python script made every edit and asserted each replaced text was found exactly once. Line endings were compared per file before and after (LF and CRLF counts): only the added lines changed the counts, and the one mixed file (`docs/STAFF_MEMBER_FLOWS.md`) kept its counts. The SHA-256 of `docs/DECISIONS.md` is unchanged. `node scripts/update-manifest.mjs` ran after `git add`. No product tests apply.
 
-**Open questions:** area and chain managers' tour rights and how long guest data is kept (D382); the trademark search for the final name (D372); the Claude Code setup for UI/UX work in claude-setup (D374). Left for the sign-in plan: where the form-of-address question goes now that there is no sign-up form (D149, D152), and the many other sign-in details in older docs (SMS_AND_SIGNIN_RESEARCH.md, WHATSAPP_SETUP.md, SCREEN_JOURNEYS.md), which still describe the removed methods.
+**Open questions:** where staff photos for the Windows photo-and-PIN sign-in (D379) come from, now that D376 removes the Google and Microsoft photos of D209 (sign-in plan); area and chain managers' tour rights and how long guest data is kept (D382); the trademark search for the final name (D372); the Claude Code setup for UI/UX work in claude-setup (D374). Left for the sign-in plan: where the form-of-address question goes now that there is no sign-up form (D149, D152), and the many other sign-in details in older docs (SMS_AND_SIGNIN_RESEARCH.md, WHATSAPP_SETUP.md, SCREEN_JOURNEYS.md), which still describe the removed methods.
 
 **Next action:** review and merge the docs PR; then the UI/UX setup in claude-setup (D374) and a sign-in plan for D376-D379.
 
