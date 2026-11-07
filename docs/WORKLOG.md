@@ -2764,3 +2764,36 @@ No `link` line: no staging account has verified that phone yet. The manager row 
 **Next action:** final review and its fix pass, then merge; after Meta's business verification, Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
 
 **Commit or PR / uncommitted work:** `feat/branch-setup`; PR opened without auto-merge until the final review is done.
+
+## 2026-11-07 — Claude — branch setup: final review fixes
+
+**Changed files:** `packages/branch-setup/src/setup.ts`, `packages/branch-setup/src/phone.ts`, `packages/branch-setup/test/phone.test.ts`, `tests/integration/db/branch-setup.test.ts`, `docs/DECISIONS.md` (Plan 40 note moved after Plan 39, ruling 7), `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decisions:** Plan 40 ruling 7 (Claude, not user-confirmed). A re-run leaves three cases as they are and reports `differs`: a disabled staff row, a manager grant revoked in the app, and a branch that already has a manager under another phone. A `+972` number with a zero after the country code, or with other than 8 or 9 national digits, is refused.
+
+**What happened:** a fresh Opus reviewer read the whole branch and found no Critical issues and two Important ones:
+- A re-run gave back a manager grant revoked in the app, and could add a live grant to a disabled row.
+- `+972 054…` was accepted, which would leave the manager unable to verify.
+
+I re-graded one of its Minors to Important: a changed `SETUP_MANAGER_PHONE` (`WHATSAPP_TEST_TO`, likely to change at Meta Step 2) would have added a second manager. All three are fixed, each with a test that failed first. The staging data is unaffected: its manager row holds a live grant, so a re-run still prints `keep`.
+
+**Verification:** these tests failed first, then passed:
+- `phone.test.ts` "refuses the Israeli number" (four cases);
+- `branch-setup.test.ts` "leaves a manager grant that was revoked in the app", "leaves a disabled staff row" and "does not add a second manager when the phone changed".
+
+Gates in the worktree:
+- `test:db`: "Test Files 68 passed (68)", "Tests 1295 passed (1295)";
+- `typecheck`: exit 0;
+- `test`: "Tests 1 failed | 774 passed (775)". The one failure is the known worktree-only `paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`.
+
+**Open questions / follow-ups:** deferred minors, not fixed:
+- adding a grant to an existing row does not bump the staff row's version;
+- the audit row lacks `staff_number` and `actor_operator_id`;
+- pilot settings and prices print `keep` without a comparison;
+- `--confirm 58f26f81` is the same for staging and production (print the target host; use a separate production env file);
+- the plan text still says "leaves 6 rows";
+- two test assertions are missing.
+
+**Next action:** merge PR #92 when CI passes. Then, after Meta's business verification: Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
+
+**Commit or PR / uncommitted work:** `feat/branch-setup`, PR #92 with auto-merge.

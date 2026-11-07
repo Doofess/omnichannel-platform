@@ -137,6 +137,22 @@ async function firstManager(tx: Tx, spec: SetupSpec, manager: Manager, steps: St
   let [staff] = await tx<{ id: string; state: string }[]>`
     select id::text, state from app.staff_members
      where organization_id = ${spec.orgId} and phone_e164 = ${manager.phone} for update`;
+  if (staff?.state === 'disabled') {
+    steps.push({ kind: 'differs', what: `staff member ${masked} is disabled, left as it is` });
+    return;
+  }
+
+  // Any manager grant at the branch, live or revoked, means the first manager was set up before: a re-run never
+  // gives back a role revoked in the app, and a changed phone never adds a second manager.
+  const managers = await tx<{ staff_id: string; live: boolean; can_write: boolean }[]>`
+    select staff_id::text, revoked_at is null as live, can_write from app.staff_role_grants
+     where organization_id = ${spec.orgId} and branch_id = ${spec.branchId} and role = 'manager'`;
+  const own = managers.filter((g) => g.staff_id === staff?.id);
+  if (own.length === 0 && managers.length > 0) {
+    steps.push({ kind: 'differs', what: `the branch already has a manager; none created for ${masked}` });
+    return;
+  }
+
   const created = staff === undefined;
   if (staff === undefined) {
     [staff] = await tx<{ id: string; state: string }[]>`
@@ -152,7 +168,9 @@ async function firstManager(tx: Tx, spec: SetupSpec, manager: Manager, steps: St
      where staff_id = ${staffId} and branch_id = ${spec.branchId} and revoked_at is null order by role`;
   const before = grants.map((g) => g.role);
   const managerGrant = grants.find((g) => g.role === 'manager');
-  if (managerGrant === undefined) {
+  if (managerGrant === undefined && own.length > 0) {
+    steps.push({ kind: 'differs', what: `manager grant for ${masked} was revoked in the app, left as it is` });
+  } else if (managerGrant === undefined) {
     await tx`
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${spec.orgId}, ${spec.branchId}, ${staffId}, 'manager', true, true)`;

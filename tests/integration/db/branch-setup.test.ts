@@ -100,8 +100,10 @@ describe('runSetup', () => {
   it('adds the grant to an existing staff row', async () => {
     const spec = freshSpec();
     const phone = randomPhone();
-    // A first run creates the organization and branch; then the person is also made a trainer by hand.
+    // A first run creates the organization and branch; its manager grant is removed so the branch has no manager,
+    // and then the person is made a trainer by hand.
     await runSetup(owner, spec, { phone: randomPhone(), name: 'מנהל אחר' }, { apply: true });
+    await owner`delete from app.staff_role_grants where branch_id = ${spec.branchId} and role = 'manager'`;
     const staffId = randomUUID();
     await owner`insert into app.staff_members (id, organization_id, display_name, state, phone_e164)
                 values (${staffId}, ${spec.orgId}, 'מאמן', 'invited', ${phone})`;
@@ -115,6 +117,64 @@ describe('runSetup', () => {
     const roles = await owner<{ role: string }[]>`
       select role from app.staff_role_grants where staff_id = ${staffId} and revoked_at is null order by role`;
     expect(roles.map((r) => r.role)).toEqual(['manager', 'trainer']);
+  });
+
+  async function managerGrants(spec: SetupSpec) {
+    return owner<{ phone: string; live: boolean }[]>`
+      select s.phone_e164 as phone, g.revoked_at is null as live
+        from app.staff_role_grants g join app.staff_members s on s.id = g.staff_id
+       where g.branch_id = ${spec.branchId} and g.role = 'manager' order by g.created_at`;
+  }
+
+  it('leaves a manager grant that was revoked in the app', async () => {
+    const spec = freshSpec();
+    const manager = { phone: randomPhone(), name: 'מנהל בדיקה' };
+    await runSetup(owner, spec, manager, { apply: true });
+    await owner`update app.staff_role_grants set revoked_at = now()
+                 where branch_id = ${spec.branchId} and role = 'manager'`;
+    const before = await counts(spec);
+
+    const steps = await runSetup(owner, spec, manager, { apply: true });
+
+    expect(steps.filter((s) => s.kind === 'differs').map((s) => s.what).join(' ')).toMatch(/revoked/);
+    expect(kinds(steps)).not.toContain('create');
+    expect(await managerGrants(spec)).toEqual([{ phone: manager.phone, live: false }]);
+    expect(await counts(spec)).toEqual(before);
+  });
+
+  it('leaves a disabled staff row', async () => {
+    const spec = freshSpec();
+    const manager = { phone: randomPhone(), name: 'מנהל בדיקה' };
+    await runSetup(owner, spec, manager, { apply: true });
+    // As if deactivated in the app: the row is disabled and its grants revoked.
+    await owner`update app.staff_members set state = 'disabled'
+                 where organization_id = ${spec.orgId} and phone_e164 = ${manager.phone}`;
+    await owner`update app.staff_role_grants set revoked_at = now() where branch_id = ${spec.branchId}`;
+    const before = await counts(spec);
+
+    const steps = await runSetup(owner, spec, manager, { apply: true });
+
+    expect(steps.filter((s) => s.kind === 'differs').map((s) => s.what).join(' ')).toMatch(/disabled/);
+    expect(kinds(steps)).not.toContain('create');
+    const [s] = await owner<{ state: string }[]>`
+      select state from app.staff_members where organization_id = ${spec.orgId} and phone_e164 = ${manager.phone}`;
+    expect(s!.state).toBe('disabled');
+    expect(await managerGrants(spec)).toEqual([{ phone: manager.phone, live: false }]);
+    expect(await counts(spec)).toEqual(before);
+  });
+
+  it('does not add a second manager when the phone changed', async () => {
+    const spec = freshSpec();
+    const first = { phone: randomPhone(), name: 'מנהל בדיקה' };
+    await runSetup(owner, spec, first, { apply: true });
+    const before = await counts(spec);
+
+    const steps = await runSetup(owner, spec, { phone: randomPhone(), name: 'מנהל אחר' }, { apply: true });
+
+    expect(steps.filter((s) => s.kind === 'differs').map((s) => s.what).join(' ')).toMatch(/already has a manager/);
+    expect(kinds(steps)).not.toContain('create');
+    expect(await managerGrants(spec)).toEqual([{ phone: first.phone, live: true }]);
+    expect(await counts(spec)).toEqual(before);
   });
 
   it('links an account that already holds the phone', async () => {

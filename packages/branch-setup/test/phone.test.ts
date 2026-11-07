@@ -9,6 +9,14 @@ describe('normalisePhone', () => {
   it.each(['12', 'abc', ''])('refuses %j', (raw) => {
     expect(normalisePhone(raw)).toBeNull();
   });
+
+  // The Israeli trunk zero kept after the country code gives a number no phone can ever verify.
+  it.each(['+972 054-710-9495', '+972 (0)54-710-9495', '9720547109495', '+97254710949512'])(
+    'refuses the Israeli number %j',
+    (raw) => {
+      expect(normalisePhone(raw)).toBeNull();
+    },
+  );
 });
 
 describe('maskPhone', () => {
