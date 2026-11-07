@@ -123,21 +123,40 @@ describe('desk_sign_in_open and desk_sign_in_status', () => {
     expect(new Date(known.expires_at).getTime() - (row!['created_at'] as Date).getTime()).toBe(24 * 3600 * 1000);
   });
 
-  it('a second open for the same phone, or from the same install, withdraws the first', async () => {
+  const stateOf = async (id: string) =>
+    (await owner`select state from app.desk_verification_requests where id = ${id}`)[0]!['state'];
+
+  it('a second open from the same install withdraws the first', async () => {
     const { b } = await world();
-    const phone = randomPhone();
-    const first = await openRequest(b, phone);
-    const second = await openRequest(b, phone);
     const install = randomUUID();
+    const first = await openRequest(b, randomPhone(), { install });
+    const second = await openRequest(b, randomPhone(), { install });
+    expect(await stateOf(first.id)).toBe('withdrawn');
+    expect(await stateOf(second.id)).toBe('open');
+    // the same install asking again for the same phone also leaves one open request
     const third = await openRequest(b, randomPhone(), { install });
-    const fourth = await openRequest(b, randomPhone(), { install });
-    const states = async (...ids: string[]) =>
-      (await owner`select state from app.desk_verification_requests where id in ${owner(ids)} order by created_at, id`).map((r) => r['state']);
-    expect((await owner`select state from app.desk_verification_requests where id = ${first.id}`)[0]!['state']).toBe('withdrawn');
-    expect((await owner`select state from app.desk_verification_requests where id = ${second.id}`)[0]!['state']).toBe('open');
-    expect((await owner`select state from app.desk_verification_requests where id = ${third.id}`)[0]!['state']).toBe('withdrawn');
-    expect((await owner`select state from app.desk_verification_requests where id = ${fourth.id}`)[0]!['state']).toBe('open');
-    expect(await states(first.id, second.id)).toEqual(['withdrawn', 'open']);
+    expect(await stateOf(second.id)).toBe('withdrawn');
+    expect(await stateOf(third.id)).toBe('open');
+  });
+
+  it("an open from another install for the same phone leaves the first open, and staff approve each by its own reference", async () => {
+    const { b, m, staff } = await world();
+    const a = await openRequest(b, m.phone);
+    const c = await openRequest(b, m.phone);
+    expect(a.id).not.toBe(c.id);
+    expect(await stateOf(a.id)).toBe('open');
+    expect(await stateOf(c.id)).toBe('open');
+    expect(a.reference).not.toBe(c.reference);
+    await expectRule(approve(b, staff, a.id, c.reference, m.memberId), 'DESK_REFERENCE_MISMATCH');
+    expect(await approve(b, staff, a.id, a.reference, m.memberId)).toMatchObject({ state: 'approved' });
+    expect(await stateOf(a.id)).toBe('approved');
+    expect(await stateOf(c.id)).toBe('open');
+    // the other request is still its own: it cannot be claimed through A's digest, and A signs in without touching it
+    expect((await status(c.digest)).state).toBe('open');
+    const [bound] = await bind(a.digest, await seedAuthUser());
+    await complete(a.digest, bound!['account_id'], await seedAuthSession(bound!['account_id']));
+    expect((await status(a.digest)).state).toBe('claimed');
+    expect(await stateOf(c.id)).toBe('open');
   });
 
   it('status goes open → approved → claimed; an unknown digest is expired; approved for more than 30 minutes is expired', async () => {

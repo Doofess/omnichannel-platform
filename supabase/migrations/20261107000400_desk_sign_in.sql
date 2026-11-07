@@ -59,8 +59,8 @@ ALTER TABLE app.desk_verification_requests ADD CONSTRAINT desk_verification_requ
 ALTER TABLE app.desk_verification_requests ADD CONSTRAINT desk_verification_requests_subject_staff_check
   CHECK (subject_staff_id IS NULL OR state IN ('approved', 'claimed'));
 
-CREATE UNIQUE INDEX desk_verification_requests_open_sign_in_phone_key
-  ON app.desk_verification_requests (phone_e164) WHERE kind = 'sign_in' AND state = 'open';
+-- One open sign_in request per install. There is deliberately none per phone: anyone who knows a number could
+-- otherwise cancel that person's request. Staff tell requests for one phone apart by their typed reference.
 CREATE UNIQUE INDEX desk_verification_requests_open_sign_in_install_key
   ON app.desk_verification_requests (install_id) WHERE kind = 'sign_in' AND state = 'open';
 CREATE INDEX desk_verification_requests_subject_staff_idx
@@ -70,9 +70,10 @@ CREATE INDEX desk_verification_requests_claimed_account_idx
 
 -- 2. The person's side --------------------------------------------------------------------------------------------------
 
--- Opens a sign_in request at a branch for any well-formed number. Older open sign_in requests of the same phone or of
--- the same install are withdrawn. The registry is deliberately not read (D181). The reference is derived from the
--- random request id, so nobody chooses it; staff match it to the person's screen.
+-- Opens a sign_in request at a branch for any well-formed number. Older open sign_in requests of the same install are
+-- withdrawn, never another install's: a stranger who knows a number must not be able to cancel its owner's request.
+-- The registry is deliberately not read (D181). The reference is derived from the random request id, so nobody
+-- chooses it; staff match it to the person's screen.
 CREATE FUNCTION app.desk_sign_in_open(p_branch uuid, p_phone text, p_install uuid, p_client text, p_pickup_digest bytea)
 RETURNS TABLE (reference text, expires_at timestamptz)
 LANGUAGE plpgsql SECURITY DEFINER
@@ -95,7 +96,7 @@ BEGIN
 
   UPDATE app.desk_verification_requests r
      SET state = 'withdrawn'
-   WHERE r.kind = 'sign_in' AND r.state = 'open' AND (r.phone_e164 = p_phone OR r.install_id = p_install);
+   WHERE r.kind = 'sign_in' AND r.state = 'open' AND r.install_id = p_install;
   INSERT INTO app.desk_verification_requests AS r
     (organization_id, branch_id, phone_e164, kind, install_id, client, pickup_digest)
   VALUES (v_org, p_branch, p_phone, 'sign_in', p_install, p_client, p_pickup_digest)
