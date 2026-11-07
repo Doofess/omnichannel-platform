@@ -88,11 +88,13 @@ async function hours(tx: Tx, ids: DemoIds): Promise<number> {
 
 async function trainer(tx: Tx, ids: DemoIds, phone: string): Promise<number> {
   let n = 0;
+  // No ON CONFLICT: the staff-number trigger takes the organization's counter before a conflict is found, so a re-run
+  // would bump the counter without a row. The row is looked up by its fixed id instead.
   n += (
     await tx`
       insert into app.staff_members (id, organization_id, display_name, state, phone_e164)
-      values (${ids.trainerId}, ${ids.orgId}, 'Demo Trainer', 'invited', ${phone})
-      on conflict do nothing`
+      select ${ids.trainerId}::uuid, ${ids.orgId}::uuid, 'Demo Trainer', 'invited', ${phone}::text
+       where not exists (select 1 from app.staff_members where id = ${ids.trainerId})`
   ).count;
   n += (
     await tx`

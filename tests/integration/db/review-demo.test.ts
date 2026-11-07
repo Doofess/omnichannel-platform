@@ -165,6 +165,11 @@ describe('seedDemo', () => {
 
     const second = await seedDemo(owner, input);
     expect(second.created).toBe(0);
+    // The staff-number trigger takes the organization's counter before an insert finds its row, so a re-run must not insert.
+    const [counter] = await owner`
+      select c.last_value::int as last_value, (select max(staff_number)::int from app.staff_members where organization_id = ${one.orgId}) as max
+        from app.org_counters c where c.organization_id = ${one.orgId} and c.counter = 'staff_number'`;
+    expect(counter).toMatchObject({ last_value: 1, max: 1 });
   });
 
   it('refuses a login that is not the database owner, and writes nothing', async () => {
