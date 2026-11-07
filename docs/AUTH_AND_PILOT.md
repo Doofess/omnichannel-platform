@@ -2,6 +2,8 @@
 
 Updated October 19, 2026. **Building is authorized with one plan per subsystem; the first covers the monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants, tested locally (D155). Code lives in this repository under `apps/`, `packages/` and `supabase/` beside `docs/` (D156). Cloud account provisioning and purchasing remain unauthorized.** D090–D098 supersede the earlier approved-email/magic-link and future-only SMS proposals; the historical decisions remain in the ledger. [pilot/AUTHENTICATION.md](pilot/AUTHENTICATION.md) controls the detailed flow.
 
+> **Update 2026-11-07 (D376-D379):** sign-in is now phone number plus WhatsApp code only. Email/password, Google, Apple and Microsoft sign-in are removed (D376); phones stay signed in until 90 days without use (D377); desk approval signs in people without WhatsApp (D378); Windows uses a 4-digit PIN after one WhatsApp code per PC (D379). Sections below that describe the removed methods, or a code at every staff sign-in, are historical until the sign-in plan rewrites them.
+
 ## Current pilot access
 
 - Public account creation through Google or email + password with verification/reset email; Apple once its SDK is set up. Magic-link login is dropped (D091).
