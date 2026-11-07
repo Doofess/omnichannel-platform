@@ -18,9 +18,16 @@ describe('app.guard_staff_phone is permission-aware (D167)', () => {
       (tx) => tx`insert into app.staff_members (organization_id, display_name, state, phone_e164)
         values (${b.orgId}, 'invited', 'invited', ${randomPhone()})`,
     );
+    // T6: the number of a staff member whose account holds it changes only through recovery.
+    await expectRule(
+      asApi(ctx, (tx) => tx`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${other.staffId!}`),
+      'PHONE_CHANGE_NEEDS_RECOVERY',
+    );
+    // A staff member no account holds yet can still be given another number.
+    const unheld = await seedStaff(b.orgId);
     const next = randomPhone();
-    await asApi(ctx, (tx) => tx`update app.staff_members set phone_e164 = ${next} where id = ${other.staffId!}`);
-    const [row] = await owner`select phone_e164 from app.staff_members where id = ${other.staffId!}`;
+    await asApi(ctx, (tx) => tx`update app.staff_members set phone_e164 = ${next} where id = ${unheld}`);
+    const [row] = await owner`select phone_e164 from app.staff_members where id = ${unheld}`;
     expect(row?.['phone_e164']).toBe(next);
     const vice = await seedStaffActor(b, 'vice_manager', { write: true });
     await asApi(

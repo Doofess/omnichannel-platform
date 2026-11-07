@@ -52,6 +52,7 @@ const MATRIX: [Permission, StaffRole[]][] = [
   ['staff.admin', MGR_NO_FITNESS],
   ['staff.grant_branch_manager', ['area_manager', 'chain_admin']],
   ['staff.sessions_revoke', MGR_NO_FITNESS],
+  ['accounts.recover', MGR_NO_FITNESS],
 ];
 
 describe('roles', () => {

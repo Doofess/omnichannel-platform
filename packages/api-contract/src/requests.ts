@@ -92,7 +92,24 @@ export type SignupProfileBody = z.output<typeof SignupProfileBody>;
 export const RevokeSessionsBody = z.strictObject({ reason: z.string().trim().min(1).max(200) });
 export type RevokeSessionsBody = z.output<typeof RevokeSessionsBody>;
 
-export const SignoutBody = z.strictObject({ installation_id: z.uuid().optional() });
+/**
+ * A manager moves a member or a staff member (exactly one) to a new number after an in-person ID check (D097). The
+ * route checks the number by hand first, so a malformed one stays PHONE_INVALID.
+ */
+export const RecoveryBody = z
+  .strictObject({
+    member_id: ID.nullable(),
+    staff_id: ID.nullable(),
+    new_phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
+    id_checked: z.literal(true),
+    reason: z.string().trim().min(1).max(200),
+  })
+  .refine((b) => (b.member_id === null) !== (b.staff_id === null), {
+    message: 'Name exactly one of member_id and staff_id.',
+  });
+export type RecoveryBody = z.output<typeof RecoveryBody>;
+
+export const SignoutBody =z.strictObject({ installation_id: z.uuid().optional() });
 export type SignoutBody = z.output<typeof SignoutBody>;
 
 /**

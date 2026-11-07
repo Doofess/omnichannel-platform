@@ -2465,6 +2465,7 @@ internal object ErrorsEn {
         "PIN_INVALID" to "Wrong PIN.",
         "PIN_TOO_SIMPLE" to "This PIN is too simple. Choose four other digits.",
         "PIN_NOT_SET" to "No PIN is set yet. Sign in with a WhatsApp code.",
+        "PHONE_CHANGE_NEEDS_RECOVERY" to "This number belongs to an active account. Change it through account recovery.",
         "REVOCATION_UNCONFIRMED" to "The access removal has not been confirmed yet.",
         "SLOT_UNAVAILABLE" to "That time was just taken. Please choose another.",
         "VERSION_CONFLICT" to "This was updated in the meantime. Refresh and try again.",
@@ -2495,10 +2496,10 @@ internal object ErrorsEn {
         "DEVICE_BINDING_CONFLICT" to "This device is already linked to another account.",
         "IMPORT_ALREADY_EXISTS" to "This import already exists.",
         "IMPORT_NOT_VALIDATED" to "The import has not been validated yet.",
-        "IMPORT_APPROVAL_REQUIRED" to "The import is waiting for manager approval.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "IMPORT_APPROVAL_REQUIRED" to "The import is waiting for manager approval.",
         "IMPORT_COLLISION" to "The import conflicts with existing data.",
         "IMPORT_INVALID" to "The import file is not valid.",
         "IMPORT_STALE" to "The import is out of date. It needs validating again.",
@@ -2587,6 +2588,7 @@ internal object ErrorsHe {
         "PIN_INVALID" to HeEntry.Plain("הקוד האישי שגוי."),
         "PIN_TOO_SIMPLE" to HeEntry.Forms("הקוד האישי פשוט מדי. בחר ארבע ספרות אחרות.", "הקוד האישי פשוט מדי. בחרי ארבע ספרות אחרות.", "הקוד האישי פשוט מדי. בחר/י ארבע ספרות אחרות."),
         "PIN_NOT_SET" to HeEntry.Plain("עדיין לא נקבע קוד אישי. צריך להיכנס עם קוד אימות בוואטסאפ."),
+        "PHONE_CHANGE_NEEDS_RECOVERY" to HeEntry.Plain("המספר הזה שייך לחשבון פעיל. ניתן להחליף אותו רק בשחזור חשבון."),
         "REVOCATION_UNCONFIRMED" to HeEntry.Plain("ביטול הגישה עדיין לא אושר."),
         "SLOT_UNAVAILABLE" to HeEntry.Forms("המועד הזה נתפס הרגע. בחר מועד אחר.", "המועד הזה נתפס הרגע. בחרי מועד אחר.", "המועד הזה נתפס הרגע. בחר/י מועד אחר."),
         "VERSION_CONFLICT" to HeEntry.Plain("הפרטים עודכנו בינתיים. צריך לרענן ולנסות שוב."),
@@ -2617,10 +2619,10 @@ internal object ErrorsHe {
         "DEVICE_BINDING_CONFLICT" to HeEntry.Plain("המכשיר כבר מקושר לחשבון אחר."),
         "IMPORT_ALREADY_EXISTS" to HeEntry.Plain("הייבוא הזה כבר קיים."),
         "IMPORT_NOT_VALIDATED" to HeEntry.Plain("הייבוא טרם נבדק."),
-        "IMPORT_APPROVAL_REQUIRED" to HeEntry.Plain("הייבוא ממתין לאישור מנהל."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "IMPORT_APPROVAL_REQUIRED" to HeEntry.Plain("הייבוא ממתין לאישור מנהל."),
         "IMPORT_COLLISION" to HeEntry.Plain("הייבוא מתנגש עם נתונים קיימים."),
         "IMPORT_INVALID" to HeEntry.Plain("קובץ הייבוא אינו תקין."),
         "IMPORT_STALE" to HeEntry.Plain("הייבוא כבר לא עדכני. צריך לבדוק אותו שוב."),

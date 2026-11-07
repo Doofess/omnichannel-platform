@@ -194,5 +194,14 @@ export type Notification = z.output<typeof Notification>;
 export const SessionsRevoked = z.object({ revoked_sessions: z.number().int(), revoked_devices: z.number().int() });
 export type SessionsRevoked = z.output<typeof SessionsRevoked>;
 
-export const NotificationRead = z.object({ id: z.string(), read_at: z.string() });
+/** A started account recovery: awaiting the person's next sign-in with the new number, or completed (no account). */
+export const RecoveryStarted = z.object({
+  recovery_id: z.string(),
+  state: open(['awaiting_verification', 'completed']),
+  revoked_sessions: z.number().int(),
+  revoked_devices: z.number().int(),
+});
+export type RecoveryStarted = z.output<typeof RecoveryStarted>;
+
+export const NotificationRead =z.object({ id: z.string(), read_at: z.string() });
 export type NotificationRead = z.output<typeof NotificationRead>;
