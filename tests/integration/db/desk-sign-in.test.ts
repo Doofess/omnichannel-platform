@@ -326,6 +326,54 @@ describe('desk_sign_in_bind and desk_sign_in_complete', () => {
     await expectRule(bind(o2.digest, await seedAuthUser()), 'IDENTITY_BINDING_CONFLICT');
   });
 
+  it('a desk sign-in that binds a member writes one desk_bind admission event naming the approver', async () => {
+    const { b, m, staff } = await world();
+    const o = await openRequest(b, m.phone);
+    await approve(b, staff, o.id, o.reference, m.memberId);
+    const newId = await seedAuthUser();
+    await bind(o.digest, newId);
+    await complete(o.digest, newId, await seedAuthSession(newId));
+    const [reg] = await owner`
+      select id from app.phone_registry where organization_id = ${b.orgId} and branch_id = ${b.branchId} and phone_e164 = ${m.phone}`;
+    const events = () => owner`
+      select event_kind, account_id, actor_staff_id, actor_role, actor_user_id, actor_session_id, registry_id,
+             organization_id, branch_id
+        from app.admission_events where member_id = ${m.memberId} and event_kind = 'desk_bind'`;
+    expect(await events()).toEqual([
+      expect.objectContaining({
+        event_kind: 'desk_bind',
+        account_id: newId,
+        actor_staff_id: staff.staffId,
+        actor_role: 'receptionist',
+        actor_user_id: staff.accountId,
+        actor_session_id: staff.sessionId,
+        registry_id: reg!['id'],
+        organization_id: b.orgId,
+        branch_id: b.branchId,
+      }),
+    ]);
+
+    // a binding that already existed adds no second event
+    const o2 = await openRequest(b, m.phone);
+    await approve(b, staff, o2.id, o2.reference, m.memberId);
+    await bind(o2.digest, null);
+    expect(await events()).toHaveLength(1);
+  });
+
+  it('a desk sign-in for a staff subject only writes no admission event', async () => {
+    const { b, staff } = await world();
+    const phone = randomPhone();
+    const staffId = await seedStaff(b.orgId, phone);
+    await owner`update app.staff_members set state = 'invited' where id = ${staffId}`;
+    const o = await openRequest(b, phone);
+    await approve(b, staff, o.id, o.reference, null, staffId);
+    const newId = await seedAuthUser();
+    await bind(o.digest, newId);
+    expect(
+      (await owner`select count(*)::int as n from app.admission_events where account_id = ${newId}`)[0]!['n'],
+    ).toBe(0);
+  });
+
   it('bind re-checks the ceiling: a manager grant added after approval makes it ROLE_GRANT_FORBIDDEN', async () => {
     const { b, m, staff } = await world();
     const o = await openRequest(b, m.phone);

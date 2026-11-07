@@ -302,7 +302,7 @@ BEGIN
 
   -- 2. Approved, and not longer ago than 30 minutes.
   SELECT r.id, r.organization_id, r.branch_id, r.phone_e164, r.member_id, r.subject_staff_id, r.decided_role,
-         r.decided_by_staff_id
+         r.decided_by_staff_id, r.decided_session_id
     INTO v_req
     FROM app.desk_verification_requests r
    WHERE r.kind = 'sign_in' AND r.pickup_digest = p_pickup_digest AND r.state = 'approved'
@@ -380,6 +380,16 @@ BEGIN
       EXCEPTION WHEN unique_violation THEN
         RAISE EXCEPTION 'IDENTITY_BINDING_CONFLICT';
       END;
+      -- The member's admission history names the approver, as the attach approval does. No event when the binding
+      -- already existed. The approver's account is read from their staff row (it can be NULL).
+      INSERT INTO app.admission_events
+        (organization_id, branch_id, member_id, account_id, registry_id, event_kind, actor_role, actor_user_id,
+         actor_staff_id, actor_session_id)
+      VALUES (v_req.organization_id, v_req.branch_id, v_req.member_id, v_account, v_reg.id, 'desk_bind',
+              v_req.decided_role,
+              (SELECT sm.account_id FROM app.staff_members sm
+                WHERE sm.organization_id = v_req.organization_id AND sm.id = v_req.decided_by_staff_id),
+              v_req.decided_by_staff_id, v_req.decided_session_id);
     ELSIF v_bound <> v_account THEN
       RAISE EXCEPTION 'IDENTITY_BINDING_CONFLICT';
     END IF;

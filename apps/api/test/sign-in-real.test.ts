@@ -91,7 +91,6 @@ describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', ()
   });
 
   it('a desk sign-in against local Auth mints a session the API resolves', async () => {
-    const admin = createClient(SUPABASE_URL, SECRET_KEY ?? '', { auth: { persistSession: false, autoRefreshToken: false } });
     const b = await seedBranch();
     const phone = randomPhone();
     const { memberId } = await seedMember(b, { phone });
@@ -101,8 +100,9 @@ describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', ()
     const post = (path: string, body: unknown) =>
       t.app.request(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-    let accountId = '';
-    try {
+    // The account, its Auth user and its desk_bind admission event stay: admission history is immutable, and the
+    // data is synthetic on the local stack.
+    {
       const opened = await post('/api/v1/auth/desk-sign-in', {
         branch_id: b.branchId,
         phone_e164: phone,
@@ -133,7 +133,7 @@ describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', ()
       const polled = await post('/api/v1/auth/desk-sign-in/status', { pickup_token: o.pickup_token });
       expect(polled.status).toBe(200);
       const data = ((await polled.json()) as { data: { state: string; account_id: string; session: { access_token: string } } }).data;
-      accountId = data.account_id;
+      const accountId = data.account_id;
       expect(data.state).toBe('approved');
       const [user] = await owner`select email from auth.users where id = ${accountId}::uuid`;
       expect(user!['email']).toBe(`${accountId}@accounts.invalid`);
@@ -145,14 +145,6 @@ describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', ()
       expect(meData['phone_verification_required']).toBe(false);
       const [proof] = await owner`select proof from app.session_access where account_id = ${accountId}::uuid`;
       expect(proof!['proof']).toBe('desk');
-    } finally {
-      if (accountId !== '') {
-        await owner`delete from app.member_auth_bindings where account_id = ${accountId}::uuid`;
-        await owner`delete from app.desk_verification_requests where claimed_account_id = ${accountId}::uuid`;
-        await owner`delete from app.session_access where account_id = ${accountId}::uuid`;
-        await owner`delete from app.app_accounts where id = ${accountId}::uuid`;
-        await admin.auth.admin.deleteUser(accountId);
-      }
     }
   });
 });
