@@ -8,6 +8,7 @@ import { answerMayBeLost, failureOf, useFailureText, type Failure } from '../app
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { AppointmentColours } from './AppointmentColours';
+import { ChangePin } from './ChangePin';
 import { saveThemePreference } from './themePreference';
 import './account.css';
 
@@ -246,6 +247,8 @@ export function AccountPage({ me, branchId: _branchId, acting, themePreference, 
       </div>
 
       <AppointmentColours />
+
+      {me.pin_set === true ? <ChangePin /> : null}
 
       <div className="account-group">
         {isManager ? (

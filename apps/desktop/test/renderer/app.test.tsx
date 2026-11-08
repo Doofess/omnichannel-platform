@@ -5,7 +5,7 @@ import { App } from '../../src/renderer/app/App';
 import { dana, installAuth, okResult } from './auth/fakeAuth';
 import { appt, installApi } from './calendar/fakeApi';
 import { rolePermissions } from './powers';
-import { cleanup, click, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from './helpers';
+import { buttonByText, cleanup, click, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from './helpers';
 
 beforeEach(() => {
   setNavigatorLanguage('en-US');
@@ -20,6 +20,7 @@ const staffMe = {
   form_of_address: 'female',
   profile_completion_required: false,
   phone_verification_required: false,
+  pin_set: true,
   branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: ['trainer'] }],
   capabilities: [],
   passkey_enrollment_available: false,
@@ -156,5 +157,75 @@ describe('signed-in window', () => {
     localStorage.clear();
     const { host } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: ['manager'], staff_id: 's1' }] });
     expect([...host.querySelectorAll('nav button')].some((b) => b.textContent?.includes('Home'))).toBe(false);
+  });
+});
+
+describe('PIN gate', () => {
+  const PIN = '8642';
+  const boxes = (host: HTMLElement) => [...host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')];
+
+  async function start() {
+    installApi({
+      me: () => staffMe,
+      calendar: () => [],
+      providers: () => [],
+      observances: () => ({ observances: [] }),
+      myCard: () => ({ card: { staff_id: 's1' } }),
+      notifications: () => ({ data: [], page: { has_more: false, next_cursor: null } }),
+    });
+    let ended: ((reason: string) => void) | null = null;
+    const { auth } = installAuth(
+      {
+        onSessionEnded: (cb: (reason: string) => void) => {
+          ended = cb;
+          return () => {};
+        },
+      },
+      [dana],
+    );
+    (window as unknown as { desktop: Record<string, unknown> }).desktop.inbox = {
+      unreadCount: vi.fn().mockResolvedValue(okResult(0)),
+      onOpen: vi.fn(() => () => {}),
+    };
+    const host = render(<App />);
+    await flush(5);
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    const inApp = () => vi.waitFor(async () => {
+      await flush(1);
+      if (!host.querySelector('nav')) throw new Error('not in the app yet');
+    });
+    return { host, auth, inApp, end: () => act(async () => ended?.('manual')) };
+  }
+
+  it('a_forgot_pin_sign_in_shows_set_pin_then_the_app', async () => {
+    const { host, auth, inApp } = await start();
+    await click(buttonByText(host, 'Forgot your PIN?'));
+    await pasteInto(boxes(host)[0], '483920');
+    await vi.waitFor(async () => {
+      await flush(1);
+      if (!host.textContent?.includes('Choose a PIN')) throw new Error('no set-PIN screen yet');
+    });
+    expect(host.querySelector('nav')).toBeNull();
+    await pasteInto(boxes(host)[0], PIN);
+    await pasteInto(boxes(host)[0], PIN);
+    expect(auth.setPin).toHaveBeenCalledWith(PIN);
+    await inApp();
+  });
+
+  it('a_session_end_clears_the_reset_flag', async () => {
+    const { host, auth, inApp, end } = await start();
+    await click(buttonByText(host, 'Forgot your PIN?'));
+    await pasteInto(boxes(host)[0], '483920');
+    await vi.waitFor(async () => {
+      await flush(1);
+      if (!host.textContent?.includes('Choose a PIN')) throw new Error('no set-PIN screen yet');
+    });
+    await end();
+    await flush(3);
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    await pasteInto(boxes(host)[0], PIN);
+    await inApp();
+    expect(host.textContent).not.toContain('Choose a PIN');
+    expect(auth.setPin).not.toHaveBeenCalled();
   });
 });

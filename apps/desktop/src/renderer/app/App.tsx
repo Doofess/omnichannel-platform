@@ -7,13 +7,11 @@ import { salesPowers, seesSales } from '@omni/client-core/sales';
 import { staffPowers } from '@omni/client-core/staff';
 import type { SessionEndReason } from '../../shared/bridge';
 import { AuthCard } from '../auth/AuthCard';
-import { CodeEntry } from '../auth/CodeEntry';
-import { DeskPending } from '../auth/DeskPending';
 import { FormOfAddress } from '../auth/FormOfAddress';
 import { desktopRoute } from '../auth/gate';
 import { IdleWarning } from '../auth/IdleWarning';
 import { Pending } from '../auth/Pending';
-import { PhoneStep } from '../auth/PhoneStep';
+import { SetPin } from '../auth/SetPin';
 import { SignIn } from '../auth/SignIn';
 import { StaffOnly } from '../auth/StaffOnly';
 import { isFailure } from '../auth/support';
@@ -218,10 +216,11 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
 
 type GateState = {
   accountId: string | null;
-  codeDone: boolean;
+  /** True after the quick code of a forgotten PIN: the gate asks for a new PIN once, then `pinDone` clears it. */
+  pinReset: boolean;
   ended: SessionEndReason | null;
-  signedIn: (id: string, opts: { codeDone: boolean }) => void;
-  markCodeDone: () => void;
+  signedIn: (id: string, opts: { pinReset: boolean }) => void;
+  pinDone: () => void;
   me: Me | undefined;
   meFailed: boolean;
   retryMe: () => void;
@@ -229,9 +228,9 @@ type GateState = {
   theme: ThemeChoice;
 };
 
-/** Picks the screen. The order in `desktopRoute` is the whole rule: no data screen before the desktop code. */
+/** Picks the screen. The order in `desktopRoute` is the whole rule: no data screen before a PIN is set. */
 function Gate({ g }: { g: GateState }) {
-  const { t, lang } = useLocale();
+  const { t } = useLocale();
   const bridge = useBridge();
   const signedIn = g.accountId !== null;
   const update = useUpdate();
@@ -251,14 +250,14 @@ function Gate({ g }: { g: GateState }) {
   const route = desktopRoute({
     session: signedIn,
     me,
-    desktopCodeDone: g.codeDone,
+    pinReset: g.pinReset,
     pilotBranchId: bridge.branch.pilotBranchId,
   });
 
   let screen = null;
   switch (route) {
     case 'sign-in':
-      screen = <SignIn notice={g.ended} onSignedIn={(id) => g.signedIn(id, { codeDone: true })} />;
+      screen = <SignIn notice={g.ended} onSignedIn={g.signedIn} />;
       break;
     case 'loading':
       screen = (
@@ -281,22 +280,8 @@ function Gate({ g }: { g: GateState }) {
         </AuthCard>
       );
       break;
-    case 'code':
-      screen = (
-        <CodeEntry
-          start={() => bridge.auth.startDesktopCode(lang)}
-          verify={(challengeId, code) => bridge.auth.verifyDesktopCode(challengeId, code)}
-          onVerified={g.markCodeDone}
-          onBack={() => void bridge.auth.signOut()}
-          backLabel={t('account.signOut')}
-        />
-      );
-      break;
-    case 'phone':
-      screen = <PhoneStep onVerified={g.markCodeDone} />;
-      break;
-    case 'desk-pending':
-      screen = me?.desk_verification ? <DeskPending desk={me.desk_verification} /> : null;
+    case 'set-pin':
+      screen = g.accountId ? <SetPin accountId={g.accountId} onDone={g.pinDone} onSignOut={() => void bridge.auth.signOut()} /> : null;
       break;
     case 'form-of-address':
       screen = me ? <FormOfAddress me={me} /> : null;
@@ -330,12 +315,12 @@ function Gate({ g }: { g: GateState }) {
   );
 }
 
-/** Owns the session facts (who, code done, why it ended) and the `me` query; language and form follow `me`. */
+/** Owns the session facts (who, forgotten-PIN flag, why it ended) and the `me` query; language and form follow `me`. */
 function Root() {
   const bridge = useBridge();
   const queryClient = useQueryClient();
   const [accountId, setAccountId] = useState<string | null>(null);
-  const [codeDone, setCodeDone] = useState(false);
+  const [pinReset, setPinReset] = useState(false);
   const [ended, setEnded] = useState<SessionEndReason | null>(null);
   const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
   const meQuery = useMe(accountId);
@@ -344,7 +329,7 @@ function Root() {
     () =>
       bridge.auth.onSessionEnded((reason) => {
         setAccountId(null);
-        setCodeDone(false);
+        setPinReset(false);
         setEnded(reason);
         queryClient.clear(); // nothing of the last session stays in memory
       }),
@@ -361,14 +346,14 @@ function Root() {
       <Gate
         g={{
           accountId,
-          codeDone,
+          pinReset,
           ended,
           signedIn: (id, opts) => {
             setEnded(null);
-            setCodeDone(opts.codeDone);
+            setPinReset(opts.pinReset);
             setAccountId(id);
           },
-          markCodeDone: () => setCodeDone(true),
+          pinDone: () => setPinReset(false),
           me,
           meFailed: meQuery.isError,
           retryMe: () => void meQuery.refetch(),
