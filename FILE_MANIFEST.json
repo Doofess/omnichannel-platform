@@ -3147,6 +3147,11 @@
       "path": "docs/superpowers/plans/2026-11-07-phone-sign-in-android.md",
       "bytes": 36481,
       "sha256": "39fb3c9ddd39409f87de3d12df50ac0b7324ac82131373aa2dbfef6c902c1f8c"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-08-sign-in-minors.md",
+      "bytes": 27581,
+      "sha256": "d5b962d1884d9c130b31d0012a66b215339515319993aab106528696b58d5238"
     }
   ]
 }
