@@ -97,6 +97,23 @@ async function holdPrices(b: Branch): Promise<Held> {
   return h;
 }
 
+/**
+ * The staff admin's removal of one grant, replayed and left uncommitted (apps/api/src/staff/admin.ts): the staff row
+ * FOR UPDATE (lockStaff), the grant's revoked_at (revokeGrants), then the staff row update (bumpAndRevive).
+ */
+async function holdGrantRemoval(b: Branch, staffId: string, role: string): Promise<Held> {
+  const h = await session();
+  await h.c`select id from app.staff_members where id = ${staffId} for update`;
+  const revoked = await h.c`
+    update app.staff_role_grants set revoked_at = now()
+    where organization_id = ${b.orgId} and branch_id = ${b.branchId} and staff_id = ${staffId}
+      and role = ${role} and revoked_at is null
+    returning id`;
+  expect(revoked.length).toBe(1);
+  await h.c`update app.staff_members set updated_at = now() where id = ${staffId}`;
+  return h;
+}
+
 const FILE_NAMES = ['מנוי בדיקה א', 'מנוי בדיקה ב', 'מנוי בדיקה ג', 'מנוי בדיקה ד', 'מנוי בדיקה ה'];
 async function importedCustomers(w: ImportWorld): Promise<number> {
   const [r] = await owner`
@@ -200,5 +217,29 @@ describe('import apply: concurrency', () => {
     await hold.c`rollback`;
     const summary = await applyBatch(sql, ctx, id, digest);
     expect(summary).toEqual({ batchId: id, alreadyApplied: false, members: 4, packages: 4, excluded: 1 });
+  });
+
+  it('apply_waits_for_an_uncommitted_grant_revoke_and_sees_it', async () => {
+    const { w, id, digest, ctx } = await approved();
+    const hold = await holdGrantRemoval(w.b, w.trainer.staffId, 'trainer');
+    const apply = await startApply(ctx, id, digest, 30_000);
+    await waitUntilBlocked(apply.pid);
+
+    await hold.c`commit`;
+
+    await expect(apply.result).rejects.toMatchObject({ message: 'IMPORT_STALE' });
+    expect(await importedCustomers(w)).toBe(0);
+  });
+
+  it('apply_waits_for_an_uncommitted_approver_grant_revoke_and_sees_it', async () => {
+    const { w, id, digest, ctx } = await approved();
+    const hold = await holdGrantRemoval(w.b, w.manager.staffId!, 'manager');
+    const apply = await startApply(ctx, id, digest, 30_000);
+    await waitUntilBlocked(apply.pid);
+
+    await hold.c`commit`;
+
+    await expect(apply.result).rejects.toMatchObject({ message: 'IMPORT_STALE' });
+    expect(await importedCustomers(w)).toBe(0);
   });
 });
