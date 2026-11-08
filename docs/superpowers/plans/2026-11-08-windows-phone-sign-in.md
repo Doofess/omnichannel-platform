@@ -538,3 +538,4 @@ Reused unchanged:
 - **Server functions and contract fields:** `desktop_device_issue`; `Me.phone_verification_required`, `Me.desk_verification`, `MeDesk*`, `PhoneVerified`.
 - **Config and release:** the Supabase config and hosted dashboard flips; `DESKTOP_MIN_VERSION` bump; making contract fields required.
 - **Docs:** AGENTS.md and CLAUDE.md rewrites.
+- **Desk reference:** a sign-in request's reference is the first six hex characters of its id, and the staff list returns the id, so a staff app could approve without seeing the person's screen. Give each request an independent random reference kept only as a hash, leave it out of the staff list, and close a request after repeated mismatches (P3, 2026-11-08; a new migration and an API change).

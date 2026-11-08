@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 248293,
-      "sha256": "ae3a913588ea084361ea8f79612e6c3b8fb21eac338c484486ab1151d9aef356"
+      "bytes": 252232,
+      "sha256": "cc06c84b2c0790c604e0c2458ba57325a16c5bee7512c35ed233723a1aeb85e4"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 67746,
-      "sha256": "f381d3c92ef409a62311a2bd44b9d08e860c9bc499deff01a882f90065ffc898"
+      "bytes": 68731,
+      "sha256": "c450767cbd281c6e072623dde926ad3529b6d8915aa209c3d7cb9216a451b529"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 460860,
-      "sha256": "f11640a00b5e70b457352ee073170f56fc82513438274d87eace8238d2f60cd9"
+      "bytes": 467434,
+      "sha256": "fbfe42d610b337af9825a3f7e4d5d1535d1fef70b8ed41c8972cc3a26e55a4b8"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3155,8 +3155,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-08-windows-phone-sign-in.md",
-      "bytes": 47410,
-      "sha256": "dda71b57e9b895d33ea8d9733eb57d2b0902c3f2cb07ce4189e852e0cf24ff72"
+      "bytes": 47807,
+      "sha256": "1bc9bcad9bcb4d1608f23e52809c3c6c2b1473142a75bf3ee493cf8b9fb9f25b"
     }
   ]
 }
