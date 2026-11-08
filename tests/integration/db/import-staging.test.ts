@@ -106,6 +106,13 @@ describe('import_rows staging shape', () => {
             values (${b.orgId}, ${b.branchId}, ${batchId}, 3)`,
     ).resolves.toBeDefined();
   });
+
+  it('the_state_data_check_is_validated', async () => {
+    const [c] = await owner`
+      select convalidated from pg_constraint
+      where conname = 'import_rows_state_data_check' and conrelid = 'app.import_rows'::regclass`;
+    expect(c?.['convalidated']).toBe(true);
+  });
 });
 
 describe('import_batches shape', () => {

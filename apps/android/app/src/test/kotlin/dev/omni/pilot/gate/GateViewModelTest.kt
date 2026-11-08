@@ -103,6 +103,32 @@ class GateViewModelTest {
         assertEquals(listOf(GateRoute.PhoneSignIn, GateRoute.Home), routes.toList().fold(emptyList<GateRoute>()) { acc, r -> if (acc.lastOrNull() == r) acc else acc + r })
     }
 
+    @Test fun `one_me_read_when_a_session_arrives_inside_hold_routing`() {
+        val e = env(SessionStatus.NotAuthenticated)
+        e.fake.on("GET", "/me") { Answer.ok(meJson()) }
+        assertEquals(GateRoute.PhoneSignIn, e.gate.awaitSettled().route)
+        runBlocking {
+            e.gate.holdRouting {
+                // The arriving session asks for a read, and so does the block's end: one read after the block answers both.
+                e.gateway.status.value = SessionStatus.Authenticated("u1")
+                delay(300)
+            }
+        }
+        runBlocking { withTimeout(5_000) { e.gate.state.first { it.route == GateRoute.Home } } }
+        runBlocking { delay(500) }
+        assertEquals(1, e.fake.requestsTo("GET", "/me").size)
+    }
+
+    @Test fun `a_refresh_after_a_finished_read_reads_again`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me") { Answer.ok(meJson()) }
+        assertEquals(GateRoute.Home, e.gate.awaitSettled().route)
+        runBlocking { withTimeout(5_000) { while (e.fake.requestsTo("GET", "/me").isEmpty()) delay(10) } }
+        val before = e.fake.requestsTo("GET", "/me").size
+        runBlocking { e.gate.refreshMe() }
+        assertEquals(before + 1, e.fake.requestsTo("GET", "/me").size)
+    }
+
     @Test fun `signing out clears me and returns to sign-in`() {
         val e = env(SessionStatus.Authenticated("u1"))
         e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))

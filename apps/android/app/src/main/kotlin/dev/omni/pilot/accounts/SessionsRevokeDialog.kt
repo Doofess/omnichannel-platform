@@ -47,7 +47,7 @@ fun SessionsRevokeDialog(model: SessionsRevokeModel, work: CoroutineScope, onDon
                 onValueChange = model::setReason,
                 label = str(K.STAFF_REASON),
                 error = if (reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
-                multiline = true, maxLength = 500,
+                multiline = true, maxLength = 200,
                 modifier = Modifier.testTag("revoke-reason"),
             )
             OmniButton(

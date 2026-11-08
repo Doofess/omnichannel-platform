@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
-import { describe, expect, it } from 'vitest';
-import { asApiRaw, expectRule, owner } from './support/db.js';
+import { afterEach, describe, expect, it } from 'vitest';
+import { asApiRaw, connect, expectRule, owner } from './support/db.js';
 import {
   seedAuthSession,
   seedBranch,
@@ -173,7 +173,7 @@ describe('app.desktop_pin_attempt', () => {
     await expectRule(attempt(device), 'DESKTOP_DEVICE_UNKNOWN');
   });
 
-  it('the fifth wrong attempt writes one desktop.pin_locked audit row per granted branch', async () => {
+  it('the fifth attempt itself writes no desktop.pin_locked audit; desktop_pin_locked_audit writes one row per granted branch once the PIN is locked', async () => {
     const { b, actor, device } = await trainerWithPin();
     const second = await seedBranchIn(b.orgId);
     await owner`
@@ -182,9 +182,15 @@ describe('app.desktop_pin_attempt', () => {
     const locked = () =>
       owner`select branch_id, actor_role, actor_user_id, after_redacted from app.audit_log
              where subject_id = ${actor.accountId} and action = 'desktop.pin_locked'`;
+    const audit = () => asApiRaw((tx) => tx`select app.desktop_pin_locked_audit(${device})`);
     for (let i = 0; i < 4; i += 1) await attempt(device);
+    // Not locked yet: the audit function writes nothing.
+    await audit();
     expect(await locked()).toHaveLength(0);
     await attempt(device);
+    expect((await pinRow(actor.accountId))?.['locked_at']).not.toBeNull();
+    expect(await locked()).toHaveLength(0);
+    await audit();
     const rows = await locked();
     expect(rows.map((r) => r['branch_id'] as string).sort()).toEqual([b.branchId, second.branchId].sort());
     for (const r of rows) {
@@ -194,6 +200,17 @@ describe('app.desktop_pin_attempt', () => {
       expect(keys).not.toContain('pin_digest');
       expect(keys).not.toContain('salt');
     }
+  });
+
+  it('desktop_pin_locked_audit is for app_api only and writes nothing for an unknown device', async () => {
+    const [g] = await owner`
+      select has_function_privilege('public', 'app.desktop_pin_locked_audit(bytea)', 'execute') as p,
+             has_function_privilege('app_api', 'app.desktop_pin_locked_audit(bytea)', 'execute') as a`;
+    expect(g).toEqual({ p: false, a: true });
+    const [before] = await owner`select count(*)::int as n from app.audit_log where action = 'desktop.pin_locked'`;
+    await asApiRaw((tx) => tx`select app.desktop_pin_locked_audit(${token()})`);
+    const [after] = await owner`select count(*)::int as n from app.audit_log where action = 'desktop.pin_locked'`;
+    expect(after?.['n']).toBe(before?.['n']);
   });
 });
 
@@ -329,5 +346,115 @@ describe('app.desktop_device_issue_for', () => {
     await assure(trainer);
     await owner`update app.session_access set state = 'revoked' where id = ${trainer.sessionId}`;
     await expectRule(issueFor(trainer, randomUUID(), token()), 'DESKTOP_CODE_REQUIRED');
+  });
+});
+
+// Lock order (plan sign-in minors, Task 5). A real deadlock cannot be forced reliably with row locks, so these check
+// the order itself: connection C holds the account row FOR UPDATE; the function under test parks behind it on
+// connection A; while A waits, a probe with NOWAIT must find the rows A has no business holding yet.
+const held: postgres.Sql[] = [];
+afterEach(async () => {
+  await Promise.all(held.splice(0).map((c) => c.end({ timeout: 5 })));
+});
+
+/** Polls until backend `pid` waits on a heavyweight lock; bounded so a broken test fails instead of hanging. */
+async function waitUntilBlocked(pid: number): Promise<void> {
+  for (let i = 0; i < 200; i++) {
+    const [r] = await owner`select 1 as blocked from pg_stat_activity where pid = ${pid} and wait_event_type = 'Lock'`;
+    if (r) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`backend ${pid} never waited on a lock`);
+}
+
+/** Connection C: an open transaction that holds the account row FOR UPDATE. */
+async function holdAccount(accountId: string) {
+  const c = connect();
+  held.push(c);
+  await c`begin`;
+  await c`select 1 from app.app_accounts where id = ${accountId} for update`;
+  return c;
+}
+
+/** Connection A: runs `fn` in a transaction; resolves its pid at once and its result later. */
+async function parked<T>(fn: (tx: postgres.TransactionSql) => Promise<T>) {
+  const a = connect();
+  held.push(a);
+  const [r] = await a`select pg_backend_pid() as pid`;
+  const result = a.begin(fn) as Promise<T>;
+  result.catch(() => {});
+  return { pid: Number(r?.['pid']), result };
+}
+
+/** The probe: one NOWAIT lock attempt on its own connection, so it fails at once with 55P03 when A holds the row. */
+const probe = (query: (tx: postgres.TransactionSql) => Promise<unknown>) => owner.begin(async (tx) => void (await query(tx)));
+
+describe('lock order: the account row comes first', () => {
+  it('pin_complete_waits_for_the_account_before_the_device', async () => {
+    const { actor, device } = await trainerWithPin();
+    const session = await seedAuthSession(actor.accountId);
+    const [dev] = await owner`select id from app.desktop_devices where account_id = ${actor.accountId} and revoked_at is null`;
+    const deviceId = dev?.['id'] as string;
+    const c = await holdAccount(actor.accountId);
+    const a = await parked(async (tx) => {
+      await tx`SET LOCAL ROLE app_api`;
+      return tx`select * from app.desktop_pin_complete(${device}, ${token()}, ${session}::uuid, ${'90 days'}::interval)`;
+    });
+    await waitUntilBlocked(a.pid);
+    // A waits for the account and holds neither the device row nor the PIN row yet.
+    await probe((tx) => tx`select 1 from app.desktop_devices where id = ${deviceId} for update nowait`);
+    await probe((tx) => tx`select 1 from app.desktop_pins where account_id = ${actor.accountId} for update nowait`);
+    await c`commit`;
+    expect((await a.result)[0]?.['account_id']).toBe(actor.accountId);
+  });
+
+  it('quick_complete_waits_for_the_account_before_the_device', async () => {
+    const { actor, device } = await trainerWithPin();
+    const challenge = randomUUID();
+    await asApiRaw(
+      (tx) => tx`select * from app.desktop_quick_start(${device}, ${sha('c')}, ${'5 minutes'}::interval, ${'0 seconds'}::interval,
+                                                       5, 10, ${challenge}::uuid)`,
+    );
+    await asApiRaw((tx) => tx`select * from app.desktop_quick_attempt(${challenge}::uuid, ${device}, 10)`);
+    const [dev] = await owner`select id from app.desktop_devices where account_id = ${actor.accountId} and revoked_at is null`;
+    const deviceId = dev?.['id'] as string;
+    const c = await holdAccount(actor.accountId);
+    const next = token();
+    const session = await seedAuthSession(actor.accountId);
+    // The three calls of POST /quick-sessions step 4, in one transaction and in the route's order.
+    const a = await parked(async (tx) => {
+      await tx`SET LOCAL ROLE app_api`;
+      const rows = await tx`select * from app.desktop_quick_complete(${challenge}::uuid, ${device}, ${next}, ${'90 days'}::interval)`;
+      await tx`select app.session_register_for(${actor.accountId}::uuid, ${session}::uuid, 'desktop_code')`;
+      await tx`select app.desktop_pin_unlock(${challenge}::uuid)`;
+      return rows;
+    });
+    await waitUntilBlocked(a.pid);
+    // A waits for the account and holds neither the device row nor the challenge row yet.
+    await probe((tx) => tx`select 1 from app.desktop_devices where id = ${deviceId} for update nowait`);
+    await probe((tx) => tx`select 1 from app.phone_challenges where id = ${challenge} for update nowait`);
+    await c`commit`;
+    expect((await a.result)[0]?.['account_id']).toBe(actor.accountId);
+  });
+
+  it('revoke_waits_for_the_account_before_the_sessions', async () => {
+    const b = await seedBranch();
+    const actor = await seedStaffActor(b, 'trainer');
+    // A live Auth session: with no rows the delete locks nothing and the probe would pass for the wrong reason.
+    const live = await seedAuthSession(actor.accountId);
+    const [n] = await owner`select count(*)::int as n from auth.sessions where user_id = ${actor.accountId}`;
+    expect(n?.['n']).toBeGreaterThanOrEqual(1);
+    const c = await holdAccount(actor.accountId);
+    const a = await parked(
+      (tx) => tx`select * from app.account_revoke_sessions(${actor.accountId}::uuid, ${'test'})`,
+    );
+    await waitUntilBlocked(a.pid);
+    await probe((tx) => tx`select 1 from auth.sessions where user_id = ${actor.accountId} for update nowait`);
+    await probe((tx) => tx`select 1 from auth.sessions where id = ${live} for update nowait`);
+    await c`commit`;
+    const rows = await a.result;
+    expect(Number(rows[0]?.['revoked_sessions'])).toBeGreaterThanOrEqual(0);
+    const [left] = await owner`select count(*)::int as n from auth.sessions where user_id = ${actor.accountId}`;
+    expect(left?.['n']).toBe(0);
   });
 });

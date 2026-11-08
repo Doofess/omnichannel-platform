@@ -9,6 +9,7 @@ import {
   seedAuthSession,
   seedAuthUser,
   seedBranch,
+  seedBranchIn,
   seedMember,
   seedMemberActor,
   seedSession,
@@ -231,6 +232,27 @@ describe('desk_sign_in_approve', () => {
     expect((await owner`select state from app.desk_verification_requests where id = ${o2.id}`)[0]!['state']).toBe('open');
   });
 
+  it('staff_subject_outside_the_approvers_branch_is_refused: live grants only in another branch of the organization (PHONE_NOT_REGISTERED); invited staff with no live grant pass', async () => {
+    const { b, staff } = await world();
+    const elsewhere = await seedBranchIn(b.orgId);
+    const phone = randomPhone();
+    const other = await seedStaff(b.orgId, phone);
+    await grant(elsewhere, other, 'trainer');
+    const o = await openRequest(b, phone);
+    await expectRule(approve(b, staff, o.id, o.reference, null, other), 'PHONE_NOT_REGISTERED');
+    expect((await owner`select state from app.desk_verification_requests where id = ${o.id}`)[0]!['state']).toBe('open');
+
+    // a live grant in this branch as well makes the person one of this branch's staff
+    await grant(b, other, 'trainer');
+    expect(await approve(b, staff, o.id, o.reference, null, other)).toMatchObject({ state: 'approved', staff_id: other });
+
+    // staff with no live grant anywhere (invited, or fully deactivated) still pass
+    const invitedPhone = randomPhone();
+    const invited = await seedStaff(b.orgId, invitedPhone);
+    const o2 = await openRequest(b, invitedPhone);
+    expect(await approve(b, staff, o2.id, o2.reference, null, invited)).toMatchObject({ state: 'approved', staff_id: invited });
+  });
+
   it('the old desk_request_approve refuses a sign_in request (DESK_REQUEST_CLOSED); decline works for both kinds', async () => {
     const { b, m, staff } = await world();
     const o = await openRequest(b, m.phone);
@@ -400,6 +422,21 @@ describe('desk_sign_in_bind and desk_sign_in_complete', () => {
     const staffId = await seedStaff(b.orgId, m.phone);
     await grant(b, staffId, 'manager');
     await expectRule(bind(o.digest, await seedAuthUser()), 'ROLE_GRANT_FORBIDDEN');
+  });
+
+  it("windows_claim_whose_only_live_grant_is_in_another_organization_is_refused: the ceiling refuses it before the Windows grant check", async () => {
+    const { b, staff } = await world();
+    const phone = randomPhone();
+    const here = await seedStaff(b.orgId, phone);
+    await owner`update app.staff_members set state = 'invited' where id = ${here}`;
+    const o = await openRequest(b, phone, { client: 'windows' });
+    await approve(b, staff, o.id, o.reference, null, here);
+    // after the approval the number gains a live grant in another organization, and none in this one
+    const elsewhere = await seedBranch();
+    const there = await seedStaff(elsewhere.orgId, phone);
+    await grant(elsewhere, there, 'trainer');
+    await expectRule(bind(o.digest, await seedAuthUser()), 'ROLE_GRANT_FORBIDDEN');
+    expect((await owner`select account_id from app.staff_members where id = ${here}`)[0]!['account_id']).toBeNull();
   });
 
   it('bind refuses a request that is not approved, or approved more than 30 minutes ago (DESK_REQUEST_CLOSED)', async () => {

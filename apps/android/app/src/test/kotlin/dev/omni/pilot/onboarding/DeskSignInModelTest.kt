@@ -7,6 +7,10 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.testDeskTickets
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -20,10 +24,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.coroutines.CoroutineContext
 import org.robolectric.RobolectricTestRunner
+
+/** Runs each dispatched block inline and counts them: a store write that went through it ran on the io dispatcher. */
+private class CountingDispatcher : CoroutineDispatcher() {
+    @Volatile var count = 0
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        count++
+        block.run()
+    }
+}
 
 @RunWith(RobolectricTestRunner::class)
 class DeskSignInModelTest {
+    private val io = CountingDispatcher()
     private lateinit var env: TestEnv
     private lateinit var store: DeskTicketStore
     private val installId = "11111111-2222-4333-8444-555555555555"
@@ -46,7 +62,7 @@ class DeskSignInModelTest {
         env.close()
     }
 
-    private fun model(): DeskSignInModel {
+    private fun model(io: CoroutineDispatcher = this.io): DeskSignInModel {
         val checker = AdmissionChecker(env.fake.api, IdempotentCall(), "b1") { env.gate.refreshMe() }
         return DeskSignInModel(
             api = env.fake.api,
@@ -55,6 +71,7 @@ class DeskSignInModelTest {
             pilotBranchId = "b1",
             finisher = SignInFinisher(env.auth, checker, env.gate, env.scope),
             scope = env.scope,
+            io = io,
         )
     }
 
@@ -88,6 +105,19 @@ class DeskSignInModelTest {
         assertEquals(phone, s.lastPhone)
         assertNull(s.error)
         assertNull(s.reason)
+    }
+
+    @Test fun `ticket_writes_run_on_the_io_dispatcher`() = runBlocking {
+        env.fake.on("POST", open, opened)
+        env.fake.on("POST", withdraw, Answer.ok("{}"))
+        val m = model()
+        assertEquals(0, io.count)
+        assertTrue(m.open(phone))
+        val afterOpen = io.count
+        assertTrue("the save did not go through the io dispatcher", afterOpen >= 1)
+        m.useCode()
+        assertTrue("the clear did not go through the io dispatcher", io.count > afterOpen)
+        assertNull(store.load())
     }
 
     @Test fun `open_keeps_the_reason_it_was_given`() = runBlocking {
@@ -269,6 +299,35 @@ class DeskSignInModelTest {
         assertEquals(phone, m.state.value.lastPhone)
         assertNull(m.state.value.error)
         assertFalse(m.state.value.busy)
+    }
+
+    @Test fun `a_use_code_whose_caller_goes_away_during_the_clear_still_shows_no_ticket`() = runBlocking {
+        // a real disk thread, kept busy so the clear waits behind it while the caller is cancelled
+        val disk = Executors.newSingleThreadExecutor()
+        val diskDispatcher = disk.asCoroutineDispatcher()
+        try {
+            store.save(ticket)
+            env.fake.on("POST", withdraw, Answer.ok("""{"state":"withdrawn"}"""))
+            val m = model(diskDispatcher)
+            val busy = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            disk.execute {
+                busy.countDown()
+                release.await()
+            }
+            busy.await()
+            val caller = launch { m.useCode() }
+            withTimeout(10_000) { while (env.fake.requestsTo("POST", withdraw).isEmpty()) delay(10) }
+            caller.cancel()
+            release.countDown()
+            caller.join()
+            withTimeout(10_000) { while (store.load() != null) delay(10) }
+            assertNull("the state still shows the cleared ticket", m.state.value.ticket)
+            assertFalse(m.state.value.busy)
+            assertEquals(phone, m.state.value.lastPhone)
+        } finally {
+            diskDispatcher.close()
+        }
     }
 
     @Test fun `use_code_withdraws_and_clears`() = runBlocking {

@@ -30,7 +30,7 @@ data class RecoveryState(
     val done: Boolean = false,
 )
 
-private const val REASON_CHARS = 500
+private const val REASON_CHARS = 200
 private const val PHONE_CHARS = 20
 
 /**

@@ -24,7 +24,7 @@ data class SessionsRevokeState(
     val done: Boolean = false,
 )
 
-private const val REASON_CHARS = 500
+private const val REASON_CHARS = 200
 
 /**
  * "Sign out of all devices" for one [subject] (P1 routes `members/{id}/sessions/revoke` and `staff/{id}/sessions/revoke`).

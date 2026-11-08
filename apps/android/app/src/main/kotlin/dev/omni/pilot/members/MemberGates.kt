@@ -39,7 +39,8 @@ data class MemberGates(
  * Port of `MemberPane.tsx`'s gates (D335): every gate reads the acting role's permissions through [staff] and [requests],
  * except the trainer's own trainees, which is relational (the server's `entitled()`). [ownStaffId] is the acting trainer's
  * own staff id, null when they have none. [mayCouples] (`members.couples`) opens link and unlink; a personal package follows
- * `packages.sell` ([StaffPowers.sellsPersonal], D323).
+ * `packages.sell` ([StaffPowers.sellsPersonal], D323). [ownMemberId] is the acting branch's `MeBranch.member_id`: on that
+ * record session revoke and number change stay off.
  */
 fun memberGates(
     role: ActingRole,
@@ -48,6 +49,7 @@ fun memberGates(
     staff: StaffPowers,
     mayCouples: Boolean,
     requests: RequestPowers,
+    ownMemberId: String? = null,
 ): MemberGates {
     // A member never reaches a members route: nothing is offered under that role.
     if (!role.isStaff()) {
@@ -57,6 +59,7 @@ fun memberGates(
         )
     }
     val trainer = role == ActingRole.trainer
+    val own = ownMemberId != null && member.id == ownMemberId
     val assigned = member.assigned_trainer?.staff_id
     val ownTrainee = ownStaffId != null && ownStaffId == assigned
     return MemberGates(
@@ -76,7 +79,8 @@ fun memberGates(
         canAskFree = requests.requestFree && !requests.giveFree,
         canSetActivity = staff.setsActivity,
         canEditClientNumber = staff.editsClientNumber,
-        canRevokeSessions = staff.revokesMemberSessions,
-        canRecover = staff.recoversAccounts,
+        // The actor never signs out or renumbers their own member record.
+        canRevokeSessions = staff.revokesMemberSessions && !own,
+        canRecover = staff.recoversAccounts && !own,
     )
 }

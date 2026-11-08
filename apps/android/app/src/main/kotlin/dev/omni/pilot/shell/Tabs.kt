@@ -790,11 +790,9 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             composable(DESK) { backStack ->
                 if (role != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
-                    // The gate is the permission, not the role. One model per visit (keyed by the back stack entry).
-                    if (acting.staff.deskVerify) {
-                        val vm = backStack.retainedModel(services, "Home:desk:${role.wire}:${backStack.id}") { services.deskApprovals(acting) }
-                        DeskApprovalsScreen(vm, onBack = { nav.popResumed() })
-                    }
+                    // The gate is the permission, not the role; the screen pops itself when the acting role loses it. One model per visit.
+                    val vm = backStack.retainedModel(services, "Home:desk:${role.wire}:${backStack.id}") { services.deskApprovals(acting) }
+                    DeskApprovalsScreen(vm, onBack = { nav.popResumed() }, allowed = acting.staff.deskVerify, onLost = { nav.popLost(DESK) })
                 }
             }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->

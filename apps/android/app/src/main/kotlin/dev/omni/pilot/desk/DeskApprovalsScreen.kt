@@ -53,7 +53,11 @@ private data class Picked(val item: DeskRequestItem, val choice: DeskChoice)
  * `desk-staff-badge-ID`, `desk-approve-ID`, `desk-decline-ID`.
  */
 @Composable
-fun DeskApprovalsScreen(model: DeskApprovalsModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun DeskApprovalsScreen(
+    model: DeskApprovalsModel, onBack: () -> Unit, modifier: Modifier = Modifier, allowed: Boolean = true, onLost: () -> Unit = {},
+) {
+    LaunchedEffect(allowed) { if (!allowed) onLost() }
+    if (!allowed) return
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
     val scope = rememberCoroutineScope()

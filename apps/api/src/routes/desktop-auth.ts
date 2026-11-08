@@ -288,22 +288,41 @@ export function desktopAuthRoutes(deps: AppDeps): Hono<AppEnv> {
     // Constant-time comparison. The digest is 32 bytes on both sides.
     const given = pinDigest(pinPepperFrom(deps.env), attempt.account_id, Buffer.from(attempt.salt), body.pin);
     const stored = Buffer.from(attempt.pin_digest);
+    // The lockout is audited here, not in the attempt: only once the PIN is known to stay locked (a wrong fifth try, or
+    // a correct one whose completion failed), in a transaction of its own so nothing that follows can undo it. A failed
+    // audit is logged and must not hide the answer the person was going to get.
+    const auditLockout = async () => {
+      if (Number(attempt.attempts_left) !== 0) return;
+      try {
+        await withPublicWrite(deps.db, (tx) => tx.execute(sql`select app.desktop_pin_locked_audit(${digest}::bytea)`));
+      } catch {
+        console.error(JSON.stringify({ level: 'error', event: 'pin_lockout_audit_failed' }));
+      }
+    };
     if (stored.length !== given.length || !timingSafeEqual(given, stored)) {
+      await auditLockout();
       throw new PinInvalidError(Number(attempt.attempts_left));
     }
 
     // The session is minted outside any transaction; completing registers it and rotates the device token in one.
     const next = newDeviceToken();
     const device = { expiresAt: '' };
-    const minted = await mintAndRegister(deps, attempt.account_id, async (tx, sessionId) => {
-      const rows = await tx.execute<{ expires_at: string }>(sql`
-        select expires_at::text as expires_at
-          from app.desktop_pin_complete(${digest}::bytea, ${deviceDigest(next)}::bytea, ${sessionId}::uuid,
-                                        make_interval(secs => ${DESKTOP_DEVICE_TTL_SECONDS}))`);
-      const expires = rows[0]?.expires_at;
-      if (expires === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
-      device.expiresAt = new Date(expires).toISOString();
-    });
+    let minted;
+    try {
+      minted = await mintAndRegister(deps, attempt.account_id, async (tx, sessionId) => {
+        const rows = await tx.execute<{ expires_at: string }>(sql`
+          select expires_at::text as expires_at
+            from app.desktop_pin_complete(${digest}::bytea, ${deviceDigest(next)}::bytea, ${sessionId}::uuid,
+                                          make_interval(secs => ${DESKTOP_DEVICE_TTL_SECONDS}))`);
+        const expires = rows[0]?.expires_at;
+        if (expires === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
+        device.expiresAt = new Date(expires).toISOString();
+      });
+    } catch (err) {
+      // The completion rolled back, so a fifth try leaves the PIN locked: record it, then fail as before.
+      await auditLockout();
+      throw err;
+    }
     return ok(c, {
       access_token: minted.access_token,
       refresh_token: minted.refresh_token,

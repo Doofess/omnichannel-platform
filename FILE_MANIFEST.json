@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 29166,
-      "sha256": "f88d2adac481ea2718c36877f31ae72cee5aedbfed5b5af7af7fdd0a89c98d09"
+      "bytes": 29503,
+      "sha256": "3fdf9017980ac0ab19b6c7de343f1982ac81bede83d5912d6ca6643b79ed403b"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 242071,
-      "sha256": "4fe59bd5af5312959d67119fb612841123592f782d8f121d85388e632744ca95"
+      "bytes": 246807,
+      "sha256": "aa68575c91e981afff571086e7ab133eebbf00b985206e1bdacc7c201aa1f775"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 66719,
-      "sha256": "32fd7c7ab0895221e4504a10f96de9e44727f8d647bbffbce8349ef9388961c6"
+      "bytes": 67746,
+      "sha256": "f381d3c92ef409a62311a2bd44b9d08e860c9bc499deff01a882f90065ffc898"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 454707,
-      "sha256": "40d0bbeb3352b7eb2e6e7248f5724f392e2b8806eb786bf9e17bee074cc720e0"
+      "bytes": 460860,
+      "sha256": "f11640a00b5e70b457352ee073170f56fc82513438274d87eace8238d2f60cd9"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1375,13 +1375,13 @@
     },
     {
       "path": "tests/integration/db/support/fixtures.ts",
-      "bytes": 30628,
-      "sha256": "05df75e1c17a02129f9e4a24d5c0713fa8ce35b308df0b62f5cf9dd85f65d730"
+      "bytes": 32606,
+      "sha256": "b9b4f6336981aba3660b9953cc265f0cc28600567b764ba83909365ffc1ff01b"
     },
     {
       "path": "tests/integration/db/support/global-setup.ts",
-      "bytes": 926,
-      "sha256": "7cce894481c7af86dc1cfc6e783afe094a4b92fc30742222cdb042710138fb3e"
+      "bytes": 1111,
+      "sha256": "85a3f2ed782a80813c854b50cedb23279d14319144a54edc207c6cc3e5c89bd8"
     },
     {
       "path": "tests/integration/db/worker-rls.test.ts",
@@ -3147,6 +3147,11 @@
       "path": "docs/superpowers/plans/2026-11-07-phone-sign-in-android.md",
       "bytes": 36481,
       "sha256": "39fb3c9ddd39409f87de3d12df50ac0b7324ac82131373aa2dbfef6c902c1f8c"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-08-sign-in-minors.md",
+      "bytes": 30886,
+      "sha256": "6ca1fc2d89e757d84940f6998f8e79fdb3f227a3e596f6c1e84d7db7c24509c3"
     }
   ]
 }

@@ -69,4 +69,10 @@ class SessionsRevokeModelTest {
         assertEquals(0, done)
         assertEquals(null, Feedback.message.value)
     }
+
+    @Test fun reason_stops_at_200_characters() {
+        val m = model(AccountsFixtures.member)
+        m.setReason("x".repeat(250))
+        assertEquals("x".repeat(200), m.state.value.reason)
+    }
 }

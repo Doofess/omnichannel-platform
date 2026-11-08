@@ -53,22 +53,17 @@ export async function seedBranchIn(orgId: string): Promise<Branch> {
 }
 
 /**
- * Synthetic test phone: +972500 followed by nine random digits, the first non-zero (15 digits, the E.164 maximum). The local
- * database keeps phones across runs, so they are random rather than counted. Nine digits make a collision within a full run
- * about a hundred times rarer than seven did (a collision links an invited staff member or binds the wrong phone), and the
- * length keeps them apart from the fixed 13-digit test phones such as +972500000001. A repeat within one test file is
- * redrawn.
+ * Synthetic test phone: +972500, a 5-digit block, then a 4-digit counter (15 digits, the E.164 maximum). Vitest isolates each
+ * test file's module state and the local database keeps phones across runs, so a random draw cannot avoid collisions. Each
+ * module instead takes one block number from the database sequence public.test_phone_block (created in global-setup) when it
+ * loads, and counts within it. Blocks wrap after 100,000 modules; the 10,000th draw in one module throws. The length keeps
+ * them apart from the fixed 13-digit test phones such as +972500000001.
  */
-const issuedPhones = new Set<string>();
+const phoneBlock = String(Number((await owner`select nextval('public.test_phone_block') as n`)[0]!['n']) % 100_000).padStart(5, '0');
+let phoneCounter = 0;
 export function randomPhone(): string {
-  for (;;) {
-    const digits = String(100_000_000 + Math.floor(Math.random() * 900_000_000));
-    const phone = '+972500' + digits;
-    if (!issuedPhones.has(phone)) {
-      issuedPhones.add(phone);
-      return phone;
-    }
-  }
+  if (phoneCounter >= 10_000) throw new Error('randomPhone: this module used all 10,000 numbers of its block');
+  return '+972500' + phoneBlock + String(phoneCounter++).padStart(4, '0');
 }
 
 /** Inserts an auth.users row (synthetic email) and the matching app.app_accounts row. */

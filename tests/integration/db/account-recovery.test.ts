@@ -6,6 +6,7 @@ import {
   registerPhone,
   seedAccount,
   seedBranch,
+  seedBranchIn,
   seedMember,
   seedMemberActor,
   seedStaff,
@@ -339,6 +340,292 @@ describe('account_recover', () => {
     expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({ state: 'completed', old_account_id: null, new_account_id: null });
     // Nobody waits for the number: a lookup finds nothing.
     expect(await lookup(newPhone)).toHaveLength(0);
+  });
+});
+
+/** Everything the number change may touch in an organization, as one comparable value. */
+async function snapshot(orgId: string) {
+  return {
+    members: await owner`select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) as j from app.member_records t where t.organization_id = ${orgId}`,
+    staff: await owner`select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) as j from app.staff_members t where t.organization_id = ${orgId}`,
+    registry: await owner`select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) as j from app.phone_registry t where t.organization_id = ${orgId}`,
+    requests: await owner`select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) as j from app.recovery_requests t where t.organization_id = ${orgId}`,
+  };
+}
+
+/** A staff row with a live grant, the given phone, and optionally linked to an account (no session). */
+async function staffRow(
+  b: Branch,
+  phone: string,
+  opts: { accountId?: string; role?: string; grantBranch?: string } = {},
+): Promise<string> {
+  const staffId = await seedStaff(b.orgId, phone);
+  if (opts.accountId) await owner`update app.staff_members set account_id = ${opts.accountId} where id = ${staffId}`;
+  await owner`
+    insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+    values (${b.orgId}, ${opts.grantBranch ?? b.branchId}, ${staffId}, ${opts.role ?? 'trainer'}, true, false)`;
+  return staffId;
+}
+
+/** A member record of the branch with a registry row and the given phone, bound live to an account when one is given. */
+async function memberRow(b: Branch, phone: string, accountId: string | null = null): Promise<string> {
+  const { memberId } = await seedMember(b, { phone });
+  await registerPhone(b, memberId);
+  if (accountId) {
+    await owner`
+      insert into app.member_auth_bindings
+        (organization_id, branch_id, member_id, account_id, verified_phone_e164, phone_proof_revision, registry_revision, bound_at)
+      values (${b.orgId}, ${b.branchId}, ${memberId}, ${accountId}, ${phone}, 1, 1, now())`;
+  }
+  return memberId;
+}
+
+const memberPhone = async (id: string) => (await owner`select phone_e164 from app.member_records where id = ${id}`)[0]!['phone_e164'] as string;
+const staffPhone = async (id: string) => (await owner`select phone_e164 from app.staff_members where id = ${id}`)[0]!['phone_e164'] as string;
+const registryPhone = async (memberId: string) =>
+  (await owner`select phone_e164 from app.phone_registry where member_id = ${memberId}`)[0]!['phone_e164'] as string;
+
+// D389: a person who is both a member and a staff member of the organization moves with both records.
+describe('account_recover moves both records of a person (D389)', () => {
+  it('member_change_also_moves_the_staff_record', async () => {
+    const { b, manager } = await world();
+    const person = await boundMember(b);
+    const staffId = await staffRow(b, person.oldPhone, { accountId: person.accountId });
+    const newPhone = randomPhone();
+
+    const r = await recover(b, manager, { member: person.memberId }, newPhone);
+    expect(r.state).toBe('awaiting_verification');
+    expect(await memberPhone(person.memberId)).toBe(newPhone);
+    expect(await registryPhone(person.memberId)).toBe(newPhone);
+    expect(await staffPhone(staffId)).toBe(newPhone);
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({
+      member_id: person.memberId,
+      staff_id: staffId,
+      old_account_id: person.accountId,
+      state: 'awaiting_verification',
+    });
+    expect(
+      await owner`select 1 from app.admission_events where member_id = ${person.memberId} and event_kind = 'recovery_started'`,
+    ).toHaveLength(1);
+    // The audit subject stays the opened record.
+    expect(
+      await owner`select 1 from app.audit_log where subject_id = ${person.memberId} and subject_kind = 'member' and action = 'account_recovery_started'`,
+    ).toHaveLength(1);
+
+    expect(await signInBind(newPhone, null)).toBe(person.accountId);
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({ state: 'completed', new_account_id: person.accountId });
+    expect(
+      await owner`select 1 from app.member_auth_bindings where member_id = ${person.memberId} and account_id = ${person.accountId} and revoked_at is null`,
+    ).toHaveLength(1);
+    expect((await owner`select account_id from app.staff_members where id = ${staffId}`)[0]!['account_id']).toBe(person.accountId);
+    expect((await accountRow(person.accountId)).verified_phone_e164).toBe(newPhone);
+  });
+
+  it('staff_change_also_moves_the_member_record', async () => {
+    const { b, manager } = await world();
+    const trainer = await seedStaffActor(b, 'trainer');
+    const memberId = await memberRow(b, trainer.phone!, trainer.accountId);
+    const newPhone = randomPhone();
+
+    const r = await recover(b, manager, { staff: trainer.staffId! }, newPhone);
+    expect(r.state).toBe('awaiting_verification');
+    expect(await staffPhone(trainer.staffId!)).toBe(newPhone);
+    expect(await memberPhone(memberId)).toBe(newPhone);
+    expect(await registryPhone(memberId)).toBe(newPhone);
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({
+      member_id: memberId,
+      staff_id: trainer.staffId,
+      old_account_id: trainer.accountId,
+    });
+    expect(
+      await owner`select 1 from app.admission_events where member_id = ${memberId} and event_kind = 'recovery_started'`,
+    ).toHaveLength(1);
+    expect(
+      await owner`select 1 from app.audit_log where subject_id = ${trainer.staffId!} and subject_kind = 'staff' and action = 'account_recovery_started'`,
+    ).toHaveLength(1);
+    // The member's live binding ended with the move.
+    expect(
+      await owner`select 1 from app.member_auth_bindings where member_id = ${memberId} and revoked_at is null`,
+    ).toHaveLength(0);
+
+    expect(await signInBind(newPhone, null)).toBe(trainer.accountId);
+    expect(
+      await owner`select 1 from app.member_auth_bindings where member_id = ${memberId} and account_id = ${trainer.accountId} and revoked_at is null`,
+    ).toHaveLength(1);
+    expect((await owner`select account_id from app.staff_members where id = ${trainer.staffId!}`)[0]!['account_id']).toBe(trainer.accountId);
+  });
+
+  it('other_record_with_no_account_moves_too', async () => {
+    const { b, manager } = await world();
+    const phone = randomPhone();
+    const memberId = await memberRow(b, phone);
+    const staffId = await staffRow(b, phone);
+    const newPhone = randomPhone();
+
+    const r = await recover(b, manager, { member: memberId }, newPhone);
+    expect(r).toMatchObject({ state: 'completed', revoked_sessions: 0, revoked_devices: 0 });
+    expect(await memberPhone(memberId)).toBe(newPhone);
+    expect(await registryPhone(memberId)).toBe(newPhone);
+    expect(await staffPhone(staffId)).toBe(newPhone);
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({
+      member_id: memberId,
+      staff_id: staffId,
+      old_account_id: null,
+      state: 'completed',
+    });
+  });
+
+  it('unbound_member_with_linked_staff_waits_for_the_account', async () => {
+    const { b, manager } = await world();
+    const trainer = await seedStaffActor(b, 'trainer');
+    await addPin(trainer.accountId);
+    const memberId = await memberRow(b, trainer.phone!);
+    const newPhone = randomPhone();
+
+    const r = await recover(b, manager, { member: memberId }, newPhone);
+    expect(r).toMatchObject({ state: 'awaiting_verification', revoked_sessions: 1 });
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({
+      member_id: memberId,
+      staff_id: trainer.staffId,
+      old_account_id: trainer.accountId,
+    });
+    expect(await accountRow(trainer.accountId)).toMatchObject({ verified_phone_e164: null, verified: false });
+    expect((await owner`select state from app.session_access where id = ${trainer.sessionId}`)[0]!['state']).toBe('revoked');
+    expect((await owner`select count(*)::int as n from app.desktop_pins where account_id = ${trainer.accountId}`)[0]!['n']).toBe(0);
+
+    expect(await signInBind(newPhone, null)).toBe(trainer.accountId);
+    expect((await accountRow(trainer.accountId)).verified_phone_e164).toBe(newPhone);
+    expect((await owner`select account_id, phone_e164 from app.staff_members where id = ${trainer.staffId!}`)[0]).toMatchObject({
+      account_id: trainer.accountId,
+      phone_e164: newPhone,
+    });
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({ state: 'completed', new_account_id: trainer.accountId });
+  });
+
+  it('manager_cannot_change_their_own_member_number', async () => {
+    const { b, manager } = await world();
+    const memberId = await memberRow(b, manager.phone!);
+    const before = await snapshot(b.orgId);
+    await expectRule(recover(b, manager, { member: memberId }, randomPhone()), 'FORBIDDEN');
+    expect(await snapshot(b.orgId)).toEqual(before);
+    expect((await owner`select state from app.session_access where id = ${manager.sessionId}`)[0]!['state']).toBe('valid');
+  });
+
+  it('records_on_two_accounts_are_refused', async () => {
+    const { b, manager } = await world();
+    const person = await boundMember(b);
+    const other = await seedStaffActor(b, 'trainer', { phone: null, staffPhone: person.oldPhone });
+    const before = await snapshot(b.orgId);
+    await expectRule(recover(b, manager, { member: person.memberId }, randomPhone()), 'FORBIDDEN');
+    await expectRule(recover(b, manager, { staff: other.staffId! }, randomPhone()), 'FORBIDDEN');
+    expect(await snapshot(b.orgId)).toEqual(before);
+    expect((await accountRow(person.accountId)).verified_phone_e164).toBe(person.oldPhone);
+  });
+
+  it('disabled_staff_row_with_the_old_number_neither_moves_nor_blocks', async () => {
+    const { b, manager } = await world();
+    const disable = async (staffId: string) => {
+      await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${staffId} and revoked_at is null`;
+      await owner`update app.staff_members set state = 'disabled' where id = ${staffId}`;
+    };
+
+    // a former staff row on another account would refuse the change (two accounts) if it counted
+    const person = await boundMember(b);
+    const former = await seedStaffActor(b, 'trainer', { phone: null, staffPhone: person.oldPhone });
+    await disable(former.staffId!);
+    const newPhone = randomPhone();
+    const r = await recover(b, manager, { member: person.memberId }, newPhone);
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({ member_id: person.memberId, staff_id: null });
+    expect(await memberPhone(person.memberId)).toBe(newPhone);
+    expect(await staffPhone(former.staffId!)).toBe(person.oldPhone);
+
+    // a former staff row with no account would otherwise move with the member
+    const phone = randomPhone();
+    const memberId = await memberRow(b, phone);
+    const staffId = await staffRow(b, phone);
+    await disable(staffId);
+    const newer = randomPhone();
+    const r2 = await recover(b, manager, { member: memberId }, newer);
+    expect((await recoveryRows(r2.recovery_id))[0]).toMatchObject({ member_id: memberId, staff_id: null, state: 'completed' });
+    expect(await memberPhone(memberId)).toBe(newer);
+    expect(await staffPhone(staffId)).toBe(phone);
+  });
+
+  it('revoked_member_record_with_the_old_number_neither_moves_nor_blocks', async () => {
+    const { b, manager } = await world();
+    const phone = randomPhone();
+    // a former member here, which would move with the staff record if it counted
+    const here = await memberRow(b, phone);
+    // and one in another branch, which would refuse the change (outside the manager's branch) if it counted
+    const there = await memberRow(await seedBranchIn(b.orgId), phone);
+    await owner`update app.member_records set admission_state = 'revoked' where id in (${here}, ${there})`;
+    const staffId = await staffRow(b, phone);
+    const newPhone = randomPhone();
+    const r = await recover(b, manager, { staff: staffId }, newPhone);
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({ member_id: null, staff_id: staffId, state: 'completed' });
+    expect(await staffPhone(staffId)).toBe(newPhone);
+    expect(await memberPhone(here)).toBe(phone);
+    expect(await memberPhone(there)).toBe(phone);
+  });
+
+  it('both_records_refused_when_staff_outranks', async () => {
+    const { b, manager } = await world();
+    const person = await boundMember(b);
+    await staffRow(b, person.oldPhone, { role: 'area_manager' });
+    const before = await snapshot(b.orgId);
+    await expectRule(recover(b, manager, { member: person.memberId }, randomPhone()), 'ROLE_GRANT_FORBIDDEN');
+    expect(await snapshot(b.orgId)).toEqual(before);
+    expect((await accountRow(person.accountId)).verified_phone_e164).toBe(person.oldPhone);
+  });
+
+  it('both_records_refused_when_the_other_record_is_in_another_branch', async () => {
+    const { b, manager } = await world();
+    const elsewhere = await seedBranchIn(b.orgId);
+
+    // A staff row that works only in another branch of the organization.
+    const person = await boundMember(b);
+    await staffRow(b, person.oldPhone, { grantBranch: elsewhere.branchId });
+    // A member of another branch, for a staff member of this one.
+    const trainer = await seedStaffActor(b, 'trainer');
+    await memberRow(elsewhere, trainer.phone!);
+
+    const before = await snapshot(b.orgId);
+    await expectRule(recover(b, manager, { member: person.memberId }, randomPhone()), 'FORBIDDEN');
+    await expectRule(recover(b, manager, { staff: trainer.staffId! }, randomPhone()), 'FORBIDDEN');
+    expect(await snapshot(b.orgId)).toEqual(before);
+    expect((await accountRow(person.accountId)).verified_phone_e164).toBe(person.oldPhone);
+  });
+
+  it('staff_change_refused_when_the_person_is_a_member_in_two_branches', async () => {
+    const { b, manager } = await world();
+    const elsewhere = await seedBranchIn(b.orgId);
+    const trainer = await seedStaffActor(b, 'trainer');
+    await memberRow(b, trainer.phone!, trainer.accountId);
+    await memberRow(elsewhere, trainer.phone!);
+
+    const before = await snapshot(b.orgId);
+    await expectRule(recover(b, manager, { staff: trainer.staffId! }, randomPhone()), 'FORBIDDEN');
+    expect(await snapshot(b.orgId)).toEqual(before);
+    expect((await accountRow(trainer.accountId)).verified_phone_e164).toBe(trainer.phone);
+  });
+
+  it('two_record_move_refused_when_either_kind_holds_the_new_number', async () => {
+    const { b, manager } = await world();
+    const phone = randomPhone();
+    const memberId = await memberRow(b, phone);
+    const staffId = await staffRow(b, phone);
+
+    const heldByMember = randomPhone();
+    await memberRow(b, heldByMember);
+    const heldByStaff = randomPhone();
+    await seedStaff(b.orgId, heldByStaff);
+
+    const before = await snapshot(b.orgId);
+    for (const held of [heldByMember, heldByStaff]) {
+      await expectRule(recover(b, manager, { member: memberId }, held), 'PHONE_ALREADY_REGISTERED');
+      await expectRule(recover(b, manager, { staff: staffId }, held), 'PHONE_ALREADY_REGISTERED');
+    }
+    expect(await snapshot(b.orgId)).toEqual(before);
   });
 });
 

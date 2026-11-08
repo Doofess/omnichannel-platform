@@ -75,7 +75,8 @@ fun PhoneScreen(
             CodeField(code, { code = it }, Modifier.testTag("code-input"), length = CODE_LENGTH)
             state.phoneError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("phone-error")) }
         }
-        state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
+        // A reception sign-in whose finish failed closes its ticket and leaves its error on the desk model.
+        (state.error ?: desk.error)?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
         if (countdownRunning) {
             MutedText(str(K.COMMON_TRY_AGAIN_IN, "seconds" to state.countdownSeconds), Modifier.testTag("countdown"))
         }
@@ -127,6 +128,7 @@ fun PhoneScreen(
                     vm.changeNumber()
                 },
                 variant = ButtonVariant.Secondary,
+                enabled = !state.busy,
                 modifier = Modifier.testTag("change-number"),
             )
         }

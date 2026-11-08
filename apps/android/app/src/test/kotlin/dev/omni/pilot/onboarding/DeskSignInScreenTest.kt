@@ -16,6 +16,7 @@ import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.setOmni
 import dev.omni.pilot.testing.testDeskTickets
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -63,6 +64,7 @@ class DeskSignInScreenTest {
             pilotBranchId = "b1",
             finisher = SignInFinisher(env.auth, checker, env.gate, env.scope),
             scope = env.scope,
+            io = Dispatchers.Unconfined,
         )
         if (reason != null) {
             env.fake.on(
