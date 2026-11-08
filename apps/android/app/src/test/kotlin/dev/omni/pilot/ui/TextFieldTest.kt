@@ -162,7 +162,7 @@ class TextFieldTest {
         assertEquals("12", shown())
     }
 
-    @Test fun filtered_key_then_more_typing_adopts_the_rewrite() {
+    @Test fun filtered_key_then_more_typing_adopts_the_rewrite_once_typing_pauses() {
         val model = LateModel(echoMs = FRAME_MS) { text -> text.filter { it.isDigit() } }
         setHost(model)
         type("1")
@@ -171,7 +171,43 @@ class TextFieldTest {
         type("3")
         advance(FRAME_MS)
         assertEquals("123", model.value)
+        assertEquals("the rewrite waits while the person types", "12x3", shown())
+        advance(SETTLE_MS + FRAME_MS)
         assertEquals("123", shown())
+    }
+
+    @Test fun rewriting_model_keeps_fast_typing() {
+        val model = LateModel(echoMs = FRAME_MS) { text -> text.filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }.uppercase() }
+        setHost(model)
+        "7e61d9".forEach { type(it.toString()) }
+        // The last echo lands a frame or two after the last key and restarts the window.
+        advance(SETTLE_MS + 4 * FRAME_MS)
+        assertEquals("7E61D9", shown())
+        assertEquals("7E61D9", model.value)
+    }
+
+    @Test fun reset_while_typing_lands_after_the_pause() {
+        val model = LateModel(echoMs = FRAME_MS)
+        setHost(model)
+        type("a")
+        type("b")
+        advance(FRAME_MS)
+        rule.runOnUiThread {
+            model.value = ""
+            Snapshot.sendApplyNotifications()
+        }
+        advance(100)
+        assertEquals("the reset waits while the person is typing", "ab", shown())
+        advance(SETTLE_MS)
+        assertEquals("", shown())
+    }
+
+    @Test fun a_pasted_text_that_the_model_filters_is_adopted_at_once() {
+        val model = LateModel(echoMs = FRAME_MS) { text -> text.filter { it.isDigit() } }
+        setHost(model)
+        type("12-345")
+        advance(FRAME_MS)
+        assertEquals("12345", shown())
     }
 
     @Test fun max_length_still_applies() {
