@@ -9,12 +9,16 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Spinner } from '../ui/Spinner';
+import { TextField } from '../ui/TextField';
 import { approveDeskRequest, declineDeskRequest, listDeskRequests } from './api';
 
 const LRI = '⁦';
 const PDI = '⁩';
 
-type Choice = { item: DeskRequestItem; kind: 'approve' | 'decline' };
+const REFERENCE_LENGTH = 6;
+const isSignIn = (item: DeskRequestItem) => item.kind === 'sign_in';
+
+type Choice ={ item: DeskRequestItem; kind: 'approve' | 'decline' };
 
 /** D201, D203. Receptionists and managers approve or decline people who could not receive a WhatsApp code, after the in-person ID check. */
 export function DeskApprovals({ branchId, role }: { branchId: string; role: StaffRole }) {
@@ -66,7 +70,14 @@ export function DeskApprovals({ branchId, role }: { branchId: string; role: Staf
                 {nameOf(item)}
               </span>
               <span className="desk-request-meta">
-                <bdi dir="ltr">{item.reference}</bdi> · <bdi dir="ltr">{item.phone_e164}</bdi> · {formatWhen(item.requested_at, lang)}
+                {isSignIn(item) ? (
+                  item.client ? <>{item.client === 'windows' ? t('desk.client.windows') : t('desk.client.android')} · </> : null
+                ) : (
+                  <>
+                    <bdi dir="ltr">{item.reference}</bdi> ·{' '}
+                  </>
+                )}
+                <bdi dir="ltr">{item.phone_e164}</bdi> · {formatWhen(item.requested_at, lang)}
               </span>
               {item.staff ? (
                 <span className="desk-tag" data-testid={`desk-staff-badge-${item.id}`}>
@@ -125,9 +136,18 @@ function DecisionDialog({
   const { item, kind } = choice;
   // The request was answered or changed under us: the list is read again, and this question is over. A new pick opens a new one.
   const [stale, setStale] = useState(false);
+  // A sign-in request is approved only with the reference typed from the person's screen; the list never shows it.
+  const typedRef = isSignIn(item);
+  const [reference, setReference] = useState('');
   const { submit, pending, failure } = useSubmit<null, unknown>((_b, m) =>
     kind === 'approve'
-      ? approveDeskRequest(branchId, item.id, { member_id: item.member?.id ?? null, staff_id: item.staff?.id ?? null }, role, m)
+      ? approveDeskRequest(
+          branchId,
+          item.id,
+          { member_id: item.member?.id ?? null, staff_id: item.staff?.id ?? null, ...(typedRef ? { reference } : {}) },
+          role,
+          m,
+        )
       : declineDeskRequest(branchId, item.id, role, m),
   );
   const confirm = async () => {
@@ -143,9 +163,28 @@ function DecisionDialog({
     <ConfirmDialog
       open
       title={kind === 'approve' ? t('desk.approve') : t('desk.decline')}
-      body={kind === 'approve' ? t('desk.confirmApprove', { name, reference: `${LRI}${item.reference}${PDI}` }) : t('desk.confirmDecline')}
+      body={
+        kind !== 'approve' ? (
+          t('desk.confirmDecline')
+        ) : typedRef ? (
+          <>
+            <p>{t('desk.confirmSignIn', { name })}</p>
+            <TextField
+              label={t('desk.referenceField')}
+              value={reference}
+              maxLength={REFERENCE_LENGTH}
+              dir="ltr"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setReference(e.target.value.replace(/[^0-9A-Fa-f]/g, '').slice(0, REFERENCE_LENGTH))}
+            />
+          </>
+        ) : (
+          t('desk.confirmApprove', { name, reference: `${LRI}${item.reference}${PDI}` })
+        )
+      }
       confirmLabel={t('common.continue')}
-      confirmDisabled={stale}
+      confirmDisabled={stale || (kind === 'approve' && typedRef && reference.length !== REFERENCE_LENGTH)}
       onConfirm={() => void confirm()}
       pending={pending}
       failure={failure}

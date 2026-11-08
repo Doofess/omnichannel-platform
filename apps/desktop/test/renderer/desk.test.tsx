@@ -5,7 +5,7 @@ import { dayRange, todayLocal } from '@omni/client-core';
 import type { StaffRole } from '../../src/renderer/app/actingRole';
 import { Providers } from '../../src/renderer/app/Providers';
 import { DeskPage } from '../../src/renderer/desk/DeskPage';
-import { buttonByText, cleanup, click, render, stubMatchMedia } from './helpers';
+import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from './helpers';
 import { powersOf } from './powers';
 import { appt, flush, installApi, type Handler } from './calendar/fakeApi';
 
@@ -223,6 +223,61 @@ describe('desk approvals', () => {
     await flush();
     await click(host.querySelector('[data-testid="desk-approve-R1"]'));
     expect(must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'Continue').disabled).toBe(false);
+  });
+
+  describe('sign-in requests', () => {
+    const signIn = (over: Partial<DeskRequestItem> = {}) => item({ kind: 'sign_in', client: 'windows', reference: 'A1B2C3', ...over });
+    const field = () => must(dialog()?.querySelector('input'), 'reference field') as HTMLInputElement;
+    const type = (value: string) => typeInto(field(), value);
+
+    it('a_sign_in_row_hides_its_reference_and_shows_the_client', async () => {
+      const { host } = mount({ listDeskRequests: () => ({ items: [signIn(), signIn({ id: 'R2', client: 'android', reference: 'FFEE11' })] }) });
+      await flush();
+      expect(host.textContent).not.toContain('A1B2C3');
+      expect(host.textContent).not.toContain('FFEE11');
+      expect(host.textContent).toContain('Computer');
+      expect(host.textContent).toContain('Phone app');
+    });
+
+    it('approving_a_sign_in_sends_the_typed_reference', async () => {
+      const approve = vi.fn(() => ({ state: 'approved' }));
+      const { host, call } = mount({ listDeskRequests: () => ({ items: [signIn()] }), approveDeskRequest: approve });
+      await flush();
+      await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+      expect(must(dialog(), 'dialog').textContent).toContain('type the reference shown on their screen');
+      expect(must(dialog(), 'dialog').textContent).toContain('Reference on their screen');
+      expect(must(dialog(), 'dialog').textContent).not.toContain('A1B2C3');
+      await type('a1b2c3');
+      expect(field().value).toBe('a1b2c3');
+      await click(must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'confirm'));
+      const body = callsOf(call, 'approveDeskRequest')[0]![3] as { reference?: string };
+      expect(body.reference).toBe('a1b2c3');
+    });
+
+    it('the_approve_button_waits_for_six_characters', async () => {
+      const { host } = mount({ listDeskRequests: () => ({ items: [signIn()] }), approveDeskRequest: () => ({ state: 'approved' }) });
+      await flush();
+      await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+      const ok = () => must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'confirm').disabled;
+      expect(ok()).toBe(true);
+      await type('A1B2C');
+      expect(ok()).toBe(true);
+      await type('A1B2CG!');
+      expect(field().value).toBe('A1B2C');
+      await type('A1B2C3D4');
+      expect(field().value).toBe('A1B2C3');
+      expect(ok()).toBe(false);
+    });
+
+    it('an_attach_row_approves_as_before', async () => {
+      const { host, call } = mount({ listDeskRequests: () => ({ items: [item({ kind: 'attach' })] }), approveDeskRequest: () => ({ state: 'approved' }) });
+      await flush();
+      expect(host.textContent).toContain('4821');
+      await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+      expect(dialog()?.querySelector('input')).toBeNull();
+      await click(must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'confirm'));
+      expect(callsOf(call, 'approveDeskRequest')[0]![3]).toEqual({ member_id: 'M1', staff_id: null });
+    });
   });
 
   it('speaks Hebrew', async () => {
