@@ -34,7 +34,7 @@ jobs:
           version: 2.121.0
       # API tests need Auth, Storage and the gateway as well as Postgres (media-store.test.ts).
       - run: supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-      # The real-Auth suites (session minter, auth-phone-closed, sign-in-real) need the local stack's default keys.
+      # The real-Auth suites (session minter, auth-closed, sign-in-real) need the local stack's default keys.
       - run: supabase status -o env | grep -E '^(PUBLISHABLE_KEY|SECRET_KEY)=' | sed -E 's/^/SUPABASE_/; s/"//g' >> "$GITHUB_ENV"
       - run: pnpm test:db
       - run: pnpm test:api
