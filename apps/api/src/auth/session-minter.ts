@@ -27,7 +27,7 @@ export function accountEmail(id: string): string {
   return `${id}@accounts.invalid`;
 }
 
-const OPTIONS ={ auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } } as const;
+const OPTIONS = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } } as const;
 
 /**
  * The minter on Supabase Auth: the admin API looks the user up and generates a magic-link token (no email is sent),

@@ -1375,13 +1375,13 @@
     },
     {
       "path": "tests/integration/db/support/fixtures.ts",
-      "bytes": 30628,
-      "sha256": "05df75e1c17a02129f9e4a24d5c0713fa8ce35b308df0b62f5cf9dd85f65d730"
+      "bytes": 32606,
+      "sha256": "b9b4f6336981aba3660b9953cc265f0cc28600567b764ba83909365ffc1ff01b"
     },
     {
       "path": "tests/integration/db/support/global-setup.ts",
-      "bytes": 926,
-      "sha256": "7cce894481c7af86dc1cfc6e783afe094a4b92fc30742222cdb042710138fb3e"
+      "bytes": 1111,
+      "sha256": "85a3f2ed782a80813c854b50cedb23279d14319144a54edc207c6cc3e5c89bd8"
     },
     {
       "path": "tests/integration/db/worker-rls.test.ts",
