@@ -342,7 +342,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
   const MAX_CHALLENGES = 8;
   /** The reception request this PC opened. Memory only: it does not survive closing the app. */
   let ticket: { pickupToken: string; phone: string } | null = null;
-  let inflight: Promise<BridgeResult<DeskState>> | null = null;
+  /** The poll that is out, shared by concurrent callers of the same ticket only. */
+  let inflight: { ticket: { pickupToken: string; phone: string }; poll: Promise<BridgeResult<DeskState>> } | null = null;
 
   /** A failure that decided nothing: the same request may be sent again. */
   const isUndecided = (r: BridgeResult<unknown>): boolean =>
@@ -412,12 +413,31 @@ export function createAuthService(deps: AuthDeps): AuthService {
     if (t) await capped(() => anonymous.deskSignInWithdraw(t.pickupToken), TEARDOWN_CAP_MS);
   }
 
+  /**
+   * An approval that landed after its request was withdrawn, replaced or signed out of: the server has already minted a
+   * session and a device for it, so both are revoked (best effort, capped) and nothing here is signed in or remembered.
+   */
+  function discardLateApproval(tokens: { access_token: string } | undefined, device: { device_token: string } | undefined) {
+    if (tokens) {
+      const late = createApiClient(apiOptions({ getAccessToken: async () => tokens.access_token, timeoutMs: TEARDOWN_CAP_MS }));
+      teardowns = Promise.all([teardowns, capped(() => late.signOut(), TEARDOWN_CAP_MS)]);
+    }
+    if (device) {
+      teardowns = Promise.all([teardowns, capped(() => anonymous.desktopRevokeDevice(device.device_token), TEARDOWN_CAP_MS)]);
+    }
+  }
+
   async function pollDesk(t: { pickupToken: string; phone: string }): Promise<BridgeResult<DeskState>> {
     // A newer request may have replaced this one while the poll was out: only clear our own.
     const clear = () => {
       if (ticket === t) ticket = null;
     };
     const r = await toBridgeResult(() => anonymous.deskSignInStatus(t.pickupToken));
+    // Withdrawn, replaced or signed out of while the poll was out: whatever the answer, this request is over here.
+    if (ticket !== t) {
+      if (r.ok && r.data.state === 'approved') discardLateApproval(r.data.session, r.data.device);
+      return { ok: true, data: { state: 'withdrawn' } };
+    }
     if (!r.ok) {
       if ('problem' in r) {
         const { status, code } = r.problem;
@@ -497,10 +517,16 @@ export function createAuthService(deps: AuthDeps): AuthService {
     async deskStatus() {
       const t = ticket;
       if (!t) return { ok: true, data: { state: 'none' } };
-      inflight ??= pollDesk(t).finally(() => {
-        inflight = null;
-      });
-      return inflight;
+      if (inflight?.ticket !== t) {
+        const out = {
+          ticket: t,
+          poll: pollDesk(t).finally(() => {
+            if (inflight === out) inflight = null;
+          }),
+        };
+        inflight = out;
+      }
+      return inflight.poll;
     },
 
     async deskWithdraw() {

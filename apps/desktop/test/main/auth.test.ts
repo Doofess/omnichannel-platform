@@ -947,6 +947,37 @@ describe('desk sign-in', () => {
     expect(a).toEqual({ ok: true, data: { state: 'signed_in', accountId: ACCOUNT } });
   });
 
+  it('an_approval_that_lands_after_the_request_was_withdrawn_signs_nothing_in', async () => {
+    for (const end of ['withdraw', 'signOut', 'reopen'] as const) {
+      const routes = baseRoutes();
+      let answer!: () => void;
+      routes[STATUS] = () =>
+        new Promise<Response>((resolve) => {
+          answer = () => resolve(approved());
+        });
+      const h = harness(routes);
+      await h.auth.deskOpen(PHONE);
+      const poll = h.auth.deskStatus();
+      await vi.waitFor(() => expect(h.net.count(STATUS)).toBe(1));
+      if (end === 'withdraw') await h.auth.deskWithdraw();
+      if (end === 'signOut') await h.auth.signOut();
+      if (end === 'reopen') await h.auth.deskOpen(PHONE);
+      answer();
+      const r = await poll;
+      expect({ end, r }).toEqual({ end, r: { ok: true, data: { state: 'withdrawn' } } });
+      expect({ end, setSession: h.supa.state.setSessionCalls.length }).toEqual({ end, setSession: 0 });
+      expect({ end, token: await remembered.token(ACCOUNT) }).toEqual({ end, token: null });
+      expect(h.auth.client()).toBeNull();
+      // The session and the device the server minted for the late approval are revoked, not left alive.
+      await vi.waitFor(() => expect(h.net.count('POST /auth/desktop/devices/revoke')).toBe(1));
+      expect(h.net.body('POST /auth/desktop/devices/revoke')).toEqual({ device_token: DEVICE_1 });
+      await vi.waitFor(() =>
+        expect(h.net.calls.some((c) => c.key === 'POST /auth/signout' && c.headers.get('authorization') === `Bearer ${ACCESS}`)).toBe(true),
+      );
+      expect(leaks(JSON.stringify(r))).toEqual([]);
+    }
+  });
+
   it('a_closed_desk_request_clears_the_ticket', async () => {
     for (const [answer, state] of [
       ['declined', 'declined'],
