@@ -348,12 +348,15 @@ export function createAuthService(deps: AuthDeps): AuthService {
   /**
    * The device token comes first: the server has issued it and it is the only copy, so it is stored (under a
    * placeholder name) before the session is touched. Then the session opens and the tile gets its real name.
+   * `wanted`: asked once the tile is named; false means nobody waits for this session any more (a reception request
+   * withdrawn, replaced or signed out of while its approval was completed), and the session ends quietly here.
    */
   async function finishSignIn(
     accountId: string,
     tokens: { access_token: string; refresh_token: string },
     device: { device_token: string; expires_at: string } | undefined,
     phone: string | null,
+    wanted?: () => boolean,
   ): Promise<BridgeResult<{ accountId: string }>> {
     if (device) {
       try {
@@ -369,6 +372,11 @@ export function createAuthService(deps: AuthDeps): AuthService {
     const started = await startSession(tokens, phone);
     if ('ok' in started) return started;
     if (device) await renameTile(started, accountId, device);
+    if (wanted && !wanted()) {
+      // The tile stays (the person was proved); the session closes, here and on the server, without a notice.
+      if (current === started) deps.onSignedOut?.();
+      void teardown(started, true);
+    }
     return { ok: true, data: { accountId: started.accountId } };
   }
 
@@ -472,7 +480,11 @@ export function createAuthService(deps: AuthDeps): AuthService {
       case 'approved': {
         clear();
         if (!answer.session || !answer.account_id) return problemResult(500, 'INTERNAL_ERROR');
-        const done = await finishSignIn(answer.account_id, answer.session, answer.device, t.phone);
+        // A withdraw, a sign-out or a new request may still come in while the approval is completed.
+        const generation = ticketGeneration;
+        const stillWanted = () => generation === ticketGeneration;
+        const done = await finishSignIn(answer.account_id, answer.session, answer.device, t.phone, stillWanted);
+        if (!stillWanted()) return { ok: true, data: { state: 'withdrawn' } };
         return done.ok ? { ok: true, data: { state: 'signed_in', accountId: done.data.accountId } } : done;
       }
       case 'claimed':

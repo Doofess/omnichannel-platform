@@ -18,7 +18,8 @@ type View = 'tiles' | 'pin' | 'quick' | 'phone' | 'desk';
  * The window before anyone is signed in (D376-D379). A remembered photo opens its PIN boxes; anyone else, or "sign in
  * with a phone number", gets the phone number and WhatsApp code, with reception as the way in without a code.
  * `onSignedIn` fires once the person is proved by a code, reception or their PIN. `pinReset` is true after the
- * quick code of a forgotten PIN, which the gate sends on to choosing a new one.
+ * quick code of a forgotten PIN, or reception approval of a forgotten or locked one (D391, D383), which the gate sends
+ * on to choosing a new one.
  */
 export function SignIn({
   onSignedIn,
@@ -35,6 +36,8 @@ export function SignIn({
   const [why, setWhy] = useState<CodeWhy>('forgot');
   const [desk, setDesk] = useState<{ phone: string; why: 'asked' | 'required' } | null>(null);
   const [dropped, setDropped] = useState(false);
+  // The quick code of a remembered person did not come, so reception approves them instead and a new PIN follows.
+  const [resetByDesk, setResetByDesk] = useState(false);
 
   const refresh = useCallback(async () => {
     const r = await bridge.auth.remembered();
@@ -47,6 +50,7 @@ export function SignIn({
 
   const unknownDevice = async () => {
     setPicked(null);
+    setResetByDesk(false);
     setDropped(true);
     setView('phone');
     await refresh();
@@ -86,6 +90,10 @@ export function SignIn({
         verify={(challengeId, code) => bridge.auth.quickVerify(picked.accountId, challengeId, code)}
         onVerified={() => onSignedIn(picked.accountId, { pinReset: why === 'forgot' })}
         onUnknownDevice={() => void unknownDevice()}
+        onDesk={() => {
+          setResetByDesk(true);
+          setView('phone');
+        }}
         onBack={() => setView('pin')}
       />
     );
@@ -95,8 +103,8 @@ export function SignIn({
       <DeskSignIn
         phoneE164={desk.phone}
         why={desk.why}
-        onSignedIn={(id) => onSignedIn(id, { pinReset: false })}
-        onUseCode={() => setView('phone')}
+        onSignedIn={(id) => onSignedIn(id, { pinReset: resetByDesk })}
+        onUseCode={() => setView(resetByDesk && picked ? 'quick' : 'phone')}
       />
     );
   }
@@ -105,10 +113,12 @@ export function SignIn({
     return (
       <PhoneSignIn
         notice={banners}
+        deskOnly={resetByDesk}
         onBack={
           users.length > 0
             ? () => {
                 setDropped(false);
+                setResetByDesk(false);
                 setView('tiles');
               }
             : undefined
@@ -130,6 +140,7 @@ export function SignIn({
         busyId={null}
         onPick={(u) => {
           setPicked(u);
+          setResetByDesk(false);
           setView('pin');
         }}
         onForget={forget}
@@ -139,6 +150,7 @@ export function SignIn({
         <Button
           onClick={() => {
             setDropped(false);
+            setResetByDesk(false);
             setView('phone');
           }}
         >

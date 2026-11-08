@@ -160,7 +160,10 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function harness(routes: Record<string, Handler>, opts: { idleMinutes?: number; onSignedIn?: () => void } = {}) {
+function harness(
+  routes: Record<string, Handler>,
+  opts: { idleMinutes?: number; onSignedIn?: () => void; onSignedOut?: () => void } = {},
+) {
   const net = fakeNetwork(routes);
   const supa = fakeSupabase();
   const ended: SessionEndReason[] = [];
@@ -176,6 +179,7 @@ function harness(routes: Record<string, Handler>, opts: { idleMinutes?: number; 
     idleMinutes: () => opts.idleMinutes ?? 15,
     power: new EventEmitter(),
     ...(opts.onSignedIn ? { onSignedIn: opts.onSignedIn } : {}),
+    ...(opts.onSignedOut ? { onSignedOut: opts.onSignedOut } : {}),
   });
   const api = createApiBridge(() => auth.client());
   return { auth, api, net, supa, ended, warnings };
@@ -719,6 +723,39 @@ describe('desk sign-in', () => {
         expect(h.net.calls.some((c) => c.key === 'POST /auth/signout' && c.headers.get('authorization') === `Bearer ${ACCESS}`)).toBe(true),
       );
       expect(leaks(JSON.stringify(r))).toEqual([]);
+    }
+  });
+
+  it('a_withdraw_while_the_approval_is_being_completed_ends_that_session', async () => {
+    for (const end of ['withdraw', 'signOut', 'reopen'] as const) {
+      const routes = baseRoutes();
+      routes[STATUS] = approved;
+      let answerMe!: () => void;
+      routes['GET /me'] = () =>
+        new Promise<Response>((resolve) => {
+          answerMe = () => resolve(ok(200, me()));
+        });
+      const onSignedOut = vi.fn();
+      const h = harness(routes, { onSignedOut });
+      await h.auth.deskOpen(PHONE);
+      const poll = h.auth.deskStatus();
+      // The claim has opened the session and is reading the profile to name the tile.
+      await vi.waitFor(() => expect(h.net.count('GET /me')).toBe(1));
+      if (end === 'withdraw') await h.auth.deskWithdraw();
+      if (end === 'signOut') await h.auth.signOut();
+      if (end === 'reopen') await h.auth.deskOpen(PHONE);
+      answerMe();
+      expect({ end, r: await poll }).toEqual({ end, r: { ok: true, data: { state: 'withdrawn' } } });
+      // Nobody waits for that session: it is closed here and on the server, and whatever runs beside it stops.
+      expect({ end, client: h.auth.client() }).toEqual({ end, client: null });
+      expect({ end, stopped: onSignedOut.mock.calls.length > 0 }).toEqual({ end, stopped: true });
+      await vi.waitFor(() =>
+        expect(h.net.calls.some((c) => c.key === 'POST /auth/signout' && c.headers.get('authorization') === `Bearer ${ACCESS}`)).toBe(true),
+      );
+      // Only a sign-out is something the window asked for; a withdraw or a new request ends it without a notice.
+      expect({ end, ended: h.ended }).toEqual({ end, ended: end === 'signOut' ? ['signed_out'] : [] });
+      // The person was proved at reception: the tile stays.
+      expect({ end, token: await remembered.token(ACCOUNT) }).toEqual({ end, token: DEVICE_1 });
     }
   });
 

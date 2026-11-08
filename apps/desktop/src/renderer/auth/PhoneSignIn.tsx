@@ -11,12 +11,14 @@ import { isFailure, normalizePhone, problemCode, retryAfter, useFailureText, use
 /**
  * Phone number plus WhatsApp code, the one way in for a person this PC does not remember (D376). The code screen is
  * `CodeEntry`; reception is offered there after the resend wait (D388) and opens at once when the server asks for it.
+ * `deskOnly`: the person already waited for a code that did not come, so the number goes straight to reception.
  */
 export function PhoneSignIn({
   onSignedIn,
   onDesk,
   notice,
   onBack,
+  deskOnly = false,
 }: {
   onSignedIn: (accountId: string) => void;
   onDesk: (phoneE164: string, why: 'asked' | 'required') => void;
@@ -24,6 +26,7 @@ export function PhoneSignIn({
   notice?: ReactNode;
   /** Back to the remembered photos, when there are any. */
   onBack?: (() => void) | undefined;
+  deskOnly?: boolean;
 }) {
   const { t, lang } = useLocale();
   const bridge = useBridge();
@@ -45,6 +48,10 @@ export function PhoneSignIn({
       const e164 = normalizePhone(input);
       if (!e164) {
         setError(problemText('PHONE_INVALID'));
+        return;
+      }
+      if (deskOnly) {
+        onDesk(e164, 'asked');
         return;
       }
       const r = await bridge.auth.signInStart(e164, lang);
@@ -104,7 +111,7 @@ export function PhoneSignIn({
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <div className="auth-actions">
           <Button variant="primary" type="submit" busy={pending}>
-            {t('phone.send')}
+            {deskOnly ? t('deskPending.title') : t('phone.send')}
           </Button>
           {whatsapp.startsWith('https://') ? (
             <a className="btn btn-secondary" href={whatsapp} target="_blank" rel="noreferrer">

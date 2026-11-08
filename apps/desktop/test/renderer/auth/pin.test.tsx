@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { SignIn } from '../../../src/renderer/auth/SignIn';
-import { buttonByText, click, cleanup, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
+import { buttonByText, click, cleanup, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
 import { dana, installAuth, okResult, problem } from './fakeAuth';
 
 const ACCOUNT = dana.accountId;
@@ -86,6 +87,46 @@ describe('PIN sign-in', () => {
     await pasteInto(host.querySelector('input[inputmode="numeric"]'), '483920');
     expect(auth.quickVerify).toHaveBeenCalledWith(ACCOUNT, 'qc-1', '483920');
     expect(done).toEqual([[ACCOUNT, { pinReset: true }]]);
+  });
+
+  it('a_forgotten_or_locked_pin_is_reset_through_reception', async () => {
+    // D391 and D383: a person who cannot get the WhatsApp code resets the PIN by reception approval.
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      for (const how of ['forgot', 'locked'] as const) {
+        const { host, boxes, auth, done } = await mount({
+          pinSignIn: async () => problem('DESKTOP_CODE_REQUIRED', 401),
+          deskStatus: async () => okResult({ state: 'signed_in', accountId: ACCOUNT }),
+        });
+        if (how === 'forgot') {
+          await click(buttonByText(host, 'Forgot your PIN?'));
+        } else {
+          await pasteInto(boxes()[0], '8642');
+          await click(buttonByText(host, 'Send code by WhatsApp'));
+        }
+        // The resend wait passes, so the code screen offers reception (D388).
+        await act(async () => {
+          vi.advanceTimersByTime(61_000);
+        });
+        await flush();
+        await click(buttonByText(host, "Didn't get a code? Verify at reception"));
+        // A reception request needs the number; no second WhatsApp code is sent for it.
+        await typeInto(host.querySelector('input[type="tel"]'), '0509700001');
+        await click(buttonByText(host, 'Verify at reception'));
+        expect({ how, sent: auth.signInStart.mock.calls.length }).toEqual({ how, sent: 0 });
+        expect({ how, opened: auth.deskOpen.mock.calls }).toEqual({ how, opened: [['+972509700001']] });
+        await act(async () => {
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await flush(5);
+        // The approval leads to choosing a new PIN, which replaces the forgotten one and clears the lock.
+        expect({ how, done }).toEqual({ how, done: [[ACCOUNT, { pinReset: true }]] });
+        cleanup();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('pin_not_set_goes_to_the_code_without_a_reset_flag', async () => {
