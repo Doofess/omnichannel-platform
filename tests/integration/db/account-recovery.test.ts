@@ -551,6 +551,23 @@ describe('account_recover moves both records of a person (D389)', () => {
     expect(await staffPhone(staffId)).toBe(phone);
   });
 
+  it('revoked_member_record_with_the_old_number_neither_moves_nor_blocks', async () => {
+    const { b, manager } = await world();
+    const phone = randomPhone();
+    // a former member here, which would move with the staff record if it counted
+    const here = await memberRow(b, phone);
+    // and one in another branch, which would refuse the change (outside the manager's branch) if it counted
+    const there = await memberRow(await seedBranchIn(b.orgId), phone);
+    await owner`update app.member_records set admission_state = 'revoked' where id in (${here}, ${there})`;
+    const staffId = await staffRow(b, phone);
+    const newPhone = randomPhone();
+    const r = await recover(b, manager, { staff: staffId }, newPhone);
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({ member_id: null, staff_id: staffId, state: 'completed' });
+    expect(await staffPhone(staffId)).toBe(newPhone);
+    expect(await memberPhone(here)).toBe(phone);
+    expect(await memberPhone(there)).toBe(phone);
+  });
+
   it('both_records_refused_when_staff_outranks', async () => {
     const { b, manager } = await world();
     const person = await boundMember(b);
