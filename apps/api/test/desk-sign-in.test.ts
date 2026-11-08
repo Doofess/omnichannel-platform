@@ -281,14 +281,18 @@ describe('approve over the API for a sign_in request', () => {
 
     // the grants are revoked between the approval and the person's polls
     await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${staffId}`;
-    const sessionsBefore = (await owner`select count(*)::int as n from app.session_access`)[0]!['n'] as number;
     for (let poll = 0; poll < 2; poll += 1) {
       const answer = await status(o.pickup_token);
       expect(answer.status).toBe(403);
       expect((await json(answer)).code).toBe('STAFF_GRANT_REQUIRED');
     }
     expect(minter.minted).toHaveLength(0);
-    expect((await owner`select count(*)::int as n from app.session_access`)[0]!['n']).toBe(sessionsBefore);
+    // Scoped to this person (other test files mint sessions in parallel on the shared database): an account's id is its
+    // Auth user id, so no session row may belong to a user the minter made or to an account holding the phone.
+    const sessions = await owner`
+      select s.id from app.session_access s join app.app_accounts a on a.id = s.account_id
+      where s.account_id = any(${minter.created}::uuid[]) or a.verified_phone_e164 = ${phone}`;
+    expect(sessions).toHaveLength(0);
     // each poll made an Auth user for the person and deleted it again; none remains and no account was made
     expect(minter.created).toHaveLength(2);
     expect([...minter.deleted].sort()).toEqual([...minter.created].sort());
