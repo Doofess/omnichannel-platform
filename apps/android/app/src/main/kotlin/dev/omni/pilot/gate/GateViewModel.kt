@@ -34,6 +34,12 @@ class GateViewModel(
     // One read at a time, so an older answer cannot land after a newer one.
     private val readLock = Mutex()
 
+    // Reads are numbered as they start ([started]); [answeredFrom] is the number of the latest read that came back with
+    // the account. A request that waited while a read numbered above its own ticket started and answered is already
+    // answered, so a sign-in reads `/me` once. Both change only under [readLock]; a failed or cancelled read answers nothing.
+    @Volatile private var started = 0L
+    @Volatile private var answeredFrom = 0L
+
     init {
         scope.launch {
             auth.session.collectLatest { status ->
@@ -54,17 +60,22 @@ class GateViewModel(
      * screen straight to its destination, never through an intermediate one. [block] must not call [refreshMe].
      */
     suspend fun <T> holdRouting(block: suspend () -> T): T {
-        val result = readLock.withLock { block() }
-        refreshMe()
+        // The ticket is taken inside the lock: any read numbered above it started after the block ended.
+        val (result, ticket) = readLock.withLock { block() to started }
+        read(ticket)
         return result
     }
 
     /** Reads `/me` again and re-derives the route. A failure keeps what was shown, or gives [GateRoute.Retry] when nothing was. */
-    suspend fun refreshMe() {
+    suspend fun refreshMe() = read(started)
+
+    private suspend fun read(ticket: Long) {
         readLock.withLock {
+            if (answeredFrom > ticket) return
             val status = auth.session.value
             if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return
             if (_state.value.me == null) _state.value = _state.value.copy(loading = true)
+            val mine = ++started
             val me = try {
                 api.me()
             } catch (e: CancellationException) {
@@ -80,6 +91,7 @@ class GateViewModel(
                 before.me != null -> before.copy(loading = false)
                 else -> GateState(nextRoute(GateInput.MeFailed), null, loading = false)
             }
+            if (me != null) answeredFrom = mine
         }
     }
 }
