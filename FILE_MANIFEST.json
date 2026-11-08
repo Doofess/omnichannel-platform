@@ -3152,6 +3152,11 @@
       "path": "docs/superpowers/plans/2026-11-08-sign-in-minors.md",
       "bytes": 30886,
       "sha256": "6ca1fc2d89e757d84940f6998f8e79fdb3f227a3e596f6c1e84d7db7c24509c3"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-08-windows-phone-sign-in.md",
+      "bytes": 47372,
+      "sha256": "7e1647c92ddeafdcd9c491b4421e17034c016c1a82d492e57b7ed331cc3b7e99"
     }
   ]
 }
