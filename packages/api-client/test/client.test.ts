@@ -165,7 +165,7 @@ describe('api client', () => {
   it('sends the given acting role on every staff desk call', async () => {
     const { client, calls } = setup(() => json({ data: {}, request_id: 'r' }));
     await client.listDeskRequests('b1', 'manager').catch(() => undefined);
-    await client.approveDeskRequest('b1', 'r1', { member_id: 'm', staff_id: null }, 'manager').catch(() => undefined);
+    await client.approveDeskRequest('b1', 'r1', { member_id: 'm', staff_id: null, reference: 'A1B2C3' }, 'manager').catch(() => undefined);
     await client.declineDeskRequest('b1', 'r1', 'receptionist').catch(() => undefined);
     expect(calls.map((c) => headers(c).get('x-acting-role'))).toEqual(['manager', 'manager', 'receptionist']);
   });

@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import { randomPhone, registerPhone, seedBranch, seedMember, seedStaff, seedStaffActor } from '../../../tests/integration/db/support/fixtures.js';
 import { supabaseSessionMinter } from '../src/auth/session-minter.js';
+import { requestIdOf } from './support/desk.js';
 import { SUPABASE_URL, testApp, tokenFor } from './support/harness.js';
 
 // Phone sign-in server plan, Task 2, against the local Supabase Auth server: the account's Auth user is made by the
@@ -222,9 +223,8 @@ describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', ()
       const listed = await t.app.request(`/api/v1/branches/${b.branchId}/desk-verifications`, {
         headers: { authorization: `Bearer ${staffToken}`, 'x-acting-role': 'receptionist' },
       });
-      const item = ((await listed.json()) as { data: { items: { id: string; reference: string }[] } }).data.items.find(
-        (i) => i.reference === o.reference,
-      );
+      const requestId = await requestIdOf(o.pickup_token);
+      const item = ((await listed.json()) as { data: { items: { id: string }[] } }).data.items.find((i) => i.id === requestId);
       const approved = await t.app.request(`/api/v1/branches/${b.branchId}/desk-verifications/${item!.id}/approve`, {
         method: 'POST',
         headers: {

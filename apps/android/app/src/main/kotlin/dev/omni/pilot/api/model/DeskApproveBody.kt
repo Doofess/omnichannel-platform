@@ -7,5 +7,5 @@ import kotlinx.serialization.Serializable
 data class DeskApproveBody(
     val member_id: String?,
     val staff_id: String?,
-    val reference: String? = null,
+    val reference: String,
 )

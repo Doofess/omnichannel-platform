@@ -116,16 +116,20 @@ describe('response schemas tolerate additive server changes', () => {
   });
 
   it('desk approval bodies are strict and its responses parse', () => {
-    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null }).success).toBe(true);
-    expect(DeskApproveBody.safeParse({ member_id: null, staff_id: ID }).success).toBe(true);
-    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: ID }).success).toBe(true);
-    expect(DeskApproveBody.safeParse({ member_id: null, staff_id: null }).success).toBe(false);
-    expect(DeskApproveBody.safeParse({ member_id: ID }).success).toBe(false);
-    expect(DeskApproveBody.safeParse({ member_id: 'nope', staff_id: null }).success).toBe(false);
-    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null, extra: 1 }).success).toBe(false);
+    const REF = 'A1B2C3';
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null, reference: REF }).success).toBe(true);
+    expect(DeskApproveBody.safeParse({ member_id: null, staff_id: ID, reference: 'a1b2c3' }).success).toBe(true);
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: ID, reference: REF }).success).toBe(true);
+    expect(DeskApproveBody.safeParse({ member_id: null, staff_id: null, reference: REF }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: ID, reference: REF }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null, reference: 'A1B2C' }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null, reference: 'A1B2CG' }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: 'nope', staff_id: null, reference: REF }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null, reference: REF, extra: 1 }).success).toBe(false);
     expect(DeskDecision.parse({ state: 'approved', member_id: ID }).member_id).toBe(ID);
     expect(DeskDecision.parse({ state: 'declined' }).state).toBe('declined');
-    const item = { id: ID, phone_e164: '+972500009999', requested_at: '2027-01-03T03:00:00Z', reference: 'A1B2C3', member: null, staff: null, version: 1 };
+    const item = { id: ID, phone_e164: '+972500009999', requested_at: '2027-01-03T03:00:00Z', member: null, staff: null, version: 1, kind: 'sign_in', client: 'android' };
     expect(
       DeskRequestList.parse({ items: [item, { ...item, member: { id: ID, display_name: 'A' }, staff: { id: ID, display_name: 'B' } }] }).items,
     ).toHaveLength(2);

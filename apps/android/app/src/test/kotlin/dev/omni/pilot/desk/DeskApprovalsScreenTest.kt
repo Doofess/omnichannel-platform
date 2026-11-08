@@ -39,30 +39,23 @@ class DeskApprovalsScreenTest {
         rule.waitUntil(5_000) { exists("desk-row-d1") || exists("desk-empty") }
     }
 
-    @Test fun `a sign-in row hides its reference and an attach row shows it`() {
-        show(
-            DeskFixtures.json(id = "d1", kind = "sign_in", reference = "AB12CD"),
-            DeskFixtures.json(id = "d2", kind = "attach", client = null, reference = "EF34AB"),
-        )
+    @Test fun `no row shows a reference`() {
+        show(DeskFixtures.json(id = "d1"), DeskFixtures.json(id = "d2"))
         rule.waitUntil(5_000) { exists("desk-row-d2") }
         assertTrue(!exists("desk-reference-d1"))
-        assertTrue(!shown("AB12CD"))
-        assertTrue(exists("desk-reference-d2"))
-        assertTrue(shown("EF34AB"))
+        assertTrue(!exists("desk-reference-d2"))
     }
 
-    @Test fun `the client tag shows for a sign-in row only`() {
+    @Test fun `the client tag shows on every row`() {
         show(
-            DeskFixtures.json(id = "d1", kind = "sign_in", client = "android"),
-            DeskFixtures.json(id = "d2", kind = "sign_in", client = "windows"),
-            DeskFixtures.json(id = "d3", kind = "attach", client = null),
+            DeskFixtures.json(id = "d1", client = "android"),
+            DeskFixtures.json(id = "d2", client = "windows"),
         )
-        rule.waitUntil(5_000) { exists("desk-row-d3") }
+        rule.waitUntil(5_000) { exists("desk-row-d2") }
         assertTrue(exists("desk-client-d1"))
         assertTrue(shown(hebrew(K.DESK_CLIENT_ANDROID)))
         assertTrue(exists("desk-client-d2"))
         assertTrue(shown(hebrew(K.DESK_CLIENT_WINDOWS)))
-        assertTrue(!exists("desk-client-d3"))
     }
 
     @Test fun `the staff badge shows for a staff request`() {
@@ -169,12 +162,12 @@ class DeskApprovalsScreenTest {
         assertEquals(1, fake.requestsTo("GET", DeskFixtures.BASE).size)
     }
 
-    @Test fun `the approve dialog of an attach request shows the reference to check and no field`() {
-        show(DeskFixtures.json(id = "d1", kind = "attach", client = null, reference = "EF34AB"))
+    @Test fun `every approval asks for the typed reference`() {
+        show(DeskFixtures.json(id = "d1"))
         rule.onNodeWithTag("desk-approve-d1").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("desk-dialog") }
-        assertTrue(!exists("desk-reference-input"))
-        rule.onNodeWithTag("desk-confirm").assertIsEnabled()
+        assertTrue(exists("desk-reference-input"))
+        rule.onNodeWithTag("desk-confirm").assertIsNotEnabled()
     }
 
     @Test fun `declining asks for no reference`() {

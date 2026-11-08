@@ -8393,7 +8393,8 @@
         },
         "required": [
           "member_id",
-          "staff_id"
+          "staff_id",
+          "reference"
         ],
         "additionalProperties": false
       },
@@ -8435,9 +8436,6 @@
             "type": "string"
           },
           "requested_at": {
-            "type": "string"
-          },
-          "reference": {
             "type": "string"
           },
           "member": {
@@ -8490,35 +8488,28 @@
           "kind": {
             "type": "string",
             "enum": [
-              "attach",
               "sign_in"
             ],
             "x-open-enum": true
           },
           "client": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "android",
-                  "windows"
-                ],
-                "x-open-enum": true
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "string",
+            "enum": [
+              "android",
+              "windows"
+            ],
+            "x-open-enum": true
           }
         },
         "required": [
           "id",
           "phone_e164",
           "requested_at",
-          "reference",
           "member",
           "staff",
-          "version"
+          "version",
+          "kind",
+          "client"
         ]
       },
       "DeskRequestList": {

@@ -64,7 +64,7 @@ describe('removed routes', () => {
         'x-acting-role': 'receptionist',
         'idempotency-key': randomUUID(),
       },
-      body: JSON.stringify({ member_id: memberId, staff_id: null }),
+      body: JSON.stringify({ member_id: memberId, staff_id: null, reference: 'A1B2C3' }),
     });
     expect(res.status).toBe(409);
     expect(((await res.json()) as { code?: string }).code).toBe('DESK_REQUEST_CLOSED');

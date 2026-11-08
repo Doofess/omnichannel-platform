@@ -12,6 +12,7 @@ import {
   assignTrainer,
   bookConsultantMeeting,
   bookTrainerSession,
+  deskReference,
   insertAppointment,
   randomPhone,
   seedAccount,
@@ -435,11 +436,12 @@ describe('members.desk_verify: desk verification decisions', () => {
         values (${randomUUID()}, ${b.orgId}, ${b.branchId}, ${memberId}, ${phone}, ${staffId})`;
     });
     const digest = createHash('sha256').update(randomBytes(32)).digest();
-    const [opened] = await asApiRaw(
-      (tx) => tx`select * from app.desk_sign_in_open(${b.branchId}::uuid, ${phone}, ${randomUUID()}::uuid, 'android', ${digest})`,
+    const { digest: referenceDigest } = deskReference();
+    await asApiRaw(
+      (tx) => tx`select * from app.desk_sign_in_open(${b.branchId}::uuid, ${phone}, ${randomUUID()}::uuid, 'android', ${digest}, ${referenceDigest})`,
     );
     const [row] = await owner`select id from app.desk_verification_requests where pickup_digest = ${digest}`;
-    return { memberId, requestId: row!['id'] as string, reference: opened!['reference'] as string };
+    return { memberId, requestId: row!['id'] as string, referenceDigest };
   }
 
   it('only members.desk_verify roles list open requests (the receptionist keeps access, the fitness manager is refused)', async () => {
@@ -453,7 +455,7 @@ describe('members.desk_verify: desk verification decisions', () => {
     const w = await world();
     const d = await desk(w.b);
     await expectByRole(w, STAFF_ROLES, ['receptionist', ...NO_FITNESS], 'forbidden', (tx) => tx`
-      select app.desk_sign_in_approve(${d.requestId}::uuid, ${d.reference}, ${d.memberId}::uuid, null::uuid)`);
+      select app.desk_sign_in_approve(${d.requestId}::uuid, ${d.referenceDigest}, ${d.memberId}::uuid, null::uuid)`);
   });
 
   it('only members.desk_verify roles decline a request', async () => {

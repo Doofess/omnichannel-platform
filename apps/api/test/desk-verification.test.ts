@@ -83,7 +83,6 @@ describe('desk verification over the API (D201, D378): the staff side', () => {
       phone_e164: m.phone,
       kind: 'sign_in',
       client: 'android',
-      reference,
       member: { id: m.memberId, display_name: `member-${m.customerId}` },
     });
     expect(Object.keys(items[0] ?? {}).sort()).toEqual([
@@ -92,7 +91,6 @@ describe('desk verification over the API (D201, D378): the staff side', () => {
       'kind',
       'member',
       'phone_e164',
-      'reference',
       'requested_at',
       'staff',
       'version',
@@ -136,11 +134,11 @@ describe('desk verification over the API (D201, D378): the staff side', () => {
     expect(after?.['state']).toBe('approved');
   });
 
-  it('the approve body needs at least one subject and rejects unknown fields (INVALID_REQUEST)', async () => {
+  it('the approve body needs at least one subject and a reference, and rejects unknown fields (INVALID_REQUEST)', async () => {
     const b = await seedBranch();
     const rec = await staff(b, 'receptionist');
     const path = `${listPath(b)}/${randomUUID()}/approve`;
-    for (const body of [{ member_id: null, staff_id: null }, {}, { member_id: randomUUID() }, { member_id: null, staff_id: randomUUID(), x: 1 }]) {
+    for (const body of [{ member_id: null, staff_id: null, reference: 'A1B2C3' }, {}, { member_id: randomUUID(), reference: 'A1B2C3' }, { member_id: randomUUID(), staff_id: null }, { member_id: null, staff_id: randomUUID(), reference: 'A1B2C3', x: 1 }]) {
       const res = await send('POST', path, rec.token, body, { role: 'receptionist' });
       expect(res.status, JSON.stringify(body)).toBe(400);
       expect((await json(res)).code).toBe('INVALID_REQUEST');

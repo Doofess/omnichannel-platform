@@ -7,7 +7,6 @@ import dev.omni.pilot.api.approveDeskRequest
 import dev.omni.pilot.api.declineDeskRequest
 import dev.omni.pilot.api.model.DeskApproveBody
 import dev.omni.pilot.api.model.DeskRequestItem
-import dev.omni.pilot.api.model.DeskRequestItemKind
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.onboarding.errorRef
@@ -36,10 +35,10 @@ private val STALE_CODES = setOf("DESK_REQUEST_CLOSED", "VERSION_CONFLICT")
 
 /**
  * One approve or decline of a desk request (port of the desktop `DecisionDialog`, plus the typed reference of a sign-in
- * request, D378). Both ids go back as listed; the server refuses if either changed. Approving a `sign_in` request needs the
- * six characters the person's screen shows, typed by the approver ([setReference] keeps only hex digits, upper-cased); an
- * `attach` request, or an item from a server that names no kind, sends none. A wrong reference (`DESK_REFERENCE_MISMATCH`)
- * stays in the window with its message. A request that is closed, or changed under the approver, marks the window [stale]
+ * request, D378). Both ids go back as listed; the server refuses if either changed. Approving needs the six characters the
+ * person's screen shows, typed by the approver ([setReference] keeps only hex digits, upper-cased). A wrong reference
+ * (`DESK_REFERENCE_MISMATCH`) stays in the window with its message; the third wrong one closes the request on the server
+ * (`DESK_REQUEST_CLOSED`, so the window goes stale). A request that is closed, or changed under the approver, marks the window [stale]
  * and runs [onChanged] (the list is read again); so does a decision. After an answer that may have been lost the same
  * decision goes again under the same key ([IdempotentCall]).
  */
@@ -54,10 +53,10 @@ class DeskDecisionModel(
     private val _state = MutableStateFlow(DeskDecisionState())
     val state: StateFlow<DeskDecisionState> = _state.asStateFlow()
 
-    /** True when approving needs the reference typed. */
-    val needsReference: Boolean get() = choice == DeskChoice.Approve && item.kind == DeskRequestItemKind.SIGN_IN
+    /** True when approving needs the reference typed: every listed request is a sign-in request. */
+    val needsReference: Boolean get() = choice == DeskChoice.Approve
 
-    /** False when stale; a sign-in approval also needs all six characters. */
+    /** False when stale; an approval also needs all six characters. */
     val canConfirm: Boolean
         get() {
             val s = _state.value
@@ -80,7 +79,7 @@ class DeskDecisionModel(
                 when (choice) {
                     DeskChoice.Approve -> api.approveDeskRequest(
                         acting.branchId, acting.role, item.id,
-                        DeskApproveBody(member_id = item.member?.id, staff_id = item.staff?.id, reference = if (needsReference) reference else null),
+                        DeskApproveBody(member_id = item.member?.id, staff_id = item.staff?.id, reference = reference),
                         m,
                     )
                     DeskChoice.Decline -> api.declineDeskRequest(acting.branchId, acting.role, item.id, m)

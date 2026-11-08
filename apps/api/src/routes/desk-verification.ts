@@ -10,6 +10,7 @@ import { mapPgError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { requirePermission } from '../auth/permissions.js';
+import { deskReferenceDigest, deskReferenceKeyFrom } from '../verification/desk-reference.js';
 import type { ActingRole } from '../db/client.js';
 
 // D201, D378: a person who cannot receive a WhatsApp code is signed in at the branch desk; a receptionist or manager
@@ -35,14 +36,13 @@ interface ListedRow extends Record<string, unknown> {
   id: string;
   phone_e164: string;
   requested_at: Date | string;
-  reference: string;
   member_id: string | null;
   member_name: string | null;
   staff_id: string | null;
   staff_name: string | null;
   version: number;
   kind: string;
-  client: string | null;
+  client: string;
 }
 
 const iso = (v: Date | string): string => (v instanceof Date ? v.toISOString() : new Date(v).toISOString());
@@ -52,9 +52,10 @@ const iso = (v: Date | string): string => (v instanceof Date ? v.toISOString() :
  * live grant for the claimed role in this branch; only a receptionist or a manager may go on (anything else is
  * STAFF_GRANT_REQUIRED), and the functions check the role and the write grant again.
  */
-export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
+export function deskStaffRoutes(deps: Pick<AppDeps, 'db' | 'env'>): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
   const PATH = '/branches/:branch_id/desk-verifications';
+  const referenceKey = deskReferenceKeyFrom(deps.env);
 
   const requireDeskRole = (c: { get: (k: 'actor') => { role: ActingRole } }): void =>
     requirePermission(c.get('actor').role, 'members.desk_verify', 'STAFF_GRANT_REQUIRED');
@@ -65,7 +66,7 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     const rows = await withActor(deps.db, actor, async (tx) => {
       try {
         return await tx.execute<ListedRow>(sql`
-          select id, phone_e164, requested_at, reference, member_id, member_name, staff_id, staff_name,
+          select id, phone_e164, requested_at, member_id, member_name, staff_id, staff_name,
                  version::int as version, kind, client
           from app.desk_requests_open()`);
       } catch (err) {
@@ -77,7 +78,6 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
         id: r.id,
         phone_e164: r.phone_e164,
         requested_at: iso(r.requested_at),
-        reference: r.reference,
         member: r.member_id === null ? null : { id: r.member_id, display_name: r.member_name ?? '' },
         staff: r.staff_id === null ? null : { id: r.staff_id, display_name: r.staff_name ?? '' },
         version: r.version,
@@ -91,17 +91,44 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     requireDeskRole(c);
     const id = idParam(c);
     const body = parseBody(await jsonObject(c), DeskApproveBody);
-    return runIdempotent(c, 'desk_request.approve', { id, ...body }, async (tx) => {
-      // Only an open sign_in request can be approved, with the typed reference. The kind is read from the staff list (the
-      // table itself is closed to the API); a request that is not listed, or is not a sign_in request, is closed.
-      const kinds = await tx.execute<{ kind: string }>(sql`select kind from app.desk_requests_open() where id = ${id}::uuid`);
-      if (kinds[0]?.kind !== 'sign_in') throw new DomainError('DESK_REQUEST_CLOSED');
-      const data = await callJson(
-        tx,
-        sql`select app.desk_sign_in_approve(${id}::uuid, ${body.reference ?? null}, ${body.member_id}::uuid, ${body.staff_id}::uuid) as r`,
-      );
-      return { status: 200, data };
-    });
+    // Only an open sign_in request can be approved, with the typed reference; the functions answer DESK_REQUEST_CLOSED for
+    // anything else (an attach request included). The reference is compared as a keyed digest and never leaves this scope.
+    const referenceDigest = deskReferenceDigest(referenceKey, body.reference);
+    return runIdempotent<Record<string, unknown>, 'match' | 'mismatch' | 'closed'>(
+      c,
+      'desk_request.approve',
+      { id, ...body },
+      async (tx, _operationId, verdict) => {
+        // The check ran in `prepare`, which committed on its own (its miss count survives this transaction's rollback).
+        if (verdict === 'mismatch') throw new DomainError('DESK_REFERENCE_MISMATCH');
+        if (verdict === 'closed') throw new DomainError('DESK_REQUEST_CLOSED');
+        const data = await callJson(
+          tx,
+          sql`select app.desk_sign_in_approve(${id}::uuid, ${referenceDigest}::bytea, ${body.member_id}::uuid, ${body.staff_id}::uuid) as r`,
+        );
+        return { status: 200, data };
+      },
+      {
+        // The typed reference is hashed with a key before the request hash is stored: six hex characters would fall to a
+        // plain SHA-256 in seconds.
+        secretFields: ['reference'],
+        // Counted once per Idempotency-Key: a replay finds the recorded rejection and never reaches this step.
+        prepare: async (tx): Promise<'match' | 'mismatch' | 'closed'> => {
+          try {
+            const rows = await tx.execute<{ verdict: string }>(
+              sql`select app.desk_sign_in_reference_check(${id}::uuid, ${referenceDigest}::bytea) as verdict`,
+            );
+            const verdict = rows[0]?.verdict;
+            if (verdict !== 'match' && verdict !== 'mismatch' && verdict !== 'closed') {
+              throw new DomainError('TEMPORARILY_UNAVAILABLE');
+            }
+            return verdict;
+          } catch (err) {
+            throw err instanceof DomainError ? err : mapPgError(err);
+          }
+        },
+      },
+    );
   });
 
   routes.post(`${PATH}/:id/decline`, async (c) => {

@@ -34,8 +34,8 @@ export const DeskApproveBody = z
   .strictObject({
     member_id: ID.nullable(),
     staff_id: ID.nullable(),
-    /** The six characters the person's screen shows. Required for a sign-in request, ignored for a phone-attach one. */
-    reference: z.string().regex(/^[0-9A-Fa-f]{6}$/).optional(),
+    /** The six characters the person's screen shows (the server keeps only a digest; three wrong ones close the request). */
+    reference: z.string().regex(/^[0-9A-Fa-f]{6}$/),
   })
   .refine((b) => b.member_id !== null || b.staff_id !== null, { message: 'A member or a staff member is required.' });
 export type DeskApproveBody = z.output<typeof DeskApproveBody>;

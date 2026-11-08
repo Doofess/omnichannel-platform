@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
 import { periodKindFor, periodSchedule, type PeriodKind } from '../../../../packages/booking-domain/src/periods.js';
@@ -735,4 +735,14 @@ export async function seedBranchProfile(b: Branch): Promise<string> {
     insert into app.branch_profiles (id, organization_id, branch_id, address_he, address_en)
     values (${id}, ${b.orgId}, ${b.branchId}, 'רחוב הבדיקה 1, תל אביב', '1 Test Street, Tel Aviv')`;
   return id;
+}
+
+/** A desk reference as the staff member types it, and the 32-byte digest the database keeps for it (the API keeps an HMAC; any stable function does here). */
+export function deskReference(): { reference: string; digest: Buffer } {
+  const reference = randomBytes(3).toString('hex').toUpperCase();
+  return { reference, digest: deskDigest(reference) };
+}
+
+export function deskDigest(reference: string): Buffer {
+  return createHash('sha256').update('desk-reference:').update(reference.toUpperCase()).digest();
 }

@@ -11,6 +11,7 @@ import {
 } from '../../../tests/integration/db/support/fixtures.js';
 import { pinDigest, pinPepperFrom, pinTooSimple } from '../src/desktop/pin.js';
 import { FakeMinter } from './support/fake-minter.js';
+import { requestIdOf } from './support/desk.js';
 import { testApp, testEnv, tokenFor } from './support/harness.js';
 
 // Phone sign-in server plan, Task 5: the Windows PIN. A Windows code or desk sign-in answers a device token; with a
@@ -114,7 +115,8 @@ async function deskSignInWindows(b: Branch, phone: string, staffId: string, inst
   const headers = { authorization: `Bearer ${mToken}`, 'x-acting-role': 'manager' };
   const list = await app.request(listPath(b), { headers });
   const items = (await json(list)).data['items'] as unknown as Record<string, unknown>[];
-  const item = items.find((i) => i['reference'] === o.reference);
+  const requestId = await requestIdOf(o.pickup_token);
+  const item = items.find((i) => i['id'] === requestId);
   expect(item).toBeDefined();
   const approved = await post(
     `${listPath(b)}/${item!['id'] as string}/approve`,
