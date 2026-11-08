@@ -104,7 +104,7 @@ export function PhoneSignIn({
   }
 
   return (
-    <AuthCard title={t('signIn.title')} lead={t('phone.neutral')}>
+    <AuthCard title={t('signIn.title')} lead={deskOnly ? undefined : t('phone.neutral')}>
       <form className="auth-form" onSubmit={send}>
         {notice}
         <TextField label={t('phone.field')} type="tel" dir="ltr" autoComplete="tel" value={input} onChange={(e) => setInput(e.target.value)} />

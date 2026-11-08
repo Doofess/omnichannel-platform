@@ -111,7 +111,8 @@ describe('PIN sign-in', () => {
         });
         await flush();
         await click(buttonByText(host, "Didn't get a code? Verify at reception"));
-        // A reception request needs the number; no second WhatsApp code is sent for it.
+        // A reception request needs the number; no second WhatsApp code is sent for it, and the form does not promise one.
+        expect({ how, promisesCode: host.textContent?.includes("we'll send it a code") }).toEqual({ how, promisesCode: false });
         await typeInto(host.querySelector('input[type="tel"]'), '0509700001');
         await click(buttonByText(host, 'Verify at reception'));
         expect({ how, sent: auth.signInStart.mock.calls.length }).toEqual({ how, sent: 0 });
