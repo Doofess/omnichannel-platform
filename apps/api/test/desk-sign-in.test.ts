@@ -265,6 +265,38 @@ describe('approve over the API for a sign_in request', () => {
     expect((await json(await status(o.pickup_token))).data).toEqual({ state: 'open' });
     expect(minter.minted).toHaveLength(0);
   });
+  it('windows_claim_without_a_live_grant_mints_nothing', async () => {
+    const { b, token } = await world();
+    const phone = randomPhone();
+    const staffId = randomUUID();
+    await owner`
+      insert into app.staff_members (id, organization_id, display_name, state, phone_e164)
+      values (${staffId}, ${b.orgId}, 'invited', 'invited', ${phone})`;
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${staffId}, 'trainer', true, false)`;
+    const o = await open(b, phone, 'windows');
+    const res = await approveByReference(b, token, o.reference, { member_id: null, staff_id: staffId, reference: o.reference });
+    expect(res.status).toBe(200);
+
+    // the grants are revoked between the approval and the person's polls
+    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${staffId}`;
+    const sessionsBefore = (await owner`select count(*)::int as n from app.session_access`)[0]!['n'] as number;
+    for (let poll = 0; poll < 2; poll += 1) {
+      const answer = await status(o.pickup_token);
+      expect(answer.status).toBe(403);
+      expect((await json(answer)).code).toBe('STAFF_GRANT_REQUIRED');
+    }
+    expect(minter.minted).toHaveLength(0);
+    expect((await owner`select count(*)::int as n from app.session_access`)[0]!['n']).toBe(sessionsBefore);
+    // each poll made an Auth user for the person and deleted it again; none remains and no account was made
+    expect(minter.created).toHaveLength(2);
+    expect([...minter.deleted].sort()).toEqual([...minter.created].sort());
+    expect(await owner`select id from auth.users where id = any(${minter.created}::uuid[])`).toHaveLength(0);
+    expect(await owner`select id from app.app_accounts where verified_phone_e164 = ${phone}`).toHaveLength(0);
+    expect((await owner`select account_id from app.staff_members where id = ${staffId}`)[0]!['account_id']).toBeNull();
+    expect((await owner`select state from app.desk_verification_requests where id = ${(await owner`select id from app.desk_verification_requests where phone_e164 = ${phone}`)[0]!['id']}`)[0]!['state']).toBe('approved');
+  });
 });
 
 describe('POST /auth/desk-sign-in/status', () => {
