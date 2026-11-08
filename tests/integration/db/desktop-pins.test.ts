@@ -408,6 +408,35 @@ describe('lock order: the account row comes first', () => {
     expect((await a.result)[0]?.['account_id']).toBe(actor.accountId);
   });
 
+  it('quick_complete_waits_for_the_account_before_the_device', async () => {
+    const { actor, device } = await trainerWithPin();
+    const challenge = randomUUID();
+    await asApiRaw(
+      (tx) => tx`select * from app.desktop_quick_start(${device}, ${sha('c')}, ${'5 minutes'}::interval, ${'0 seconds'}::interval,
+                                                       5, 10, ${challenge}::uuid)`,
+    );
+    await asApiRaw((tx) => tx`select * from app.desktop_quick_attempt(${challenge}::uuid, ${device}, 10)`);
+    const [dev] = await owner`select id from app.desktop_devices where account_id = ${actor.accountId} and revoked_at is null`;
+    const deviceId = dev?.['id'] as string;
+    const c = await holdAccount(actor.accountId);
+    const next = token();
+    const session = await seedAuthSession(actor.accountId);
+    // The three calls of POST /quick-sessions step 4, in one transaction and in the route's order.
+    const a = await parked(async (tx) => {
+      await tx`SET LOCAL ROLE app_api`;
+      const rows = await tx`select * from app.desktop_quick_complete(${challenge}::uuid, ${device}, ${next}, ${'90 days'}::interval)`;
+      await tx`select app.session_register_for(${actor.accountId}::uuid, ${session}::uuid, 'desktop_code')`;
+      await tx`select app.desktop_pin_unlock(${challenge}::uuid)`;
+      return rows;
+    });
+    await waitUntilBlocked(a.pid);
+    // A waits for the account and holds neither the device row nor the challenge row yet.
+    await probe((tx) => tx`select 1 from app.desktop_devices where id = ${deviceId} for update nowait`);
+    await probe((tx) => tx`select 1 from app.phone_challenges where id = ${challenge} for update nowait`);
+    await c`commit`;
+    expect((await a.result)[0]?.['account_id']).toBe(actor.accountId);
+  });
+
   it('revoke_waits_for_the_account_before_the_sessions', async () => {
     const b = await seedBranch();
     const actor = await seedStaffActor(b, 'trainer');
