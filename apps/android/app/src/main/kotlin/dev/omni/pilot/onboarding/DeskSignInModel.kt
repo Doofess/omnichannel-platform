@@ -71,8 +71,7 @@ class DeskSignInModel(
                 DeskSignInBody(branch_id = pilotBranchId, phone_e164 = phone, install_id = installationId(), client = Client.android),
             )
             val ticket = DeskTicket(opened.pickup_token, opened.reference, phone, opened.expires_at)
-            saveTicket(ticket)
-            _state.update { it.copy(ticket = ticket, reason = reason) }
+            held(ticket, reason)
             return true
         } catch (e: CancellationException) {
             throw e
@@ -133,12 +132,18 @@ class DeskSignInModel(
         closed(ticket, error = failure?.let(::errorRef))
     }
 
-    private suspend fun saveTicket(ticket: DeskTicket) = withContext(NonCancellable + io) { store.save(ticket) }
+    /**
+     * Saves [ticket] and shows it. The write and the state update finish together when the caller is cancelled: a cancelled
+     * caller coming back from [io] would throw before a state update placed after the write (review I1).
+     */
+    private suspend fun held(ticket: DeskTicket, reason: String?) = withContext(NonCancellable) {
+        withContext(io) { store.save(ticket) }
+        _state.update { it.copy(ticket = ticket, reason = reason) }
+    }
 
-    private suspend fun clearTicket() = withContext(NonCancellable + io) { store.clear() }
-
-    private suspend fun closed(ticket: DeskTicket, notice: String? = null, error: String? = null) {
-        clearTicket()
+    /** Clears the ticket and shows how the request ended; like [held], both finish when the caller is cancelled. */
+    private suspend fun closed(ticket: DeskTicket, notice: String? = null, error: String? = null) = withContext(NonCancellable) {
+        withContext(io) { store.clear() }
         _state.update { it.copy(ticket = null, lastPhone = ticket.phone, notice = notice, error = error, reason = null, busy = false) }
     }
 

@@ -7,7 +7,10 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.testDeskTickets
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -59,7 +62,7 @@ class DeskSignInModelTest {
         env.close()
     }
 
-    private fun model(): DeskSignInModel {
+    private fun model(io: CoroutineDispatcher = this.io): DeskSignInModel {
         val checker = AdmissionChecker(env.fake.api, IdempotentCall(), "b1") { env.gate.refreshMe() }
         return DeskSignInModel(
             api = env.fake.api,
@@ -296,6 +299,35 @@ class DeskSignInModelTest {
         assertEquals(phone, m.state.value.lastPhone)
         assertNull(m.state.value.error)
         assertFalse(m.state.value.busy)
+    }
+
+    @Test fun `a_use_code_whose_caller_goes_away_during_the_clear_still_shows_no_ticket`() = runBlocking {
+        // a real disk thread, kept busy so the clear waits behind it while the caller is cancelled
+        val disk = Executors.newSingleThreadExecutor()
+        val diskDispatcher = disk.asCoroutineDispatcher()
+        try {
+            store.save(ticket)
+            env.fake.on("POST", withdraw, Answer.ok("""{"state":"withdrawn"}"""))
+            val m = model(diskDispatcher)
+            val busy = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            disk.execute {
+                busy.countDown()
+                release.await()
+            }
+            busy.await()
+            val caller = launch { m.useCode() }
+            withTimeout(10_000) { while (env.fake.requestsTo("POST", withdraw).isEmpty()) delay(10) }
+            caller.cancel()
+            release.countDown()
+            caller.join()
+            withTimeout(10_000) { while (store.load() != null) delay(10) }
+            assertNull("the state still shows the cleared ticket", m.state.value.ticket)
+            assertFalse(m.state.value.busy)
+            assertEquals(phone, m.state.value.lastPhone)
+        } finally {
+            diskDispatcher.close()
+        }
     }
 
     @Test fun `use_code_withdraws_and_clears`() = runBlocking {
