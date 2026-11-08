@@ -3051,3 +3051,34 @@ Decision: Option A stands; configuration 1 (email provider off). R makes it perm
 **Next action:** merge this PR (auto-merge after CI `check`); then the P3 (Windows) plan; then plan R.
 
 **Commit or PR / uncommitted work:** branch `feat/android-phone-sign-in` (ee43eb5..the Task 7 docs commit), PR with auto-merge.
+
+## 2026-11-08 - Claude - sign-in minors before P3
+
+**Changed files:**
+
+- `apps/android`: `onboarding/DeskSignInModel.kt` (ticket writes on the IO dispatcher, each with its state update, `consumeError`), `onboarding/PhoneScreen.kt`, `onboarding/PhoneViewModel.kt`, `shell/AppRoot.kt`, `gate/GateViewModel.kt` (one `/me` read per sign-in), `accounts/SessionsRevokeModel.kt`, `SessionsRevokeDialog.kt`, `RecoveryModel.kt`, `RecoveryDialog.kt` (200-character reasons), `members/MemberGates.kt`, `MemberPageViewModel.kt`, `SeriesFormViewModel.kt` (the actor's own record), `desk/DeskApprovalsScreen.kt` and `shell/Tabs.kt` (the list closes), `ui/TextField.kt` (fast typing); tests beside each, and new `shell/DeskRouteTest.kt`.
+- Server: new migrations `20261108000100_pin_lock_order.sql`, `20261108000200_desk_staff_branch.sql`, `20261108000300_recovery_both_records.sql`, `20261108000400_import_recheck_grants.sql`, `20261108000500_sign_in_nits.sql`; `apps/api/src/routes/desktop-auth.ts`, `apps/api/src/auth/session-minter.ts`; tests `tests/integration/db/desktop-pins.test.ts`, `desk-sign-in.test.ts`, `account-recovery.test.ts`, `import-apply-concurrency.test.ts`, `import-staging.test.ts`, new `fixtures.test.ts`, `support/fixtures.ts`, `support/global-setup.ts`, `apps/api/test/desktop-pin.test.ts`, `apps/api/test/desk-sign-in.test.ts`.
+- Docs: `docs/DECISIONS.md` (D389 and the note "Sign-in minors rulings"), `docs/API.md` (the recoveries row), `docs/STATUS.md`, this entry; the plan is `docs/superpowers/plans/2026-11-08-sign-in-minors.md`.
+
+**Decision source:** D389 is the user's answer (2026-11-08): a number change moves both of a person's records, refused when the person outranks the manager or the other record is in a branch the manager does not manage. The user also chose all four groups of minors (P2 Android, P1 server, the fast-typing key drop, issues #83 and #85), kept #85 for staging, and put the Windows `STAFF_GRANT_REQUIRED` copy in P3. The note "Sign-in minors rulings" is Claude's, not user-confirmed.
+
+**Verification:**
+
+- Tasks T1-T9 went to Sonnet workers or were done inline; every new test was seen failing first, and I reran each task's focused suites after its report.
+- Whole-branch review (Opus, fresh context, `main..b64fd004`): no Critical, 1 Important, 6 Minor. I1: a "use code" whose caller was cancelled (a rotation) cleared the stored ticket but not the state, leaving the reception screen busy; the write and its state update now finish together, with a test on a real disk thread seen failing first. Minor 2: a disabled staff row or a revoked member record holding the old number moved with a number change or refused it; both are now left alone, with tests seen failing first (`FORBIDDEN`, and the revoked member moving). Minor 3, the fast-typing key drop, was fixed by the T4 follow-up (`83540d14`): a text the model rewrites is taken once typing pauses, and a paste is not a key. Minor 4: the Windows grant check at bind is not limited to the request's organization; not reachable, because the ceiling before it already refuses any live grant in another organization, now pinned by a test. Minor 6: the phone-block test closes the pool its re-imported fixtures open. Minor 7: these docs.
+- Live check on the emulator against the local stack, 2026-11-08 (`bash scripts/android-device.sh`, `VERIFY_MODE=dev`, code 123456, nothing sent; synthetic numbers only): the manager's phone and code sign-in and a reception sign-in (form of address, then Home) worked. Typing the reference fast with `adb shell input text 7e61d9` first read `7ED` (the drop above). After the fix (83540d14, build 8f45082c), the manager signed in again by phone and code, and the same burst in lower case (adb shell input text f8230c, twice) read F8230C both times; the approval took the row off the list and the next status call answered approved with the session. The dev API and the emulator were stopped by task and PID.
+- Gates on 8f45082c: `bash scripts/android-gate.sh`: 1806 tests passed, with lint, the debug APK and the drift, Kotlin model, strings and calendar-vector checks ok. `bash scripts/gate.sh` with the local stack's keys exported as CI does, after `npx supabase db reset`: typecheck ok; db 77 files, 1459 passed; api 86 files, 1663 passed; domain 793 of 794 passed, the one failure being the known nested-worktree packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside; desktop 78 files, 921 passed; hooks 227 tests, 0 failed. An earlier run with the Android gate alongside failed apps/desktop updateLog.test.ts once on timing (it read the log before the async writes landed); it passed alone and in this run.
+
+**Open questions / blockers:**
+
+- Review Minor 5 (tests that prove less than they claim): `DeskRouteTest` builds its own NavHost, so it does not exercise the `Tabs.kt` wiring; `both_records_refused_when_staff_outranks` passes without its fix.
+- Review Minor 6, second half: test phones are `+972500`, a 5-digit block from a sequence and a 4-digit counter; a block can still equal a 15-digit random phone that a worktree on the old scheme wrote to the shared local database (rare; it would show as a unique-phone failure).
+- Before this branch: `sessions_expire_sweep` and `account_revoke_sessions` delete several `auth.sessions` rows in no set order, so two of them could deadlock.
+- `import_rows_state_data_check` is now validated; a database whose old rows violate it fails that migration (check staging before it runs there).
+- `InboxScreenTest > the last inbox item can scroll fully above the bottom bar` failed twice under load (a lazy-list `IndexOutOfBoundsException`, inbox code untouched here) and passed alone and in the final gate.
+- Issue #85's live checks wait for staging (the owner's choice); issue #83 is done by this branch.
+- Like P1 and P2, sign-in must not serve real users, staging included, until plan R ships.
+
+**Next action:** merge this PR (auto-merge after CI `check`); then the P3 (Windows) plan; then plan R.
+
+**Commit or PR / uncommitted work:** branch `fix/sign-in-minors` (9c9d59cd..the docs commit after 8f45082c), PR with auto-merge.
