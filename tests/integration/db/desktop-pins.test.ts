@@ -32,7 +32,9 @@ async function inCtx<T>(actor: Actor, fn: (tx: postgres.TransactionSql) => Promi
   })) as T;
 }
 
-const assure = (a: Actor) => inCtx(a, (tx) => tx`select app.mark_session_assured()`);
+// A session that has just proved a code: seeded through the owner connection (the function that did it went with the
+// old Windows code step; the phone and desk sign-ins register their sessions assured).
+const assure = (a: Actor) => owner`update app.session_access set assured_at = now() where id = ${a.sessionId} and account_id = ${a.accountId}`;
 const pinSet = (a: Actor, d: Buffer = digest32(), s: Buffer = salt16()) =>
   inCtx(a, (tx) => tx`select app.desktop_pin_set(${d}, ${s})`);
 const pinIsSet = (a: Actor) => inCtx(a, async (tx) => (await tx`select app.desktop_pin_is_set() as s`)[0]?.['s'] as boolean);

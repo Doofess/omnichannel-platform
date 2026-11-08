@@ -1,8 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
-  DesktopCodeBody,
-  DesktopCodeStartBody,
-  DesktopDeviceBody,
   DesktopQuickSessionBody,
   DesktopQuickStartBody,
   DesktopRevokeBody,
@@ -23,19 +20,16 @@ import { clientIp, ipDigest, ipKeyFrom, keyDigest } from '../http/client-ip.js';
 import { PinInvalidError, RetryableError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
-import { beginAttempt, failIssue, failVerify, markVerified, startChallenge, type Issued } from '../verification/challenges.js';
 import { codeDigest, codeMatches } from '../verification/codes.js';
 import {
   CHALLENGE_TTL_MS,
-  ISSUE_COMMIT_MARGIN_MS,
-  ISSUE_RESPONSE_FLOOR_MS,
   ISSUE_SEND_DEADLINE_MS,
   MAX_FAILED_CHECKS_PER_DAY,
   MAX_PER_HOUR,
   RESEND_AFTER_MS,
 } from '../verification/limits.js';
 import { limitsFor, takePublicLimit } from '../verification/public-limits.js';
-import { atLeast, sendQuietly } from '../verification/send.js';
+import { sendQuietly } from '../verification/send.js';
 
 interface Attempted {
   accountId: string;
@@ -64,11 +58,12 @@ async function liveDevice(tx: Tx, digest: Buffer): Promise<{ accountId: string; 
 }
 
 /**
- * Desktop sign-in (plan 23, D250, D251, D255). A full sign-in proves a WhatsApp code on the session and then asks for a
- * device token; a remembered user signs in again with the token plus a fresh code, which mints a new Supabase session.
- * The first three routes need a session (account role); the last three are public and take the device token in the body.
- * Secrets (device token, access and refresh tokens, codes) never enter an idempotency record, a log or an error: the
- * routes that carry them are not recorded by `runIdempotent`, and their challenge state machine makes them single-use.
+ * The Windows app's own routes (plan 23, D250, D251, D255, D379). The first device token is issued by the phone sign-in
+ * (sign-in.ts) and the desk sign-in; these routes keep the device after that. The first two need a session: the caller's
+ * PIN and its change. The rest are public and take the device token in the body: the PIN-unlock code, the quick and PIN
+ * sessions, and forgetting the device. Secrets (device token, access and refresh tokens, codes, PINs) never enter an
+ * idempotency record, a log or an error: the routes that carry them are not recorded by `runIdempotent`, and their
+ * challenge state machine makes them single-use.
  */
 export function desktopAuthRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
@@ -77,91 +72,6 @@ export function desktopAuthRoutes(deps: AppDeps): Hono<AppEnv> {
   const now = (): Date => deps.now?.() ?? new Date();
 
   // ---- with a session ------------------------------------------------------------------------------------------
-
-  routes.post('/sign-in-challenges', async (c) => {
-    const { locale } = parseBody(await jsonObject(c), DesktopCodeStartBody);
-    // The same response floor and send budget as the phone route (D181).
-    const floor = deps.codeIssueFloorMs ?? ISSUE_RESPONSE_FLOOR_MS;
-    const started = performance.now();
-    const sendBudget = () => {
-      const deadline = deps.codeSendDeadlineMs ?? ISSUE_SEND_DEADLINE_MS;
-      if (floor <= 0) return deadline;
-      return Math.min(deadline, floor - (performance.now() - started) - ISSUE_COMMIT_MARGIN_MS);
-    };
-    let toSend: { phone: string; code: string } | null = null;
-    return atLeast(started, floor, () =>
-      runIdempotent<unknown, Issued>(
-        c,
-        'desktop_sign_in.issue',
-        { locale },
-        async (_tx, _op, issued) => {
-          if (toSend !== null) await sendQuietly(deps.codeSender.send(toSend.phone, toSend.code, locale), sendBudget());
-          return { status: 201, data: { challenge_id: issued.id, resend_after: issued.resendAfter } };
-        },
-        {
-          prepare: async (tx) => {
-            // A desktop code is for staff only (it is paid for): no challenge and no send for a member-only account.
-            const granted = await tx.execute<{ granted: boolean | null }>(
-              sql`select app.account_has_staff_grant(app.ctx_account()) as granted`,
-            );
-            if (granted[0]?.granted !== true) throw new DomainError('STAFF_GRANT_REQUIRED');
-            const held = await tx.execute<{ phone: string | null }>(
-              sql`select verified_phone_e164 as phone from app.app_accounts where id = app.ctx_account()`,
-            );
-            const phone = held[0]?.phone;
-            if (phone == null) throw new DomainError('PHONE_NOT_VERIFIED');
-            const code = deps.newCode();
-            const issued = await startChallenge(tx, {
-              purpose: 'desktop_sign_in',
-              phoneE164: phone,
-              codeDigestFor: (id) => codeDigest(deps.codeKey, id, code),
-            });
-            toSend = { phone, code };
-            return issued;
-          },
-          onReject: failIssue,
-        },
-      ),
-    );
-  });
-
-  routes.post('/sign-in-challenges/:id/verify', async (c) => {
-    const id = idParam(c);
-    const { code } = parseBody(await jsonObject(c), DesktopCodeBody);
-    return runIdempotent(
-      c,
-      'desktop_sign_in.verify',
-      { challenge_id: id, code },
-      async (tx, _op, attempt) => {
-        if (!codeMatches(deps.codeKey, attempt.id, code, attempt.codeDigest)) throw new DomainError('CHALLENGE_INVALID');
-        await markVerified(tx, attempt.id);
-        // The session proved a fresh code: a device token may be issued on it for the next ten minutes.
-        await tx.execute(sql`select app.mark_session_assured()`);
-        return { status: 200, data: { verified: true } };
-      },
-      {
-        secretFields: ['code'],
-        prepare: (tx) => beginAttempt(tx, id, 'desktop_sign_in'),
-        onReject: failVerify,
-      },
-    );
-  });
-
-  // Not recorded for idempotency: the response carries the device token. A repeat issues a new token and replaces the old.
-  routes.post('/devices', async (c) => {
-    const { install_id } = parseBody(await jsonObject(c), DesktopDeviceBody);
-    const token = newDeviceToken();
-    const digest = deviceDigest(token);
-    const rows = await withActor(deps.db, c.get('actor'), (tx) =>
-      tx.execute<{ expires_at: string }>(sql`
-        select expires_at::text as expires_at
-          from app.desktop_device_issue(${install_id.toLowerCase()}::uuid, ${digest}::bytea,
-                                        make_interval(secs => ${DESKTOP_DEVICE_TTL_SECONDS}))`),
-    );
-    const expires = rows[0]?.expires_at;
-    if (expires === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
-    return ok(c, { device_token: token, expires_at: new Date(expires).toISOString() }, { status: 201 });
-  });
 
   // The caller's own PIN. The session must have proved a WhatsApp or desk code in the last ten minutes (a PIN sign-in is
   // not such a session); the database judges that and the staff grant. The PIN is hashed out of the idempotency record.

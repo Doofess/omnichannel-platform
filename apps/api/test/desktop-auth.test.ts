@@ -5,17 +5,18 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
   seedBranch,
-  seedMemberActor,
   seedStaffActor,
   type Actor,
 } from '../../../tests/integration/db/support/fixtures.js';
 import { resolveSession } from '../src/auth/session.js';
+import { deviceDigest, newDeviceToken } from '../src/desktop/devices.js';
 import { supabaseSessionMinter } from '../src/auth/session-minter.js';
 import { DomainError } from '@omni/booking-domain';
 import { FakeMinter } from './support/fake-minter.js';
 import { SUPABASE_URL, testApp, tokenFor } from './support/harness.js';
 
-// Plan 23, Task 3: desktop sign-in. VERIFY_MODE=fake: the fake sender records every send and the code is always 123456.
+// Plan 23, Task 3 (plan R, Task 2): the Windows device routes. A remembered PC is seeded through the owner connection;
+// the first device token comes from the phone and desk sign-ins (sign-in.test.ts, desk-sign-in.test.ts). VERIFY_MODE=fake: the fake sender records every send and the code is always 123456.
 
 const minter = new FakeMinter();
 const { app, db, fake } = testApp({ sessionMinter: minter });
@@ -75,16 +76,18 @@ async function staff(): Promise<Staff> {
   return { actor, token: await tokenFor(actor), phone: actor.phone as string };
 }
 
-/** The whole full sign-in for a session: code start, code verify, device issue. Returns the device token. */
+/**
+ * A remembered PC for a staff member, seeded through the owner connection: the session is marked assured and the device
+ * row is issued by the same SQL function the phone and desk sign-ins use (the old Windows code step is gone). Returns the
+ * device token.
+ */
 async function rememberPc(s: Staff, install = randomUUID()): Promise<string> {
-  const started = await post('/sign-in-challenges', { locale: 'he' }, withKey(s.token));
-  expect(started.status, JSON.stringify(await started.clone().json())).toBe(201);
-  const id = (await json(started)).data?.['challenge_id'] as string;
-  const verified = await post(`/sign-in-challenges/${id}/verify`, { code: '123456' }, withKey(s.token));
-  expect(verified.status).toBe(200);
-  const issued = await post('/devices', { install_id: install }, { token: s.token });
-  expect(issued.status).toBe(201);
-  return (await json(issued)).data?.['device_token'] as string;
+  const token = newDeviceToken();
+  await owner`update app.session_access set assured_at = now() where id = ${s.actor.sessionId}`;
+  await owner`
+    select app.desktop_device_issue_for(${s.actor.accountId}::uuid, ${s.actor.sessionId}::uuid, ${install}::uuid,
+                                        ${deviceDigest(token)}, ${'90 days'}::interval)`;
+  return token;
 }
 
 async function quickStart(deviceToken: string, locale: 'he' | 'en' = 'he'): Promise<Response> {
@@ -97,136 +100,6 @@ async function quickChallenge(deviceToken: string): Promise<string> {
 }
 const quickSession = (deviceToken: string, challengeId: string, code = '123456') =>
   post('/quick-sessions', { device_token: deviceToken, challenge_id: challengeId, code });
-
-describe('full sign-in: WhatsApp code, then a device token', () => {
-  it('full sign-in: code then device', async () => {
-    const s = await staff();
-    // No code yet: no device token.
-    await expectProblem(await post('/devices', { install_id: randomUUID() }, { token: s.token }), 403, 'DESKTOP_CODE_REQUIRED');
-
-    const started = await post('/sign-in-challenges', { locale: 'en' }, withKey(s.token));
-    expect(started.status).toBe(201);
-    const startedBody = await json(started);
-    expect(Object.keys(startedBody.data ?? {}).sort()).toEqual(['challenge_id', 'resend_after']);
-    // One send, to the account's verified phone, in the requested language; the response carries no code.
-    expect(fake.sent).toEqual([{ phoneE164: s.phone, code: '123456', locale: 'en' }]);
-    expect(JSON.stringify(startedBody)).not.toContain('123456');
-
-    // Still no device: the code was not entered.
-    await expectProblem(await post('/devices', { install_id: randomUUID() }, { token: s.token }), 403, 'DESKTOP_CODE_REQUIRED');
-
-    const id = startedBody.data?.['challenge_id'] as string;
-    const verified = await post(`/sign-in-challenges/${id}/verify`, { code: '123456' }, withKey(s.token));
-    expect(verified.status).toBe(200);
-    expect((await json(verified)).data).toEqual({ verified: true });
-
-    const issued = await post('/devices', { install_id: randomUUID() }, { token: s.token });
-    expect(issued.status).toBe(201);
-    const data = (await json(issued)).data as { device_token: string; expires_at: string };
-    expect(data.device_token).toMatch(TOKEN_SHAPE);
-    const days = (new Date(data.expires_at).getTime() - Date.now()) / 86_400_000;
-    expect(days).toBeGreaterThan(89.9);
-    expect(days).toBeLessThan(90.1);
-  });
-
-  it('a wrong code is CHALLENGE_INVALID and gives no device; another account cannot use the challenge', async () => {
-    const s = await staff();
-    const other = await staff();
-    const started = await post('/sign-in-challenges', { locale: 'he' }, withKey(s.token));
-    const id = (await json(started)).data?.['challenge_id'] as string;
-    await expectProblem(await post(`/sign-in-challenges/${id}/verify`, { code: '000000' }, withKey(s.token)), 401, 'CHALLENGE_INVALID');
-    await expectProblem(await post('/devices', { install_id: randomUUID() }, { token: s.token }), 403, 'DESKTOP_CODE_REQUIRED');
-    await expectProblem(await post(`/sign-in-challenges/${id}/verify`, { code: '123456' }, withKey(other.token)), 404, 'NOT_FOUND');
-    // A phone-attach challenge is not a desktop challenge.
-    const attach = await app.request('/api/v1/auth/phone-challenges', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${s.token}`, 'idempotency-key': randomUUID() },
-      body: JSON.stringify({ phone_e164: s.phone }),
-    });
-    const attachId = ((await attach.json()) as Body).data?.['challenge_id'];
-    if (typeof attachId === 'string') {
-      await expectProblem(await post(`/sign-in-challenges/${attachId}/verify`, { code: '123456' }, withKey(s.token)), 404, 'NOT_FOUND');
-    }
-  });
-
-  it('an account with no verified phone cannot start a code: PHONE_NOT_VERIFIED, nothing sent', async () => {
-    const b = await seedBranch();
-    const actor = await seedStaffActor(b, 'trainer', { phone: null });
-    const res = await post('/sign-in-challenges', { locale: 'he' }, withKey(await tokenFor(actor)));
-    await expectProblem(res, 403, 'PHONE_NOT_VERIFIED');
-    expect(fake.sent).toHaveLength(0);
-  });
-
-  it('the code start and verify need a session and an idempotency key; a replay sends nothing', async () => {
-    const s = await staff();
-    await expectProblem(await post('/sign-in-challenges', { locale: 'he' }), 401, 'UNAUTHENTICATED');
-    await expectProblem(await post('/sign-in-challenges', { locale: 'he' }, { token: s.token }), 400, 'IDEMPOTENCY_KEY_REQUIRED');
-    const key = randomUUID();
-    const first = await post('/sign-in-challenges', { locale: 'he' }, { token: s.token, key });
-    const again = await post('/sign-in-challenges', { locale: 'he' }, { token: s.token, key });
-    expect(again.status).toBe(first.status);
-    expect(((await json(again)).data ?? {})['challenge_id']).toBe(((await json(first)).data ?? {})['challenge_id']);
-    expect(fake.sent).toHaveLength(1);
-    await expectProblem(await post('/sign-in-challenges', { locale: 'fr' }, withKey(s.token)), 400, 'INVALID_REQUEST');
-  });
-
-  it('phone attach in the same session counts as the code', async () => {
-    const b = await seedBranch();
-    // A staff member whose account has not verified its phone yet: the session does the phone step.
-    const phone = `+9725${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
-    const actor = await seedStaffActor(b, 'trainer', { phone: null, staffPhone: phone });
-    const token = await tokenFor(actor);
-    const started = await app.request('/api/v1/auth/phone-challenges', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'idempotency-key': randomUUID() },
-      body: JSON.stringify({ phone_e164: phone }),
-    });
-    expect(started.status).toBe(201);
-    const id = ((await started.json()) as Body).data?.['challenge_id'] as string;
-    const verified = await app.request(`/api/v1/auth/phone-challenges/${id}/verify`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'idempotency-key': randomUUID() },
-      body: JSON.stringify({ code: '123456' }),
-    });
-    expect(verified.status, JSON.stringify(await verified.clone().json())).toBe(200);
-    // No desktop challenge was made.
-    const issued = await post('/devices', { install_id: randomUUID() }, { token });
-    expect(issued.status, JSON.stringify(await issued.clone().json())).toBe(201);
-    expect(((await json(issued)).data ?? {})['device_token']).toMatch(TOKEN_SHAPE);
-  });
-
-  it('member-only account gets no device', async () => {
-    const b = await seedBranch();
-    const member = await seedMemberActor(b);
-    const token = await tokenFor(member);
-    // The code route refuses a member now, so the assurance is set directly: the device route still checks the grant.
-    await owner`update app.session_access set assured_at = now() where id = ${member.sessionId}`;
-    await expectProblem(await post('/devices', { install_id: randomUUID() }, { token }), 403, 'STAFF_GRANT_REQUIRED');
-    const [row] = await owner<{ n: string }[]>`select count(*)::text as n from app.desktop_devices where account_id = ${member.accountId}`;
-    expect(row?.n).toBe('0');
-  });
-
-  it('a device token is not issued when the assurance is older than ten minutes', async () => {
-    const s = await staff();
-    const started = await post('/sign-in-challenges', { locale: 'he' }, withKey(s.token));
-    const id = (await json(started)).data?.['challenge_id'] as string;
-    await post(`/sign-in-challenges/${id}/verify`, { code: '123456' }, withKey(s.token));
-    await owner`update app.session_access set assured_at = now() - interval '11 minutes' where id = ${s.actor.sessionId}`;
-    await expectProblem(await post('/devices', { install_id: randomUUID() }, { token: s.token }), 403, 'DESKTOP_CODE_REQUIRED');
-  });
-});
-
-describe('a member-only account cannot start a desktop code', () => {
-  it('answers STAFF_GRANT_REQUIRED and sends nothing', async () => {
-    const b = await seedBranch();
-    const member = await seedMemberActor(b);
-    const token = await tokenFor(member);
-    await expectProblem(await post('/sign-in-challenges', { locale: 'he' }, withKey(token)), 403, 'STAFF_GRANT_REQUIRED');
-    expect(fake.sent).toHaveLength(0);
-    const rows = await owner`select 1 from app.phone_challenges where account_id = ${member.accountId} and purpose = 'desktop_sign_in'`;
-    expect(rows).toHaveLength(0);
-  });
-});
 
 describe('quick sign-in with a remembered device', () => {
   it('quick sign-in mints a working session', async () => {
@@ -282,7 +155,7 @@ describe('quick sign-in with a remembered device', () => {
     const garbageBody = await expectProblem(garbage, 401, 'DESKTOP_DEVICE_UNKNOWN');
     expect(neverBody.detail).toBe(deadBody.detail);
     expect(garbageBody.detail).toBe(deadBody.detail);
-    expect(fake.sent.filter((m) => m.phoneE164 === s.phone)).toHaveLength(1); // only the full sign-in's code
+    expect(fake.sent.filter((m) => m.phoneE164 === s.phone)).toHaveLength(0); // no code for an unknown or dead token
   });
 
   it.each([

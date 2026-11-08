@@ -77,7 +77,7 @@ describe('worker role', () => {
   it('worker cannot read phone_challenges, audit_log or import_rows (42501)', async () => {
     for (const t of ['app.phone_challenges', 'app.audit_log', 'app.import_rows', 'app.import_batches',
       'app.import_source_links', 'app.phone_registry', 'app.session_access', 'app.account_auth_methods',
-      'app.auth_flow_contexts', 'app.api_operations', 'app.recovery_requests', 'app.admission_events',
+      'app.api_operations', 'app.recovery_requests', 'app.admission_events',
       'app.credit_ledger', 'auth.users']) {
       await expectSqlState(withWorker((tx) => tx.unsafe(`select 1 from ${t} limit 1`)), '42501');
     }

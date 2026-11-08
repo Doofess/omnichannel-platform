@@ -76,11 +76,6 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
       if (account === undefined) throw new DomainError('NOT_FOUND');
       const branches = await tx.execute<{ r: unknown[] }>(sql`select app.me_branches() as r`);
       const pin = await tx.execute<{ pin_set: boolean }>(sql`select app.desktop_pin_is_set() as pin_set`);
-      // A recovery-locked account may read /me, but app.desk_request_mine() needs a fully live session.
-      const desk =
-        account.access_state === 'enabled'
-          ? await tx.execute<{ r: unknown }>(sql`select app.desk_request_mine() as r`)
-          : [];
       const out: Record<string, unknown> = {
         account_id: account.id,
         account_version: account.version,
@@ -88,7 +83,7 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
         profile_completion_required: account.form_of_address === null,
         phone_verification_required: account.phone_ok !== true,
         verified_phone_e164: account.verified_phone_e164,
-        desk_verification: desk[0]?.r ?? null,
+        desk_verification: null, // Task 3 drops the field with the contract
         branches: ((branches[0]?.r ?? []) as Record<string, unknown>[]).map((b) => ({
           ...b,
           staff_step_up_required: false, // naming-guard: allow — remove at the first store release (pre-plan-12 dev builds parse it)

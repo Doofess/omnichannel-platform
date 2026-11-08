@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { describe, expect, it } from 'vitest';
-import { type ApiContext, applyApiContext, asApi, expectRule, expectSqlState, owner } from './support/db.js';
+import { type ApiContext, applyApiContext, asApi, expectSqlState, owner } from './support/db.js';
 import {
   randomPhone,
   seedAccount,
@@ -109,101 +109,12 @@ describe('session_access and app_accounts: no direct writes of security state', 
   });
 });
 
-/** A challenge row as the API leaves it after a successful code check. */
-async function challenge(
-  a: Actor,
-  o: {
-    purpose: 'phone_attach';
-    state?: 'open' | 'verified';
-    phone?: string;
-    branchId?: string | null;
-    ageMinutes?: number;
-    sessionId?: string;
-  },
-): Promise<string> {
-  const id = randomUUID();
-  await owner`
-    insert into app.phone_challenges
-      (id, account_id, session_id, purpose, branch_id, phone_e164, state, expires_at, resend_after, updated_at)
-    values (${id}, ${a.accountId}, ${o.sessionId ?? a.sessionId}, ${o.purpose}, ${o.branchId ?? null},
-            ${o.phone ?? randomPhone()}, ${o.state ?? 'verified'}, now() + interval '5 minutes', now(),
-            now() - make_interval(mins => ${o.ageMinutes ?? 0}))`;
-  return id;
-}
-
 const privileges = (fn: string) => owner`
   select has_function_privilege('public', ${fn}, 'execute') as pub,
          has_function_privilege('anon', ${fn}, 'execute') as anon,
          has_function_privilege('app_api', ${fn}, 'execute') as api,
          (select prosecdef from pg_proc where oid = ${fn}::regprocedure) as def,
          (select proconfig from pg_proc where oid = ${fn}::regprocedure) as cfg`;
-
-describe('app.complete_phone_attach(challenge)', () => {
-  const call = (a: Actor, id: string) =>
-    asApi(account(a), async (tx) => {
-      const [r] = await tx`select app.complete_phone_attach(${id}::uuid) as rev`;
-      return Number(r?.['rev']);
-    });
-  const state = async (a: Actor) => {
-    const [r] = await owner`
-      select ac.verified_phone_e164 as phone, ac.phone_proof_revision::int as account_rev,
-             s.phone_proof_revision::int as session_rev
-      from app.app_accounts ac join app.session_access s on s.account_id = ac.id
-      where ac.id = ${a.accountId} and s.id = ${a.sessionId}`;
-    return r;
-  };
-  const fresh = async (): Promise<Actor> => {
-    const id = await seedAccount();
-    return { accountId: id, sessionId: await seedSession(id), role: 'account' };
-  };
-
-  it('binds the challenge phone and moves the account and session proof revision', async () => {
-    const a = await fresh();
-    const phone = randomPhone();
-    expect(await call(a, await challenge(a, { purpose: 'phone_attach', phone }))).toBe(1);
-    expect(await state(a)).toMatchObject({ phone, account_rev: 1, session_rev: 1 });
-  });
-
-  it('a held phone can be re-proved but not swapped (PHONE_CHANGE_NOT_ALLOWED)', async () => {
-    const a = await fresh();
-    const phone = randomPhone();
-    await call(a, await challenge(a, { purpose: 'phone_attach', phone }));
-    expect(await call(a, await challenge(a, { purpose: 'phone_attach', phone }))).toBe(2);
-    await expectRule(
-      call(a, await challenge(a, { purpose: 'phone_attach', phone: randomPhone() })),
-      'PHONE_CHANGE_NOT_ALLOWED',
-    );
-    expect(await state(a)).toMatchObject({ phone, account_rev: 2 });
-  });
-
-  it('refuses an open, foreign-session, wrong-purpose, stale or unknown challenge', async () => {
-    const a = await fresh();
-    const b = await seedBranch();
-    const otherSession = await seedSession(a.accountId);
-    const bad = [
-      await challenge(a, { purpose: 'phone_attach', state: 'open' }),
-      await challenge(a, { purpose: 'phone_attach', sessionId: otherSession }),
-      await challenge(a, { purpose: 'phone_attach', ageMinutes: 30 }),
-      randomUUID(),
-    ];
-    for (const id of bad) await expectRule(call(a, id), 'CHALLENGE_INVALID');
-    expect(await state(a)).toMatchObject({ phone: null, account_rev: 0 });
-  });
-
-  it('needs a live session', async () => {
-    const a = await fresh();
-    const id = await challenge(a, { purpose: 'phone_attach' });
-    await expire(a.sessionId);
-    await expectRule(call(a, id), 'UNAUTHENTICATED');
-    expect(await state(a)).toMatchObject({ phone: null, account_rev: 0 });
-  });
-
-  it('is executable by app_api only, SECURITY DEFINER with an empty search_path', async () => {
-    const [r] = await privileges('app.complete_phone_attach(uuid)');
-    expect(r).toMatchObject({ pub: false, anon: false, api: true, def: true });
-    expect(r?.['cfg']).toContain('search_path=""');
-  });
-});
 
 describe('config DELETE policies are role-scoped', () => {
   const del = (ctx: ApiContext, table: string, id: string) =>
@@ -346,7 +257,6 @@ describe('audit_log insert is bound to the acting identity', () => {
 // ---------------------------------------------------------------------------------------------------------
 // Second review pass.
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 describe('session_access and app_accounts: no direct INSERT of security state (A)', () => {
   it('app_api holds no INSERT privilege on either table, on any column', async () => {
@@ -446,33 +356,6 @@ describe('app.register_session(session)', () => {
   });
 });
 
-describe('phone_challenges insert starts open (B)', () => {
-  const insert = (a: Actor, o: { state?: string; attempts?: number }) =>
-    asApi(account(a), async (tx) => {
-      await tx`
-        insert into app.phone_challenges
-          (account_id, session_id, purpose, phone_e164, state, attempts, expires_at, resend_after)
-        values (${a.accountId}, ${a.sessionId}, 'phone_attach', ${randomPhone()}, ${o.state ?? 'open'},
-                ${o.attempts ?? 0}, now() + interval '5 minutes', now())`;
-    });
-  const fresh = async (): Promise<Actor> => {
-    const id = await seedAccount();
-    return { accountId: id, sessionId: await seedSession(id), role: 'account' };
-  };
-
-  it('an open challenge with no attempts is accepted', async () => {
-    await insert(await fresh(), {});
-  });
-
-  it('an already verified or failed challenge, or one with attempts used, is refused', async () => {
-    const a = await fresh();
-    await expectSqlState(insert(a, { state: 'verified' }), '42501');
-    await expectSqlState(insert(a, { state: 'failed' }), '42501');
-    await expectSqlState(insert(a, { attempts: 1 }), '42501');
-    expect(await owner`select 1 from app.phone_challenges where account_id = ${a.accountId}`).toHaveLength(0);
-  });
-});
-
 describe('branch hours are written by a manager only (C)', () => {
   it('opening, special and special-window INSERT and UPDATE refuse every other write role and a read-only manager', async () => {
     const b = await seedBranch();
@@ -524,41 +407,5 @@ describe('branch hours are written by a manager only (C)', () => {
     await run(ctxOf(b, manager), iSpecial);
     await run(ctxOf(b, manager), iWindow);
     expect(await upd(ctxOf(b, manager), uSpecial)).toBe(1);
-  });
-});
-
-describe('complete_phone_attach re-checks the session after taking the account lock (G)', () => {
-  it('a revoke that lands while the call waits for the account lock wins', async () => {
-    const id = await seedAccount();
-    const a: Actor = { accountId: id, sessionId: await seedSession(id), role: 'account' };
-    const challengeId = await challenge(a, { purpose: 'phone_attach' });
-    let locked!: () => void;
-    const lockTaken = new Promise<void>((resolve) => (locked = resolve));
-    let release!: () => void;
-    const hold = new Promise<void>((resolve) => (release = resolve));
-    const revoker = owner.begin(async (tx) => {
-      await tx`select 1 from app.app_accounts where id = ${id} for update`;
-      await tx`update app.session_access set state = 'revoked' where id = ${a.sessionId}`;
-      locked();
-      await hold;
-    });
-    await lockTaken;
-    const call = asApi(account(a), async (tx) => {
-      await tx`select app.complete_phone_attach(${challengeId}::uuid)`;
-    });
-    const outcome = expectRule(call, 'UNAUTHENTICATED');
-    // wait until the call is parked on the lock, then let the revoke commit
-    for (let i = 0; i < 50; i += 1) {
-      const [w] = await owner`
-        select count(*)::int as n from pg_stat_activity
-        where wait_event_type = 'Lock' and query like '%complete_phone_attach%'`;
-      if ((w?.['n'] as number) > 0) break;
-      await sleep(100);
-    }
-    release();
-    await revoker;
-    await outcome;
-    const [r] = await owner`select verified_phone_e164 as p, phone_proof_revision::int as rev from app.app_accounts where id = ${id}`;
-    expect(r).toMatchObject({ p: null, rev: 0 });
   });
 });

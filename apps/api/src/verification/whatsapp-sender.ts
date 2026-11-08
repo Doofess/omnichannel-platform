@@ -1,6 +1,8 @@
 import { DomainError } from '@omni/booking-domain';
-import { bare } from './challenges.js';
 import type { CodeLocale, CodeSender } from './code-sender.js';
+
+/** Strips the leading plus: the WhatsApp Cloud API takes numbers that way. */
+const bare = (phone: string): string => phone.replace(/^\+/, '');
 
 export interface WhatsAppSenderOptions {
   accessToken: string;

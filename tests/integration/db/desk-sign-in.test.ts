@@ -44,6 +44,17 @@ async function openRequest(
   return { ...(r as unknown as Opened), digest, install, id: row?.['id'] as string };
 }
 
+/** An open `attach` request of the removed member flow, seeded through the owner connection (no function opens one now). */
+async function seedAttachRequest(b: Branch, phone: string = randomPhone()): Promise<{ id: string; accountId: string }> {
+  const accountId = await seedAccount();
+  await seedSession(accountId);
+  const [row] = await owner`
+    insert into app.desk_verification_requests (organization_id, branch_id, account_id, phone_e164, kind, state)
+    values (${b.orgId}, ${b.branchId}, ${accountId}, ${phone}, 'attach', 'open')
+    returning id`;
+  return { id: row?.['id'] as string, accountId };
+}
+
 const approve = (
   b: Branch,
   staff: Actor,
@@ -253,25 +264,15 @@ describe('desk_sign_in_approve', () => {
     expect(await approve(b, staff, o2.id, o2.reference, null, invited)).toMatchObject({ state: 'approved', staff_id: invited });
   });
 
-  it('the old desk_request_approve refuses a sign_in request (DESK_REQUEST_CLOSED); decline works for both kinds', async () => {
+  it('decline works for both kinds', async () => {
     const { b, m, staff } = await world();
     const o = await openRequest(b, m.phone);
-    await expectRule(
-      asApi(ctxOf(b, staff), (tx) => tx`select app.desk_request_approve(${o.id}::uuid, ${m.memberId}::uuid, ${null}::uuid)`),
-      'DESK_REQUEST_CLOSED',
-    );
     const [d] = await asApi(ctxOf(b, staff), (tx) => tx`select app.desk_request_decline(${o.id}::uuid) as r`);
     expect(d!['r']).toEqual({ state: 'declined' });
     expect((await status(o.digest)).state).toBe('declined');
 
-    const attachAccount = await seedAccount();
-    const attachSession = await seedSession(attachAccount);
-    await asApi(
-      ctxOf(b, { accountId: attachAccount, sessionId: attachSession, role: 'account' }),
-      (tx) => tx`select app.desk_request_open(${b.branchId}::uuid, ${randomPhone()})`,
-    );
-    const [req] = await owner`select id from app.desk_verification_requests where account_id = ${attachAccount} and state = 'open'`;
-    const [d2] = await asApi(ctxOf(b, staff), (tx) => tx`select app.desk_request_decline(${req!['id']}::uuid) as r`);
+    const attach = await seedAttachRequest(b);
+    const [d2] = await asApi(ctxOf(b, staff), (tx) => tx`select app.desk_request_decline(${attach.id}::uuid) as r`);
     expect(d2!['r']).toEqual({ state: 'declined' });
   });
 });
@@ -280,12 +281,7 @@ describe('desk_requests_open', () => {
   it('lists sign_in requests with kind and client, and still lists attach requests', async () => {
     const { b, m, staff } = await world();
     const o = await openRequest(b, m.phone, { client: 'windows' });
-    const attachAccount = await seedAccount();
-    const attachSession = await seedSession(attachAccount);
-    await asApi(
-      ctxOf(b, { accountId: attachAccount, sessionId: attachSession, role: 'account' }),
-      (tx) => tx`select app.desk_request_open(${b.branchId}::uuid, ${m.phone})`,
-    );
+    await seedAttachRequest(b, m.phone);
     const rows = await list(b, staff);
     const signIn = rows.find((r) => r['id'] === o.id);
     expect(signIn).toMatchObject({ kind: 'sign_in', client: 'windows', phone_e164: m.phone, reference: o.reference, member_id: m.memberId });

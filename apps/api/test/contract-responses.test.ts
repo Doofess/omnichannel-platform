@@ -23,12 +23,8 @@ import {
   Ok,
   OkList,
   Package,
-  PhoneChallengeBody,
-  PhoneChallengeIssued,
-  PhoneVerified,
   Preferences,
   Problem,
-  SessionTokens,
   SeriesList,
   StandingOccurrence,
   StandingSeries,
@@ -42,8 +38,6 @@ import {
   seedMember,
   randomPhone,
   seedMemberActor,
-  seedOrg,
-  seedStaff,
   seedStaffActor,
   seedVerifiedActor,
   type Actor,
@@ -71,8 +65,6 @@ const MeStrict = Me.extend({
 const strict = {
   configuration: AuthConfiguration.strict(),
   preferences: Preferences.strict(),
-  phoneIssued: PhoneChallengeIssued.strict(),
-  phoneVerified: PhoneVerified.extend({ session: SessionTokens.strict().optional() }).strict(),
   admission: AdmissionResult.extend({ member: AdmissionResult.shape.member.unwrap().strict().optional() }).strict(),
   notification: Notification.extend({ target: Notification.shape.target.strict() }).strict(),
   read: NotificationRead.strict(),
@@ -159,47 +151,6 @@ describe('account routes', () => {
     await invalid(await send('PUT', '/me/signup-profile', token, { form_of_address: 'other', expected_version: 1 }));
     await invalid(await send('PATCH', '/me/preferences', token, { expected_version: 1 }));
     await invalid(await send('POST', '/auth/signout', token, { installation_id: 'nope' }));
-  });
-});
-
-describe('phone challenge routes', () => {
-  it('issue and verify', async () => {
-    const u = await newUser();
-    await send('GET', '/me/_whoami', u.token); // registers the session
-    const phone = randomPhone();
-    await seedStaff(await seedOrg(), phone);
-    // The body the route accepts parses with the contract schema, and the route refuses what the schema refuses.
-    expect(PhoneChallengeBody.safeParse({ phone_e164: phone }).success).toBe(true);
-    const issued = await parsed(
-      await send('POST', '/auth/phone-challenges', u.token, { phone_e164: phone }),
-      201,
-      Ok(strict.phoneIssued),
-    );
-    for (const bad of ['0501234567', '+97250', '']) {
-      expect(PhoneChallengeBody.safeParse({ phone_e164: bad }).success).toBe(false);
-      await invalid(await send('POST', '/auth/phone-challenges', u.token, { phone_e164: bad }), 'PHONE_INVALID');
-    }
-
-    const verified = await parsed(
-      await send('POST', `/auth/phone-challenges/${issued.data.challenge_id}/verify`, u.token, { code: '123456' }),
-      200,
-      Ok(strict.phoneVerified),
-    );
-    expect(verified.data.verified).toBe(true);
-    expect(verified.data.session).toBeUndefined(); // the API no longer relays a Supabase session (D197)
-  });
-
-  it('a malformed code is INVALID_REQUEST and the code is never echoed', async () => {
-    const u = await newUser();
-    await send('GET', '/me/_whoami', u.token);
-    const id = randomUUID();
-    for (const code of ['98765x', '9876543', '12 456']) {
-      const { text } = await invalid(await send('POST', `/auth/phone-challenges/${id}/verify`, u.token, { code }));
-      expect(text).not.toContain(code);
-    }
-    const extra = await invalid(await send('POST', `/auth/phone-challenges/${id}/verify`, u.token, { code: '123456', x: 1 }));
-    expect(extra.problem.field_errors?.map((e) => e.field)).toContain('x');
-    expect(extra.text).not.toContain('123456');
   });
 });
 
