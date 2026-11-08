@@ -58,10 +58,7 @@ afterAll(async () => {
 });
 
 /** Strict twins of the tolerant response schemas. */
-// staff_step_up_required is the one undeclared key: pre-plan-12 dev builds parse it (see routes/me.ts).
-const MeStrict = Me.extend({
-  branches: z.array(MeBranch.extend({ staff_step_up_required: z.literal(false) }).strict()),
-}).strict();
+const MeStrict = Me.extend({ branches: z.array(MeBranch.strict()) }).strict();
 const strict = {
   configuration: AuthConfiguration.strict(),
   preferences: Preferences.strict(),
@@ -111,8 +108,7 @@ async function invalid(res: Response, code = 'INVALID_REQUEST'): Promise<{ probl
 
 describe('account routes', () => {
   it('GET /auth/configuration', async () => {
-    const body = await parsed(await send('GET', '/auth/configuration', null), 200, Ok(strict.configuration));
-    for (const m of body.data.signup_methods) expect(['google', 'email_password', 'apple']).toContain(m);
+    await parsed(await send('GET', '/auth/configuration', null), 200, Ok(strict.configuration));
   });
 
   it('GET /me for an account with no branch, a member and a staff grant', async () => {

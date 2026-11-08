@@ -143,7 +143,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1/auth/sign-in', signInRoutes(deps));
   app.route('/api/v1/auth/desk-sign-in', deskSignInRoutes(deps));
   app.route('/api/v1/me/admission-checks', admissionRoutes(deps));
-  app.route('/api/v1', configurationRoutes(deps));
+  app.route('/api/v1', configurationRoutes());
   app.route('/api/v1', accountRoutes(deps));
   app.route('/api/v1', passkeyRoutes(deps));
   app.route('/api/v1', deviceRoutes(deps));

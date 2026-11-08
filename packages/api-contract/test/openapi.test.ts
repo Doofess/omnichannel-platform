@@ -51,17 +51,24 @@ describe('generated OpenAPI document', () => {
       expect(doc.components.schemas[name].additionalProperties, name).toBe(false);
     }
   });
-  it('MeDeskVerification is a component that Me references (nullable)', () => {
-    expect(doc.components.schemas.MeDeskVerification).toBeDefined();
-    expect(JSON.stringify(doc.components.schemas.Me.properties.desk_verification)).toContain(
-      '#/components/schemas/MeDeskVerification',
-    );
+  it('the OpenAPI document names no old sign-in path or schema', () => {
+    for (const path of Object.keys(doc.paths)) {
+      expect(path.startsWith('/auth/phone-challenges'), path).toBe(false);
+      expect(path.startsWith('/auth/desk-verification'), path).toBe(false);
+    }
+    for (const name of ['PhoneVerified', 'MeDeskOpen', 'MeDeskVerification']) {
+      expect(doc.components.schemas[name], name).toBeUndefined();
+    }
+    expect(doc.components.schemas.AuthConfiguration.properties.signup_methods).toBeUndefined();
   });
-  it('response keys with a default are not required (an older server may omit them)', () => {
-    const { required } = doc.components.schemas.Me;
-    expect(required).not.toContain('desk_verification');
-    expect(required).not.toContain('verified_phone_e164');
+  it('Me requires pin_set and verified_phone_e164 and has no removed field', () => {
+    const { required, properties } = doc.components.schemas.Me;
+    expect(required).toContain('verified_phone_e164');
+    expect(required).toContain('pin_set');
     expect(required).toContain('account_id');
+    for (const name of ['phone_verification_required', 'desk_verification', 'staff_step_up_required']) {
+      expect(properties[name], name).toBeUndefined();
+    }
   });
   it('the appointment routes are in the document', () => {
     const expected: [string, string, string][] = [

@@ -208,7 +208,7 @@ describe('api client', () => {
 
   it('keeps one-time codes out of error messages', async () => {
     const { client } = setup(() => new Response('nope', { status: 500 }));
-    const e = (await client.verifyPhoneChallenge('c1', { code: '123456' }).catch((x: unknown) => x)) as Error;
+    const e = (await client.signInVerify('c1', { code: '123456', install_id: '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f' }).catch((x: unknown) => x)) as Error;
     expect(e.message).not.toContain('123456');
   });
 

@@ -1,9 +1,7 @@
 import { z } from 'zod';
 
 // Request schemas are strict: an unknown key is refused (and named in `field_errors`), so a client typo is caught
-// instead of silently ignored. The API parses most requests with these same schemas; the phone-challenge issue route
-// checks its body by hand (against PHONE_E164 below) so a malformed number stays PHONE_INVALID and the response floor
-// is not affected, and PhoneChallengeBody only describes that body for clients.
+// instead of silently ignored. The API parses most requests with these same schemas.
 
 const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
 const EXPECTED_VERSION = z.number().int().min(1);
@@ -12,14 +10,6 @@ const ID = z.guid();
 const CODE = z.string().regex(/^\d{6}$/, 'Must be a six-digit code.');
 
 export const PHONE_E164 = /^\+[1-9]\d{7,14}$/;
-
-export const PhoneChallengeBody = z.strictObject({
-  phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
-});
-export type PhoneChallengeBody = z.output<typeof PhoneChallengeBody>;
-
-export const PhoneVerifyBody = z.strictObject({ code: CODE });
-export type PhoneVerifyBody = z.output<typeof PhoneVerifyBody>;
 
 /** Asks for a sign-in code before any account exists (no session). `install_id` is made once by the app; the
  *  `Idempotency-Key` header makes a retry return the same challenge. */
@@ -37,13 +27,6 @@ export type SignInVerifyBody = z.output<typeof SignInVerifyBody>;
 
 export const AdmissionCheckBody = z.strictObject({ branch_id: ID });
 export type AdmissionCheckBody = z.output<typeof AdmissionCheckBody>;
-
-/** A member whose code did not arrive asks the branch desk to verify them in person (D201). */
-export const DeskRequestBody = z.strictObject({
-  branch_id: ID,
-  phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
-});
-export type DeskRequestBody = z.output<typeof DeskRequestBody>;
 
 /** The subjects the staff member was shown for the request's phone (null = none shown); at least one is required.
  *  Approval binds that member and/or verifies that staff member's phone, and only if they are still current (D203). */

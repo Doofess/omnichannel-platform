@@ -9,9 +9,7 @@ function me(over: Partial<Me> = {}, staff: string[] = ['trainer'], admission = '
     account_version: 1,
     language: 'he',
     profile_completion_required: false,
-    phone_verification_required: false,
     verified_phone_e164: '+972500000000',
-    desk_verification: null,
     branches: [{ branch_id: BRANCH, admission, staff_roles: staff }],
     capabilities: [],
     passkey_enrollment_available: false,
@@ -52,9 +50,7 @@ describe('desktopRoute', () => {
     expect(desktopRoute({ ...base, me: withPin({}, ['receptionist']) })).toBe('app');
     expect(desktopRoute({ ...base, me: withPin({}, ['manager'], 'pending') })).toBe('app');
   });
-  it('phone_verification_required_no_longer_routes', () => {
-    const open = { state: 'open' } as Me['desk_verification'];
-    expect(desktopRoute({ ...base, me: withPin({ phone_verification_required: true }) })).toBe('app');
-    expect(desktopRoute({ ...base, me: withPin({ phone_verification_required: true, desk_verification: open }) })).toBe('app');
+  it('no_verified_phone_does_not_route', () => {
+    expect(desktopRoute({ ...base, me: withPin({ verified_phone_e164: null }) })).toBe('app');
   });
 });

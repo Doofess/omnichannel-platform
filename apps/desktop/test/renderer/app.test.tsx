@@ -19,7 +19,6 @@ const staffMe = {
   language: 'en',
   form_of_address: 'female',
   profile_completion_required: false,
-  phone_verification_required: false,
   pin_set: true,
   branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: ['trainer'] }],
   capabilities: [],

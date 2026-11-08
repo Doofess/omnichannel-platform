@@ -77,7 +77,7 @@ describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', ()
       expect(me.status).toBe(200);
       const meData = ((await me.json()) as { data: Record<string, unknown> }).data;
       expect(meData['account_id']).toBe(accountId);
-      expect(meData['phone_verification_required']).toBe(false);
+      expect(meData).not.toHaveProperty('phone_verification_required');
 
       const second = await signIn(phone);
       expect(second.account_id).toBe(accountId);
@@ -249,7 +249,7 @@ describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', ()
       expect(me.status).toBe(200);
       const meData = ((await me.json()) as { data: Record<string, unknown> }).data;
       expect(meData['account_id']).toBe(accountId);
-      expect(meData['phone_verification_required']).toBe(false);
+      expect(meData).not.toHaveProperty('phone_verification_required');
       const [proof] = await owner`select proof from app.session_access where account_id = ${accountId}::uuid`;
       expect(proof!['proof']).toBe('desk');
     }

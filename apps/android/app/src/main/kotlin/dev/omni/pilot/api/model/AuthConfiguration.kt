@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class AuthConfiguration(
-    val signup_methods: List<SignupMethod>,
     val passkey_supported: Boolean,
     val phone_code_digits: Int,
 )

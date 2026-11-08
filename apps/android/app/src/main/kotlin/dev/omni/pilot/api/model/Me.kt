@@ -10,11 +10,9 @@ data class Me(
     val language: Language,
     val form_of_address: FormOfAddress? = null,
     val profile_completion_required: Boolean,
-    val phone_verification_required: Boolean,
-    val verified_phone_e164: String? = null,
-    val desk_verification: MeDeskVerification? = null,
+    val verified_phone_e164: String?,
     val branches: List<MeBranch>,
     val capabilities: List<String>,
     val passkey_enrollment_available: Boolean,
-    val pin_set: Boolean? = null,
+    val pin_set: Boolean,
 )

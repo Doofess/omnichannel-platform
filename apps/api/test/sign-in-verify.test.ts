@@ -90,7 +90,7 @@ describe('POST /auth/sign-in/codes/:id/verify', () => {
     expect(acc!['verified_phone_e164']).toBe(memberPhone);
     const me = await app.request('/api/v1/me', { headers: { authorization: `Bearer ${data.session!['access_token']}` } });
     expect(me.status).toBe(200);
-    expect(((await me.json()) as Json).data['phone_verification_required']).toBe(false);
+    expect(((await me.json()) as Json).data).not.toHaveProperty('phone_verification_required');
     expect(Number(data.session!['expires_in'])).toBeGreaterThan(3500);
   });
 

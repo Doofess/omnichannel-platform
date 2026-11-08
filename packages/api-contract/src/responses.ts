@@ -5,7 +5,6 @@ import { STAFF_ROLES } from '@omni/booking-domain';
 // string still parses (an old app shows a generic row or hides the feature instead of failing the whole response).
 const open = <const T extends readonly [string, ...string[]]>(known: T) => z.union([z.enum(known), z.string()]);
 
-export const SIGNUP_METHODS = ['google', 'email_password', 'apple'] as const;
 export { STAFF_ROLES };
 export const ADMISSION_STATES = ['admitted', 'pending', 'revoked'] as const;
 export const NOTIFICATION_KINDS = ['appointment'] as const;
@@ -13,7 +12,6 @@ export const NOTIFICATION_KINDS = ['appointment'] as const;
 const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
 
 export const AuthConfiguration = z.object({
-  signup_methods: z.array(open(SIGNUP_METHODS)),
   passkey_supported: z.boolean(),
   phone_code_digits: z.number().int(),
 });
@@ -34,45 +32,19 @@ export const MeBranch = z.object({
 });
 export type MeBranch = z.output<typeof MeBranch>;
 
-/** The caller's open desk verification request (D201). `state` is absent from an older server: it reads as open. */
-export const MeDeskOpen = z.object({
-  state: z.literal('open').default('open'),
-  branch_id: z.string(),
-  phone_e164: z.string(),
-  requested_at: z.string(),
-  /** Six characters the member's screen and the staff row both show; staff match them before approving. */
-  reference: z.string(),
-});
-/** The caller's latest request was declined at the desk within the last 24 hours and none is open. */
-export const MeDeskDeclined = z.object({
-  state: z.literal('declined'),
-  decided_at: z.string(),
-});
-/** The caller's latest request stayed open past its 24 hours: it expired, and the member may send a new one. */
-export const MeDeskExpired = z.object({
-  state: z.literal('expired'),
-  requested_at: z.string(),
-});
-export const MeDeskVerification = z.union([MeDeskDeclined, MeDeskExpired, MeDeskOpen]);
-export type MeDeskVerification = z.output<typeof MeDeskVerification>;
-
 export const Me = z.object({
   account_id: z.string(),
   account_version: z.number().int(),
   language: z.enum(['he', 'en']),
   form_of_address: FORM_OF_ADDRESS.optional(),
   profile_completion_required: z.boolean(),
-  phone_verification_required: z.boolean(),
-  /** The number the account verified, or null. The API holds it; the app reads it from here. Absent (an older
-   *  server, e.g. after a rollback) reads as null. */
-  verified_phone_e164: z.string().nullable().default(null),
-  /** The open, just declined or expired desk request while the account has no verified phone. Absent reads as null. */
-  desk_verification: MeDeskVerification.nullable().default(null),
+  /** The number the account verified, or null. The API holds it; the app reads it from here. */
+  verified_phone_e164: z.string().nullable(),
   branches: z.array(MeBranch),
   capabilities: z.array(z.string()),
   passkey_enrollment_available: z.boolean(),
-  /** Whether a Windows PIN is set for the account. Absent (an older server) reads as not set. */
-  pin_set: z.boolean().optional(),
+  /** Whether a Windows PIN is set for the account. */
+  pin_set: z.boolean(),
 });
 export type Me = z.output<typeof Me>;
 
@@ -83,13 +55,6 @@ export const Preferences = z.object({
   updated_at: z.string(),
 });
 export type Preferences = z.output<typeof Preferences>;
-
-export const PhoneChallengeIssued = z.object({
-  challenge_id: z.string(),
-  expires_at: z.string(),
-  resend_after: z.string(),
-});
-export type PhoneChallengeIssued = z.output<typeof PhoneChallengeIssued>;
 
 /** A sign-in code was asked for. The answer is the same for every well-formed number (D181). */
 export const SignInCodeIssued = z.object({
@@ -115,13 +80,6 @@ export const SignInCompleted = z.object({
 });
 export type SignInCompleted = z.output<typeof SignInCompleted>;
 
-export const PhoneVerified = z.object({
-  verified: z.literal(true),
-  next: open(['admission']),
-  session: SessionTokens.optional(),
-});
-export type PhoneVerified = z.output<typeof PhoneVerified>;
-
 export const AdmissionResult = z.object({
   state: open(ADMISSION_STATES),
   member: z.object({ id: z.string(), branch_id: z.string(), active: z.boolean() }).optional(),
@@ -145,9 +103,6 @@ export const DeskSignInStatus = z.object({
   device: z.object({ device_token: z.string(), expires_at: z.string() }).optional(),
 });
 export type DeskSignInStatus = z.output<typeof DeskSignInStatus>;
-
-export const DeskRequestOpened = z.object({ state: open(['open']), requested_at: z.string(), reference: z.string() });
-export type DeskRequestOpened = z.output<typeof DeskRequestOpened>;
 
 export const DeskRequestWithdrawn = z.object({ state: open(['withdrawn']) });
 export type DeskRequestWithdrawn = z.output<typeof DeskRequestWithdrawn>;

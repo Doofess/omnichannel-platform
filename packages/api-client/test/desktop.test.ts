@@ -49,23 +49,6 @@ describe('desktop sign-in client methods', () => {
     expect(revoke.calls[0]!.url).toBe('http://x:1/api/v1/auth/desktop/devices/revoke');
   });
 
-  it('the session methods send the bearer token; code start and verify carry an idempotency key, the device issue does not', async () => {
-    const start = setup(() => json({ data: { challenge_id: ID, resend_after: '2026-10-28T10:00:00.000Z' }, request_id: 'r' }, 201));
-    await start.client.desktopStartCode('en');
-    const verify = setup(() => json({ data: { verified: true }, request_id: 'r' }));
-    await verify.client.desktopVerifyCode(ID, '123456');
-    const device = setup(() => json({ data: { device_token: 'd', expires_at: '2026-11-27T10:00:00.000Z' }, request_id: 'r' }, 201));
-    await device.client.desktopIssueDevice(ID);
-    for (const { calls } of [start, verify, device]) expect(headers(calls[0]!).get('authorization')).toBe('Bearer session-token');
-    expect(headers(start.calls[0]!).get('idempotency-key')).toMatch(/^[\x21-\x7e]{16,128}$/);
-    expect(headers(verify.calls[0]!).get('idempotency-key')).toMatch(/^[\x21-\x7e]{16,128}$/);
-    expect(headers(device.calls[0]!).get('idempotency-key')).toBeNull();
-    expect(JSON.parse(String(start.calls[0]!.init.body))).toEqual({ locale: 'en' });
-    expect(verify.calls[0]!.url).toBe(`http://x:1/api/v1/auth/desktop/sign-in-challenges/${ID}/verify`);
-    expect(JSON.parse(String(verify.calls[0]!.init.body))).toEqual({ code: '123456' });
-    expect(JSON.parse(String(device.calls[0]!.init.body))).toEqual({ install_id: ID });
-  });
-
   it('desktopPinSession posts to /api/v1/auth/desktop/pin-sessions without Authorization', async () => {
     const { client, calls } = setup(() =>
       json({
