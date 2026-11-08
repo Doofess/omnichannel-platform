@@ -485,7 +485,7 @@ type SetPinProps = { accountId: string; onDone(): void; onSignOut(): void };
 
 ---
 
-## Strings (drafts: owner approval needed before merge)
+## Strings (approved by the owner as drafted, 2026-11-08: "Approve as drafted (Recommended)")
 
 New keys:
 
