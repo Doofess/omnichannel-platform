@@ -3157,6 +3157,11 @@
       "path": "docs/superpowers/plans/2026-11-08-windows-phone-sign-in.md",
       "bytes": 47807,
       "sha256": "1bc9bcad9bcb4d1608f23e52809c3c6c2b1473142a75bf3ee493cf8b9fb9f25b"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-08-sign-in-removal.md",
+      "bytes": 35958,
+      "sha256": "e83bf2bdddc6cc66d19ca2ba9a3e5b4b0941876daf7ff12fe3b798c44216710a"
     }
   ]
 }
