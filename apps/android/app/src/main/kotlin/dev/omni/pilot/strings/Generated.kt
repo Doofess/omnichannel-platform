@@ -2452,6 +2452,7 @@ internal object ErrorsEn {
         "INVALID_REQUEST" to "The request is not valid.",
         "PHONE_INVALID" to "The phone number is not valid. Check it and try again.",
         "CLIENT_NUMBER_INVALID" to "The client number must be 4 or 5 digits. Check it and try again.",
+        "TYPE_INVALID" to "The appointment type is not valid.",
         "WINDOW_INVALID" to "The time range is not valid.",
         "INVALID_LOCAL_TIME" to "That time is not valid on this date because of the clock change.",
         "PACKAGE_INVALID" to "The package details are not valid.",
@@ -2476,6 +2477,7 @@ internal object ErrorsEn {
         "REQUEST_OWN" to "You cannot decide a request you filed yourself.",
         "PHONE_NOT_VERIFIED" to "Verify your phone number first.",
         "ADMISSION_REQUIRED" to "Your number is not registered at the branch yet. Please contact reception.",
+        "ADMISSION_REVOKED" to "Your access to the branch was removed. Please contact reception.",
         "NOT_FOUND" to "Not found.",
         "CLIENT_NUMBER_TAKEN" to "This client number already belongs to another member.",
         "STAFF_PHONE_TAKEN" to "This number already belongs to another staff member.",
@@ -2494,6 +2496,7 @@ internal object ErrorsEn {
         "PIN_TOO_SIMPLE" to "This PIN is too simple. Choose four other digits.",
         "PIN_NOT_SET" to "No PIN is set yet. Sign in with a WhatsApp code.",
         "PHONE_CHANGE_NEEDS_RECOVERY" to "This number belongs to an active account. Change it through account recovery.",
+        "REVOCATION_UNCONFIRMED" to "The access removal has not been confirmed yet.",
         "SLOT_UNAVAILABLE" to "That time was just taken. Please choose another.",
         "VERSION_CONFLICT" to "This was updated in the meantime. Refresh and try again.",
         "IDEMPOTENCY_CONFLICT" to "This request was already sent with different details.",
@@ -2510,11 +2513,14 @@ internal object ErrorsEn {
         "CONSULTANT_REQUIRED" to "A regular consultant must be chosen before fitness counselling is booked.",
         "CONSULTANT_CONFIRMATION_REQUIRED" to "This is not the member's regular consultant. The choice needs to be confirmed.",
         "COUPLE_REQUEST_OPEN" to "A link request is already open.",
+        "COUPLE_REQUEST_CLOSED" to "The request is no longer open.",
+        "COUPLE_REQUEST_ANSWERED" to "A reply to this request has already been sent.",
         "REQUEST_CLOSED" to "The request is no longer open.",
         "MEDIA_NOT_UPLOADED" to "The file has not finished uploading. Wait for the upload to finish and try again.",
         "CERTIFICATE_LIMIT" to "A card can hold up to 12 certificates.",
         "APPOINTMENT_IN_PAST" to "This appointment is already in the past.",
         "APPOINTMENT_CANCELLED" to "This appointment was cancelled.",
+        "PERIOD_EXISTS" to "The period already exists.",
         "STANDING_SERIES_EXISTS" to "A standing series already exists at this time.",
         "PERIOD_LOCKED" to "The period is locked for editing.",
         "DEVICE_BINDING_CONFLICT" to "This device is already linked to another account.",
@@ -2523,15 +2529,16 @@ internal object ErrorsEn {
         "IMPORT_APPROVAL_REQUIRED" to "The import is waiting for manager approval.",
         "IMPORT_COLLISION" to "The import conflicts with existing data.",
         "IMPORT_INVALID" to "The import file is not valid.",
+    )
+
+    private fun part1(): Map<String, String> = mapOf(
         "IMPORT_STALE" to "The import is out of date. It needs validating again.",
         "POLICY_UNRESOLVED" to "This rule has not been defined yet.",
+        "CREDIT_RETURN_POLICY_UNRESOLVED" to "The workout return policy has not been defined yet.",
         "OPERATION_EXPIRED" to "This operation expired. Start again.",
         "CLIENT_UPDATE_REQUIRED" to "This version of the app is no longer supported. Update it to continue.",
         "PHONE_NOT_REGISTERED" to "No member or staff member is registered with this number in this branch. Check the details.",
         "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
-    )
-
-    private fun part1(): Map<String, String> = mapOf(
         "MEMBER_INACTIVE" to "The membership is inactive, so no new booking can be made. Please contact reception.",
         "TRAINER_NOT_ASSIGNED" to "You can only book with your assigned trainer.",
         "PROVIDER_UNAVAILABLE" to "The provider is not available at this time.",
@@ -2552,6 +2559,7 @@ internal object ErrorsEn {
         "INTERNAL_ERROR" to "Something went wrong. Please try again.",
         "TEMPORARILY_UNAVAILABLE" to "The service is unavailable right now. Try again in a moment.",
         "CODE_UNAVAILABLE" to "We cannot send a WhatsApp code right now. Try again in a moment.",
+        "CONFIGURATION_INCOMPLETE" to "The service configuration is incomplete.",
         "NOTICE_NOT_CONFIGURED" to "Advance notice has not been configured yet.",
         "STORAGE_UNAVAILABLE" to "We could not handle the file right now. Please try again in a moment.",
     )
@@ -2564,6 +2572,7 @@ internal object ErrorsHe {
         "INVALID_REQUEST" to HeEntry.Plain("הבקשה אינה תקינה."),
         "PHONE_INVALID" to HeEntry.Forms("מספר הטלפון אינו תקין. בדוק אותו ונסה שוב.", "מספר הטלפון אינו תקין. בדקי אותו ונסי שוב.", "מספר הטלפון אינו תקין. בדוק/י אותו ונסה/י שוב."),
         "CLIENT_NUMBER_INVALID" to HeEntry.Forms("מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק אותו ונסה שוב.", "מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדקי אותו ונסי שוב.", "מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק/י אותו ונסה/י שוב."),
+        "TYPE_INVALID" to HeEntry.Plain("סוג התור אינו תקין."),
         "WINDOW_INVALID" to HeEntry.Plain("טווח הזמן אינו תקין."),
         "INVALID_LOCAL_TIME" to HeEntry.Plain("השעה שנבחרה אינה תקינה בתאריך הזה בגלל מעבר שעון."),
         "PACKAGE_INVALID" to HeEntry.Plain("פרטי החבילה אינם תקינים."),
@@ -2588,6 +2597,7 @@ internal object ErrorsHe {
         "REQUEST_OWN" to HeEntry.Plain("לא ניתן להחליט על בקשה שהגשת בעצמך."),
         "PHONE_NOT_VERIFIED" to HeEntry.Forms("צריך לאמת את מספר הטלפון קודם.", "צריך לאמת את מספר הטלפון קודם.", "צריך לאמת את מספר הטלפון קודם."),
         "ADMISSION_REQUIRED" to HeEntry.Forms("המספר שלך עדיין לא רשום בסניף. פנה לקבלה.", "המספר שלך עדיין לא רשום בסניף. פני לקבלה.", "המספר שלך עדיין לא רשום בסניף. פנה/י לקבלה."),
+        "ADMISSION_REVOKED" to HeEntry.Forms("הגישה שלך לסניף הוסרה. פנה לקבלה.", "הגישה שלך לסניף הוסרה. פני לקבלה.", "הגישה שלך לסניף הוסרה. פנה/י לקבלה."),
         "NOT_FOUND" to HeEntry.Plain("הפריט לא נמצא."),
         "CLIENT_NUMBER_TAKEN" to HeEntry.Plain("מספר הלקוח הזה כבר שייך ללקוח אחר."),
         "STAFF_PHONE_TAKEN" to HeEntry.Plain("המספר הזה כבר שייך לעובד אחר."),
@@ -2606,6 +2616,7 @@ internal object ErrorsHe {
         "PIN_TOO_SIMPLE" to HeEntry.Forms("הקוד האישי פשוט מדי. בחר ארבע ספרות אחרות.", "הקוד האישי פשוט מדי. בחרי ארבע ספרות אחרות.", "הקוד האישי פשוט מדי. בחר/י ארבע ספרות אחרות."),
         "PIN_NOT_SET" to HeEntry.Plain("עדיין לא נקבע קוד אישי. צריך להיכנס עם קוד אימות בוואטסאפ."),
         "PHONE_CHANGE_NEEDS_RECOVERY" to HeEntry.Plain("המספר הזה שייך לחשבון פעיל. ניתן להחליף אותו רק בשחזור חשבון."),
+        "REVOCATION_UNCONFIRMED" to HeEntry.Plain("ביטול הגישה עדיין לא אושר."),
         "SLOT_UNAVAILABLE" to HeEntry.Forms("המועד הזה נתפס הרגע. בחר מועד אחר.", "המועד הזה נתפס הרגע. בחרי מועד אחר.", "המועד הזה נתפס הרגע. בחר/י מועד אחר."),
         "VERSION_CONFLICT" to HeEntry.Plain("הפרטים עודכנו בינתיים. צריך לרענן ולנסות שוב."),
         "IDEMPOTENCY_CONFLICT" to HeEntry.Plain("הבקשה הזו כבר נשלחה עם פרטים אחרים."),
@@ -2622,11 +2633,14 @@ internal object ErrorsHe {
         "CONSULTANT_REQUIRED" to HeEntry.Plain("צריך לבחור יועץ קבוע לפני קביעת ייעוץ כושר."),
         "CONSULTANT_CONFIRMATION_REQUIRED" to HeEntry.Plain("זה לא היועץ הקבוע. צריך לאשר את הבחירה."),
         "COUPLE_REQUEST_OPEN" to HeEntry.Plain("כבר יש בקשת קישור פתוחה."),
+        "COUPLE_REQUEST_CLOSED" to HeEntry.Plain("הבקשה כבר לא פתוחה."),
+        "COUPLE_REQUEST_ANSWERED" to HeEntry.Plain("כבר נשלחה תשובה לבקשה הזו."),
         "REQUEST_CLOSED" to HeEntry.Plain("הבקשה כבר לא פתוחה."),
         "MEDIA_NOT_UPLOADED" to HeEntry.Plain("הקובץ עדיין לא הועלה. כדאי להמתין לסיום ההעלאה ולנסות שוב."),
         "CERTIFICATE_LIMIT" to HeEntry.Plain("ניתן לצרף עד 12 תעודות."),
         "APPOINTMENT_IN_PAST" to HeEntry.Plain("התור כבר עבר."),
         "APPOINTMENT_CANCELLED" to HeEntry.Plain("התור בוטל."),
+        "PERIOD_EXISTS" to HeEntry.Plain("התקופה כבר קיימת."),
         "STANDING_SERIES_EXISTS" to HeEntry.Plain("כבר קיים תור קבוע במועד הזה."),
         "PERIOD_LOCKED" to HeEntry.Plain("התקופה נעולה לעריכה."),
         "DEVICE_BINDING_CONFLICT" to HeEntry.Plain("המכשיר כבר מקושר לחשבון אחר."),
@@ -2635,15 +2649,16 @@ internal object ErrorsHe {
         "IMPORT_APPROVAL_REQUIRED" to HeEntry.Plain("הייבוא ממתין לאישור מנהל."),
         "IMPORT_COLLISION" to HeEntry.Plain("הייבוא מתנגש עם נתונים קיימים."),
         "IMPORT_INVALID" to HeEntry.Plain("קובץ הייבוא אינו תקין."),
+    )
+
+    private fun part1(): Map<String, HeEntry> = mapOf(
         "IMPORT_STALE" to HeEntry.Plain("הייבוא כבר לא עדכני. צריך לבדוק אותו שוב."),
         "POLICY_UNRESOLVED" to HeEntry.Plain("הכלל הזה עדיין לא הוגדר."),
+        "CREDIT_RETURN_POLICY_UNRESOLVED" to HeEntry.Plain("מדיניות החזרת האימון עדיין לא הוגדרה."),
         "OPERATION_EXPIRED" to HeEntry.Forms("תוקף הפעולה פג. התחל מחדש.", "תוקף הפעולה פג. התחילי מחדש.", "תוקף הפעולה פג. התחל/י מחדש."),
         "CLIENT_UPDATE_REQUIRED" to HeEntry.Plain("הגרסה הזו של האפליקציה כבר לא נתמכת. צריך לעדכן אותה כדי להמשיך."),
         "PHONE_NOT_REGISTERED" to HeEntry.Forms("המספר הזה לא רשום למנוי או לצוות בסניף. בדוק את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדקי את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדוק/י את הפרטים."),
         "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן לא ניתן לקבוע אימון זוגי חדש."),
-    )
-
-    private fun part1(): Map<String, HeEntry> = mapOf(
         "MEMBER_INACTIVE" to HeEntry.Forms("המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פני לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה/י לקבלה."),
         "TRAINER_NOT_ASSIGNED" to HeEntry.Plain("ניתן לקבוע אימון רק עם המאמן שהוקצה לך."),
         "PROVIDER_UNAVAILABLE" to HeEntry.Plain("אין זמינות במועד הזה. כדאי לבחור מועד אחר."),
@@ -2664,6 +2679,7 @@ internal object ErrorsHe {
         "INTERNAL_ERROR" to HeEntry.Forms("משהו השתבש. נסה שוב.", "משהו השתבש. נסי שוב.", "משהו השתבש. נסה/י שוב."),
         "TEMPORARILY_UNAVAILABLE" to HeEntry.Forms("השירות אינו זמין כרגע. נסה שוב בעוד רגע.", "השירות אינו זמין כרגע. נסי שוב בעוד רגע.", "השירות אינו זמין כרגע. נסה/י שוב בעוד רגע."),
         "CODE_UNAVAILABLE" to HeEntry.Forms("לא הצלחנו לשלוח קוד בוואטסאפ כרגע. נסה שוב בעוד רגע.", "לא הצלחנו לשלוח קוד בוואטסאפ כרגע. נסי שוב בעוד רגע.", "לא הצלחנו לשלוח קוד בוואטסאפ כרגע. נסה/י שוב בעוד רגע."),
+        "CONFIGURATION_INCOMPLETE" to HeEntry.Plain("ההגדרות של השירות אינן מלאות."),
         "NOTICE_NOT_CONFIGURED" to HeEntry.Plain("ההודעה מראש עדיין לא הוגדרה."),
         "STORAGE_UNAVAILABLE" to HeEntry.Plain("לא הצלחנו לטפל בקובץ כרגע. כדאי לנסות שוב בעוד רגע."),
     )

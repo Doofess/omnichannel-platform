@@ -253,17 +253,9 @@ describe('sign-in removal (plan R)', () => {
     'desk.confirmApprove',
   ];
   const REMOVED_CODES = [
-    'TYPE_INVALID',
     'RECENT_AUTH_REQUIRED',
     'EMAIL_VERIFICATION_REQUIRED',
-    'ADMISSION_REVOKED',
     'PHONE_CHANGE_NOT_ALLOWED',
-    'REVOCATION_UNCONFIRMED',
-    'COUPLE_REQUEST_CLOSED',
-    'COUPLE_REQUEST_ANSWERED',
-    'PERIOD_EXISTS',
-    'CREDIT_RETURN_POLICY_UNRESOLVED',
-    'CONFIGURATION_INCOMPLETE',
   ];
 
   it('the removed sign-in keys are gone', () => {
