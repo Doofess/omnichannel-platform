@@ -3,7 +3,7 @@
 > **Status:** design input for the phone sign-in plans, written by Claude on 2026-11-07 from four code-mapping passes and checked by an independent critique (section 8). It is not a user decision; the decisions are D376-D379 and D383-D386 in [DECISIONS.md](../../DECISIONS.md).
 >
 > - Section 8's corrections override sections 1-7 wherever they disagree. The server plan, [2026-11-07-phone-sign-in-server.md](../plans/2026-11-07-phone-sign-in-server.md), applies them and lists its plan-time defaults in its Task 8 note.
-> - Section 6: Q3 and Q4 were asked and answered as D383 and D384, and the critique's four questions as D383-D386. Q1 (where photos come from) and Q2 (where the form-of-address question goes) are still open; they belong to the P2 and P3 plans.
+> - Section 6: Q3 and Q4 were asked and answered as D383 and D384, and the critique's four questions as D383-D386. Q2 (where the form-of-address question goes) was answered as D387 while the P2 plan was written. Q1 (where photos come from) is still open: on Android the P2 plan keeps initials, because the app shows no account photo yet (ruling 6 of the DECISIONS note "Android phone sign-in rulings"), and the P3 plan decides it for Windows.
 > - The P2 (Android), P3 (Windows) and R (removal) plans start from sections 4, 5 and 8 and from the server plan's follow-up list.
 
 ## 1. Core: a real Supabase session after the API checks the code

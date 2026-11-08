@@ -26,14 +26,14 @@ Before the first run:
 2. On the phone, turn on USB debugging. On a Samsung: Settings > About phone > Software information, tap Build number 7 times, then Settings > Developer options > USB debugging.
 3. Connect the cable and accept the prompt.
 
-To use the app, create an account with any email and password, then enter the phone 050-970-0001 and the code 123456. Nothing is sent, and no 1Password value is used.
+To sign in, enter the phone 050-970-0001 and the code 123456 (dev verify mode). Nothing is sent, and no 1Password value is used.
 
 The first local account to verify 050-970-0001 keeps it, and another account verifying it is refused. The script names that account when you run it, so you can sign in with it. To start over with a new account, run `bash scripts/android-device.sh --new-account`. It disables the old local account and frees the number for the next account to verify it.
 
 `adb` drops the port forwarding when the phone reconnects: run the script again. With several devices connected, set `ANDROID_SERIAL`. A phone away from this PC needs a staging build, which waits for WhatsApp codes on staging (Meta Step 2).
 
 Build-time values are environment variables read by `app/build.gradle.kts` into `BuildConfig`:
-`OMNI_API_URL`, `OMNI_SUPABASE_URL`, `OMNI_SUPABASE_PUBLISHABLE_KEY`, `OMNI_PILOT_BRANCH_ID`, `OMNI_GOOGLE_WEB_CLIENT_ID`, `OMNI_FIREBASE_API_KEY`, `OMNI_FIREBASE_APP_ID`, `OMNI_FIREBASE_PROJECT_ID`, `OMNI_FIREBASE_SENDER_ID`, `OMNI_GOOGLE_MAPS_API_KEY` (the `password` field of `op://Projects/Google Maps API Key`, through `op run`; without it the location editor offers no map).
+`OMNI_API_URL`, `OMNI_SUPABASE_URL`, `OMNI_SUPABASE_PUBLISHABLE_KEY`, `OMNI_PILOT_BRANCH_ID`, `OMNI_FIREBASE_API_KEY`, `OMNI_FIREBASE_APP_ID`, `OMNI_FIREBASE_PROJECT_ID`, `OMNI_FIREBASE_SENDER_ID`, `OMNI_GOOGLE_MAPS_API_KEY` (the `password` field of `op://Projects/Google Maps API Key`, through `op run`; without it the location editor offers no map).
 The debug build defaults the two URLs to the emulator host (`10.0.2.2`); release defaults them to empty. Both need the publishable key and `OMNI_PILOT_BRANCH_ID` (the branch the staff and members belong to); without the branch id every signed-in account lands on the pending screen.
 
 ## Generated files
@@ -59,4 +59,4 @@ The glass look (D275) uses Haze (`dev.chrisbanes.haze`): backdrop blur on the ba
 
 ## User actions
 
-Create the Firebase project, the Google OAuth client ids and the Supabase redirect URLs. The app runs without them: Firebase values empty means no push, an empty Google client id hides Google sign-in.
+Create the Firebase project. The app runs without it: Firebase values empty means no push.

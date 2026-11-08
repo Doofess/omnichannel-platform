@@ -147,6 +147,27 @@ class HomeScreenTest {
         assertTrue(!exists("home-staff"))
     }
 
+    // Desk approvals (P2): the card shows by the members.desk_verify permission, never by role name.
+    @Test fun `home-desk shows only with members desk_verify and opens the desk`() {
+        val me = RequestFixtures.me(ActingRole.receptionist, "s2", "members.desk_verify")
+        var opened = 0
+        rule.setOmni { HomeScreen(HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.receptionist, me)), onOpen = {}, onDesk = { opened++ }) }
+        rule.waitUntil(5_000) { exists("home-desk") }
+        assertTrue(shown(hebrew(K.DESK_TITLE)))
+        assertTrue("the card replaces the coming-soon line", !shown(hebrew(K.TABS_COMING_SOON)))
+        rule.onNodeWithTag("home-desk").performClick()
+        assertEquals(1, opened)
+        assertEquals(0, fake.requests.size)
+    }
+
+    @Test fun `a role without desk_verify has no desk card`() {
+        val me = RequestFixtures.me(ActingRole.fitness_manager, "s1", "appointments.manage_workouts")
+        rule.setOmni { HomeScreen(HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.fitness_manager, me)), onOpen = {}) }
+        rule.waitForIdle()
+        assertTrue(!exists("home-desk"))
+        assertTrue(shown(hebrew(K.TABS_COMING_SOON)))
+    }
+
     @Test fun `a trainer's Home has no Sales card`() {
         fake.on("GET", "/branches/b1/me/card", card)
         fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))

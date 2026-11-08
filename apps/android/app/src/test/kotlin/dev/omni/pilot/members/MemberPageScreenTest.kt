@@ -5,11 +5,13 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
@@ -298,5 +300,70 @@ class MemberPageScreenTest {
         rule.onNodeWithTag("membership-client-number").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("client-number-dialog") }
         assertTrue(exists("client-number-input"))
+    }
+
+    // ---- sign out of all devices and the number change (plan P2, Task 6) ----
+
+    private fun meWith(vararg permissions: String) = MemberFixtures.meAllowing(ActingRole.manager, *permissions)
+
+    @Test fun `the account buttons show only with their permissions`() {
+        show(me = meWith("members.sessions_revoke"))
+        assertTrue(exists("member-revoke-sessions"))
+        assertFalse(exists("member-recover"))
+    }
+
+    @Test fun `the number button needs accounts recover`() {
+        show(me = meWith("accounts.recover"))
+        assertTrue(exists("member-recover"))
+        assertFalse(exists("member-revoke-sessions"))
+    }
+
+    @Test fun `no account buttons without the permissions`() {
+        show(me = meWith("members.activity"))
+        assertFalse(exists("member-revoke-sessions") || exists("member-recover"))
+    }
+
+    @Test fun `signing the member out of all devices sends the reason to the member path`() {
+        fake.on("POST", "/branches/b1/members/m1/sessions/revoke", Answer.ok("""{"revoked_sessions":1,"revoked_devices":1}"""))
+        show(me = meWith("members.sessions_revoke"))
+        rule.onNodeWithTag("member-revoke-sessions").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("revoke-dialog") }
+        rule.onNodeWithTag("revoke-reason").performTextInput("Lost phone")
+        rule.onNodeWithTag("revoke-confirm").performScrollTo().performClick()
+        rule.waitUntil(5_000) { !exists("revoke-dialog") }
+        assertEquals(1, fake.requestsTo("POST", "/branches/b1/members/m1/sessions/revoke").size)
+    }
+
+    @Test fun `a number change reads the member again`() {
+        fake.on("POST", "/branches/b1/recoveries", Answer.ok("""{"recovery_id":"r1","state":"completed","revoked_sessions":0,"revoked_devices":0}"""))
+        show(me = meWith("accounts.recover"))
+        val before = fake.requestsTo("GET", "/branches/b1/members/m1").size
+        rule.onNodeWithTag("member-recover").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("recovery-dialog") }
+        rule.onNodeWithTag("recovery-phone").performTextReplacement("0509700002")
+        rule.onNodeWithTag("recovery-id-checked").performScrollTo().performClick()
+        rule.onNodeWithTag("recovery-reason").performTextInput("New SIM")
+        rule.onNodeWithTag("recovery-confirm").performScrollTo().performClick()
+        rule.waitUntil(5_000) { !exists("recovery-dialog") }
+        rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/members/m1").size > before }
+    }
+
+    // Live check 2026-11-08: the read after a decision ran in the window's scope, which closing the window cancelled
+    // mid-read. The member read is held until the window is gone, then its answer must still land.
+    @Test fun `the member read after a number change lands even when it answers after the window closed`() {
+        fake.on("POST", "/branches/b1/recoveries", Answer.ok("""{"recovery_id":"r1","state":"completed","revoked_sessions":0,"revoked_devices":0}"""))
+        show(me = meWith("accounts.recover"))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberPageFixtures.json(name = "Dana Cohen", version = 2)))
+        val reload = fake.hold("GET", "/branches/b1/members/m1")
+        rule.onNodeWithTag("member-recover").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("recovery-dialog") }
+        rule.onNodeWithTag("recovery-phone").performTextReplacement("0509700002")
+        rule.onNodeWithTag("recovery-id-checked").performScrollTo().performClick()
+        rule.onNodeWithTag("recovery-reason").performTextInput("New SIM")
+        rule.onNodeWithTag("recovery-confirm").performScrollTo().performClick()
+        rule.waitUntil(5_000) { reload.isReached }
+        rule.waitUntil(5_000) { !exists("recovery-dialog") }
+        reload.release()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Dana Cohen", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 }

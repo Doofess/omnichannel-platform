@@ -22,6 +22,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.accounts.RecoveryDialog
+import dev.omni.pilot.accounts.RecoveryModel
+import dev.omni.pilot.accounts.SessionsRevokeDialog
+import dev.omni.pilot.accounts.SessionsRevokeModel
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.model.StaffRowState
 import dev.omni.pilot.members.ChoiceChip
@@ -47,6 +51,13 @@ import kotlinx.coroutines.launch
 /** The row a window is open for (null for add), and in which mode. */
 private data class Opened(val mode: StaffMode, val row: StaffRow?)
 
+/** The sign-out or number-change window open over a staff row, with the model that holds its input. */
+private sealed interface AccountWindow {
+    data class Revoke(val model: SessionsRevokeModel) : AccountWindow
+
+    data class Recover(val model: RecoveryModel) : AccountWindow
+}
+
 /** A role's label (`account.role.*`) about another person, so always in the neutral (slash) form, never the viewer's own. */
 @Composable
 private fun roleLabel(role: String): String =
@@ -58,7 +69,7 @@ private fun rolesText(roles: List<String>): String = sortRoles(roles).map { role
 /**
  * The staff list (D332-D334): `#{number}` and the name (with `staff.you` on the actor's own row), the role labels joined with
  * ` · `, `staff.invited` for a person not yet signed in and the phone. Add sits above the list; Change roles and Remove from
- * branch sit on each row the model allows. [scope] is the app scope, so a write is announced even if the window has gone.
+ * branch sit on each row the model allows (so do the account actions, `staff-recover` and `staff-revoke-sessions`). [scope] is the app scope, so a write is announced even if the window has gone.
  * Tags: `staff-list`, `staff-error`, `staff-retry`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-roles`, `staff-remove`.
  */
 @Composable
@@ -67,6 +78,7 @@ fun StaffList(model: StaffListModel, scope: CoroutineScope, modifier: Modifier =
     val ctx = LocalStrings.current
     val uiScope = rememberCoroutineScope()
     var opened by remember { mutableStateOf<Opened?>(null) }
+    var account by remember { mutableStateOf<AccountWindow?>(null) }
     LaunchedEffect(model) { model.load() }
     Column(modifier.fillMaxWidth().testTag("staff-list"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (s.loaded && s.error == null) {
@@ -82,6 +94,9 @@ fun StaffList(model: StaffListModel, scope: CoroutineScope, modifier: Modifier =
                 row, own = row.staff_id == model.ownStaffId,
                 canChange = model.mayChange(row), canRemove = model.mayRemove(row),
                 onChange = { opened = Opened(StaffMode.Roles, row) }, onRemove = { opened = Opened(StaffMode.Remove, row) },
+                canRevoke = model.mayRevokeSessions(row), canRecover = model.mayRecover(row),
+                onRevoke = { account = AccountWindow.Revoke(model.revokeWindow(row)) },
+                onRecover = { account = AccountWindow.Recover(model.recoveryWindow(row)) },
             )
         }
     }
@@ -89,10 +104,27 @@ fun StaffList(model: StaffListModel, scope: CoroutineScope, modifier: Modifier =
         val window = remember(o) { model.window(o.mode, o.row, scope) }
         StaffDialog(window, onDone = { opened = null }, onDismiss = { opened = null })
     }
+    when (val w = account) {
+        // The write runs in the app scope, so the list read after it outlives the window (live check 2026-11-08).
+        is AccountWindow.Revoke -> SessionsRevokeDialog(w.model, work = scope, onDone = { account = null }, onDismiss = { account = null })
+        is AccountWindow.Recover -> RecoveryDialog(w.model, work = scope, onDone = { account = null }, onDismiss = { account = null })
+        null -> {}
+    }
 }
 
 @Composable
-private fun StaffRowCard(row: StaffRow, own: Boolean, canChange: Boolean, canRemove: Boolean, onChange: () -> Unit, onRemove: () -> Unit) {
+private fun StaffRowCard(
+    row: StaffRow,
+    own: Boolean,
+    canChange: Boolean,
+    canRemove: Boolean,
+    onChange: () -> Unit,
+    onRemove: () -> Unit,
+    canRevoke: Boolean,
+    canRecover: Boolean,
+    onRevoke: () -> Unit,
+    onRecover: () -> Unit,
+) {
     val c = LocalOmniColors.current
     OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("staff-row-${row.staff_id}")) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -107,6 +139,13 @@ private fun StaffRowCard(row: StaffRow, own: Boolean, canChange: Boolean, canRem
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (canChange) OmniButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-roles"))
                     if (canRemove) OmniButton(str(K.STAFF_REMOVE), onClick = onRemove, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("staff-remove"))
+                }
+            }
+            if (canRecover || canRevoke) {
+                // The account actions sit on their own line: their labels are long, and they are not role administration.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (canRecover) OmniButton(str(K.RECOVERY_ACTION), onClick = onRecover, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-recover"))
+                    if (canRevoke) OmniButton(str(K.SESSIONS_REVOKE), onClick = onRevoke, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("staff-revoke-sessions"))
                 }
             }
         }

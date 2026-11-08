@@ -102,6 +102,7 @@ fun MemberPageScreen(
             TrainerSection(member, gates, onReassign = { scope.launch { vm.openReassign() } }, onConsultant = { scope.launch { vm.openConsultant() } })
             PartnerSection(member, gates, onOpenMember, onLink, onUnlink = vm::openUnlink)
             state.standing?.let { StandingSection(member, it, onEdit = onStanding, onStop = vm::openStop) }
+            AccountSection(gates, onRevoke = vm::openRevokeSessions, onRecover = vm::openRecovery)
             UpcomingSection(state.upcoming, onOpenAppointment)
             if (gates.canBook) {
                 OmniButton(str(K.APPOINTMENTS_BOOK_TITLE), onClick = onBook, modifier = Modifier.testTag("member-book"))
@@ -150,6 +151,20 @@ private fun StatusBadge(member: Member) {
             .padding(horizontal = 10.dp, vertical = 2.dp)
             .testTag(if (member.active) "member-active" else "member-inactive"),
     )
+}
+
+/** Sign out of all devices and the number change (P1): one quiet section of two buttons, only for the permissions held. Tags: `section-account`, `member-revoke-sessions`, `member-recover`. */
+@Composable
+private fun AccountSection(gates: MemberGates, onRevoke: () -> Unit, onRecover: () -> Unit) {
+    if (!gates.canRevokeSessions && !gates.canRecover) return
+    Column(Modifier.fillMaxWidth().testTag("section-account"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (gates.canRecover) {
+            OmniButton(str(K.RECOVERY_ACTION), onClick = onRecover, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("member-recover"))
+        }
+        if (gates.canRevokeSessions) {
+            OmniButton(str(K.SESSIONS_REVOKE), onClick = onRevoke, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("member-revoke-sessions"))
+        }
+    }
 }
 
 @Composable

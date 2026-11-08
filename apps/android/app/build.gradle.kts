@@ -43,7 +43,6 @@ android {
         all {
             buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${env("OMNI_SUPABASE_PUBLISHABLE_KEY")}\"")
             buildConfigField("String", "PILOT_BRANCH_ID", "\"${env("OMNI_PILOT_BRANCH_ID")}\"")
-            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${env("OMNI_GOOGLE_WEB_CLIENT_ID")}\"")
             buildConfigField("String", "FIREBASE_API_KEY", "\"${env("OMNI_FIREBASE_API_KEY")}\"")
             buildConfigField("String", "FIREBASE_APP_ID", "\"${env("OMNI_FIREBASE_APP_ID")}\"")
             buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${env("OMNI_FIREBASE_PROJECT_ID")}\"")
@@ -85,9 +84,6 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.supabase.auth)
     implementation(libs.ktor.client.okhttp)
-    implementation(libs.credentials)
-    implementation(libs.credentials.play.services.auth)
-    implementation(libs.googleid)
     implementation(libs.firebase.messaging)
     implementation(libs.haze)
     implementation(libs.haze.blur)

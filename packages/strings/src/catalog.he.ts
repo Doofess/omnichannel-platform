@@ -93,6 +93,7 @@ export const he: Record<StringKey, HeEntry> = {
   'deskPending.declined': g('הקבלה דחתה את הבקשה. ניתן לבקש שוב בקבלה.', 'הקבלה דחתה את הבקשה. ניתן לבקש שוב בקבלה.', 'הקבלה דחתה את הבקשה. ניתן לבקש שוב בקבלה.'),
   'deskPending.expired': 'הבקשה בקבלה פגה אחרי 24 שעות. ניתן לשלוח בקשה חדשה.',
   'deskPending.useCode': 'ניסיון חוזר עם קוד בוואטסאפ',
+  'deskSignIn.expired': 'הבקשה בקבלה פגה. ניתן לשלוח בקשה חדשה.',
 
   'home.today': 'היום בסניף',
   'home.todayEmpty': 'אין היום תורים בסניף',
@@ -106,6 +107,10 @@ export const he: Record<StringKey, HeEntry> = {
   'desk.decline': 'דחייה',
   'desk.confirmApprove': 'לאשר את {name}? צריך לבדוק תעודה מזהה ולוודא שבטלפון של {name} מופיע {reference}.',
   'desk.confirmDecline': 'לדחות את הבקשה?',
+  'desk.referenceField': 'מזהה הבקשה שמופיע על המסך',
+  'desk.confirmSignIn': 'לאשר את {name}? צריך לבדוק תעודה מזהה ולהקליד את מזהה הבקשה שמופיע על המסך.',
+  'desk.client.android': 'אפליקציה בטלפון',
+  'desk.client.windows': 'מחשב',
 
   'tabs.home': 'בית', // verbatim (M-01 title)
   'tabs.inbox': 'התראות', // verbatim (S-05 title)
@@ -844,6 +849,16 @@ export const he: Record<StringKey, HeEntry> = {
   'staff.added': 'תפקידים שנוספו: {roles}',
   'staff.removed': 'תפקידים שהוסרו: {roles}',
   'staff.confirmRemove': 'כל התפקידים של {name} בסניף הזה יוסרו. התורים העתידיים יישארו כמו שהם.',
+
+  'sessions.revoke': 'ניתוק מכל המכשירים',
+  'sessions.revokeConfirm': 'לנתק את {name} מכל המכשירים? ניתן להיכנס שוב עם קוד בוואטסאפ או בקבלה.',
+  'sessions.revoked': 'החיבור של {name} נותק בכל המכשירים.',
+  'recovery.action': 'שינוי מספר טלפון',
+  'recovery.title': 'מספר טלפון חדש עבור {name}',
+  'recovery.body': 'רק אחרי בדיקת תעודה מזהה במקום. החיבור בכל המכשירים ינותק. הכניסה הבאה תהיה עם המספר החדש.',
+  'recovery.newPhone': 'מספר טלפון חדש',
+  'recovery.idChecked': 'בדקתי תעודה מזהה במקום',
+  'recovery.done': 'המספר הוחלף. הכניסה הבאה של {name} תהיה עם המספר החדש.',
   'feedback.staffAdded': 'איש הצוות נוסף',
   'feedback.staffRolesChanged': 'התפקידים עודכנו',
   'feedback.staffRemoved': 'ההסרה מהסניף בוצעה',

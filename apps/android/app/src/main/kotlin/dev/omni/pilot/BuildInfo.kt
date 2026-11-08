@@ -12,7 +12,6 @@ object BuildInfo {
     val supabaseUrl: String = BuildConfig.SUPABASE_URL
     val supabasePublishableKey: String = BuildConfig.SUPABASE_PUBLISHABLE_KEY
     val pilotBranchId: String = BuildConfig.PILOT_BRANCH_ID
-    val googleWebClientId: String = BuildConfig.GOOGLE_WEB_CLIENT_ID
     val firebase: FirebaseValues? = run {
         val v = listOf(
             BuildConfig.FIREBASE_API_KEY, BuildConfig.FIREBASE_APP_ID,

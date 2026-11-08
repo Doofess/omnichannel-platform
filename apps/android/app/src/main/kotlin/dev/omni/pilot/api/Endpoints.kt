@@ -40,9 +40,13 @@ import dev.omni.pilot.api.model.StaffList
 import dev.omni.pilot.api.model.StaffRolesBody
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.model.TeamMember
-import dev.omni.pilot.api.model.DeskRequestBody
-import dev.omni.pilot.api.model.DeskRequestOpened
+import dev.omni.pilot.api.model.DeskApproveBody
+import dev.omni.pilot.api.model.DeskDecision
+import dev.omni.pilot.api.model.DeskRequestList
 import dev.omni.pilot.api.model.DeskRequestWithdrawn
+import dev.omni.pilot.api.model.DeskSignInBody
+import dev.omni.pilot.api.model.DeskSignInOpened
+import dev.omni.pilot.api.model.DeskSignInStatus
 import dev.omni.pilot.api.model.Device
 import dev.omni.pilot.api.model.DeviceRegistered
 import dev.omni.pilot.api.model.DeviceRevoked
@@ -65,25 +69,30 @@ import dev.omni.pilot.api.model.Notification
 import dev.omni.pilot.api.model.NotificationRead
 import dev.omni.pilot.api.model.Operation
 import dev.omni.pilot.api.model.Package
-import dev.omni.pilot.api.model.PhoneChallengeBody
-import dev.omni.pilot.api.model.PhoneChallengeIssued
-import dev.omni.pilot.api.model.PhoneVerified
-import dev.omni.pilot.api.model.PhoneVerifyBody
 import dev.omni.pilot.api.model.Preferences
 import dev.omni.pilot.api.model.PreferencesBody
 import dev.omni.pilot.api.model.PreparedReminder
 import dev.omni.pilot.api.model.PriceEntry
+import dev.omni.pilot.api.model.PickupBody
 import dev.omni.pilot.api.model.Provider
 import dev.omni.pilot.api.model.PurchaseHistory
 import dev.omni.pilot.api.model.ReassignBody
 import dev.omni.pilot.api.model.ReassignConsultantBody
 import dev.omni.pilot.api.model.ReassignResult
 import dev.omni.pilot.api.model.RegisterDeviceBody
+import dev.omni.pilot.api.model.RecoveryBody
+import dev.omni.pilot.api.model.RecoveryStarted
 import dev.omni.pilot.api.model.RejectCreditRequestBody
 import dev.omni.pilot.api.model.RevokeDeviceBody
 import dev.omni.pilot.api.model.RetirePriceBody
+import dev.omni.pilot.api.model.RevokeSessionsBody
 import dev.omni.pilot.api.model.SeriesList
 import dev.omni.pilot.api.model.SeriesWriteResult
+import dev.omni.pilot.api.model.SessionsRevoked
+import dev.omni.pilot.api.model.SignInCodeBody
+import dev.omni.pilot.api.model.SignInCodeIssued
+import dev.omni.pilot.api.model.SignInCompleted
+import dev.omni.pilot.api.model.SignInVerifyBody
 import dev.omni.pilot.api.model.SignoutBody
 import dev.omni.pilot.api.model.SignupProfileBody
 import dev.omni.pilot.api.model.StaffCard
@@ -180,17 +189,25 @@ suspend fun ApiClient.signOut(body: SignoutBody, m: Mutation) {
     unit("POST", "/auth/signout", body, SignoutBody.serializer(), mutation = m)
 }
 
-suspend fun ApiClient.startPhoneChallenge(body: PhoneChallengeBody, m: Mutation): PhoneChallengeIssued =
-    one("POST", "/auth/phone-challenges", PhoneChallengeIssued.serializer(), body, PhoneChallengeBody.serializer(), mutation = m)
+/** A public route: no bearer and no acting role. The caller's [Mutation] key is reused after a lost answer (the server replays on install id and key). */
+suspend fun ApiClient.signInStartCode(body: SignInCodeBody, m: Mutation): SignInCodeIssued =
+    one("POST", "/auth/sign-in/codes", SignInCodeIssued.serializer(), body, SignInCodeBody.serializer(), mutation = m, bearer = false)
 
-suspend fun ApiClient.verifyPhoneChallenge(id: String, body: PhoneVerifyBody, m: Mutation): PhoneVerified =
-    one("POST", "/auth/phone-challenges/${enc(id)}/verify", PhoneVerified.serializer(), body, PhoneVerifyBody.serializer(), mutation = m)
+/** A public route. The code is single-use, so the call carries a fresh idempotency key and is never replayed. */
+suspend fun ApiClient.signInVerify(id: String, body: SignInVerifyBody): SignInCompleted =
+    one("POST", "/auth/sign-in/codes/${enc(id)}/verify", SignInCompleted.serializer(), body, SignInVerifyBody.serializer(), bearer = false)
 
-suspend fun ApiClient.openDeskRequest(body: DeskRequestBody, m: Mutation): DeskRequestOpened =
-    one("POST", "/auth/desk-verification", DeskRequestOpened.serializer(), body, DeskRequestBody.serializer(), mutation = m)
+/** A public route: the desk sign-in request. The pickup token comes once, so the caller seals it before anything else. */
+suspend fun ApiClient.deskSignInOpen(body: DeskSignInBody): DeskSignInOpened =
+    one("POST", "/auth/desk-sign-in", DeskSignInOpened.serializer(), body, DeskSignInBody.serializer(), bearer = false)
 
-suspend fun ApiClient.withdrawDeskRequest(m: Mutation): DeskRequestWithdrawn =
-    one("POST", "/auth/desk-verification/withdraw", DeskRequestWithdrawn.serializer(), JsonObject(emptyMap()), JsonObject.serializer(), mutation = m)
+/** A public route, polled by the pickup token (the server allows one call per 3 seconds). */
+suspend fun ApiClient.deskSignInStatus(body: PickupBody): DeskSignInStatus =
+    one("POST", "/auth/desk-sign-in/status", DeskSignInStatus.serializer(), body, PickupBody.serializer(), bearer = false)
+
+/** A public route: gives up the request. */
+suspend fun ApiClient.deskSignInWithdraw(body: PickupBody): DeskRequestWithdrawn =
+    one("POST", "/auth/desk-sign-in/withdraw", DeskRequestWithdrawn.serializer(), body, PickupBody.serializer(), bearer = false)
 
 suspend fun ApiClient.checkAdmission(body: AdmissionCheckBody, m: Mutation): AdmissionResult =
     one("POST", "/me/admission-checks", AdmissionResult.serializer(), body, AdmissionCheckBody.serializer(), mutation = m)
@@ -619,6 +636,30 @@ suspend fun ApiClient.requestFreeWorkout(branchId: String, role: ActingRole, mem
 suspend fun ApiClient.giveFreeWorkout(branchId: String, role: ActingRole, memberId: String, body: FreeWorkoutBody, m: Mutation): CreatePackageResult =
     one("POST", memberPath(branchId, memberId, "/free-workouts"), CreatePackageResult.serializer(), body, FreeWorkoutBody.serializer(), role = role, mutation = m)
 
+// Staff desk approvals (P1 desk-verifications routes): the requests waiting for a receptionist or manager.
+
+private fun deskPath(branchId: String, rest: String = "") = branchPath(branchId, "/desk-verifications$rest")
+
+/** The open desk requests of the branch, oldest first; needs `members.desk_verify` for the acting [role]. */
+suspend fun ApiClient.deskRequests(branchId: String, role: ActingRole): DeskRequestList =
+    one("GET", deskPath(branchId), DeskRequestList.serializer(), role = role)
+
+/** Approves request [id]. Both ids go as listed (explicit nulls: the server needs the keys); a sign-in request also carries the typed reference. */
+suspend fun ApiClient.approveDeskRequest(branchId: String, role: ActingRole, id: String, body: DeskApproveBody, m: Mutation): DeskDecision =
+    one(
+        "POST",
+        deskPath(branchId, "/${enc(id)}/approve"),
+        DeskDecision.serializer(),
+        withNulls(body, DeskApproveBody.serializer(), setOf("member_id", "staff_id")),
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
+
+/** Declines request [id]; the body is an empty object. */
+suspend fun ApiClient.declineDeskRequest(branchId: String, role: ActingRole, id: String, m: Mutation): DeskDecision =
+    one("POST", deskPath(branchId, "/${enc(id)}/decline"), DeskDecision.serializer(), buildJsonObject {}, JsonObject.serializer(), role = role, mutation = m)
+
 // Price list edits, purchase history and monthly totals (plan 35, D328-D331).
 
 private fun pricePath(branchId: String, id: String, rest: String = "") = branchPath(branchId, "/price-list/${enc(id)}$rest")
@@ -656,3 +697,26 @@ suspend fun ApiClient.changeStaffRoles(branchId: String, staffId: String, role: 
 
 suspend fun ApiClient.deactivateStaff(branchId: String, staffId: String, role: ActingRole, body: DeactivateStaffBody, m: Mutation): StaffRow =
     one("POST", staffPath(branchId, staffId, "/deactivate"), StaffRow.serializer(), body, DeactivateStaffBody.serializer(), role = role, mutation = m)
+
+/** Signs a member out of every device (`members.sessions_revoke`); the reason is audited. */
+suspend fun ApiClient.revokeMemberSessions(branchId: String, role: ActingRole, memberId: String, body: RevokeSessionsBody, m: Mutation): SessionsRevoked =
+    one("POST", branchPath(branchId, "/members/${enc(memberId)}/sessions/revoke"), SessionsRevoked.serializer(), body, RevokeSessionsBody.serializer(), role = role, mutation = m)
+
+/** Signs a staff member out of every device (`staff.sessions_revoke`). */
+suspend fun ApiClient.revokeStaffSessions(branchId: String, role: ActingRole, staffId: String, body: RevokeSessionsBody, m: Mutation): SessionsRevoked =
+    one("POST", staffPath(branchId, staffId, "/sessions/revoke"), SessionsRevoked.serializer(), body, RevokeSessionsBody.serializer(), role = role, mutation = m)
+
+/**
+ * Changes a person's phone number after an ID check at the desk (`accounts.recover`); exactly one of `member_id` and
+ * `staff_id`. Both ids go as listed (explicit nulls: the server needs the keys).
+ */
+suspend fun ApiClient.recoverAccount(branchId: String, role: ActingRole, body: RecoveryBody, m: Mutation): RecoveryStarted =
+    one(
+        "POST",
+        branchPath(branchId, "/recoveries"),
+        RecoveryStarted.serializer(),
+        withNulls(body, RecoveryBody.serializer(), setOf("member_id", "staff_id")),
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )

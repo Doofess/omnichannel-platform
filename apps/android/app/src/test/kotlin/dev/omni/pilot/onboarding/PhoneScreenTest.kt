@@ -1,18 +1,20 @@
 package dev.omni.pilot.onboarding
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
-import dev.omni.pilot.api.me
 import dev.omni.pilot.auth.IdempotentCall
-import dev.omni.pilot.api.model.MeDeskVerificationState
+import dev.omni.pilot.auth.SessionStatus
+import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
@@ -20,9 +22,12 @@ import dev.omni.pilot.testing.editableText
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.testing.testDeskTickets
 import java.time.Instant
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -34,12 +39,15 @@ class PhoneScreenTest {
     @get:Rule val rule = createComposeRule()
     private lateinit var env: TestEnv
     private val now = 1_700_000_000_000L
+    private val sessionEnded = mutableStateOf(false)
+    private var noticeSeen = 0
+    private var branchOpened = 0
 
     @Before fun setUp() {
-        env = TestEnv()
-        env.fake.on("GET", "/me", Answer.ok(meJson(phoneRequired = true)))
+        env = TestEnv(SessionStatus.NotAuthenticated)
+        env.fake.on("GET", "/me", Answer.ok(meJson()))
         env.fake.on(
-            "POST", "/auth/phone-challenges",
+            "POST", "/auth/sign-in/codes",
             Answer.ok("""{"challenge_id":"c1","expires_at":"2026-10-29T10:00:00Z","resend_after":"${Instant.ofEpochMilli(now + 90_000)}"}"""),
         )
     }
@@ -50,17 +58,32 @@ class PhoneScreenTest {
 
     private fun exists(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
-    private fun screen(deskState: MeDeskVerificationState? = null) {
+    private val tickets = testDeskTickets()
+    private lateinit var desk: DeskSignInModel
+
+    private fun screen(whatsapp: String? = null) {
+        val checker = AdmissionChecker(env.fake.api, IdempotentCall(), "b1") { env.gate.refreshMe() }
+        desk = DeskSignInModel(
+            env.fake.api, tickets, { "11111111-2222-4333-8444-555555555555" }, "b1",
+            SignInFinisher(env.auth, checker, env.gate, env.scope), env.scope,
+        )
         val vm = PhoneViewModel(
             api = env.fake.api,
-            auth = env.auth,
             calls = IdempotentCall(),
             clock = { now },
+            installationId = { "11111111-2222-4333-8444-555555555555" },
             pilotBranchId = "b1",
-            checker = AdmissionChecker(env.fake.api, IdempotentCall(), "b1") { env.fake.api.me() },
+            finisher = SignInFinisher(env.auth, checker, env.gate, env.scope),
+            desk = desk,
             scope = env.scope,
         )
-        rule.setOmni { PhoneScreen(vm, deskState, onSignOut = {}) }
+        if (whatsapp != null) {
+            env.fake.on("GET", "/public/branches/b1", Answer.ok(BranchFixtures.json().replace(""""whatsapp_url":null""", """"whatsapp_url":"$whatsapp"""")))
+            runBlocking { vm.loadBranchLink() }
+        }
+        rule.setOmni {
+            PhoneScreen(vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, onOpenBranch = { branchOpened++ })
+        }
     }
 
     private fun sendCode() {
@@ -68,6 +91,14 @@ class PhoneScreenTest {
         rule.onNodeWithTag("phone-input").performTextInput("050-000 9999")
         rule.onNodeWithTag("send-code").performClick()
         rule.waitUntil(5_000) { exists("code-input") }
+    }
+
+    @Test fun `the title is the sign-in title and there is no sign-out button`() {
+        screen()
+        assertTrue(rule.onAllNodesWithText(hebrew(K.SIGN_IN_TITLE)).fetchSemanticsNodes().isNotEmpty())
+        assertEquals(false, exists("sign-out"))
+        sendCode()
+        assertEquals(false, exists("sign-out"))
     }
 
     @Test fun `the phone field is LTR and the code field accepts six digits only`() {
@@ -80,7 +111,10 @@ class PhoneScreenTest {
         rule.onNodeWithTag("code-input").performTextInput("12a34b567890")
         rule.waitForIdle()
         assertEquals("123456", rule.onNodeWithTag("code-input").editableText())
-        assertEquals("""{"phone_e164":"+972500009999"}""", env.fake.requestsTo("POST", "/auth/phone-challenges").single().body)
+        assertEquals(
+            """{"phone_e164":"+972500009999","install_id":"11111111-2222-4333-8444-555555555555","locale":"he","client":"android"}""",
+            env.fake.requestsTo("POST", "/auth/sign-in/codes").single().body,
+        )
     }
 
     @Test fun `verify stays disabled until six digits are in`() {
@@ -96,17 +130,60 @@ class PhoneScreenTest {
         sendCode()
         rule.onNodeWithTag("resend").assertIsNotEnabled()
         rule.onNodeWithTag("countdown").assertTextEquals(hebrew(K.COMMON_TRY_AGAIN_IN, "seconds" to 90))
-        // Desk instead is not offered while the countdown runs.
+    }
+
+    @Test fun `the session-ended banner shows while sessionEnded is true and sending a code reports it seen`() {
+        screen()
+        assertEquals(false, exists("session-ended"))
+        sessionEnded.value = true
+        rule.waitUntil(5_000) { exists("session-ended") }
+        rule.onNodeWithTag("session-ended").assertTextEquals(hebrew(K.AUTH_SESSION_ENDED_REVOKED))
+        assertEquals(0, noticeSeen)
+        sendCode()
+        assertEquals(1, noticeSeen)
+    }
+
+    @Test fun `branch-open calls onOpenBranch`() {
+        screen()
+        rule.onNodeWithTag("branch-open").performClick()
+        assertEquals(1, branchOpened)
+    }
+
+    @Test fun `the whatsapp button shows on both steps only when the branch link is set`() {
+        screen()
+        assertEquals(false, exists("whatsapp"))
+        sendCode()
+        assertEquals(false, exists("whatsapp"))
+    }
+
+    @Test fun `with a branch link the whatsapp button shows on the number and on the code step`() {
+        screen(whatsapp = "https://wa.me/972500000000")
+        rule.onNodeWithTag("whatsapp").assertTextEquals(hebrew(K.PENDING_WHATSAPP))
+        sendCode()
+        rule.onNodeWithTag("whatsapp").assertTextEquals(hebrew(K.PENDING_WHATSAPP))
+    }
+
+    @Test fun `the desk notice banner shows deskSignIn_expired and the next send consumes it`() {
+        tickets.save(DeskTicket("fake-pickup-token-for-tests", "A1B2C3", "+972509700001", "2026-11-08T10:00:00Z"))
+        env.fake.on("POST", "/auth/desk-sign-in/status", Answer.ok("""{"state":"expired"}"""))
+        screen()
+        runBlocking { desk.poll() }
+        rule.waitUntil(5_000) { exists("desk-notice") }
+        rule.onNodeWithTag("desk-notice").assertTextEquals(hebrew(K.DESK_SIGN_IN_EXPIRED))
+        sendCode()
+        assertEquals(false, exists("desk-notice"))
+    }
+
+    @Test fun `the number is pre-filled from the last desk phone`() {
+        tickets.save(DeskTicket("fake-pickup-token-for-tests", "A1B2C3", "+972509700001", "2026-11-08T10:00:00Z"))
+        screen()
+        // The ticket is still open here, but a model that holds one carries its phone as the last one.
+        assertEquals("+972509700001", rule.onNodeWithTag("phone-input").editableText())
+    }
+
+    @Test fun `the desk button is not offered during the wait`() {
+        screen()
+        sendCode()
         assertEquals(false, exists("desk-instead"))
-    }
-
-    @Test fun `a declined or expired desk request shows its notice above the number`() {
-        screen(MeDeskVerificationState.DECLINED)
-        rule.onNodeWithTag("desk-notice").assertTextEquals(hebrew(K.DESK_PENDING_DECLINED))
-    }
-
-    @Test fun `an expired desk request shows the expired notice`() {
-        screen(MeDeskVerificationState.EXPIRED)
-        rule.onNodeWithTag("desk-notice").assertTextEquals(hebrew(K.DESK_PENDING_EXPIRED))
     }
 }

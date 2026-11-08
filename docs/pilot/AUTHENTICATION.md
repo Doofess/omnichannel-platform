@@ -25,6 +25,8 @@ All routes require the same initial phone/admission checks. Preserve an account 
 
 Phone sign-in server (2026-11-07): the sign-in itself is the phone number plus a WhatsApp code, or a desk approval, as D376-D379 and D383-D386 record; the server part (code sign-in, desk sign-in, Windows PIN, manager session revoke and account recovery) is described in `docs/API.md` ("Phone sign-in (P1, beside the old routes)"), and its plan-time rulings are the implementation note "Phone sign-in server rulings" in `docs/DECISIONS.md`. The paragraphs above that describe Google, email and password sign-in stay as history until plan R removes those routes.
 
+Phone sign-in on Android (2026-11-08, P2): the Android app now signs in only with the phone number and a WhatsApp code, or by reception approval; email, Google and the `omnipilot://` links are gone from it. The form of address is still asked once after the first sign-in (D387), and reception sign-in is offered after the code wait, or at once when the server requires it (D388). The Windows app keeps the older flow until P3 ships.
+
 ## Android/iOS and staff Windows Electron flow — web revised by D146
 
 Sign up/sign in -> Google or verified email/password (Apple when ready) -> bound one-time six-digit WhatsApp phone verification (or desk approval, D201) -> registered-phone lookup -> admitted workspace or pending with WhatsApp/re-check. Subsequent staff sign-ins need no further code (D202; D096 and D160 superseded); passkey setup stays optional. Recheck admission, activity and staff rights on protected operations, including existing sessions.

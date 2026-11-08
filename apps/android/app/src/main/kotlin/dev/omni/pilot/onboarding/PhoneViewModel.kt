@@ -3,31 +3,33 @@ package dev.omni.pilot.onboarding
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.answerMayBeLost
 import dev.omni.pilot.api.checkAdmission
 import dev.omni.pilot.api.model.AdmissionCheckBody
 import dev.omni.pilot.api.model.AdmissionResult
-import dev.omni.pilot.api.model.DeskRequestBody
-import dev.omni.pilot.api.model.PhoneChallengeBody
-import dev.omni.pilot.api.model.PhoneVerifyBody
-import dev.omni.pilot.api.model.SessionTokens
-import dev.omni.pilot.api.openDeskRequest
-import dev.omni.pilot.api.startPhoneChallenge
-import dev.omni.pilot.api.verifyPhoneChallenge
-import dev.omni.pilot.auth.AuthRepository
+import dev.omni.pilot.api.model.Client
+import dev.omni.pilot.api.model.Locale
+import dev.omni.pilot.api.model.SignInCodeBody
+import dev.omni.pilot.api.model.SignInVerifyBody
+import dev.omni.pilot.api.publicBranch
+import dev.omni.pilot.api.signInStartCode
+import dev.omni.pilot.api.signInVerify
 import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.strings.K
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Asks the server whether the account's verified phone is registered at the pilot branch. Whatever happens, `me` is
- * read again afterwards ([refreshMe], the gate's), so the gate re-reads the branch entry. The last answer is kept
- * because only an admission answer carries the branch's WhatsApp link, which the pending screen offers.
+ * Asks the server whether the account's verified phone is registered at the pilot branch. [check] reads `me` again
+ * afterwards ([refreshMe], the gate's), so the gate re-reads the branch entry; [checkQuietly] does not, for a sign-in
+ * that holds the gate's routing. The last answer is kept because only an admission answer carries the branch's
+ * WhatsApp link, which the pending screen offers.
  */
 class AdmissionChecker(
     private val api: ApiClient,
@@ -38,8 +40,16 @@ class AdmissionChecker(
     private val _last = MutableStateFlow<AdmissionResult?>(null)
     val last: StateFlow<AdmissionResult?> = _last.asStateFlow()
 
+    /** [checkQuietly], then the gate reads `me` again. */
     suspend fun check(): Result<AdmissionResult> {
-        val result = try {
+        val result = checkQuietly()
+        refreshMe()
+        return result
+    }
+
+    /** The check without the `me` read: a sign-in runs it while the gate holds its routing ([SignInFinisher]). */
+    suspend fun checkQuietly(): Result<AdmissionResult> =
+        try {
             val answer = calls.run("admission:$pilotBranchId") { key ->
                 api.checkAdmission(AdmissionCheckBody(pilotBranchId), Mutation(key))
             }
@@ -50,18 +60,16 @@ class AdmissionChecker(
         } catch (e: Exception) {
             Result.failure(e)
         }
-        refreshMe()
-        return result
-    }
-
-    suspend fun reloadMe() = refreshMe()
 }
+
+private const val DESK_SIGN_IN_REQUIRED = "DESK_SIGN_IN_REQUIRED"
 
 enum class PhoneStep { Enter, Code }
 
 /**
  * [error] and [phoneError] are stored as an [errorRef] (an API code or a catalog key), so the text follows the
- * language when shown. [phoneError] is the number-field message; [error] is everything else.
+ * language when shown. [phoneError] is the number-field message; [error] is everything else. [whatsappUrl] is the
+ * branch's https WhatsApp link, for a number that has no account (D093), or null.
  */
 data class PhoneState(
     val step: PhoneStep = PhoneStep.Enter,
@@ -71,23 +79,27 @@ data class PhoneState(
     val error: String? = null,
     val phoneError: String? = null,
     val busy: Boolean = false,
+    val whatsappUrl: String? = null,
 ) {
     /** D201: reception verifies a person whose code never came, but only once the resend wait is over. */
     val deskOffered: Boolean get() = step == PhoneStep.Code && countdownSeconds == 0
 }
 
-/** What a successful verification left to do: adopt its session, then ask for admission. */
-private class Verified(var session: SessionTokens?, var adopted: Boolean)
-
-/** S-02. The person enters a phone number, receives a six-digit WhatsApp code and verifies it. */
+/**
+ * S-02. The person enters a phone number, receives a six-digit WhatsApp code and verifies it. Send, verify and the desk
+ * request run in [scope] (the app's) and the caller waits for them: a rotation that disposes the screen cancels the
+ * caller, not a call the server acts on once (a code sent, a session minted), so its answer lands in this model, which
+ * outlives the screen (review I2).
+ */
 class PhoneViewModel(
     private val api: ApiClient,
-    private val auth: AuthRepository,
     private val calls: IdempotentCall,
     private val clock: () -> Long,
+    private val installationId: suspend () -> String,
     private val pilotBranchId: String,
-    private val checker: AdmissionChecker,
-    scope: CoroutineScope,
+    private val finisher: SignInFinisher,
+    val desk: DeskSignInModel,
+    private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(PhoneState())
     val state: StateFlow<PhoneState> = _state.asStateFlow()
@@ -95,11 +107,13 @@ class PhoneViewModel(
     private val countdown = Countdown(scope, clock) { s -> _state.update { it.copy(countdownSeconds = s) } }
     private val inFlight = AtomicBoolean(false)
 
-    // A verification that succeeded must not be asked for again when only a later step failed.
-    private var verified: Verified? = null
+    // A verify answer that may have been lost (or a sign-in that failed after the server spent the code) makes the
+    // next "wrong code" or "expired" answer for this challenge unreliable: it reads as "request a new one".
+    private var answerLost = false
 
-    private suspend fun single(block: suspend () -> Unit) {
-        if (!inFlight.compareAndSet(false, true)) return
+    /** One operation at a time, run in the app scope; the caller waits for it, but cancelling the caller does not stop it. */
+    private suspend fun single(block: suspend () -> Unit) = scope.async {
+        if (!inFlight.compareAndSet(false, true)) return@async
         _state.update { it.copy(busy = true) }
         try {
             block()
@@ -107,10 +121,10 @@ class PhoneViewModel(
             _state.update { it.copy(busy = false) }
             inFlight.set(false)
         }
-    }
+    }.await()
 
-    /** Sends a code to [raw] (what the person typed). Ignored while a request runs or the resend wait is on. */
-    suspend fun send(raw: String) = single {
+    /** Sends a code to [raw] (what the person typed), in the language [locale] the screen shows. Ignored while a request runs or the resend wait is on. */
+    suspend fun send(raw: String, locale: Locale) = single {
         if (countdown.running) return@single
         _state.update { it.copy(error = null, phoneError = null) }
         val e164 = normalizePhone(raw)
@@ -119,8 +133,9 @@ class PhoneViewModel(
             return@single
         }
         try {
-            val issued = calls.run("start:$e164") { key -> api.startPhoneChallenge(PhoneChallengeBody(e164), Mutation(key)) }
-            verified = null
+            val body = SignInCodeBody(phone_e164 = e164, install_id = installationId(), locale = locale, client = Client.android)
+            val issued = calls.run("start:$e164") { key -> api.signInStartCode(body, Mutation(key)) }
+            answerLost = false
             _state.update { it.copy(step = PhoneStep.Code, phone = e164, challengeId = issued.challenge_id) }
             countdown.start(secondsUntil(issued.resend_after, clock()))
         } catch (e: CancellationException) {
@@ -129,59 +144,81 @@ class PhoneViewModel(
             when {
                 e is ApiProblem && e.code == "RATE_LIMITED" -> countdown.start(retryAfter(e))
                 e is ApiProblem && e.code == "PHONE_INVALID" -> _state.update { it.copy(phoneError = "PHONE_INVALID") }
+                // D386: an account unused for a long time may only sign in at reception.
+                e is ApiProblem && e.code == DESK_SIGN_IN_REQUIRED -> openDesk(e164, DESK_SIGN_IN_REQUIRED)
                 else -> _state.update { it.copy(error = errorRef(e)) }
             }
         }
     }
 
     /** Sends a new code to the same number. */
-    suspend fun resend() = send(_state.value.phone)
+    suspend fun resend(locale: Locale) = send(_state.value.phone, locale)
 
+    /**
+     * Checks [code]. One shot: a good code signs in through [SignInFinisher]; both run in the app scope, so leaving the
+     * screen (a rotation) in the middle of either does not stop the sign-in.
+     */
     suspend fun verify(code: String) = single {
         _state.update { it.copy(error = null) }
         val id = _state.value.challengeId ?: return@single
-        try {
-            if (verified == null) {
-                val answer = calls.run("verify:$id:$code") { key -> api.verifyPhoneChallenge(id, PhoneVerifyBody(code), Mutation(key)) }
-                verified = Verified(answer.session, adopted = false)
-            }
-            val v = verified!!
-            if (!v.adopted) {
-                auth.adoptVerified(v.session)
-                v.session = null
-                v.adopted = true
-            }
+        val completed = try {
+            api.signInVerify(id, SignInVerifyBody(code = code, install_id = installationId()))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // The server ended the challenge: the outcome of the check is unknown, so only a new code can go on (D198).
-            val ref = if (e is ApiProblem && e.code == "CODE_UNAVAILABLE") K.PHONE_CHECK_FAILED else errorRef(e)
+            if (e is ApiProblem && e.code == DESK_SIGN_IN_REQUIRED) {
+                openDesk(_state.value.phone, DESK_SIGN_IN_REQUIRED)
+                return@single
+            }
+            val lostBefore = answerLost
+            if (answerMayBeLost(e)) answerLost = true
+            val ref = when {
+                // The server ended the challenge: the outcome of the check is unknown, so only a new code can go on (D198).
+                e is ApiProblem && e.code == "CODE_UNAVAILABLE" -> K.PHONE_CHECK_FAILED
+                // After a lost answer the code may already have been spent: "wrong code" would mislead.
+                e is ApiProblem && lostBefore && (e.code == "CHALLENGE_INVALID" || e.code == "CHALLENGE_EXPIRED") -> K.PHONE_CHECK_FAILED
+                else -> errorRef(e)
+            }
             _state.update { it.copy(error = ref) }
             return@single
         }
-        checker.check().onFailure { e ->
-            if (e is ApiProblem && e.code == "RATE_LIMITED") countdown.start(retryAfter(e)) else _state.update { it.copy(error = errorRef(e)) }
-        }
-    }
-
-    /** D201: no code arrived. A desk request lets reception verify the person; the gate then moves to the desk screen. */
-    suspend fun deskInstead() = single {
-        val s = _state.value
-        if (!s.deskOffered) return@single
-        _state.update { it.copy(error = null) }
         try {
-            calls.run("desk:${s.phone}") { key -> api.openDeskRequest(DeskRequestBody(pilotBranchId, s.phone), Mutation(key)) }
-            checker.reloadMe()
+            finisher.finish(completed.session)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // The code is spent, so a second try with it would only say it is wrong.
+            answerLost = true
             _state.update { it.copy(error = errorRef(e)) }
         }
     }
 
+    /** D201: asks reception to verify the number the code was sent to. Only offered once the resend wait is over ([PhoneState.deskOffered]). */
+    suspend fun deskInstead() = single {
+        if (!_state.value.deskOffered) return@single
+        openDesk(_state.value.phone, reason = null)
+    }
+
+    /** Opens the desk sign-in; a failure shows on this screen, because the desk screen is not up yet. */
+    private suspend fun openDesk(phone: String, reason: String?) {
+        if (!desk.open(phone, reason)) _state.update { it.copy(error = desk.state.value.error) }
+    }
+
     fun changeNumber() {
-        verified = null
+        answerLost = false
         countdown.stop()
         _state.update { it.copy(step = PhoneStep.Enter, challengeId = null, error = null, phoneError = null) }
+    }
+
+    /** The branch's WhatsApp link, from the public branch page; null (no button) when it cannot be read or is not https. */
+    suspend fun loadBranchLink() {
+        val url = try {
+            api.publicBranch(pilotBranchId).whatsapp_url
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        _state.update { it.copy(whatsappUrl = url?.takeIf { u -> u.startsWith("https://") }) }
     }
 }

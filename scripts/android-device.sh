@@ -81,8 +81,8 @@ unset VERCEL_ENV
 cat <<'EOF'
 
 On the phone, open "GymBro (dev)":
-  - Sign in with the account named above, or create one with any email and password (local only; no email is sent).
-  - Phone: 050-970-0001, code 123456. That number is the manager of Gold's Gym Landmark.
+  - Sign in with phone 050-970-0001 and code 123456 (VERIFY_MODE=dev: nothing is sent). That number is the manager
+    of Gold's Gym Landmark.
   - Keep the phone connected; this window runs the API until Ctrl+C.
 
 EOF
