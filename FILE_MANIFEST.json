@@ -1490,8 +1490,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 35457,
-      "sha256": "38effaca0790df39b6e9fb3d6550355a7c0ca5b0b3084dd9b7b794d3cf087bfc"
+      "bytes": 36191,
+      "sha256": "f7d700f70188cd160f631e592d221138fa9f182db5260d9f3fad9ce8db51755c"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",

@@ -36,6 +36,10 @@ const PIN = z.string().regex(/^\d{4}$/, 'Must be four digits.');
 export const PinBody = z.strictObject({ pin: PIN });
 export type PinBody = z.output<typeof PinBody>;
 
+/** Change the PIN with the current one (D391); a wrong current PIN counts toward the same five-try lock. */
+export const PinChangeBody = z.strictObject({ current_pin: PIN, pin: PIN });
+export type PinChangeBody = z.output<typeof PinChangeBody>;
+
 export const PinSessionBody = z.strictObject({ device_token: DEVICE_TOKEN, pin: PIN });
 export type PinSessionBody = z.output<typeof PinSessionBody>;
 
