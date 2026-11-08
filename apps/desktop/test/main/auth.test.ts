@@ -16,6 +16,19 @@ const DEVICE_1 = 'DEVICE-TOKEN-one';
 const DEVICE_2 = 'DEVICE-TOKEN-two';
 const DEVICE_3 = 'DEVICE-TOKEN-three';
 const SECRETS = [ACCESS, REFRESH, DEVICE_1, DEVICE_2, DEVICE_3];
+const CODE = '483920';
+const PICKUP = 'P'.repeat(43);
+const PHONE = '+972509700001';
+/** Labelled, so a failing assertion names the leak and never prints the value. */
+const LABELLED_SECRETS = [
+  { label: 'access token', value: ACCESS },
+  { label: 'refresh token', value: REFRESH },
+  { label: 'device token', value: DEVICE_1 },
+  { label: 'rotated device token', value: DEVICE_2 },
+  { label: 'code', value: CODE },
+  { label: 'pickup token', value: PICKUP },
+];
+const leaks = (text: string) => LABELLED_SECRETS.filter((s) => text.includes(s.value)).map((s) => s.label);
 const ACCOUNT = 'acct-1';
 const CHALLENGE = '5b0d7b0e-0f3b-4d07-9f6a-111111111111';
 const FUTURE_ISO = new Date(Date.now() + 30 * 86_400_000).toISOString();
@@ -74,7 +87,15 @@ function fakeNetwork(routes: Record<string, Handler>) {
     if (!handler) return problem(404, 'NOT_FOUND');
     return handler({ url, method, headers, body });
   }) as typeof fetch;
-  return { fetchFn, calls, count: (key: string) => calls.filter((c) => c.key === key).length, routes };
+  return {
+    fetchFn,
+    calls,
+    count: (key: string) => calls.filter((c) => c.key === key).length,
+    /** The body of the latest call to `key` (a route without the /api/v1 prefix). */
+    body: (key: string) => calls.filter((c) => c.key === key).at(-1)?.body,
+    headers: (key: string) => calls.filter((c) => c.key === key).map((c) => c.headers),
+    routes,
+  };
 }
 
 function fakeSupabase() {
@@ -92,8 +113,10 @@ function fakeSupabase() {
     refreshCalls: 0,
     /** When set, setSession and refreshSession answer with this user instead of the signed-in one. */
     sessionUserId: null as null | string,
+    /** The email of the session's user (the server gives phone accounts a placeholder one). */
+    sessionEmail: 'dana@example.com',
   };
-  const session = () => ({ access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, user: { id: ACCOUNT, email: 'dana@example.com' } });
+  const session = () => ({ access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, user: { id: ACCOUNT, email: state.sessionEmail } });
   const create = (): SupabaseLike => {
     state.created += 1;
     let current: ReturnType<typeof session> | null = null;
@@ -187,6 +210,12 @@ const baseRoutes = (): Record<string, Handler> => ({
     ok(200, { access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, device_token: DEVICE_2, device_expires_at: FUTURE_ISO }),
   'POST /auth/desktop/devices/revoke': () => ok(200, { revoked: true }),
   'POST /auth/signout': () => ok(200, {}),
+  'POST /auth/sign-in/codes': () => ok(201, { challenge_id: CHALLENGE, expires_at: FUTURE_ISO, resend_after: FUTURE_ISO }),
+  [`POST /auth/sign-in/codes/${CHALLENGE}/verify`]: () =>
+    ok(200, { session: { access_token: ACCESS, refresh_token: REFRESH, expires_in: 3600 }, account_id: ACCOUNT, device: { device_token: DEVICE_1, expires_at: FUTURE_ISO } }),
+  'POST /auth/desk-sign-in': () => ok(201, { reference: 'A1B2C3', pickup_token: PICKUP, expires_at: FUTURE_ISO }),
+  'POST /auth/desk-sign-in/status': () => ok(200, { state: 'open' }),
+  'POST /auth/desk-sign-in/withdraw': () => ok(200, { state: 'withdrawn' }),
 });
 
 async function seedRemembered(token = DEVICE_1) {
@@ -689,5 +718,318 @@ describe('phone step session', () => {
     const h = harness(baseRoutes());
     expect(await h.auth.adoptSession({ access_token: NEW_ACCESS, refresh_token: NEW_REFRESH })).toBe(false);
     expect(h.supa.state.setSessionCalls).toEqual([]);
+  });
+});
+
+describe('phone code sign-in', () => {
+  const START = 'POST /auth/sign-in/codes';
+  const VERIFY = `POST /auth/sign-in/codes/${CHALLENGE}/verify`;
+  const keysOf = (h: ReturnType<typeof harness>) => h.net.headers(START).map((x) => x.get('idempotency-key'));
+
+  it('a_verified_code_remembers_the_pc_and_signs_in', async () => {
+    const h = harness(baseRoutes());
+    const INSTALL = await remembered.installId();
+    expect(await h.auth.signInStart(PHONE, 'he')).toEqual({ ok: true, data: { challengeId: CHALLENGE, resendAfter: FUTURE_ISO } });
+    const r = await h.auth.signInVerify(CHALLENGE, CODE);
+    expect(r).toEqual({ ok: true, data: { accountId: ACCOUNT } });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect(h.net.body(START)).toEqual({ client: 'windows', install_id: INSTALL, phone_e164: PHONE, locale: 'he' });
+    expect(h.net.body(VERIFY)).toEqual({ code: CODE, install_id: INSTALL });
+    expect(h.supa.state.setSessionCalls).toEqual([{ access_token: ACCESS, refresh_token: REFRESH }]);
+    expect(h.net.headers(START)[0]?.get('authorization')).toBeNull();
+    expect(h.auth.client()).not.toBeNull();
+    expect(leaks(JSON.stringify(r))).toEqual([]);
+  });
+
+  it('a_lost_code_answer_retries_with_the_same_key', async () => {
+    const routes = baseRoutes();
+    const good = routes[START]!;
+    let lost = true;
+    routes[START] = (req) => {
+      if (lost) {
+        lost = false;
+        throw new Error('offline');
+      }
+      return good(req);
+    };
+    const h = harness(routes);
+    expect(await h.auth.signInStart(PHONE, 'he')).toEqual({ ok: false, network: true });
+    expect((await h.auth.signInStart(PHONE, 'he')).ok).toBe(true);
+    const [first, second] = keysOf(h);
+    expect(first).toBeTruthy();
+    expect(second).toBe(first);
+    // A deliberate resend after a success is a new request.
+    await h.auth.signInStart(PHONE, 'he');
+    expect(keysOf(h)[2]).not.toBe(first);
+  });
+
+  it('a_server_error_keeps_the_key_and_another_answer_clears_it', async () => {
+    const routes = baseRoutes();
+    const good = routes[START]!;
+    const answers = [() => problem(503, 'TEMPORARILY_UNAVAILABLE'), () => problem(429, 'RATE_LIMITED', { retry_after_seconds: 5 })];
+    routes[START] = (req) => (answers.length ? answers.shift()!() : good(req));
+    const h = harness(routes);
+    await h.auth.signInStart(PHONE, 'he');
+    await h.auth.signInStart(PHONE, 'he');
+    await h.auth.signInStart(PHONE, 'he');
+    const keys = keysOf(h);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+  });
+
+  it('a_key_is_never_reused_for_another_phone', async () => {
+    const routes = baseRoutes();
+    routes[START] = () => {
+      throw new Error('offline');
+    };
+    const h = harness(routes);
+    await h.auth.signInStart(PHONE, 'he');
+    await h.auth.signInStart('+972509700002', 'he');
+    const keys = keysOf(h);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('the_device_token_is_kept_when_the_session_cannot_be_set', async () => {
+    const h = harness(baseRoutes());
+    h.supa.state.setSessionError = { code: 'bad_jwt' };
+    await h.auth.signInStart(PHONE, 'he');
+    const r = await h.auth.signInVerify(CHALLENGE, CODE);
+    expect(r).toEqual({ ok: false, auth: 'bad_jwt' });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect((await remembered.list())[0]?.displayName).toBe('••• 0001');
+    expect(h.auth.client()).toBeNull();
+    expect(leaks(JSON.stringify(r))).toEqual([]);
+  });
+
+  it('a_tile_is_never_named_after_the_sign_in_email_or_the_whole_number', async () => {
+    const routes = baseRoutes();
+    routes['GET /me'] = () => ok(200, { ...me(), verified_phone_e164: PHONE });
+    routes[`GET /branches/${BRANCH}/me/card`] = () => problem(500, 'INTERNAL');
+    const h = harness(routes);
+    h.supa.state.sessionEmail = `${ACCOUNT}@accounts.invalid`;
+    await h.auth.signInStart(PHONE, 'he');
+    await h.auth.signInVerify(CHALLENGE, CODE);
+    const list = await remembered.list();
+    expect(list[0]?.displayName).toBe('••• 0001');
+    const text = JSON.stringify(list);
+    expect(['@accounts.invalid', '509700001'].filter((bad) => text.includes(bad))).toEqual([]);
+  });
+
+  it('a_tile_without_a_sign_in_phone_uses_the_verified_phone_of_me', async () => {
+    const routes = baseRoutes();
+    routes['GET /me'] = () => ok(200, { ...me(), verified_phone_e164: '+972509700007' });
+    routes[`GET /branches/${BRANCH}/me/card`] = () => problem(500, 'INTERNAL');
+    const h = harness(routes);
+    // No signInStart in this run (the challenge came from an earlier one): main knows no phone for it.
+    await h.auth.signInVerify(CHALLENGE, CODE);
+    expect((await remembered.list())[0]?.displayName).toBe('••• 0007');
+  });
+
+  it('the_tile_is_renamed_from_the_profile_after_sign_in', async () => {
+    const withName = {
+      ...me(['manager']),
+      branches: [{ branch_id: BRANCH, admission: 'admitted', staff_roles: ['manager'], staff_id: 's1', staff_display_name: 'Dana Manager' }],
+    };
+    const routes = baseRoutes();
+    routes['GET /me'] = () => ok(200, withName);
+    const h = harness(routes);
+    await h.auth.signInStart(PHONE, 'he');
+    await h.auth.signInVerify(CHALLENGE, CODE);
+    expect(await remembered.list()).toMatchObject([{ accountId: ACCOUNT, displayName: 'Dana Manager' }]);
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+  });
+
+  it('a_refused_verify_remembers_nothing', async () => {
+    const routes = baseRoutes();
+    routes[VERIFY] = () => problem(403, 'DESK_SIGN_IN_REQUIRED');
+    const onSignedIn = vi.fn();
+    const h = harness(routes, { onSignedIn });
+    await h.auth.signInStart(PHONE, 'he');
+    expect(await h.auth.signInVerify(CHALLENGE, CODE)).toMatchObject({ ok: false, problem: { status: 403, code: 'DESK_SIGN_IN_REQUIRED' } });
+    expect(await remembered.list()).toEqual([]);
+    expect(h.supa.state.setSessionCalls).toEqual([]);
+    expect(onSignedIn).not.toHaveBeenCalled();
+  });
+
+  it('a_wrong_code_passes_its_tries_left_through', async () => {
+    const routes = baseRoutes();
+    routes[VERIFY] = () => problem(400, 'INVALID_CODE', { attempts_left: 3 });
+    const h = harness(routes);
+    await h.auth.signInStart(PHONE, 'he');
+    expect(await h.auth.signInVerify(CHALLENGE, CODE)).toMatchObject({ ok: false, problem: { code: 'INVALID_CODE', attemptsLeft: 3 } });
+  });
+
+  it('a_verified_code_signs_in_and_starts_the_poller', async () => {
+    const onSignedIn = vi.fn();
+    const h = harness(baseRoutes(), { onSignedIn });
+    await h.auth.signInStart(PHONE, 'he');
+    await h.auth.signInVerify(CHALLENGE, CODE);
+    expect(onSignedIn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('desk sign-in', () => {
+  const OPEN = 'POST /auth/desk-sign-in';
+  const STATUS = 'POST /auth/desk-sign-in/status';
+  const WITHDRAW = 'POST /auth/desk-sign-in/withdraw';
+  const approved = () =>
+    ok(200, {
+      state: 'approved',
+      session: { access_token: ACCESS, refresh_token: REFRESH, expires_in: 3600 },
+      account_id: ACCOUNT,
+      device: { device_token: DEVICE_1, expires_at: FUTURE_ISO },
+    });
+
+  it('a_desk_request_is_opened_for_this_install_and_branch', async () => {
+    const h = harness(baseRoutes());
+    const INSTALL = await remembered.installId();
+    const r = await h.auth.deskOpen(PHONE);
+    expect(r).toEqual({ ok: true, data: { reference: 'A1B2C3', expiresAt: FUTURE_ISO } });
+    expect(h.net.body(OPEN)).toEqual({ branch_id: BRANCH, phone_e164: PHONE, install_id: INSTALL, client: 'windows' });
+    expect(leaks(JSON.stringify(r))).toEqual([]);
+    expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'open' } });
+    expect(h.net.body(STATUS)).toEqual({ pickup_token: PICKUP });
+  });
+
+  it('opening_a_second_request_withdraws_the_first', async () => {
+    const h = harness(baseRoutes());
+    await h.auth.deskOpen(PHONE);
+    await h.auth.deskOpen(PHONE);
+    expect(h.net.count(WITHDRAW)).toBe(1);
+    expect(h.net.body(WITHDRAW)).toEqual({ pickup_token: PICKUP });
+    // The withdraw goes out before the second open.
+    expect(h.net.calls.map((c) => c.key).filter((k) => k === OPEN || k === WITHDRAW)).toEqual([OPEN, WITHDRAW, OPEN]);
+  });
+
+  it('an_approved_desk_request_signs_in_and_remembers', async () => {
+    const routes = baseRoutes();
+    routes[STATUS] = approved;
+    const onSignedIn = vi.fn();
+    const h = harness(routes, { onSignedIn });
+    await h.auth.deskOpen(PHONE);
+    const r = await h.auth.deskStatus();
+    expect(r).toEqual({ ok: true, data: { state: 'signed_in', accountId: ACCOUNT } });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect(h.supa.state.setSessionCalls).toEqual([{ access_token: ACCESS, refresh_token: REFRESH }]);
+    expect(onSignedIn).toHaveBeenCalledTimes(1);
+    expect(h.auth.client()).not.toBeNull();
+    expect((await remembered.list())[0]?.displayName).toBe('Dana Levi');
+    expect(leaks(JSON.stringify(r))).toEqual([]);
+    // The ticket is spent: nothing more is polled.
+    expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+    expect(h.net.count(STATUS)).toBe(1);
+  });
+
+  it('an_approved_desk_request_keeps_the_device_token_when_the_session_cannot_be_set', async () => {
+    const routes = baseRoutes();
+    routes[STATUS] = approved;
+    const h = harness(routes);
+    h.supa.state.setSessionError = { code: 'bad_jwt' };
+    await h.auth.deskOpen(PHONE);
+    expect(await h.auth.deskStatus()).toEqual({ ok: false, auth: 'bad_jwt' });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect((await remembered.list())[0]?.displayName).toBe('••• 0001');
+    expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+  });
+
+  it('concurrent_desk_polls_claim_once', async () => {
+    const routes = baseRoutes();
+    routes[STATUS] = async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return approved();
+    };
+    const h = harness(routes);
+    await h.auth.deskOpen(PHONE);
+    const [a, b] = await Promise.all([h.auth.deskStatus(), h.auth.deskStatus()]);
+    expect(h.net.count(STATUS)).toBe(1);
+    expect(h.supa.state.setSessionCalls.length).toBe(1);
+    expect(a).toEqual(b);
+    expect(a).toEqual({ ok: true, data: { state: 'signed_in', accountId: ACCOUNT } });
+  });
+
+  it('a_closed_desk_request_clears_the_ticket', async () => {
+    for (const [answer, state] of [
+      ['declined', 'declined'],
+      ['withdrawn', 'withdrawn'],
+      ['expired', 'expired'],
+      ['claimed', 'closed'],
+    ] as const) {
+      const routes = baseRoutes();
+      routes[STATUS] = () => ok(200, { state: answer });
+      const h = harness(routes);
+      await h.auth.deskOpen(PHONE);
+      expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state } });
+      expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+      expect(h.net.count(STATUS)).toBe(1);
+    }
+    // A refusal on the poll ends the ticket and reaches the caller.
+    const routes = baseRoutes();
+    routes[STATUS] = () => problem(403, 'STAFF_GRANT_REQUIRED');
+    const h = harness(routes);
+    await h.auth.deskOpen(PHONE);
+    expect(await h.auth.deskStatus()).toMatchObject({ ok: false, problem: { status: 403, code: 'STAFF_GRANT_REQUIRED' } });
+    expect(h.supa.state.setSessionCalls).toEqual([]);
+    expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+  });
+
+  it('a_network_failure_keeps_the_ticket', async () => {
+    const routes = baseRoutes();
+    const answers: (() => Response)[] = [
+      () => {
+        throw new Error('offline');
+      },
+      () => problem(503, 'TEMPORARILY_UNAVAILABLE'),
+      () => problem(429, 'RATE_LIMITED', { retry_after_seconds: 5 }),
+    ];
+    routes[STATUS] = () => (answers.length ? answers.shift()!() : ok(200, { state: 'open' }));
+    const h = harness(routes);
+    await h.auth.deskOpen(PHONE);
+    expect(await h.auth.deskStatus()).toEqual({ ok: false, network: true });
+    expect(await h.auth.deskStatus()).toMatchObject({ ok: false, problem: { status: 503 } });
+    expect(await h.auth.deskStatus()).toMatchObject({ ok: false, problem: { status: 429, code: 'RATE_LIMITED' } });
+    expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'open' } });
+  });
+
+  it('with_no_ticket_the_state_is_none_and_nothing_is_sent', async () => {
+    const h = harness(baseRoutes());
+    expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+    expect(await h.auth.deskWithdraw()).toEqual({ ok: true, data: null });
+    expect(h.net.calls.length).toBe(0);
+  });
+
+  it('withdrawing_sends_the_pickup_token_and_forgets_the_ticket', async () => {
+    const h = harness(baseRoutes());
+    await h.auth.deskOpen(PHONE);
+    expect(await h.auth.deskWithdraw()).toEqual({ ok: true, data: null });
+    expect(h.net.body(WITHDRAW)).toEqual({ pickup_token: PICKUP });
+    expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+  });
+
+  it('a_refused_open_leaves_no_ticket', async () => {
+    const routes = baseRoutes();
+    routes[OPEN] = () => problem(429, 'RATE_LIMITED', { retry_after_seconds: 30 });
+    const h = harness(routes);
+    expect(await h.auth.deskOpen(PHONE)).toMatchObject({ ok: false, problem: { code: 'RATE_LIMITED', retryAfterSeconds: 30 } });
+    expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+  });
+
+  it('signing_out_withdraws_an_open_ticket_within_the_cap', async () => {
+    const routes = baseRoutes();
+    const h = harness(routes);
+    await h.auth.deskOpen(PHONE);
+    vi.useFakeTimers();
+    routes[WITHDRAW] = () => new Promise<Response>(() => {});
+    let done = false;
+    const pending = h.auth.signOut().then((r) => {
+      done = true;
+      return r;
+    });
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(done).toBe(true);
+    expect(await pending).toEqual({ ok: true, data: null });
+    expect(h.net.body(WITHDRAW)).toEqual({ pickup_token: PICKUP });
+    expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
   });
 });

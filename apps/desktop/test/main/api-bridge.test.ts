@@ -187,10 +187,18 @@ describe('api bridge: phone verification session', () => {
       expect(r).toMatchObject({ ok: false, problem: { assignedConsultant } });
     });
 
+    it('a_problem_keeps_its_tries_left', async () => {
+      const r = await failWith({ status: 401, code: 'PIN_INVALID', message: 'm', attemptsLeft: 2 }).call('book', []);
+      expect(structuredClone(r)).toEqual(r);
+      expect(r).toMatchObject({ ok: false, problem: { code: 'PIN_INVALID', attemptsLeft: 2 } });
+      const none = await failWith({ status: 401, code: 'PIN_INVALID', message: 'm', attemptsLeft: 0 }).call('book', []);
+      expect(none).toMatchObject({ ok: false, problem: { attemptsLeft: 0 } });
+    });
+
     it('an undefined field is not a key', async () => {
       const r = await failWith({ status: 404, code: 'NOT_FOUND', message: 'm' }).call('book', []);
       if (r.ok || !('problem' in r)) throw new Error('expected a problem');
-      for (const key of ['overlapConfirmation', 'currentVersion', 'assignedConsultant', 'conflicts', 'retryAfterSeconds', 'requestId']) {
+      for (const key of ['overlapConfirmation', 'currentVersion', 'assignedConsultant', 'conflicts', 'retryAfterSeconds', 'requestId', 'attemptsLeft']) {
         expect(Object.keys(r.problem)).not.toContain(key);
       }
       expect(structuredClone(r)).toEqual(r);

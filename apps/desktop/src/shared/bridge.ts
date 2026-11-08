@@ -148,6 +148,8 @@ export type BridgeProblem = {
   currentVersion?: number;
   /** CONSULTANT_CONFIRMATION_REQUIRED: the member's assigned consultant. */
   assignedConsultant?: { staff_id: string; display_name: string };
+  /** A wrong PIN or code: how many tries are left (0 = none). */
+  attemptsLeft?: number;
 };
 
 /**
@@ -175,6 +177,17 @@ export type SessionEndReason = 'signed_out' | 'idle' | 'revoked';
 
 /** A WhatsApp code challenge. `resendAfter` is an ISO 8601 instant. */
 export type DesktopChallenge = { challengeId: string; resendAfter: string };
+
+/** A reception sign-in request this PC opened. `reference` is what the person tells the desk; `expiresAt` is ISO 8601. */
+export type DeskTicket = { reference: string; expiresAt: string };
+
+/**
+ * Where that request stands. `closed`: someone else already took the answer. `none`: this PC holds no request.
+ * `signed_in`: the desk approved it and this PC is now signed in.
+ */
+export type DeskState =
+  | { state: 'open' | 'declined' | 'withdrawn' | 'expired' | 'closed' | 'none' }
+  | { state: 'signed_in'; accountId: string };
 
 export type SignUpResult = { checkEmail: true } | { checkEmail: false; accountId: string };
 

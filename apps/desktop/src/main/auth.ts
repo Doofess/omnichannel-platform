@@ -1,6 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { createApiClient, type ApiClientOptions } from '@omni/api-client';
 import { defaultRole, rolesAt } from '@omni/client-core/roles';
-import type { BridgeResult, DesktopChallenge, RememberedUser, SessionEndReason, SignUpResult } from '../shared/bridge';
+import type {
+  BridgeResult,
+  DeskState,
+  DeskTicket,
+  DesktopChallenge,
+  RememberedUser,
+  SessionEndReason,
+  SignUpResult,
+} from '../shared/bridge';
 import { problemResult, toBridgeResult, type ApiClientLike, type SessionTokenPair } from './api-bridge';
 import { createIdleMonitor, type IdleMonitor, type PowerLike } from './idle';
 import type { RememberedStore } from './remembered';
@@ -70,6 +79,15 @@ export interface AuthService {
   signIn(email: string, password: string): Promise<BridgeResult<{ accountId: string }>>;
   signUp(email: string, password: string): Promise<BridgeResult<SignUpResult>>;
   resetPassword(email: string): Promise<BridgeResult<null>>;
+  /** Asks for a WhatsApp code for a phone number. A lost answer is retried with the same Idempotency-Key. */
+  signInStart(phoneE164: string, locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
+  /** Checks the code; on success this PC is remembered and the session is open. Tokens stay in main. */
+  signInVerify(challengeId: string, code: string): Promise<BridgeResult<{ accountId: string }>>;
+  /** Opens a reception sign-in request for a phone number; the ticket stays in main memory. */
+  deskOpen(phoneE164: string): Promise<BridgeResult<DeskTicket>>;
+  /** One poll of the open request (concurrent calls share one request). Approval signs this PC in. */
+  deskStatus(): Promise<BridgeResult<DeskState>>;
+  deskWithdraw(): Promise<BridgeResult<null>>;
   startDesktopCode(locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
   verifyDesktopCode(challengeId: string, code: string): Promise<BridgeResult<{ remembered: boolean }>>;
   remembered(): Promise<BridgeResult<RememberedUser[]>>;
@@ -96,7 +114,8 @@ interface Session {
   supabase: SupabaseLike;
   api: ApiClient;
   accountId: string;
-  email: string | undefined;
+  /** The phone this session signed in with (code or reception); null for the older email paths. */
+  phone: string | null;
   /** Latest access token, kept only so sign-out can still authenticate when the network is slow. */
   accessToken: string;
   idle: IdleMonitor;
@@ -153,12 +172,12 @@ export function createAuthService(deps: AuthDeps): AuthService {
 
   // ---- session lifecycle ------------------------------------------------------------------------------------
 
-  function establish(supabase: SupabaseLike, session: SessionLike): Session {
+  function establish(supabase: SupabaseLike, session: SessionLike, phone: string | null = null): Session {
     const previous = current;
     const s = {
       supabase,
       accountId: session.user.id,
-      email: session.user.email,
+      phone,
       accessToken: session.access_token,
       ending: false,
     } as Session;
@@ -249,15 +268,24 @@ export function createAuthService(deps: AuthDeps): AuthService {
     }
   }
 
+  /**
+   * A name for a tile that has none yet: `••• ` and the last four digits, so a shared PC never shows a whole number.
+   * Never the session's email, which for a phone account is a placeholder.
+   */
+  const maskedPhone = (phone: string | null | undefined): string => {
+    const digits = (phone ?? '').replace(/\D/g, '');
+    return digits.length > 0 ? `••• ${digits.slice(-4)}` : '';
+  };
+
   async function profileOf(s: Session): Promise<{ displayName: string; photoDataUrl: string | null }> {
-    const fallback = { displayName: s.email ?? '', photoDataUrl: null };
     let me: Awaited<ReturnType<Session['api']['me']>>;
     try {
       me = await s.api.me();
     } catch (error) {
       logFailure('could not read me for the profile', error);
-      return fallback;
+      return { displayName: maskedPhone(s.phone), photoDataUrl: null };
     }
+    const fallback = { displayName: maskedPhone(s.phone ?? me.verified_phone_e164), photoDataUrl: null };
     const role = defaultRole(rolesAt(me, config.pilotBranchId));
     if (!role) return fallback;
     // The branch entry names the staff member even when the card cannot be read.
@@ -305,9 +333,181 @@ export function createAuthService(deps: AuthDeps): AuthService {
     resendAfter: c.resend_after,
   });
 
+  // ---- phone code and reception sign-in ------------------------------------------------------------------------
+
+  /** The Idempotency-Key of the code request that got no answer, kept to retry that same request (ruling 8). */
+  let pendingKey: { phone: string; key: string } | null = null;
+  /** The phone each live challenge was asked for: it names the tile until the profile is known. */
+  const challengePhones = new Map<string, string>();
+  const MAX_CHALLENGES = 8;
+  /** The reception request this PC opened. Memory only: it does not survive closing the app. */
+  let ticket: { pickupToken: string; phone: string } | null = null;
+  let inflight: Promise<BridgeResult<DeskState>> | null = null;
+
+  /** A failure that decided nothing: the same request may be sent again. */
+  const isUndecided = (r: BridgeResult<unknown>): boolean =>
+    !r.ok && ('network' in r || ('problem' in r && r.problem.status >= 500));
+
+  /**
+   * The device token comes first: the server has issued it and it is the only copy, so it is stored (under a
+   * placeholder name) before the session is touched. Then the session opens and the tile gets its real name.
+   */
+  async function finishSignIn(
+    accountId: string,
+    tokens: { access_token: string; refresh_token: string },
+    device: { device_token: string; expires_at: string } | undefined,
+    phone: string | null,
+  ): Promise<BridgeResult<{ accountId: string }>> {
+    if (device) {
+      try {
+        await remembered.upsert(
+          { accountId, displayName: maskedPhone(phone), photoDataUrl: null },
+          device.device_token,
+          device.expires_at,
+        );
+      } catch (error) {
+        logFailure('could not remember this PC', error);
+      }
+    }
+    const supabase = deps.createSupabase(config.supabaseUrl, config.supabasePublishableKey, SUPABASE_CLIENT_OPTIONS);
+    const abandon = () => void supabase.auth.stopAutoRefresh().catch(() => {});
+    let s: Session;
+    try {
+      const { data, error } = await supabase.auth.setSession({
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+      });
+      if (error) {
+        abandon();
+        return authFailure(error);
+      }
+      if (!data.session) {
+        abandon();
+        return { ok: false, auth: 'no_session' };
+      }
+      s = establish(supabase, data.session, phone);
+    } catch (error) {
+      abandon();
+      logFailure('sign-in could not start the session', error);
+      return { ok: false, network: true };
+    }
+    deps.onSignedIn?.();
+    if (device) {
+      try {
+        const profile = await profileOf(s);
+        if (profile.displayName) {
+          await remembered.upsert({ accountId, ...profile }, device.device_token, device.expires_at);
+        }
+      } catch (error) {
+        logFailure('could not name the remembered user', error);
+      }
+    }
+    return { ok: true, data: { accountId: s.accountId } };
+  }
+
+  /** Withdraws the open reception request, if any. Never waits longer than the teardown cap and never throws. */
+  async function withdrawTicket(): Promise<void> {
+    const t = ticket;
+    ticket = null;
+    if (t) await capped(() => anonymous.deskSignInWithdraw(t.pickupToken), TEARDOWN_CAP_MS);
+  }
+
+  async function pollDesk(t: { pickupToken: string; phone: string }): Promise<BridgeResult<DeskState>> {
+    // A newer request may have replaced this one while the poll was out: only clear our own.
+    const clear = () => {
+      if (ticket === t) ticket = null;
+    };
+    const r = await toBridgeResult(() => anonymous.deskSignInStatus(t.pickupToken));
+    if (!r.ok) {
+      if ('problem' in r) {
+        const { status, code } = r.problem;
+        if (status >= 400 && status < 500 && code !== 'RATE_LIMITED') clear();
+      }
+      return r;
+    }
+    const answer = r.data;
+    switch (answer.state) {
+      case 'approved': {
+        clear();
+        if (!answer.session || !answer.account_id) return problemResult(500, 'INTERNAL_ERROR');
+        const done = await finishSignIn(answer.account_id, answer.session, answer.device, t.phone);
+        return done.ok ? { ok: true, data: { state: 'signed_in', accountId: done.data.accountId } } : done;
+      }
+      case 'claimed':
+        clear();
+        return { ok: true, data: { state: 'closed' } };
+      case 'declined':
+      case 'withdrawn':
+      case 'expired':
+        clear();
+        return { ok: true, data: { state: answer.state } };
+      default:
+        return { ok: true, data: { state: 'open' } };
+    }
+  }
+
   // ---- the service ------------------------------------------------------------------------------------------
 
   return {
+    async signInStart(phoneE164, locale) {
+      const key = pendingKey?.phone === phoneE164 ? pendingKey.key : randomUUID();
+      pendingKey = { phone: phoneE164, key };
+      const r = await toBridgeResult(async () =>
+        anonymous.signInStartCode(
+          { phone_e164: phoneE164, install_id: await remembered.installId(), locale, client: 'windows' },
+          { idempotencyKey: key },
+        ),
+      );
+      if (!isUndecided(r)) pendingKey = null;
+      if (!r.ok) return r;
+      challengePhones.set(r.data.challenge_id, phoneE164);
+      while (challengePhones.size > MAX_CHALLENGES) {
+        const oldest = challengePhones.keys().next();
+        if (oldest.done) break;
+        challengePhones.delete(oldest.value);
+      }
+      return { ok: true, data: challenge(r.data) };
+    },
+
+    async signInVerify(challengeId, code) {
+      const r = await toBridgeResult(async () =>
+        anonymous.signInVerify(challengeId, { code, install_id: await remembered.installId() }),
+      );
+      if (!r.ok) return r;
+      const phone = challengePhones.get(challengeId) ?? null;
+      challengePhones.delete(challengeId);
+      return finishSignIn(r.data.account_id, r.data.session, r.data.device, phone);
+    },
+
+    async deskOpen(phoneE164) {
+      await withdrawTicket();
+      const r = await toBridgeResult(async () =>
+        anonymous.deskSignInOpen({
+          branch_id: config.pilotBranchId,
+          phone_e164: phoneE164,
+          install_id: await remembered.installId(),
+          client: 'windows',
+        }),
+      );
+      if (!r.ok) return r;
+      ticket = { pickupToken: r.data.pickup_token, phone: phoneE164 };
+      return { ok: true, data: { reference: r.data.reference, expiresAt: r.data.expires_at } };
+    },
+
+    async deskStatus() {
+      const t = ticket;
+      if (!t) return { ok: true, data: { state: 'none' } };
+      inflight ??= pollDesk(t).finally(() => {
+        inflight = null;
+      });
+      return inflight;
+    },
+
+    async deskWithdraw() {
+      await withdrawTicket();
+      return { ok: true, data: null };
+    },
+
     async signIn(email, password) {
       const supabase = deps.createSupabase(config.supabaseUrl, config.supabasePublishableKey, SUPABASE_CLIENT_OPTIONS);
       const abandon = () => void supabase.auth.stopAutoRefresh().catch(() => {});
@@ -447,7 +647,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
 
     async signOut() {
       const s = current;
+      // The withdraw runs beside the session teardown, so the two caps do not add up when the network is down.
+      const withdrawn = withdrawTicket();
       if (s) await endSession(s, 'signed_out');
+      await withdrawn;
       await teardowns;
       return { ok: true, data: null };
     },
