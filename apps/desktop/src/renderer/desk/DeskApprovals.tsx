@@ -18,7 +18,7 @@ const PDI = '⁩';
 const REFERENCE_LENGTH = 6;
 const isSignIn = (item: DeskRequestItem) => item.kind === 'sign_in';
 
-type Choice ={ item: DeskRequestItem; kind: 'approve' | 'decline' };
+type Choice = { item: DeskRequestItem; kind: 'approve' | 'decline' };
 
 /** D201, D203. Receptionists and managers approve or decline people who could not receive a WhatsApp code, after the in-person ID check. */
 export function DeskApprovals({ branchId, role }: { branchId: string; role: StaffRole }) {
