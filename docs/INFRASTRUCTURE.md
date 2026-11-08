@@ -71,6 +71,13 @@ Plan R closed Supabase Auth so that only the API's admin minter yields a session
 - Production only: inactivity timeout 2160 h (`inactivity_timeout = "2160h"`).
 - Already required (D200): no SMS provider, no Send SMS hook, phone MFA and phone sign-in off.
 
+**Smoke check** (after the checklist and the seed, before anyone else signs in):
+
+- A review number signs in through the API; a listed non-review number gets 201 and no code.
+- `POST /auth/v1/signup` with an email and a password creates no user (R1).
+- The password grant refuses (R2), also for a password the account set itself: with a review account's access token, `PUT /auth/v1/user {password}` (GoTrue stores it), then `POST /auth/v1/token?grant_type=password` with that account's `<uuid>@accounts.invalid` email and that password must answer 4xx (R6). The Email provider being off is the only guard here: a password that signs in would be a credential outside phone sign-in, and it would survive "sign out all devices".
+- Count the staging accounts without a verified phone and record the number (ruling 8).
+
 **Staging env recipe** (Vercel project `gymbro-api-staging`, values from 1Password, Projects vault, "GymBro staging - API keys"): `VERIFY_MODE=disabled`, `VERIFY_CODE_KEY`, `SUPABASE_SECRET_KEY`, `PIN_PEPPER` and `REVIEW_LOGINS`, then `pnpm review:seed-demo` through `op run` (D394: after plan R merges, staging gets the migrations and the API, and only the store-review demo numbers sign in there until WhatsApp codes are live).
 
 - `REVIEW_LOGINS` is a JSON list of `{phone_e164, code}` with at least two entries, the member first and the trainer second. `pnpm review:seed-demo` takes it through `SETUP_DATABASE_URL` (through `op run` for staging).
