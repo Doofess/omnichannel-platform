@@ -258,7 +258,7 @@ function Gate({ g }: { g: GateState }) {
   let screen = null;
   switch (route) {
     case 'sign-in':
-      screen = <SignIn notice={g.ended} onSignedIn={g.signedIn} />;
+      screen = <SignIn notice={g.ended} onSignedIn={(id) => g.signedIn(id, { codeDone: true })} />;
       break;
     case 'loading':
       screen = (

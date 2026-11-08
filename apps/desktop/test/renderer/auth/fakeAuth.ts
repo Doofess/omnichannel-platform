@@ -2,7 +2,11 @@ import { vi } from 'vitest';
 import type { BridgeResult, RememberedUser } from '../../../src/shared/bridge';
 
 export const okResult = <T,>(data: T): BridgeResult<T> => ({ ok: true, data });
-export const problem = (code: string, status = 400, extra: { retryAfterSeconds?: number } = {}): BridgeResult<never> => ({
+export const problem = (
+  code: string,
+  status = 400,
+  extra: { retryAfterSeconds?: number; attemptsLeft?: number } = {},
+): BridgeResult<never> => ({
   ok: false,
   problem: { status, code, fieldErrors: [], ...extra },
 });
@@ -35,8 +39,19 @@ export function installAuth(over: Record<string, unknown> = {}, remembered: Reme
     quickVerify: vi.fn().mockResolvedValue(okResult(null)),
     forget: vi.fn().mockResolvedValue(okResult(null)),
     signOut: vi.fn().mockResolvedValue(okResult(null)),
+    signInStart: vi.fn().mockResolvedValue(okResult({ challengeId: 'sc-1', resendAfter: later() })),
+    signInVerify: vi.fn().mockResolvedValue(okResult({ accountId: 'acc-1' })),
+    deskOpen: vi.fn().mockResolvedValue(okResult({ reference: 'K7P3QX', expiresAt: '2026-11-09T08:00:00Z' })),
+    deskStatus: vi.fn().mockResolvedValue(okResult({ state: 'open' })),
+    deskWithdraw: vi.fn().mockResolvedValue(okResult(null)),
+    pinSignIn: vi.fn().mockResolvedValue(okResult(null)),
+    setPin: vi.fn().mockResolvedValue(okResult(null)),
+    changePin: vi.fn().mockResolvedValue(okResult(null)),
     onSessionEnded: vi.fn(() => () => {}),
-    ...over,
+    // An override that is a plain function becomes a spy too, so a test can read its calls.
+    ...Object.fromEntries(
+      Object.entries(over).map(([k, v]) => [k, typeof v === 'function' && !vi.isMockFunction(v) ? vi.fn(v as never) : v]),
+    ),
   };
   const idle = { onWarning: vi.fn(() => () => {}), stay: vi.fn().mockResolvedValue(okResult(null)) };
   const w = window as unknown as { desktop?: Record<string, unknown> };

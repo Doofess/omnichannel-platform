@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
+import type { StringKey } from '@omni/strings';
 import { useLocale } from '../app/Providers';
 
 /** Digit boxes, always left to right. A paste fills every box; `onComplete` fires when the last digit arrives. */
@@ -6,12 +7,18 @@ export function CodeBoxes({
   length,
   value,
   disabled = false,
+  masked = false,
+  label = 'auth.code.box',
   onChange,
   onComplete,
 }: {
   length: number;
   value: string;
   disabled?: boolean;
+  /** A PIN: the boxes are password inputs and never offered for autofill. */
+  masked?: boolean;
+  /** The per-box accessible name; `auth.pin.box` for PINs. */
+  label?: StringKey;
   onChange: (value: string) => void;
   onComplete: (value: string) => void;
 }) {
@@ -65,10 +72,11 @@ export function CodeBoxes({
             boxes.current[i] = el;
           }}
           className="code-box"
+          type={masked ? 'password' : 'text'}
           inputMode="numeric"
-          autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          autoComplete={i === 0 && !masked ? 'one-time-code' : 'off'}
           autoFocus={i === 0}
-          aria-label={t('auth.code.box', { n: i + 1 })}
+          aria-label={t(label, { n: i + 1 })}
           value={value[i] ?? ''}
           disabled={disabled}
           onChange={(e) => change(i, e.target.value)}

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
+import { CodeBoxes } from '../../../src/renderer/auth/CodeBoxes';
 import { CodeEntry } from '../../../src/renderer/auth/CodeEntry';
 import { cleanup, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
 import { okResult, problem } from './fakeAuth';
@@ -25,6 +26,22 @@ async function mount(verify: (id: string, code: string) => Promise<unknown>) {
   const boxes = () => [...host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')];
   return { host, boxes, verify: v, onVerified };
 }
+
+describe('code boxes', () => {
+  it('masked_boxes_are_password_inputs_without_autofill', async () => {
+    const host = render(
+      <Providers>
+        <CodeBoxes length={4} value="" masked label="auth.pin.box" onChange={vi.fn()} onComplete={vi.fn()} />
+      </Providers>,
+    );
+    await flush();
+    const boxes = [...host.querySelectorAll<HTMLInputElement>('input')];
+    expect(boxes).toHaveLength(4);
+    expect(boxes.map((b) => b.type)).toEqual(['password', 'password', 'password', 'password']);
+    expect(boxes.map((b) => b.autocomplete)).toEqual(['off', 'off', 'off', 'off']);
+    expect(boxes[0]?.getAttribute('aria-label')).toBe('PIN digit 1');
+  });
+});
 
 describe('code entry', () => {
   it('paste of 123456 fills six boxes and submits', async () => {

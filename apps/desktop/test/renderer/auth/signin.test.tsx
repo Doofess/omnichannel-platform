@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { SignIn } from '../../../src/renderer/auth/SignIn';
-import { buttonByText, click, cleanup, flush, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
-import { dana, installAuth, okResult } from './fakeAuth';
+import { buttonByText, click, cleanup, flush, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
+import { dana, installAuth, okResult, problem } from './fakeAuth';
 
 beforeEach(() => {
   setNavigatorLanguage('en-US');
@@ -24,11 +24,26 @@ async function mount(remembered = [dana], over: Record<string, unknown> = {}) {
 }
 
 describe('sign-in', () => {
-  it('photo tap starts a quick code and shows the code screen', async () => {
+  it('with_no_remembered_user_the_phone_form_shows', async () => {
+    const { host } = await mount([]);
+    expect(host.querySelector('input[type="tel"]')).not.toBeNull();
+    expect(host.querySelector('input[type="email"]')).toBeNull();
+    expect(host.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it('a_tile_opens_the_pin_boxes', async () => {
     const { host, auth } = await mount();
     await click(host.querySelector('[data-testid="remembered-pick"]'));
-    expect(auth.quickStart).toHaveBeenCalledWith('acc-dana', 'en');
-    expect(host.querySelectorAll('input[inputmode="numeric"]')).toHaveLength(6);
+    const boxes = host.querySelectorAll('input[inputmode="numeric"]');
+    expect(boxes).toHaveLength(4);
+    expect(auth.quickStart).not.toHaveBeenCalled();
+  });
+
+  it('phone_instead_opens_the_phone_form', async () => {
+    const { host } = await mount();
+    expect(host.querySelector('input[type="tel"]')).toBeNull();
+    await click(buttonByText(host, 'Sign in with a phone number'));
+    expect(host.querySelector('input[type="tel"]')).not.toBeNull();
   });
 
   it('the remembered name picks its own direction, so a Latin name in the RTL layout does not truncate at its start', async () => {
@@ -44,56 +59,20 @@ describe('sign-in', () => {
     expect(auth.forget).toHaveBeenCalledWith('acc-dana');
   });
 
-  it('wrong credentials show the phone app text', async () => {
-    const { host } = await mount([], { signIn: async () => ({ ok: false, auth: 'invalid_credentials' }) });
-    await typeInto(host.querySelector('input[type="email"]'), 'a@b.co');
-    await typeInto(host.querySelector('input[type="password"]'), 'secret');
-    await click(host.querySelector('button[type="submit"]'));
-    expect(host.textContent).toContain('Wrong email or password.');
-  });
-
-  it('a good password sign-in reports the account without codeDone', async () => {
-    const { host, done } = await mount([]);
-    await typeInto(host.querySelector('input[type="email"]'), 'a@b.co');
-    await typeInto(host.querySelector('input[type="password"]'), 'secret');
-    await click(host.querySelector('button[type="submit"]'));
-    expect(done).toEqual([['acc-1', { codeDone: false }]]);
-  });
-
-  it('sign-up shows check your email', async () => {
-    const { host, auth } = await mount([]);
-    await click(host.querySelector('[data-testid="to-sign-up"]'));
-    await typeInto(host.querySelector('input[type="email"]'), 'new@b.co');
-    await typeInto(host.querySelector('input[type="password"]'), 'secret12');
-    await click(host.querySelector('button[type="submit"]'));
-    expect(auth.signUp).toHaveBeenCalledWith('new@b.co', 'secret12');
-    expect(host.textContent).toContain('new@b.co');
-    expect(host.textContent).toContain('verification');
-  });
-
-  it('sign-up that is already signed in goes on without a second sign-in', async () => {
-    const { host, auth, done } = await mount([]);
-    auth.signUp.mockResolvedValue(okResult({ checkEmail: false, accountId: 'acc-new' }));
-    await click(host.querySelector('[data-testid="to-sign-up"]'));
-    await typeInto(host.querySelector('input[type="email"]'), 'new@b.co');
-    await typeInto(host.querySelector('input[type="password"]'), 'secret12');
-    await click(host.querySelector('button[type="submit"]'));
-    expect(auth.signIn).not.toHaveBeenCalled();
-    expect(done).toEqual([['acc-new', { codeDone: false }]]);
-  });
-
-  it('an unknown device removes the user and returns to the form', async () => {
+  it('an unknown device removes the user and returns to the phone form', async () => {
     const calls: number[] = [];
     const { host, auth } = await mount([dana], {
-      quickStart: async () => ({ ok: false, problem: { status: 401, code: 'DESKTOP_DEVICE_UNKNOWN', fieldErrors: [] } }),
+      quickStart: async () => problem('DESKTOP_DEVICE_UNKNOWN', 401),
     });
     auth.remembered.mockImplementation(async () => {
       calls.push(1);
       return okResult([]);
     });
     await click(host.querySelector('[data-testid="remembered-pick"]'));
+    await click(buttonByText(host, 'Forgot your PIN?'));
+    expect(auth.quickStart).toHaveBeenCalled();
     expect(calls.length).toBeGreaterThan(0);
-    expect(host.querySelector('input[type="email"]')).not.toBeNull();
+    expect(host.querySelector('input[type="tel"]')).not.toBeNull();
     expect(host.textContent).toContain('no longer remembers you');
   });
 });
