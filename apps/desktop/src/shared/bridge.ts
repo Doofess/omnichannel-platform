@@ -393,5 +393,5 @@ export const AUTH_KEYS = [
 type MissingAuthKeys = Exclude<keyof DesktopBridge['auth'], (typeof AUTH_KEYS)[number]>;
 export const authKeysAreComplete: MissingAuthKeys extends never ? true : never = true;
 
-type MissingBridgeKeys =Exclude<keyof DesktopBridge, (typeof BRIDGE_KEYS)[number]>;
+type MissingBridgeKeys = Exclude<keyof DesktopBridge, (typeof BRIDGE_KEYS)[number]>;
 export const bridgeKeysAreComplete: MissingBridgeKeys extends never ? true : never = true;

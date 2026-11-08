@@ -35,7 +35,7 @@ const pin = (v: unknown): v is string => typeof v === 'string' && PIN_RE.test(v)
 const sixDigits = (v: unknown): v is string => DesktopQuickSessionBody.shape.code.safeParse(v).success;
 const guid = (v: unknown): v is string => DesktopQuickSessionBody.shape.challenge_id.safeParse(v).success;
 const phone = (v: unknown): v is string => SignInCodeBody.shape.phone_e164.safeParse(v).success;
-const fileKind =(v: unknown): v is FileKind => v === 'photo' || v === 'certificate' || v === 'preview';
+const fileKind = (v: unknown): v is FileKind => v === 'photo' || v === 'certificate' || v === 'preview';
 const PURPOSES: readonly string[] = ['staff_photo', 'staff_background', 'certificate_file', 'certificate_preview', 'branch_background', 'branch_gallery'] satisfies MediaPurpose[];
 const ROLES = ['member', ...STAFF_ROLES] as const;
 // Dropped bytes are checked for size (and everything else) in main; the IPC layer only checks the type.
