@@ -94,6 +94,6 @@ describe('sign-in', () => {
     await click(host.querySelector('[data-testid="remembered-pick"]'));
     expect(calls.length).toBeGreaterThan(0);
     expect(host.querySelector('input[type="email"]')).not.toBeNull();
-    expect(host.textContent).toContain('no longer remembered');
+    expect(host.textContent).toContain('no longer remembers you');
   });
 });

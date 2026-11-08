@@ -1565,18 +1565,18 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 40524,
-      "sha256": "1b54f209a2bb4dcee2beddcbf3752ba0a59b693795bb61c549858cf792d4dd6a"
+      "bytes": 41601,
+      "sha256": "0c0ba39fe78bb44759328030a55c0d4348060741178d7e896f622f912c931138"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 52883,
-      "sha256": "f2c3cf7a3bfcd3b4cd228bd99ea810b2bc5dc72f54ce2eec696112d064cb803b"
+      "bytes": 54828,
+      "sha256": "54e2079e7536d7f6f5c8b46737caa706e052f5eb2533087aaa1219734342ead4"
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 22526,
-      "sha256": "20758edd17287052fdaf5354065b2dc00db77e53f0fb602636f506a058cadf6c"
+      "bytes": 24050,
+      "sha256": "c13da12f974310fa3db3e70bed15ac255c2536baeb9ad8c804651b6b6560d128"
     },
     {
       "path": "packages/strings/src/index.ts",
