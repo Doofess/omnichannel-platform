@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiBridge } from '../../src/main/api-bridge';
 import { createAuthService, type AuthService, type SupabaseLike } from '../../src/main/auth';
@@ -15,20 +16,24 @@ const REFRESH = 'REFRESH-TOKEN-bbb';
 const DEVICE_1 = 'DEVICE-TOKEN-one';
 const DEVICE_2 = 'DEVICE-TOKEN-two';
 const DEVICE_3 = 'DEVICE-TOKEN-three';
-const SECRETS = [ACCESS, REFRESH, DEVICE_1, DEVICE_2, DEVICE_3];
 const CODE = '483920';
+const PIN = '8642';
+const NEW_PIN = '9731';
 const PICKUP = 'P'.repeat(43);
 const PHONE = '+972509700001';
 /** Labelled, so a failing assertion names the leak and never prints the value. */
-const LABELLED_SECRETS = [
+const SECRETS = [
   { label: 'access token', value: ACCESS },
   { label: 'refresh token', value: REFRESH },
   { label: 'device token', value: DEVICE_1 },
   { label: 'rotated device token', value: DEVICE_2 },
+  { label: 'second rotated device token', value: DEVICE_3 },
   { label: 'code', value: CODE },
   { label: 'pickup token', value: PICKUP },
+  { label: 'pin', value: PIN },
+  { label: 'new pin', value: NEW_PIN },
 ];
-const leaks = (text: string) => LABELLED_SECRETS.filter((s) => text.includes(s.value)).map((s) => s.label);
+const leaks = (text: string) => SECRETS.filter((s) => text.includes(s.value)).map((s) => s.label);
 const ACCOUNT = 'acct-1';
 const CHALLENGE = '5b0d7b0e-0f3b-4d07-9f6a-111111111111';
 const FUTURE_ISO = new Date(Date.now() + 30 * 86_400_000).toISOString();
@@ -208,6 +213,10 @@ const baseRoutes = (): Record<string, Handler> => ({
   'POST /auth/desktop/quick-challenges': () => ok(201, { challenge_id: CHALLENGE, resend_after: FUTURE_ISO }),
   'POST /auth/desktop/quick-sessions': () =>
     ok(200, { access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, device_token: DEVICE_2, device_expires_at: FUTURE_ISO }),
+  'POST /auth/desktop/pin-sessions': () =>
+    ok(200, { access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, device_token: DEVICE_2, device_expires_at: FUTURE_ISO }),
+  'PUT /auth/desktop/pin': () => ok(200, { pin_set: true }),
+  'POST /auth/desktop/pin/change': () => ok(200, { pin_changed: true }),
   'POST /auth/desktop/devices/revoke': () => ok(200, { revoked: true }),
   'POST /auth/signout': () => ok(200, {}),
   'POST /auth/sign-in/codes': () => ok(201, { challenge_id: CHALLENGE, expires_at: FUTURE_ISO, resend_after: FUTURE_ISO }),
@@ -553,48 +562,6 @@ describe('ending the session', () => {
     await h.auth.signIn('a@b.c', 'pw');
     h.supa.state.handlers.forEach((cb) => cb('SIGNED_OUT', null));
     await vi.waitFor(() => expect(h.supa.state.signOutScopes).toEqual(['local']));
-  });
-});
-
-describe('the renderer never sees a credential', () => {
-  it('access token never crosses the bridge', async () => {
-    const routes = baseRoutes();
-    routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card('https://storage.test/photo.jpg'));
-    routes['GET https://storage.test/photo.jpg'] = () => new Response(new Uint8Array([1]), { status: 200 });
-    const h = harness(routes);
-    const seen: unknown[] = [];
-    const record = async <T>(p: Promise<T>): Promise<T> => {
-      const r = await p;
-      seen.push(r);
-      return r;
-    };
-
-    await record(h.auth.signUp('a@b.c', 'pw'));
-    await record(h.auth.resetPassword('a@b.c'));
-    await record(h.auth.signIn('a@b.c', 'pw'));
-    await record(h.auth.startDesktopCode('he'));
-    await record(h.auth.verifyDesktopCode(CHALLENGE, '123456'));
-    await record(h.auth.remembered());
-    await record(h.api.call('me', []));
-    await record(h.api.call('myCard', [BRANCH, 'trainer']));
-    await record(h.auth.signOut());
-    // Second visit: quick sign-in with the stored token.
-    await record(h.auth.remembered());
-    await record(h.auth.quickStart(ACCOUNT, 'he'));
-    await record(h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456'));
-    await record(h.api.call('me', []));
-    await record(h.auth.forget(ACCOUNT));
-    // Failures too.
-    routes['GET /me'] = () => problem(401, 'SESSION_REVOKED');
-    await record(h.auth.signIn('a@b.c', 'pw'));
-    await record(h.api.call('me', []));
-    await vi.waitFor(() => expect(h.ended).toContain('revoked'));
-
-    seen.push(h.ended, h.warnings);
-    const text = JSON.stringify(seen);
-    for (const secret of SECRETS) expect(text).not.toContain(secret);
-    expect(text).not.toMatch(/access_token|refresh_token|device_token/);
-    expect(seen.length).toBeGreaterThan(14);
   });
 });
 
@@ -1062,5 +1029,252 @@ describe('desk sign-in', () => {
     expect(await pending).toEqual({ ok: true, data: null });
     expect(h.net.body(WITHDRAW)).toEqual({ pickup_token: PICKUP });
     expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+  });
+});
+
+describe('PIN sign-in, set and change', () => {
+  const PIN_SESSIONS = 'POST /auth/desktop/pin-sessions';
+  const SET_PIN = 'PUT /auth/desktop/pin';
+  const CHANGE_PIN = 'POST /auth/desktop/pin/change';
+  const QUICK_SESSIONS = 'POST /auth/desktop/quick-sessions';
+  const OLD_NAME = 'Old Name';
+  const seedNamed = () =>
+    remembered.upsert({ accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: null }, DEVICE_1, FUTURE_ISO);
+  /** Signs in through a quick code, so set and change have a session without touching the email paths. */
+  async function signedIn(routes: Record<string, Handler>, opts: Parameters<typeof harness>[1] = {}) {
+    const h = harness(routes, opts);
+    await seedRemembered();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    return h;
+  }
+
+  it('a_right_pin_rotates_the_token_and_signs_in', async () => {
+    const onSignedIn = vi.fn();
+    const h = harness(baseRoutes(), { onSignedIn });
+    await seedNamed();
+    const r = await h.auth.pinSignIn(ACCOUNT, PIN);
+    expect(r).toEqual({ ok: true, data: null });
+    expect(h.net.body(PIN_SESSIONS)).toEqual({ device_token: DEVICE_1, pin: PIN });
+    expect(h.net.headers(PIN_SESSIONS)[0]?.get('authorization')).toBeNull();
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    expect(h.supa.state.setSessionCalls).toEqual([{ access_token: ACCESS, refresh_token: REFRESH }]);
+    expect(onSignedIn).toHaveBeenCalledTimes(1);
+    expect(h.auth.client()).not.toBeNull();
+    // The tile is renamed from the profile and keeps the rotated token.
+    expect(await remembered.list()).toMatchObject([{ accountId: ACCOUNT, displayName: 'Dana Levi' }]);
+    expect(leaks(JSON.stringify(r))).toEqual([]);
+  });
+
+  it('a_rotated_pin_token_is_kept_when_the_session_cannot_be_set', async () => {
+    const h = harness(baseRoutes());
+    h.supa.state.setSessionError = { code: 'bad_jwt' };
+    await seedNamed();
+    const r = await h.auth.pinSignIn(ACCOUNT, PIN);
+    expect(r).toEqual({ ok: false, auth: 'bad_jwt' });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    expect(h.auth.client()).toBeNull();
+    expect(leaks(JSON.stringify(r))).toEqual([]);
+  });
+
+  it('a_wrong_pin_reports_the_tries_left_and_keeps_the_tile', async () => {
+    const routes = baseRoutes();
+    routes[PIN_SESSIONS] = () => problem(401, 'PIN_INVALID', { attempts_left: 3 });
+    const h = harness(routes);
+    await seedNamed();
+    const r = await h.auth.pinSignIn(ACCOUNT, PIN);
+    expect(r).toMatchObject({ ok: false, problem: { status: 401, code: 'PIN_INVALID', attemptsLeft: 3 } });
+    expect((await remembered.list()).length).toBe(1);
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect(h.auth.client()).toBeNull();
+    expect(h.supa.state.created).toBe(0);
+    expect(leaks(JSON.stringify(r))).toEqual([]);
+  });
+
+  it('an_unknown_device_drops_the_tile', async () => {
+    const routes = baseRoutes();
+    routes[PIN_SESSIONS] = () => problem(401, 'DESKTOP_DEVICE_UNKNOWN');
+    const h = harness(routes);
+    await seedNamed();
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { status: 401, code: 'DESKTOP_DEVICE_UNKNOWN' } });
+    expect(await remembered.list()).toEqual([]);
+    // With no tile left nothing more is sent.
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { code: 'DESKTOP_DEVICE_UNKNOWN' } });
+    expect(h.net.count(PIN_SESSIONS)).toBe(1);
+  });
+
+  it('a_locked_pin_passes_desktop_code_required_through', async () => {
+    const routes = baseRoutes();
+    routes[PIN_SESSIONS] = () => problem(403, 'DESKTOP_CODE_REQUIRED');
+    const h = harness(routes);
+    await seedNamed();
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { status: 403, code: 'DESKTOP_CODE_REQUIRED' } });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    // A person who never set a PIN is passed through the same way.
+    routes[PIN_SESSIONS] = () => problem(403, 'PIN_NOT_SET');
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { status: 403, code: 'PIN_NOT_SET' } });
+    expect((await remembered.list()).length).toBe(1);
+  });
+
+  it('set_and_change_need_a_session', async () => {
+    const h = harness(baseRoutes());
+    expect(await h.auth.setPin(PIN)).toMatchObject({ ok: false, problem: { status: 401, code: 'UNAUTHENTICATED' } });
+    expect(await h.auth.changePin(PIN, NEW_PIN)).toMatchObject({ ok: false, problem: { status: 401, code: 'UNAUTHENTICATED' } });
+    expect(h.net.calls).toEqual([]);
+  });
+
+  it('set_pin_sends_the_pin_with_the_session', async () => {
+    const h = await signedIn(baseRoutes());
+    expect(await h.auth.setPin(PIN)).toEqual({ ok: true, data: null });
+    expect(h.net.body(SET_PIN)).toEqual({ pin: PIN });
+    expect(h.net.headers(SET_PIN)[0]?.get('authorization')).toBeTruthy();
+  });
+
+  it('change_pin_sends_both_pins', async () => {
+    const h = await signedIn(baseRoutes());
+    expect(await h.auth.changePin(PIN, NEW_PIN)).toEqual({ ok: true, data: null });
+    expect(h.net.body(CHANGE_PIN)).toEqual({ current_pin: PIN, pin: NEW_PIN });
+    expect(h.net.headers(CHANGE_PIN)[0]?.get('authorization')).toBeTruthy();
+  });
+
+  it('a_wrong_current_pin_keeps_the_session', async () => {
+    const routes = baseRoutes();
+    routes[CHANGE_PIN] = () => problem(401, 'PIN_INVALID', { attempts_left: 2 });
+    const h = await signedIn(routes);
+    const r = await h.auth.changePin(PIN, NEW_PIN);
+    expect(r).toMatchObject({ ok: false, problem: { status: 401, code: 'PIN_INVALID', attemptsLeft: 2 } });
+    expect(h.ended).toEqual([]);
+    expect(h.auth.client()).not.toBeNull();
+    expect((await h.api.call('me', [])).ok).toBe(true);
+    // A locked PIN keeps the session too.
+    routes[CHANGE_PIN] = () => problem(403, 'DESKTOP_CODE_REQUIRED');
+    expect(await h.auth.changePin(PIN, NEW_PIN)).toMatchObject({ ok: false, problem: { code: 'DESKTOP_CODE_REQUIRED' } });
+    expect(h.ended).toEqual([]);
+    expect(h.auth.client()).not.toBeNull();
+  });
+
+  it('a_quick_code_while_signed_in_replaces_the_session_without_an_ended_event', async () => {
+    const onSignedIn = vi.fn();
+    const h = await signedIn(baseRoutes(), { onSignedIn });
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    expect(h.supa.state.created).toBe(2);
+    expect(h.ended).toEqual([]);
+    expect(h.auth.client()).not.toBeNull();
+    await vi.waitFor(() => expect(h.supa.state.signOutCalls).toBe(1));
+    expect(h.ended).toEqual([]);
+    expect(h.net.count(QUICK_SESSIONS)).toBe(2);
+  });
+
+  it('a_pin_sign_in_while_signed_in_replaces_the_session_without_an_ended_event', async () => {
+    const h = await signedIn(baseRoutes());
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+    expect(h.supa.state.created).toBe(2);
+    expect(h.ended).toEqual([]);
+    expect(h.auth.client()).not.toBeNull();
+  });
+});
+
+describe('secrets', () => {
+  it('no_flow_puts_a_secret_in_a_result_an_event_or_a_log', async () => {
+    const VERIFY = `POST /auth/sign-in/codes/${CHALLENGE}/verify`;
+    const STATUS = 'POST /auth/desk-sign-in/status';
+    const PIN_SESSIONS = 'POST /auth/desktop/pin-sessions';
+    const CHANGE_PIN = 'POST /auth/desktop/pin/change';
+    const approved = () =>
+      ok(200, {
+        state: 'approved',
+        session: { access_token: ACCESS, refresh_token: REFRESH, expires_in: 3600 },
+        account_id: ACCOUNT,
+        device: { device_token: DEVICE_1, expires_at: FUTURE_ISO },
+      });
+    const routes = baseRoutes();
+    routes['GET https://storage.test/photo.jpg'] = () => new Response(new Uint8Array([1]), { status: 200 });
+    routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card('https://storage.test/photo.jpg'));
+    const h = harness(routes);
+    const logs: string[] = [];
+    for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        logs.push(inspect(args, { depth: 6 }));
+      });
+    }
+    const seen: unknown[] = [];
+    const record = async <T>(p: Promise<T>): Promise<T> => {
+      const r = await p;
+      seen.push(r);
+      return r;
+    };
+    const reseed = async () => {
+      await remembered.remove(ACCOUNT);
+      await seedRemembered();
+    };
+    try {
+      // Phone code: start, verify ok, verify refused.
+      await record(h.auth.signInStart(PHONE, 'he'));
+      await record(h.auth.signInVerify(CHALLENGE, CODE));
+      routes[VERIFY] = () => problem(400, 'INVALID_CODE', { attempts_left: 3 });
+      await record(h.auth.signInStart(PHONE, 'he'));
+      await record(h.auth.signInVerify(CHALLENGE, CODE));
+      routes[VERIFY] = () => problem(403, 'DESK_SIGN_IN_REQUIRED');
+      await record(h.auth.signInVerify(CHALLENGE, CODE));
+      // Reception: approved, claimed, network failure.
+      await record(h.auth.deskOpen(PHONE));
+      routes[STATUS] = approved;
+      await record(h.auth.deskStatus());
+      routes[STATUS] = () => ok(200, { state: 'claimed' });
+      await record(h.auth.deskOpen(PHONE));
+      await record(h.auth.deskStatus());
+      routes[STATUS] = () => {
+        throw new Error('offline');
+      };
+      await record(h.auth.deskOpen(PHONE));
+      await record(h.auth.deskStatus());
+      await record(h.auth.deskWithdraw());
+      // PIN sign-in: ok, wrong, unknown device, a session that cannot be set.
+      await reseed();
+      await record(h.auth.pinSignIn(ACCOUNT, PIN));
+      routes[PIN_SESSIONS] = () => problem(401, 'PIN_INVALID', { attempts_left: 3 });
+      await record(h.auth.pinSignIn(ACCOUNT, PIN));
+      routes[PIN_SESSIONS] = () => problem(401, 'DESKTOP_DEVICE_UNKNOWN');
+      await record(h.auth.pinSignIn(ACCOUNT, PIN));
+      routes[PIN_SESSIONS] = baseRoutes()[PIN_SESSIONS]!;
+      await reseed();
+      h.supa.state.setSessionError = { code: 'bad_jwt' };
+      await record(h.auth.pinSignIn(ACCOUNT, PIN));
+      h.supa.state.setSessionError = null;
+      // Quick code, then set and change the PIN.
+      await reseed();
+      await record(h.auth.quickStart(ACCOUNT, 'he'));
+      await record(h.auth.quickVerify(ACCOUNT, CHALLENGE, CODE));
+      await record(h.auth.setPin(PIN));
+      routes[CHANGE_PIN] = () => problem(401, 'PIN_INVALID', { attempts_left: 2 });
+      await record(h.auth.changePin(PIN, NEW_PIN));
+      routes[CHANGE_PIN] = () => problem(403, 'DESKTOP_CODE_REQUIRED');
+      await record(h.auth.changePin(PIN, NEW_PIN));
+      await record(h.auth.remembered());
+      await record(h.api.call('me', []));
+      await record(h.api.call('myCard', [BRANCH, 'trainer']));
+      // The older email paths, until they go.
+      await record(h.auth.signUp('a@b.c', 'pw'));
+      await record(h.auth.resetPassword('a@b.c'));
+      await record(h.auth.signIn('a@b.c', 'pw'));
+      await record(h.auth.startDesktopCode('he'));
+      await record(h.auth.verifyDesktopCode(CHALLENGE, '123456'));
+      // Ending: forget and sign out.
+      await record(h.auth.forget(ACCOUNT));
+      await record(h.auth.signOut());
+      // A revoked session ends with an event.
+      await reseed();
+      await record(h.auth.pinSignIn(ACCOUNT, PIN));
+      routes['GET /me'] = () => problem(401, 'SESSION_REVOKED');
+      await record(h.api.call('me', []));
+      await vi.waitFor(() => expect(h.ended).toContain('revoked'));
+      await h.auth.signOut();
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    const text = inspect([seen, h.ended, h.warnings, logs], { depth: 12, maxStringLength: null, maxArrayLength: null, breakLength: Infinity });
+    expect(SECRETS.filter((s) => text.includes(s.value)).map((s) => s.label)).toEqual([]);
+    expect(text).not.toMatch(/access_token|refresh_token|device_token|pickup_token/);
+    expect(seen.length).toBeGreaterThan(30);
   });
 });

@@ -93,6 +93,15 @@ export interface AuthService {
   remembered(): Promise<BridgeResult<RememberedUser[]>>;
   quickStart(accountId: string, locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
   quickVerify(accountId: string, challengeId: string, code: string): Promise<BridgeResult<null>>;
+  /**
+   * Signs in a remembered tile with its PIN. The server rotates the device token, which is stored before the session
+   * opens. A wrong PIN reports `attemptsLeft`; `DESKTOP_CODE_REQUIRED` and `PIN_NOT_SET` pass through untouched.
+   */
+  pinSignIn(accountId: string, pin: string): Promise<BridgeResult<null>>;
+  /** Sets the PIN of the signed-in person. The PIN is never kept here. */
+  setPin(pin: string): Promise<BridgeResult<null>>;
+  /** Changes the PIN with the current one. A wrong current PIN is a problem, never the end of the session. */
+  changePin(currentPin: string, pin: string): Promise<BridgeResult<null>>;
   forget(accountId: string): Promise<BridgeResult<null>>;
   /** Ends the signed-in session (if any) and resolves when the server side is done or 3 s have passed. */
   signOut(): Promise<BridgeResult<null>>;
@@ -370,6 +379,17 @@ export function createAuthService(deps: AuthDeps): AuthService {
         logFailure('could not remember this PC', error);
       }
     }
+    const started = await startSession(tokens, phone);
+    if ('ok' in started) return started;
+    if (device) await renameTile(started, accountId, device);
+    return { ok: true, data: { accountId: started.accountId } };
+  }
+
+  /** Opens the Supabase session for tokens the server issued and makes it the current one. Failures carry no secret. */
+  async function startSession(
+    tokens: { access_token: string; refresh_token: string },
+    phone: string | null,
+  ): Promise<Session | BridgeResult<never>> {
     const supabase = deps.createSupabase(config.supabaseUrl, config.supabasePublishableKey, SUPABASE_CLIENT_OPTIONS);
     const abandon = () => void supabase.auth.stopAutoRefresh().catch(() => {});
     let s: Session;
@@ -393,17 +413,19 @@ export function createAuthService(deps: AuthDeps): AuthService {
       return { ok: false, network: true };
     }
     deps.onSignedIn?.();
-    if (device) {
-      try {
-        const profile = await profileOf(s);
-        if (profile.displayName) {
-          await remembered.upsert({ accountId, ...profile }, device.device_token, device.expires_at);
-        }
-      } catch (error) {
-        logFailure('could not name the remembered user', error);
+    return s;
+  }
+
+  /** Names the remembered tile from the profile once the session is open; best effort, the token is already kept. */
+  async function renameTile(s: Session, accountId: string, device: { device_token: string; expires_at: string }): Promise<void> {
+    try {
+      const profile = await profileOf(s);
+      if (profile.displayName) {
+        await remembered.upsert({ accountId, ...profile }, device.device_token, device.expires_at);
       }
+    } catch (error) {
+      logFailure('could not name the remembered user', error);
     }
-    return { ok: true, data: { accountId: s.accountId } };
   }
 
   /** Withdraws the open reception request, if any. Never waits longer than the teardown cap and never throws. */
@@ -657,6 +679,41 @@ export function createAuthService(deps: AuthDeps): AuthService {
         logFailure('quick sign-in could not start the session', error);
         return { ok: false, network: true };
       }
+    },
+
+    async pinSignIn(accountId, pin) {
+      const token = await remembered.token(accountId).catch(() => null);
+      if (!token) return problemResult(401, 'DESKTOP_DEVICE_UNKNOWN');
+      const r = await toBridgeResult(() => anonymous.desktopPinSession(token, pin));
+      if (!r.ok) {
+        await dropIfUnknown(accountId, r);
+        return r;
+      }
+      const issued = { device_token: r.data.device_token, expires_at: r.data.device_expires_at };
+      // The old device token is dead on the server by now: keep the new one before anything else can fail (ruling 16).
+      try {
+        await remembered.replaceToken(accountId, issued.device_token, issued.expires_at);
+      } catch (error) {
+        logFailure('could not store the rotated device token', error);
+      }
+      const started = await startSession({ access_token: r.data.access_token, refresh_token: r.data.refresh_token }, null);
+      if ('ok' in started) return started;
+      await renameTile(started, accountId, issued);
+      return { ok: true, data: null };
+    },
+
+    async setPin(pin) {
+      const s = current;
+      if (!s) return unauthenticated();
+      const r = await toBridgeResult(() => s.api.desktopSetPin(pin));
+      return r.ok ? { ok: true, data: null } : r;
+    },
+
+    async changePin(currentPin, pin) {
+      const s = current;
+      if (!s) return unauthenticated();
+      const r = await toBridgeResult(() => s.api.desktopChangePin(currentPin, pin));
+      return r.ok ? { ok: true, data: null } : r;
     },
 
     async forget(accountId) {
