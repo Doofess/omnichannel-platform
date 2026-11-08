@@ -19,6 +19,14 @@ export const CHANNELS = Object.freeze({
   authQuickVerify: 'desktop:auth:quickVerify',
   authForget: 'desktop:auth:forget',
   authSignOut: 'desktop:auth:signOut',
+  authSignInStart: 'desktop:auth:signInStart',
+  authSignInVerify: 'desktop:auth:signInVerify',
+  authDeskOpen: 'desktop:auth:deskOpen',
+  authDeskStatus: 'desktop:auth:deskStatus',
+  authDeskWithdraw: 'desktop:auth:deskWithdraw',
+  authPinSignIn: 'desktop:auth:pinSignIn',
+  authSetPin: 'desktop:auth:setPin',
+  authChangePin: 'desktop:auth:changePin',
   authSessionEnded: 'desktop:auth:sessionEnded',
   apiCall: 'desktop:api:call',
   settingsIdleMinutes: 'desktop:settings:idleMinutes',
@@ -255,6 +263,18 @@ export interface DesktopBridge {
     /** Removes the remembered user from this PC, then revokes the device on the server when it can. */
     forget(accountId: string): Promise<BridgeResult<null>>;
     signOut(): Promise<BridgeResult<null>>;
+    /** Asks for a WhatsApp sign-in code for `phoneE164` (E.164). */
+    signInStart(phoneE164: string, locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
+    /** Checks the six-digit code; on success this PC is signed in as that account. */
+    signInVerify(challengeId: string, code: string): Promise<BridgeResult<{ accountId: string }>>;
+    /** Opens a reception sign-in request for `phoneE164`; the person tells the desk the reference. */
+    deskOpen(phoneE164: string): Promise<BridgeResult<DeskTicket>>;
+    deskStatus(): Promise<BridgeResult<DeskState>>;
+    deskWithdraw(): Promise<BridgeResult<null>>;
+    /** The PIN (exactly four digits) crosses the bridge once and is never kept. */
+    pinSignIn(accountId: string, pin: string): Promise<BridgeResult<null>>;
+    setPin(pin: string): Promise<BridgeResult<null>>;
+    changePin(currentPin: string, pin: string): Promise<BridgeResult<null>>;
     /** Fires for every end of a signed-in session, including a sign-out the renderer asked for. */
     onSessionEnded(cb: (reason: SessionEndReason) => void): () => void;
   };
@@ -347,5 +367,31 @@ export const BRIDGE_KEYS = [
   'activity',
 ] as const satisfies readonly (keyof DesktopBridge)[];
 
-type MissingBridgeKeys = Exclude<keyof DesktopBridge, (typeof BRIDGE_KEYS)[number]>;
+/** Keys of DesktopBridge['auth']; the e2e check compares Object.keys(window.desktop.auth) with this list. */
+export const AUTH_KEYS = [
+  'signIn',
+  'signUp',
+  'resetPassword',
+  'startDesktopCode',
+  'verifyDesktopCode',
+  'remembered',
+  'quickStart',
+  'quickVerify',
+  'forget',
+  'signOut',
+  'signInStart',
+  'signInVerify',
+  'deskOpen',
+  'deskStatus',
+  'deskWithdraw',
+  'pinSignIn',
+  'setPin',
+  'changePin',
+  'onSessionEnded',
+] as const satisfies readonly (keyof DesktopBridge['auth'])[];
+
+type MissingAuthKeys = Exclude<keyof DesktopBridge['auth'], (typeof AUTH_KEYS)[number]>;
+export const authKeysAreComplete: MissingAuthKeys extends never ? true : never = true;
+
+type MissingBridgeKeys =Exclude<keyof DesktopBridge, (typeof BRIDGE_KEYS)[number]>;
 export const bridgeKeysAreComplete: MissingBridgeKeys extends never ? true : never = true;

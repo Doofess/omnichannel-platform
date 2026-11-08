@@ -1,4 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { DesktopQuickSessionBody, SignInCodeBody } from '@omni/api-contract';
 import { STAFF_ROLES } from '@omni/booking-domain';
 import type { MediaPurpose } from '@omni/booking-domain/profile';
 import { CHANNELS, type BridgeResult, type FileKind } from '../shared/bridge';
@@ -28,7 +29,13 @@ const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 
 const MAX_LINK = 4096;
 const link = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_LINK;
 const locale = (v: unknown): v is 'he' | 'en' => v === 'he' || v === 'en';
-const fileKind = (v: unknown): v is FileKind => v === 'photo' || v === 'certificate' || v === 'preview';
+const PIN_RE = /^\d{4}$/;
+const pin = (v: unknown): v is string => typeof v === 'string' && PIN_RE.test(v);
+// The code and challenge id use the contract's own schemas (the desktop quick sign-in body), so zod is not a direct dependency here.
+const sixDigits = (v: unknown): v is string => DesktopQuickSessionBody.shape.code.safeParse(v).success;
+const guid = (v: unknown): v is string => DesktopQuickSessionBody.shape.challenge_id.safeParse(v).success;
+const phone = (v: unknown): v is string => SignInCodeBody.shape.phone_e164.safeParse(v).success;
+const fileKind =(v: unknown): v is FileKind => v === 'photo' || v === 'certificate' || v === 'preview';
 const PURPOSES: readonly string[] = ['staff_photo', 'staff_background', 'certificate_file', 'certificate_preview', 'branch_background', 'branch_gallery'] satisfies MediaPurpose[];
 const ROLES = ['member', ...STAFF_ROLES] as const;
 // Dropped bytes are checked for size (and everything else) in main; the IPC layer only checks the type.
@@ -68,6 +75,17 @@ export function registerBridgeIpc({ auth, api, settings, inbox, media, tiles, up
   );
   handle(CHANNELS.authForget, (accountId) => (text(accountId) ? auth.forget(accountId) : invalidRequest()));
   handle(CHANNELS.authSignOut, () => auth.signOut());
+  handle(CHANNELS.authSignInStart, (phoneE164, l) => (phone(phoneE164) && locale(l) ? auth.signInStart(phoneE164, l) : invalidRequest()));
+  handle(CHANNELS.authSignInVerify, (challengeId, code) =>
+    guid(challengeId) && sixDigits(code) ? auth.signInVerify(challengeId, code) : invalidRequest(),
+  );
+  handle(CHANNELS.authDeskOpen, (phoneE164) => (phone(phoneE164) ? auth.deskOpen(phoneE164) : invalidRequest()));
+  handle(CHANNELS.authDeskStatus, () => auth.deskStatus());
+  handle(CHANNELS.authDeskWithdraw, () => auth.deskWithdraw());
+  // A refused PIN is never echoed: invalidRequest() carries no value.
+  handle(CHANNELS.authPinSignIn, (accountId, p) => (text(accountId) && pin(p) ? auth.pinSignIn(accountId, p) : invalidRequest()));
+  handle(CHANNELS.authSetPin, (p) => (pin(p) ? auth.setPin(p) : invalidRequest()));
+  handle(CHANNELS.authChangePin, (current, p) => (pin(current) && pin(p) ? auth.changePin(current, p) : invalidRequest()));
 
   handle(CHANNELS.apiCall, (method, args) => api.call(method, args));
 

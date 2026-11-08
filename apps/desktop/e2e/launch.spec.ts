@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { BRIDGE_KEYS } from '../src/shared/bridge';
+import { AUTH_KEYS, BRIDGE_KEYS } from '../src/shared/bridge';
 
 // One launch of the built app (out/main/index.js, built by e2e/global-setup.ts) shared by the five checks.
 test.describe.configure({ mode: 'serial' });
@@ -38,6 +38,11 @@ test('renderer has no Node', async () => {
 test('bridge exposes only the declared keys', async () => {
   const keys = await page.evaluate(() => Object.keys((window as unknown as { desktop: object }).desktop).sort());
   expect(keys).toEqual([...BRIDGE_KEYS].sort());
+});
+
+test('the auth bridge exposes exactly AUTH_KEYS', async () => {
+  const keys = await page.evaluate(() => Object.keys((window as unknown as { desktop: { auth: object } }).desktop.auth).sort());
+  expect(keys).toEqual([...AUTH_KEYS].sort());
 });
 
 test('CSP is set', async () => {
