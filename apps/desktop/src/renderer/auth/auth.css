@@ -184,6 +184,21 @@
   outline-offset: 0;
 }
 
+/* The person whose PIN is being asked: the same round photo as the tile, name under it. */
+.pin-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-s);
+}
+.pin-name {
+  max-inline-size: 100%;
+  font-weight: 600;
+  overflow: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .idle-body {
   display: flex;
   flex-direction: column;

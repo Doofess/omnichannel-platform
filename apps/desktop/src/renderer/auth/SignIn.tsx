@@ -1,43 +1,43 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '@omni/strings';
 import type { RememberedUser, SessionEndReason } from '../../shared/bridge';
 import { useBridge, useLocale } from '../app/Providers';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
-import { TextField } from '../ui/TextField';
 import { AuthCard } from './AuthCard';
 import { CodeEntry } from './CodeEntry';
-import { ForgotPassword } from './ForgotPassword';
+import { DeskSignIn } from './DeskSignIn';
+import { PhoneSignIn } from './PhoneSignIn';
+import { PinEntry, type CodeWhy } from './PinEntry';
 import { Remembered } from './Remembered';
-import { SignUp } from './SignUp';
-import { isFailure, problemCode, retryAfter, useFailureText, useSingleFlight } from './support';
+import { isFailure } from './support';
 
-type View = 'sign-in' | 'sign-up' | 'forgot';
-type Quick = { user: RememberedUser; challenge: { challengeId: string; resendAfter: string } };
+type View = 'tiles' | 'pin' | 'quick' | 'phone' | 'desk';
 
 /**
- * The window before anyone is signed in: remembered photos, then email and password. `onSignedIn` fires with
- * `codeDone: true` after a quick sign-in (its code already proved the phone) and `false` after a password sign-in,
- * which the gate then sends to the code screen.
+ * The window before anyone is signed in (D376-D379). A remembered photo opens its PIN boxes; anyone else, or "sign in
+ * with a phone number", gets the phone number and WhatsApp code, with reception as the way in without a code.
+ * `onSignedIn` fires once the person is proved by a code, reception or their PIN. `pinReset` is true after the
+ * quick code of a forgotten PIN, or reception approval of a forgotten or locked one (D391, D383), which the gate sends
+ * on to choosing a new one.
  */
 export function SignIn({
   onSignedIn,
   notice,
 }: {
-  onSignedIn: (accountId: string, opts: { codeDone: boolean }) => void;
+  onSignedIn: (accountId: string, opts: { pinReset: boolean }) => void;
   notice?: SessionEndReason | null | undefined;
 }) {
   const { t, lang, form } = useLocale();
   const bridge = useBridge();
-  const failureText = useFailureText();
-  const { pending, run } = useSingleFlight();
-  const [view, setView] = useState<View>('sign-in');
-  const [users, setUsers] = useState<RememberedUser[]>([]);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [quick, setQuick] = useState<Quick | null>(null);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<View>('tiles');
+  const [users, setUsers] = useState<RememberedUser[] | null>(null);
+  const [picked, setPicked] = useState<RememberedUser | null>(null);
+  const [why, setWhy] = useState<CodeWhy>('forgot');
+  const [desk, setDesk] = useState<{ phone: string; why: 'asked' | 'required' } | null>(null);
+  const [dropped, setDropped] = useState(false);
+  // The quick code of a remembered person did not come, so reception approves them instead and a new PIN follows.
+  const [resetByDesk, setResetByDesk] = useState(false);
 
   const refresh = useCallback(async () => {
     const r = await bridge.auth.remembered();
@@ -49,25 +49,11 @@ export function SignIn({
   }, [refresh]);
 
   const unknownDevice = async () => {
-    setQuick(null);
-    setView('sign-in');
+    setPicked(null);
+    setResetByDesk(false);
+    setDropped(true);
+    setView('phone');
     await refresh();
-    setError(errorMessage('DESKTOP_DEVICE_UNKNOWN', { lang, form }));
-  };
-
-  const pick = async (user: RememberedUser) => {
-    setError(null);
-    setBusyId(user.accountId);
-    const r = await bridge.auth.quickStart(user.accountId, lang);
-    setBusyId(null);
-    if (!isFailure(r)) {
-      setQuick({ user, challenge: r.data });
-      return;
-    }
-    const code = problemCode(r);
-    if (code === 'DESKTOP_DEVICE_UNKNOWN') await unknownDevice();
-    else if (code === 'RATE_LIMITED') setError(t('auth.code.rateLimited', { count: Math.max(1, Math.ceil(retryAfter(r) / 60)) }));
-    else setError(failureText(r));
   };
 
   const forget = async (user: RememberedUser) => {
@@ -75,77 +61,102 @@ export function SignIn({
     await refresh();
   };
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      setError(null);
-      const r = await bridge.auth.signIn(email.trim(), password);
-      if (!isFailure(r)) {
-        onSignedIn(r.data.accountId, { codeDone: false });
-        return;
-      }
-      if ('auth' in r && r.auth === 'invalid_credentials') setError(t('signIn.wrongCredentials'));
-      else if ('auth' in r && r.auth === 'email_not_confirmed') setError(t('signIn.emailNotConfirmed'));
-      else setError(failureText(r));
-    });
-  };
+  const banners = (
+    <>
+      {notice === 'idle' ? <Banner tone="info">{t('auth.sessionEnded.idle')}</Banner> : null}
+      {notice === 'revoked' ? <Banner tone="info">{t('auth.sessionEnded.revoked')}</Banner> : null}
+      {dropped ? <Banner tone="danger">{errorMessage('DESKTOP_DEVICE_UNKNOWN', { lang, form })}</Banner> : null}
+    </>
+  );
 
-  if (quick) {
+  if (picked && view === 'pin') {
     return (
-      <CodeEntry
-        initial={quick.challenge}
-        start={() => bridge.auth.quickStart(quick.user.accountId, lang)}
-        verify={(challengeId, code) => bridge.auth.quickVerify(quick.user.accountId, challengeId, code)}
-        onVerified={() => onSignedIn(quick.user.accountId, { codeDone: true })}
+      <PinEntry
+        user={picked}
+        onSignedIn={() => onSignedIn(picked.accountId, { pinReset: false })}
+        onCodeInstead={(w) => {
+          setWhy(w);
+          setView('quick');
+        }}
         onUnknownDevice={() => void unknownDevice()}
-        onBack={() => setQuick(null)}
+        onBack={() => setView('tiles')}
       />
     );
   }
-  if (view === 'sign-up') {
-    return <SignUp onBack={() => setView('sign-in')} onSignedIn={(id) => onSignedIn(id, { codeDone: false })} />;
+  if (picked && view === 'quick') {
+    return (
+      <CodeEntry
+        start={() => bridge.auth.quickStart(picked.accountId, lang)}
+        verify={(challengeId, code) => bridge.auth.quickVerify(picked.accountId, challengeId, code)}
+        onVerified={() => onSignedIn(picked.accountId, { pinReset: why === 'forgot' })}
+        onUnknownDevice={() => void unknownDevice()}
+        onDesk={() => {
+          setResetByDesk(true);
+          setView('phone');
+        }}
+        onBack={() => setView('pin')}
+      />
+    );
   }
-  if (view === 'forgot') return <ForgotPassword initialEmail={email} onBack={() => setView('sign-in')} />;
+  if (view === 'desk' && desk) {
+    return (
+      <DeskSignIn
+        phoneE164={desk.phone}
+        why={desk.why}
+        onSignedIn={(id) => onSignedIn(id, { pinReset: resetByDesk })}
+        onUseCode={() => setView(resetByDesk && picked ? 'quick' : 'phone')}
+      />
+    );
+  }
+  if (users === null) return <AuthCard title={t('signIn.title')}>{null}</AuthCard>;
+  if (view === 'phone' || users.length === 0) {
+    return (
+      <PhoneSignIn
+        notice={banners}
+        deskOnly={resetByDesk}
+        onBack={
+          users.length > 0
+            ? () => {
+                setDropped(false);
+                setResetByDesk(false);
+                setView('tiles');
+              }
+            : undefined
+        }
+        onSignedIn={(id) => onSignedIn(id, { pinReset: false })}
+        onDesk={(phone, w) => {
+          setDesk({ phone, why: w });
+          setView('desk');
+        }}
+      />
+    );
+  }
 
   return (
     <AuthCard title={t('signIn.title')} wide={users.length > 2}>
-      {notice === 'idle' ? <Banner tone="info">{t('auth.sessionEnded.idle')}</Banner> : null}
-      {notice === 'revoked' ? <Banner tone="info">{t('auth.sessionEnded.revoked')}</Banner> : null}
-      <Remembered users={users} busyId={busyId} onPick={(u) => void pick(u)} onForget={forget} />
-      {users.length > 0 ? <hr className="auth-divider" /> : null}
-      <form className="auth-form" onSubmit={submit}>
-        {users.length > 0 ? <p className="auth-text">{t('signIn.emailPassword')}</p> : null}
-        <TextField
-          label={t('signIn.email')}
-          type="email"
-          autoComplete="username"
-          dir="ltr"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <TextField
-          label={t('signIn.password')}
-          type="password"
-          autoComplete="current-password"
-          dir="ltr"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        {error ? <Banner tone="danger">{error}</Banner> : null}
-        <div className="auth-actions">
-          <Button variant="primary" type="submit" busy={pending} disabled={!email.trim() || !password}>
-            {t('signIn.submit')}
-          </Button>
-        </div>
-        <div className="auth-links">
-          <Button variant="quiet" onClick={() => setView('forgot')}>
-            {t('signIn.forgotPassword')}
-          </Button>
-          <Button variant="quiet" data-testid="to-sign-up" onClick={() => setView('sign-up')}>
-            {t('signIn.signUp')}
-          </Button>
-        </div>
-      </form>
+      {banners}
+      <Remembered
+        users={users}
+        busyId={null}
+        onPick={(u) => {
+          setPicked(u);
+          setResetByDesk(false);
+          setView('pin');
+        }}
+        onForget={forget}
+      />
+      <hr className="auth-divider" />
+      <div className="auth-actions">
+        <Button
+          onClick={() => {
+            setDropped(false);
+            setResetByDesk(false);
+            setView('phone');
+          }}
+        >
+          {t('signIn.phoneInstead')}
+        </Button>
+      </div>
     </AuthCard>
   );
 }

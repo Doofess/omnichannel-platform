@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '@omni/api-contract';
 import { Providers } from '../../src/renderer/app/Providers';
 import { AccountPage } from '../../src/renderer/account/AccountPage';
-import { cleanup, render, stubMatchMedia } from './helpers';
+import { buttonByText, cleanup, pasteInto, render, stubMatchMedia } from './helpers';
+import { problem } from './auth/fakeAuth';
 import { installApi } from './calendar/fakeApi';
 
-const me = (role: string): Me =>
+const me = (role: string, extra: Record<string, unknown> = {}): Me =>
   ({
     account_id: 'acc1',
     account_version: 4,
@@ -19,22 +20,24 @@ const me = (role: string): Me =>
     branches: [{ branch_id: 'b1', staff_roles: [role] }],
     capabilities: [],
     passkey_enrollment_available: false,
+    ...extra,
   }) as unknown as Me;
 
 const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
 
-function install() {
+function install(changePin: (current: string, pin: string) => Promise<unknown> = async () => ({ ok: true, data: null })) {
   const setIdleMinutes = vi.fn(async (n: number) => ({ ok: true, data: n }));
   const call = vi.fn(async () => ({ ok: true, data: { language: 'en', version: 5, updated_at: 'x' } }));
   const signOut = vi.fn(async () => ({ ok: true, data: null }));
+  const changePinSpy = vi.fn(changePin);
   (window as unknown as { desktop: unknown }).desktop = {
     appVersion: '0.0.0',
     window: { platform: 'win32', setTitleBarTheme: vi.fn().mockResolvedValue(undefined) },
     api: { call },
     settings: { idleMinutes: vi.fn(async () => ({ ok: true, data: 15 })), setIdleMinutes },
-    auth: { signOut },
+    auth: { signOut, changePin: changePinSpy },
   };
-  return { setIdleMinutes, call, signOut };
+  return { setIdleMinutes, call, signOut, changePin: changePinSpy };
 }
 
 function mount(role: string, extra: Partial<Parameters<typeof AccountPage>[0]> = {}) {
@@ -185,5 +188,105 @@ describe('appointment colours', () => {
     expect(call.mock.calls.filter((c) => c[0] === 'myColours').length).toBeGreaterThan(1); // the list was read again
     expect(rowOf()!.textContent).toContain('Violet');
     expect(document.querySelector('dialog[aria-label="Colour for this appointment type"]')).toBeNull();
+  });
+});
+
+const CURRENT = '8642';
+const NEXT = '9731';
+
+describe('change PIN', () => {
+  const mountWithPin = (extra: Record<string, unknown> = { pin_set: true }) => mount('trainer', { me: me('trainer', extra) });
+  const boxes = (host: HTMLElement) => [...host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')];
+  const enter = async (host: HTMLElement, digits: string) => {
+    await pasteInto(boxes(host)[0], digits);
+    await flush();
+  };
+  /** Opens the form and types the three entries, leaving Save PIN to the test. */
+  async function fill(host: HTMLElement, current = CURRENT, next = NEXT) {
+    act(() => buttonByText(host, 'Change PIN')!.click());
+    await flush();
+    expect(boxes(host).every((b) => b.type === 'password')).toBe(true);
+    await enter(host, current);
+    await enter(host, next);
+    await enter(host, next);
+  }
+  const save = async (host: HTMLElement) => {
+    act(() => buttonByText(host, 'Save PIN')!.click());
+    await flush();
+  };
+
+  it('change_pin_sends_the_current_and_the_new_pin_once', async () => {
+    const { changePin } = install();
+    const host = mountWithPin();
+    await flush();
+    await fill(host);
+    expect(changePin).not.toHaveBeenCalled();
+    await save(host);
+    expect(changePin).toHaveBeenCalledTimes(1);
+    expect(changePin).toHaveBeenCalledWith(CURRENT, NEXT);
+    expect(boxes(host)).toHaveLength(0);
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('Your PIN was changed.');
+  });
+
+  it('a_wrong_current_pin_shows_the_tries_left_and_keeps_the_session', async () => {
+    const { changePin, signOut } = install(async () => problem('PIN_INVALID', 401, { attemptsLeft: 3 }));
+    const host = mountWithPin();
+    await flush();
+    await fill(host);
+    await save(host);
+    expect(host.textContent).toContain('Wrong PIN. 3 tries left.');
+    expect(boxes(host).map((b) => b.value)).toEqual(['', '', '', '']);
+    expect(host.textContent).toContain('Current PIN');
+    expect(signOut).not.toHaveBeenCalled();
+    changePin.mockResolvedValueOnce(problem('PIN_INVALID', 401, { attemptsLeft: 1 }));
+    await enter(host, CURRENT);
+    await enter(host, NEXT);
+    await enter(host, NEXT);
+    await save(host);
+    expect(host.textContent).toContain('Wrong PIN. One try left.');
+  });
+
+  it.each([
+    ['no tries left', () => problem('PIN_INVALID', 401, { attemptsLeft: 0 })],
+    ['a code is required', () => problem('DESKTOP_CODE_REQUIRED', 401)],
+  ])('a_locked_pin_explains_the_next_sign_in (%s)', async (_label, answer) => {
+    const { signOut } = install(async () => answer());
+    const host = mountWithPin();
+    await flush();
+    await fill(host);
+    await save(host);
+    expect(host.textContent).toContain('Your PIN is locked. Your next sign-in on a computer needs a WhatsApp code.');
+    expect(boxes(host)).toHaveLength(0);
+    expect(buttonByText(host, 'Save PIN')).toBeNull();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('a_too_simple_new_pin_asks_for_another', async () => {
+    const { changePin } = install(async () => problem('PIN_TOO_SIMPLE', 422));
+    const host = mountWithPin();
+    await flush();
+    await fill(host, CURRENT, '1111');
+    await save(host);
+    expect(host.textContent).toContain('This PIN is too simple');
+    expect(boxes(host).map((b) => b.value)).toEqual(['', '', '', '']);
+    changePin.mockResolvedValueOnce({ ok: true, data: null });
+    await enter(host, CURRENT);
+    await enter(host, NEXT);
+    await enter(host, NEXT);
+    await save(host);
+    expect(changePin).toHaveBeenCalledTimes(2);
+    expect(changePin).toHaveBeenLastCalledWith(CURRENT, NEXT);
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('Your PIN was changed.');
+  });
+
+  it('no_change_pin_without_a_pin', async () => {
+    install();
+    for (const extra of [{ pin_set: false }, {}]) {
+      const host = mountWithPin(extra);
+      await flush();
+      expect(buttonByText(host, 'Change PIN')).toBeNull();
+      expect(host.textContent).not.toContain('Computer PIN');
+      cleanup();
+    }
   });
 });

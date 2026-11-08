@@ -9,16 +9,19 @@ import type { MediaContentType, MediaPurpose } from '@omni/booking-domain/profil
 /** Every IPC channel name, `desktop:<area>:<op>`. Main handles each one and validates the sender. */
 export const CHANNELS = Object.freeze({
   windowSetTitleBarTheme: 'desktop:window:setTitleBarTheme',
-  authSignIn: 'desktop:auth:signIn',
-  authSignUp: 'desktop:auth:signUp',
-  authResetPassword: 'desktop:auth:resetPassword',
-  authStartDesktopCode: 'desktop:auth:startDesktopCode',
-  authVerifyDesktopCode: 'desktop:auth:verifyDesktopCode',
   authRemembered: 'desktop:auth:remembered',
   authQuickStart: 'desktop:auth:quickStart',
   authQuickVerify: 'desktop:auth:quickVerify',
   authForget: 'desktop:auth:forget',
   authSignOut: 'desktop:auth:signOut',
+  authSignInStart: 'desktop:auth:signInStart',
+  authSignInVerify: 'desktop:auth:signInVerify',
+  authDeskOpen: 'desktop:auth:deskOpen',
+  authDeskStatus: 'desktop:auth:deskStatus',
+  authDeskWithdraw: 'desktop:auth:deskWithdraw',
+  authPinSignIn: 'desktop:auth:pinSignIn',
+  authSetPin: 'desktop:auth:setPin',
+  authChangePin: 'desktop:auth:changePin',
   authSessionEnded: 'desktop:auth:sessionEnded',
   apiCall: 'desktop:api:call',
   settingsIdleMinutes: 'desktop:settings:idleMinutes',
@@ -56,11 +59,7 @@ export const ALLOWED_METHODS = [
   'observances',
   'putSignupProfile',
   'patchPreferences',
-  'startPhoneChallenge',
-  'verifyPhoneChallenge',
   'checkAdmission',
-  'openDeskRequest',
-  'withdrawDeskRequest',
   'notifications',
   'notification',
   'markNotificationRead',
@@ -148,12 +147,13 @@ export type BridgeProblem = {
   currentVersion?: number;
   /** CONSULTANT_CONFIRMATION_REQUIRED: the member's assigned consultant. */
   assignedConsultant?: { staff_id: string; display_name: string };
+  /** A wrong PIN or code: how many tries are left (0 = none). */
+  attemptsLeft?: number;
 };
 
 /**
  * Every bridge method resolves with one of these and never rejects.
- * `network`: the request did not get an answer. `auth`: a Supabase auth error code such as `invalid_credentials`
- * or `email_not_confirmed`.
+ * `network`: the request did not get an answer. `auth`: a Supabase auth error code such as `no_session`.
  */
 export type BridgeResult<T> =
   | { ok: true; data: T }
@@ -176,7 +176,16 @@ export type SessionEndReason = 'signed_out' | 'idle' | 'revoked';
 /** A WhatsApp code challenge. `resendAfter` is an ISO 8601 instant. */
 export type DesktopChallenge = { challengeId: string; resendAfter: string };
 
-export type SignUpResult = { checkEmail: true } | { checkEmail: false; accountId: string };
+/** A reception sign-in request this PC opened. `reference` is what the person tells the desk; `expiresAt` is ISO 8601. */
+export type DeskTicket = { reference: string; expiresAt: string };
+
+/**
+ * Where that request stands. `closed`: someone else already took the answer. `none`: this PC holds no request.
+ * `signed_in`: the desk approved it and this PC is now signed in.
+ */
+export type DeskState =
+  | { state: 'open' | 'declined' | 'withdrawn' | 'expired' | 'closed' | 'none' }
+  | { state: 'signed_in'; accountId: string };
 
 /**
  * What a chosen file is for. `photo` serves staff_photo, staff_background, branch_background and branch_gallery;
@@ -228,20 +237,24 @@ export interface DesktopBridge {
     setTitleBarTheme(theme: TitleBarTheme): Promise<void>;
   };
   auth: {
-    /** Password sign-in. The session then waits for the WhatsApp code (startDesktopCode / verifyDesktopCode). */
-    signIn(email: string, password: string): Promise<BridgeResult<{ accountId: string }>>;
-    /** `checkEmail` is true when the account must confirm its address before it can sign in; otherwise it is already signed in. */
-    signUp(email: string, password: string): Promise<BridgeResult<SignUpResult>>;
-    resetPassword(email: string): Promise<BridgeResult<null>>;
-    startDesktopCode(locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
-    /** On success main also remembers this user on this PC; `remembered` is false when that was not possible. */
-    verifyDesktopCode(challengeId: string, code: string): Promise<BridgeResult<{ remembered: boolean }>>;
     remembered(): Promise<BridgeResult<RememberedUser[]>>;
     quickStart(accountId: string, locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
     quickVerify(accountId: string, challengeId: string, code: string): Promise<BridgeResult<null>>;
     /** Removes the remembered user from this PC, then revokes the device on the server when it can. */
     forget(accountId: string): Promise<BridgeResult<null>>;
     signOut(): Promise<BridgeResult<null>>;
+    /** Asks for a WhatsApp sign-in code for `phoneE164` (E.164). */
+    signInStart(phoneE164: string, locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
+    /** Checks the six-digit code; on success this PC is signed in as that account. */
+    signInVerify(challengeId: string, code: string): Promise<BridgeResult<{ accountId: string }>>;
+    /** Opens a reception sign-in request for `phoneE164`; the person tells the desk the reference. */
+    deskOpen(phoneE164: string): Promise<BridgeResult<DeskTicket>>;
+    deskStatus(): Promise<BridgeResult<DeskState>>;
+    deskWithdraw(): Promise<BridgeResult<null>>;
+    /** The PIN (exactly four digits) crosses the bridge once and is never kept. */
+    pinSignIn(accountId: string, pin: string): Promise<BridgeResult<null>>;
+    setPin(pin: string): Promise<BridgeResult<null>>;
+    changePin(currentPin: string, pin: string): Promise<BridgeResult<null>>;
     /** Fires for every end of a signed-in session, including a sign-out the renderer asked for. */
     onSessionEnded(cb: (reason: SessionEndReason) => void): () => void;
   };
@@ -333,6 +346,27 @@ export const BRIDGE_KEYS = [
   'update',
   'activity',
 ] as const satisfies readonly (keyof DesktopBridge)[];
+
+/** Keys of DesktopBridge['auth']; the e2e check compares Object.keys(window.desktop.auth) with this list. */
+export const AUTH_KEYS = [
+  'remembered',
+  'quickStart',
+  'quickVerify',
+  'forget',
+  'signOut',
+  'signInStart',
+  'signInVerify',
+  'deskOpen',
+  'deskStatus',
+  'deskWithdraw',
+  'pinSignIn',
+  'setPin',
+  'changePin',
+  'onSessionEnded',
+] as const satisfies readonly (keyof DesktopBridge['auth'])[];
+
+type MissingAuthKeys = Exclude<keyof DesktopBridge['auth'], (typeof AUTH_KEYS)[number]>;
+export const authKeysAreComplete: MissingAuthKeys extends never ? true : never = true;
 
 type MissingBridgeKeys = Exclude<keyof DesktopBridge, (typeof BRIDGE_KEYS)[number]>;
 export const bridgeKeysAreComplete: MissingBridgeKeys extends never ? true : never = true;

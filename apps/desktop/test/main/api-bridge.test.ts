@@ -106,45 +106,24 @@ describe('api bridge', () => {
   });
 });
 
-describe('api bridge: phone verification session', () => {
-  const tokens = { access_token: 'AT-secret', refresh_token: 'RT-secret', expires_at: 1, expires_in: 3600, token_type: 'bearer' };
-
-  it('phone verify session is adopted in main and never reaches the renderer', async () => {
-    const verifyPhoneChallenge = vi.fn(async () => ({ verified: true, next: 'admission', session: tokens }));
-    const adoptSession = vi.fn(async () => true);
-    const bridge = createApiBridge(() => ({ verifyPhoneChallenge }), { adoptSession });
-    const r = await bridge.call('verifyPhoneChallenge', ['c1', { code: '123456' }, { idempotencyKey: 'k' }]);
-    expect(adoptSession).toHaveBeenCalledWith({ access_token: 'AT-secret', refresh_token: 'RT-secret' });
-    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
-    expect(JSON.stringify(r)).not.toMatch(/AT-secret|RT-secret|session/);
-  });
-
-  it('a replay without tokens refreshes the current session', async () => {
-    const verifyPhoneChallenge = vi.fn(async () => ({ verified: true, next: 'admission' }));
-    const adoptSession = vi.fn(async () => true);
-    const bridge = createApiBridge(() => ({ verifyPhoneChallenge }), { adoptSession });
-    const r = await bridge.call('verifyPhoneChallenge', ['c1', { code: '123456' }, { idempotencyKey: 'k' }]);
-    expect(adoptSession).toHaveBeenCalledWith(undefined);
-    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
-  });
-
-  it('a failed adoption is a retryable problem, not a success', async () => {
-    const verifyPhoneChallenge = vi.fn(async () => ({ verified: true, next: 'admission', session: tokens }));
-    const bridge = createApiBridge(() => ({ verifyPhoneChallenge }), { adoptSession: async () => false });
-    const r = await bridge.call('verifyPhoneChallenge', ['c1', { code: '123456' }, { idempotencyKey: 'k' }]);
-    expect(r).toEqual({ ok: false, problem: { status: 503, code: 'TEMPORARILY_UNAVAILABLE', fieldErrors: [] } });
-    expect(JSON.stringify(r)).not.toMatch(/AT-secret|RT-secret/);
-  });
-
-  it('a failed verify does not adopt anything', async () => {
-    const verifyPhoneChallenge = vi.fn(async () => {
-      throw new ApiProblem({ status: 422, code: 'CHALLENGE_INVALID', message: 'm' });
-    });
-    const adoptSession = vi.fn(async () => true);
-    const bridge = createApiBridge(() => ({ verifyPhoneChallenge }), { adoptSession });
-    const r = await bridge.call('verifyPhoneChallenge', ['c1', { code: '000000' }, { idempotencyKey: 'k' }]);
-    expect(r).toMatchObject({ ok: false, problem: { code: 'CHALLENGE_INVALID' } });
-    expect(adoptSession).not.toHaveBeenCalled();
+describe('api bridge: allowlist and problems', () => {
+  it('the_old_phone_methods_are_refused', async () => {
+    const fns = {
+      startPhoneChallenge: vi.fn(),
+      verifyPhoneChallenge: vi.fn(),
+      openDeskRequest: vi.fn(),
+      withdrawDeskRequest: vi.fn(),
+      checkAdmission: vi.fn(async () => ({ ok: 1 })),
+    };
+    const bridge = createApiBridge(() => fns);
+    for (const m of ['startPhoneChallenge', 'verifyPhoneChallenge', 'openDeskRequest', 'withdrawDeskRequest']) {
+      expect(await bridge.call(m, [])).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
+    }
+    expect(fns.startPhoneChallenge).not.toHaveBeenCalled();
+    expect(fns.verifyPhoneChallenge).not.toHaveBeenCalled();
+    expect(fns.openDeskRequest).not.toHaveBeenCalled();
+    expect(fns.withdrawDeskRequest).not.toHaveBeenCalled();
+    expect(await bridge.call('checkAdmission', [])).toEqual({ ok: true, data: { ok: 1 } });
   });
 
   describe('full problems', () => {
@@ -187,10 +166,18 @@ describe('api bridge: phone verification session', () => {
       expect(r).toMatchObject({ ok: false, problem: { assignedConsultant } });
     });
 
+    it('a_problem_keeps_its_tries_left', async () => {
+      const r = await failWith({ status: 401, code: 'PIN_INVALID', message: 'm', attemptsLeft: 2 }).call('book', []);
+      expect(structuredClone(r)).toEqual(r);
+      expect(r).toMatchObject({ ok: false, problem: { code: 'PIN_INVALID', attemptsLeft: 2 } });
+      const none = await failWith({ status: 401, code: 'PIN_INVALID', message: 'm', attemptsLeft: 0 }).call('book', []);
+      expect(none).toMatchObject({ ok: false, problem: { attemptsLeft: 0 } });
+    });
+
     it('an undefined field is not a key', async () => {
       const r = await failWith({ status: 404, code: 'NOT_FOUND', message: 'm' }).call('book', []);
       if (r.ok || !('problem' in r)) throw new Error('expected a problem');
-      for (const key of ['overlapConfirmation', 'currentVersion', 'assignedConsultant', 'conflicts', 'retryAfterSeconds', 'requestId']) {
+      for (const key of ['overlapConfirmation', 'currentVersion', 'assignedConsultant', 'conflicts', 'retryAfterSeconds', 'requestId', 'attemptsLeft']) {
         expect(Object.keys(r.problem)).not.toContain(key);
       }
       expect(structuredClone(r)).toEqual(r);

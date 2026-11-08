@@ -18,60 +18,43 @@ function me(over: Partial<Me> = {}, staff: string[] = ['trainer'], admission = '
     ...over,
   } as unknown as Me;
 }
-const base = { session: true, desktopCodeDone: true, pilotBranchId: BRANCH };
+const base = { session: true, pinReset: false, pilotBranchId: BRANCH };
+const withPin = (over: Partial<Me> = {}, staff: string[] = ['trainer'], admission = 'admitted') => me({ pin_set: true, ...over }, staff, admission);
 
 describe('desktopRoute', () => {
-  it('no session goes to sign-in', () => {
-    expect(desktopRoute({ ...base, session: false, me: me() })).toBe('sign-in');
+  it('no_session_is_sign_in', () => {
+    expect(desktopRoute({ ...base, session: false, me: withPin() })).toBe('sign-in');
   });
-  it('no me yet is loading', () => {
+  it('no_me_is_loading', () => {
     expect(desktopRoute({ ...base, me: undefined })).toBe('loading');
   });
-  it('an unverified phone goes to the phone step', () => {
-    expect(desktopRoute({ ...base, desktopCodeDone: false, me: me({ phone_verification_required: true }) })).toBe('phone');
+  it('no_roles_is_pending', () => {
+    expect(desktopRoute({ ...base, me: withPin({}, [], 'pending') })).toBe('pending');
+    expect(desktopRoute({ ...base, me: withPin({ branches: [] }) })).toBe('pending');
   });
-  it('an open desk request goes to desk pending', () => {
+  it('no_staff_role_is_staff_only', () => {
+    expect(desktopRoute({ ...base, me: withPin({}, []) })).toBe('staff-only');
+  });
+  it('pin_not_set_is_set_pin', () => {
+    expect(desktopRoute({ ...base, me: me({ pin_set: false }) })).toBe('set-pin');
+  });
+  it('pin_set_absent_is_set_pin', () => {
+    expect(desktopRoute({ ...base, me: me() })).toBe('set-pin');
+  });
+  it('pin_reset_is_set_pin_even_when_set', () => {
+    expect(desktopRoute({ ...base, pinReset: true, me: withPin() })).toBe('set-pin');
+  });
+  it('set_pin_comes_before_the_form_of_address', () => {
+    expect(desktopRoute({ ...base, me: me({ profile_completion_required: true }) })).toBe('set-pin');
+    expect(desktopRoute({ ...base, me: withPin({ profile_completion_required: true }) })).toBe('form-of-address');
+  });
+  it('ready_is_app', () => {
+    expect(desktopRoute({ ...base, me: withPin({}, ['receptionist']) })).toBe('app');
+    expect(desktopRoute({ ...base, me: withPin({}, ['manager'], 'pending') })).toBe('app');
+  });
+  it('phone_verification_required_no_longer_routes', () => {
     const open = { state: 'open' } as Me['desk_verification'];
-    expect(desktopRoute({ ...base, me: me({ phone_verification_required: true, desk_verification: open }) })).toBe('desk-pending');
-  });
-  it('a declined desk request goes back to the phone step', () => {
-    const declined = { state: 'declined' } as Me['desk_verification'];
-    expect(desktopRoute({ ...base, me: me({ phone_verification_required: true, desk_verification: declined }) })).toBe('phone');
-  });
-  it('a verified phone without the desktop code asks for the code', () => {
-    expect(desktopRoute({ ...base, desktopCodeDone: false, me: me() })).toBe('code');
-  });
-  it('the code comes before the form of address', () => {
-    expect(desktopRoute({ ...base, desktopCodeDone: false, me: me({ profile_completion_required: true }) })).toBe('code');
-  });
-  it('a missing form of address goes to that step', () => {
-    expect(desktopRoute({ ...base, me: me({ profile_completion_required: true }) })).toBe('form-of-address');
-  });
-  it('no roles at the pilot branch is pending', () => {
-    expect(desktopRoute({ ...base, me: me({}, [], 'pending') })).toBe('pending');
-    expect(desktopRoute({ ...base, me: me({ branches: [] }) })).toBe('pending');
-  });
-  it('member-only account goes to staff-only', () => {
-    expect(desktopRoute({ ...base, me: me({}, []) })).toBe('staff-only');
-  });
-  it('a member-only account never reaches the code screen (it would send a paid code)', () => {
-    expect(desktopRoute({ ...base, desktopCodeDone: false, me: me({}, []) })).toBe('staff-only');
-  });
-  it('an unadmitted account never reaches the code screen', () => {
-    expect(desktopRoute({ ...base, desktopCodeDone: false, me: me({}, [], 'pending') })).toBe('pending');
-    expect(desktopRoute({ ...base, desktopCodeDone: false, me: me({ branches: [] }) })).toBe('pending');
-  });
-  it('a staff role opens the app', () => {
-    expect(desktopRoute({ ...base, me: me({}, ['receptionist']) })).toBe('app');
-    expect(desktopRoute({ ...base, me: me({}, ['manager'], 'pending') })).toBe('app');
-  });
-  it('quick sign-in skips the code screen', () => {
-    // A quick sign-in already proved the phone, so the App marks the code done and the first route is the app.
-    expect(desktopRoute({ ...base, desktopCodeDone: true, me: me() })).toBe('app');
-  });
-  it('no data screen shows before the code', () => {
-    for (const desktopCodeDone of [false]) {
-      expect(['code', 'phone', 'desk-pending', 'loading', 'sign-in']).toContain(desktopRoute({ ...base, desktopCodeDone, me: me() }));
-    }
+    expect(desktopRoute({ ...base, me: withPin({ phone_verification_required: true }) })).toBe('app');
+    expect(desktopRoute({ ...base, me: withPin({ phone_verification_required: true, desk_verification: open }) })).toBe('app');
   });
 });

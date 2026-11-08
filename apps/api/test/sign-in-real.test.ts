@@ -22,6 +22,8 @@ type Json = { data: { account_id: string; session: { access_token: string } } };
 describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', () => {
   const t = testApp({
     sessionMinter: supabaseSessionMinter({ url: SUPABASE_URL, secretKey: SECRET_KEY ?? '' }),
+    // A wide per-device limit so consecutive PIN tries of one test reach the PIN check.
+    publicLimits: { pinDevice: { bucket: `pin-device:${randomUUID()}`, max: 100, windowSeconds: 1 } },
     // GoTrue signs with its own key, so the claims are read rather than verified (the token came from the Auth server
     // a moment ago in this test).
     verifyJwt: async (token) => {
@@ -141,6 +143,58 @@ describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', ()
       select proof, assured_at from app.session_access where account_id = ${accountId}::uuid order by signed_in_at desc limit 1`;
     expect(proof!['proof']).toBe('pin');
     expect(proof!['assured_at']).toBeNull();
+  });
+
+  it('a_pin_changed_with_the_current_pin_signs_in_with_the_new_one', async () => {
+    const b = await seedBranch();
+    const phone = randomPhone();
+    const staffId = await seedStaff(b.orgId, phone);
+    await owner`update app.staff_members set state = 'invited' where id = ${staffId}`;
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${staffId}, 'trainer', true, false)`;
+    const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+      t.app.request(path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    const authed = (method: string, path: string, token: string, body: unknown) =>
+      t.app.request(path, {
+        method,
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+          'idempotency-key': randomBytes(16).toString('hex'),
+        },
+        body: JSON.stringify(body),
+      });
+
+    const install = randomUUID();
+    const issued = await post(
+      '/api/v1/auth/sign-in/codes',
+      { phone_e164: phone, install_id: install, locale: 'he', client: 'windows' },
+      { 'idempotency-key': randomBytes(16).toString('hex') },
+    );
+    const id = ((await issued.json()) as { data: { challenge_id: string } }).data.challenge_id;
+    const signed = await post(`/api/v1/auth/sign-in/codes/${id}/verify`, { code: '123456', install_id: install });
+    expect(signed.status, await signed.clone().text()).toBe(200);
+    const first = ((await signed.json()) as {
+      data: { account_id: string; session: { access_token: string }; device: { device_token: string } };
+    }).data;
+    expect((await authed('PUT', '/api/v1/auth/desktop/pin', first.session.access_token, { pin: '8642' })).status).toBe(204);
+
+    // A PIN session (no code proved) changes the PIN with the current one.
+    const viaPin = await post('/api/v1/auth/desktop/pin-sessions', { device_token: first.device.device_token, pin: '8642' });
+    expect(viaPin.status, await viaPin.clone().text()).toBe(200);
+    const pinned = ((await viaPin.json()) as { data: { access_token: string; device_token: string } }).data;
+    const changed = await authed('POST', '/api/v1/auth/desktop/pin/change', pinned.access_token, { current_pin: '8642', pin: '9731' });
+    expect(changed.status, await changed.clone().text()).toBe(204);
+
+    const old = await post('/api/v1/auth/desktop/pin-sessions', { device_token: pinned.device_token, pin: '8642' });
+    expect(old.status).toBe(401);
+    const fresh = await post('/api/v1/auth/desktop/pin-sessions', { device_token: pinned.device_token, pin: '9731' });
+    expect(fresh.status, await fresh.clone().text()).toBe(200);
+    const out = ((await fresh.json()) as { data: { access_token: string } }).data;
+    const me = await t.app.request('/api/v1/me', { headers: { authorization: `Bearer ${out.access_token}` } });
+    expect(me.status).toBe(200);
+    expect(((await me.json()) as { data: Record<string, unknown> }).data['account_id']).toBe(first.account_id);
   });
 
   it('a desk sign-in against local Auth mints a session the API resolves', async () => {

@@ -170,6 +170,8 @@ export class ApiProblem extends Error {
   currentVersion?: number;
   /** CONSULTANT_CONFIRMATION_REQUIRED: the member's assigned consultant; book again with other_consultant_confirmed to go on. */
   assignedConsultant?: { staff_id: string; display_name: string };
+  /** PIN_INVALID: wrong PIN tries left before the PIN locks (0: it is locked now). */
+  attemptsLeft?: number;
   constructor(init: {
     status: number;
     code: string;
@@ -181,6 +183,7 @@ export class ApiProblem extends Error {
     overlapConfirmation?: string;
     currentVersion?: number;
     assignedConsultant?: { staff_id: string; display_name: string };
+    attemptsLeft?: number;
   }) {
     super(init.message);
     this.name = 'ApiProblem';
@@ -193,6 +196,7 @@ export class ApiProblem extends Error {
     if (init.overlapConfirmation !== undefined) this.overlapConfirmation = init.overlapConfirmation;
     if (init.currentVersion !== undefined) this.currentVersion = init.currentVersion;
     if (init.assignedConsultant !== undefined) this.assignedConsultant = init.assignedConsultant;
+    if (init.attemptsLeft !== undefined) this.attemptsLeft = init.attemptsLeft;
   }
 }
 
@@ -267,7 +271,10 @@ export function createApiClient(o: ApiClientOptions) {
     if (!res.ok) {
       const p = Problem.safeParse(payload);
       if (p.success) {
+        // Not in the Problem schema (PIN problems only), so read from the payload and kept only when it is a number.
+        const attemptsLeft = (payload as { attempts_left?: unknown }).attempts_left;
         throw problem({
+          ...(typeof attemptsLeft === 'number' && { attemptsLeft }),
           status: res.status,
           code: p.data.code,
           message: `${route} failed: ${p.data.code}`,
@@ -393,6 +400,9 @@ export function createApiClient(o: ApiClientOptions) {
       one('POST', '/auth/desktop/pin-sessions', DesktopQuickSession, { body: { device_token: deviceToken, pin }, public: true }),
     desktopSetPin: async (pin: string, m?: Mutation): Promise<void> => {
       await call('PUT', '/auth/desktop/pin', z.unknown(), { body: { pin }, mutation: m, mutating: true });
+    },
+    desktopChangePin: async (currentPin: string, pin: string, m?: Mutation): Promise<void> => {
+      await call('POST', '/auth/desktop/pin/change', z.unknown(), { body: { current_pin: currentPin, pin }, mutation: m, mutating: true });
     },
     revokeStaffSessions: (branchId: string, staffId: string, b: RevokeSessionsBody, role: ActingRole, m?: Mutation) =>
       post(`/branches/${encodeURIComponent(branchId)}/staff/${encodeURIComponent(staffId)}/sessions/revoke`, SessionsRevoked, b, m, role),

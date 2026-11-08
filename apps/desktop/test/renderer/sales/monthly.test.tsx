@@ -160,6 +160,7 @@ describe('sidebar', () => {
         form_of_address: 'female',
         profile_completion_required: false,
         phone_verification_required: false,
+        pin_set: true,
         branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: [roleName], staff_id: 'S1', role_permissions: [{ role: roleName, permissions: perms }] }],
         capabilities: [],
         passkey_enrollment_available: false,

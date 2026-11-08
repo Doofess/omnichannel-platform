@@ -18,16 +18,19 @@ import { registerBridgeIpc, type BridgeServices } from '../../src/main/ipc';
 const ok = { ok: true, data: null };
 function services() {
   const auth = {
-    signIn: vi.fn(async () => ok),
-    signUp: vi.fn(async () => ok),
-    resetPassword: vi.fn(async () => ok),
-    startDesktopCode: vi.fn(async () => ok),
-    verifyDesktopCode: vi.fn(async () => ok),
     remembered: vi.fn(async () => ok),
     quickStart: vi.fn(async () => ok),
     quickVerify: vi.fn(async () => ok),
     forget: vi.fn(async () => ok),
     signOut: vi.fn(async () => ok),
+    signInStart: vi.fn(async () => ok),
+    signInVerify: vi.fn(async () => ok),
+    deskOpen: vi.fn(async () => ok),
+    deskStatus: vi.fn(async () => ok),
+    deskWithdraw: vi.fn(async () => ok),
+    pinSignIn: vi.fn(async () => ok),
+    setPin: vi.fn(async () => ok),
+    changePin: vi.fn(async () => ok),
     stay: vi.fn(),
     touch: vi.fn(),
   };
@@ -113,8 +116,6 @@ describe('bridge ipc', () => {
   });
 
   it('strips the event: modules only get the arguments', async () => {
-    await invoke(CHANNELS.authSignIn, trusted, 'a@b.c', 'pw');
-    expect(s.auth.signIn).toHaveBeenCalledWith('a@b.c', 'pw');
     await invoke(CHANNELS.authQuickVerify, trusted, 'acct', 'chal', '123456');
     expect(s.auth.quickVerify).toHaveBeenCalledWith('acct', 'chal', '123456');
     await invoke(CHANNELS.apiCall, trusted, 'me', []);
@@ -123,12 +124,6 @@ describe('bridge ipc', () => {
 
   it('answers INVALID_REQUEST for arguments of the wrong type', async () => {
     const bad = [
-      [CHANNELS.authSignIn, 1, 'pw'],
-      [CHANNELS.authSignIn, 'a@b.c'],
-      [CHANNELS.authSignUp, {}, {}],
-      [CHANNELS.authResetPassword, null],
-      [CHANNELS.authStartDesktopCode, 'fr'],
-      [CHANNELS.authVerifyDesktopCode, 'x', 123456],
       [CHANNELS.authQuickStart, 'acct', 'xx'],
       [CHANNELS.authQuickVerify, 'a', 'b', ['1']],
       [CHANNELS.authForget, undefined],
@@ -138,7 +133,7 @@ describe('bridge ipc', () => {
       [CHANNELS.mediaImage, 'x'.repeat(5000)],
       [CHANNELS.mediaFile, { href: 'https://s/' }],
       [CHANNELS.mediaFile],
-      [CHANNELS.authSignIn, 'x'.repeat(5000), 'pw'],
+      [CHANNELS.authQuickStart, 'x'.repeat(5000), 'he'],
       [CHANNELS.mediaChoose, 'preview'],
       [CHANNELS.mediaChoose, '/etc/passwd'],
       [CHANNELS.mediaFromBytes, 'photo', 'JFIF'],
@@ -155,11 +150,109 @@ describe('bridge ipc', () => {
     for (const [channel, ...args] of bad) {
       expect(await invoke(channel, trusted, ...args)).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_REQUEST' } });
     }
-    expect(s.auth.signIn).not.toHaveBeenCalled();
+    expect(s.auth.quickStart).not.toHaveBeenCalled();
     expect(s.auth.forget).not.toHaveBeenCalled();
     expect(s.settings.setIdleMinutes).not.toHaveBeenCalled();
     expect(s.media.image).not.toHaveBeenCalled();
     expect(s.media.file).not.toHaveBeenCalled();
+  });
+
+  it('the_removed_auth_channels_are_not_handled', () => {
+    const removed = ['signIn', 'signUp', 'resetPassword', 'startDesktopCode', 'verifyDesktopCode'].map((n) => `desktop:auth:${n}`);
+    expect(removed.filter((c) => handlers.has(c))).toEqual([]);
+    expect(removed.filter((c) => (Object.values(CHANNELS) as string[]).includes(c))).toEqual([]);
+  });
+
+  const NEW_AUTH_CHANNELS = [
+    CHANNELS.authSignInStart,
+    CHANNELS.authSignInVerify,
+    CHANNELS.authDeskOpen,
+    CHANNELS.authDeskStatus,
+    CHANNELS.authDeskWithdraw,
+    CHANNELS.authPinSignIn,
+    CHANNELS.authSetPin,
+    CHANNELS.authChangePin,
+  ];
+  const PHONE = '+972509700001';
+  const GUID = '3f2b8c1e-5d4a-4b7e-9c10-2a6f8d3e1b05';
+  const newAuthMocks = (): Array<ReturnType<typeof vi.fn>> => [
+    s.auth.signInStart, s.auth.signInVerify, s.auth.deskOpen, s.auth.deskStatus,
+    s.auth.deskWithdraw, s.auth.pinSignIn, s.auth.setPin, s.auth.changePin,
+  ];
+
+  it('every_new_auth_channel_refuses_a_foreign_sender', () => {
+    for (const channel of NEW_AUTH_CHANNELS) {
+      expect(handlers.has(channel)).toBe(true);
+      expect(() => invoke(channel, foreign, PHONE, 'he', GUID, '8642')).toThrow('Untrusted sender');
+      expect(() => invoke(channel, { senderFrame: null })).toThrow('Untrusted sender');
+      expect(() => invoke(channel, {})).toThrow('Untrusted sender');
+    }
+    for (const fn of newAuthMocks()) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('pin_channels_accept_exactly_four_digits', async () => {
+    const calls: Array<[string, (pin: unknown) => unknown[]]> = [
+      [CHANNELS.authPinSignIn, (pin) => ['acct', pin]],
+      [CHANNELS.authSetPin, (pin) => [pin]],
+      [CHANNELS.authChangePin, (pin) => [pin, '9731']],
+      [CHANNELS.authChangePin, (pin) => ['9731', pin]],
+    ];
+    for (const [channel, args] of calls) {
+      for (const badPin of ['864', '86421', '86a2', 8642, null]) {
+        expect(await invoke(channel, trusted, ...args(badPin))).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_REQUEST' } });
+      }
+    }
+    expect([s.auth.pinSignIn, s.auth.setPin, s.auth.changePin].map((f) => f.mock.calls.length)).toEqual([0, 0, 0]);
+    await invoke(CHANNELS.authPinSignIn, trusted, 'acct', '8642');
+    expect(s.auth.pinSignIn).toHaveBeenCalledWith('acct', '8642');
+    await invoke(CHANNELS.authSetPin, trusted, '8642');
+    expect(s.auth.setPin).toHaveBeenCalledWith('8642');
+    await invoke(CHANNELS.authChangePin, trusted, '9731', '8642');
+    expect(s.auth.changePin).toHaveBeenCalledWith('9731', '8642');
+    expect(await invoke(CHANNELS.authPinSignIn, trusted, '', '8642')).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
+  });
+
+  it('a_malformed_pin_is_refused_without_echoing_it', async () => {
+    for (const [channel, args] of [
+      [CHANNELS.authPinSignIn, ['acct', '86a2']],
+      [CHANNELS.authSetPin, ['86a2']],
+      [CHANNELS.authChangePin, ['86a2', '9731']],
+      [CHANNELS.authChangePin, ['9731', '86a2']],
+    ] as const) {
+      const result = await invoke(channel, trusted, ...args);
+      expect(JSON.stringify(result).includes('86a2')).toBe(false);
+      expect(JSON.stringify(result).includes('9731')).toBe(false);
+    }
+  });
+
+  it('sign_in_verify_needs_a_guid_and_six_digits', async () => {
+    for (const args of [['not-a-guid', '483920'], [GUID, '48392'], [GUID, '4839201'], [GUID, '48392a'], [GUID, 483920], [5, '483920'], [GUID]]) {
+      expect(await invoke(CHANNELS.authSignInVerify, trusted, ...args)).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_REQUEST' } });
+    }
+    expect(s.auth.signInVerify).not.toHaveBeenCalled();
+    expect(await invoke(CHANNELS.authSignInVerify, trusted, GUID, '483920', 'extra')).toEqual(ok);
+    expect(s.auth.signInVerify).toHaveBeenCalledWith(GUID, '483920');
+  });
+
+  it('sign_in_start_needs_an_e164_number_and_a_locale', async () => {
+    for (const args of [['0509700001', 'he'], ['+0509700001', 'he'], ['+97250', 'he'], ['+972509700001x', 'en'], [PHONE, 'fr'], [PHONE], [5, 'he'], [null, 'en']]) {
+      expect(await invoke(CHANNELS.authSignInStart, trusted, ...args)).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_REQUEST' } });
+    }
+    expect(await invoke(CHANNELS.authDeskOpen, trusted, '0509700001')).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
+    expect(await invoke(CHANNELS.authDeskOpen, trusted, undefined)).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
+    expect(s.auth.signInStart).not.toHaveBeenCalled();
+    expect(s.auth.deskOpen).not.toHaveBeenCalled();
+    await invoke(CHANNELS.authSignInStart, trusted, PHONE, 'he', 'extra');
+    expect(s.auth.signInStart).toHaveBeenCalledWith(PHONE, 'he');
+    await invoke(CHANNELS.authDeskOpen, trusted, PHONE, 'extra');
+    expect(s.auth.deskOpen).toHaveBeenCalledWith(PHONE);
+  });
+
+  it('desk status and withdraw take no arguments', async () => {
+    await invoke(CHANNELS.authDeskStatus, trusted, 'extra');
+    expect(s.auth.deskStatus).toHaveBeenCalledWith();
+    await invoke(CHANNELS.authDeskWithdraw, trusted, 'extra');
+    expect(s.auth.deskWithdraw).toHaveBeenCalledWith();
   });
 
   it('idle channels', async () => {

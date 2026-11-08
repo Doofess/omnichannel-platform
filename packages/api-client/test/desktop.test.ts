@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PinChangeBody } from '@omni/api-contract';
 import { ApiProblem, createApiClient } from '../src/index.js';
 
 interface Recorded {
@@ -89,6 +90,44 @@ describe('desktop sign-in client methods', () => {
     expect(headers(calls[0]!).get('authorization')).toBe('Bearer session-token');
     expect(headers(calls[0]!).get('idempotency-key')).toMatch(/^[\x21-\x7e]{16,128}$/);
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ pin: '4821' });
+  });
+
+  it('desktop_change_pin_posts_both_pins_with_a_key_and_a_token', async () => {
+    const { client, calls } = setup(() => new Response(null, { status: 204 }));
+    await client.desktopChangePin('8642', '9731');
+    expect(calls[0]!.init.method).toBe('POST');
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/auth/desktop/pin/change');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ current_pin: '8642', pin: '9731' });
+    expect(headers(calls[0]!).get('idempotency-key')).toMatch(/^[\x21-\x7e]{16,128}$/);
+    expect(headers(calls[0]!).get('authorization')).toBe('Bearer session-token');
+  });
+
+  it('a_pin_problem_carries_the_tries_left', async () => {
+    const { client } = setup(() =>
+      json({ type: 'about:blank', title: 'x', status: 401, code: 'PIN_INVALID', detail: 'Wrong PIN.', request_id: 'r', attempts_left: 3 }, 401),
+    );
+    const err = await client.desktopPinSession('dev-token', '8642').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiProblem);
+    expect((err as ApiProblem).code).toBe('PIN_INVALID');
+    expect((err as ApiProblem).attemptsLeft).toBe(3);
+  });
+
+  it('a_problem_without_tries_left_has_none', async () => {
+    for (const extra of [{}, { attempts_left: '3' }]) {
+      const { client } = setup(() =>
+        json({ type: 'about:blank', title: 'x', status: 401, code: 'PIN_INVALID', detail: 'Wrong PIN.', request_id: 'r', ...extra }, 401),
+      );
+      const err = await client.desktopPinSession('dev-token', '8642').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiProblem);
+      expect((err as ApiProblem).attemptsLeft).toBeUndefined();
+    }
+  });
+
+  it('pin_change_body_is_strict_and_four_digits', () => {
+    expect(PinChangeBody.safeParse({ current_pin: '8642', pin: '9731' }).success).toBe(true);
+    expect(PinChangeBody.safeParse({ current_pin: '864', pin: '9731' }).success).toBe(false);
+    expect(PinChangeBody.safeParse({ current_pin: '8642', pin: '97a1' }).success).toBe(false);
+    expect(PinChangeBody.safeParse({ current_pin: '8642', pin: '9731', extra: 1 }).success).toBe(false);
   });
 
   it('a DESKTOP_DEVICE_UNKNOWN problem reaches the caller as an ApiProblem with that code', async () => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BridgeResult, DesktopChallenge } from '../../shared/bridge';
+import { answerMayBeLost } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
@@ -8,6 +9,10 @@ import { CodeBoxes } from './CodeBoxes';
 import { isFailure, problemCode, retryAfter, secondsUntil, useFailureText } from './support';
 
 const LENGTH = 6;
+
+export type Refusal = 'DESK_SIGN_IN_REQUIRED' | 'ACCOUNT_DISABLED' | 'RECOVERY_IN_PROGRESS';
+const isRefusal = (c: string | null): c is Refusal =>
+  c === 'DESK_SIGN_IN_REQUIRED' || c === 'ACCOUNT_DISABLED' || c === 'RECOVERY_IN_PROGRESS';
 
 /**
  * The six-digit WhatsApp code, shared by the desktop code and the quick sign-in. A paste fills every box and submits.
@@ -19,6 +24,8 @@ export function CodeEntry({
   verify,
   onVerified,
   onUnknownDevice,
+  onRefused,
+  onDesk,
   onBack,
   backLabel,
 }: {
@@ -29,6 +36,10 @@ export function CodeEntry({
   onVerified: () => void;
   /** 401 DESKTOP_DEVICE_UNKNOWN: main already dropped the remembered user. */
   onUnknownDevice?: (() => void) | undefined;
+  /** The server refused this sign-in for good (the code is spent); the caller decides where the person goes. */
+  onRefused?: ((code: Refusal) => void) | undefined;
+  /** Reception instead of a code, offered once the resend wait has passed (D388). */
+  onDesk?: (() => void) | undefined;
   onBack?: (() => void) | undefined;
   backLabel?: string | undefined;
 }) {
@@ -48,10 +59,13 @@ export function CodeEntry({
     const r = await start();
     setBusy(false);
     if (isFailure(r)) {
-      if (problemCode(r) === 'RATE_LIMITED') {
+      const c = problemCode(r);
+      if (c === 'RATE_LIMITED') {
         setError(t('auth.code.rateLimited', { count: Math.max(1, Math.ceil(retryAfter(r) / 60)) }));
-      } else if (problemCode(r) === 'DESKTOP_DEVICE_UNKNOWN' && onUnknownDevice) {
+      } else if (c === 'DESKTOP_DEVICE_UNKNOWN' && onUnknownDevice) {
         onUnknownDevice();
+      } else if (isRefusal(c) && onRefused) {
+        onRefused(c);
       } else {
         setError(failureText(r));
       }
@@ -60,7 +74,7 @@ export function CodeEntry({
     setChallenge(r.data);
     setValue('');
     setResendLeft(secondsUntil(r.data.resendAfter));
-  }, [start, t, failureText, onUnknownDevice]);
+  }, [start, t, failureText, onUnknownDevice, onRefused]);
 
   useEffect(() => {
     if (started.current) return;
@@ -97,6 +111,16 @@ export function CodeEntry({
       return;
     }
     setValue('');
+    if (isRefusal(c) && onRefused) {
+      onRefused(c);
+      return;
+    }
+    if (answerMayBeLost(r)) {
+      // The server may have spent the challenge before the answer was lost: only a new code can be trusted.
+      setResendLeft(0);
+      setError(t('phone.checkFailed'));
+      return;
+    }
     if (c === 'RATE_LIMITED') {
       setError(t('auth.code.rateLimited', { count: Math.max(1, Math.ceil(retryAfter(r) / 60)) }));
     } else if (c === 'CHALLENGE_EXPIRED') {
@@ -123,6 +147,11 @@ export function CodeEntry({
           <Button disabled={busy || resendLeft > 0} onClick={() => void begin()}>
             {t('phone.resend')}
           </Button>
+          {onDesk && challenge && resendLeft <= 0 ? (
+            <Button variant="quiet" disabled={busy} onClick={onDesk}>
+              {t('phone.deskInstead')}
+            </Button>
+          ) : null}
           {onBack ? (
             <Button variant="quiet" disabled={busy} onClick={onBack}>
               {backLabel ?? t('common.back')}

@@ -44,6 +44,7 @@ export const he: Record<StringKey, HeEntry> = {
   'signIn.wrongCredentials': 'האימייל או הסיסמה שגויים.',
   'signIn.enterEmail': g('הזן קודם את כתובת האימייל.', 'הזיני קודם את כתובת האימייל.', 'הזן/י קודם את כתובת האימייל.'),
   'signIn.emailNotConfirmed': 'כתובת האימייל עדיין לא אומתה. כדאי לבדוק בתיבת הדואר.',
+  'signIn.phoneInstead': 'כניסה עם מספר טלפון',
 
   'formOfAddress.title': 'איך לפנות אליך?', // verbatim (S-08 title)
   'formOfAddress.subtitle': 'הבחירה קובעת רק את הניסוח בעברית. ניתן לשנות אותה בכל עת במסך "חשבון".',
@@ -154,6 +155,12 @@ export const he: Record<StringKey, HeEntry> = {
   'account.role.area_manager': g('מנהל אזור', 'מנהלת אזור', 'מנהל/ת אזור'),
   'account.role.chain_admin': g('מנכ״ל', 'מנכ״לית', 'מנכ״ל/ית'),
   'account.signOut': 'התנתקות', // verbatim
+  'account.pin.label': 'קוד אישי למחשב',
+  'account.pin.change': 'שינוי הקוד האישי',
+  'account.pin.current': 'הקוד האישי הנוכחי',
+  'account.pin.new': 'קוד אישי חדש',
+  'account.pin.changed': 'הקוד האישי הוחלף.',
+  'account.pin.locked': 'הקוד האישי ננעל. בכניסה הבאה למחשב יידרש קוד אימות בוואטסאפ.',
 
   'media.tooLarge': 'הקובץ גדול מדי. ניתן לבחור קובץ קטן יותר.',
   'media.uploadFailed': 'לא הצלחנו להעלות את הקובץ. ניתן לנסות שוב.',
@@ -684,7 +691,7 @@ export const he: Record<StringKey, HeEntry> = {
   'auth.remembered.pick': 'כניסה כ-{name}',
   'auth.remembered.forget': 'הסרת {name} מהמחשב הזה',
   'auth.remembered.forgetTitle': 'להסיר את {name} מהמחשב הזה?',
-  'auth.remembered.forgetBody': 'התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך באימייל, בסיסמה ובקוד.',
+  'auth.remembered.forgetBody': 'התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך בקוד אימות בוואטסאפ או באישור בקבלה.',
   'auth.remembered.forgetConfirm': 'הסרה',
   'auth.sessionEnded.idle': 'החשבון התנתק כי לא הייתה פעילות.',
   'auth.sessionEnded.revoked': 'החיבור לחשבון הסתיים. ניתן להיכנס שוב.',
@@ -693,6 +700,23 @@ export const he: Record<StringKey, HeEntry> = {
   'auth.code.box': 'ספרה {n}',
   'auth.code.resendIn': 'ניתן לבקש קוד חדש בעוד {seconds} שנ׳',
   'auth.code.rateLimited': 'בוצעו יותר מדי ניסיונות. ניתן לנסות שוב בעוד {count} דק׳.',
+  // Windows PIN (P3, D379, D391).
+  'auth.pin.title': 'הזנת הקוד האישי',
+  'auth.pin.box': 'ספרה {n} בקוד האישי',
+  'auth.pin.wrongOne': 'הקוד האישי שגוי. נותר ניסיון אחד.',
+  'auth.pin.wrongMany': 'הקוד האישי שגוי. נותרו {count} ניסיונות.',
+  'auth.pin.locked': 'הקוד האישי ננעל. ניתן להיכנס עם קוד אימות בוואטסאפ.',
+  'auth.pin.forgot': 'שכחת את הקוד האישי?',
+  'auth.setPin.title': 'בחירת קוד אישי',
+  'auth.setPin.body': g(
+    'בחר ארבע ספרות. בפעם הבאה במחשב הזה ניתן ללחוץ על התמונה ולהקליד אותן.',
+    'בחרי ארבע ספרות. בפעם הבאה במחשב הזה ניתן ללחוץ על התמונה ולהקליד אותן.',
+    'בחר/י ארבע ספרות. בפעם הבאה במחשב הזה ניתן ללחוץ על התמונה ולהקליד אותן.',
+  ),
+  'auth.setPin.repeat': g('הקלד שוב את הקוד האישי', 'הקלידי שוב את הקוד האישי', 'הקלד/י שוב את הקוד האישי'),
+  'auth.setPin.mismatch': 'שני הקודים שונים. ניתן לנסות שוב.',
+  'auth.setPin.save': 'שמירת הקוד האישי',
+  'auth.setPin.expired': 'עבר זמן רב מדי. כדי לקבוע קוד אישי נדרש קוד אימות חדש בוואטסאפ.',
   'auth.loadFailed': 'לא הצלחנו לטעון את החשבון.',
   'auth.staffOnly.title': 'האפליקציה הזו מיועדת לצוות',
   'auth.staffOnly.body': 'את האימונים והתורים ניתן לראות באפליקציה בנייד.',

@@ -23,6 +23,17 @@
 .account-phone {
   font-variant-numeric: tabular-nums;
 }
+.account-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-m);
+}
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-m);
+}
 .account-hint {
   color: var(--muted);
   font-size: 0.8125rem;
