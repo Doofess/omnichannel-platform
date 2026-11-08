@@ -94,20 +94,23 @@
 
 **Interfaces:** `OmniTextField`'s signature does not change. Every field that binds `value = state.x` / `onValueChange = model::setX` (about 40, listed in the explorer report: `DeskApprovalsScreen`, `SessionsRevokeDialog`, `RecoveryDialog`, `RegisterMemberDialog`, `BranchInfoEditScreen`, ...) gets the fix through the component.
 
-- [ ] **Step 1: Failing tests** in `TextFieldTest`. The host holds `value` itself and does not echo `onValueChange`, which stands in for a model whose `StateFlow` answers a frame later.
-  - `lagging_echo_keeps_the_typed_text`: type `a`, then `b`. The host then sets `value = "a"` (a stale echo) and the field still shows `ab`. Then it sets `value = "ab"` and the field shows `ab`.
-  - `model_reset_replaces_local_text`: type `ab`, then the host sets `value = ""` and the field shows an empty text.
-  - `model_rewrite_is_adopted`: type `12x`, then the host sets `value = "12"` (a model filter) and the field shows `12`.
+- [ ] **Step 1: Failing tests** in `TextFieldTest`. The test host stands in for a model whose `StateFlow` answers a frame or more later. It receives `onValueChange`, optionally filters the text, and sets `value` after a delay the test controls (`mainClock`). Type one key at a time.
+  - `lagging_echo_keeps_the_typed_text`: type `a`, then `b`, before any echo arrives. The host delivers `a`, and the field still shows `ab`. It then delivers `ab`, and the field shows `ab`.
+  - `model_reset_replaces_local_text`: type `ab` and let the echoes settle. The host then sets `value = ""`, and the field is empty at once.
+  - `filtering_model_converges`: the host keeps digits only. Type `1`, `2`, `x` key by key, with each echo one frame late. After the settle window the field shows `12`, as the model holds.
+  - `filtered_key_then_more_typing_adopts_the_rewrite`: the same host. Type `1`, `2`, `x`, `3`. The host's `123` is not a text the field sent, so the field shows `123` as soon as it arrives.
   - `max_length_still_applies`: with `maxLength = 3`, typing `abcd` sends and shows `abc`.
 - [ ] **Step 2: Run the tests.** `--tests "*TextFieldTest*"`. Expect `lagging_echo_keeps_the_typed_text` to fail on `ab`.
 - [ ] **Step 3: Implement local state with echo reconciliation in `OmniTextField`.**
   - The field shows a remembered `TextFieldValue`, which keeps the cursor and selection.
   - Each change applies `maxLength` and updates the local value. If the text changed, it is appended to a remembered queue of sent texts and passed to `onValueChange`.
-  - When the incoming `value` differs from the local text:
-    - If `value` is in the queue, it is a stale echo. Drop the queue up to and including it, and keep the local text.
-    - Otherwise the model changed the text itself (a reset, a filter or a load). Adopt `value` with the cursor at its end, and clear the queue.
-  - When `value` equals the local text, clear the queue.
-  - Known limit: a model that rewrites every keystroke (for example, upper-casing) may still lose a key typed during the lag. List any such setter in the report.
+  - When the incoming `value` equals the local text, clear the queue.
+  - When it differs:
+    - If `value` is not in the queue, the model changed the text itself (a reset, a filter or a load). Adopt `value` at once, with the cursor at its end, and clear the queue.
+    - If `value` is in the queue, it is a stale echo. Drop the queue up to and including it, and keep the local text, for now.
+  - Convergence: when a stale echo leaves the field and `value` apart, wait a settle window of 300 ms (a keyed `LaunchedEffect` with `delay`). If no key and no new `value` arrive in that time, adopt `value`. That is how a model that filters converges.
+  - Known limit: an echo slower than the window drops the keys typed meanwhile, as today. Use context7 for the Compose test clock (`mainClock.advanceTimeBy`) if unsure.
+  - Report every setter behind an `OmniTextField` that filters, trims or rewrites its text (a `grep` of the roughly 40 `onValueChange = model::set...` bindings and their setters).
 - [ ] **Step 4: Run `TextFieldTest`, then `bash scripts/android-gate.sh`.** The whole app's screen tests run through the component. Expect a pass.
 - [ ] **Step 5: Commit** `fix(android): text fields keep fast typing`.
 
@@ -120,7 +123,8 @@
 
 - [ ] **Step 1: Failing tests.** A real deadlock cannot be forced reliably with row locks (the lock queue lets the first waiter through), so the DB tests check the order itself. Connection C holds the account row `FOR UPDATE`. The function under test runs on connection A and parks behind C (`waitUntilBlocked`, as in `import-apply-concurrency.test.ts`). While A waits, connection D probes the rows A must not hold yet, with `NOWAIT`.
   - `pin_complete_waits_for_the_account_before_the_device`: A runs `desktop_pin_complete` (seed the device, PIN and live auth session as the existing tests in `desktop-pins.test.ts` do). D's `SELECT 1 FROM app.desktop_devices WHERE id = $device FOR UPDATE NOWAIT` succeeds. Today it fails with `55P03`. After C commits, A completes.
-  - `revoke_waits_for_the_account_before_the_sessions`: A runs `app.account_revoke_sessions(account, 'test')`. D's `SELECT 1 FROM auth.sessions WHERE user_id = $account FOR UPDATE NOWAIT` succeeds. Today it fails, because the delete comes first. After C commits, A completes.
+  - `revoke_waits_for_the_account_before_the_sessions`: seed a live `auth.sessions` row for the account first, because with no rows the delete locks nothing and the probe passes today. A runs `app.account_revoke_sessions(account, 'test')`. D's `SELECT 1 FROM auth.sessions WHERE user_id = $account FOR UPDATE NOWAIT` succeeds. Today it fails, because the delete comes first. After C commits, A completes.
+  - Before writing SQL, list every function, in its latest migration, that locks or writes `app_accounts` together with `desktop_devices`, `desktop_pins`, `session_access` or `auth.sessions`. Include at least `session_touch`, `session_register_for`, `desktop_device_issue_for`, `desktop_device_revoke`, `account_recover`, `sign_in_bind` and `desk_sign_in_bind`. Confirm that each takes the account first, and state the full order in the new migration's header. If one does not, fix it in this migration with a probe test of the same kind, and name it in the report.
   - `a_correct_fifth_try_writes_no_lockout_audit` (API test): four wrong PINs, then the right one. The sign-in succeeds and no `desktop.pin_locked` audit row exists.
   - `a_wrong_fifth_try_writes_the_lockout_audit`: one row per branch with a live grant, as today.
 - [ ] **Step 2: Run the tests.** Expect both `NOWAIT` probes to fail with `55P03`, and the audit row on the correct fifth try.
@@ -146,7 +150,7 @@
 - [ ] **Step 3: Implement.**
   - The staff subject query in `desk_sign_in_approve` step 6 adds `AND app.staff_in_actor_branch(p_staff)`, as `account_recover` has.
   - `desk_sign_in_bind` also reads `r.client` into `v_req`. After step 5 (where `link_staff_rows` links the staff row to the account), a `windows` request whose account fails `app.account_has_staff_grant(v_account)` raises `STAFF_GRANT_REQUIRED`. The bind runs inside `findOrCreateAccount` (`apps/api/src/auth/sign-in-flow.ts`), so the error rolls the bind back, and that function deletes an auth user it created. The minting comes after, so nothing is minted.
-  - Ruling: the request stays `approved` until its 30 minutes end; P3 treats the answer as final.
+  - Ruling: the request stays `approved` until its 30 minutes end; P3 treats the answer as final. A person with no account yet still costs one `createUser` and its delete per poll. The poll limit bounds that, and it is recorded in the rulings note.
 - [ ] **Step 4: Run the tests, then the server gate.** Expect a pass.
 - [ ] **Step 5: Commit** `fix(db): reception approval stays in the approver's branch; a Windows claim needs a live grant before the mint`.
 
@@ -163,6 +167,9 @@ No change to the completion path. `app.recovery_complete` already rebinds `membe
   - `member_change_also_moves_the_staff_record`: a person is a member of this branch and staff here with the same number, and the staff row's `account_id` is the member's bound account. A member-path recovery moves `member_records`, `phone_registry` and `staff_members` to the new number, and the request row holds both ids. After `sign_in_bind` with the new number, the member binding is back and the staff row is still linked to the account.
   - `staff_change_also_moves_the_member_record`: the mirror, through the staff path.
   - `other_record_with_no_account_moves_too`: the person has no account (invited staff row and member, same number). Both move and the request is `completed` at once.
+  - `unbound_member_with_linked_staff_waits_for_the_account`: the member record is not bound, but the staff row with the same number is linked to account A. A member-path recovery takes A from the staff row: its phone is cleared and its sessions revoked, and the request is `awaiting_verification` with `old_account_id` = A. After `sign_in_bind` with the new number, A holds the new number and the staff row is still linked to A.
+  - `manager_cannot_change_their_own_member_number`: the acting manager is also an unbound member of the branch, with the same number. A member-path recovery of that member raises `FORBIDDEN`, and nothing changes.
+  - `records_on_two_accounts_are_refused`: the member is bound to account A and the staff row with the same number is linked to account B. Raise `FORBIDDEN`, and nothing changes.
   - `both_records_refused_when_staff_outranks`: the other record is a staff row that outranks the manager. Raise `ROLE_GRANT_FORBIDDEN`, and nothing changes. Today's `account_outranks` already refuses this, so the test guards that.
   - `both_records_refused_when_the_other_record_is_in_another_branch`: raise `FORBIDDEN`, and nothing changes. Two cases: a staff row that fails `staff_in_actor_branch`, and, through the staff path, a member of another branch of the organization.
   - `two_record_move_refused_when_either_kind_holds_the_new_number`: the new number is held by a member record or registry row, then by a staff row. Each raises `PHONE_ALREADY_REGISTERED`.
@@ -171,10 +178,11 @@ No change to the completion path. `app.recovery_complete` already rebinds `membe
   - Step 2 also finds the other record in the organization, without a lock:
     - Member path: the staff row with `account_id` = the member's bound account, or with `phone_e164` = the old number.
     - Staff path: the member record bound live to the staff row's account, or with `phone_e164` = the old number.
-    - Each is at most one row: member phones are unique per organization, and so are staff phones.
+    - Each is at most one row: member phones are unique per organization, and so are staff phones. If the lookup by account and the lookup by old number find different rows, raise `FORBIDDEN` rather than pick one.
   - Step 3 locks the other record's number too, if it differs, in the same ascending loop. It then re-reads the other record. If it changed, raise `VERSION_CONFLICT`.
-  - Step 4's unfinished-request query also matches the other record's id.
+  - Step 4's unfinished-request query also matches the other record's id. Step 4 then takes `v_account` from either record: the member's live binding or the staff row's `account_id`. If both records have an account and the accounts differ, raise `FORBIDDEN`.
   - Step 5 adds these refusals, in this order:
+    - Self, extended: the other staff row is `v_actor`, or the account from either record is `app.ctx_account()`. Raise `FORBIDDEN`. The Android app hides the actions only on a bound own member record, so this is the guard for an unbound one.
     - The other record outside the actor's branch: a member with `branch_id <> v_branch`, or staff failing `app.staff_in_actor_branch`. Raise `FORBIDDEN`.
     - Other staff for which `app.staff_outranks_actor` holds. Raise `ROLE_GRANT_FORBIDDEN`.
     - When two records move, the uniqueness checks of both kinds. A single-record move keeps today's check for its own kind.
@@ -191,7 +199,7 @@ No change to the completion path. `app.recovery_complete` already rebinds `membe
 - Test: `tests/integration/db/import-apply-concurrency.test.ts`, `import-staging.test.ts`
 
 - [ ] **Step 1: Failing tests.**
-  - `apply_waits_for_an_uncommitted_grant_revoke_and_sees_it`: connection R opens a transaction, locks a mapped trainer's staff row `FOR UPDATE` and sets `revoked_at` on that trainer's grant, as `revokeGrants` in `apps/api/src/staff/admin.ts` does, without committing. The apply runs on another connection and parks (`waitUntilBlocked`). R commits, and the apply raises `IMPORT_STALE`. Today the apply does not wait; it reads the committed live grant and succeeds.
+  - `apply_waits_for_an_uncommitted_grant_revoke_and_sees_it`: connection R opens a transaction and repeats the staff admin's removal without committing. The sequence in `apps/api/src/staff/admin.ts` is `lockStaff` (the staff row `FOR UPDATE`), then `revokeGrants` (`revoked_at` on the mapped trainer's grant), then `bumpAndRevive` (an update of the staff row). The apply runs in READ COMMITTED (`withOperator` in `packages/member-import/src/db.ts` is a plain `sql.begin`), so the recheck's statements after the lock see R's commit. The apply runs on another connection and parks (`waitUntilBlocked`). R commits, and the apply raises `IMPORT_STALE`. Today the apply does not wait; it reads the committed live grant and succeeds.
   - The same for the approver's `import.approve` grant.
 - [ ] **Step 2: Run the tests.** Expect the apply to succeed.
 - [ ] **Step 3: Implement.**
