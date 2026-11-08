@@ -306,7 +306,7 @@ describe('exposure', () => {
     'app.desk_requests_open()',
     'app.desk_request_decline(uuid)',
     'app.desk_sign_in_open(uuid, text, uuid, text, bytea, bytea)',
-    'app.desk_sign_in_reference_check(uuid, bytea)',
+    'app.desk_sign_in_reference_check(uuid, bytea, uuid)',
     'app.desk_sign_in_approve(uuid, bytea, uuid, uuid)',
   ];
 

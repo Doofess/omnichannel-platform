@@ -112,11 +112,13 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db' | 'env'>): Hono<AppEnv>
         // The typed reference is hashed with a key before the request hash is stored: six hex characters would fall to a
         // plain SHA-256 in seconds.
         secretFields: ['reference'],
-        // Counted once per Idempotency-Key: a replay finds the recorded rejection and never reaches this step.
-        prepare: async (tx): Promise<'match' | 'mismatch' | 'closed'> => {
+        // Counted once per Idempotency-Key: a replay finds the recorded rejection and never reaches this step, and a
+        // lease take-over that reruns it under the same operation id finds the miss already counted.
+        prepare: async (tx, operationId): Promise<'match' | 'mismatch' | 'closed'> => {
           try {
             const rows = await tx.execute<{ verdict: string }>(
-              sql`select app.desk_sign_in_reference_check(${id}::uuid, ${referenceDigest}::bytea) as verdict`,
+              sql`select app.desk_sign_in_reference_check(${id}::uuid, ${referenceDigest}::bytea, ${operationId}::uuid)
+                  as verdict`,
             );
             const verdict = rows[0]?.verdict;
             if (verdict !== 'match' && verdict !== 'mismatch' && verdict !== 'closed') {

@@ -4,9 +4,11 @@
 -- compares digests. Wrong references are counted on the request; the third closes it as declined (decided by the staff
 -- member who typed it), so a six-character reference cannot be guessed at one request.
 --
--- 1. desk_verification_requests: reference_digest and reference_misses (an open sign_in request must have a digest).
+-- 1. desk_verification_requests: reference_digest, reference_misses and reference_miss_operations (an open sign_in
+--    request must have a digest).
 -- 2. desk_sign_in_open: takes the digest, answers only the expiry (the reference no longer exists in the database).
--- 3. desk_sign_in_reference_check (new): compares and counts; 'match', 'mismatch' or 'closed'.
+-- 3. desk_sign_in_reference_check (new): compares and counts, once per api_operations id; 'match', 'mismatch' or
+--    'closed'.
 -- 4. desk_sign_in_approve: the fourth argument pair changes from text to the digest; it compares at its step 4 and
 --    does not count.
 -- 5. desk_requests_open: lists only sign_in requests (attach requests are gone since Task 2) and has no reference column.
@@ -21,7 +23,10 @@ UPDATE app.desk_verification_requests SET state = 'withdrawn' WHERE kind = 'sign
 
 ALTER TABLE app.desk_verification_requests
   ADD COLUMN reference_digest bytea,
-  ADD COLUMN reference_misses integer NOT NULL DEFAULT 0;
+  ADD COLUMN reference_misses integer NOT NULL DEFAULT 0,
+  -- The api_operations ids that counted a miss: runIdempotent reruns its prepare step under the same id when it takes
+  -- over a lease (the first worker died after the check committed), and a miss is counted once per operation.
+  ADD COLUMN reference_miss_operations uuid[] NOT NULL DEFAULT '{}';
 
 ALTER TABLE app.desk_verification_requests
   ADD CONSTRAINT desk_verification_requests_reference_digest_len
@@ -77,7 +82,10 @@ GRANT EXECUTE ON FUNCTION app.desk_sign_in_open(uuid, text, uuid, text, bytea, b
 -- request exactly as desk_request_decline does, decided by this staff member, and answers 'closed'. A request that is
 -- not open in this branch (or is older than 24 hours) raises DESK_REQUEST_CLOSED, which includes every check after the
 -- third miss. The count is made under the phone lock and the request row lock, so concurrent checks add up exactly.
-CREATE FUNCTION app.desk_sign_in_reference_check(p_request uuid, p_reference_digest bytea) RETURNS text
+-- p_operation is the caller's api_operations id: a miss already counted for it answers 'mismatch' again and counts
+-- nothing (runIdempotent reruns prepare under the same id after a lease take-over).
+CREATE FUNCTION app.desk_sign_in_reference_check(p_request uuid, p_reference_digest bytea, p_operation uuid)
+RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
 AS $$
@@ -108,7 +116,7 @@ BEGIN
 
   -- 3. The request, now locked: every condition is read again (a concurrent check queues here and finds the count and
   -- the state as the first one left them).
-  SELECT r.id, r.reference_digest, r.reference_misses INTO v_req
+  SELECT r.id, r.reference_digest, r.reference_misses, r.reference_miss_operations INTO v_req
     FROM app.desk_verification_requests r
    WHERE r.id = p_request AND r.organization_id = v_org AND r.branch_id = v_branch AND r.kind = 'sign_in'
      AND r.state = 'open' AND r.created_at > pg_catalog.now() - interval '24 hours'
@@ -122,14 +130,24 @@ BEGIN
     RETURN 'match';
   END IF;
 
-  -- 5. A miss. The third closes the request as declined.
+  -- 5. A miss this operation has already counted (its earlier run committed the count and then died).
+  IF p_operation = ANY (v_req.reference_miss_operations) THEN
+    RETURN 'mismatch';
+  END IF;
+
+  -- 6. A miss. The third closes the request as declined.
   v_misses := v_req.reference_misses + 1;
   IF v_misses < 3 THEN
-    UPDATE app.desk_verification_requests r SET reference_misses = v_misses WHERE r.id = v_req.id;
+    UPDATE app.desk_verification_requests r
+       SET reference_misses = v_misses,
+           reference_miss_operations = pg_catalog.array_append(r.reference_miss_operations, p_operation)
+     WHERE r.id = v_req.id;
     RETURN 'mismatch';
   END IF;
   UPDATE app.desk_verification_requests r
-     SET reference_misses = v_misses, state = 'declined', decided_by_staff_id = v_staff, decided_role = v_role,
+     SET reference_misses = v_misses,
+         reference_miss_operations = pg_catalog.array_append(r.reference_miss_operations, p_operation),
+         state = 'declined', decided_by_staff_id = v_staff, decided_role = v_role,
          decided_session_id = app.ctx_session(), decided_at = pg_catalog.now()
    WHERE r.id = v_req.id;
   INSERT INTO app.admission_events
@@ -138,8 +156,8 @@ BEGIN
   RETURN 'closed';
 END
 $$;
-REVOKE ALL ON FUNCTION app.desk_sign_in_reference_check(uuid, bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.desk_sign_in_reference_check(uuid, bytea) TO app_api;
+REVOKE ALL ON FUNCTION app.desk_sign_in_reference_check(uuid, bytea, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.desk_sign_in_reference_check(uuid, bytea, uuid) TO app_api;
 
 -- 4. The staff side: the approval --------------------------------------------------------------------------------------------
 

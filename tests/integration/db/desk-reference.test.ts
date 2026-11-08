@@ -48,9 +48,11 @@ async function openRequest(b: Branch, phone: string) {
   return { reference, referenceDigest, pickup, id: row?.['id'] as string, opened: rows[0]! };
 }
 
-const check = (b: Branch, staff: Actor, requestId: string, digest: Buffer) =>
+// `operation` is the api_operations id runIdempotent hands to `prepare`; a fresh one stands for a new Idempotency-Key.
+const check = (b: Branch, staff: Actor, requestId: string, digest: Buffer, operation: string = randomUUID()) =>
   asApi(ctxOf(b, staff), async (tx) => {
-    const [r] = await tx`select app.desk_sign_in_reference_check(${requestId}::uuid, ${digest}) as r`;
+    const [r] = await tx`
+      select app.desk_sign_in_reference_check(${requestId}::uuid, ${digest}, ${operation}::uuid) as r`;
     return r?.['r'] as string;
   });
 
@@ -163,6 +165,22 @@ describe('desk_sign_in_reference_check', () => {
     await check(b, staff, o.id, wrongFor(o));
     expect(await check(b, staff, o.id, o.referenceDigest)).toBe('match');
     expect((await rowOf(o.id)).reference_misses).toBe(2);
+    expect(await approve(b, staff, o.id, o.referenceDigest, memberId)).toMatchObject({ state: 'approved' });
+  });
+
+  it('a miss rerun under the same operation counts once (a lease take-over reruns prepare)', async () => {
+    const { b, memberId, phone, staff } = await world();
+    const o = await openRequest(b, phone);
+    const first = randomUUID();
+    expect(await check(b, staff, o.id, wrongFor(o), first)).toBe('mismatch');
+    expect(await check(b, staff, o.id, wrongFor(o), first)).toBe('mismatch');
+    expect((await rowOf(o.id)).reference_misses).toBe(1);
+    const second = randomUUID();
+    expect(await check(b, staff, o.id, wrongFor(o), second)).toBe('mismatch');
+    // the first operation taken over again after another one counted: still one miss each
+    expect(await check(b, staff, o.id, wrongFor(o), first)).toBe('mismatch');
+    expect((await rowOf(o.id)).reference_misses).toBe(2);
+    expect(await check(b, staff, o.id, o.referenceDigest)).toBe('match');
     expect(await approve(b, staff, o.id, o.referenceDigest, memberId)).toMatchObject({ state: 'approved' });
   });
 
