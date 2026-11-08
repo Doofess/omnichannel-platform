@@ -7,6 +7,7 @@ import {
   seedBranch,
   seedBranchIn,
   seedMemberActor,
+  seedSession,
   seedStaffActor,
   type Actor,
   type Branch,
@@ -456,5 +457,196 @@ describe('lock order: the account row comes first', () => {
     expect(Number(rows[0]?.['revoked_sessions'])).toBeGreaterThanOrEqual(0);
     const [left] = await owner`select count(*)::int as n from auth.sessions where user_id = ${actor.accountId}`;
     expect(left?.['n']).toBe(0);
+  });
+});
+
+// Changing the PIN with the current PIN (plan P3, Task 2, D391). The attempt reserves a try exactly as the tile sign-in
+// does (one shared count); the change itself replaces the digest if nothing replaced it since the attempt.
+const changeAttempt = (a: Actor) => inCtx(a, (tx) => tx`select * from app.desktop_pin_change_attempt()`);
+const change = (a: Actor, seen: Buffer, d: Buffer = digest32(), s: Buffer = salt16()) =>
+  inCtx(a, (tx) => tx`select app.desktop_pin_change(${seen}, ${d}, ${s})`);
+const changeLockedAudit = (a: Actor) => inCtx(a, (tx) => tx`select app.desktop_pin_change_locked_audit()`);
+
+/** A staff actor with a PIN and an ordinary (not assured) valid session, as a PIN session is. */
+async function trainerWithPinSession() {
+  const { b, actor, digest, salt } = await trainerWithPin();
+  const sessionId = await seedAuthSession(actor.accountId);
+  await asApiRaw((tx) => tx`select app.session_register_for(${actor.accountId}::uuid, ${sessionId}::uuid, 'pin')`);
+  return { b, actor: { ...actor, sessionId }, digest, salt };
+}
+
+describe('change PIN', () => {
+  it('change_attempt_counts_a_try_and_locks_at_five', async () => {
+    const { actor, digest, salt } = await trainerWithPin();
+    const lefts: number[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      const rows = await changeAttempt(actor);
+      expect(rows[0]?.['account_id']).toBe(actor.accountId);
+      expect(Buffer.from(rows[0]?.['pin_digest'] as Buffer).equals(digest)).toBe(true);
+      expect(Buffer.from(rows[0]?.['salt'] as Buffer).equals(salt)).toBe(true);
+      lefts.push(Number(rows[0]?.['attempts_left']));
+    }
+    expect(lefts).toEqual([4, 3, 2, 1, 0]);
+    const row = await pinRow(actor.accountId);
+    expect(row?.['failed_count']).toBe(5);
+    expect(row?.['locked_at']).not.toBeNull();
+    await expectRule(changeAttempt(actor), 'DESKTOP_CODE_REQUIRED');
+  });
+
+  it('change_attempt_needs_a_live_session_and_a_staff_grant', async () => {
+    const { b, actor } = await trainerWithPin();
+    const countOf = async () => (await pinRow(actor.accountId))?.['failed_count'];
+    await owner`update app.session_access set state = 'revoked' where id = ${actor.sessionId}`;
+    await expectRule(changeAttempt(actor), 'UNAUTHENTICATED');
+    expect(await countOf()).toBe(0);
+
+    const live = { ...actor, sessionId: await seedSession(actor.accountId) };
+    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${actor.staffId as string}`;
+    await expectRule(changeAttempt(live), 'STAFF_GRANT_REQUIRED');
+    expect(await countOf()).toBe(0);
+
+    const member = await seedMemberActor(b);
+    await expectRule(changeAttempt(member), 'STAFF_GRANT_REQUIRED');
+  });
+
+  it('change_attempt_without_a_pin_is_pin_not_set', async () => {
+    const b = await seedBranch();
+    const actor = await seedStaffActor(b, 'trainer');
+    await expectRule(changeAttempt(actor), 'PIN_NOT_SET');
+  });
+
+  it('a_pin_session_may_change_the_pin', async () => {
+    const { actor, digest } = await trainerWithPinSession();
+    const [s] = await owner`select proof, assured_at from app.session_access where id = ${actor.sessionId}`;
+    expect(s?.['proof']).toBe('pin');
+    expect(s?.['assured_at']).toBeNull();
+    await changeAttempt(actor);
+    const next = digest32();
+    await change(actor, digest, next, salt16());
+    expect(Buffer.from((await pinRow(actor.accountId))?.['pin_digest'] as Buffer).equals(next)).toBe(true);
+  });
+
+  it('change_replaces_the_digest_clears_the_count_and_audits', async () => {
+    const { b, actor, digest } = await trainerWithPin();
+    const second: Branch = await seedBranchIn(b.orgId);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${second.orgId}, ${second.branchId}, ${actor.staffId as string}, 'trainer', true, false)`;
+    // A revoked grant in a third branch writes nothing.
+    const third = await seedBranchIn(b.orgId);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write, revoked_at)
+      values (${third.orgId}, ${third.branchId}, ${actor.staffId as string}, 'trainer', true, false, now())`;
+    await changeAttempt(actor);
+    await changeAttempt(actor);
+    const d = digest32();
+    const s = salt16();
+    await change(actor, digest, d, s);
+    const row = await pinRow(actor.accountId);
+    expect(Buffer.from(row?.['pin_digest'] as Buffer).equals(d)).toBe(true);
+    expect(Buffer.from(row?.['salt'] as Buffer).equals(s)).toBe(true);
+    expect(row?.['failed_count']).toBe(0);
+    expect(row?.['locked_at']).toBeNull();
+    const rows = await owner`
+      select branch_id, actor_role, actor_user_id, actor_session_id, after_redacted from app.audit_log
+       where subject_id = ${actor.accountId} and action = 'desktop.pin_changed'`;
+    expect(rows.map((r) => r['branch_id'] as string).sort()).toEqual([b.branchId, second.branchId].sort());
+    for (const r of rows) {
+      expect(r['actor_role']).toBe('system');
+      expect(r['actor_user_id']).toBe(actor.accountId);
+      expect(r['actor_session_id']).toBe(actor.sessionId);
+      expect(r['after_redacted']).toEqual({ changed: true });
+    }
+  });
+
+  it('change_ignores_a_lock_so_a_correct_fifth_try_succeeds', async () => {
+    const { actor, digest } = await trainerWithPin();
+    for (let i = 0; i < 5; i += 1) await changeAttempt(actor);
+    expect((await pinRow(actor.accountId))?.['locked_at']).not.toBeNull();
+    const d = digest32();
+    await change(actor, digest, d, salt16());
+    const row = await pinRow(actor.accountId);
+    expect(row?.['locked_at']).toBeNull();
+    expect(row?.['failed_count']).toBe(0);
+    expect(Buffer.from(row?.['pin_digest'] as Buffer).equals(d)).toBe(true);
+  });
+
+  it('change_without_a_pin_is_pin_not_set', async () => {
+    const b = await seedBranch();
+    const actor = await seedStaffActor(b, 'trainer');
+    await expectRule(change(actor, digest32()), 'PIN_NOT_SET');
+  });
+
+  it('change_refuses_a_pin_replaced_since_the_attempt', async () => {
+    const { actor, digest } = await trainerWithPin();
+    await changeAttempt(actor);
+    // Another session set a new PIN between the attempt and the change.
+    await assure(actor);
+    const replaced = digest32();
+    await pinSet(actor, replaced, salt16());
+    await expectRule(change(actor, digest, digest32(), salt16()), 'VERSION_CONFLICT');
+    const row = await pinRow(actor.accountId);
+    expect(Buffer.from(row?.['pin_digest'] as Buffer).equals(replaced)).toBe(true);
+    const audit = await owner`select 1 from app.audit_log where subject_id = ${actor.accountId} and action = 'desktop.pin_changed'`;
+    expect(audit).toHaveLength(0);
+  });
+
+  it('change_waits_for_the_account_before_the_pin', async () => {
+    const { actor, digest } = await trainerWithPin();
+    const c = await holdAccount(actor.accountId);
+    const next = digest32();
+    const a = await parked(async (tx) => {
+      await tx`SET LOCAL ROLE app_api`;
+      await tx`select set_config('app.account_id', ${actor.accountId}, true)`;
+      await tx`select set_config('app.session_id', ${actor.sessionId}, true)`;
+      await tx`select set_config('app.acting_role', 'account', true)`;
+      await tx`select app.desktop_pin_change(${digest}, ${next}, ${salt16()})`;
+    });
+    await waitUntilBlocked(a.pid);
+    // A waits for the account and holds the PIN row not yet.
+    await probe((tx) => tx`select 1 from app.desktop_pins where account_id = ${actor.accountId} for update nowait`);
+    await c`commit`;
+    await a.result;
+    expect(Buffer.from((await pinRow(actor.accountId))?.['pin_digest'] as Buffer).equals(next)).toBe(true);
+  });
+
+  it('change_locked_audit_writes_only_while_locked', async () => {
+    const { b, actor } = await trainerWithPin();
+    const second = await seedBranchIn(b.orgId);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${second.orgId}, ${second.branchId}, ${actor.staffId as string}, 'trainer', true, false)`;
+    const locked = () =>
+      owner`select branch_id, actor_role, actor_user_id, after_redacted from app.audit_log
+             where subject_id = ${actor.accountId} and action = 'desktop.pin_locked'`;
+    for (let i = 0; i < 4; i += 1) await changeAttempt(actor);
+    await changeLockedAudit(actor);
+    expect(await locked()).toHaveLength(0);
+    await changeAttempt(actor);
+    expect(await locked()).toHaveLength(0);
+    await changeLockedAudit(actor);
+    const rows = await locked();
+    expect(rows.map((r) => r['branch_id'] as string).sort()).toEqual([b.branchId, second.branchId].sort());
+    for (const r of rows) {
+      expect(r['actor_role']).toBe('system');
+      expect(r['actor_user_id']).toBeNull();
+      expect(r['after_redacted']).toEqual({ locked: true });
+    }
+  });
+
+  it('the_change_functions_are_for_app_api_only', async () => {
+    const fns = [
+      'app.desktop_pin_change_attempt()',
+      'app.desktop_pin_change(bytea, bytea, bytea)',
+      'app.desktop_pin_change_locked_audit()',
+    ];
+    for (const f of fns) {
+      const [g] = await owner`
+        select has_function_privilege('authenticated', ${f}, 'execute') as authenticated,
+               has_function_privilege('anon', ${f}, 'execute') as anon,
+               has_function_privilege('public', ${f}, 'execute') as pub,
+               has_function_privilege('app_api', ${f}, 'execute') as app_api`;
+      expect({ f, ...g }).toEqual({ f, authenticated: false, anon: false, pub: false, app_api: true });
+    }
   });
 });

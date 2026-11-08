@@ -1,9 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { DomainError } from '@omni/booking-domain';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
   seedBranch,
+  seedBranchIn,
   seedMemberActor,
   seedStaffActor,
   type Branch,
@@ -409,5 +410,206 @@ describe('Windows desk sign-in', () => {
     expect((await putPin(desk.session.access_token, '2468')).status).toBe(204);
     const res = await pinSession(desk.device.device_token, '2468');
     expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+  });
+});
+
+// Changing the PIN with the current PIN (plan P3, Task 2, D391): authenticated, no code, open to any staff session. Wrong
+// current PINs spend the same five tries as the tile sign-in.
+describe('change PIN', () => {
+  const CURRENT = '8642';
+  const WRONG = '9731';
+  const NEXT = '9731';
+  const CHANGE = '/api/v1/auth/desktop/pin/change';
+  const SECRETS = [
+    { label: 'current pin', value: CURRENT },
+    { label: 'wrong pin', value: WRONG },
+    { label: 'new pin', value: NEXT },
+  ];
+  const accounts: string[] = [];
+  const logged: string[] = [];
+  const spies: MockInstance[] = [];
+
+  beforeAll(() => {
+    for (const level of ['log', 'info', 'warn', 'error'] as const) {
+      spies.push(vi.spyOn(console, level).mockImplementation((...args: unknown[]) => void logged.push(JSON.stringify(args))));
+    }
+  });
+  afterAll(() => {
+    for (const spy of spies) spy.mockRestore();
+  });
+
+  const changePin = (token: string | null, body: unknown, key: string = randomBytes(16).toString('hex'), server = app) =>
+    server.request(CHANGE, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(token === null ? {} : { authorization: `Bearer ${token}` }),
+        'idempotency-key': key,
+      },
+      body: JSON.stringify(body),
+    });
+  const wrong = (token: string, key?: string) => changePin(token, { current_pin: WRONG, pin: NEXT }, key);
+  const pinCount = async (accountId: string) =>
+    (await owner`select failed_count, locked_at from app.desktop_pins where account_id = ${accountId}`)[0];
+  const lockoutRows = (accountId: string) =>
+    owner`select branch_id from app.audit_log where subject_id = ${accountId} and action = 'desktop.pin_locked'`;
+
+  /** A Windows sign-in, the PIN set to CURRENT, and a second granted branch. */
+  async function ready() {
+    const s = await staff();
+    const second = await seedBranchIn(s.b.orgId);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${second.orgId}, ${second.branchId}, ${s.actor.staffId as string}, 'trainer', true, false)`;
+    const data = await signInWindows(s.phone);
+    expect((await putPin(data.session.access_token, CURRENT)).status).toBe(204);
+    accounts.push(data.account_id);
+    return { s, data, token: data.session.access_token, branches: 2 };
+  }
+
+  it('a_too_simple_new_pin_costs_no_try', async () => {
+    const { token, data } = await ready();
+    const res = await changePin(token, { current_pin: '9999', pin: '1111' });
+    expect(res.status).toBe(422);
+    expect((await json(res)).code).toBe('PIN_TOO_SIMPLE');
+    expect((await pinCount(data.account_id))?.['failed_count']).toBe(0);
+    const next = await wrong(token);
+    expect(next.status).toBe(401);
+    expect((await json(next)).attempts_left).toBe(4);
+  });
+
+  it('a_wrong_current_pin_answers_with_the_tries_left', async () => {
+    const { token } = await ready();
+    const res = await wrong(token);
+    expect(res.status).toBe(401);
+    const body = await json(res);
+    expect(body.code).toBe('PIN_INVALID');
+    expect(body.attempts_left).toBe(4);
+    // The person stays signed in.
+    await me(token);
+  });
+
+  it('wrong_tries_here_and_on_the_tile_share_one_count', async () => {
+    const { token, data } = await ready();
+    expect((await wrong(token)).status).toBe(401);
+    expect((await wrong(token)).status).toBe(401);
+    const tile = await pinSession(data.device.device_token, WRONG);
+    expect(tile.status).toBe(401);
+    expect((await json(tile)).attempts_left).toBe(2);
+    const here = await wrong(token);
+    expect((await json(here)).attempts_left).toBe(1);
+  });
+
+  it('a_replayed_wrong_pin_counts_one_try', async () => {
+    const { token, data } = await ready();
+    const key = randomBytes(16).toString('hex');
+    const first = await wrong(token, key);
+    const again = await wrong(token, key);
+    expect(first.status).toBe(401);
+    expect(again.status).toBe(401);
+    expect((await json(first)).attempts_left).toBe(4);
+    const replayed = await json(again);
+    expect(replayed.code).toBe('PIN_INVALID');
+    expect(replayed.attempts_left).toBe(4);
+    expect((await pinCount(data.account_id))?.['failed_count']).toBe(1);
+    expect((await json(await wrong(token))).attempts_left).toBe(3);
+  });
+
+  it('the_fifth_wrong_current_pin_locks_and_audits_once', async () => {
+    const { token, data, s, branches } = await ready();
+    const lefts: (number | undefined)[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      const res = await wrong(token);
+      expect(res.status).toBe(401);
+      lefts.push((await json(res)).attempts_left);
+      if (i < 4) expect(await lockoutRows(data.account_id)).toHaveLength(0);
+    }
+    expect(lefts).toEqual([4, 3, 2, 1, 0]);
+    const rows = await lockoutRows(data.account_id);
+    expect(rows).toHaveLength(branches);
+    expect(rows.map((r) => r['branch_id'] as string)).toContain(s.b.branchId);
+    const sixth = await wrong(token);
+    expect(sixth.status).toBe(403);
+    expect((await json(sixth)).code).toBe('DESKTOP_CODE_REQUIRED');
+    expect(await lockoutRows(data.account_id)).toHaveLength(branches);
+    // Even the right current PIN needs a code now, and the person is still signed in.
+    expect((await changePin(token, { current_pin: CURRENT, pin: NEXT })).status).toBe(403);
+    await me(token);
+  });
+
+  it('a_correct_fifth_try_changes_the_pin_and_writes_no_lockout_audit', async () => {
+    const { token, data } = await ready();
+    for (let i = 0; i < 4; i += 1) expect((await wrong(token)).status).toBe(401);
+    const res = await changePin(token, { current_pin: CURRENT, pin: NEXT });
+    expect(res.status, JSON.stringify(await res.clone().text())).toBe(204);
+    expect(await lockoutRows(data.account_id)).toHaveLength(0);
+    const pin = await pinCount(data.account_id);
+    expect(pin?.['failed_count']).toBe(0);
+    expect(pin?.['locked_at']).toBeNull();
+    const changed = await owner`select 1 from app.audit_log where subject_id = ${data.account_id} and action = 'desktop.pin_changed'`;
+    expect(changed).toHaveLength(2);
+  });
+
+  it('the_new_pin_signs_in_and_the_old_one_does_not', async () => {
+    const { token, data } = await ready();
+    const res = await changePin(token, { current_pin: CURRENT, pin: NEXT });
+    expect(res.status).toBe(204);
+    const old = await pinSession(data.device.device_token, CURRENT);
+    expect(old.status).toBe(401);
+    expect((await json(old)).code).toBe('PIN_INVALID');
+    const fresh = await pinSession(data.device.device_token, NEXT);
+    expect(fresh.status, JSON.stringify(await fresh.clone().json())).toBe(200);
+  });
+
+  it('the_change_needs_a_session', async () => {
+    const { data } = await ready();
+    const res = await changePin(null, { current_pin: WRONG, pin: NEXT });
+    expect(res.status).toBe(401);
+    expect((await json(res)).code).toBe('UNAUTHENTICATED');
+    expect((await pinCount(data.account_id))?.['failed_count']).toBe(0);
+  });
+
+  it('a_member_and_a_missing_pin_are_refused_before_a_try_is_counted', async () => {
+    const b = await seedBranch();
+    const member = await seedMemberActor(b);
+    const refused = await changePin(await tokenFor(member), { current_pin: WRONG, pin: NEXT });
+    expect(refused.status).toBe(403);
+    expect((await json(refused)).code).toBe('STAFF_GRANT_REQUIRED');
+
+    const s = await staff();
+    const data = await signInWindows(s.phone);
+    const none = await changePin(data.session.access_token, { current_pin: WRONG, pin: NEXT });
+    expect(none.status).toBe(409);
+    expect((await json(none)).code).toBe('PIN_NOT_SET');
+  });
+
+  it('a_change_is_rate_limited_per_account_without_counting_a_try', async () => {
+    const strict = testApp({ sessionMinter: minter });
+    try {
+      const s = await staff();
+      const data = await signInWindows(s.phone, strict.app);
+      expect((await putPin(data.session.access_token, CURRENT, strict.app)).status).toBe(204);
+      const first = await changePin(data.session.access_token, { current_pin: WRONG, pin: NEXT }, undefined, strict.app);
+      expect(first.status).toBe(401);
+      const second = await changePin(data.session.access_token, { current_pin: WRONG, pin: NEXT }, undefined, strict.app);
+      expect(second.status).toBe(429);
+      expect((await json(second)).code).toBe('RATE_LIMITED');
+      expect((await pinCount(data.account_id))?.['failed_count']).toBe(1);
+    } finally {
+      await strict.db.$client.end({ timeout: 1 });
+    }
+  });
+
+  it('no_pin_reaches_a_log_line', async () => {
+    expect(accounts.length).toBeGreaterThan(0);
+    const text = logged.join('\n');
+    expect(SECRETS.filter((x) => text.includes(x.value)).map((x) => x.label)).toEqual([]);
+    // Nor the idempotency records the changes left behind.
+    const records = await owner`
+      select safe_problem::text as p, result_reference::text as r
+        from app.api_operations where account_id = any(${accounts}::uuid[]) and operation_kind = 'desktop.pin_change'`;
+    expect(records.length).toBeGreaterThan(0);
+    const stored = JSON.stringify(records);
+    expect(SECRETS.filter((x) => stored.includes(x.value)).map((x) => x.label)).toEqual([]);
   });
 });

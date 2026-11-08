@@ -7,6 +7,7 @@ import {
   DesktopQuickStartBody,
   DesktopRevokeBody,
   PinBody,
+  PinChangeBody,
   PinSessionBody,
 } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
@@ -18,7 +19,7 @@ import { withActor, withPublicWrite, type Tx } from '../db/client.js';
 import { deviceDigest, DESKTOP_DEVICE_TTL_SECONDS, newDeviceToken } from '../desktop/devices.js';
 import { PIN_SALT_BYTES, pinDigest, pinPepperFrom, pinTooSimple } from '../desktop/pin.js';
 import { idParam, jsonObject, parseBody } from '../http/body.js';
-import { clientIp, ipDigest, ipKeyFrom } from '../http/client-ip.js';
+import { clientIp, ipDigest, ipKeyFrom, keyDigest } from '../http/client-ip.js';
 import { PinInvalidError, RetryableError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
@@ -40,6 +41,14 @@ interface Attempted {
   accountId: string;
   stored: Buffer | null;
 }
+
+/** What `desktop_pin_change_attempt` reserves: the stored digest and salt to compare, and the tries left. */
+type PinChangeAttempt = {
+  account_id: string;
+  pin_digest: Buffer;
+  salt: Buffer;
+  attempts_left: number;
+};
 
 /**
  * The account of the live device behind a token digest, or DESKTOP_DEVICE_UNKNOWN: one answer for a token that never
@@ -171,6 +180,63 @@ export function desktopAuthRoutes(deps: AppDeps): Hono<AppEnv> {
         return { status: 200, data: {} };
       },
       { secretFields: ['pin'] },
+    );
+    // Success has no body. A rejection, or another status, goes through as the problem it is.
+    return res.status === 200 ? c.body(null, 204) : res;
+  });
+
+  // Change the PIN with the current PIN (D391): any staff session, a PIN session included, and no code. The try is reserved
+  // in `prepare`, which commits on its own and never runs on a replay, so a wrong current PIN counts once however often the
+  // same Idempotency-Key is sent, and shares the one count (and the five-try lock) with the tile sign-in. A new PIN that is
+  // too simple is refused before anything is counted. The PINs are hashed out of the idempotency record.
+  routes.post('/pin/change', async (c) => {
+    const body = parseBody(await jsonObject(c), PinChangeBody);
+    if (pinTooSimple(body.pin)) throw new DomainError('PIN_TOO_SIMPLE');
+    const actor = c.get('actor');
+    const accountId = actor.accountId;
+
+    // Each limit in a transaction of its own, so a refused request still counts against the address and the account.
+    await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.pinIpTenMinutes, ipDigest(ipKey, clientIp(c))));
+    await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.pinDevice, keyDigest(ipKey, `pin-change|${accountId}`)));
+
+    const res = await runIdempotent<Record<string, never>, PinChangeAttempt>(
+      c,
+      'desktop.pin_change',
+      body,
+      async (tx, _op, attempt) => {
+        // Constant-time comparison. The digest is 32 bytes on both sides.
+        const pepper = pinPepperFrom(deps.env);
+        const given = pinDigest(pepper, attempt.account_id, Buffer.from(attempt.salt), body.current_pin);
+        const stored = Buffer.from(attempt.pin_digest);
+        if (stored.length !== given.length || !timingSafeEqual(given, stored)) {
+          throw new PinInvalidError(Number(attempt.attempts_left));
+        }
+        const salt = randomBytes(PIN_SALT_BYTES);
+        const digest = pinDigest(pepper, attempt.account_id, salt, body.pin);
+        await tx.execute(sql`select app.desktop_pin_change(${stored}::bytea, ${digest}::bytea, ${salt}::bytea)`);
+        return { status: 200, data: {} };
+      },
+      {
+        secretFields: ['current_pin', 'pin'],
+        prepare: async (tx) => {
+          const rows = await tx.execute<PinChangeAttempt>(
+            sql`select account_id, pin_digest, salt, attempts_left from app.desktop_pin_change_attempt()`,
+          );
+          const row = rows[0];
+          if (row === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
+          return row;
+        },
+        // The fifth wrong try left the PIN locked: audit it once, in a transaction of its own so nothing can undo it. A failed
+        // audit is logged and must not hide the answer the person was going to get.
+        onReject: async (_tx, _err, prepared) => {
+          if (prepared === undefined || Number(prepared.attempts_left) !== 0) return;
+          try {
+            await withActor(deps.db, actor, (own) => own.execute(sql`select app.desktop_pin_change_locked_audit()`));
+          } catch {
+            console.error(JSON.stringify({ level: 'error', event: 'pin_lockout_audit_failed' }));
+          }
+        },
+      },
     );
     // Success has no body. A rejection, or another status, goes through as the problem it is.
     return res.status === 200 ? c.body(null, 204) : res;
