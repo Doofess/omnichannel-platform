@@ -455,13 +455,13 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 30227,
-      "sha256": "42b348e139b80fec7fac259704b12d37c2a9c341448b107de0825dce25e58070"
+      "bytes": 30721,
+      "sha256": "f26153199063cd92bd4596fdf2906f0c66f68ba72a0b6ef25143d245ec384f7e"
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "bytes": 12786,
-      "sha256": "c7f3ad7a4c8d6ff31022b0b3e3e186ed7634628baba28bd2d01b7c537dc88152"
+      "bytes": 13373,
+      "sha256": "ac73d9c5172bf05555cafa45ec23aecd5696d86f9ae001c8ad429b0fe5af4ff4"
     },
     {
       "path": "docs/assets/golds-gym-logo-user-supplied.png",
@@ -470,8 +470,8 @@
     },
     {
       "path": "docs/AUTH_AND_PILOT.md",
-      "bytes": 4871,
-      "sha256": "480c8a1cb886a77a265afe8223f664cd197ea98ea44ac068f1b90b72d8bf4e02"
+      "bytes": 4986,
+      "sha256": "9369552744319172d9b9521d6d70d2dbc8a7f2de507e1ff7051d9c10f8589e9f"
     },
     {
       "path": "docs/BRANCH_INFORMATION.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 252232,
-      "sha256": "cc06c84b2c0790c604e0c2458ba57325a16c5bee7512c35ed233723a1aeb85e4"
+      "bytes": 258008,
+      "sha256": "8771a118bedc81861b210cd35d78e4e5b05f23a1169f57a718ab73347e52bdc9"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 26657,
-      "sha256": "ddc5c85a75a55e2664f4e2d79f4835c9ba6a5ad97827ac0d251c3be102728876"
+      "bytes": 28850,
+      "sha256": "515ff8b2e403211e55c6fb1ca61eeff0a8ac1d433d147f9671876798b8ce3ee4"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -635,8 +635,8 @@
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
-      "bytes": 19247,
-      "sha256": "fccde80b6645a0db20de706b528d38a5c5c9db80e00569058ed8374a821f98dc"
+      "bytes": 19471,
+      "sha256": "173076e5be0146102a6f6ea585030913b043093b61731bff800688297d62a44b"
     },
     {
       "path": "docs/pilot/BENCHMARKS.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 243549,
-      "sha256": "5f56cffa8519d5ee236ebd83aa9ffb9382d6b3880ce68481bf35e8bbd668371a"
+      "bytes": 241252,
+      "sha256": "4cc69fe3858da20e084dc091b1f42c1e59f9ea5ab72afeb5a2c86b9a106b58df"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 70181,
-      "sha256": "e5f51e122570b608520d578f52ff52953025103400442fdfda94b0ecaddab32b"
+      "bytes": 70916,
+      "sha256": "8af7bd09bb0558ab89bd7b7bcb6c9440083e7de8f00582db45c86888a533fe6a"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
