@@ -8,9 +8,8 @@ import type {
   DesktopChallenge,
   RememberedUser,
   SessionEndReason,
-  SignUpResult,
 } from '../shared/bridge';
-import { problemResult, toBridgeResult, type ApiClientLike, type SessionTokenPair } from './api-bridge';
+import { problemResult, toBridgeResult, type ApiClientLike } from './api-bridge';
 import { createIdleMonitor, type IdleMonitor, type PowerLike } from './idle';
 import type { RememberedStore } from './remembered';
 
@@ -38,11 +37,7 @@ type SessionResponse = {
 
 export interface SupabaseLike {
   auth: {
-    signInWithPassword(credentials: { email: string; password: string }): Promise<SessionResponse>;
-    signUp(credentials: { email: string; password: string }): Promise<SessionResponse>;
-    resetPasswordForEmail(email: string): Promise<{ error: AuthErrorLike | null }>;
     setSession(tokens: { access_token: string; refresh_token: string }): Promise<SessionResponse>;
-    refreshSession(): Promise<SessionResponse>;
     signOut(options?: { scope?: 'global' | 'local' | 'others' }): Promise<{ error: AuthErrorLike | null }>;
     getSession(): Promise<{ data: { session: SessionLike | null }; error: AuthErrorLike | null }>;
     onAuthStateChange(callback: (event: string, session: SessionLike | null) => void): {
@@ -76,9 +71,6 @@ export interface AuthDeps {
 }
 
 export interface AuthService {
-  signIn(email: string, password: string): Promise<BridgeResult<{ accountId: string }>>;
-  signUp(email: string, password: string): Promise<BridgeResult<SignUpResult>>;
-  resetPassword(email: string): Promise<BridgeResult<null>>;
   /** Asks for a WhatsApp code for a phone number. A lost answer is retried with the same Idempotency-Key. */
   signInStart(phoneE164: string, locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
   /** Checks the code; on success this PC is remembered and the session is open. Tokens stay in main. */
@@ -88,8 +80,6 @@ export interface AuthService {
   /** One poll of the open request (concurrent calls share one request). Approval signs this PC in. */
   deskStatus(): Promise<BridgeResult<DeskState>>;
   deskWithdraw(): Promise<BridgeResult<null>>;
-  startDesktopCode(locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
-  verifyDesktopCode(challengeId: string, code: string): Promise<BridgeResult<{ remembered: boolean }>>;
   remembered(): Promise<BridgeResult<RememberedUser[]>>;
   quickStart(accountId: string, locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
   quickVerify(accountId: string, challengeId: string, code: string): Promise<BridgeResult<null>>;
@@ -107,11 +97,6 @@ export interface AuthService {
   signOut(): Promise<BridgeResult<null>>;
   /** The API client of the signed-in session, for the API bridge. Null when nobody is signed in. */
   client(): ApiClientLike | null;
-  /**
-   * Moves the signed-in session to the tokens a phone verification returned (or refreshes it on a replay).
-   * False when nobody is signed in or Supabase refused; a session for another account ends this one.
-   */
-  adoptSession(tokens: SessionTokenPair | undefined): Promise<boolean>;
   touch(): void;
   stay(): void;
   setIdleMinutes(minutes: number): void;
@@ -123,7 +108,7 @@ interface Session {
   supabase: SupabaseLike;
   api: ApiClient;
   accountId: string;
-  /** The phone this session signed in with (code or reception); null for the older email paths. */
+  /** The phone this session signed in with (code or reception); null after a PIN sign-in. */
   phone: string | null;
   /** Latest access token, kept only so sign-out can still authenticate when the network is slow. */
   accessToken: string;
@@ -325,20 +310,6 @@ export function createAuthService(deps: AuthDeps): AuthService {
     } catch (error) {
       logFailure('could not read the staff card', error);
       return named;
-    }
-  }
-
-  async function rememberSignedInUser(s: Session): Promise<boolean> {
-    try {
-      const installId = await remembered.installId();
-      const device = await s.api.desktopIssueDevice(installId);
-      const profile = await profileOf(s);
-      await remembered.upsert({ accountId: s.accountId, ...stored(profile) }, device.device_token, device.expires_at);
-      return true;
-    } catch (error) {
-      // Signed in all the same; this PC just will not offer a quick sign-in next time.
-      logFailure('could not remember the user', error);
-      return false;
     }
   }
 
@@ -594,81 +565,6 @@ export function createAuthService(deps: AuthDeps): AuthService {
       return { ok: true, data: null };
     },
 
-    async signIn(email, password) {
-      const supabase = deps.createSupabase(config.supabaseUrl, config.supabasePublishableKey, SUPABASE_CLIENT_OPTIONS);
-      const abandon = () => void supabase.auth.stopAutoRefresh().catch(() => {});
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) {
-          abandon();
-          return authFailure(error);
-        }
-        if (!data.session) {
-          abandon();
-          return { ok: false, auth: 'no_session' };
-        }
-        const s = establish(supabase, data.session);
-        return { ok: true, data: { accountId: s.accountId } };
-      } catch (error) {
-        abandon();
-        logFailure('password sign-in failed', error);
-        return { ok: false, network: true };
-      }
-    },
-
-    async signUp(email, password) {
-      const supabase = deps.createSupabase(config.supabaseUrl, config.supabasePublishableKey, SUPABASE_CLIENT_OPTIONS);
-      const abandon = () => void supabase.auth.stopAutoRefresh().catch(() => {});
-      try {
-        const { data, error } = await supabase.auth.signUp({ email, password });
-        if (error) {
-          abandon();
-          return authFailure(error);
-        }
-        if (data.session) {
-          // The project does not ask for e-mail confirmation: the new account is already signed in.
-          // The renderer goes on with this session; a second sign-in would revoke it while replacing it.
-          const s = establish(supabase, data.session);
-          return { ok: true, data: { checkEmail: false, accountId: s.accountId } };
-        }
-        abandon();
-        return { ok: true, data: { checkEmail: true } };
-      } catch (error) {
-        abandon();
-        logFailure('sign-up failed', error);
-        return { ok: false, network: true };
-      }
-    },
-
-    async resetPassword(email) {
-      const supabase = deps.createSupabase(config.supabaseUrl, config.supabasePublishableKey, SUPABASE_CLIENT_OPTIONS);
-      try {
-        const { error } = await supabase.auth.resetPasswordForEmail(email);
-        return error ? authFailure(error) : { ok: true, data: null };
-      } catch (error) {
-        logFailure('password reset failed', error);
-        return { ok: false, network: true };
-      } finally {
-        void supabase.auth.stopAutoRefresh().catch(() => {});
-      }
-    },
-
-    async startDesktopCode(locale) {
-      const s = current;
-      if (!s) return unauthenticated();
-      const r = await toBridgeResult(() => s.api.desktopStartCode(locale));
-      return r.ok ? { ok: true, data: challenge(r.data) } : r;
-    },
-
-    async verifyDesktopCode(challengeId, code) {
-      const s = current;
-      if (!s) return unauthenticated();
-      const r = await toBridgeResult(() => s.api.desktopVerifyCode(challengeId, code));
-      if (!r.ok) return r;
-      deps.onSignedIn?.();
-      return { ok: true, data: { remembered: await rememberSignedInUser(s) } };
-    },
-
     remembered: () => toBridgeResult(() => remembered.list()),
 
     async quickStart(accountId, locale) {
@@ -777,28 +673,6 @@ export function createAuthService(deps: AuthDeps): AuthService {
     },
 
     client: () => (current ? (current.api as unknown as ApiClientLike) : null),
-    async adoptSession(tokens) {
-      const s = current;
-      if (!s || s.ending) return false;
-      try {
-        const { data, error } = tokens ? await s.supabase.auth.setSession(tokens) : await s.supabase.auth.refreshSession();
-        if (error || !data.session) return false;
-        if (data.session.user.id !== s.accountId) {
-          void endSession(s, 'revoked');
-          return false;
-        }
-        s.accessToken = data.session.access_token;
-        // The phone step done in this session counts as its desktop code (plan ruling 2), so it is a sign-in too.
-        deps.onSignedIn?.();
-        // So is remembering this PC. Best effort and never part of the phone result: an account without a staff grant
-        // is refused by the server, and rememberSignedInUser swallows that, as it does after the desktop code.
-        await rememberSignedInUser(s);
-        return true;
-      } catch (error) {
-        logFailure('adopt session', error);
-        return false;
-      }
-    },
     touch: () => current?.idle.touch(),
     stay: () => current?.idle.stay(),
     setIdleMinutes: (minutes) => current?.idle.setMinutes(minutes),

@@ -29,11 +29,6 @@ const offUpdate = () => {
 /** window.desktop with every auth method a vi.fn; pass overrides for the ones a test cares about. */
 export function installAuth(over: Record<string, unknown> = {}, remembered: RememberedUser[] = []) {
   const auth = {
-    signIn: vi.fn().mockResolvedValue(okResult({ accountId: 'acc-1' })),
-    signUp: vi.fn().mockResolvedValue(okResult({ checkEmail: true })),
-    resetPassword: vi.fn().mockResolvedValue(okResult(null)),
-    startDesktopCode: vi.fn().mockResolvedValue(okResult({ challengeId: 'ch-1', resendAfter: later() })),
-    verifyDesktopCode: vi.fn().mockResolvedValue(okResult({ remembered: true })),
     remembered: vi.fn().mockResolvedValue(okResult(remembered)),
     quickStart: vi.fn().mockResolvedValue(okResult({ challengeId: 'qc-1', resendAfter: later() })),
     quickVerify: vi.fn().mockResolvedValue(okResult(null)),

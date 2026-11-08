@@ -36,11 +36,6 @@ const bridge: DesktopBridge = {
     setTitleBarTheme: (theme: TitleBarTheme) => ipcRenderer.invoke(CHANNELS.windowSetTitleBarTheme, theme),
   },
   auth: {
-    signIn: (email, password) => invoke(CHANNELS.authSignIn, email, password),
-    signUp: (email, password) => invoke(CHANNELS.authSignUp, email, password),
-    resetPassword: (email) => invoke(CHANNELS.authResetPassword, email),
-    startDesktopCode: (locale) => invoke(CHANNELS.authStartDesktopCode, locale),
-    verifyDesktopCode: (challengeId, code) => invoke(CHANNELS.authVerifyDesktopCode, challengeId, code),
     remembered: () => invoke(CHANNELS.authRemembered),
     quickStart: (accountId, locale) => invoke(CHANNELS.authQuickStart, accountId, locale),
     quickVerify: (accountId, challengeId, code) => invoke(CHANNELS.authQuickVerify, accountId, challengeId, code),

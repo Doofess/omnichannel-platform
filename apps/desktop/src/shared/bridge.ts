@@ -9,11 +9,6 @@ import type { MediaContentType, MediaPurpose } from '@omni/booking-domain/profil
 /** Every IPC channel name, `desktop:<area>:<op>`. Main handles each one and validates the sender. */
 export const CHANNELS = Object.freeze({
   windowSetTitleBarTheme: 'desktop:window:setTitleBarTheme',
-  authSignIn: 'desktop:auth:signIn',
-  authSignUp: 'desktop:auth:signUp',
-  authResetPassword: 'desktop:auth:resetPassword',
-  authStartDesktopCode: 'desktop:auth:startDesktopCode',
-  authVerifyDesktopCode: 'desktop:auth:verifyDesktopCode',
   authRemembered: 'desktop:auth:remembered',
   authQuickStart: 'desktop:auth:quickStart',
   authQuickVerify: 'desktop:auth:quickVerify',
@@ -64,11 +59,7 @@ export const ALLOWED_METHODS = [
   'observances',
   'putSignupProfile',
   'patchPreferences',
-  'startPhoneChallenge',
-  'verifyPhoneChallenge',
   'checkAdmission',
-  'openDeskRequest',
-  'withdrawDeskRequest',
   'notifications',
   'notification',
   'markNotificationRead',
@@ -162,8 +153,7 @@ export type BridgeProblem = {
 
 /**
  * Every bridge method resolves with one of these and never rejects.
- * `network`: the request did not get an answer. `auth`: a Supabase auth error code such as `invalid_credentials`
- * or `email_not_confirmed`.
+ * `network`: the request did not get an answer. `auth`: a Supabase auth error code such as `no_session`.
  */
 export type BridgeResult<T> =
   | { ok: true; data: T }
@@ -196,8 +186,6 @@ export type DeskTicket = { reference: string; expiresAt: string };
 export type DeskState =
   | { state: 'open' | 'declined' | 'withdrawn' | 'expired' | 'closed' | 'none' }
   | { state: 'signed_in'; accountId: string };
-
-export type SignUpResult = { checkEmail: true } | { checkEmail: false; accountId: string };
 
 /**
  * What a chosen file is for. `photo` serves staff_photo, staff_background, branch_background and branch_gallery;
@@ -249,14 +237,6 @@ export interface DesktopBridge {
     setTitleBarTheme(theme: TitleBarTheme): Promise<void>;
   };
   auth: {
-    /** Password sign-in. The session then waits for the WhatsApp code (startDesktopCode / verifyDesktopCode). */
-    signIn(email: string, password: string): Promise<BridgeResult<{ accountId: string }>>;
-    /** `checkEmail` is true when the account must confirm its address before it can sign in; otherwise it is already signed in. */
-    signUp(email: string, password: string): Promise<BridgeResult<SignUpResult>>;
-    resetPassword(email: string): Promise<BridgeResult<null>>;
-    startDesktopCode(locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
-    /** On success main also remembers this user on this PC; `remembered` is false when that was not possible. */
-    verifyDesktopCode(challengeId: string, code: string): Promise<BridgeResult<{ remembered: boolean }>>;
     remembered(): Promise<BridgeResult<RememberedUser[]>>;
     quickStart(accountId: string, locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
     quickVerify(accountId: string, challengeId: string, code: string): Promise<BridgeResult<null>>;
@@ -369,11 +349,6 @@ export const BRIDGE_KEYS = [
 
 /** Keys of DesktopBridge['auth']; the e2e check compares Object.keys(window.desktop.auth) with this list. */
 export const AUTH_KEYS = [
-  'signIn',
-  'signUp',
-  'resetPassword',
-  'startDesktopCode',
-  'verifyDesktopCode',
   'remembered',
   'quickStart',
   'quickVerify',

@@ -111,13 +111,8 @@ function fakeSupabase() {
     setSessionCalls: [] as { access_token: string; refresh_token: string }[],
     created: 0,
     handlers: [] as ((event: string, session: unknown) => void)[],
-    signInResult: null as null | { error: { code?: string; name?: string; message: string } },
-    signUpSession: null as null | object,
     signOutHangs: false,
     setSessionError: null as null | { code: string },
-    refreshCalls: 0,
-    /** When set, setSession and refreshSession answer with this user instead of the signed-in one. */
-    sessionUserId: null as null | string,
     /** The email of the session's user (the server gives phone accounts a placeholder one). */
     sessionEmail: 'dana@example.com',
   };
@@ -127,28 +122,10 @@ function fakeSupabase() {
     let current: ReturnType<typeof session> | null = null;
     return {
       auth: {
-        signInWithPassword: async () => {
-          if (state.signInResult) return { data: { user: null, session: null }, error: state.signInResult.error };
-          current = session();
-          return { data: { user: current.user, session: current }, error: null };
-        },
-        signUp: async () => {
-          const s = state.signUpSession as ReturnType<typeof session> | null;
-          current = s;
-          return { data: { user: { id: ACCOUNT }, session: s }, error: null };
-        },
-        resetPasswordForEmail: async () => ({ error: null }),
         setSession: async (tokens) => {
           state.setSessionCalls.push(tokens);
           if (state.setSessionError) return { data: { user: null, session: null }, error: state.setSessionError };
-          const base = session();
-          const user = state.sessionUserId ? { ...base.user, id: state.sessionUserId } : base.user;
-          current = { ...base, user, access_token: tokens.access_token, refresh_token: tokens.refresh_token };
-          return { data: { user: current.user, session: current }, error: null };
-        },
-        refreshSession: async () => {
-          state.refreshCalls += 1;
-          if (!current) return { data: { user: null, session: null }, error: { code: 'session_not_found' } };
+          current = { ...session(), access_token: tokens.access_token, refresh_token: tokens.refresh_token };
           return { data: { user: current.user, session: current }, error: null };
         },
         signOut: async (options) => {
@@ -200,16 +177,13 @@ function harness(routes: Record<string, Handler>, opts: { idleMinutes?: number; 
     power: new EventEmitter(),
     ...(opts.onSignedIn ? { onSignedIn: opts.onSignedIn } : {}),
   });
-  const api = createApiBridge(() => auth.client(), { adoptSession: (t) => auth.adoptSession(t) });
+  const api = createApiBridge(() => auth.client());
   return { auth, api, net, supa, ended, warnings };
 }
 
 const baseRoutes = (): Record<string, Handler> => ({
   'GET /me': () => ok(200, me()),
   [`GET /branches/${BRANCH}/me/card`]: () => ok(200, card()),
-  'POST /auth/desktop/sign-in-challenges': () => ok(201, { challenge_id: CHALLENGE, resend_after: FUTURE_ISO }),
-  ['POST /auth/desktop/sign-in-challenges/' + CHALLENGE + '/verify']: () => ok(200, { verified: true }),
-  'POST /auth/desktop/devices': () => ok(201, { device_token: DEVICE_1, expires_at: FUTURE_ISO }),
   'POST /auth/desktop/quick-challenges': () => ok(201, { challenge_id: CHALLENGE, resend_after: FUTURE_ISO }),
   'POST /auth/desktop/quick-sessions': () =>
     ok(200, { access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, device_token: DEVICE_2, device_expires_at: FUTURE_ISO }),
@@ -231,116 +205,13 @@ async function seedRemembered(token = DEVICE_1) {
   await remembered.upsert({ accountId: ACCOUNT, displayName: 'Dana Levi', photoDataUrl: null }, token, FUTURE_ISO);
 }
 
+/** Opens a session through the quick sign-in (it reads no profile, so no API call happens at sign-in). */
+async function signedIn(h: ReturnType<typeof harness>) {
+  await seedRemembered();
+  expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+}
+
 // ---- tests ----------------------------------------------------------------------------------------------------
-
-describe('password sign-in', () => {
-  it('maps a Supabase auth failure to its code', async () => {
-    const h = harness(baseRoutes());
-    h.supa.state.signInResult = { error: { code: 'invalid_credentials', name: 'AuthApiError', message: 'Invalid login credentials' } };
-    expect(await h.auth.signIn('a@b.c', 'pw')).toEqual({ ok: false, auth: 'invalid_credentials' });
-    expect(h.auth.client()).toBeNull();
-  });
-
-  it('a fetch failure inside Supabase is a network failure', async () => {
-    const h = harness(baseRoutes());
-    h.supa.state.signInResult = { error: { name: 'AuthRetryableFetchError', message: 'Failed to fetch' } };
-    expect(await h.auth.signIn('a@b.c', 'pw')).toEqual({ ok: false, network: true });
-  });
-
-  it('succeeds with the account id and opens an API session', async () => {
-    const h = harness(baseRoutes());
-    expect(await h.auth.signIn('a@b.c', 'pw')).toEqual({ ok: true, data: { accountId: ACCOUNT } });
-    const r = await h.api.call('me', []);
-    expect(r.ok).toBe(true);
-    expect(h.net.calls.find((c) => c.key === 'GET /me')?.headers.get('authorization')).toBe(`Bearer ${ACCESS}`);
-  });
-
-  it('signUp reports checkEmail when no session came back', async () => {
-    const h = harness(baseRoutes());
-    expect(await h.auth.signUp('a@b.c', 'pw')).toEqual({ ok: true, data: { checkEmail: true } });
-    expect(h.auth.client()).toBeNull();
-  });
-
-  it('signUp with a session answers the account id and opens the API session (no second sign-in)', async () => {
-    const h = harness(baseRoutes());
-    h.supa.state.signUpSession = { access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, user: { id: ACCOUNT, email: 'dana@example.com' } };
-    expect(await h.auth.signUp('a@b.c', 'pw')).toEqual({ ok: true, data: { checkEmail: false, accountId: ACCOUNT } });
-    expect(h.auth.client()).not.toBeNull();
-    expect((await h.api.call('me', [])).ok).toBe(true);
-  });
-
-  it('resetPassword answers ok', async () => {
-    const h = harness(baseRoutes());
-    expect(await h.auth.resetPassword('a@b.c')).toEqual({ ok: true, data: null });
-  });
-});
-
-describe('full sign-in and remembering', () => {
-  it('verifyDesktopCode issues a device for this install and remembers the user with name and photo', async () => {
-    const routes = baseRoutes();
-    routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card('https://storage.test/photo.jpg'));
-    routes['GET https://storage.test/photo.jpg'] = () => new Response(new Uint8Array([1, 2, 3]), { status: 200 });
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    const started = await h.auth.startDesktopCode('he');
-    expect(started).toEqual({ ok: true, data: { challengeId: CHALLENGE, resendAfter: FUTURE_ISO } });
-    expect(await h.auth.verifyDesktopCode(CHALLENGE, '123456')).toEqual({ ok: true, data: { remembered: true } });
-    expect(h.net.calls.find((c) => c.key === 'POST /auth/desktop/devices')?.body).toEqual({ install_id: await remembered.installId() });
-    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
-    expect(await h.auth.remembered()).toEqual({
-      ok: true,
-      data: [
-        {
-          accountId: ACCOUNT,
-          displayName: 'Dana Levi',
-          photoDataUrl: 'data:image/jpeg;base64,PHOTO',
-          lastUsedAt: expect.any(String),
-        },
-      ],
-    });
-  });
-
-  it('a photo that cannot be fetched leaves the entry without one', async () => {
-    const routes = baseRoutes();
-    routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card('https://storage.test/photo.jpg'));
-    routes['GET https://storage.test/photo.jpg'] = () => new Response('no', { status: 403 });
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    await h.auth.verifyDesktopCode(CHALLENGE, '123456');
-    const list = await h.auth.remembered();
-    expect(list.ok && list.data[0]?.photoDataUrl).toBeNull();
-    expect(list.ok && list.data[0]?.displayName).toBe('Dana Levi');
-  });
-
-  it('an account without a staff grant is signed in but not remembered', async () => {
-    const routes = baseRoutes();
-    routes['POST /auth/desktop/devices'] = () => problem(403, 'FORBIDDEN');
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    expect(await h.auth.verifyDesktopCode(CHALLENGE, '123456')).toEqual({ ok: true, data: { remembered: false } });
-    expect(await remembered.list()).toEqual([]);
-    expect((await h.api.call('me', [])).ok).toBe(true);
-  });
-
-  it('a wrong code is passed on as a problem and nothing is issued', async () => {
-    const routes = baseRoutes();
-    routes['POST /auth/desktop/sign-in-challenges/' + CHALLENGE + '/verify'] = () =>
-      problem(400, 'INVALID_CODE', { field_errors: [{ field: 'code', message: 'Wrong code.' }] });
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    const r = await h.auth.verifyDesktopCode(CHALLENGE, '000000');
-    expect(r).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_CODE', fieldErrors: [{ field: 'code', message: 'Wrong code.' }] } });
-    expect(h.net.count('POST /auth/desktop/devices')).toBe(0);
-  });
-
-  it('a rate limit carries retryAfterSeconds', async () => {
-    const routes = baseRoutes();
-    routes['POST /auth/desktop/sign-in-challenges'] = () => problem(429, 'RATE_LIMITED', { retry_after_seconds: 30 }, );
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    expect(await h.auth.startDesktopCode('he')).toMatchObject({ ok: false, problem: { status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 30 } });
-  });
-});
 
 describe('quick sign-in', () => {
   it('unknown device removes the remembered user', async () => {
@@ -457,7 +328,7 @@ describe('forget', () => {
 describe('ending the session', () => {
   it('signOut signs out of the API and of Supabase, drops the client and reports signed_out', async () => {
     const h = harness(baseRoutes());
-    await h.auth.signIn('a@b.c', 'pw');
+    await signedIn(h);
     expect(await h.auth.signOut()).toEqual({ ok: true, data: null });
     expect(h.net.calls.find((c) => c.key === 'POST /auth/signout')?.headers.get('authorization')).toBe(`Bearer ${ACCESS}`);
     expect(h.supa.state.signOutCalls).toBe(1);
@@ -475,7 +346,7 @@ describe('ending the session', () => {
     const routes = baseRoutes();
     routes['GET /me'] = () => problem(401, 'SESSION_REVOKED');
     const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
+    await signedIn(h);
     expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { status: 401, code: 'SESSION_REVOKED' } });
     await vi.waitFor(() => expect(h.ended).toEqual(['revoked']));
     expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { code: 'UNAUTHENTICATED' } });
@@ -485,7 +356,7 @@ describe('ending the session', () => {
 
   it('Supabase dropping the session on its own ends it as revoked', async () => {
     const h = harness(baseRoutes());
-    await h.auth.signIn('a@b.c', 'pw');
+    await signedIn(h);
     for (const handler of h.supa.state.handlers) handler('SIGNED_OUT', null);
     await vi.waitFor(() => expect(h.ended).toEqual(['revoked']));
   });
@@ -493,7 +364,7 @@ describe('ending the session', () => {
   it('quit with network down finishes within 3 seconds', async () => {
     const routes = baseRoutes();
     const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
+    await signedIn(h);
     vi.useFakeTimers();
     // From here the network is dead: requests never answer, and neither does Supabase.
     routes['POST /auth/signout'] = () => new Promise<Response>(() => {});
@@ -515,7 +386,7 @@ describe('ending the session', () => {
   it('idle expiry warns, then ends the session as idle', async () => {
     vi.useFakeTimers();
     const h = harness(baseRoutes(), { idleMinutes: 5 });
-    await h.auth.signIn('a@b.c', 'pw');
+    await signedIn(h);
     await vi.advanceTimersByTimeAsync(4 * 60_000);
     expect(h.warnings).toEqual([60]);
     h.auth.stay();
@@ -529,7 +400,7 @@ describe('ending the session', () => {
   it('activity keeps the session alive', async () => {
     vi.useFakeTimers();
     const h = harness(baseRoutes(), { idleMinutes: 5 });
-    await h.auth.signIn('a@b.c', 'pw');
+    await signedIn(h);
     for (let i = 0; i < 4; i++) {
       await vi.advanceTimersByTimeAsync(3 * 60_000);
       h.auth.touch();
@@ -540,8 +411,8 @@ describe('ending the session', () => {
 
   it('a new sign-in replaces the previous session quietly', async () => {
     const h = harness(baseRoutes());
-    await h.auth.signIn('a@b.c', 'pw');
-    await h.auth.signIn('a@b.c', 'pw');
+    await signedIn(h);
+    await signedIn(h);
     expect(h.supa.state.created).toBe(2);
     expect(h.ended).toEqual([]);
     await vi.waitFor(() => expect(h.supa.state.signOutCalls).toBe(1));
@@ -549,8 +420,8 @@ describe('ending the session', () => {
 
   it('every teardown signs out with scope local, never global (the phone app stays signed in)', async () => {
     const h = harness(baseRoutes());
-    await h.auth.signIn('a@b.c', 'pw');
-    await h.auth.signIn('a@b.c', 'pw');
+    await signedIn(h);
+    await signedIn(h);
     await vi.waitFor(() => expect(h.supa.state.signOutCalls).toBe(1));
     await h.auth.signOut();
     expect(h.supa.state.signOutCalls).toBe(2);
@@ -559,132 +430,9 @@ describe('ending the session', () => {
 
   it('a session the server already ended is also forgotten with scope local', async () => {
     const h = harness(baseRoutes());
-    await h.auth.signIn('a@b.c', 'pw');
+    await signedIn(h);
     h.supa.state.handlers.forEach((cb) => cb('SIGNED_OUT', null));
     await vi.waitFor(() => expect(h.supa.state.signOutScopes).toEqual(['local']));
-  });
-});
-
-describe('phone step session', () => {
-  const PHONE_CHALLENGE = '5b0d7b0e-0f3b-4d07-9f6a-222222222222';
-  const NEW_ACCESS = 'NEW-ACCESS-ccc';
-  const NEW_REFRESH = 'NEW-REFRESH-ddd';
-  const verifyKey = `POST /auth/phone-challenges/${PHONE_CHALLENGE}/verify`;
-  const withSession = () =>
-    ok(200, {
-      verified: true,
-      next: 'admission',
-      session: { access_token: NEW_ACCESS, refresh_token: NEW_REFRESH, expires_at: 9_999_999_999, expires_in: 3600, token_type: 'bearer' },
-    });
-
-  it('the phone step tokens become the main session and stay out of the renderer', async () => {
-    const routes = { ...baseRoutes(), [verifyKey]: withSession };
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    const r = await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
-    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
-    expect(JSON.stringify(r)).not.toMatch(/NEW-ACCESS|NEW-REFRESH/);
-    expect(h.supa.state.setSessionCalls).toContainEqual({ access_token: NEW_ACCESS, refresh_token: NEW_REFRESH });
-    await h.api.call('me', []);
-    const meCall = h.net.calls.filter((c) => c.key === 'GET /me').at(-1);
-    expect(meCall?.headers.get('authorization')).toBe(`Bearer ${NEW_ACCESS}`);
-  });
-
-  it('an idempotent replay without tokens refreshes the session', async () => {
-    const routes = { ...baseRoutes(), [verifyKey]: () => ok(200, { verified: true, next: 'admission' }) };
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    const r = await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
-    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
-    expect(h.supa.state.refreshCalls).toBe(1);
-  });
-
-  it('tokens for another account end the session instead of switching to it', async () => {
-    const routes = { ...baseRoutes(), [verifyKey]: withSession };
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    h.supa.state.sessionUserId = 'someone-else';
-    const r = await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
-    expect(r).toMatchObject({ ok: false, problem: { status: 503, code: 'TEMPORARILY_UNAVAILABLE' } });
-    await vi.waitFor(() => expect(h.ended).toContain('revoked'));
-    expect(h.auth.client()).toBeNull();
-  });
-
-  it('a first-time phone step counts as signed in and starts the toast poller', async () => {
-    const routes = { ...baseRoutes(), [verifyKey]: withSession };
-    const onSignedIn = vi.fn();
-    const h = harness(routes, { onSignedIn });
-    await h.auth.signIn('a@b.c', 'pw');
-    expect(onSignedIn).not.toHaveBeenCalled();
-    await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
-    expect(onSignedIn).toHaveBeenCalledTimes(1);
-  });
-
-  it('the phone step remembers a staff user on this PC, as the desktop code does', async () => {
-    const routes = { ...baseRoutes(), [verifyKey]: withSession };
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    const r = await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
-    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
-    expect(h.net.count('POST /auth/desktop/devices')).toBe(1);
-    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
-    expect(await remembered.list()).toMatchObject([{ accountId: ACCOUNT, displayName: 'Dana Levi' }]);
-    // The new session's token signs the device request, not the first session's.
-    expect(h.net.calls.find((c) => c.key === 'POST /auth/desktop/devices')?.headers.get('authorization')).toBe(`Bearer ${NEW_ACCESS}`);
-  });
-
-  it('profileOf uses the branch staff_display_name when the card read fails', async () => {
-    const withName = {
-      ...me(['manager']),
-      branches: [{ branch_id: BRANCH, admission: 'admitted', staff_roles: ['manager'], staff_id: 's1', staff_display_name: 'Dana Manager' }],
-    };
-    const routes = {
-      ...baseRoutes(),
-      [verifyKey]: withSession,
-      'GET /me': () => ok(200, withName),
-      [`GET /branches/${BRANCH}/me/card`]: () => problem(500, 'INTERNAL'),
-    };
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
-    expect(await remembered.list()).toMatchObject([{ accountId: ACCOUNT, displayName: 'Dana Manager' }]);
-  });
-
-  it('a failed remember still answers the phone step as ok (no staff grant yet, or the server is down)', async () => {
-    const routes = { ...baseRoutes(), [verifyKey]: withSession, 'POST /auth/desktop/devices': () => problem(403, 'STAFF_GRANT_REQUIRED') };
-    const onSignedIn = vi.fn();
-    const h = harness(routes, { onSignedIn });
-    await h.auth.signIn('a@b.c', 'pw');
-    const r = await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
-    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
-    expect(onSignedIn).toHaveBeenCalledTimes(1);
-    expect(await remembered.list()).toEqual([]);
-    expect(h.auth.client()).not.toBeNull();
-  });
-
-  it('a failed adoption does not remember anyone', async () => {
-    const routes = { ...baseRoutes(), [verifyKey]: withSession };
-    const h = harness(routes);
-    await h.auth.signIn('a@b.c', 'pw');
-    h.supa.state.sessionUserId = 'someone-else';
-    await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
-    expect(h.net.count('POST /auth/desktop/devices')).toBe(0);
-  });
-
-  it('a failed adoption does not start the toast poller', async () => {
-    const routes = { ...baseRoutes(), [verifyKey]: withSession };
-    const onSignedIn = vi.fn();
-    const h = harness(routes, { onSignedIn });
-    await h.auth.signIn('a@b.c', 'pw');
-    h.supa.state.sessionUserId = 'someone-else';
-    await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
-    expect(onSignedIn).not.toHaveBeenCalled();
-  });
-
-  it('with nobody signed in there is nothing to adopt', async () => {
-    const h = harness(baseRoutes());
-    expect(await h.auth.adoptSession({ access_token: NEW_ACCESS, refresh_token: NEW_REFRESH })).toBe(false);
-    expect(h.supa.state.setSessionCalls).toEqual([]);
   });
 });
 
@@ -1154,7 +902,7 @@ describe('PIN sign-in, set and change', () => {
   const OLD_NAME = 'Old Name';
   const seedNamed = () =>
     remembered.upsert({ accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: null }, DEVICE_1, FUTURE_ISO);
-  /** Signs in through a quick code, so set and change have a session without touching the email paths. */
+  /** Signs in through a quick code, so set and change have a session. */
   async function signedIn(routes: Record<string, Handler>, opts: Parameters<typeof harness>[1] = {}) {
     const h = harness(routes, opts);
     await seedRemembered();
@@ -1442,12 +1190,6 @@ describe('secrets', () => {
       await record(h.auth.remembered());
       await record(h.api.call('me', []));
       await record(h.api.call('myCard', [BRANCH, 'trainer']));
-      // The older email paths, until they go.
-      await record(h.auth.signUp('a@b.c', 'pw'));
-      await record(h.auth.resetPassword('a@b.c'));
-      await record(h.auth.signIn('a@b.c', 'pw'));
-      await record(h.auth.startDesktopCode('he'));
-      await record(h.auth.verifyDesktopCode(CHALLENGE, '123456'));
       // Ending: forget and sign out.
       await record(h.auth.forget(ACCOUNT));
       await record(h.auth.signOut());
@@ -1465,6 +1207,6 @@ describe('secrets', () => {
     const text = inspect([seen, h.ended, h.warnings, logs], { depth: 12, maxStringLength: null, maxArrayLength: null, breakLength: Infinity });
     expect(SECRETS.filter((s) => text.includes(s.value)).map((s) => s.label)).toEqual([]);
     expect(text).not.toMatch(/access_token|refresh_token|device_token|pickup_token/);
-    expect(seen.length).toBeGreaterThan(30);
+    expect(seen.length).toBeGreaterThan(25);
   });
 });

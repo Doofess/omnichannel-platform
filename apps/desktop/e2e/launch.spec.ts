@@ -45,6 +45,12 @@ test('the auth bridge exposes exactly AUTH_KEYS', async () => {
   expect(keys).toEqual([...AUTH_KEYS].sort());
 });
 
+test('first sign-in asks for a phone number, not an email', async () => {
+  await expect(page.locator('input[type=tel]')).toBeVisible();
+  await expect(page.locator('input[type=email]')).toHaveCount(0);
+  await expect(page.locator('input[type=password]')).toHaveCount(0);
+});
+
 test('CSP is set', async () => {
   const outcome = await page.evaluate(() => fetch('https://example.com').then(() => 'reached', () => 'blocked'));
   expect(outcome).toBe('blocked');

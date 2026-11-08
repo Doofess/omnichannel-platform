@@ -18,11 +18,6 @@ import { registerBridgeIpc, type BridgeServices } from '../../src/main/ipc';
 const ok = { ok: true, data: null };
 function services() {
   const auth = {
-    signIn: vi.fn(async () => ok),
-    signUp: vi.fn(async () => ok),
-    resetPassword: vi.fn(async () => ok),
-    startDesktopCode: vi.fn(async () => ok),
-    verifyDesktopCode: vi.fn(async () => ok),
     remembered: vi.fn(async () => ok),
     quickStart: vi.fn(async () => ok),
     quickVerify: vi.fn(async () => ok),
@@ -121,8 +116,6 @@ describe('bridge ipc', () => {
   });
 
   it('strips the event: modules only get the arguments', async () => {
-    await invoke(CHANNELS.authSignIn, trusted, 'a@b.c', 'pw');
-    expect(s.auth.signIn).toHaveBeenCalledWith('a@b.c', 'pw');
     await invoke(CHANNELS.authQuickVerify, trusted, 'acct', 'chal', '123456');
     expect(s.auth.quickVerify).toHaveBeenCalledWith('acct', 'chal', '123456');
     await invoke(CHANNELS.apiCall, trusted, 'me', []);
@@ -131,12 +124,6 @@ describe('bridge ipc', () => {
 
   it('answers INVALID_REQUEST for arguments of the wrong type', async () => {
     const bad = [
-      [CHANNELS.authSignIn, 1, 'pw'],
-      [CHANNELS.authSignIn, 'a@b.c'],
-      [CHANNELS.authSignUp, {}, {}],
-      [CHANNELS.authResetPassword, null],
-      [CHANNELS.authStartDesktopCode, 'fr'],
-      [CHANNELS.authVerifyDesktopCode, 'x', 123456],
       [CHANNELS.authQuickStart, 'acct', 'xx'],
       [CHANNELS.authQuickVerify, 'a', 'b', ['1']],
       [CHANNELS.authForget, undefined],
@@ -146,7 +133,7 @@ describe('bridge ipc', () => {
       [CHANNELS.mediaImage, 'x'.repeat(5000)],
       [CHANNELS.mediaFile, { href: 'https://s/' }],
       [CHANNELS.mediaFile],
-      [CHANNELS.authSignIn, 'x'.repeat(5000), 'pw'],
+      [CHANNELS.authQuickStart, 'x'.repeat(5000), 'he'],
       [CHANNELS.mediaChoose, 'preview'],
       [CHANNELS.mediaChoose, '/etc/passwd'],
       [CHANNELS.mediaFromBytes, 'photo', 'JFIF'],
@@ -163,11 +150,17 @@ describe('bridge ipc', () => {
     for (const [channel, ...args] of bad) {
       expect(await invoke(channel, trusted, ...args)).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_REQUEST' } });
     }
-    expect(s.auth.signIn).not.toHaveBeenCalled();
+    expect(s.auth.quickStart).not.toHaveBeenCalled();
     expect(s.auth.forget).not.toHaveBeenCalled();
     expect(s.settings.setIdleMinutes).not.toHaveBeenCalled();
     expect(s.media.image).not.toHaveBeenCalled();
     expect(s.media.file).not.toHaveBeenCalled();
+  });
+
+  it('the_removed_auth_channels_are_not_handled', () => {
+    const removed = ['signIn', 'signUp', 'resetPassword', 'startDesktopCode', 'verifyDesktopCode'].map((n) => `desktop:auth:${n}`);
+    expect(removed.filter((c) => handlers.has(c))).toEqual([]);
+    expect(removed.filter((c) => (Object.values(CHANNELS) as string[]).includes(c))).toEqual([]);
   });
 
   const NEW_AUTH_CHANNELS = [

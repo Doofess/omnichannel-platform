@@ -55,17 +55,6 @@ export function registerBridgeIpc({ auth, api, settings, inbox, media, tiles, up
   };
   const ok = (): BridgeResult<null> => ({ ok: true, data: null });
 
-  handle(CHANNELS.authSignIn, (email, password) =>
-    text(email) && text(password) ? auth.signIn(email, password) : invalidRequest(),
-  );
-  handle(CHANNELS.authSignUp, (email, password) =>
-    text(email) && text(password) ? auth.signUp(email, password) : invalidRequest(),
-  );
-  handle(CHANNELS.authResetPassword, (email) => (text(email) ? auth.resetPassword(email) : invalidRequest()));
-  handle(CHANNELS.authStartDesktopCode, (l) => (locale(l) ? auth.startDesktopCode(l) : invalidRequest()));
-  handle(CHANNELS.authVerifyDesktopCode, (challengeId, code) =>
-    text(challengeId) && text(code) ? auth.verifyDesktopCode(challengeId, code) : invalidRequest(),
-  );
   handle(CHANNELS.authRemembered, () => auth.remembered());
   handle(CHANNELS.authQuickStart, (accountId, l) =>
     text(accountId) && locale(l) ? auth.quickStart(accountId, l) : invalidRequest(),
