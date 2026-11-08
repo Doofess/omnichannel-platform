@@ -317,8 +317,9 @@ export function createAuthService(deps: AuthDeps): AuthService {
           photoDataUrl = await fetchPhoto(card.photo.url);
         } catch (error) {
           logFailure('could not fetch the staff photo', error);
-          complete = false;
         }
+        // A visible photo that gave no picture (thrown, an error answer, an unusable body) is a failed read, not a removal.
+        complete = photoDataUrl !== null;
       }
       return { displayName: branchName || card.display_name, photoDataUrl, complete };
     } catch (error) {

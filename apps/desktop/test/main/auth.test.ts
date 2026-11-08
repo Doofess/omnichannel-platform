@@ -1334,6 +1334,18 @@ describe('PIN sign-in, set and change', () => {
       expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
     });
 
+    it('a_pin_sign_in_keeps_the_photo_when_the_photo_answer_is_an_error', async () => {
+      const routes = baseRoutes();
+      routes['GET /me'] = meWithPhone;
+      routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card(PHOTO_URL));
+      routes[`GET ${PHOTO_URL}`] = () => new Response('unavailable', { status: 503 });
+      const h = harness(routes);
+      await seedWithPhoto();
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([{ accountId: ACCOUNT, photoDataUrl: STORED_PHOTO }]);
+      expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    });
+
     it('a_pin_sign_in_refreshes_the_tile_from_a_full_profile', async () => {
       const routes = baseRoutes();
       routes['GET /me'] = meWithPhone;
