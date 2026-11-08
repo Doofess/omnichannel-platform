@@ -74,7 +74,7 @@ fun RecoveryDialog(model: RecoveryModel, work: CoroutineScope, onDone: () -> Uni
                 value = s.reason,
                 onValueChange = model::setReason,
                 label = str(K.STAFF_REASON),
-                multiline = true, maxLength = 500,
+                multiline = true, maxLength = 200,
                 modifier = Modifier.testTag("recovery-reason"),
             )
             OmniButton(

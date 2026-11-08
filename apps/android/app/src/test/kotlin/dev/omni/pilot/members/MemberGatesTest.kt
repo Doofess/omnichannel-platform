@@ -197,4 +197,15 @@ class MemberGatesTest {
         assertTrue(gates(ActingRole.trainer, otherTrainee, "s1", ask = true).canAskFree)
         assertFalse(gates(ActingRole.trainer, ownTrainee, "s1").canAskFree)
     }
+
+    @Test fun no_revoke_or_number_change_on_the_actors_own_member_record() {
+        val perms = setOf("members.sessions_revoke", "accounts.recover")
+        val staff = staffPowers(perms, ActingRole.manager)
+        val member = MemberPageFixtures.member()
+        val other = memberGates(ActingRole.manager, member, null, staff, false, requestPowers(perms), ownMemberId = "someone-else")
+        assertTrue(other.canRevokeSessions && other.canRecover)
+        val own = memberGates(ActingRole.manager, member, null, staff, false, requestPowers(perms), ownMemberId = member.id)
+        assertFalse(own.canRevokeSessions)
+        assertFalse(own.canRecover)
+    }
 }

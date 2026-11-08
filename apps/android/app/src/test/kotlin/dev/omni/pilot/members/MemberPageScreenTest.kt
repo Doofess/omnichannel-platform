@@ -304,7 +304,9 @@ class MemberPageScreenTest {
 
     // ---- sign out of all devices and the number change (plan P2, Task 6) ----
 
+    // The actor's own member record (the fixture's m1) shows no account buttons, so these pages belong to someone else.
     private fun meWith(vararg permissions: String) = MemberFixtures.meAllowing(ActingRole.manager, *permissions)
+        .let { me -> me.copy(branches = me.branches.map { it.copy(member_id = "the-actor") }) }
 
     @Test fun `the account buttons show only with their permissions`() {
         show(me = meWith("members.sessions_revoke"))

@@ -139,7 +139,7 @@ class SeriesFormViewModel(
         try {
             val member = api.member(acting.branchId, role, memberId)
             val own = acting.ownStaffId()
-            val gates = memberGates(role, member, own, acting.staff, acting.mayCouples, acting.powers)
+            val gates = memberGates(role, member, own, acting.staff, acting.mayCouples, acting.powers, acting.memberId)
             if (!gates.canStand) {
                 _state.update { it.copy(member = member, allowed = false, waiting = false, loadError = null) }
                 return

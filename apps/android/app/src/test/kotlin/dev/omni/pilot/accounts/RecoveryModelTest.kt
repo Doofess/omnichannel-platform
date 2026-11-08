@@ -108,4 +108,10 @@ class RecoveryModelTest {
         assertEquals(1, done)
         assertEquals(K.RECOVERY_DONE, Feedback.message.value)
     }
+
+    @Test fun reason_stops_at_200_characters() {
+        val m = model(AccountsFixtures.member)
+        m.setReason("y".repeat(250))
+        assertEquals("y".repeat(200), m.state.value.reason)
+    }
 }

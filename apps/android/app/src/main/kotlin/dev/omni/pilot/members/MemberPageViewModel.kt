@@ -143,7 +143,7 @@ class MemberPageViewModel(
                 acting.branchId, role,
                 AppointmentQuery(view = "upcoming", memberId = memberId, limit = UPCOMING_LIMIT),
             ).data
-            val gates = memberGates(role, member, own, acting.staff, acting.mayCouples, acting.powers)
+            val gates = memberGates(role, member, own, acting.staff, acting.mayCouples, acting.powers, acting.memberId)
             val standing = if (gates.canStand) readStanding(member) else null
             if (mine != gen.get()) return false
             _state.update {
