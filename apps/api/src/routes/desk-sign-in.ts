@@ -11,6 +11,7 @@ import { jsonObject, parseBody, stringField } from '../http/body.js';
 import { clientIp, ipDigest, ipKeyFrom, keyDigest } from '../http/client-ip.js';
 import { mapPgError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
+import { deskReferenceDigest, deskReferenceKeyFrom, newDeskReference } from '../verification/desk-reference.js';
 import { ISSUE_RESPONSE_FLOOR_MS } from '../verification/limits.js';
 import { limitsFor, takePublicLimit } from '../verification/public-limits.js';
 import { atLeast } from '../verification/send.js';
@@ -28,6 +29,7 @@ export function deskSignInRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
   const limits = limitsFor(deps);
   const ipKey = ipKeyFrom(deps.env);
+  const referenceKey = deskReferenceKeyFrom(deps.env);
 
   routes.post('/', async (c) => {
     const raw = await jsonObject(c);
@@ -46,12 +48,15 @@ export function deskSignInRoutes(deps: AppDeps): Hono<AppEnv> {
       const ip = ipDigest(ipKey, clientIp(c));
       await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.deskIpHour, ip));
       await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.deskPhoneHour, keyDigest(ipKey, `${phone}|${ip.toString('hex')}`)));
+      // The reference is made here and goes only to the person; the database gets its keyed digest and nothing else.
+      const reference = newDeskReference();
+      const referenceDigest = deskReferenceDigest(referenceKey, reference);
       const opened = await withPublicWrite(deps.db, async (tx) => {
         try {
-          const rows = await tx.execute<{ reference: string; expires_at: string }>(sql`
-            select reference, expires_at::text as expires_at
+          const rows = await tx.execute<{ expires_at: string }>(sql`
+            select expires_at::text as expires_at
               from app.desk_sign_in_open(${body.branch_id}::uuid, ${phone}, ${body.install_id.toLowerCase()}::uuid,
-                                         ${body.client}, ${digest}::bytea)`);
+                                         ${body.client}, ${digest}::bytea, ${referenceDigest}::bytea)`);
           const row = rows[0];
           if (row === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
           return row;
@@ -61,7 +66,7 @@ export function deskSignInRoutes(deps: AppDeps): Hono<AppEnv> {
       });
       return ok(
         c,
-        { reference: opened.reference, pickup_token: token, expires_at: new Date(opened.expires_at).toISOString() },
+        { reference, pickup_token: token, expires_at: new Date(opened.expires_at).toISOString() },
         { status: 201 },
       );
     });

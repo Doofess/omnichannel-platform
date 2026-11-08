@@ -133,7 +133,7 @@ describe('final copy (D204)', () => {
   });
 
   it('fills every occurrence of a repeated placeholder', () => {
-    const text = t('desk.confirmApprove', { lang: 'he', form: 'slash' }, { name: 'Dana', reference: 'A1B2C3' });
+    const text = fill('{name} and {name} again', { name: 'Dana' }, 'he');
     expect(text).not.toContain('{name}');
     expect(text.split('Dana').length - 1).toBe(2);
   });
@@ -224,5 +224,67 @@ describe('Hebrew prefix hyphen', () => {
   it('leaves English untouched', () => {
     expect(fill('to {name}', { name: 'Synthetic' }, 'en')).toBe('to Synthetic');
     expect(fill('ל{name}', { name: 'Synthetic' }, 'en')).toBe('ל{name}'.replace('{name}', 'Synthetic'));
+  });
+});
+
+describe('sign-in removal (plan R)', () => {
+  const REMOVED_KEYS = [
+    'signIn.google',
+    'signIn.apple',
+    'signIn.emailPassword',
+    'signIn.signUp',
+    'signIn.email',
+    'signIn.password',
+    'signIn.submit',
+    'signIn.forgotPassword',
+    'signIn.resetSent',
+    'signIn.checkEmail',
+    'signIn.wrongCredentials',
+    'signIn.enterEmail',
+    'signIn.emailNotConfirmed',
+    'signIn.confirmed',
+    'resetPassword.title',
+    'resetPassword.field',
+    'resetPassword.submit',
+    'resetPassword.done',
+    'resetPassword.linkInvalid',
+    'deskPending.checkAgain',
+    'deskPending.expired',
+    'desk.confirmApprove',
+  ];
+  const REMOVED_CODES = [
+    'RECENT_AUTH_REQUIRED',
+    'EMAIL_VERIFICATION_REQUIRED',
+    'PHONE_CHANGE_NOT_ALLOWED',
+  ];
+
+  it('the removed sign-in keys are gone', () => {
+    for (const key of REMOVED_KEYS) {
+      expect(key in en, `en ${key}`).toBe(false);
+      expect(key in he, `he ${key}`).toBe(false);
+    }
+  });
+
+  it('removed error codes have no text', () => {
+    const source = readFileSync(new URL('../src/errors.ts', import.meta.url), 'utf8');
+    for (const code of REMOVED_CODES) {
+      expect(new RegExp(`^\\s+${code}:`, 'm').test(source), code).toBe(false);
+      expect(code in ERROR_HTTP_STATUS, code).toBe(false);
+    }
+  });
+
+  it('DESKTOP_CODE_REQUIRED reads the approved text', () => {
+    expect(errorMessage('DESKTOP_CODE_REQUIRED', { lang: 'en', form: 'slash' })).toBe(
+      'A new WhatsApp code is needed first. Request a code and try again.',
+    );
+    expect(errorMessage('DESKTOP_CODE_REQUIRED', { lang: 'he', form: 'masculine' })).toBe(
+      'צריך קודם קוד אימות חדש בוואטסאפ. בקש קוד ונסה שוב.',
+    );
+    expect(errorMessage('DESKTOP_CODE_REQUIRED', { lang: 'he', form: 'feminine' })).toBe(
+      'צריך קודם קוד אימות חדש בוואטסאפ. בקשי קוד ונסי שוב.',
+    );
+    expect(errorMessage('DESKTOP_CODE_REQUIRED', { lang: 'he', form: 'slash' })).toBe(
+      'צריך קודם קוד אימות חדש בוואטסאפ. בקש/י קוד ונסה/י שוב.',
+    );
   });
 });

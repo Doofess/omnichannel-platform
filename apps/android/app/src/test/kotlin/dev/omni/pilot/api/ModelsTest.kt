@@ -5,7 +5,6 @@ import dev.omni.pilot.api.model.CoupleResult
 import dev.omni.pilot.api.model.LinkCoupleBody
 import dev.omni.pilot.api.model.DurationBody
 import dev.omni.pilot.api.model.Me
-import dev.omni.pilot.api.model.MeDeskVerificationState
 import dev.omni.pilot.api.model.Package
 import dev.omni.pilot.api.model.PackageKind
 import dev.omni.pilot.api.model.PermissionState
@@ -15,7 +14,6 @@ import dev.omni.pilot.api.model.StandingSeriesState
 import dev.omni.pilot.api.model.Transport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,22 +30,9 @@ class ModelsTest {
     @Test fun `unknown keys are ignored and absent optionals are null`() {
         val me = OmniJson.json.decodeFromString(
             Me.serializer(),
-            """{"account_id":"a","account_version":1,"language":"he","profile_completion_required":false,"phone_verification_required":true,"branches":[],"capabilities":[],"passkey_enrollment_available":false,"future_field":{"x":1}}""",
+            """{"account_id":"a","account_version":1,"language":"he","profile_completion_required":false,"verified_phone_e164":null,"branches":[],"capabilities":[],"passkey_enrollment_available":false,"pin_set":false,"future_field":{"x":1}}""",
         )
         assertNull(me.verified_phone_e164)
-        assertNull(me.desk_verification)
-    }
-
-    @Test fun `the desk verification union decodes into one class with an open state`() {
-        val json = MeFixtures.withAdmission("pending").replace(
-            """"desk_verification":null""",
-            """"desk_verification":{"state":"open","branch_id":"b1","phone_e164":"+972501234567","requested_at":"t","reference":"R1"}""",
-        )
-        val desk = OmniJson.json.decodeFromString(Me.serializer(), json).desk_verification
-        assertNotNull(desk)
-        assertEquals(MeDeskVerificationState.OPEN, desk!!.state)
-        assertEquals("R1", desk.reference)
-        assertNull(desk.decided_at)
     }
 
     @Test fun `a request omits absent optionals and never sends nulls`() {

@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { describe, expect, it } from 'vitest';
 import {
@@ -7,11 +7,12 @@ import {
   STAFF_ROLES,
   type StaffRole,
 } from '../../../packages/booking-domain/src/roles.js';
-import { asApi, owner, type ApiContext } from './support/db.js';
+import { asApi, asApiRaw, owner, type ApiContext } from './support/db.js';
 import {
   assignTrainer,
   bookConsultantMeeting,
   bookTrainerSession,
+  deskReference,
   insertAppointment,
   randomPhone,
   seedAccount,
@@ -424,7 +425,7 @@ describe('members.admission: revoke and in-person recovery', () => {
 });
 
 describe('members.desk_verify: desk verification decisions', () => {
-  /** A waiting member with an open desk request for a registered phone. */
+  /** A person at the desk with an open sign_in request for a registered phone, opened the way the P1 route opens it. */
   async function desk(b: Branch) {
     const phone = randomPhone();
     const { memberId } = await seedMember(b, { phone });
@@ -434,15 +435,13 @@ describe('members.desk_verify: desk verification decisions', () => {
         insert into app.phone_registry (id, organization_id, branch_id, member_id, phone_e164, registered_by_staff_id)
         values (${randomUUID()}, ${b.orgId}, ${b.branchId}, ${memberId}, ${phone}, ${staffId})`;
     });
-    const accountId = await seedAccount();
-    const sessionId = await seedSession(accountId);
-    const waiting: Actor = { accountId, sessionId, role: 'account' };
-    await asApi(ctxOf(b, waiting), async (tx) => {
-      await tx`select app.desk_request_open(${b.branchId}::uuid, ${phone})`;
-    });
-    const [row] = await owner`
-      select id from app.desk_verification_requests where account_id = ${accountId} and state = 'open'`;
-    return { memberId, requestId: row!['id'] as string };
+    const digest = createHash('sha256').update(randomBytes(32)).digest();
+    const { digest: referenceDigest } = deskReference();
+    await asApiRaw(
+      (tx) => tx`select * from app.desk_sign_in_open(${b.branchId}::uuid, ${phone}, ${randomUUID()}::uuid, 'android', ${digest}, ${referenceDigest})`,
+    );
+    const [row] = await owner`select id from app.desk_verification_requests where pickup_digest = ${digest}`;
+    return { memberId, requestId: row!['id'] as string, referenceDigest };
   }
 
   it('only members.desk_verify roles list open requests (the receptionist keeps access, the fitness manager is refused)', async () => {
@@ -456,7 +455,7 @@ describe('members.desk_verify: desk verification decisions', () => {
     const w = await world();
     const d = await desk(w.b);
     await expectByRole(w, STAFF_ROLES, ['receptionist', ...NO_FITNESS], 'forbidden', (tx) => tx`
-      select app.desk_request_approve(${d.requestId}::uuid, ${d.memberId}::uuid, null::uuid)`);
+      select app.desk_sign_in_approve(${d.requestId}::uuid, ${d.referenceDigest}, ${d.memberId}::uuid, null::uuid)`);
   });
 
   it('only members.desk_verify roles decline a request', async () => {

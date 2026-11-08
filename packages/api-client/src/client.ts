@@ -15,12 +15,9 @@ import {
   CreditRequestList,
   DeskDecision,
   DeskRequestList,
-  DeskRequestOpened,
   DeskSignInOpened,
   DeskSignInStatus,
   DesktopChallengeIssued,
-  DesktopCodeVerified,
-  DesktopDeviceIssued,
   DesktopQuickSession,
   DesktopRevoked,
   DeskRequestWithdrawn,
@@ -40,9 +37,7 @@ import {
   MonthlyReport,
   Ok,
   OkList,
-  PhoneChallengeIssued,
   OverlapConflict as OverlapConflictSchema,
-  PhoneVerified,
   PreparedReminder,
   Preferences,
   Provider,
@@ -107,15 +102,12 @@ import {
   type CertificateDeleteBody,
   type CertificatePatchBody,
   type DeskApproveBody,
-  type DeskRequestBody,
   type DeskSignInBody,
   type RecoveryBody,
   type RevokeSessionsBody,
   type SignInCodeBody,
   type SignInVerifyBody,
   type InboxQuery,
-  type PhoneChallengeBody,
-  type PhoneVerifyBody,
   type PreferencesBody,
   type RegisterDeviceBody,
   type RevokeDeviceBody,
@@ -361,18 +353,8 @@ export function createApiClient(o: ApiClientOptions) {
     signOut: async (b?: SignoutBody, m?: Mutation): Promise<void> => {
       await call('POST', '/auth/signout', z.unknown(), { body: b ?? {}, mutation: m, mutating: true });
     },
-    startPhoneChallenge: (b: PhoneChallengeBody, m?: Mutation) =>
-      post('/auth/phone-challenges', PhoneChallengeIssued, b, m),
-    verifyPhoneChallenge: (id: string, b: PhoneVerifyBody, m?: Mutation) =>
-      post(`/auth/phone-challenges/${encodeURIComponent(id)}/verify`, PhoneVerified, b, m),
-    // Desktop sign-in (plan 23). The first three act on the signed-in session; the last three are public and send no
-    // authorization header: the device token in the body is the credential, and none of them is recorded for idempotency.
-    desktopStartCode: (locale: 'he' | 'en', m?: Mutation) =>
-      post('/auth/desktop/sign-in-challenges', DesktopChallengeIssued, { locale }, m),
-    desktopVerifyCode: (id: string, code: string, m?: Mutation) =>
-      post(`/auth/desktop/sign-in-challenges/${encodeURIComponent(id)}/verify`, DesktopCodeVerified, { code }, m),
-    desktopIssueDevice: (installId: string) =>
-      one('POST', '/auth/desktop/devices', DesktopDeviceIssued, { body: { install_id: installId } }),
+    // Desktop quick sign-in (plan 23). Public: no authorization header; the device token in the body is the credential,
+    // and none of these is recorded for idempotency.
     desktopQuickStart: (deviceToken: string, locale: 'he' | 'en') =>
       one('POST', '/auth/desktop/quick-challenges', DesktopChallengeIssued, {
         body: { device_token: deviceToken, locale },
@@ -411,8 +393,6 @@ export function createApiClient(o: ApiClientOptions) {
     recoverAccount: (branchId: string, b: RecoveryBody, role: ActingRole, m?: Mutation) =>
       post(`/branches/${encodeURIComponent(branchId)}/recoveries`, RecoveryStarted, b, m, role),
     checkAdmission: (b: AdmissionCheckBody, m?: Mutation) => post('/me/admission-checks', AdmissionResult, b, m),
-    openDeskRequest: (b: DeskRequestBody, m?: Mutation) => post('/auth/desk-verification', DeskRequestOpened, b, m),
-    withdrawDeskRequest: (m?: Mutation) => post('/auth/desk-verification/withdraw', DeskRequestWithdrawn, {}, m),
     listDeskRequests: (branchId: string, role: ActingRole) =>
       one('GET', `/branches/${encodeURIComponent(branchId)}/desk-verifications`, DeskRequestList, { role }),
     approveDeskRequest: (branchId: string, id: string, b: DeskApproveBody, role: ActingRole, m?: Mutation) =>

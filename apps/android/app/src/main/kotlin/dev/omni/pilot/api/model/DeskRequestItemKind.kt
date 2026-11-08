@@ -8,7 +8,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 value class DeskRequestItemKind(val value: String) {
     companion object {
-        val ATTACH = DeskRequestItemKind("attach")
         val SIGN_IN = DeskRequestItemKind("sign_in")
     }
 }

@@ -17,8 +17,7 @@ function testDeps(): AppDeps {
       VERIFY_MODE: 'fake',
       STORAGE_MODE: 'memory',
       WHATSAPP_GRAPH_VERSION: 'v27.0',
-      APPLE_ENABLED: false,
-    },
+        },
     db: {} as Db,
     verifyJwt: async () => {
       throw new DomainError('UNAUTHENTICATED');

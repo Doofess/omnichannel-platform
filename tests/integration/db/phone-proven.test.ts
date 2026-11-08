@@ -33,24 +33,38 @@ async function oldSession(a: { accountId: string }, atRevision: number): Promise
   return { accountId: a.accountId, sessionId, role: 'account' };
 }
 
-/** An account waiting for a code, with a session at revision 0 and an open desk request for `phone`. */
+/**
+ * An account waiting at the desk, with a session at revision 0 and an open `attach` request for `phone`. Plan R removed
+ * the functions that opened and approved such requests, so the state is seeded through the owner connection; the
+ * function under test (app.account_phone_proven) still reads approved requests.
+ */
 async function waiting(b: Branch, phone: string) {
   const accountId = await seedAccount();
   const sessionId = await seedSession(accountId);
   const actor: Actor = { accountId, sessionId, role: 'account' };
-  await asApi({ orgId: b.orgId, branchId: b.branchId, actor }, async (tx) => {
-    await tx`select app.desk_request_open(${b.branchId}::uuid, ${phone})`;
-  });
   const [row] = await owner`
-    select id from app.desk_verification_requests where account_id = ${accountId} and state = 'open'`;
+    insert into app.desk_verification_requests (organization_id, branch_id, account_id, phone_e164, kind, state)
+    values (${b.orgId}, ${b.branchId}, ${accountId}, ${phone}, 'attach', 'open')
+    returning id`;
   return { actor, requestId: row?.['id'] as string };
 }
 
+/** What the removed desk approval left behind: the account holds the phone at a new proof revision, and the request is approved at it. */
 async function approve(b: Branch, requestId: string, memberId: string | null, staffId: string | null) {
   const staff = await seedStaffActor(b, 'receptionist', { write: true });
-  await asApi({ orgId: b.orgId, branchId: b.branchId, actor: staff }, async (tx) => {
-    await tx`select app.desk_request_approve(${requestId}::uuid, ${memberId}::uuid, ${staffId}::uuid)`;
-  });
+  const [req] = await owner`select account_id, phone_e164 from app.desk_verification_requests where id = ${requestId}`;
+  const [acc] = await owner`
+    update app.app_accounts
+       set verified_phone_e164 = ${req?.['phone_e164'] as string}, phone_verified_at = now(),
+           phone_proof_revision = phone_proof_revision + 1
+     where id = ${req?.['account_id'] as string}
+    returning phone_proof_revision::int as rev`;
+  await owner`
+    update app.desk_verification_requests
+       set state = 'approved', member_id = ${memberId}, subject_staff_id = ${staffId}, phone_proof_revision = ${acc?.['rev'] as number},
+           decided_by_staff_id = ${staff.staffId!}, decided_role = 'receptionist', decided_session_id = ${staff.sessionId},
+           decided_at = now()
+     where id = ${requestId}`;
 }
 
 describe('app.account_phone_proven', () => {

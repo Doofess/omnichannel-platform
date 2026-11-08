@@ -8,10 +8,9 @@ data class DeskRequestItem(
     val id: String,
     val phone_e164: String,
     val requested_at: String,
-    val reference: String,
     val member: DeskRequestItemMember?,
     val staff: DeskRequestItemStaff?,
     val version: Int,
-    val kind: DeskRequestItemKind? = null,
-    val client: DeskRequestItemClient? = null,
+    val kind: DeskRequestItemKind,
+    val client: DeskRequestItemClient,
 )

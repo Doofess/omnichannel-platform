@@ -80,13 +80,15 @@ const WORKER_WRITTEN = [
 // D201 (and D287's org_counters): reached only through SECURITY DEFINER functions. Forced row level security, no policy and no grant for app_api
 // (desk-verification.test.ts asserts it). couple_link_requests is history for the owner and the operator since plan 33
 // (couple-requests-closed.test.ts). review_phones is written by the operator only and read through
-// app.sign_in_review_phone_ok (review-demo.test.ts).
+// app.sign_in_review_phone_ok (review-demo.test.ts). phone_challenges joined them in plan R (sign-in-removal.test.ts):
+// no API statement touches it since the phone route went, and the sign-in functions reach it as its owner.
 const FUNCTION_ONLY = [
   'couple_link_requests',
   'desk_verification_requests',
   'desktop_devices',
   'desktop_pins',
   'org_counters',
+  'phone_challenges',
   'public_limit_events',
   'review_phones',
 ] as const;
@@ -121,11 +123,9 @@ const SCOPE_ACCOUNT = [
   'app_accounts',
   'session_access',
   'account_auth_methods',
-  'auth_flow_contexts',
   'device_push_tokens',
   'push_attempts',
   'api_operations',
-  'phone_challenges',
   // plan 22: private per account, no organisation or branch column
   'user_type_colours',
   'user_appointment_colours',
@@ -586,7 +586,7 @@ describe('tenant isolation', () => {
     const session = async (id: string) => void sessions.set(id, await seedSession(id));
     const method = (id: string) => owner`
       insert into app.account_auth_methods (account_id, provider_method_id, kind)
-      values (${id}, ${'pm-' + randomUUID()}, 'google')`;
+      values (${id}, ${'pm-' + randomUUID()}, 'passkey')`;
     const device = (id: string) => owner`
       insert into app.device_push_tokens
         (account_id, installation_id, platform, transport, token_ciphertext, token_fingerprint, permission_state)

@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { asApiRaw, expectRule, expectSqlState, owner } from './support/db.js';
 import {
   randomPhone,
-  seedAccount,
   seedBranch,
   seedMemberActor,
   seedSession,
@@ -30,14 +29,18 @@ async function inCtx<T>(actor: Actor, fn: (tx: postgres.TransactionSql) => Promi
   })) as T;
 }
 
-const assure = (a: Actor) => inCtx(a, (tx) => tx`select app.mark_session_assured()`);
+// A session that has just proved a code, seeded through the owner connection (the function that did it went with the old
+// Windows code step; the phone and desk sign-ins register their sessions assured).
+const assure = (a: Actor) =>
+  owner`update app.session_access set assured_at = now() where id = ${a.sessionId} and account_id = ${a.accountId}`;
 
+/** Issues a device the way the phone and desk sign-ins do: app.desktop_device_issue_for for the actor's own session. */
 async function issue(a: Actor, digest: Buffer, install: string = randomUUID()) {
-  const rows = await inCtx(
-    a,
-    (tx) => tx`select * from app.desktop_device_issue(${install}::uuid, ${digest}, ${'30 days'}::interval)`,
-  );
-  return { deviceId: rows[0]?.['device_id'] as string, expiresAt: rows[0]?.['expires_at'] as Date };
+  const rows = await owner`
+    select app.desktop_device_issue_for(${a.accountId}::uuid, ${a.sessionId}::uuid, ${install}::uuid, ${digest},
+                                        ${'30 days'}::interval) as expires_at`;
+  const [dev] = await owner`select id from app.desktop_devices where token_digest = ${digest}`;
+  return { deviceId: dev?.['id'] as string, expiresAt: rows[0]?.['expires_at'] as Date };
 }
 
 const find = (digest: Buffer) =>
@@ -69,6 +72,15 @@ const complete = (challenge: string, digest: Buffer, next: Buffer) =>
     (tx) => tx`select * from app.desktop_quick_complete(${challenge}::uuid, ${digest}, ${next}, ${'30 days'}::interval)`,
   );
 
+/** A failed `sign_in` challenge for the phone (another class of sends and checks), seeded through the owner connection. */
+async function signInRow(phone: string, attempts = 0) {
+  await owner`
+    insert into app.phone_challenges
+      (account_id, session_id, purpose, install_id, client, client_key, phone_e164, state, attempts, max_attempts, expires_at, resend_after)
+    values (null, null, 'sign_in', ${randomUUID()}::uuid, 'android', ${randomUUID()}, ${phone}, 'failed', ${attempts}, 5,
+            now() + interval '5 minutes', now() - interval '1 minute')`;
+}
+
 /** A trainer account with a device already issued. */
 async function staffWithDevice() {
   const b = await seedBranch();
@@ -79,7 +91,7 @@ async function staffWithDevice() {
   return { b, actor, digest, device, phone: actor.phone as string };
 }
 
-describe('app.desktop_device_issue', () => {
+describe('app.desktop_device_issue_for', () => {
   it('issue needs an assured session', async () => {
     const b = await seedBranch();
     const actor = await seedStaffActor(b, 'receptionist');
@@ -131,12 +143,12 @@ describe('app.desktop_device_issue', () => {
     await expectRule(issue(actor, token()), 'STAFF_GRANT_REQUIRED');
   });
 
-  it('issue without a live session is UNAUTHENTICATED', async () => {
+  it('issue on a revoked session is DESKTOP_CODE_REQUIRED', async () => {
     const b = await seedBranch();
     const actor = await seedStaffActor(b, 'trainer');
     await assure(actor);
     await owner`update app.session_access set state = 'revoked' where id = ${actor.sessionId}`;
-    await expectRule(issue(actor, token()), 'UNAUTHENTICATED');
+    await expectRule(issue(actor, token()), 'DESKTOP_CODE_REQUIRED');
   });
 
   it('issuing again for the same install replaces the old row', async () => {
@@ -247,39 +259,18 @@ describe('app.desktop_quick_start', () => {
     expect(await owner`select 1 from app.phone_challenges where account_id = ${actor.accountId}`).toHaveLength(5);
   });
 
-  it('the hourly cap counts other purposes of the account, but not other classes of sends to the same phone', async () => {
-    const { actor, digest, phone } = await staffWithDevice();
-    // five phone_attach rows of this account within the hour use the cap up
-    for (let i = 0; i < 5; i++) {
-      await owner`
-        insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, expires_at, resend_after)
-        values (${actor.accountId}, ${actor.sessionId}, 'phone_attach', ${randomPhone()}, 'failed',
-                now() + interval '5 minutes', now() - interval '1 minute')`;
-    }
-    expect((await start(digest)).wait).toBeGreaterThan(0);
-    // another account's phone_attach sends to this phone are a different class and no longer use up the quick cap
-    // (the Windows PIN-unlock code must still arrive when others send to the same number)
+  it('sends of another class to the same phone do not use up the quick cap', async () => {
+    // five sign_in sends to the phone: the Windows PIN-unlock code must still arrive when others send to the same number
     const other = await staffWithDevice();
-    const other2 = await seedAccount();
-    const sess2 = await seedSession(other2);
-    for (let i = 0; i < 5; i++) {
-      await owner`
-        insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, expires_at, resend_after)
-        values (${other2}, ${sess2}, 'phone_attach', ${other.phone}, 'failed', now() + interval '5 minutes', now() - interval '1 minute')`;
-    }
+    for (let i = 0; i < 5; i++) await signInRow(other.phone);
     expect((await start(other.digest)).wait).toBe(0);
-    void phone;
   });
 
   it('a phone paused by the failed-check cap gets no new code, but only its own class pauses it', async () => {
     const { actor, digest, phone, device } = await staffWithDevice();
-    const other = await seedAccount();
-    const sess = await seedSession(other);
-    // ten failed phone_attach checks pause phone_attach and sign_in, not the Windows PIN-unlock code
-    await owner`
-      insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts, expires_at, resend_after)
-      values (${other}, ${sess}, 'phone_attach', ${phone}, 'failed', 5, 5, now() + interval '5 minutes', now() - interval '1 minute'),
-             (${other}, ${sess}, 'phone_attach', ${phone}, 'failed', 5, 5, now() + interval '5 minutes', now() - interval '1 minute')`;
+    // ten failed sign_in checks pause sign_in, not the Windows PIN-unlock code
+    await signInRow(phone, 5);
+    await signInRow(phone, 5);
     const unaffected = await start(digest);
     expect(unaffected.id).not.toBeNull();
     // ten failed desktop_quick checks pause it
@@ -331,10 +322,9 @@ describe('app.desktop_quick_attempt', () => {
     const second = await start(digest);
     for (let i = 0; i < 5; i++) await attempt(first.id!, digest);
     for (let i = 0; i < 5; i++) await attempt(second.id!, digest);
-    // a phone_attach check on a session of another account is a different class and does not see the quick cap
-    const asker = await seedVerifiedActor();
-    const wait = await inCtx(asker, (tx) => tx`select app.code_phone_check_wait(${phone}, 10) as wait`);
-    expect(Number(wait[0]?.['wait'])).toBe(0);
+    // a check of the other class (sign_in) does not see the quick cap
+    const [other] = await owner`select app.phone_failed_check_wait(${phone}, 10, false) as wait`;
+    expect(Number(other?.['wait'])).toBe(0);
     // and the next quick attempt on a fresh challenge is held back before it is counted
     await owner`update app.phone_challenges set state = 'failed' where id in (${first.id!}, ${second.id!})`;
     const third = await start(digest, { maxFailed: 10 });
@@ -354,15 +344,11 @@ describe('app.desktop_quick_attempt', () => {
     expect(row?.['attempts']).toBe(2);
   });
 
-  it('desktop_sign_in and phone_attach checks are another class and do not count toward the quick cap', async () => {
+  it('sign_in checks are another class and do not count toward the quick cap', async () => {
     const { digest, phone } = await staffWithDevice();
-    const other = await seedAccount();
-    const sess = await seedSession(other);
-    await owner`
-      insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts, expires_at, resend_after)
-      values (${other}, ${sess}, 'desktop_sign_in', ${phone}, 'failed', 5, 5, now() + interval '5 minutes', now() - interval '1 minute')`;
+    await signInRow(phone, 5);
     const s = await start(digest);
-    // five failed desktop_sign_in checks are on record for this phone, but they are not counted here: the five
+    // five failed sign_in checks are on record for this phone, but they are not counted here: the five
     // attempts of the challenge itself stay under the cap of nine, and only the quick checks reach it
     for (let i = 0; i < 5; i++) expect((await attempt(s.id!, digest, 9)).wait).toBe(0);
     const [row] = await owner`select attempts from app.phone_challenges where id = ${s.id!}`;
@@ -428,39 +414,6 @@ describe('app.desktop_device_revoke', () => {
   });
 });
 
-describe('app.mark_session_assured', () => {
-  it('sets assured_at on the calling session only', async () => {
-    const actor = await seedVerifiedActor();
-    const sibling = await seedSession(actor.accountId);
-    await assure(actor);
-    const rows = await owner`select id, assured_at from app.session_access where account_id = ${actor.accountId}`;
-    const mine = rows.find((r) => r['id'] === actor.sessionId);
-    const theirs = rows.find((r) => r['id'] === sibling);
-    expect(mine?.['assured_at']).not.toBeNull();
-    expect(theirs?.['assured_at']).toBeNull();
-  });
-
-  it('needs a live session', async () => {
-    const actor = await seedVerifiedActor();
-    await owner`update app.session_access set state = 'revoked' where id = ${actor.sessionId}`;
-    await expectRule(assure(actor), 'UNAUTHENTICATED');
-  });
-
-  it('completing the phone step counts as the session code', async () => {
-    const accountId = await seedAccount();
-    const sessionId = await seedSession(accountId);
-    const actor: Actor = { accountId, sessionId, role: 'account' };
-    const phone = randomPhone();
-    const [c] = await owner`
-      insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, attempts, expires_at, resend_after)
-      values (${accountId}, ${sessionId}, 'phone_attach', ${phone}, 'verified', 1, now() + interval '5 minutes', now())
-      returning id`;
-    await inCtx(actor, (tx) => tx`select app.complete_phone_attach(${c?.['id'] as string}::uuid)`);
-    const [s] = await owner`select assured_at from app.session_access where id = ${sessionId}`;
-    expect(s?.['assured_at']).not.toBeNull();
-  });
-});
-
 describe('table and constraints', () => {
   it('app_api cannot read desktop_devices directly', async () => {
     await staffWithDevice();
@@ -479,13 +432,12 @@ describe('table and constraints', () => {
 
   it('only app_api may execute the desktop functions and their helpers', async () => {
     const fns = [
-      'app.desktop_device_issue(uuid, bytea, interval)',
+      'app.desktop_device_issue_for(uuid, uuid, uuid, bytea, interval)',
       'app.desktop_device_find(bytea)',
       'app.desktop_quick_start(bytea, bytea, interval, interval, integer, integer, uuid)',
       'app.desktop_quick_attempt(uuid, bytea, integer)',
       'app.desktop_quick_complete(uuid, bytea, bytea, interval)',
       'app.desktop_device_revoke(bytea)',
-      'app.mark_session_assured()',
       'app.account_has_staff_grant(uuid)',
       'app.code_send_wait(uuid, text, text, integer)',
       'app.phone_failed_check_wait(text, integer, boolean)',
@@ -500,14 +452,8 @@ describe('table and constraints', () => {
     }
   });
 
-  it('session_id null only for desktop_quick', async () => {
+  it('a challenge row carries no session, and a desktop_quick row needs a device', async () => {
     const actor = await seedVerifiedActor();
-    await expectSqlState(
-      owner`insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, expires_at, resend_after)
-            values (${actor.accountId}, null, 'phone_attach', ${randomPhone()}, now() + interval '5 minutes', now())`,
-      '23514',
-      'phone_challenges_session_purpose',
-    );
     // a desktop_quick row needs a device and must not carry a session
     await expectSqlState(
       owner`insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, expires_at, resend_after)
@@ -520,56 +466,47 @@ describe('table and constraints', () => {
       '23514',
       'phone_challenges_device_purpose',
     );
-    // a session-bound purpose cannot carry a device
+    // a sign_in row cannot carry a device or a session
     const { device } = await staffWithDevice();
     await expectSqlState(
-      owner`insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, device_id, expires_at, resend_after)
-            values (${actor.accountId}, ${actor.sessionId}, 'desktop_sign_in', ${randomPhone()}, ${device.deviceId}, now() + interval '5 minutes', now())`,
+      owner`insert into app.phone_challenges (session_id, purpose, install_id, client, client_key, phone_e164, device_id, expires_at, resend_after)
+            values (null, 'sign_in', ${randomUUID()}::uuid, 'android', ${randomUUID()}, ${randomPhone()}, ${device.deviceId}, now() + interval '5 minutes', now())`,
       '23514',
       'phone_challenges_device_purpose',
     );
-    // desktop_sign_in itself is a valid session-bound purpose
-    await owner`insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, expires_at, resend_after)
-                values (${actor.accountId}, ${actor.sessionId}, 'desktop_sign_in', ${randomPhone()}, now() + interval '5 minutes', now())`;
+    await expectSqlState(
+      owner`insert into app.phone_challenges (session_id, purpose, install_id, client, client_key, phone_e164, expires_at, resend_after)
+            values (${actor.sessionId}, 'sign_in', ${randomUUID()}::uuid, 'android', ${randomUUID()}, ${randomPhone()}, now() + interval '5 minutes', now())`,
+      '23514',
+      'phone_challenges_session_purpose',
+    );
   });
 
   it('app_api cannot see or write device-bound challenges through the table', async () => {
     const { actor, digest, device } = await staffWithDevice();
     const s = await start(digest);
-    // no policy matches a row without a session, whoever the caller is
-    expect(await inCtx(actor, (tx) => tx`select id from app.phone_challenges where id = ${s.id!}`)).toHaveLength(0);
-    const upd = await inCtx(actor, (tx) => tx`update app.phone_challenges set state = 'verified' where id = ${s.id!} returning id`);
-    expect(upd).toHaveLength(0);
-    await expect(
-      inCtx(actor, (tx) => tx`
-        insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, device_id, expires_at, resend_after)
-        values (${actor.accountId}, ${actor.sessionId}, 'desktop_quick', ${randomPhone()}, ${device.deviceId}, now() + interval '5 minutes', now())`),
-    ).rejects.toMatchObject({ code: '23514' });
-  });
-
-  it('the guard freezes device_id and the session', async () => {
-    const { device } = await staffWithDevice();
-    const actor = await seedVerifiedActor();
-    const [c] = await owner`
-      insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, expires_at, resend_after)
-      values (${actor.accountId}, ${actor.sessionId}, 'desktop_sign_in', ${randomPhone()}, now() + interval '5 minutes', now())
-      returning id`;
-    const id = c?.['id'] as string;
-    await expectRule(
-      inCtx(actor, (tx) => tx`update app.phone_challenges set device_id = ${device.deviceId} where id = ${id}`),
-      'CHALLENGE_IMMUTABLE',
+    // the table has no policy and no grant for the API: it is refused outright, whoever the caller is
+    await expectSqlState(inCtx(actor, (tx) => tx`select id from app.phone_challenges where id = ${s.id!}`), '42501');
+    await expectSqlState(
+      inCtx(actor, (tx) => tx`update app.phone_challenges set state = 'verified' where id = ${s.id!} returning id`),
+      '42501',
     );
-    await expectRule(
-      inCtx(actor, (tx) => tx`update app.phone_challenges set session_id = null where id = ${id}`),
-      'CHALLENGE_IMMUTABLE',
+    await expectSqlState(
+      inCtx(
+        actor,
+        (tx) => tx`
+          insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, device_id, expires_at, resend_after)
+          values (${actor.accountId}, null, 'desktop_quick', ${randomPhone()}, ${device.deviceId}, now() + interval '5 minutes', now())`,
+      ),
+      '42501',
     );
   });
 
-  it('new purposes only: an unknown purpose still fails the purpose check', async () => {
+  it('the removed purposes fail the purpose check', async () => {
     const actor = await seedVerifiedActor();
     await expectSqlState(
       owner`insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, expires_at, resend_after)
-            values (${actor.accountId}, ${actor.sessionId}, 'login', ${randomPhone()}, now() + interval '5 minutes', now())`,
+            values (${actor.accountId}, null, 'phone_attach', ${randomPhone()}, now() + interval '5 minutes', now())`,
       '23514',
       'phone_challenges_purpose_check',
     );

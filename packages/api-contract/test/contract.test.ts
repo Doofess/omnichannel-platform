@@ -12,22 +12,19 @@ import {
   CreateSeriesBody,
   DurationBody,
   DeskDecision,
-  DeskRequestBody,
   DeskRequestList,
-  DeskRequestOpened,
   DeskApproveBody,
   InboxQuery,
   Me,
   Notification,
   Ok,
   OkList,
-  PhoneChallengeBody,
-  PhoneVerifyBody,
   PreferencesBody,
   Problem,
   StaffCard,
   SignInCodeBody,
   SignInCodeIssued,
+  SignInVerifyBody,
   SignoutBody,
   SeriesList,
   SeriesWriteResult,
@@ -40,12 +37,6 @@ import {
 const ID = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 
 describe('request schemas are strict', () => {
-  it('PhoneChallengeBody takes an E.164 number and nothing else', () => {
-    expect(PhoneChallengeBody.safeParse({ phone_e164: '+972500009999' }).success).toBe(true);
-    expect(PhoneChallengeBody.safeParse({ phone_e164: '0500009999' }).success).toBe(false);
-    expect(PhoneChallengeBody.safeParse({ phone_e164: '+972500009999', extra: 1 }).success).toBe(false);
-  });
-
   it('SignInCodeBody accepts android and windows and refuses another client', () => {
     const base = { phone_e164: '+972500009999', install_id: ID, locale: 'he' };
     expect(SignInCodeBody.safeParse({ ...base, client: 'android' }).success).toBe(true);
@@ -63,15 +54,15 @@ describe('request schemas are strict', () => {
     ).toBe(true);
   });
 
-  it('PhoneVerifyBody takes exactly six digits', () => {
-    expect(PhoneVerifyBody.safeParse({ code: '123456' }).success).toBe(true);
+  it('SignInVerifyBody takes exactly six digits', () => {
+    expect(SignInVerifyBody.safeParse({ code: '123456', install_id: ID }).success).toBe(true);
     for (const code of ['12345', '12345a', '1234567', '12 456', 123456]) {
-      expect(PhoneVerifyBody.safeParse({ code }).success, String(code)).toBe(false);
+      expect(SignInVerifyBody.safeParse({ code, install_id: ID }).success, String(code)).toBe(false);
     }
   });
 
   it('a refused code never appears in the issues', () => {
-    const r = PhoneVerifyBody.safeParse({ code: '98765x' });
+    const r = SignInVerifyBody.safeParse({ code: '98765x', install_id: ID });
     expect(JSON.stringify(r.error?.issues)).not.toContain('98765x');
   });
 
@@ -104,51 +95,41 @@ describe('response schemas tolerate additive server changes', () => {
     account_version: 3,
     language: 'he',
     profile_completion_required: false,
-    phone_verification_required: false,
     verified_phone_e164: null,
+    pin_set: false,
     branches: [{ branch_id: ID, staff_roles: [] }],
     capabilities: [],
     passkey_enrollment_available: false,
   };
 
-  it('Me carries the verified phone as a string or null; a server without the field (rollback) parses as null', () => {
+  it('Me carries the verified phone as a string or null', () => {
     expect(Me.parse({ ...me, verified_phone_e164: '+972500001234' }).verified_phone_e164).toBe('+972500001234');
     expect(Me.parse(me).verified_phone_e164).toBeNull();
-    const { verified_phone_e164: _omitted, ...without } = me;
-    expect(Me.parse(without).verified_phone_e164).toBeNull();
   });
 
-  it('Me carries the open desk request or null; a server without the field parses as null', () => {
-    expect(Me.parse(me).desk_verification).toBeNull();
-    const open = { branch_id: ID, phone_e164: '+972500001234', requested_at: '2027-01-03T03:00:00Z', reference: 'A1B2C3' };
-    // a server that predates `state` sends an open request without it
-    expect(Me.parse({ ...me, desk_verification: open }).desk_verification).toEqual({ state: 'open', ...open });
-    expect(Me.parse({ ...me, desk_verification: { state: 'open', ...open } }).desk_verification).toEqual({
-      state: 'open',
-      ...open,
-    });
-    const declined = { state: 'declined', decided_at: '2027-01-03T04:00:00Z' };
-    expect(Me.parse({ ...me, desk_verification: declined }).desk_verification).toEqual(declined);
-    const expired = { state: 'expired', requested_at: '2027-01-02T03:00:00Z' };
-    expect(Me.parse({ ...me, desk_verification: expired }).desk_verification).toEqual(expired);
-    expect(Me.parse({ ...me, desk_verification: null }).desk_verification).toBeNull();
+  it('Me requires pin_set and verified_phone_e164', () => {
+    const { pin_set: _pin, ...withoutPin } = me;
+    expect(Me.safeParse(withoutPin).success).toBe(false);
+    const { verified_phone_e164: _phone, ...withoutPhone } = me;
+    expect(Me.safeParse(withoutPhone).success).toBe(false);
+    expect(Me.safeParse({ ...me, verified_phone_e164: null, pin_set: false }).success).toBe(true);
   });
 
-  it('desk verification bodies are strict and its responses parse', () => {
-    expect(DeskRequestBody.safeParse({ branch_id: ID, phone_e164: '+972500009999' }).success).toBe(true);
-    expect(DeskRequestBody.safeParse({ branch_id: ID, phone_e164: '0500009999' }).success).toBe(false);
-    expect(DeskRequestBody.safeParse({ branch_id: ID, phone_e164: '+972500009999', extra: 1 }).success).toBe(false);
-    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null }).success).toBe(true);
-    expect(DeskApproveBody.safeParse({ member_id: null, staff_id: ID }).success).toBe(true);
-    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: ID }).success).toBe(true);
-    expect(DeskApproveBody.safeParse({ member_id: null, staff_id: null }).success).toBe(false);
-    expect(DeskApproveBody.safeParse({ member_id: ID }).success).toBe(false);
-    expect(DeskApproveBody.safeParse({ member_id: 'nope', staff_id: null }).success).toBe(false);
-    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null, extra: 1 }).success).toBe(false);
-    expect(DeskRequestOpened.parse({ state: 'open', requested_at: '2027-01-03T03:00:00Z', reference: 'A1B2C3' }).state).toBe('open');
+  it('desk approval bodies are strict and its responses parse', () => {
+    const REF = 'A1B2C3';
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null, reference: REF }).success).toBe(true);
+    expect(DeskApproveBody.safeParse({ member_id: null, staff_id: ID, reference: 'a1b2c3' }).success).toBe(true);
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: ID, reference: REF }).success).toBe(true);
+    expect(DeskApproveBody.safeParse({ member_id: null, staff_id: null, reference: REF }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: ID, reference: REF }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null, reference: 'A1B2C' }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null, reference: 'A1B2CG' }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: 'nope', staff_id: null, reference: REF }).success).toBe(false);
+    expect(DeskApproveBody.safeParse({ member_id: ID, staff_id: null, reference: REF, extra: 1 }).success).toBe(false);
     expect(DeskDecision.parse({ state: 'approved', member_id: ID }).member_id).toBe(ID);
     expect(DeskDecision.parse({ state: 'declined' }).state).toBe('declined');
-    const item = { id: ID, phone_e164: '+972500009999', requested_at: '2027-01-03T03:00:00Z', reference: 'A1B2C3', member: null, staff: null, version: 1 };
+    const item = { id: ID, phone_e164: '+972500009999', requested_at: '2027-01-03T03:00:00Z', member: null, staff: null, version: 1, kind: 'sign_in', client: 'android' };
     expect(
       DeskRequestList.parse({ items: [item, { ...item, member: { id: ID, display_name: 'A' }, staff: { id: ID, display_name: 'B' } }] }).items,
     ).toHaveLength(2);

@@ -50,26 +50,22 @@ async function waitingActor(): Promise<Actor> {
   return { accountId, sessionId: await seedSession(accountId), role: 'account' };
 }
 
-/** A verified phone_attach challenge of the account, as the API leaves it after a correct code. */
-async function attachChallenge(a: Actor, phone: string): Promise<string> {
-  const id = randomUUID();
-  await owner`
-    insert into app.phone_challenges
-      (id, account_id, session_id, purpose, branch_id, phone_e164, state, expires_at, resend_after, updated_at)
-    values (${id}, ${a.accountId}, ${a.sessionId}, 'phone_attach', null, ${phone}, 'verified',
-            now() + interval '5 minutes', now(), now())`;
-  return id;
-}
-const accountCtx = (a: Actor): ApiContext => ({ orgId: '', branchId: '', actor: { ...a, role: 'account' } });
+/**
+ * What the sign-in does for a person: the account takes the verified phone and the invited staff rows of that phone link
+ * to it, in one transaction (a refusal rolls the phone back too). Run through the owner connection with the account's
+ * session in the context, since no API call verifies a phone by itself any more (sign_in_bind and the desk approval call
+ * app.link_staff_by_phone from inside their own functions).
+ */
 const attach = (a: Actor, phone: string) =>
-  attachChallenge(a, phone).then((challengeId) =>
-    asApi(accountCtx(a), async (tx) => {
-      const [r] = await tx`select app.complete_phone_attach(${challengeId}::uuid) as rev`;
-      return Number(r?.['rev']);
-    }),
-  );
+  owner.begin(async (tx) => {
+    await tx`select set_config('app.account_id', ${a.accountId}, true)`;
+    await tx`select set_config('app.session_id', ${a.sessionId}, true)`;
+    await tx`update app.app_accounts set verified_phone_e164 = ${phone}, phone_verified_at = now(),
+                    phone_proof_revision = phone_proof_revision + 1 where id = ${a.accountId}`;
+    await tx`select app.link_staff_by_phone(${a.accountId}::uuid, ${phone})`;
+  });
 
-describe('app.complete_phone_attach links invited staff (D306)', () => {
+describe('app.link_staff_by_phone links invited staff (D306)', () => {
   it('an invited row becomes active and linked, with its grants and a staff.linked audit row', async () => {
     const b = await seedBranch();
     const phone = randomPhone();
@@ -134,7 +130,7 @@ describe('app.complete_phone_attach links invited staff (D306)', () => {
     expect(await linkedAudit(id)).toHaveLength(1);
   });
 
-  it('a row linked to another account is STAFF_PHONE_TAKEN and the whole attach rolls back', async () => {
+  it('a row linked to another account is STAFF_PHONE_TAKEN and the whole link rolls back', async () => {
     const [b1, b2] = [await seedBranch(), await seedBranch()];
     const phone = randomPhone();
     const taken = await staffRow(b1, phone);
@@ -143,12 +139,8 @@ describe('app.complete_phone_attach links invited staff (D306)', () => {
     await owner`update app.staff_members set account_id = ${owning}, state = 'active' where id = ${taken}`;
     const b = await waitingActor();
     const [proof] = await owner`select phone_proof_revision::int as p from app.app_accounts where id = ${b.accountId}`;
-    const challengeId = await attachChallenge(b, phone);
 
-    await expectRule(
-      asApi(accountCtx(b), (tx) => tx`select app.complete_phone_attach(${challengeId}::uuid)`),
-      'STAFF_PHONE_TAKEN',
-    );
+    await expectRule(attach(b, phone), 'STAFF_PHONE_TAKEN');
 
     expect(await phoneOf(b.accountId)).toBeNull();
     const [after] = await owner`select phone_proof_revision::int as p from app.app_accounts where id = ${b.accountId}`;
@@ -185,159 +177,19 @@ describe('app.complete_phone_attach links invited staff (D306)', () => {
     const a = await waitingActor();
     const other = await staffRow(b, randomPhone(), 'active');
     await owner`update app.staff_members set account_id = ${a.accountId} where id = ${other}`;
-    const challengeId = await attachChallenge(a, phone);
 
-    await expectRule(
-      asApi(accountCtx(a), (tx) => tx`select app.complete_phone_attach(${challengeId}::uuid)`),
-      'STAFF_PHONE_TAKEN',
-    );
+    await expectRule(attach(a, phone), 'STAFF_PHONE_TAKEN');
 
     expect(await phoneOf(a.accountId)).toBeNull();
     expect(await rowOf(invited)).toMatchObject({ state: 'invited', account_id: null });
   });
 });
 
-describe('app.desk_request_approve links invited staff (D306, D203)', () => {
-  const deskCtx = (b: Branch, actor: Actor): ApiContext => ({ orgId: b.orgId, branchId: b.branchId, actor });
-
-  /** A registered member with a phone, a waiting account with an open request for it, and a receptionist. */
-  async function world(b: Branch, phone = randomPhone()) {
-    const { memberId } = await seedMember(b, { phone });
-    await registerPhone(b, memberId);
-    const waiting = await waitingActor();
-    await asApi(deskCtx(b, waiting), (tx) => tx`select app.desk_request_open(${b.branchId}::uuid, ${phone})`);
-    const [req] = await owner`select id from app.desk_verification_requests where account_id = ${waiting.accountId}`;
-    const desk = await seedStaffActor(b, 'receptionist', { write: true });
-    return { phone, memberId, waiting, desk, requestId: req?.['id'] as string };
-  }
-  const approve = (b: Branch, desk: Actor, requestId: string, memberId: string, staffId: string | null = null) =>
-    asApi(deskCtx(b, desk), (tx) => tx`select app.desk_request_approve(${requestId}::uuid, ${memberId}::uuid, ${staffId}::uuid)`);
-
-  /** An open request for a staff-only phone (no member), and the request id. */
-  async function staffOnly(b: Branch, phone = randomPhone()) {
-    const waiting = await waitingActor();
-    await asApi(deskCtx(b, waiting), (tx) => tx`select app.desk_request_open(${b.branchId}::uuid, ${phone})`);
-    const [req] = await owner`select id from app.desk_verification_requests where account_id = ${waiting.accountId}`;
-    return { waiting, requestId: req?.['id'] as string, phone };
-  }
-  const approveStaff = (b: Branch, desk: Actor, requestId: string, staffId: string) =>
-    asApi(deskCtx(b, desk), (tx) => tx`select app.desk_request_approve(${requestId}::uuid, null::uuid, ${staffId}::uuid)`);
-
-  it('links the approving organization row only; a WhatsApp attach of the same phone links both organizations', async () => {
-    const b = await seedBranch();
-    const other = await seedBranch();
-    const w = await world(b);
-    const here = await staffRow(b, w.phone);
-    const there = await staffRow(other, w.phone, 'invited', 'consultant');
-
-    await approve(b, w.desk, w.requestId, w.memberId, here);
-
-    expect(await phoneOf(w.waiting.accountId)).toBe(w.phone);
-    expect(await rowOf(here)).toMatchObject({ state: 'active', account_id: w.waiting.accountId });
-    // an in-person approval is not proof that the person holds the phone: the other organization's row waits
-    expect(await rowOf(there)).toMatchObject({ state: 'invited', account_id: null });
-
-    // the code does prove it: the same phone verified by WhatsApp links the row of every organization
-    const b3 = await seedBranch();
-    const b4 = await seedBranch();
-    const phone = randomPhone();
-    const [r3, r4] = [await staffRow(b3, phone), await staffRow(b4, phone)];
-    const a = await waitingActor();
-    await attach(a, phone);
-    expect((await rowOf(r3)).account_id).toBe(a.accountId);
-    expect((await rowOf(r4)).account_id).toBe(a.accountId);
-  });
-
-  it('a disabled row linked to another account does not block desk approval and is left unchanged', async () => {
-    const b = await seedBranch();
-    const w = await world(b);
-    const old = await staffRow(b, w.phone, 'disabled');
-    const previous = await seedAccount();
-    await owner`update app.staff_members set account_id = ${previous} where id = ${old}`;
-    const before = await rowOf(old);
-
-    await approve(b, w.desk, w.requestId, w.memberId);
-
-    expect(await phoneOf(w.waiting.accountId)).toBe(w.phone);
-    expect(await rowOf(old)).toEqual(before);
-    expect(before).toMatchObject({ state: 'disabled', account_id: previous });
-    expect(await linkedAudit(old)).toHaveLength(0);
-  });
-
-  it('an account already linked to another staff row of the organization is STAFF_PHONE_TAKEN: nothing is verified, the request stays open', async () => {
-    const b = await seedBranch();
-    const w = await world(b);
-    const invited = await staffRow(b, w.phone);
-    const other = await staffRow(b, randomPhone(), 'active');
-    await owner`update app.staff_members set account_id = ${w.waiting.accountId} where id = ${other}`;
-
-    await expectRule(approve(b, w.desk, w.requestId, w.memberId, invited), 'STAFF_PHONE_TAKEN');
-
-    expect(await phoneOf(w.waiting.accountId)).toBeNull();
-    expect(await rowOf(invited)).toMatchObject({ state: 'invited', account_id: null });
-    const [req] = await owner`select state from app.desk_verification_requests where id = ${w.requestId}`;
-    expect(req?.['state']).toBe('open');
-    expect(await owner`select 1 from app.member_auth_bindings where account_id = ${w.waiting.accountId}`).toHaveLength(0);
-  });
-
-  it('a receptionist approving an invited manager row is ROLE_GRANT_FORBIDDEN: nothing changes; an area manager then approves it (D297)', async () => {
-    const b = await seedBranch();
-    const phone = randomPhone();
-    const id = await staffRow(b, phone, 'invited', 'manager');
-    const w = await staffOnly(b, phone);
-    const receptionist = await seedStaffActor(b, 'receptionist', { write: true });
-
-    await expectRule(approveStaff(b, receptionist, w.requestId, id), 'ROLE_GRANT_FORBIDDEN');
-
-    expect(await phoneOf(w.waiting.accountId)).toBeNull();
-    expect(await rowOf(id)).toMatchObject({ state: 'invited', account_id: null });
-    const [req] = await owner`select state from app.desk_verification_requests where id = ${w.requestId}`;
-    expect(req?.['state']).toBe('open');
-
-    // a branch manager has no staff.grant_branch_manager, so a manager row is above them too; an area manager has it
-    await expectRule(approveStaff(b, await seedStaffActor(b, 'manager', { write: true }), w.requestId, id), 'ROLE_GRANT_FORBIDDEN');
-    const area = await seedStaffActor(b, 'area_manager', { write: true });
-    await approveStaff(b, area, w.requestId, id);
-    expect(await phoneOf(w.waiting.accountId)).toBe(phone);
-    expect(await rowOf(id)).toMatchObject({ state: 'active', account_id: w.waiting.accountId });
-  });
-
-  it('a receptionist can approve an invited trainer row (staff-only phone) and it links', async () => {
-    const b = await seedBranch();
-    const phone = randomPhone();
-    const id = await staffRow(b, phone, 'invited', 'trainer');
-    const w = await staffOnly(b, phone);
-    await approveStaff(b, await seedStaffActor(b, 'receptionist', { write: true }), w.requestId, id);
-    expect(await rowOf(id)).toMatchObject({ state: 'active', account_id: w.waiting.accountId });
-  });
-
-  it('an invited row with no live grant links without a rank check', async () => {
-    const b = await seedBranch();
-    const phone = randomPhone();
-    const id = await staffRow(b, phone, 'invited', 'manager');
-    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${id}`;
-    const w = await world(b, phone);
-    // no live grant: it is no desk subject, so the member alone is approved and the row still links
-    await approve(b, w.desk, w.requestId, w.memberId, null);
-    expect(await rowOf(id)).toMatchObject({ state: 'active', account_id: w.waiting.accountId });
-  });
-
-  it('an active unlinked staff row is still not linked by approval (D203)', async () => {
-    const b = await seedBranch();
-    const w = await world(b);
-    const active = await staffRow(b, w.phone, 'active');
-    await approve(b, w.desk, w.requestId, w.memberId, active);
-    expect(await rowOf(active)).toMatchObject({ state: 'active', account_id: null });
-  });
-});
-
 describe('invited staff phones are eligible (D306)', () => {
-  const eligible = async (phone: string) => {
-    const a = await waitingActor();
-    return asApi(accountCtx(a), async (tx) => (await tx`select app.phone_code_eligible(${phone}) as e`)[0]?.['e']);
-  };
+  const eligible = async (phone: string) =>
+    (await owner`select app.sign_in_code_eligible(${phone}, 'android') as e`)[0]?.['e'];
 
-  it('phone_code_eligible admits invited and active staff rows and not disabled ones', async () => {
+  it('sign_in_code_eligible admits invited and active staff rows and not disabled ones', async () => {
     const b = await seedBranch();
     const [inv, act, dis] = [randomPhone(), randomPhone(), randomPhone()];
     await staffRow(b, inv, 'invited');
@@ -347,39 +199,6 @@ describe('invited staff phones are eligible (D306)', () => {
     expect(await eligible(act)).toBe(true);
     expect(await eligible(dis)).toBe(false);
     expect(await eligible(randomPhone())).toBe(false);
-  });
-
-  it('a staff-only invited phone with no member is listed with its staff subject and approved at the desk: the row links', async () => {
-    const b = await seedBranch();
-    const phone = randomPhone();
-    const id = await staffRow(b, phone);
-    const waiting = await waitingActor();
-    await asApi({ orgId: b.orgId, branchId: b.branchId, actor: waiting }, (tx) => tx`select app.desk_request_open(${b.branchId}::uuid, ${phone})`);
-    const desk = await seedStaffActor(b, 'receptionist', { write: true });
-    const ctx = { orgId: b.orgId, branchId: b.branchId, actor: desk };
-    const listed = await asApi(ctx, (tx) => tx`select staff_id, member_id from app.desk_requests_open()`);
-    expect(listed.map((r) => ({ ...r }))).toEqual([{ staff_id: id, member_id: null }]);
-    const [req] = await owner`select id from app.desk_verification_requests where account_id = ${waiting.accountId}`;
-
-    const res = await asApi(ctx, async (tx) => (await tx`select app.desk_request_approve(${req?.['id'] as string}::uuid, null::uuid, ${id}::uuid) as r`)[0]?.['r']);
-    expect(res).toEqual({ state: 'approved', member_id: null, staff_id: id });
-    expect(await phoneOf(waiting.accountId)).toBe(phone);
-    expect(await rowOf(id)).toMatchObject({ state: 'active', account_id: waiting.accountId });
-    expect(await linkedAudit(id)).toHaveLength(1);
-  });
-
-  it('a disabled staff row alone is not a desk subject: PHONE_NOT_REGISTERED', async () => {
-    const b = await seedBranch();
-    const phone = randomPhone();
-    await staffRow(b, phone, 'disabled');
-    const waiting = await waitingActor();
-    await asApi({ orgId: b.orgId, branchId: b.branchId, actor: waiting }, (tx) => tx`select app.desk_request_open(${b.branchId}::uuid, ${phone})`);
-    const desk = await seedStaffActor(b, 'receptionist', { write: true });
-    const [req] = await owner`select id from app.desk_verification_requests where account_id = ${waiting.accountId}`;
-    await expectRule(
-      asApi({ orgId: b.orgId, branchId: b.branchId, actor: desk }, (tx) => tx`select app.desk_request_approve(${req?.['id'] as string}::uuid, null::uuid, null::uuid)`),
-      'PHONE_NOT_REGISTERED',
-    );
   });
 
   it('an invited, unlinked row grants no power: account_has_staff_grant stays false until it is linked', async () => {

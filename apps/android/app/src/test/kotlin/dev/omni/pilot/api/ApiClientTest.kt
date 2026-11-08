@@ -135,7 +135,7 @@ class ApiClientTest {
     }
 
     @Test fun `no authorization header when there is no token`() = runBlocking {
-        server.enqueue(ok("""{"data":{"signup_methods":["google"],"passkey_supported":false,"phone_code_digits":6},"request_id":"r"}"""))
+        server.enqueue(ok("""{"data":{"passkey_supported":false,"phone_code_digits":6},"request_id":"r"}"""))
         val cfg = client(token = null).authConfiguration()
         assertEquals(6, cfg.phone_code_digits)
         assertNull(server.takeRequest().headers["authorization"])

@@ -107,22 +107,12 @@ describe('api bridge', () => {
 });
 
 describe('api bridge: allowlist and problems', () => {
-  it('the_old_phone_methods_are_refused', async () => {
-    const fns = {
-      startPhoneChallenge: vi.fn(),
-      verifyPhoneChallenge: vi.fn(),
-      openDeskRequest: vi.fn(),
-      withdrawDeskRequest: vi.fn(),
-      checkAdmission: vi.fn(async () => ({ ok: 1 })),
-    };
+  it('a_method_that_no_longer_exists_is_refused', async () => {
+    const gone = vi.fn();
+    const fns = { gone, checkAdmission: vi.fn(async () => ({ ok: 1 })) };
     const bridge = createApiBridge(() => fns);
-    for (const m of ['startPhoneChallenge', 'verifyPhoneChallenge', 'openDeskRequest', 'withdrawDeskRequest']) {
-      expect(await bridge.call(m, [])).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
-    }
-    expect(fns.startPhoneChallenge).not.toHaveBeenCalled();
-    expect(fns.verifyPhoneChallenge).not.toHaveBeenCalled();
-    expect(fns.openDeskRequest).not.toHaveBeenCalled();
-    expect(fns.withdrawDeskRequest).not.toHaveBeenCalled();
+    expect(await bridge.call('gone', [])).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
+    expect(gone).not.toHaveBeenCalled();
     expect(await bridge.call('checkAdmission', [])).toEqual({ ok: true, data: { ok: 1 } });
   });
 
@@ -184,13 +174,13 @@ describe('api bridge: allowlist and problems', () => {
     });
   });
 
-  it('book is allowed; desktopIssueDevice is still refused', async () => {
+  it('book is allowed; an unlisted method is still refused', async () => {
     const book = vi.fn(async () => ({ id: 'a1' }));
-    const desktopIssueDevice = vi.fn();
-    const bridge = createApiBridge(() => ({ book, desktopIssueDevice }));
+    const unlisted = vi.fn();
+    const bridge = createApiBridge(() => ({ book, unlisted }));
     expect(await bridge.call('book', ['b1', {}, 'trainer'])).toEqual({ ok: true, data: { id: 'a1' } });
-    expect(await bridge.call('desktopIssueDevice', [])).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
-    expect(desktopIssueDevice).not.toHaveBeenCalled();
+    expect(await bridge.call('unlisted', [])).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
+    expect(unlisted).not.toHaveBeenCalled();
   });
 
   it('reserveUpload is refused through api.call', async () => {

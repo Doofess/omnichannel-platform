@@ -4,7 +4,8 @@
 #   2. builds and installs the debug app ("GymBro (dev)") pointed at 127.0.0.1;
 #   3. forwards the phone's ports for the API (8790, or OMNI_DEVICE_API_PORT) and Supabase (54321) to this PC through adb;
 #   4. runs the local API there with VERIFY_MODE=dev (code 123456, nothing is sent) until Ctrl+C.
-# --new-account frees the manager phone from the local account that verified it before, for a fresh sign-up.
+# --new-account frees the manager phone from the local account that signed in with it before, so the next phone
+# sign-in with it makes a new account.
 # Local only: no cloud resource and no 1Password value. The local stack is shared by every worktree, so this script
 # never starts, stops or resets it. The API port is not the usual 8787, which `wrangler dev` also takes by default.
 set -euo pipefail

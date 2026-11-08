@@ -5,8 +5,6 @@ import dev.omni.pilot.api.model.Admission
 import dev.omni.pilot.api.model.Language
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.MeBranch
-import dev.omni.pilot.api.model.MeDeskVerification
-import dev.omni.pilot.api.model.MeDeskVerificationState
 import dev.omni.pilot.api.model.StaffRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -19,33 +17,24 @@ class GateTest {
         MeBranch(branch_id = id, admission = admission?.let { Admission(it) }, staff_roles = roles)
 
     private fun me(
-        phoneRequired: Boolean = false,
         profileRequired: Boolean = false,
-        desk: MeDeskVerification? = null,
         branches: List<MeBranch> = listOf(branchEntry()),
     ) = Me(
         account_id = "a1",
         account_version = 1,
         language = Language.he,
         profile_completion_required = profileRequired,
-        phone_verification_required = phoneRequired,
-        desk_verification = desk,
+        verified_phone_e164 = "+972501234567",
         branches = branches,
         capabilities = emptyList(),
         passkey_enrollment_available = false,
+        pin_set = false,
     )
 
     private fun route(m: Me) = nextRoute(GateInput.Loaded(m, branch))
 
-    private fun desk(state: MeDeskVerificationState) = MeDeskVerification(state = state, branch_id = branch)
-
     @Test fun `no_session_routes_to_phone_sign_in`() {
         assertEquals(GateRoute.PhoneSignIn, nextRoute(GateInput.NoSession))
-    }
-
-    @Test fun `gate - the phone and desk fields of me are no longer read`() {
-        val m = me(phoneRequired = true, desk = desk(MeDeskVerificationState.OPEN), branches = listOf(branchEntry(admission = "admitted")))
-        assertEquals(GateRoute.Home, route(m))
     }
 
     @Test fun `gate - profile completion comes after the phone and before admission`() {

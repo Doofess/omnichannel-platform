@@ -3,6 +3,8 @@ import type postgres from 'postgres';
 import { describe, expect, it } from 'vitest';
 import { asApi, asApiRaw, expectRule, expectSqlState, owner, type ApiContext } from './support/db.js';
 import {
+  deskDigest,
+  deskReference,
   randomPhone,
   registerPhone,
   seedAccount,
@@ -27,7 +29,7 @@ const digestOf = () => createHash('sha256').update(randomBytes(32)).digest();
 
 const ctxOf = (b: Branch, actor: Actor): ApiContext => ({ orgId: b.orgId, branchId: b.branchId, actor });
 
-type Opened = { reference: string; expires_at: Date };
+type Opened = { expires_at: Date };
 
 async function openRequest(
   b: Branch,
@@ -36,12 +38,24 @@ async function openRequest(
 ) {
   const digest = opts.digest ?? digestOf();
   const install = opts.install ?? randomUUID();
+  const { reference, digest: referenceDigest } = deskReference();
   const [r] = await asApiRaw(
     (tx) => tx`select * from app.desk_sign_in_open(
-      ${b.branchId}::uuid, ${phone}, ${install}::uuid, ${opts.client ?? 'android'}, ${digest})`,
+      ${b.branchId}::uuid, ${phone}, ${install}::uuid, ${opts.client ?? 'android'}, ${digest}, ${referenceDigest})`,
   );
   const [row] = await owner`select id from app.desk_verification_requests where pickup_digest = ${digest}`;
-  return { ...(r as unknown as Opened), digest, install, id: row?.['id'] as string };
+  return { ...(r as unknown as Opened), reference, referenceDigest, digest, install, id: row?.['id'] as string };
+}
+
+/** An open `attach` request of the removed member flow, seeded through the owner connection (no function opens one now). */
+async function seedAttachRequest(b: Branch, phone: string = randomPhone()): Promise<{ id: string; accountId: string }> {
+  const accountId = await seedAccount();
+  await seedSession(accountId);
+  const [row] = await owner`
+    insert into app.desk_verification_requests (organization_id, branch_id, account_id, phone_e164, kind, state)
+    values (${b.orgId}, ${b.branchId}, ${accountId}, ${phone}, 'attach', 'open')
+    returning id`;
+  return { id: row?.['id'] as string, accountId };
 }
 
 const approve = (
@@ -54,7 +68,7 @@ const approve = (
 ) =>
   asApi(ctxOf(b, staff), async (tx) => {
     const [r] = await tx`
-      select app.desk_sign_in_approve(${requestId}::uuid, ${reference}, ${memberId}::uuid, ${staffId}::uuid) as r`;
+      select app.desk_sign_in_approve(${requestId}::uuid, ${deskDigest(reference)}, ${memberId}::uuid, ${staffId}::uuid) as r`;
     return r?.['r'] as { state: string; member_id: string | null; staff_id: string | null };
   });
 
@@ -109,18 +123,21 @@ function startCode(tx: postgres.TransactionSql, phone: string) {
 }
 
 describe('desk_sign_in_open and desk_sign_in_status', () => {
-  it('open answers a reference and expiry for any number and stores only the pickup digest', async () => {
+  it('open answers only an expiry for any number and stores only the pickup digest and the reference digest (the reference is no longer derived from the id)', async () => {
     const { b, m } = await world();
     const digest = digestOf();
     const known = await openRequest(b, m.phone, { digest });
     const unlisted = await openRequest(b, randomPhone());
-    expect(known.reference).toMatch(/^[0-9A-F]{6}$/);
     expect(Object.keys(known).sort()).toEqual(Object.keys(unlisted).sort());
     const [row] = await owner`
-      select kind, account_id, install_id, client, state, pickup_digest, created_at, upper(substr(replace(id::text, '-', ''), 1, 6)) as ref
+      select kind, account_id, install_id, client, state, pickup_digest, reference_digest, created_at,
+             upper(substr(replace(id::text, '-', ''), 1, 6)) as id_prefix
         from app.desk_verification_requests where pickup_digest = ${digest}`;
-    expect(row).toMatchObject({ kind: 'sign_in', account_id: null, client: 'android', state: 'open', ref: known.reference });
+    expect(row).toMatchObject({ kind: 'sign_in', account_id: null, client: 'android', state: 'open' });
     expect(Buffer.from(row!['pickup_digest']).equals(digest)).toBe(true);
+    expect(Buffer.from(row!['reference_digest']).equals(known.referenceDigest)).toBe(true);
+    // the typed reference is the one the person was shown, not a piece of the request id
+    expect(deskDigest(row!['id_prefix'] as string).equals(known.referenceDigest)).toBe(false);
     expect(new Date(known.expires_at).getTime() - (row!['created_at'] as Date).getTime()).toBe(24 * 3600 * 1000);
   });
 
@@ -253,45 +270,29 @@ describe('desk_sign_in_approve', () => {
     expect(await approve(b, staff, o2.id, o2.reference, null, invited)).toMatchObject({ state: 'approved', staff_id: invited });
   });
 
-  it('the old desk_request_approve refuses a sign_in request (DESK_REQUEST_CLOSED); decline works for both kinds', async () => {
+  it('decline works for both kinds', async () => {
     const { b, m, staff } = await world();
     const o = await openRequest(b, m.phone);
-    await expectRule(
-      asApi(ctxOf(b, staff), (tx) => tx`select app.desk_request_approve(${o.id}::uuid, ${m.memberId}::uuid, ${null}::uuid)`),
-      'DESK_REQUEST_CLOSED',
-    );
     const [d] = await asApi(ctxOf(b, staff), (tx) => tx`select app.desk_request_decline(${o.id}::uuid) as r`);
     expect(d!['r']).toEqual({ state: 'declined' });
     expect((await status(o.digest)).state).toBe('declined');
 
-    const attachAccount = await seedAccount();
-    const attachSession = await seedSession(attachAccount);
-    await asApi(
-      ctxOf(b, { accountId: attachAccount, sessionId: attachSession, role: 'account' }),
-      (tx) => tx`select app.desk_request_open(${b.branchId}::uuid, ${randomPhone()})`,
-    );
-    const [req] = await owner`select id from app.desk_verification_requests where account_id = ${attachAccount} and state = 'open'`;
-    const [d2] = await asApi(ctxOf(b, staff), (tx) => tx`select app.desk_request_decline(${req!['id']}::uuid) as r`);
+    const attach = await seedAttachRequest(b);
+    const [d2] = await asApi(ctxOf(b, staff), (tx) => tx`select app.desk_request_decline(${attach.id}::uuid) as r`);
     expect(d2!['r']).toEqual({ state: 'declined' });
   });
 });
 
 describe('desk_requests_open', () => {
-  it('lists sign_in requests with kind and client, and still lists attach requests', async () => {
+  it('lists sign_in requests with kind and client and no reference, and no longer lists attach requests', async () => {
     const { b, m, staff } = await world();
     const o = await openRequest(b, m.phone, { client: 'windows' });
-    const attachAccount = await seedAccount();
-    const attachSession = await seedSession(attachAccount);
-    await asApi(
-      ctxOf(b, { accountId: attachAccount, sessionId: attachSession, role: 'account' }),
-      (tx) => tx`select app.desk_request_open(${b.branchId}::uuid, ${m.phone})`,
-    );
+    await seedAttachRequest(b, m.phone);
     const rows = await list(b, staff);
     const signIn = rows.find((r) => r['id'] === o.id);
-    expect(signIn).toMatchObject({ kind: 'sign_in', client: 'windows', phone_e164: m.phone, reference: o.reference, member_id: m.memberId });
-    const attach = rows.find((r) => r['id'] !== o.id);
-    expect(attach).toMatchObject({ kind: 'attach', client: null });
-    expect(rows).toHaveLength(2);
+    expect(signIn).toMatchObject({ kind: 'sign_in', client: 'windows', phone_e164: m.phone, member_id: m.memberId });
+    expect(Object.keys(signIn!)).not.toContain('reference');
+    expect(rows).toHaveLength(1);
   });
 
   it('a sign_in request for an already-linked staff member lists that staff member', async () => {

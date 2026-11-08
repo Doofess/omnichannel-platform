@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
-import { randomPhone, seedBranchIn, seedStaffActor, seedVerifiedActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
+import { randomPhone, seedAuthSession, seedAuthUser, seedBranchIn, seedStaffActor, seedVerifiedActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { seedBookingWorld, type BookingWorld } from './support/booking.js';
-import { newUser, testApp, tokenFor } from './support/harness.js';
+import { signToken, testApp, tokenFor } from './support/harness.js';
 
 // Plan 30, Task 7 (D137, D297, D298, D306, D307): staff administration over HTTP, against the real database.
 
-const { app, db, fake } = testApp({ now: () => new Date('2027-01-04T10:00:00Z') });
+const { app, db } = testApp({ now: () => new Date('2027-01-04T10:00:00Z') });
 let w: BookingWorld;
 let b2: Branch;
 let manager2: Actor;
@@ -577,20 +577,15 @@ describe('linking the account at create (D306)', () => {
   });
 });
 
-// Plan 30, Task 8 follow-up (D306): a phone recorded for an invited staff member receives the WhatsApp code and links.
-describe('invited staff phones are code-eligible (D306)', () => {
-  const ISSUE = '/api/v1/auth/phone-challenges';
-  const post = (path: string, token: string, body: unknown) =>
-    app.request(path, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'idempotency-key': randomUUID() },
-      body: JSON.stringify(body),
-    });
-  /** A fresh account with no member record; its session row exists once the API has seen it. */
-  async function freshUser() {
-    const u = await newUser();
-    expect((await app.request('/api/v1/me/_whoami', { headers: { authorization: `Bearer ${u.token}` } })).status).toBe(200);
-    return u;
+// Plan 30, Task 8 follow-up (D306): a phone recorded for an invited staff member links to the account that signs in with it.
+describe('invited staff phones link at sign-in (D306)', () => {
+  /** A person who has just signed in with the phone: the sign-in's bind, then a registered session (plan R: no attach route). */
+  async function signedInWith(phone: string) {
+    const userId = await seedAuthUser();
+    await owner`select app.sign_in_bind(${phone}, ${userId}::uuid)`;
+    const sessionId = await seedAuthSession(userId);
+    await owner`select app.session_register_for(${userId}::uuid, ${sessionId}::uuid, 'code')`;
+    return { userId, token: await signToken({ sub: userId, session_id: sessionId }) };
   }
   const meBranches = async (token: string): Promise<Json[]> => {
     const res = await app.request('/api/v1/me', { headers: { authorization: `Bearer ${token}` } });
@@ -598,15 +593,9 @@ describe('invited staff phones are code-eligible (D306)', () => {
     return ((await res.json()) as Json)['data']['branches'] as Json[];
   };
 
-  it('a manager invites a trainer, the person asks for a code and verifies it: the row is linked and /me lists the role', async () => {
-    fake.reset();
+  it('a manager invites a trainer, the person signs in with the phone: the row is linked and /me lists the role', async () => {
     const person = await invitedTrainer();
-    const u = await freshUser();
-    const issued = await post(ISSUE, u.token, { phone_e164: person['phone_e164'] });
-    expect(issued.status).toBe(201);
-    expect(fake.sent).toEqual([{ phoneE164: person['phone_e164'], code: '123456', locale: 'he' }]);
-    const challengeId = ((await issued.json()) as Json)['data']['challenge_id'] as string;
-    expect((await post(`${ISSUE}/${challengeId}/verify`, u.token, { code: '123456' })).status).toBe(200);
+    const u = await signedInWith(person['phone_e164']);
 
     expect(await staffRow(person['staff_id'])).toMatchObject({ state: 'active', account_id: u.userId });
     const mine = (await meBranches(u.token)).find((br) => br['branch_id'] === w.b.branchId);
@@ -615,14 +604,12 @@ describe('invited staff phones are code-eligible (D306)', () => {
     expect(((mine!['role_permissions'] as Json[])[0]!['permissions'] as string[]).length).toBeGreaterThan(0);
   });
 
-  it('a disabled row alone is still not code-eligible: 201, and nothing is sent', async () => {
-    fake.reset();
+  it('a disabled row alone is not linked by a sign-in with its phone', async () => {
     const person = await invitedTrainer();
     const off = await deactivate(w.manager, 'manager', person['staff_id'], { expected_version: person['version'] });
     expect(off.body['data']['state']).toBe('disabled');
-    const u = await freshUser();
-    expect((await post(ISSUE, u.token, { phone_e164: person['phone_e164'] })).status).toBe(201);
-    expect(fake.sent).toHaveLength(0);
+    await signedInWith(person['phone_e164']);
+    expect(await staffRow(person['staff_id'])).toMatchObject({ state: 'disabled', account_id: null });
   });
 
   it('an invited, unlinked row grants nothing: an account that merely holds the phone has no staff role in /me', async () => {

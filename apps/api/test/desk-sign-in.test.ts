@@ -11,6 +11,7 @@ import {
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
 import { FakeMinter } from './support/fake-minter.js';
+import { requestIdOf } from './support/desk.js';
 import { testApp, testEnv, tokenFor } from './support/harness.js';
 
 // Phone sign-in server plan, Task 4: desk sign-in over the API. The person's three routes are public; the staff
@@ -96,11 +97,12 @@ function approve(b: Branch, token: string, id: string, body: Record<string, unkn
   });
 }
 
-/** Lists the open requests, finds this reference's, and approves it with the reference typed. */
-async function approveByReference(b: Branch, token: string, reference: string, body: Record<string, unknown>) {
-  const item = (await listItems(b, token)).find((i) => i['reference'] === reference);
+/** Finds the listed request this open call made (by its pickup token; the list shows no reference) and approves it with the body. */
+async function approveByReference(b: Branch, token: string, opened: { pickup_token: string }, body: Record<string, unknown>) {
+  const id = await requestIdOf(opened.pickup_token);
+  const item = (await listItems(b, token)).find((i) => i['id'] === id);
   expect(item).toBeDefined();
-  return approve(b, token, item!['id'] as string, body);
+  return approve(b, token, id, body);
 }
 
 const status = (token: string, server = app) => post(`${BASE}/status`, { pickup_token: token }, server);
@@ -114,9 +116,10 @@ describe('POST /auth/desk-sign-in', () => {
     expect(Object.keys(o).sort()).toEqual(['expires_at', 'pickup_token', 'reference']);
     expect(o['pickup_token']).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const token43 = o['pickup_token'] as string;
+    const requestId = await requestIdOf(token43);
 
     const items = await listItems(b, token);
-    const item = items.find((i) => i['reference'] === o['reference']);
+    const item = items.find((i) => i['id'] === requestId);
     expect(item).toMatchObject({ kind: 'sign_in', client: 'android', phone_e164: m.phone, member: { id: m.memberId } });
 
     const open1 = await json(await status(token43));
@@ -237,18 +240,19 @@ describe('POST /auth/desk-sign-in', () => {
 });
 
 describe('approve over the API for a sign_in request', () => {
-  it('approve without the reference, or with a wrong one, is DESK_REFERENCE_MISMATCH for a sign_in request', async () => {
+  it('approve without the reference is INVALID_REQUEST, and with a wrong one DESK_REFERENCE_MISMATCH, for a sign_in request', async () => {
     const { b, m, token } = await world();
     const o = await open(b, m.phone);
-    const item = (await listItems(b, token)).find((i) => i['reference'] === o.reference)!;
-    const without = await approve(b, token, item['id'] as string, { member_id: m.memberId, staff_id: null });
-    expect(without.status).toBe(422);
-    expect((await json(without)).code).toBe('DESK_REFERENCE_MISMATCH');
-    const wrong = await approve(b, token, item['id'] as string, { member_id: m.memberId, staff_id: null, reference: '000000' });
+    const item = { id: await requestIdOf(o.pickup_token) };
+    const without = await approve(b, token, item['id'], { member_id: m.memberId, staff_id: null });
+    expect(without.status).toBe(400);
+    expect((await json(without)).code).toBe('INVALID_REQUEST');
+    const wrongReference = o.reference === '000000' ? '111111' : '000000';
+    const wrong = await approve(b, token, item['id'], { member_id: m.memberId, staff_id: null, reference: wrongReference });
     expect(wrong.status).toBe(422);
     expect((await json(wrong)).code).toBe('DESK_REFERENCE_MISMATCH');
     expect((await json(await status(o.pickup_token))).data).toEqual({ state: 'open' });
-    const right = await approve(b, token, item['id'] as string, {
+    const right = await approve(b, token, item['id'], {
       member_id: m.memberId,
       staff_id: null,
       reference: o.reference.toLowerCase(),
@@ -259,7 +263,7 @@ describe('approve over the API for a sign_in request', () => {
   it('a Windows request approved for a member alone is refused and mints nothing', async () => {
     const { b, m, token } = await world();
     const o = await open(b, m.phone, 'windows');
-    const res = await approveByReference(b, token, o.reference, { member_id: m.memberId, staff_id: null, reference: o.reference });
+    const res = await approveByReference(b, token, o, { member_id: m.memberId, staff_id: null, reference: o.reference });
     expect(res.status).toBe(403);
     expect((await json(res)).code).toBe('STAFF_GRANT_REQUIRED');
     expect((await json(await status(o.pickup_token))).data).toEqual({ state: 'open' });
@@ -276,19 +280,23 @@ describe('approve over the API for a sign_in request', () => {
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${staffId}, 'trainer', true, false)`;
     const o = await open(b, phone, 'windows');
-    const res = await approveByReference(b, token, o.reference, { member_id: null, staff_id: staffId, reference: o.reference });
+    const res = await approveByReference(b, token, o, { member_id: null, staff_id: staffId, reference: o.reference });
     expect(res.status).toBe(200);
 
     // the grants are revoked between the approval and the person's polls
     await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${staffId}`;
-    const sessionsBefore = (await owner`select count(*)::int as n from app.session_access`)[0]!['n'] as number;
     for (let poll = 0; poll < 2; poll += 1) {
       const answer = await status(o.pickup_token);
       expect(answer.status).toBe(403);
       expect((await json(answer)).code).toBe('STAFF_GRANT_REQUIRED');
     }
     expect(minter.minted).toHaveLength(0);
-    expect((await owner`select count(*)::int as n from app.session_access`)[0]!['n']).toBe(sessionsBefore);
+    // Scoped to this person (other test files mint sessions in parallel on the shared database): an account's id is its
+    // Auth user id, so no session row may belong to a user the minter made or to an account holding the phone.
+    const sessions = await owner`
+      select s.id from app.session_access s join app.app_accounts a on a.id = s.account_id
+      where s.account_id = any(${minter.created}::uuid[]) or a.verified_phone_e164 = ${phone}`;
+    expect(sessions).toHaveLength(0);
     // each poll made an Auth user for the person and deleted it again; none remains and no account was made
     expect(minter.created).toHaveLength(2);
     expect([...minter.deleted].sort()).toEqual([...minter.created].sort());
@@ -326,7 +334,7 @@ describe('POST /auth/desk-sign-in/status', () => {
     const bare = testApp();
     try {
       const o = await open(b, m.phone);
-      await approveByReference(b, token, o.reference, { member_id: m.memberId, staff_id: null, reference: o.reference });
+      await approveByReference(b, token, o, { member_id: m.memberId, staff_id: null, reference: o.reference });
       const res = await status(o.pickup_token, bare.app);
       expect(res.status).toBe(503);
       expect((await json(await status(o.pickup_token))).data['state']).toBe('approved');
@@ -345,7 +353,7 @@ describe('POST /auth/desk-sign-in/status', () => {
        where id = ${holder}`;
     expect((await owner`select dormant from app.sign_in_lookup(${m.phone})`)[0]!['dormant']).toBe(true);
     const o = await open(b, m.phone);
-    await approveByReference(b, token, o.reference, { member_id: m.memberId, staff_id: null, reference: o.reference });
+    await approveByReference(b, token, o, { member_id: m.memberId, staff_id: null, reference: o.reference });
     const s = (await json(await status(o.pickup_token))).data;
     expect(s['account_id']).toBe(holder);
     expect(s['state']).toBe('approved');
@@ -356,7 +364,7 @@ describe('POST /auth/desk-sign-in/status', () => {
   it('two concurrent status polls after approval give one session; the other poll answers claimed and its minted session is revoked', async () => {
     const { b, m, token } = await world();
     const o = await open(b, m.phone);
-    await approveByReference(b, token, o.reference, { member_id: m.memberId, staff_id: null, reference: o.reference });
+    await approveByReference(b, token, o, { member_id: m.memberId, staff_id: null, reference: o.reference });
 
     // Both polls mint before either registers, so the loser really loses the claim.
     let arrived = 0;
@@ -396,11 +404,13 @@ describe('POST /auth/desk-sign-in/withdraw', () => {
   it('withdraw closes the request; status then says withdrawn', async () => {
     const { b, m, token } = await world();
     const o = await open(b, m.phone);
+    const requestId = await requestIdOf(o.pickup_token);
+    expect((await listItems(b, token)).find((i) => i['id'] === requestId)).toBeDefined();
     const res = await post(`${BASE}/withdraw`, { pickup_token: o.pickup_token });
     expect(res.status).toBe(200);
     expect((await json(res)).data).toEqual({ state: 'withdrawn' });
     expect((await json(await status(o.pickup_token))).data).toEqual({ state: 'withdrawn' });
-    expect((await listItems(b, token)).find((i) => i['reference'] === o.reference)).toBeUndefined();
+    expect((await listItems(b, token)).find((i) => i['id'] === requestId)).toBeUndefined();
     // withdrawing again, or an unknown token, answers the same
     expect((await json(await post(`${BASE}/withdraw`, { pickup_token: o.pickup_token }))).data).toEqual({ state: 'withdrawn' });
     expect((await json(await post(`${BASE}/withdraw`, { pickup_token: 'B'.repeat(43) }))).data).toEqual({ state: 'withdrawn' });

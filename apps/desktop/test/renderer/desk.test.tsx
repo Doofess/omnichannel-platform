@@ -16,10 +16,11 @@ const item = (over: Partial<DeskRequestItem> = {}): DeskRequestItem => ({
   id: 'R1',
   phone_e164: '+972501234567',
   requested_at: '2026-10-28T07:00:00Z',
-  reference: '4821',
   member: { id: 'M1', display_name: 'Dana Levi' },
   staff: null,
   version: 3,
+  kind: 'sign_in',
+  client: 'android',
   ...over,
 });
 
@@ -39,6 +40,14 @@ const must = <T,>(v: T | null | undefined, what: string): T => {
   return v;
 };
 const dialog = () => document.querySelector('dialog');
+const field = () => must(dialog()?.querySelector('input'), 'reference field') as HTMLInputElement;
+const type = (value: string) => typeInto(field(), value);
+/** Opens the approve question of a request, types the reference the person's screen shows, and presses Continue. */
+async function approveTyped(host: HTMLElement, id = 'R1', reference = 'A1B2C3') {
+  await click(host.querySelector(`[data-testid="desk-approve-${id}"]`));
+  await type(reference);
+  await click(must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'confirm'));
+}
 
 beforeEach(() => {
   stubMatchMedia(() => false);
@@ -98,11 +107,11 @@ describe('desk approvals', () => {
     expect(host.textContent).toContain('No one is waiting for approval.');
   });
 
-  it('lists a request with name, reference and phone, and a Staff badge for staff', async () => {
+  it('lists a request with name, client and phone, and a Staff badge for staff', async () => {
     const { host } = mount({ listDeskRequests: () => ({ items: [item(), item({ id: 'R2', member: null, staff: { id: 'S9', display_name: 'Ron Staff' } })] }) });
     await flush();
     expect(host.textContent).toContain('Dana Levi');
-    expect(host.textContent).toContain('4821');
+    expect(host.textContent).toContain('Phone app');
     expect(host.textContent).toContain('+972501234567');
     expect(host.querySelector('[data-testid="desk-staff-badge-R2"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="desk-staff-badge-R1"]')).toBeNull();
@@ -115,8 +124,7 @@ describe('desk approvals', () => {
     );
     await flush();
     expect(callsOf(call, 'listDeskRequests')[0]).toEqual(['listDeskRequests', 'b1', 'vice_manager']);
-    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
-    await click(must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'confirm'));
+    await approveTyped(host);
     await flush();
     expect(callsOf(call, 'approveDeskRequest')[0]![4]).toBe('vice_manager');
   });
@@ -129,15 +137,15 @@ describe('desk approvals', () => {
     await click(host.querySelector('[data-testid="desk-approve-R1"]'));
     expect(approve).not.toHaveBeenCalled();
     const d = must(dialog(), 'confirm dialog');
-    expect(d.textContent).toContain('Check their ID and that their screen shows');
-    expect(d.textContent).toContain('4821');
+    expect(d.textContent).toContain('Check their ID, then type the reference shown on their screen.');
+    await type('A1B2C3');
     items = [];
     const ok = must(buttonByText(d, 'Continue'), 'confirm button');
     await click(ok);
     await click(ok);
     expect(callsOf(call, 'approveDeskRequest')).toHaveLength(1);
     const args = callsOf(call, 'approveDeskRequest')[0]!;
-    expect(args.slice(1, 5)).toEqual(['b1', 'R1', { member_id: 'M1', staff_id: null }, 'receptionist']);
+    expect(args.slice(1, 5)).toEqual(['b1', 'R1', { member_id: 'M1', staff_id: null, reference: 'A1B2C3' }, 'receptionist']);
     expect(args[5]).toEqual({ idempotencyKey: expect.any(String) });
   });
 
@@ -146,8 +154,7 @@ describe('desk approvals', () => {
     const { host, call } = mount({ listDeskRequests: () => ({ items: [item()] }), approveDeskRequest: approve }, 'manager');
     await flush();
     expect(callsOf(call, 'listDeskRequests')[0]).toEqual(['listDeskRequests', 'b1', 'manager']);
-    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
-    await click(buttonByText(must(dialog(), 'dialog'), 'Continue'));
+    await approveTyped(host);
     expect(callsOf(call, 'approveDeskRequest')[0]![4]).toBe('manager');
   });
 
@@ -165,7 +172,7 @@ describe('desk approvals', () => {
   });
 
   it('an answered request leaves the list', async () => {
-    let items = [item(), item({ id: 'R2', reference: '9999', member: { id: 'M2', display_name: 'Noa Cohen' } })];
+    let items = [item(), item({ id: 'R2', member: { id: 'M2', display_name: 'Noa Cohen' } })];
     const { host } = mount({
       listDeskRequests: () => ({ items }),
       approveDeskRequest: () => {
@@ -175,8 +182,7 @@ describe('desk approvals', () => {
     });
     await flush();
     expect(host.textContent).toContain('Dana Levi');
-    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
-    await click(buttonByText(must(dialog(), 'dialog'), 'Continue'));
+    await approveTyped(host);
     await flush();
     expect(host.textContent).not.toContain('Dana Levi');
     expect(host.textContent).toContain('Noa Cohen');
@@ -193,8 +199,7 @@ describe('desk approvals', () => {
       },
     });
     await flush();
-    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
-    await click(buttonByText(must(dialog(), 'dialog'), 'Continue'));
+    await approveTyped(host);
     await flush();
     expect(callsOf(call, 'listDeskRequests')).toHaveLength(2);
     expect(host.querySelectorAll('.desk-request')).toHaveLength(0);
@@ -211,8 +216,7 @@ describe('desk approvals', () => {
       },
     });
     await flush();
-    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
-    await click(buttonByText(must(dialog(), 'dialog'), 'Continue'));
+    await approveTyped(host);
     await flush();
     const again = must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'Continue');
     expect(again.disabled).toBe(true);
@@ -222,19 +226,17 @@ describe('desk approvals', () => {
     await click(buttonByText(must(dialog(), 'dialog'), 'Cancel'));
     await flush();
     await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+    expect(field().value).toBe('');
+    await type('A1B2C3');
     expect(must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'Continue').disabled).toBe(false);
   });
 
   describe('sign-in requests', () => {
-    const signIn = (over: Partial<DeskRequestItem> = {}) => item({ kind: 'sign_in', client: 'windows', reference: 'A1B2C3', ...over });
-    const field = () => must(dialog()?.querySelector('input'), 'reference field') as HTMLInputElement;
-    const type = (value: string) => typeInto(field(), value);
+    const signIn = (over: Partial<DeskRequestItem> = {}) => item({ kind: 'sign_in', client: 'windows', ...over });
 
-    it('a_sign_in_row_hides_its_reference_and_shows_the_client', async () => {
-      const { host } = mount({ listDeskRequests: () => ({ items: [signIn(), signIn({ id: 'R2', client: 'android', reference: 'FFEE11' })] }) });
+    it('a_row_shows_the_client_and_no_reference', async () => {
+      const { host } = mount({ listDeskRequests: () => ({ items: [signIn(), signIn({ id: 'R2', client: 'android' })] }) });
       await flush();
-      expect(host.textContent).not.toContain('A1B2C3');
-      expect(host.textContent).not.toContain('FFEE11');
       expect(host.textContent).toContain('Computer');
       expect(host.textContent).toContain('Phone app');
     });
@@ -269,14 +271,21 @@ describe('desk approvals', () => {
       expect(ok()).toBe(false);
     });
 
-    it('an_attach_row_approves_as_before', async () => {
-      const { host, call } = mount({ listDeskRequests: () => ({ items: [item({ kind: 'attach' })] }), approveDeskRequest: () => ({ state: 'approved' }) });
+    it('every approval asks for the typed reference', async () => {
+      const { host, call } = mount({ listDeskRequests: () => ({ items: [item(), signIn({ id: 'R2' })] }), approveDeskRequest: () => ({ state: 'approved' }) });
       await flush();
-      expect(host.textContent).toContain('4821');
-      await click(host.querySelector('[data-testid="desk-approve-R1"]'));
-      expect(dialog()?.querySelector('input')).toBeNull();
-      await click(must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'confirm'));
-      expect(callsOf(call, 'approveDeskRequest')[0]![3]).toEqual({ member_id: 'M1', staff_id: null });
+      for (const id of ['R1', 'R2']) {
+        await click(host.querySelector(`[data-testid="desk-approve-${id}"]`));
+        const ok = () => must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'confirm').disabled;
+        expect(field().value).toBe('');
+        expect(ok()).toBe(true);
+        await type('A1B2C');
+        expect(ok()).toBe(true);
+        await type('A1B2C3');
+        expect(ok()).toBe(false);
+        await click(must(buttonByText(must(dialog(), 'dialog'), 'Cancel'), 'cancel'));
+      }
+      expect(callsOf(call, 'approveDeskRequest')).toHaveLength(0);
     });
   });
 

@@ -128,24 +128,6 @@ describe('sign_in_review_phone_ok', () => {
     expect(await eligible(phone)).toBe(true);
   });
 
-  it('phone_code_eligible follows the same rule for a number only a demo organization registered', async () => {
-    const accountId = await seedAccount();
-    const ctx = { orgId: '', branchId: '', actor: { accountId, sessionId: await seedSession(accountId), role: 'account' as const } };
-    const eligible = (phone: string) =>
-      asApi(ctx, async (tx) => (await tx`select app.phone_code_eligible(${phone}) as ok`)[0]!['ok'] as boolean);
-    const demo = await seedBranch();
-    await makeDemo(demo.orgId);
-    const phone = await memberPhoneIn(demo);
-    expect(await eligible(phone)).toBe(false);
-    await listReview(phone);
-    expect(await eligible(phone)).toBe(true);
-    const normal = await seedBranch();
-    expect(await eligible(await memberPhoneIn(normal))).toBe(true); // a normal organization is unaffected
-    const staffPhone = randomPhone();
-    await seedStaff(demo.orgId, staffPhone);
-    expect(await eligible(staffPhone)).toBe(false); // a demo staff number, not listed
-  });
-
   it('app_api can neither read nor write app.review_phones', async () => {
     const phone = randomPhone();
     await expect(asApiRaw((tx) => tx`insert into app.review_phones (phone_e164) values (${phone})`)).rejects.toMatchObject({

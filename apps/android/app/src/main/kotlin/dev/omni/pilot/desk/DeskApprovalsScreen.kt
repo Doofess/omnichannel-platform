@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.omni.pilot.api.model.DeskRequestItem
 import dev.omni.pilot.api.model.DeskRequestItemClient
-import dev.omni.pilot.api.model.DeskRequestItemKind
 import dev.omni.pilot.onboarding.formatWhen
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
@@ -47,9 +46,9 @@ private data class Picked(val item: DeskRequestItem, val choice: DeskChoice)
 
 /**
  * The people waiting for a desk approval (D201, D378), opened from the Home card. The list is read again each time the screen
- * resumes and after every decision. A sign-in request's row hides its reference: the approver types it from the person's screen
- * in the window; an attach request keeps its reference on the row. [onBack] is the Back button.
- * Tags: `desk`, `desk-back`, `desk-error`, `desk-empty`, and per request `desk-row-ID`, `desk-reference-ID`, `desk-client-ID`,
+ * resumes and after every decision. A row never shows the reference: the approver types it from the person's screen
+ * in the window. [onBack] is the Back button.
+ * Tags: `desk`, `desk-back`, `desk-error`, `desk-empty`, and per request `desk-row-ID`, `desk-client-ID`,
  * `desk-staff-badge-ID`, `desk-approve-ID`, `desk-decline-ID`.
  */
 @Composable
@@ -83,7 +82,6 @@ fun DeskApprovalsScreen(
 private fun DeskRow(item: DeskRequestItem, onPick: (DeskChoice) -> Unit) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
-    val signIn = item.kind == DeskRequestItemKind.SIGN_IN
     OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("desk-row-${item.id}")) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(deskName(item, ctx), color = c.text, fontWeight = FontWeight.Bold)
@@ -92,16 +90,12 @@ private fun DeskRow(item: DeskRequestItem, onPick: (DeskChoice) -> Unit) {
             if (item.staff != null) {
                 Text(str(K.DESK_STAFF_BADGE), color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("desk-staff-badge-${item.id}"))
             }
-            if (signIn) {
-                val client = when (item.client) {
-                    DeskRequestItemClient.ANDROID -> K.DESK_CLIENT_ANDROID
-                    DeskRequestItemClient.WINDOWS -> K.DESK_CLIENT_WINDOWS
-                    else -> null
-                }
-                if (client != null) MutedText(str(client), Modifier.testTag("desk-client-${item.id}"))
-            } else {
-                MutedText(isolate(item.reference), Modifier.testTag("desk-reference-${item.id}"))
+            val client = when (item.client) {
+                DeskRequestItemClient.ANDROID -> K.DESK_CLIENT_ANDROID
+                DeskRequestItemClient.WINDOWS -> K.DESK_CLIENT_WINDOWS
+                else -> null
             }
+            if (client != null) MutedText(str(client), Modifier.testTag("desk-client-${item.id}"))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OmniButton(
                     str(K.DESK_APPROVE), onClick = { onPick(DeskChoice.Approve) },
@@ -135,8 +129,7 @@ private fun DeskDecisionDialog(model: DeskDecisionModel, picked: Picked, work: C
     val name = deskName(item, ctx)
     val body = when {
         picked.choice == DeskChoice.Decline -> str(K.DESK_CONFIRM_DECLINE)
-        model.needsReference -> str(K.DESK_CONFIRM_SIGN_IN, "name" to name)
-        else -> str(K.DESK_CONFIRM_APPROVE, "name" to name, "reference" to isolate(item.reference))
+        else -> str(K.DESK_CONFIRM_SIGN_IN, "name" to name)
     }
     val title = if (picked.choice == DeskChoice.Approve) K.DESK_APPROVE else K.DESK_DECLINE
     OmniDialog(title = str(title), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "desk-dialog") {

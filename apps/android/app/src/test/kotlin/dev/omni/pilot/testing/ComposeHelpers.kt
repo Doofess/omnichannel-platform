@@ -77,9 +77,7 @@ fun SemanticsNodeInteraction.editableText(): String =
 /** `me` as the server sends it, for the shapes the gate tests need. */
 fun meJson(
     version: Int = 3,
-    phoneRequired: Boolean = false,
     profileRequired: Boolean = false,
-    desk: String? = null,
     admission: String? = "admitted",
     staff: List<String> = emptyList(),
     branch: String = "b1",
@@ -105,8 +103,7 @@ fun meJson(
         """{"role":"$r","permissions":[${perms.joinToString(",") { "\"$it\"" }}]}"""
     }
     return """{"account_id":"a1","account_version":$version,"language":"$language"$formJson,""" +
-        """"profile_completion_required":$profileRequired,"phone_verification_required":$phoneRequired,""" +
-        """"verified_phone_e164":"+972501234567","desk_verification":${desk ?: "null"},""" +
+        """"profile_completion_required":$profileRequired,"verified_phone_e164":"+972501234567",""" +
         """"branches":[{"branch_id":"$branch"$admissionJson$memberJson$activeJson,"staff_roles":[$staffJson]$grantsJson}],""" +
-        """"capabilities":[],"passkey_enrollment_available":false}"""
+        """"capabilities":[],"passkey_enrollment_available":false,"pin_set":false}"""
 }

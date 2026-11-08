@@ -275,240 +275,6 @@
         }
       }
     },
-    "/auth/phone-challenges": {
-      "post": {
-        "operationId": "startPhoneChallenge",
-        "summary": "Send a WhatsApp verification code",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PhoneChallengeBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/PhoneChallengeIssued"
-                    },
-                    "operation_id": {
-                      "type": "string"
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/auth/phone-challenges/{challenge_id}/verify": {
-      "post": {
-        "operationId": "verifyPhoneChallenge",
-        "summary": "Verify the phone with the code",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "challenge_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PhoneVerifyBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/PhoneVerified"
-                    },
-                    "operation_id": {
-                      "type": "string"
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/auth/desk-verification": {
-      "post": {
-        "operationId": "openDeskRequest",
-        "summary": "Ask the branch desk to verify the member in person",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeskRequestBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/DeskRequestOpened"
-                    },
-                    "operation_id": {
-                      "type": "string"
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/auth/desk-verification/withdraw": {
-      "post": {
-        "operationId": "withdrawDeskRequest",
-        "summary": "Withdraw the open desk request",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/DeskRequestWithdrawn"
-                    },
-                    "operation_id": {
-                      "type": "string"
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
     "/auth/sign-in/codes": {
       "post": {
         "operationId": "signInCodes",
@@ -7154,18 +6920,6 @@
       "AuthConfiguration": {
         "type": "object",
         "properties": {
-          "signup_methods": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "google",
-                "email_password",
-                "apple"
-              ],
-              "x-open-enum": true
-            }
-          },
           "passkey_supported": {
             "type": "boolean"
           },
@@ -7174,7 +6928,6 @@
           }
         },
         "required": [
-          "signup_methods",
           "passkey_supported",
           "phone_code_digits"
         ]
@@ -8640,7 +8393,8 @@
         },
         "required": [
           "member_id",
-          "staff_id"
+          "staff_id",
+          "reference"
         ],
         "additionalProperties": false
       },
@@ -8672,25 +8426,6 @@
           "state"
         ]
       },
-      "DeskRequestBody": {
-        "type": "object",
-        "properties": {
-          "branch_id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-          },
-          "phone_e164": {
-            "type": "string",
-            "pattern": "^\\+[1-9]\\d{7,14}$"
-          }
-        },
-        "required": [
-          "branch_id",
-          "phone_e164"
-        ],
-        "additionalProperties": false
-      },
       "DeskRequestItem": {
         "type": "object",
         "properties": {
@@ -8701,9 +8436,6 @@
             "type": "string"
           },
           "requested_at": {
-            "type": "string"
-          },
-          "reference": {
             "type": "string"
           },
           "member": {
@@ -8756,35 +8488,28 @@
           "kind": {
             "type": "string",
             "enum": [
-              "attach",
               "sign_in"
             ],
             "x-open-enum": true
           },
           "client": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "android",
-                  "windows"
-                ],
-                "x-open-enum": true
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "string",
+            "enum": [
+              "android",
+              "windows"
+            ],
+            "x-open-enum": true
           }
         },
         "required": [
           "id",
           "phone_e164",
           "requested_at",
-          "reference",
           "member",
           "staff",
-          "version"
+          "version",
+          "kind",
+          "client"
         ]
       },
       "DeskRequestList": {
@@ -8799,29 +8524,6 @@
         },
         "required": [
           "items"
-        ]
-      },
-      "DeskRequestOpened": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": [
-              "open"
-            ],
-            "x-open-enum": true
-          },
-          "requested_at": {
-            "type": "string"
-          },
-          "reference": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "state",
-          "requested_at",
-          "reference"
         ]
       },
       "DeskRequestWithdrawn": {
@@ -9487,25 +9189,10 @@
           "profile_completion_required": {
             "type": "boolean"
           },
-          "phone_verification_required": {
-            "type": "boolean"
-          },
           "verified_phone_e164": {
-            "default": null,
             "type": [
               "string",
               "null"
-            ]
-          },
-          "desk_verification": {
-            "default": null,
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MeDeskVerification"
-              },
-              {
-                "type": "null"
-              }
             ]
           },
           "branches": {
@@ -9532,10 +9219,11 @@
           "account_version",
           "language",
           "profile_completion_required",
-          "phone_verification_required",
+          "verified_phone_e164",
           "branches",
           "capabilities",
-          "passkey_enrollment_available"
+          "passkey_enrollment_available",
+          "pin_set"
         ]
       },
       "MeBranch": {
@@ -9607,79 +9295,6 @@
         "required": [
           "branch_id",
           "staff_roles"
-        ]
-      },
-      "MeDeskDeclined": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "const": "declined"
-          },
-          "decided_at": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "state",
-          "decided_at"
-        ]
-      },
-      "MeDeskExpired": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "const": "expired"
-          },
-          "requested_at": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "state",
-          "requested_at"
-        ]
-      },
-      "MeDeskOpen": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "default": "open",
-            "type": "string",
-            "const": "open"
-          },
-          "branch_id": {
-            "type": "string"
-          },
-          "phone_e164": {
-            "type": "string"
-          },
-          "requested_at": {
-            "type": "string"
-          },
-          "reference": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "branch_id",
-          "phone_e164",
-          "requested_at",
-          "reference"
-        ]
-      },
-      "MeDeskVerification": {
-        "anyOf": [
-          {
-            "$ref": "#/components/schemas/MeDeskDeclined"
-          },
-          {
-            "$ref": "#/components/schemas/MeDeskExpired"
-          },
-          {
-            "$ref": "#/components/schemas/MeDeskOpen"
-          }
         ]
       },
       "Member": {
@@ -10256,74 +9871,6 @@
           "has_more",
           "as_of"
         ]
-      },
-      "PhoneChallengeBody": {
-        "type": "object",
-        "properties": {
-          "phone_e164": {
-            "type": "string",
-            "pattern": "^\\+[1-9]\\d{7,14}$"
-          }
-        },
-        "required": [
-          "phone_e164"
-        ],
-        "additionalProperties": false
-      },
-      "PhoneChallengeIssued": {
-        "type": "object",
-        "properties": {
-          "challenge_id": {
-            "type": "string"
-          },
-          "expires_at": {
-            "type": "string"
-          },
-          "resend_after": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "challenge_id",
-          "expires_at",
-          "resend_after"
-        ]
-      },
-      "PhoneVerified": {
-        "type": "object",
-        "properties": {
-          "verified": {
-            "type": "boolean",
-            "const": true
-          },
-          "next": {
-            "type": "string",
-            "enum": [
-              "admission"
-            ],
-            "x-open-enum": true
-          },
-          "session": {
-            "$ref": "#/components/schemas/SessionTokens"
-          }
-        },
-        "required": [
-          "verified",
-          "next"
-        ]
-      },
-      "PhoneVerifyBody": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "pattern": "^\\d{6}$"
-          }
-        },
-        "required": [
-          "code"
-        ],
-        "additionalProperties": false
       },
       "PickupBody": {
         "type": "object",

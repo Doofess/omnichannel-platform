@@ -3110,3 +3110,34 @@ Decision: Option A stands; configuration 1 (email provider off). R makes it perm
 **Next action:** merge this PR (auto-merge after CI `check`); then plan R (removals, S1 configuration).
 
 **Commit or PR / uncommitted work:** branch `feat/windows-phone-sign-in` (86990cd2..the docs commit after e93b892f), PR with auto-merge.
+
+## 2026-11-08 - Claude - sign-in removal (plan R)
+
+**Changed files:**
+
+- Auth configuration: `supabase/config.toml` (sign-up and email sign-up off, no `omnipilot://` redirects, token verifications 300 per 5 minutes) and `.github/workflows/ci.yml`; tests `apps/api/test/supabase-config.test.ts` and `apps/api/test/auth-closed.test.ts` (from `auth-phone-closed.test.ts`).
+- Server: migrations `supabase/migrations/20261108000700_sign_in_removal.sql` (drops the phone-attach, signed-in desk request and Windows code functions, `auth_flow_contexts` and the email and password method rows) and `20261108000800_desk_reference.sql` (the random desk reference kept as a digest, the miss count and `desk_sign_in_reference_check`); new `apps/api/src/verification/desk-reference.ts`; removed `apps/api/src/routes/phone.ts` and `apps/api/src/verification/challenges.ts`; changed `apps/api/src/app.ts`, `env.ts`, `routes/desk-sign-in.ts`, `desk-verification.ts`, `desktop-auth.ts`, `me.ts`, `verification/limits.ts` and `whatsapp-sender.ts`.
+- Contract and clients: `packages/api-contract/src/requests.ts`, `responses.ts`, `desktop.ts`, `openapi/manifest.ts` and `openapi.json`; `packages/api-client/src/client.ts`; Android `desk/DeskApprovalsScreen.kt`, `DeskDecisionModel.kt`, `gate/Gate.kt` and the generated API models (16 removed); desktop `renderer/desk/DeskApprovals.tsx`.
+- Texts and codes: `packages/strings/src/catalog.en.ts`, `catalog.he.ts` and `errors.ts`, `packages/booking-domain/src/errors.ts`, the generated Android `strings/Generated.kt`.
+- Scripts: `scripts/android/device-setup.mts` (`--new-account` also frees the manager phone) and `scripts/android-device.sh`.
+- Tests: 60 files across `apps/api/test`, `tests/integration/db`, `packages/*/test`, `apps/desktop` and `apps/android`; new `apps/api/test/removed-routes.test.ts`, `apps/api/test/desk-reference.test.ts`, `apps/api/test/support/desk.ts`, `tests/integration/db/desk-reference.test.ts` and `tests/integration/db/sign-in-removal.test.ts`; removed `apps/api/test/phone-challenge.test.ts`.
+- Docs: `README.md`, `docs/DECISIONS.md` (D393, D394 and the note "Sign-in removal rulings"), `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/AUTH_AND_PILOT.md`, `docs/DATABASE.md`, `docs/PERMISSIONS.md`, `docs/INFRASTRUCTURE.md` (hosted Auth checklist, smoke check, staging env recipe), `docs/pilot/AUTHENTICATION.md`, `docs/pilot/DATA_MODEL_AND_API.md`, `docs/pilot/LAUNCH_READINESS.md` (O27 added, O21 removed, O25 corrected), `docs/STATUS.md`, the plan `docs/superpowers/plans/2026-11-08-sign-in-removal.md`, this entry; `FILE_MANIFEST.json`.
+
+**Decision source:** D393 (the third wrong reference closes the request) and D394 (after merge, staging gets the migrations and the API, and only the store-review demo numbers sign in there) are the user's answers (2026-11-08), as are the scope (removal only) and the `DESKTOP_CODE_REQUIRED` text in English and Hebrew. The note "Sign-in removal rulings" (1-13) and the final-review rulings are Claude's, not user-confirmed. D376-D379 apply.
+
+**Verification:**
+
+- Tasks 1-7 ran with Sonnet workers for multi-file tasks (effort high for SQL and security) and inline otherwise; every new test was seen failing first, and I reran each task's suites after its report.
+- Gates on 59f30283 after `npx supabase db reset`: typecheck ok; db 1407/1407; api 1605/1605; domain 798 passed, the one failure being the known nested-worktree `packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`; desktop 983/983; `bash scripts/android-gate.sh` 1804 passed, with the drift, Kotlin model, strings and calendar vector checks ok; desktop e2e 7 passed.
+- The staging recipe was checked locally on a freshly reset database with `VERIFY_MODE=disabled` and two synthetic `REVIEW_LOGINS` numbers: the review member got 201 on codes and a session on verify; a listed manager got 201, one `code_send_failed` `CODE_UNAVAILABLE` log line and nothing sent, and verify answered 401 `CHALLENGE_INVALID`. Nothing was sent anywhere.
+- Whole-branch review (Opus, fresh context, 500165ea..59f30283): no Critical or Important, 4 Minor; three re-graded Important and fixed test-first. Minor 1, a wrong reference could count twice under one Idempotency-Key when a lease take-over reran the committed check (d975cb67; the test "a miss rerun under the same operation counts once" failed with "expected 2 to be 1" first). Minor 2, README, PERMISSIONS, DATABASE, DATA_MODEL_AND_API, API and AUTHENTICATION still described removed sign-in paths; Minor 3, the smoke check now tries the password grant, including a password the account set itself (both in the docs commit, checked by a grep that found the stale text first and none after). Gate after the fixes, db reset first: typecheck ok; db 1408/1408; api 1605/1605; domain 798 passed plus the same known failure; desktop 983/983; hooks 227 tests, 0 failed. Android was not rerun after the fixes (no Android file changed).
+
+**Open questions / blockers:**
+
+- Deferred minors from the final review: the removed attach tests also covered two rules of `desk_sign_in_approve` that now have no test (a disabled staff row named as the subject answers `PHONE_NOT_REGISTERED`; two concurrent approvals give one success and one `DESK_REQUEST_CLOSED`), and the HTTP-level "a disabled-only phone gets 201 and nothing is sent" check is gone (`sign_in_code_eligible` is covered at DB level); the hosted Auth checklist does not list MFA TOTP off (the local config has it off, and a factor yields no session).
+- Pre-existing seed limitation: `review:seed-demo` keeps the phones of demo rows that already exist, so changing the `REVIEW_LOGINS` numbers after a seed does not move them.
+- Real users stay off staging and production until WhatsApp codes are live (Meta Step 2) and the launch gates in `docs/pilot/LAUNCH_READINESS.md` pass.
+
+**Next action:** merge this PR (auto-merge after CI `check`). Then the owner's steps (D394): restore `gymbro-staging`; apply the INFRASTRUCTURE hosted Auth checklist; set the staging env from 1Password (`VERIFY_CODE_KEY`, `SUPABASE_SECRET_KEY`, `PIN_PEPPER`, `REVIEW_LOGINS`; `VERIFY_MODE` stays `disabled`); type `/staging-deploy`; run `pnpm review:seed-demo` through `op run`; run the smoke check; then, on the owner's go, the P3 desktop release and `DESKTOP_MIN_VERSION`.
+
+**Commit or PR / uncommitted work:** branch `feat/sign-in-removal` (500165ea..the docs commit after d975cb67), PR with auto-merge.

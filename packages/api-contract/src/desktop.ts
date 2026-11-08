@@ -9,17 +9,6 @@ const CODE = z.string().regex(/^\d{6}$/, 'Must be a six-digit code.');
 const DEVICE_TOKEN = z.string().min(1).max(200);
 const GUID = z.guid();
 
-/** The WhatsApp code of a full desktop sign-in is requested for the signed-in account's verified phone. */
-export const DesktopCodeStartBody = z.strictObject({ locale: LOCALE });
-export type DesktopCodeStartBody = z.output<typeof DesktopCodeStartBody>;
-
-export const DesktopCodeBody = z.strictObject({ code: CODE });
-export type DesktopCodeBody = z.output<typeof DesktopCodeBody>;
-
-/** `install_id` names this PC's installation (random, made once by the app). */
-export const DesktopDeviceBody = z.strictObject({ install_id: GUID });
-export type DesktopDeviceBody = z.output<typeof DesktopDeviceBody>;
-
 export const DesktopQuickStartBody = z.strictObject({ device_token: DEVICE_TOKEN, locale: LOCALE });
 export type DesktopQuickStartBody = z.output<typeof DesktopQuickStartBody>;
 
@@ -51,16 +40,6 @@ export const DesktopChallengeIssued = z.object({
   resend_after: z.string(),
 });
 export type DesktopChallengeIssued = z.output<typeof DesktopChallengeIssued>;
-
-export const DesktopCodeVerified = z.object({ verified: z.literal(true) });
-export type DesktopCodeVerified = z.output<typeof DesktopCodeVerified>;
-
-/** The device token appears here and in DesktopQuickSession only; it is never stored in an idempotency record. */
-export const DesktopDeviceIssued = z.object({
-  device_token: z.string(),
-  expires_at: z.string(),
-});
-export type DesktopDeviceIssued = z.output<typeof DesktopDeviceIssued>;
 
 export const DesktopQuickSession = z.object({
   access_token: z.string(),

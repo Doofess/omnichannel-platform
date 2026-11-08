@@ -8,8 +8,6 @@
 export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 /** Earliest next send for the same account and purpose. */
 export const RESEND_AFTER_MS = 60 * 1000;
-/** Code checks allowed per challenge; the check after the last one answers CHALLENGE_EXPIRED. */
-export const MAX_ATTEMPTS = 5;
 /**
  * Failed code checks per phone number in a rolling 24 hours, summed over every phone-attach challenge of every account
  * (D198). Past it the check answers RATE_LIMITED with the wait. Staff verify through phone attach like members, so their

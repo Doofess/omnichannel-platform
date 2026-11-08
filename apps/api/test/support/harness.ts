@@ -85,7 +85,6 @@ export const testEnv: Env = {
   VERIFY_MODE: 'fake',
   STORAGE_MODE: 'memory',
   WHATSAPP_GRAPH_VERSION: 'v27.0',
-  APPLE_ENABLED: false,
 };
 
 /** Generated per test run; never a committed secret. */

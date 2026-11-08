@@ -32,8 +32,6 @@ class DeskDecisionModelTest {
 
     private fun keys(path: String = approve) = fake.requestsTo("POST", path).map { it.headers["idempotency-key"] }
 
-    private fun noReference(b: JsonObject) = b["reference"] == null || b["reference"] == JsonNull
-
     @Test fun `approve sign_in sends both ids and the typed reference`() = runBlocking {
         fake.on("POST", approve, approved)
         val m = model(DeskFixtures.item(kind = "sign_in", member = "m1" to "Dana", staff = "s1" to "Dana"))
@@ -57,23 +55,29 @@ class DeskDecisionModelTest {
         assertEquals(JsonNull, body()["staff_id"])
     }
 
-    @Test fun `approve attach sends no reference`() = runBlocking {
-        fake.on("POST", approve, approved)
-        val m = model(DeskFixtures.item(kind = "attach", client = null))
-        assertTrue(m.canConfirm)
-        m.confirm()
-        val b = body()
-        assertEquals("m1", b["member_id"]?.jsonPrimitive?.content)
-        assertTrue(noReference(b))
-        assertTrue(m.state.value.done)
+    @Test fun `every approval sends a typed reference, for either client`() = runBlocking {
+        for (client in listOf("android", "windows")) {
+            val other = FakeApi()
+            other.on("POST", approve, approved)
+            val m = model(DeskFixtures.item(client = client), api = other)
+            m.setReference("ef34ab")
+            m.confirm()
+            val sent = Json.parseToJsonElement(other.requestsTo("POST", approve).single().body).jsonObject
+            assertEquals(client, "EF34AB", sent["reference"]?.jsonPrimitive?.content)
+        }
     }
 
-    @Test fun `an item with no kind is an attach`() = runBlocking {
+    @Test fun `confirm stays off until six characters are typed`() = runBlocking {
         fake.on("POST", approve, approved)
-        val m = model(DeskFixtures.item(kind = null, client = null))
-        assertTrue(m.canConfirm)
+        val m = model()
+        assertTrue("an approval always needs the reference", m.needsReference)
+        assertFalse("nothing typed", m.canConfirm)
         m.confirm()
-        assertTrue(noReference(body()))
+        assertTrue(fake.requestsTo("POST", approve).isEmpty())
+        m.setReference("ab12c")
+        assertFalse("five characters", m.canConfirm)
+        m.setReference("ab12cd")
+        assertTrue("six characters", m.canConfirm)
     }
 
     @Test fun `reference is normalized`() {

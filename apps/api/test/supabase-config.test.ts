@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // D197: only the API sends SMS. Supabase Auth must have no SMS provider, no Send SMS hook, no test OTP and no phone
-// MFA, or a signed-in user could make it send a code (PUT /auth/v1/user {phone}). auth-phone-closed.test.ts checks
+// MFA, or a signed-in user could make it send a code (PUT /auth/v1/user {phone}). auth-closed.test.ts checks
 // the running Auth server locally; this file checks the config itself and also runs in CI.
 const CONFIG = readFileSync(new URL('../../../supabase/config.toml', import.meta.url), 'utf8');
 
@@ -53,5 +53,36 @@ describe('supabase/config.toml: Supabase Auth sends no SMS (D197)', () => {
       /^\s*#\s*\[auth\.(sms\.(?!twilio\])[a-z_]+|hook\.send_sms)\]/.test(l),
     );
     expect(ready).toEqual([]);
+  });
+});
+
+// Plan R (S1 configuration 1): only the API's admin minter yields a session. Sign-up, the email provider, external
+// providers, anonymous sign-in, manual linking and app-scheme redirects stay off; auth-closed.test.ts checks the
+// running Auth server.
+describe('supabase/config.toml: Supabase Auth is closed to everything but the admin minter (plan R)', () => {
+  it('sign-up is closed in Auth and in the email provider', () => {
+    expect(parsed.get('auth')?.get('enable_signup')).toBe('false');
+    expect(parsed.get('auth.email')?.get('enable_signup')).toBe('false');
+  });
+
+  it('no external provider is enabled', () => {
+    const enabled = [...parsed].filter(([name, keys]) => name.startsWith('auth.external.') && keys.get('enabled') === 'true');
+    expect(enabled.map(([name]) => name)).toEqual([]);
+  });
+
+  it('no app-scheme redirect is allowed', () => {
+    const urls = parsed.get('auth')?.get('additional_redirect_urls') ?? '[]';
+    const list = JSON.parse(urls) as string[];
+    expect(list.filter((u) => u.startsWith('omnipilot://'))).toEqual([]);
+  });
+
+  it('linking, anonymous sign-in and email changes stay locked', () => {
+    expect(parsed.get('auth')?.get('enable_manual_linking')).toBe('false');
+    expect(parsed.get('auth')?.get('enable_anonymous_sign_ins')).toBe('false');
+    expect(parsed.get('auth.email')?.get('double_confirm_changes')).toBe('true');
+  });
+
+  it("token verifications allow the API's sign-ins", () => {
+    expect(Number(parsed.get('auth.rate_limit')?.get('token_verifications'))).toBeGreaterThanOrEqual(300);
   });
 });

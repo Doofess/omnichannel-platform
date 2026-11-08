@@ -88,7 +88,7 @@ The first pilot covers individual appointments and their notifications for one w
 - Every manager role except the fitness manager keeps the regular hours, special dates and branch page up to date.
 
 **For everyone**
-- Sign in on the phone with Google or with an email and password, then verify the phone number once with a WhatsApp code. The Windows app asks for a WhatsApp code at every sign-in.
+- Sign in with a phone number and a WhatsApp code; there is no email, password or Google sign-in (D376). The phone stays signed in until 90 days without use (D377). The Windows app asks for a WhatsApp code once per PC and then a 4-digit PIN (D379). Anyone who cannot receive a WhatsApp code is signed in at the desk after an ID check (D378).
 - Use the app in Hebrew or English, with a light, dark or system theme.
 - Hebrew copy follows each person's form of address, and Israeli holidays appear on the calendars.
 

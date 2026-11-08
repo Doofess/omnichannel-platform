@@ -83,10 +83,6 @@ const EnvSchema = z
         })
         .optional(),
     ),
-    APPLE_ENABLED: z
-      .enum(['true', 'false'])
-      .default('false')
-      .transform((v) => v === 'true'),
   })
   .superRefine((e, ctx) => {
     if (e.VERIFY_MODE === 'whatsapp' || e.VERIFY_MODE === 'dev') {

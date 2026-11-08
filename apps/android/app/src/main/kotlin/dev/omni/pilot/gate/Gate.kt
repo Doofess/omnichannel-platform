@@ -17,7 +17,7 @@ enum class GateRoute { PhoneSignIn, FormOfAddress, Pending, Home, Retry }
 
 /**
  * Phone sign-in (one route for the phone, the code and, later, the desk ticket), profile, admission, home. A session
- * means a verified phone, so `phone_verification_required` and `desk_verification` of `me` are no longer read.
+ * means a verified phone, so the gate reads neither the phone nor a desk request from `me`.
  */
 fun nextRoute(input: GateInput): GateRoute = when (input) {
     GateInput.NoSession -> GateRoute.PhoneSignIn

@@ -27,23 +27,6 @@ export const he: Record<StringKey, HeEntry> = {
   'common.tryAgainIn': 'ניתן לנסות שוב בעוד {seconds} שנ׳',
 
   'signIn.title': 'כניסה', // verbatim (S-01 title)
-  'signIn.google': 'המשך עם Google', // verbatim
-  'signIn.apple': 'המשך עם Apple', // verbatim
-  'signIn.emailPassword': 'כניסה עם אימייל וסיסמה', // verbatim
-  'signIn.signUp': 'הרשמה', // verbatim
-  'signIn.email': 'אימייל',
-  'signIn.password': 'סיסמה',
-  'signIn.submit': 'כניסה',
-  'signIn.forgotPassword': 'שכחת סיסמה?',
-  'signIn.resetSent': 'אם האימייל רשום אצלנו, שלחנו אליו קישור לאיפוס הסיסמה.',
-  'signIn.checkEmail': g(
-    'שלחנו אימייל לאימות אל {email}. לחץ על הקישור שבו ואז היכנס.',
-    'שלחנו אימייל לאימות אל {email}. לחצי על הקישור שבו ואז היכנסי.',
-    'שלחנו אימייל לאימות אל {email}. לחץ/י על הקישור שבו ואז היכנס/י.',
-  ),
-  'signIn.wrongCredentials': 'האימייל או הסיסמה שגויים.',
-  'signIn.enterEmail': g('הזן קודם את כתובת האימייל.', 'הזיני קודם את כתובת האימייל.', 'הזן/י קודם את כתובת האימייל.'),
-  'signIn.emailNotConfirmed': 'כתובת האימייל עדיין לא אומתה. כדאי לבדוק בתיבת הדואר.',
   'signIn.phoneInstead': 'כניסה עם מספר טלפון',
 
   'formOfAddress.title': 'איך לפנות אליך?', // verbatim (S-08 title)
@@ -90,9 +73,7 @@ export const he: Record<StringKey, HeEntry> = {
     'הציגי את המסך הזה בקבלה. הצוות יבדוק תעודה מזהה ואת מזהה הבקשה.',
     'הצג/י את המסך הזה בקבלה. הצוות יבדוק תעודה מזהה ואת מזהה הבקשה.',
   ),
-  'deskPending.checkAgain': 'בדיקה חוזרת',
   'deskPending.declined': g('הקבלה דחתה את הבקשה. ניתן לבקש שוב בקבלה.', 'הקבלה דחתה את הבקשה. ניתן לבקש שוב בקבלה.', 'הקבלה דחתה את הבקשה. ניתן לבקש שוב בקבלה.'),
-  'deskPending.expired': 'הבקשה בקבלה פגה אחרי 24 שעות. ניתן לשלוח בקשה חדשה.',
   'deskPending.useCode': 'ניסיון חוזר עם קוד בוואטסאפ',
   'deskSignIn.expired': 'הבקשה בקבלה פגה. ניתן לשלוח בקשה חדשה.',
 
@@ -106,7 +87,6 @@ export const he: Record<StringKey, HeEntry> = {
   'desk.staffBadge': 'צוות',
   'desk.approve': 'אישור',
   'desk.decline': 'דחייה',
-  'desk.confirmApprove': 'לאשר את {name}? צריך לבדוק תעודה מזהה ולוודא שבטלפון של {name} מופיע {reference}.',
   'desk.confirmDecline': 'לדחות את הבקשה?',
   'desk.referenceField': 'מזהה הבקשה שמופיע על המסך',
   'desk.confirmSignIn': 'לאשר את {name}? צריך לבדוק תעודה מזהה ולהקליד את מזהה הבקשה שמופיע על המסך.',
@@ -748,16 +728,6 @@ export const he: Record<StringKey, HeEntry> = {
   'calendar.newAppointment': 'תור חדש',
   'calendar.slotLayer': '{day}. החצים למעלה ולמטה בוחרים שעה, Enter פותח תור חדש.',
   // Android foundation (plan 26).
-  'resetPassword.title': 'בחירת סיסמה חדשה',
-  'resetPassword.field': 'סיסמה חדשה',
-  'resetPassword.submit': 'שמירת הסיסמה',
-  'resetPassword.done': 'הסיסמה שונתה.',
-  'resetPassword.linkInvalid': g(
-    'הקישור כבר אינו תקף. בקש קישור חדש ממסך הכניסה.',
-    'הקישור כבר אינו תקף. בקשי קישור חדש ממסך הכניסה.',
-    'הקישור כבר אינו תקף. בקש/י קישור חדש ממסך הכניסה.',
-  ),
-  'signIn.confirmed': 'כתובת האימייל אומתה.',
   'tabs.comingSoon': 'המסך הזה יגיע בעדכון הבא.',
   'inbox.notificationsOff': 'ההתראות של האפליקציה כבויות. ניתן להפעיל אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה.',
 

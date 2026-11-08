@@ -57,10 +57,11 @@ const me = (staffRoles: string[] = ['trainer']) => ({
   account_version: 1,
   language: 'he',
   profile_completion_required: false,
-  phone_verification_required: false,
+  verified_phone_e164: null,
   branches: [{ branch_id: BRANCH, admission: 'admitted', staff_roles: staffRoles }],
   capabilities: [],
   passkey_enrollment_available: false,
+  pin_set: true,
 });
 const card = (photoUrl: string | null = null) => ({
   card: {

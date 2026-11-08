@@ -14,7 +14,6 @@ interface AccountRow extends Record<string, unknown> {
   version: number;
   language: string;
   form_of_address: string | null;
-  phone_ok: boolean | null;
   verified_phone_e164: string | null;
   access_state: string;
 }
@@ -46,12 +45,10 @@ function preferencesData(row: PreferencesRow): Record<string, unknown> {
 }
 
 /** The public sign-in configuration: no token, no account, nothing that depends on who asks. */
-export function configurationRoutes(deps: Pick<AppDeps, 'env'>): Hono<AppEnv> {
+export function configurationRoutes(): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
   routes.get('/auth/configuration', (c) => {
-    const methods = ['google', 'email_password'];
-    if (deps.env.APPLE_ENABLED) methods.push('apple');
-    return ok(c, { signup_methods: methods, passkey_supported: false, phone_code_digits: 6 });
+    return ok(c, { passkey_supported: false, phone_code_digits: 6 });
   });
   return routes;
 }
@@ -68,31 +65,20 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     const data = await withActor(deps.db, actor, async (tx) => {
       const rows = await tx.execute<AccountRow>(sql`
         select a.id, a.version::int as version, a.preferred_language as language, a.form_of_address,
-               a.verified_phone_e164, a.access_state,
-               app.account_phone_proven() as phone_ok
+               a.verified_phone_e164, a.access_state
         from app.app_accounts a
         where a.id = app.ctx_account()`);
       const account = rows[0];
       if (account === undefined) throw new DomainError('NOT_FOUND');
       const branches = await tx.execute<{ r: unknown[] }>(sql`select app.me_branches() as r`);
       const pin = await tx.execute<{ pin_set: boolean }>(sql`select app.desktop_pin_is_set() as pin_set`);
-      // A recovery-locked account may read /me, but app.desk_request_mine() needs a fully live session.
-      const desk =
-        account.access_state === 'enabled'
-          ? await tx.execute<{ r: unknown }>(sql`select app.desk_request_mine() as r`)
-          : [];
       const out: Record<string, unknown> = {
         account_id: account.id,
         account_version: account.version,
         language: account.language,
         profile_completion_required: account.form_of_address === null,
-        phone_verification_required: account.phone_ok !== true,
         verified_phone_e164: account.verified_phone_e164,
-        desk_verification: desk[0]?.r ?? null,
-        branches: ((branches[0]?.r ?? []) as Record<string, unknown>[]).map((b) => ({
-          ...b,
-          staff_step_up_required: false, // naming-guard: allow — remove at the first store release (pre-plan-12 dev builds parse it)
-        })),
+        branches: branches[0]?.r ?? [],
         capabilities: [],
         passkey_enrollment_available: false,
         pin_set: pin[0]?.pin_set === true,

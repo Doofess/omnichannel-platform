@@ -222,9 +222,11 @@ describe('phone_challenges shape', () => {
     );
   });
 
-  it('app_api sees no sign_in challenge rows', async () => {
+  it('app_api cannot read the challenge table at all (no policy, no grant)', async () => {
     await asApiRaw((tx) => start(tx, { phone: randomPhone() }));
-    const [n] = await asApiRaw((tx) => tx`select count(*)::int as n from app.phone_challenges where purpose = 'sign_in'`);
-    expect(n!.n).toBe(0);
+    await expectSqlState(
+      asApiRaw((tx) => tx`select count(*)::int as n from app.phone_challenges where purpose = 'sign_in'`),
+      '42501',
+    );
   });
 });

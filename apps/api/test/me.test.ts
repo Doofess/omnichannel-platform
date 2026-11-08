@@ -14,7 +14,7 @@ import {
   seedVerifiedActor,
   type Actor,
 } from '../../../tests/integration/db/support/fixtures.js';
-import { newUser, testApp, testEnv, tokenFor } from './support/harness.js';
+import { newUser, testApp, tokenFor } from './support/harness.js';
 
 const { app, db } = testApp();
 afterAll(async () => {
@@ -58,24 +58,14 @@ function actorToken(a: Actor): Promise<string> {
 }
 
 describe('GET /auth/configuration', () => {
-  it('is public and omits apple by default', async () => {
+  it('is public and has no signup_methods', async () => {
     const res = await call('GET', '/auth/configuration', null);
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
-    expect(((await res.json()) as Envelope).data).toEqual({
-      signup_methods: ['google', 'email_password'],
-      passkey_supported: false,
-      phone_code_digits: 6,
-    });
-  });
-
-  it('lists apple when APPLE_ENABLED, and never an auth_context_id', async () => {
-    const withApple = testApp({ env: { ...testEnv, APPLE_ENABLED: true } });
-    const res = await withApple.app.request('/api/v1/auth/configuration');
-    const data = ((await res.json()) as Envelope).data ?? {};
-    expect(data['signup_methods']).toEqual(['google', 'email_password', 'apple']);
+    const data = ((await res.json()) as Envelope).data;
+    expect(data).toEqual({ passkey_supported: false, phone_code_digits: 6 });
+    expect(data).not.toHaveProperty('signup_methods');
     expect(data).not.toHaveProperty('auth_context_id');
-    await withApple.db.$client.end({ timeout: 1 });
   });
 
   it('ignores a bad Authorization header (no token is checked)', async () => {
@@ -96,7 +86,7 @@ describe('GET /auth/configuration', () => {
 });
 
 describe('GET /me', () => {
-  it('a new account needs profile completion and phone verification', async () => {
+  it('a new account needs profile completion and has no verified phone', async () => {
     const u = await newUser();
     const data = await me(u.token);
     expect(data).toEqual({
@@ -104,9 +94,7 @@ describe('GET /me', () => {
       account_version: 1,
       language: 'he',
       profile_completion_required: true,
-      phone_verification_required: true,
       verified_phone_e164: null,
-      desk_verification: null,
       branches: [],
       capabilities: [],
       passkey_enrollment_available: false,
@@ -119,7 +107,6 @@ describe('GET /me', () => {
     await owner`update app.app_accounts set form_of_address = 'feminine' where id = ${u.accountId}`;
     const data = await me(await actorToken(u));
     expect(data['profile_completion_required']).toBe(false);
-    expect(data['phone_verification_required']).toBe(false);
     expect(data['verified_phone_e164']).toEqual(expect.stringMatching(/^\+\d{8,15}$/));
     expect(data['form_of_address']).toBe('feminine');
   });
@@ -135,7 +122,6 @@ describe('GET /me', () => {
         member_id: m.memberId,
         member_active: true,
         staff_roles: [],
-        staff_step_up_required: false,
       },
     ]);
   });
@@ -156,7 +142,7 @@ describe('GET /me', () => {
     expect(((await check.json()) as Envelope).data?.['state']).toBe('pending');
     const data = await me(token);
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'pending', staff_roles: [], staff_step_up_required: false },
+      { branch_id: b.branchId, admission: 'pending', staff_roles: [] },
     ]);
   });
 
@@ -166,18 +152,18 @@ describe('GET /me', () => {
     await owner`update app.member_auth_bindings set revoked_at = now(), revocation_reason = 'test' where account_id = ${m.accountId}`;
     const data = await me(await actorToken(m));
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'revoked', staff_roles: [], staff_step_up_required: false },
+      { branch_id: b.branchId, admission: 'revoked', staff_roles: [] },
     ]);
   });
 
-  it('for staff lists roles; the old-build step-up flag is always false (D202)', async () => {
+  it('for staff lists roles; one entry per branch', async () => {
     const b = await seedBranch();
     const s = await seedStaffActor(b, 'manager', { write: true });
     await owner`
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;
     const data = await me(await actorToken(s));
-    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }], staff_step_up_required: false }]);
+    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }] }]);
   });
 
   it('role_permissions has one entry per live grant and equals ROLE_PERMISSIONS[role] (plan 30)', async () => {
@@ -214,12 +200,14 @@ describe('GET /me', () => {
     expect(await perms(rec)).not.toContain('cards.manage');
   });
 
-  it('every branch carries staff_step_up_required false for pre-plan-12 builds', async () => {
+  it('GET /me carries no removed field', async () => {
     const b = await seedBranch();
     const s = await seedStaffActor(b, 'manager', { write: true });
-    const rows = (await me(await actorToken(s)))['branches'] as Record<string, unknown>[];
-    expect(rows).toHaveLength(1);
-    for (const row of rows) expect(row['staff_step_up_required']).toBe(false);
+    const data = await me(await actorToken(s));
+    for (const name of ['phone_verification_required', 'desk_verification', 'staff_step_up_required']) {
+      expect(data, name).not.toHaveProperty(name);
+    }
+    for (const row of data['branches'] as Record<string, unknown>[]) expect(row).not.toHaveProperty('staff_step_up_required');
   });
 
   it('omits revoked grants and disabled staff', async () => {
