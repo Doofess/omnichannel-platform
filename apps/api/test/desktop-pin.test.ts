@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { DomainError } from '@omni/booking-domain';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
@@ -18,7 +19,10 @@ const minter = new FakeMinter();
 // A wide per-device limit so the tries of a test reach the PIN check; the rate-limit test builds its own app.
 const t = testApp({
   sessionMinter: minter,
-  publicLimits: { pinDevice: { bucket: `pin-device:${randomUUID()}`, max: 100, windowSeconds: 1 } },
+  publicLimits: {
+    pinDevice: { bucket: `pin-device:${randomUUID()}`, max: 100, windowSeconds: 1 },
+    pinIpTenMinutes: { bucket: `pin-ip:${randomUUID()}`, max: 1000, windowSeconds: 600 },
+  },
 });
 const { app, fake } = t;
 afterAll(async () => {
@@ -231,6 +235,50 @@ describe('the Windows PIN', () => {
     expect(locked.status).toBe(403);
     expect((await json(locked)).code).toBe('DESKTOP_CODE_REQUIRED');
     expect(minter.minted).toHaveLength(1); // only the sign-in's
+  });
+
+  const lockoutAudit = (accountId: string) =>
+    owner`select branch_id from app.audit_log where subject_id = ${accountId} and action = 'desktop.pin_locked'`;
+
+  it('a_correct_fifth_try_writes_no_lockout_audit', async () => {
+    const s = await staff();
+    const data = await signInWindows(s.phone);
+    await putPin(data.session.access_token, '2580');
+    for (let i = 0; i < 4; i += 1) expect((await pinSession(data.device.device_token, '1357')).status).toBe(401);
+    const res = await pinSession(data.device.device_token, '2580');
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    expect(await lockoutAudit(data.account_id)).toHaveLength(0);
+    const [pin] = await owner`select failed_count, locked_at from app.desktop_pins where account_id = ${data.account_id}`;
+    expect(pin?.['failed_count']).toBe(0);
+    expect(pin?.['locked_at']).toBeNull();
+  });
+
+  it('a_wrong_fifth_try_writes_the_lockout_audit', async () => {
+    const s = await staff();
+    const data = await signInWindows(s.phone);
+    await putPin(data.session.access_token, '2580');
+    for (let i = 0; i < 4; i += 1) expect((await pinSession(data.device.device_token, '1357')).status).toBe(401);
+    expect(await lockoutAudit(data.account_id)).toHaveLength(0);
+    expect((await pinSession(data.device.device_token, '1357')).status).toBe(401);
+    const rows = await lockoutAudit(data.account_id);
+    expect(rows.map((r) => r['branch_id'])).toEqual([s.b.branchId]);
+    // A sixth try is refused before it reaches the comparison and writes nothing more.
+    expect((await pinSession(data.device.device_token, '1357')).status).toBe(403);
+    expect(await lockoutAudit(data.account_id)).toHaveLength(1);
+  });
+
+  it('a correct fifth try whose session cannot be minted leaves the PIN locked, writes the lockout audit and returns the original error', async () => {
+    const s = await staff();
+    const data = await signInWindows(s.phone);
+    await putPin(data.session.access_token, '2580');
+    for (let i = 0; i < 4; i += 1) expect((await pinSession(data.device.device_token, '1357')).status).toBe(401);
+    minter.failWith = new DomainError('TEMPORARILY_UNAVAILABLE');
+    const res = await pinSession(data.device.device_token, '2580');
+    expect(res.status).toBe(503);
+    expect((await json(res)).code).toBe('TEMPORARILY_UNAVAILABLE');
+    expect(await lockoutAudit(data.account_id)).toHaveLength(1);
+    const [pin] = await owner`select locked_at from app.desktop_pins where account_id = ${data.account_id}`;
+    expect(pin?.['locked_at']).not.toBeNull();
   });
 
   it('a PIN sign-in without a PIN set is PIN_NOT_SET, and an unknown device is DESKTOP_DEVICE_UNKNOWN', async () => {
