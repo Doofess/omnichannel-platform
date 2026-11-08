@@ -424,6 +424,21 @@ describe('desk_sign_in_bind and desk_sign_in_complete', () => {
     await expectRule(bind(o.digest, await seedAuthUser()), 'ROLE_GRANT_FORBIDDEN');
   });
 
+  it("windows_claim_whose_only_live_grant_is_in_another_organization_is_refused: the ceiling refuses it before the Windows grant check", async () => {
+    const { b, staff } = await world();
+    const phone = randomPhone();
+    const here = await seedStaff(b.orgId, phone);
+    await owner`update app.staff_members set state = 'invited' where id = ${here}`;
+    const o = await openRequest(b, phone, { client: 'windows' });
+    await approve(b, staff, o.id, o.reference, null, here);
+    // after the approval the number gains a live grant in another organization, and none in this one
+    const elsewhere = await seedBranch();
+    const there = await seedStaff(elsewhere.orgId, phone);
+    await grant(elsewhere, there, 'trainer');
+    await expectRule(bind(o.digest, await seedAuthUser()), 'ROLE_GRANT_FORBIDDEN');
+    expect((await owner`select account_id from app.staff_members where id = ${here}`)[0]!['account_id']).toBeNull();
+  });
+
   it('bind refuses a request that is not approved, or approved more than 30 minutes ago (DESK_REQUEST_CLOSED)', async () => {
     const { b, m, staff } = await world();
     const o = await openRequest(b, m.phone);

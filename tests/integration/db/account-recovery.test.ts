@@ -522,6 +522,35 @@ describe('account_recover moves both records of a person (D389)', () => {
     expect((await accountRow(person.accountId)).verified_phone_e164).toBe(person.oldPhone);
   });
 
+  it('disabled_staff_row_with_the_old_number_neither_moves_nor_blocks', async () => {
+    const { b, manager } = await world();
+    const disable = async (staffId: string) => {
+      await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${staffId} and revoked_at is null`;
+      await owner`update app.staff_members set state = 'disabled' where id = ${staffId}`;
+    };
+
+    // a former staff row on another account would refuse the change (two accounts) if it counted
+    const person = await boundMember(b);
+    const former = await seedStaffActor(b, 'trainer', { phone: null, staffPhone: person.oldPhone });
+    await disable(former.staffId!);
+    const newPhone = randomPhone();
+    const r = await recover(b, manager, { member: person.memberId }, newPhone);
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({ member_id: person.memberId, staff_id: null });
+    expect(await memberPhone(person.memberId)).toBe(newPhone);
+    expect(await staffPhone(former.staffId!)).toBe(person.oldPhone);
+
+    // a former staff row with no account would otherwise move with the member
+    const phone = randomPhone();
+    const memberId = await memberRow(b, phone);
+    const staffId = await staffRow(b, phone);
+    await disable(staffId);
+    const newer = randomPhone();
+    const r2 = await recover(b, manager, { member: memberId }, newer);
+    expect((await recoveryRows(r2.recovery_id))[0]).toMatchObject({ member_id: memberId, staff_id: null, state: 'completed' });
+    expect(await memberPhone(memberId)).toBe(newer);
+    expect(await staffPhone(staffId)).toBe(phone);
+  });
+
   it('both_records_refused_when_staff_outranks', async () => {
     const { b, manager } = await world();
     const person = await boundMember(b);

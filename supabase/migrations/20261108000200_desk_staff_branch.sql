@@ -209,7 +209,8 @@ BEGIN
 
   -- A Windows session belongs to staff: the linked account must hold a live staff grant now (it can have been revoked
   -- since the approval). The error rolls this bind back; the API mints only after the bind, so nothing is minted. The
-  -- request stays approved until its 30 minutes end.
+  -- request stays approved until its 30 minutes end. The ceiling (step 3) has already refused any live grant in another
+  -- organization, so a grant this finds is in the request's organization.
   IF v_req.client = 'windows' AND NOT app.account_has_staff_grant(v_account) THEN
     RAISE EXCEPTION 'STAFF_GRANT_REQUIRED';
   END IF;

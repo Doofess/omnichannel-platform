@@ -14,8 +14,14 @@ describe('test phones', () => {
 
     vi.resetModules();
     const fresh = await import('./support/fixtures.js');
-    const c = fresh.randomPhone();
-    expect(c).toMatch(/^\+972500\d{9}$/);
-    expect(blockOf(c)).not.toBe(blockOf(a));
+    // the re-imported fixtures opened a second owner pool of their own; close it with the test
+    const freshDb = await import('./support/db.js');
+    try {
+      const c = fresh.randomPhone();
+      expect(c).toMatch(/^\+972500\d{9}$/);
+      expect(blockOf(c)).not.toBe(blockOf(a));
+    } finally {
+      await freshDb.owner.end({ timeout: 1 });
+    }
   });
 });

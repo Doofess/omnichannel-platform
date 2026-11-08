@@ -105,14 +105,15 @@ BEGIN
     -- staff path can find several member records (one per branch): two members with one number sit in different
     -- branches, at least one of them outside the manager's branch, which D389 refuses; that is the FORBIDDEN below.
     -- The member path does not look for another branch's member record with the same number: it stays as it is, as
-    -- before D389 (a multi-branch case only, outside the decision).
+    -- before D389 (a multi-branch case only, outside the decision). A disabled staff row is a former staff member, not
+    -- a staff record of the person: it neither moves nor blocks, and keeps its number.
     v_mem := p_member;
     v_stf := p_staff;
     v_mem_branch := CASE WHEN p_member IS NOT NULL THEN v_branch END;
     IF p_member IS NOT NULL THEN
       SELECT pg_catalog.array_agg(sm.id) INTO v_ids
         FROM app.staff_members sm
-       WHERE sm.organization_id = v_org
+       WHERE sm.organization_id = v_org AND sm.state IN ('active', 'invited')
          AND ((v_acct_p IS NOT NULL AND sm.account_id = v_acct_p)
               OR (v_old IS NOT NULL AND sm.phone_e164 = v_old));
     ELSE
