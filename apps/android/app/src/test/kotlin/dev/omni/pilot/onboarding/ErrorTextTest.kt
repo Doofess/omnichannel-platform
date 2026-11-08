@@ -50,7 +50,7 @@ class ErrorTextTest {
 
     @Test fun `resolveError reads both a code and a key`() {
         assertEquals(Strings.errorMessage("PHONE_INVALID", he), resolveError("PHONE_INVALID", he))
-        assertEquals(Strings.t(K.SIGN_IN_ENTER_EMAIL, he), resolveError(K.SIGN_IN_ENTER_EMAIL, he))
+        assertEquals(Strings.t(K.DESK_PENDING_USE_CODE, he), resolveError(K.DESK_PENDING_USE_CODE, he))
         assertEquals(Strings.t(K.COMMON_UNEXPECTED_ERROR, he), resolveError("NOT_A_CODE", he))
     }
 }

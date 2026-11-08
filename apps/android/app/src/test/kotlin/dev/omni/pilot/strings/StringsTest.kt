@@ -19,10 +19,10 @@ class StringsTest {
     }
 
     @Test fun `picks the Hebrew form`() {
-        fun h(form: Form) = Strings.t(K.RESET_PASSWORD_LINK_INVALID, StringContext(Lang.he, form))
-        assertEquals("הקישור כבר אינו תקף. בקש קישור חדש ממסך הכניסה.", h(Form.masculine))
-        assertEquals("הקישור כבר אינו תקף. בקשי קישור חדש ממסך הכניסה.", h(Form.feminine))
-        assertEquals("הקישור כבר אינו תקף. בקש/י קישור חדש ממסך הכניסה.", h(Form.slash))
+        fun h(form: Form) = Strings.t(K.DESK_PENDING_BODY, StringContext(Lang.he, form))
+        assertEquals("הצג את המסך הזה בקבלה. הצוות יבדוק תעודה מזהה ואת מזהה הבקשה.", h(Form.masculine))
+        assertEquals("הציגי את המסך הזה בקבלה. הצוות יבדוק תעודה מזהה ואת מזהה הבקשה.", h(Form.feminine))
+        assertEquals("הצג/י את המסך הזה בקבלה. הצוות יבדוק תעודה מזהה ואת מזהה הבקשה.", h(Form.slash))
     }
 
     @Test fun `formFor maps the account value`() {
@@ -61,8 +61,8 @@ class StringsTest {
     }
 
     @Test fun `tAbout uses the subject form`() {
-        val text = Strings.tAbout(Form.feminine, K.RESET_PASSWORD_LINK_INVALID, StringContext(Lang.he, Form.masculine))
-        assertEquals("הקישור כבר אינו תקף. בקשי קישור חדש ממסך הכניסה.", text)
+        val text = Strings.tAbout(Form.feminine, K.DESK_PENDING_BODY, StringContext(Lang.he, Form.masculine))
+        assertEquals("הציגי את המסך הזה בקבלה. הצוות יבדוק תעודה מזהה ואת מזהה הבקשה.", text)
     }
 
     @Test fun `hyphenates a Hebrew prefix before a non-Hebrew value`() {
