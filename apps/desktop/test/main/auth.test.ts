@@ -733,7 +733,8 @@ describe('phone code sign-in', () => {
   it('a_server_error_keeps_the_key_and_another_answer_clears_it', async () => {
     const routes = baseRoutes();
     const good = routes[START]!;
-    const answers = [() => problem(503, 'TEMPORARILY_UNAVAILABLE'), () => problem(429, 'RATE_LIMITED', { retry_after_seconds: 5 })];
+    // A 429 is undecided now (F12), so the answer that decides is a refusal.
+    const answers = [() => problem(503, 'TEMPORARILY_UNAVAILABLE'), () => problem(403, 'DESK_SIGN_IN_REQUIRED')];
     routes[START] = (req) => (answers.length ? answers.shift()!() : good(req));
     const h = harness(routes);
     await h.auth.signInStart(PHONE, 'he');
@@ -754,6 +755,34 @@ describe('phone code sign-in', () => {
     await h.auth.signInStart('+972509700002', 'he');
     const keys = keysOf(h);
     expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('a_retry_in_another_language_gets_a_new_key', async () => {
+    const routes = baseRoutes();
+    routes[START] = () => {
+      throw new Error('offline');
+    };
+    const h = harness(routes);
+    await h.auth.signInStart(PHONE, 'he');
+    await h.auth.signInStart(PHONE, 'en');
+    await h.auth.signInStart(PHONE, 'en');
+    const keys = keysOf(h);
+    expect(keys[1]).not.toBe(keys[0]);
+    // The same phone and language still retries the same request.
+    expect(keys[2]).toBe(keys[1]);
+  });
+
+  it('a_gateway_timeout_or_throttle_keeps_the_code_request_key', async () => {
+    const routes = baseRoutes();
+    const answers = [() => new Response('Request Timeout', { status: 408 }), () => problem(429, 'SOMETHING_ELSE')];
+    routes[START] = (req) => (answers.length ? answers.shift()!() : baseRoutes()[START]!(req));
+    const h = harness(routes);
+    await h.auth.signInStart(PHONE, 'he');
+    await h.auth.signInStart(PHONE, 'he');
+    await h.auth.signInStart(PHONE, 'he');
+    const keys = keysOf(h);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).toBe(keys[1]);
   });
 
   it('the_device_token_is_kept_when_the_session_cannot_be_set', async () => {
@@ -988,6 +1017,30 @@ describe('desk sign-in', () => {
     expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'open' } });
   });
 
+  it('a_gateway_timeout_or_throttle_keeps_the_ticket', async () => {
+    const cases: [string, () => Response][] = [
+      ['408 from a gateway', () => new Response('Request Timeout', { status: 408 })],
+      ['429 with a foreign code', () => problem(429, 'SOMETHING_ELSE')],
+      ['429 without a body', () => new Response('', { status: 429 })],
+    ];
+    for (const [label, answer] of cases) {
+      const routes = baseRoutes();
+      let first = true;
+      routes[STATUS] = () => {
+        if (!first) return ok(200, { state: 'open' });
+        first = false;
+        return answer();
+      };
+      const h = harness(routes);
+      await h.auth.deskOpen(PHONE);
+      const r = await h.auth.deskStatus();
+      expect({ label, failed: !r.ok }).toEqual({ label, failed: true });
+      expect({ label, again: await h.auth.deskStatus() }).toEqual({ label, again: { ok: true, data: { state: 'open' } } });
+      expect({ label, polls: h.net.count(STATUS) }).toEqual({ label, polls: 2 });
+      expect({ label, sameToken: h.net.calls.filter((c) => c.key === STATUS).every((c) => (c.body as { pickup_token: string }).pickup_token === PICKUP) }).toEqual({ label, sameToken: true });
+    }
+  });
+
   it('with_no_ticket_the_state_is_none_and_nothing_is_sent', async () => {
     const h = harness(baseRoutes());
     expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
@@ -1009,6 +1062,67 @@ describe('desk sign-in', () => {
     const h = harness(routes);
     expect(await h.auth.deskOpen(PHONE)).toMatchObject({ ok: false, problem: { code: 'RATE_LIMITED', retryAfterSeconds: 30 } });
     expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+  });
+
+  describe('an open that is still in flight', () => {
+    const FIRST_PICKUP = 'F'.repeat(43);
+    /** The first open answers when `release` is called; any later open answers at once with PICKUP. */
+    function heldOpen() {
+      const routes = baseRoutes();
+      let calls = 0;
+      let release!: () => void;
+      routes[OPEN] = () => {
+        calls += 1;
+        if (calls > 1) return ok(201, { reference: 'B2C3D4', pickup_token: PICKUP, expires_at: FUTURE_ISO });
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(ok(201, { reference: 'A1B2C3', pickup_token: FIRST_PICKUP, expires_at: FUTURE_ISO }));
+        });
+      };
+      return { routes, release: () => release() };
+    }
+    const closed = { ok: false, problem: { status: 409, code: 'DESK_REQUEST_CLOSED' } };
+
+    it('two_overlapping_opens_leave_one_request', async () => {
+      const { routes, release } = heldOpen();
+      const h = harness(routes);
+      const first = h.auth.deskOpen(PHONE);
+      await vi.waitFor(() => expect(h.net.count(OPEN)).toBe(1));
+      const second = await h.auth.deskOpen(PHONE);
+      expect(second).toEqual({ ok: true, data: { reference: 'B2C3D4', expiresAt: FUTURE_ISO } });
+      release();
+      expect(await first).toMatchObject(closed);
+      // The first request is withdrawn at once, the second one is the ticket.
+      await vi.waitFor(() => expect(h.net.count(WITHDRAW)).toBe(1));
+      expect(h.net.body(WITHDRAW)).toEqual({ pickup_token: FIRST_PICKUP });
+      expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'open' } });
+      expect(h.net.body(STATUS)).toEqual({ pickup_token: PICKUP });
+    });
+
+    it('a_withdraw_during_an_open_withdraws_that_request', async () => {
+      const { routes, release } = heldOpen();
+      const h = harness(routes);
+      const open = h.auth.deskOpen(PHONE);
+      await vi.waitFor(() => expect(h.net.count(OPEN)).toBe(1));
+      expect(await h.auth.deskWithdraw()).toEqual({ ok: true, data: null });
+      release();
+      expect(await open).toMatchObject(closed);
+      await vi.waitFor(() => expect(h.net.count(WITHDRAW)).toBe(1));
+      expect(h.net.body(WITHDRAW)).toEqual({ pickup_token: FIRST_PICKUP });
+      expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+    });
+
+    it('sign_out_during_an_open_withdraws_that_request', async () => {
+      const { routes, release } = heldOpen();
+      const h = harness(routes);
+      const open = h.auth.deskOpen(PHONE);
+      await vi.waitFor(() => expect(h.net.count(OPEN)).toBe(1));
+      expect(await h.auth.signOut()).toEqual({ ok: true, data: null });
+      release();
+      expect(await open).toMatchObject(closed);
+      await vi.waitFor(() => expect(h.net.count(WITHDRAW)).toBe(1));
+      expect(h.net.body(WITHDRAW)).toEqual({ pickup_token: FIRST_PICKUP });
+      expect(await h.auth.deskStatus()).toEqual({ ok: true, data: { state: 'none' } });
+    });
   });
 
   it('signing_out_withdraws_an_open_ticket_within_the_cap', async () => {
@@ -1170,6 +1284,70 @@ describe('PIN sign-in, set and change', () => {
     expect(h.supa.state.created).toBe(2);
     expect(h.ended).toEqual([]);
     expect(h.auth.client()).not.toBeNull();
+  });
+
+  describe('the tile after a PIN sign-in', () => {
+    const PHOTO_URL = 'https://storage.test/photo.jpg';
+    const STORED_PHOTO = 'data:image/png;base64,STORED';
+    const seedWithPhoto = () =>
+      remembered.upsert({ accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: STORED_PHOTO }, DEVICE_1, FUTURE_ISO);
+    /** A /me that knows the phone, so a degraded profile would carry a (masked) name instead of an empty one. */
+    const meWithPhone = () => ok(200, { ...me(), verified_phone_e164: PHONE });
+
+    it('a_pin_sign_in_keeps_the_tile_when_the_card_cannot_be_read', async () => {
+      const failures: [string, (routes: Record<string, Handler>) => void][] = [
+        ['card', (r) => void (r[`GET /branches/${BRANCH}/me/card`] = () => problem(500, 'INTERNAL'))],
+        [
+          'me',
+          (r) =>
+            void (r['GET /me'] = () => {
+              throw new Error('offline');
+            }),
+        ],
+      ];
+      for (const [what, fail] of failures) {
+        const routes = baseRoutes();
+        routes['GET /me'] = meWithPhone;
+        fail(routes);
+        const h = harness(routes);
+        await seedWithPhoto();
+        expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+        expect({ what, list: await remembered.list() }).toMatchObject({
+          what,
+          list: [{ accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: STORED_PHOTO }],
+        });
+        expect({ what, rotated: (await remembered.token(ACCOUNT)) === DEVICE_2 }).toEqual({ what, rotated: true });
+      }
+    });
+
+    it('a_pin_sign_in_keeps_the_photo_when_the_photo_cannot_be_fetched', async () => {
+      const routes = baseRoutes();
+      routes['GET /me'] = meWithPhone;
+      routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card(PHOTO_URL));
+      routes[`GET ${PHOTO_URL}`] = () => {
+        throw new Error('offline');
+      };
+      const h = harness(routes);
+      await seedWithPhoto();
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([{ accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: STORED_PHOTO }]);
+      expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    });
+
+    it('a_pin_sign_in_refreshes_the_tile_from_a_full_profile', async () => {
+      const routes = baseRoutes();
+      routes['GET /me'] = meWithPhone;
+      routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card(PHOTO_URL));
+      routes[`GET ${PHOTO_URL}`] = () => new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+      const h = harness(routes);
+      await seedWithPhoto();
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      const [tile] = await remembered.list();
+      expect(tile).toMatchObject({ accountId: ACCOUNT, displayName: 'Dana Levi', photoDataUrl: 'data:image/jpeg;base64,PHOTO' });
+      // The bookkeeping flag of a profile read never reaches the stored record.
+      expect(Object.keys(tile ?? {}).sort()).toEqual(['accountId', 'displayName', 'lastUsedAt', 'photoDataUrl']);
+      expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    });
   });
 });
 

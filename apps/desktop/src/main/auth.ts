@@ -286,31 +286,41 @@ export function createAuthService(deps: AuthDeps): AuthService {
     return digits.length > 0 ? `••• ${digits.slice(-4)}` : '';
   };
 
-  async function profileOf(s: Session): Promise<{ displayName: string; photoDataUrl: string | null }> {
+  /**
+   * The name and photo for a tile. `complete` is false when a read threw (me, the card or the photo fetch), so the
+   * caller can tell a degraded profile from a genuine answer; no role at the branch and a hidden photo are genuine.
+   */
+  type Profile = { displayName: string; photoDataUrl: string | null; complete: boolean };
+  /** The part of a profile that is stored: the `complete` flag never reaches the record. */
+  const stored = ({ displayName, photoDataUrl }: Profile) => ({ displayName, photoDataUrl });
+
+  async function profileOf(s: Session): Promise<Profile> {
     let me: Awaited<ReturnType<Session['api']['me']>>;
     try {
       me = await s.api.me();
     } catch (error) {
       logFailure('could not read me for the profile', error);
-      return { displayName: maskedPhone(s.phone), photoDataUrl: null };
+      return { displayName: maskedPhone(s.phone), photoDataUrl: null, complete: false };
     }
-    const fallback = { displayName: maskedPhone(s.phone ?? me.verified_phone_e164), photoDataUrl: null };
+    const fallback = { displayName: maskedPhone(s.phone ?? me.verified_phone_e164), photoDataUrl: null, complete: true };
     const role = defaultRole(rolesAt(me, config.pilotBranchId));
     if (!role) return fallback;
     // The branch entry names the staff member even when the card cannot be read.
     const branchName = me.branches.find((b) => b.branch_id === config.pilotBranchId)?.staff_display_name;
-    const named = { displayName: branchName || fallback.displayName, photoDataUrl: null };
+    const named = { displayName: branchName || fallback.displayName, photoDataUrl: null, complete: false };
     try {
       const card = await s.api.myCard(config.pilotBranchId, role);
       let photoDataUrl: string | null = null;
+      let complete = true;
       if (card.photo && !card.photo_hidden) {
         try {
           photoDataUrl = await fetchPhoto(card.photo.url);
         } catch (error) {
           logFailure('could not fetch the staff photo', error);
+          complete = false;
         }
       }
-      return { displayName: branchName || card.display_name, photoDataUrl };
+      return { displayName: branchName || card.display_name, photoDataUrl, complete };
     } catch (error) {
       logFailure('could not read the staff card', error);
       return named;
@@ -322,7 +332,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
       const installId = await remembered.installId();
       const device = await s.api.desktopIssueDevice(installId);
       const profile = await profileOf(s);
-      await remembered.upsert({ accountId: s.accountId, ...profile }, device.device_token, device.expires_at);
+      await remembered.upsert({ accountId: s.accountId, ...stored(profile) }, device.device_token, device.expires_at);
       return true;
     } catch (error) {
       // Signed in all the same; this PC just will not offer a quick sign-in next time.
@@ -345,18 +355,23 @@ export function createAuthService(deps: AuthDeps): AuthService {
   // ---- phone code and reception sign-in ------------------------------------------------------------------------
 
   /** The Idempotency-Key of the code request that got no answer, kept to retry that same request (ruling 8). */
-  let pendingKey: { phone: string; key: string } | null = null;
+  let pendingKey: { phone: string; locale: 'he' | 'en'; key: string } | null = null;
   /** The phone each live challenge was asked for: it names the tile until the profile is known. */
   const challengePhones = new Map<string, string>();
   const MAX_CHALLENGES = 8;
   /** The reception request this PC opened. Memory only: it does not survive closing the app. */
   let ticket: { pickupToken: string; phone: string } | null = null;
+  /** Bumped by every withdraw: an open that answers after it was bumped belongs to a request nobody wants. */
+  let ticketGeneration = 0;
   /** The poll that is out, shared by concurrent callers of the same ticket only. */
   let inflight: { ticket: { pickupToken: string; phone: string }; poll: Promise<BridgeResult<DeskState>> } | null = null;
 
+  /** A status that decided nothing whatever the body says: a server error, a gateway timeout or a throttle (any code). */
+  const isTransient = (status: number): boolean => status >= 500 || status === 408 || status === 429;
+
   /** A failure that decided nothing: the same request may be sent again. */
   const isUndecided = (r: BridgeResult<unknown>): boolean =>
-    !r.ok && ('network' in r || ('problem' in r && r.problem.status >= 500));
+    !r.ok && ('network' in r || ('problem' in r && isTransient(r.problem.status)));
 
   /**
    * The device token comes first: the server has issued it and it is the only copy, so it is stored (under a
@@ -416,12 +431,23 @@ export function createAuthService(deps: AuthDeps): AuthService {
     return s;
   }
 
-  /** Names the remembered tile from the profile once the session is open; best effort, the token is already kept. */
-  async function renameTile(s: Session, accountId: string, device: { device_token: string; expires_at: string }): Promise<void> {
+  /**
+   * Names the remembered tile from the profile once the session is open; best effort, the token is already kept.
+   * `placeholder`: the tile holds a masked-phone name (code verify, desk claim), so even a degraded profile is no
+   * worse. `refresh`: the tile may already hold a good name and photo (PIN sign-in), so only a complete profile
+   * replaces it.
+   */
+  async function renameTile(
+    s: Session,
+    accountId: string,
+    device: { device_token: string; expires_at: string },
+    mode: 'placeholder' | 'refresh' = 'placeholder',
+  ): Promise<void> {
     try {
       const profile = await profileOf(s);
+      if (mode === 'refresh' && !profile.complete) return;
       if (profile.displayName) {
-        await remembered.upsert({ accountId, ...profile }, device.device_token, device.expires_at);
+        await remembered.upsert({ accountId, ...stored(profile) }, device.device_token, device.expires_at);
       }
     } catch (error) {
       logFailure('could not name the remembered user', error);
@@ -430,6 +456,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
 
   /** Withdraws the open reception request, if any. Never waits longer than the teardown cap and never throws. */
   async function withdrawTicket(): Promise<void> {
+    // Every withdraw supersedes the opens still in flight: their request has no ticket to be found by yet.
+    ticketGeneration += 1;
     const t = ticket;
     ticket = null;
     if (t) await capped(() => anonymous.deskSignInWithdraw(t.pickupToken), TEARDOWN_CAP_MS);
@@ -462,8 +490,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
     }
     if (!r.ok) {
       if ('problem' in r) {
-        const { status, code } = r.problem;
-        if (status >= 400 && status < 500 && code !== 'RATE_LIMITED') clear();
+        const { status } = r.problem;
+        if (status >= 400 && status < 500 && !isTransient(status)) clear();
       }
       return r;
     }
@@ -492,8 +520,9 @@ export function createAuthService(deps: AuthDeps): AuthService {
 
   return {
     async signInStart(phoneE164, locale) {
-      const key = pendingKey?.phone === phoneE164 ? pendingKey.key : randomUUID();
-      pendingKey = { phone: phoneE164, key };
+      // The body carries the locale too: the server refuses a reused key with a different body.
+      const key = pendingKey?.phone === phoneE164 && pendingKey.locale === locale ? pendingKey.key : randomUUID();
+      pendingKey = { phone: phoneE164, locale, key };
       const r = await toBridgeResult(async () =>
         anonymous.signInStartCode(
           { phone_e164: phoneE164, install_id: await remembered.installId(), locale, client: 'windows' },
@@ -523,6 +552,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
 
     async deskOpen(phoneE164) {
       await withdrawTicket();
+      const generation = ticketGeneration;
       const r = await toBridgeResult(async () =>
         anonymous.deskSignInOpen({
           branch_id: config.pilotBranchId,
@@ -532,6 +562,13 @@ export function createAuthService(deps: AuthDeps): AuthService {
         }),
       );
       if (!r.ok) return r;
+      if (generation !== ticketGeneration) {
+        // A withdraw, a sign-out or a newer open came in while this one was out: its request is withdrawn at once,
+        // so it does not stay in reception's list.
+        const orphan = r.data.pickup_token;
+        teardowns = Promise.all([teardowns, capped(() => anonymous.deskSignInWithdraw(orphan), TEARDOWN_CAP_MS)]);
+        return problemResult(409, 'DESK_REQUEST_CLOSED');
+      }
       ticket = { pickupToken: r.data.pickup_token, phone: phoneE164 };
       return { ok: true, data: { reference: r.data.reference, expiresAt: r.data.expires_at } };
     },
@@ -698,7 +735,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
       }
       const started = await startSession({ access_token: r.data.access_token, refresh_token: r.data.refresh_token }, null);
       if ('ok' in started) return started;
-      await renameTile(started, accountId, issued);
+      await renameTile(started, accountId, issued, 'refresh');
       return { ok: true, data: null };
     },
 
