@@ -94,6 +94,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.theme.OmniTheme
 import dev.omni.pilot.ui.theme.ThemePreference
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -138,7 +139,7 @@ class AppServices(
     /** Ends every sign-in in the app scope: import the session, check admission, then let the gate route. */
     val finisher: SignInFinisher by lazy { SignInFinisher(auth, checker, gate, scope) }
 
-    fun desk() = DeskSignInModel(api, deskTickets, installationId, pilotBranchId, finisher, scope)
+    fun desk() = DeskSignInModel(api, deskTickets, installationId, pilotBranchId, finisher, scope, Dispatchers.IO)
     fun phone(desk: DeskSignInModel = desk()) = PhoneViewModel(api, IdempotentCall(), clock, installationId, pilotBranchId, finisher, desk, scope)
     fun pending() = PendingViewModel(checker, clock, scope)
     fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)

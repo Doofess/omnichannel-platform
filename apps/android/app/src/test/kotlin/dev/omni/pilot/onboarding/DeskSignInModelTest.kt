@@ -7,6 +7,7 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.testDeskTickets
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -20,10 +21,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.coroutines.CoroutineContext
 import org.robolectric.RobolectricTestRunner
+
+/** Runs each dispatched block inline and counts them: a store write that went through it ran on the io dispatcher. */
+private class CountingDispatcher : CoroutineDispatcher() {
+    @Volatile var count = 0
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        count++
+        block.run()
+    }
+}
 
 @RunWith(RobolectricTestRunner::class)
 class DeskSignInModelTest {
+    private val io = CountingDispatcher()
     private lateinit var env: TestEnv
     private lateinit var store: DeskTicketStore
     private val installId = "11111111-2222-4333-8444-555555555555"
@@ -55,6 +68,7 @@ class DeskSignInModelTest {
             pilotBranchId = "b1",
             finisher = SignInFinisher(env.auth, checker, env.gate, env.scope),
             scope = env.scope,
+            io = io,
         )
     }
 
@@ -88,6 +102,19 @@ class DeskSignInModelTest {
         assertEquals(phone, s.lastPhone)
         assertNull(s.error)
         assertNull(s.reason)
+    }
+
+    @Test fun `ticket_writes_run_on_the_io_dispatcher`() = runBlocking {
+        env.fake.on("POST", open, opened)
+        env.fake.on("POST", withdraw, Answer.ok("{}"))
+        val m = model()
+        assertEquals(0, io.count)
+        assertTrue(m.open(phone))
+        val afterOpen = io.count
+        assertTrue("the save did not go through the io dispatcher", afterOpen >= 1)
+        m.useCode()
+        assertTrue("the clear did not go through the io dispatcher", io.count > afterOpen)
+        assertNull(store.load())
     }
 
     @Test fun `open_keeps_the_reason_it_was_given`() = runBlocking {

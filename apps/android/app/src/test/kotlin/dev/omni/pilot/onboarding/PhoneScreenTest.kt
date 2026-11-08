@@ -24,6 +24,7 @@ import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.setOmni
 import dev.omni.pilot.testing.testDeskTickets
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -65,7 +66,7 @@ class PhoneScreenTest {
         val checker = AdmissionChecker(env.fake.api, IdempotentCall(), "b1") { env.gate.refreshMe() }
         desk = DeskSignInModel(
             env.fake.api, tickets, { "11111111-2222-4333-8444-555555555555" }, "b1",
-            SignInFinisher(env.auth, checker, env.gate, env.scope), env.scope,
+            SignInFinisher(env.auth, checker, env.gate, env.scope), env.scope, Dispatchers.Unconfined,
         )
         val vm = PhoneViewModel(
             api = env.fake.api,
@@ -172,6 +173,36 @@ class PhoneScreenTest {
         rule.onNodeWithTag("desk-notice").assertTextEquals(hebrew(K.DESK_SIGN_IN_EXPIRED))
         sendCode()
         assertEquals(false, exists("desk-notice"))
+    }
+
+    @Test fun `desk_finish_error_shows_on_the_phone_screen_and_clears_on_send`() {
+        tickets.save(DeskTicket("fake-pickup-token-for-tests", "A1B2C3", "+972509700001", "2026-11-08T10:00:00Z"))
+        env.fake.on(
+            "POST", "/auth/desk-sign-in/status",
+            Answer.ok("""{"state":"approved","session":{"access_token":"fake-access","refresh_token":"fake-refresh","expires_in":3600},"account_id":"a1"}"""),
+        )
+        env.gateway.importError = java.io.IOException("simulated")
+        screen()
+        runBlocking { desk.poll() }
+        rule.waitUntil(5_000) { exists("error") }
+        rule.onNodeWithTag("error").assertTextEquals(hebrew(K.COMMON_NETWORK_ERROR))
+        sendCode()
+        assertEquals(false, exists("error"))
+    }
+
+    @Test fun `change_number_is_disabled_while_busy`() {
+        screen()
+        sendCode()
+        env.fake.on("POST", "/auth/sign-in/codes/c1/verify", Answer.problem(400, "CHALLENGE_INVALID"))
+        val held = env.fake.hold("POST", "/auth/sign-in/codes/c1/verify")
+        rule.onNodeWithTag("code-input").performTextInput("123456")
+        rule.onNodeWithTag("change-number").assertIsEnabled()
+        rule.onNodeWithTag("verify").performClick()
+        rule.waitUntil(5_000) { held.isReached }
+        rule.onNodeWithTag("change-number").assertIsNotEnabled()
+        held.release()
+        rule.waitUntil(5_000) { exists("error") }
+        rule.onNodeWithTag("change-number").assertIsEnabled()
     }
 
     @Test fun `the number is pre-filled from the last desk phone`() {

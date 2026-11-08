@@ -126,6 +126,7 @@ class PhoneViewModel(
     /** Sends a code to [raw] (what the person typed), in the language [locale] the screen shows. Ignored while a request runs or the resend wait is on. */
     suspend fun send(raw: String, locale: Locale) = single {
         if (countdown.running) return@single
+        desk.consumeError()
         _state.update { it.copy(error = null, phoneError = null) }
         val e164 = normalizePhone(raw)
         if (e164 == null) {
@@ -144,8 +145,6 @@ class PhoneViewModel(
             when {
                 e is ApiProblem && e.code == "RATE_LIMITED" -> countdown.start(retryAfter(e))
                 e is ApiProblem && e.code == "PHONE_INVALID" -> _state.update { it.copy(phoneError = "PHONE_INVALID") }
-                // D386: an account unused for a long time may only sign in at reception.
-                e is ApiProblem && e.code == DESK_SIGN_IN_REQUIRED -> openDesk(e164, DESK_SIGN_IN_REQUIRED)
                 else -> _state.update { it.copy(error = errorRef(e)) }
             }
         }
@@ -159,6 +158,7 @@ class PhoneViewModel(
      * screen (a rotation) in the middle of either does not stop the sign-in.
      */
     suspend fun verify(code: String) = single {
+        desk.consumeError()
         _state.update { it.copy(error = null) }
         val id = _state.value.challengeId ?: return@single
         val completed = try {
@@ -171,7 +171,8 @@ class PhoneViewModel(
                 return@single
             }
             val lostBefore = answerLost
-            if (answerMayBeLost(e)) answerLost = true
+            // The server spends the challenge for both refusals (`REFUSALS` in the sign-in route), so a later "wrong code" is unreliable.
+            if (answerMayBeLost(e) || (e is ApiProblem && (e.code == "ACCOUNT_DISABLED" || e.code == "RECOVERY_IN_PROGRESS"))) answerLost = true
             val ref = when {
                 // The server ended the challenge: the outcome of the check is unknown, so only a new code can go on (D198).
                 e is ApiProblem && e.code == "CODE_UNAVAILABLE" -> K.PHONE_CHECK_FAILED
@@ -196,12 +197,17 @@ class PhoneViewModel(
     /** D201: asks reception to verify the number the code was sent to. Only offered once the resend wait is over ([PhoneState.deskOffered]). */
     suspend fun deskInstead() = single {
         if (!_state.value.deskOffered) return@single
+        desk.consumeError()
         openDesk(_state.value.phone, reason = null)
     }
 
     /** Opens the desk sign-in; a failure shows on this screen, because the desk screen is not up yet. */
     private suspend fun openDesk(phone: String, reason: String?) {
-        if (!desk.open(phone, reason)) _state.update { it.copy(error = desk.state.value.error) }
+        if (!desk.open(phone, reason)) {
+            _state.update { it.copy(error = desk.state.value.error) }
+            // The screen shows this error once: the phone's copy stays, the desk's is dropped.
+            desk.consumeError()
+        }
     }
 
     fun changeNumber() {

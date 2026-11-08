@@ -12,9 +12,11 @@ import dev.omni.pilot.testing.testDeskTickets
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -56,7 +58,7 @@ class PhoneViewModelTest {
 
     private fun desk(scope: CoroutineScope): DeskSignInModel {
         val checker = AdmissionChecker(env.fake.api, IdempotentCall(), "b1") { env.gate.refreshMe() }
-        return DeskSignInModel(env.fake.api, tickets, { installId }, "b1", SignInFinisher(env.auth, checker, env.gate, env.scope), scope)
+        return DeskSignInModel(env.fake.api, tickets, { installId }, "b1", SignInFinisher(env.auth, checker, env.gate, env.scope), scope, Dispatchers.Unconfined)
     }
 
     private fun vm(scope: CoroutineScope, desk: DeskSignInModel = desk(scope)): PhoneViewModel {
@@ -204,17 +206,23 @@ class PhoneViewModelTest {
         assertNull(vm.desk.state.value.reason)
     }
 
-    @Test fun `desk_sign_in_required_opens_the_desk_with_its_reason`() = runTest {
-        env.fake.on("POST", challenge, Answer.problem(403, "DESK_SIGN_IN_REQUIRED"))
-        env.fake.on("POST", deskOpen, deskOpened)
+    @Test fun `account_disabled_on_verify_then_challenge_invalid_reads_as_check_failed`() = runTest {
+        spentChallengeReadsAsCheckFailed("ACCOUNT_DISABLED")
+    }
+
+    @Test fun `recovery_in_progress_on_verify_then_challenge_invalid_reads_as_check_failed`() = runTest {
+        spentChallengeReadsAsCheckFailed("RECOVERY_IN_PROGRESS")
+    }
+
+    private suspend fun TestScope.spentChallengeReadsAsCheckFailed(code: String) {
+        env.fake.on("POST", challenge, issued(90_000))
+        env.fake.on("POST", "$challenge/c1/verify", Answer.problem(403, code), Answer.problem(400, "CHALLENGE_INVALID"))
         val vm = vm(backgroundScope)
         vm.send("0500009999", Locale.he)
-        val sent = env.fake.requestsTo("POST", deskOpen).single()
-        assertTrue(sent.body.contains(""""phone_e164":"+972500009999""""))
-        assertEquals("A1B2C3", vm.desk.state.value.ticket?.reference)
-        assertEquals("DESK_SIGN_IN_REQUIRED", vm.desk.state.value.reason)
-        assertNull(vm.state.value.error)
-        assertEquals(PhoneStep.Enter, vm.state.value.step)
+        vm.verify("123456")
+        assertEquals(code, vm.state.value.error)
+        vm.verify("123456")
+        assertEquals(K.PHONE_CHECK_FAILED, vm.state.value.error)
     }
 
     @Test fun `desk_sign_in_required_on_verify_opens_the_desk_with_its_reason`() = runTest {
@@ -230,12 +238,16 @@ class PhoneViewModelTest {
     }
 
     @Test fun `a desk open that fails shows its error on the phone screen`() = runTest {
-        env.fake.on("POST", challenge, Answer.problem(403, "DESK_SIGN_IN_REQUIRED"))
+        env.fake.on("POST", challenge, issued(90_000))
+        env.fake.on("POST", "$challenge/c1/verify", Answer.problem(403, "DESK_SIGN_IN_REQUIRED"))
         env.fake.on("POST", deskOpen, Answer.problem(429, "RATE_LIMITED"))
         val vm = vm(backgroundScope)
         vm.send("0500009999", Locale.he)
+        vm.verify("123456")
         assertNull(vm.desk.state.value.ticket)
         assertEquals("RATE_LIMITED", vm.state.value.error)
+        // The banner shows one error: the desk model's copy is dropped once the phone's holds it.
+        assertNull(vm.desk.state.value.error)
     }
 
     @Test fun `resend sends a new code to the same number`() = runTest {

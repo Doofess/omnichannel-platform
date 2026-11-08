@@ -12,12 +12,15 @@ import dev.omni.pilot.api.model.SessionTokens
 import dev.omni.pilot.strings.K
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 
 /**
  * [ticket] is the open request, if any. [lastPhone] is the number of the latest request, to pre-fill the phone screen
@@ -38,7 +41,9 @@ data class DeskSignInState(
  * asks the server what became of it. An `approved` answer carries the session exactly once, so the ticket is cleared
  * whether or not [SignInFinisher] succeeds, and the session goes through the finisher. [open] and [poll] run in [scope]
  * (the app's) and the caller waits for them: the screen stopping (turned off, Home, a rotation) cancels the caller, not
- * the call that carries the pickup token or the one-time session, so its answer still lands here (review I3).
+ * the call that carries the pickup token or the one-time session, so its answer still lands here (review I3). The
+ * ticket's sealed writes ([DeskTicketStore.save] and [DeskTicketStore.clear] wait for the disk) run on [io], and run to
+ * the end when the caller is cancelled, so a ticket is never left behind or lost by a screen that went away.
  */
 class DeskSignInModel(
     private val api: ApiClient,
@@ -47,6 +52,7 @@ class DeskSignInModel(
     private val pilotBranchId: String,
     private val finisher: SignInFinisher,
     private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher,
 ) {
     private val _state = MutableStateFlow(store.load().let { DeskSignInState(ticket = it, lastPhone = it?.phone) })
     val state: StateFlow<DeskSignInState> = _state.asStateFlow()
@@ -65,7 +71,7 @@ class DeskSignInModel(
                 DeskSignInBody(branch_id = pilotBranchId, phone_e164 = phone, install_id = installationId(), client = Client.android),
             )
             val ticket = DeskTicket(opened.pickup_token, opened.reference, phone, opened.expires_at)
-            store.save(ticket)
+            saveTicket(ticket)
             _state.update { it.copy(ticket = ticket, reason = reason) }
             return true
         } catch (e: CancellationException) {
@@ -127,8 +133,12 @@ class DeskSignInModel(
         closed(ticket, error = failure?.let(::errorRef))
     }
 
-    private fun closed(ticket: DeskTicket, notice: String? = null, error: String? = null) {
-        store.clear()
+    private suspend fun saveTicket(ticket: DeskTicket) = withContext(NonCancellable + io) { store.save(ticket) }
+
+    private suspend fun clearTicket() = withContext(NonCancellable + io) { store.clear() }
+
+    private suspend fun closed(ticket: DeskTicket, notice: String? = null, error: String? = null) {
+        clearTicket()
         _state.update { it.copy(ticket = null, lastPhone = ticket.phone, notice = notice, error = error, reason = null, busy = false) }
     }
 
@@ -145,6 +155,11 @@ class DeskSignInModel(
             // The request expires on its own.
         }
         closed(ticket)
+    }
+
+    /** Drops a finish error once it has been shown (the phone screen's banner shows it). */
+    fun consumeError() {
+        _state.update { it.copy(error = null) }
     }
 
     fun consumeNotice() {
