@@ -52,6 +52,29 @@ describe('POST /auth/sign-in/codes', () => {
     expect(t.fake.sent[0]).toMatchObject({ code: '123456', locale: 'he' });
   });
 
+  it('a number held only by a disabled staff row or a revoked member answers 201 and is sent nothing; the active staff row is', async () => {
+    const t = testApp();
+    const post = poster(t);
+    const b = await seedBranch();
+    const disabledPhone = randomPhone();
+    const disabledStaff = await seedStaff(b.orgId, disabledPhone);
+    await owner`update app.staff_members set state = 'disabled' where id = ${disabledStaff}`;
+    const revokedPhone = randomPhone();
+    const { memberId } = await seedMember(b, { phone: revokedPhone });
+    await registerPhone(b, memberId, revokedPhone);
+    await owner`update app.member_records set admission_state = 'revoked' where id = ${memberId}`;
+    for (const phone of [disabledPhone, revokedPhone]) {
+      const res = await post(body(phone));
+      expect(res.status).toBe(201);
+      expect(Object.keys(((await res.json()) as Json).data).sort()).toEqual(['challenge_id', 'expires_at', 'resend_after']);
+    }
+    expect(t.fake.sent).toEqual([]);
+    // the same staff row, active again, is sent a code: the state was what held it back
+    await owner`update app.staff_members set state = 'active' where id = ${disabledStaff}`;
+    expect((await post(body(disabledPhone))).status).toBe(201);
+    expect(t.fake.sent.map((x) => x.phoneE164)).toEqual([disabledPhone]);
+  });
+
   it('stores the digest of the IP and not the address', async () => {
     const t = testApp();
     const post = poster(t);

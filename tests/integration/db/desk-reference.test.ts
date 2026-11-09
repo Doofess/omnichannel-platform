@@ -9,6 +9,7 @@ import {
   registerPhone,
   seedBranch,
   seedMember,
+  seedStaff,
   seedStaffActor,
   type Actor,
   type Branch,
@@ -16,7 +17,7 @@ import {
 
 // Plan R, Task 4 (D393): the desk reference is made by the API and the database keeps only its digest. The staff member's
 // check counts misses; the third wrong reference closes the request as declined. desk_sign_in_approve compares the digest
-// again and does not count.
+// again, does not count, and answers only for an operation whose check matched.
 
 const ctxOf = (b: Branch, actor: Actor): ApiContext => ({ orgId: b.orgId, branchId: b.branchId, actor });
 
@@ -37,12 +38,12 @@ async function waitParked(like: string, count: number): Promise<void> {
   }
 }
 
-async function openRequest(b: Branch, phone: string) {
+async function openRequest(b: Branch, phone: string, client: 'android' | 'windows' = 'android') {
   const { reference, digest: referenceDigest } = deskReference();
   const pickup = createHash('sha256').update(randomBytes(32)).digest();
   const rows = await asApiRaw(
     (tx) => tx`select * from app.desk_sign_in_open(
-      ${b.branchId}::uuid, ${phone}, ${randomUUID()}::uuid, 'android', ${pickup}, ${referenceDigest})`,
+      ${b.branchId}::uuid, ${phone}, ${randomUUID()}::uuid, ${client}, ${pickup}, ${referenceDigest})`,
   );
   const [row] = await owner`select id from app.desk_verification_requests where pickup_digest = ${pickup}`;
   return { reference, referenceDigest, pickup, id: row?.['id'] as string, opened: rows[0]! };
@@ -56,11 +57,26 @@ const check = (b: Branch, staff: Actor, requestId: string, digest: Buffer, opera
     return r?.['r'] as string;
   });
 
-const approve = (b: Branch, staff: Actor, requestId: string, digest: Buffer, memberId: string | null) =>
+// `operation` must be the id a matched check ran under: the database refuses an approval no counted check vouches for.
+const approve = (
+  b: Branch,
+  staff: Actor,
+  requestId: string,
+  digest: Buffer,
+  memberId: string | null,
+  operation: string | null = randomUUID(),
+) =>
   asApi(ctxOf(b, staff), async (tx) => {
     const [r] = await tx`
-      select app.desk_sign_in_approve(${requestId}::uuid, ${digest}, ${memberId}::uuid, null::uuid) as r`;
+      select app.desk_sign_in_approve(${requestId}::uuid, ${digest}, ${memberId}::uuid, null::uuid, ${operation}::uuid) as r`;
     return r?.['r'] as { state: string };
+  });
+
+const approveStaff = (b: Branch, staff: Actor, requestId: string, digest: Buffer, staffId: string, operation: string) =>
+  asApi(ctxOf(b, staff), async (tx) => {
+    const [r] = await tx`
+      select app.desk_sign_in_approve(${requestId}::uuid, ${digest}, null::uuid, ${staffId}::uuid, ${operation}::uuid) as r`;
+    return r?.['r'] as { state: string; staff_id: string | null };
   });
 
 const rowOf = async (id: string) =>
@@ -128,9 +144,10 @@ describe('desk_sign_in_reference_check', () => {
     expect(await check(b, staff, o.id, wrongFor(o))).toBe('mismatch');
     expect(await check(b, staff, o.id, wrongFor(o))).toBe('mismatch');
     expect((await rowOf(o.id)).reference_misses).toBe(2);
-    expect(await check(b, staff, o.id, o.referenceDigest)).toBe('match');
+    const op = randomUUID();
+    expect(await check(b, staff, o.id, o.referenceDigest, op)).toBe('match');
     expect((await rowOf(o.id)).state).toBe('open');
-    expect(await approve(b, staff, o.id, o.referenceDigest, memberId)).toMatchObject({ state: 'approved' });
+    expect(await approve(b, staff, o.id, o.referenceDigest, memberId, op)).toMatchObject({ state: 'approved' });
   });
 
   it('the third miss closes the request as declined, and the person poll reads declined', async () => {
@@ -163,9 +180,10 @@ describe('desk_sign_in_reference_check', () => {
     const o = await openRequest(b, phone);
     await check(b, staff, o.id, wrongFor(o));
     await check(b, staff, o.id, wrongFor(o));
-    expect(await check(b, staff, o.id, o.referenceDigest)).toBe('match');
+    const op = randomUUID();
+    expect(await check(b, staff, o.id, o.referenceDigest, op)).toBe('match');
     expect((await rowOf(o.id)).reference_misses).toBe(2);
-    expect(await approve(b, staff, o.id, o.referenceDigest, memberId)).toMatchObject({ state: 'approved' });
+    expect(await approve(b, staff, o.id, o.referenceDigest, memberId, op)).toMatchObject({ state: 'approved' });
   });
 
   it('a miss rerun under the same operation counts once (a lease take-over reruns prepare)', async () => {
@@ -180,8 +198,9 @@ describe('desk_sign_in_reference_check', () => {
     // the first operation taken over again after another one counted: still one miss each
     expect(await check(b, staff, o.id, wrongFor(o), first)).toBe('mismatch');
     expect((await rowOf(o.id)).reference_misses).toBe(2);
-    expect(await check(b, staff, o.id, o.referenceDigest)).toBe('match');
-    expect(await approve(b, staff, o.id, o.referenceDigest, memberId)).toMatchObject({ state: 'approved' });
+    const op = randomUUID();
+    expect(await check(b, staff, o.id, o.referenceDigest, op)).toBe('match');
+    expect(await approve(b, staff, o.id, o.referenceDigest, memberId, op)).toMatchObject({ state: 'approved' });
   });
 
   it('desk_sign_in_approve answers DESK_REFERENCE_MISMATCH for a wrong digest and does not count it', async () => {
@@ -191,6 +210,38 @@ describe('desk_sign_in_reference_check', () => {
     await expectRule(approve(b, staff, o.id, null as unknown as Buffer, memberId), 'DESK_REFERENCE_MISMATCH');
     const row = await rowOf(o.id);
     expect(row).toMatchObject({ state: 'open', reference_misses: 0 });
+  });
+
+  it('a NULL operation is refused before anything is read or counted', async () => {
+    const { b, phone, staff } = await world();
+    const o = await openRequest(b, phone);
+    const nullOp = (digest: Buffer) =>
+      asApi(ctxOf(b, staff), async (tx) => {
+        const [r] = await tx`select app.desk_sign_in_reference_check(${o.id}::uuid, ${digest}, null::uuid) as r`;
+        return r?.['r'] as string;
+      });
+    await expectRule(nullOp(wrongFor(o)), 'INVALID_REQUEST');
+    await expectRule(nullOp(wrongFor(o)), 'INVALID_REQUEST');
+    await expectRule(nullOp(o.referenceDigest), 'INVALID_REQUEST');
+    expect(await rowOf(o.id)).toMatchObject({ state: 'open', reference_misses: 0 });
+    expect((await owner`select reference_match_operations as ops from app.desk_verification_requests where id = ${o.id}`)[0]!['ops']).toEqual([]);
+    // checked before the request is looked up: not even a missing request or a trainer gets a different answer
+    await expectRule(
+      asApi(ctxOf(b, staff), (tx) => tx`select app.desk_sign_in_reference_check(${randomUUID()}::uuid, ${o.referenceDigest}, null::uuid)`),
+      'INVALID_REQUEST',
+    );
+  });
+
+  it('a match records its operation once, however often the same operation checks again', async () => {
+    const { b, phone, staff } = await world();
+    const o = await openRequest(b, phone);
+    const op = randomUUID();
+    expect(await check(b, staff, o.id, o.referenceDigest, op)).toBe('match');
+    expect(await check(b, staff, o.id, o.referenceDigest, op)).toBe('match');
+    const other = randomUUID();
+    expect(await check(b, staff, o.id, o.referenceDigest, other)).toBe('match');
+    const [row] = await owner`select reference_match_operations as ops from app.desk_verification_requests where id = ${o.id}`;
+    expect([...row!['ops']].sort()).toEqual([op, other].sort());
   });
 
   it('concurrent wrong references close the request once', async () => {
@@ -260,5 +311,93 @@ describe('desk_sign_in_reference_check', () => {
     const gone = await openRequest(b, phone);
     await asApiRaw((tx) => tx`select app.desk_sign_in_withdraw(${gone.pickup})`);
     await expectRule(check(b, staff, gone.id, gone.referenceDigest), 'DESK_REQUEST_CLOSED');
+  });
+});
+
+describe('desk_sign_in_approve is bound to a counted check', () => {
+  it('the right digest with no matched check under the same operation answers DESK_REFERENCE_MISMATCH', async () => {
+    const { b, memberId, phone, staff } = await world();
+    const o = await openRequest(b, phone);
+    // never checked at all, a NULL operation, and a check that matched under another operation
+    await expectRule(approve(b, staff, o.id, o.referenceDigest, memberId, randomUUID()), 'DESK_REFERENCE_MISMATCH');
+    await expectRule(approve(b, staff, o.id, o.referenceDigest, memberId, null), 'DESK_REFERENCE_MISMATCH');
+    expect(await check(b, staff, o.id, o.referenceDigest, randomUUID())).toBe('match');
+    await expectRule(approve(b, staff, o.id, o.referenceDigest, memberId, randomUUID()), 'DESK_REFERENCE_MISMATCH');
+    expect(await rowOf(o.id)).toMatchObject({ state: 'open', reference_misses: 0 });
+  });
+
+  it('a check that missed under an operation does not vouch for it', async () => {
+    const { b, memberId, phone, staff } = await world();
+    const o = await openRequest(b, phone);
+    const op = randomUUID();
+    expect(await check(b, staff, o.id, wrongFor(o), op)).toBe('mismatch');
+    await expectRule(approve(b, staff, o.id, o.referenceDigest, memberId, op), 'DESK_REFERENCE_MISMATCH');
+  });
+
+  it('approves after a matched check under the same operation', async () => {
+    const { b, memberId, phone, staff } = await world();
+    const o = await openRequest(b, phone);
+    const op = randomUUID();
+    expect(await check(b, staff, o.id, o.referenceDigest, op)).toBe('match');
+    expect(await approve(b, staff, o.id, o.referenceDigest, memberId, op)).toMatchObject({ state: 'approved' });
+    expect((await rowOf(o.id)).state).toBe('approved');
+  });
+
+  it('two staff members both get a match, the first approves and the second gets DESK_REQUEST_CLOSED', async () => {
+    const { b, memberId, phone, staff } = await world();
+    const second = await seedStaffActor(b, 'manager', { write: true });
+    const o = await openRequest(b, phone);
+    const opA = randomUUID();
+    const opB = randomUUID();
+    expect(await check(b, staff, o.id, o.referenceDigest, opA)).toBe('match');
+    expect(await check(b, second, o.id, o.referenceDigest, opB)).toBe('match');
+    expect(await approve(b, staff, o.id, o.referenceDigest, memberId, opA)).toMatchObject({ state: 'approved' });
+    await expectRule(approve(b, second, o.id, o.referenceDigest, memberId, opB), 'DESK_REQUEST_CLOSED');
+  });
+
+  it('a disabled staff row named as the subject answers PHONE_NOT_REGISTERED and leaves the request open', async () => {
+    const { b, staff } = await world();
+    const phone = randomPhone();
+    const staffId = await seedStaff(b.orgId, phone);
+    const o = await openRequest(b, phone, 'windows');
+    const op = randomUUID();
+    expect(await check(b, staff, o.id, o.referenceDigest, op)).toBe('match');
+    await owner`update app.staff_members set state = 'disabled' where id = ${staffId}`;
+    await expectRule(approveStaff(b, staff, o.id, o.referenceDigest, staffId, op), 'PHONE_NOT_REGISTERED');
+    expect((await rowOf(o.id)).state).toBe('open');
+    // the same call succeeds once the row is active again, so the disabled state was the reason
+    await owner`update app.staff_members set state = 'active' where id = ${staffId}`;
+    expect(await approveStaff(b, staff, o.id, o.referenceDigest, staffId, op)).toMatchObject({
+      state: 'approved',
+      staff_id: staffId,
+    });
+  });
+
+  it('two concurrent approvals of one request: one succeeds, the other gets DESK_REQUEST_CLOSED', async () => {
+    const { b, memberId, phone, staff } = await world();
+    const second = await seedStaffActor(b, 'manager', { write: true });
+    const o = await openRequest(b, phone);
+    const opA = randomUUID();
+    const opB = randomUUID();
+    expect(await check(b, staff, o.id, o.referenceDigest, opA)).toBe('match');
+    expect(await check(b, second, o.id, o.referenceDigest, opB)).toBe('match');
+    // Park both approvals on the phone lock, held by a dedicated connection, then let them race for the request row.
+    const holder = connect();
+    open.push(holder);
+    await holder`begin`;
+    await holder`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${'phone:' + phone}, 0))`;
+    const runs = [
+      approve(b, staff, o.id, o.referenceDigest, memberId, opA),
+      approve(b, second, o.id, o.referenceDigest, memberId, opB),
+    ];
+    for (const r of runs) r.catch(() => {});
+    await waitParked('%desk_sign_in_approve%', 2);
+    await holder`commit`;
+    const settled = await Promise.allSettled(runs);
+    expect(settled.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    const failed = settled.filter((x): x is PromiseRejectedResult => x.status === 'rejected');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]!.reason).toMatchObject({ message: 'DESK_REQUEST_CLOSED' });
+    expect((await rowOf(o.id)).state).toBe('approved');
   });
 });

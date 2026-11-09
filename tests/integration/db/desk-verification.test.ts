@@ -307,7 +307,7 @@ describe('exposure', () => {
     'app.desk_request_decline(uuid)',
     'app.desk_sign_in_open(uuid, text, uuid, text, bytea, bytea)',
     'app.desk_sign_in_reference_check(uuid, bytea, uuid)',
-    'app.desk_sign_in_approve(uuid, bytea, uuid, uuid)',
+    'app.desk_sign_in_approve(uuid, bytea, uuid, uuid, uuid)',
   ];
 
   it('the functions are security definer with an empty search_path, executable by app_api and not by PUBLIC', async () => {

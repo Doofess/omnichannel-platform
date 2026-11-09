@@ -46,6 +46,21 @@ describe('app.phone_challenges table', () => {
     expect(policies).toHaveLength(0);
   });
 
+  it('has no guard trigger or function and no provider factor or challenge columns (unreachable since app_api lost every grant)', async () => {
+    const trg = await owner`
+      select tgname from pg_trigger where tgrelid = 'app.phone_challenges'::regclass and not tgisinternal order by tgname`;
+    expect(trg.map((r) => r['tgname'])).toEqual(['phone_challenges_touch_version']);
+    const fn = await owner`
+      select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'app' and p.proname = 'phone_challenges_guard'`;
+    expect(fn).toHaveLength(0);
+    const cols = await owner`
+      select column_name from information_schema.columns
+       where table_schema = 'app' and table_name = 'phone_challenges'
+         and column_name in ('provider_factor_id', 'provider_challenge_id')`;
+    expect(cols).toHaveLength(0);
+  });
+
   it('app_api can neither read nor write it', async () => {
     const id = await signInRow();
     await expectSqlState(asApiRaw((tx) => tx`select id from app.phone_challenges where id = ${id}`), '42501');
