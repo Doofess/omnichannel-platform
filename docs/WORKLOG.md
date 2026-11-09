@@ -3400,3 +3400,29 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user approves the server when the next session in this repo asks, then runs `/mcp`, picks `whatsapp_biz` and signs in. After that, Claude can read the `gymbro_verify_code` template's status.
 
 **Commit or PR / uncommitted work:** branch `chore/whatsapp-mcp`, PR with auto-merge.
+
+## 2026-11-10 - Claude - WhatsApp account read through the MCP
+
+**Changed files:**
+- `docs/pilot/WHATSAPP_SETUP.md`: a 2026-11-10 status at the top, and notes in section 1 (the sender is registered, verification still pending) and section 2 (the MCP cannot create authentication templates).
+- `docs/STATUS.md`: one line.
+- `FILE_MANIFEST.json`.
+
+**What happened:** the user approved `whatsapp_biz` and signed in with `/mcp`. With the user's pick of the Greentech business, Claude ran read-only calls only (businesses, accounts, phone numbers, templates, onboarding status, business verification). Nothing at Meta was changed and no message was sent. One `create_template` call without `confirm`, for category AUTHENTICATION, was refused by the MCP with the WhatsApp Manager link; nothing was created.
+
+**Findings:**
+- Greentech: profile complete, business verification not passed (the MCP cannot tell in-progress from rejected).
+- Sender 053-356-3096: registered on the Cloud API, listed as ready to send. On 2026-11-09 the owner had reported that Meta would not take the number before verification; that no longer holds.
+- App GymBro: connected, in development mode, no webhook callback, no account subscribed. The API receives no webhooks, so these are not needed for codes.
+- Templates: none on any of the portfolio's three Messaging Accounts, including deleted, archived, rejected and paused ones. `gymbro_verify_code` does not exist yet.
+- No payment method on the account; Meta says billable messages without one will most likely not reach the recipient.
+
+**Decision source:** no product decision. The user's request of 2026-11-10 ("lets continue where we left off") after the MCP sign-in; the business pick was the user's.
+
+**Verification:** the tool results above, read on 2026-11-10.
+
+**Open questions / blockers:** whether WhatsApp Manager lets the owner create the authentication template before business verification, and whether the app must leave development mode before codes reach members, are UNVERIFIED.
+
+**Next action:** the owner creates `gymbro_verify_code` (he and en) in WhatsApp Manager with the section 2 settings, adds a payment method, and generates the system user's permanent token into 1Password `GymBro - WhatsApp` with the sender's phone number ID. Then Claude reads the template's review status. Staging stays `VERIFY_MODE=disabled` until the user's go.
+
+**Commit or PR / uncommitted work:** branch `docs/whatsapp-mcp-status`, PR with auto-merge.
