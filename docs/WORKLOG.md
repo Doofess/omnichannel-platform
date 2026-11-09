@@ -3230,7 +3230,7 @@ Decision: Option A stands; configuration 1 (email provider off). R makes it perm
 
 No code changed.
 
-**Decision source:** the user's "ok lets do it" (2026-11-09), given after the release was explained: publish the P3 desktop build, then set `DESKTOP_MIN_VERSION` (plan R post-merge step 7). Version 0.2.0 was Claude's recommendation. No new decision.
+**Decision source:** the user's "ok lets do it" (2026-11-09), given after the release was explained: publish the P3 desktop build, then set `DESKTOP_MIN_VERSION` (plan R post-merge step 7). Version 0.2.0 was Claude's recommendation. D395 is the user's answer about the demo numbers. Also changed: `docs/DECISIONS.md` (the D395 row).
 
 **Verification:**
 - **Clean tree for the script.** `desktop-release.mjs` refuses a working tree that isn't clean, and Codex's untracked `.agents/` and `.codex/` count. For the run only, they were hidden through the local `.git/info/exclude`, and the file was restored afterwards. `git status` shows them again.
@@ -3253,10 +3253,10 @@ No code changed.
   - With the demo branch: 200 `admitted`, with a member.
 
 **Open questions / blockers:**
-- **Store review (D394).** Android and Windows builds admit accounts only at their built-in branch (`OMNI_PILOT_BRANCH_ID`, `MAIN_VITE_PILOT_BRANCH_ID`). A store build for Landmark would show the review accounts "waiting for approval". How a store build reaches the demo branch is the user's choice.
+- **Store review: answered as D395.** Android and Windows builds admit accounts only at their built-in branch (`OMNI_PILOT_BRANCH_ID`, `MAIN_VITE_PILOT_BRANCH_ID`). A Landmark build would show the demo accounts "waiting for approval". The user's answer: the demo numbers are their own testing for now, and the stores aren't needed yet. How a store build reaches the demo branch waits until store submission is planned. To test past admission, a build needs the demo branch id.
 - **Packaged build not checked to the end.** Its PIN step and `PIN_PEPPER` on staging weren't exercised; that needs a Landmark account, which needs WhatsApp codes.
 - **App icon.** The build still uses the default Electron icon. It is part of the D373/D374 UI/UX bundle.
 
-**Next action:** the user answers the store-review branch question. Meta step 2, then `VERIFY_MODE=whatsapp`, both on the user's go.
+**Next action:** on the user's go, Meta step 2 and then `VERIFY_MODE=whatsapp`. If the user wants to test with the demo numbers, a build with the demo branch id.
 
 **Commit or PR / uncommitted work:** branch `docs/desktop-0.2.0` from main `882c9698`, one docs commit, PR with auto-merge.
