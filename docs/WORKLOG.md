@@ -3380,3 +3380,23 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** sign in on the emulator with 050-970-0002 to 0008 and look through the screens with real-looking data. To try member self-booking, sign in once as 050-970-0002 first: sign-in staff stay invited until their first sign-in. A `db reset` (and so the gate) wipes the seed: run the device script, then `seed:local`.
 
 **Commit or PR / uncommitted work:** branch `feat/local-seed`, PR with auto-merge.
+
+## 2026-11-10 - Claude - Meta's WhatsApp Business Tools MCP in the repo
+
+**Changed files:**
+- `.mcp.json` (new): the server `whatsapp_biz`, `https://mcp.facebook.com/whatsapp_business_tools`.
+- `.claude/rules/tools.md`: what the server is for, and that anything that changes the Meta account or sends a message waits for the user's go-ahead.
+- `docs/pilot/WHATSAPP_SETUP.md`: a note at the end of section 2.
+- `FILE_MANIFEST.json`.
+
+**What it does:** Claude Code in this repo gets Meta's hosted WhatsApp Business Tools MCP, a beta announced in September 2026. It covers templates and their review status, phone numbers, webhooks and business verification. It signs in with OAuth, using the owner's Meta developer account, through `/mcp`. No secret is stored in the repo.
+
+**Decision source:** the user's request of 2026-11-10 ("yes please") to the offer made the day before. No product decision.
+
+**Verification:** the endpoint, the remote HTTP transport and the OAuth sign-in come from Meta's page (https://developers.facebook.com/documentation/mcp/whatsapp-business-tools-mcp, read 2026-11-09). `claude mcp get whatsapp_biz` answers "Scope: Project config (shared via .mcp.json)", "Status: Pending approval", type `http` and the URL above.
+
+**Open questions / blockers:** the server is a beta with a gradual rollout, so the owner's account may not have it yet. Sign-in has not been tried. Meta business verification is still pending.
+
+**Next action:** the user approves the server when the next session in this repo asks, then runs `/mcp`, picks `whatsapp_biz` and signs in. After that, Claude can read the `gymbro_verify_code` template's status.
+
+**Commit or PR / uncommitted work:** branch `chore/whatsapp-mcp`, PR with auto-merge.
