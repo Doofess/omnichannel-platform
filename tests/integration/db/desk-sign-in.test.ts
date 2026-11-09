@@ -66,11 +66,21 @@ const approve = (
   memberId: string | null,
   staffId: string | null = null,
 ) =>
-  asApi(ctxOf(b, staff), async (tx) => {
-    const [r] = await tx`
-      select app.desk_sign_in_approve(${requestId}::uuid, ${deskDigest(reference)}, ${memberId}::uuid, ${staffId}::uuid) as r`;
-    return r?.['r'] as { state: string; member_id: string | null; staff_id: string | null };
-  });
+  (async () => {
+    // As the API route does: a counted reference check under one operation id, then the approval under the same id. The
+    // check's own answer is not asserted here (a wrong reference is a miss, a closed request raises); the approval's
+    // rules are, and desk-reference.test.ts holds the check's.
+    const operation = randomUUID();
+    await asApi(ctxOf(b, staff), (tx) =>
+      tx`select app.desk_sign_in_reference_check(${requestId}::uuid, ${deskDigest(reference)}, ${operation}::uuid)`,
+    ).catch(() => undefined);
+    return asApi(ctxOf(b, staff), async (tx) => {
+      const [r] = await tx`
+        select app.desk_sign_in_approve(
+          ${requestId}::uuid, ${deskDigest(reference)}, ${memberId}::uuid, ${staffId}::uuid, ${operation}::uuid) as r`;
+      return r?.['r'] as { state: string; member_id: string | null; staff_id: string | null };
+    });
+  })();
 
 const status = (digest: Buffer) =>
   asApiRaw((tx) => tx`select * from app.desk_sign_in_status(${digest})`).then((rows) => rows[0]!);

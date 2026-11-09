@@ -213,9 +213,11 @@ describe('account_recover', () => {
     );
     const [row] = await owner`select id from app.desk_verification_requests where pickup_digest = ${digest}`;
     const requestId = row!['id'] as string;
-    await asApi(ctxOf(b, receptionist), (tx) =>
-      tx`select app.desk_sign_in_approve(${requestId}::uuid, ${referenceDigest}, ${member.memberId}::uuid, null::uuid)`,
-    );
+    const operation = randomUUID();
+    await asApi(ctxOf(b, receptionist), async (tx) => {
+      await tx`select app.desk_sign_in_reference_check(${requestId}::uuid, ${referenceDigest}, ${operation}::uuid)`;
+      await tx`select app.desk_sign_in_approve(${requestId}::uuid, ${referenceDigest}, ${member.memberId}::uuid, null::uuid, ${operation}::uuid)`;
+    });
     const bound = await asApiRaw((tx) => tx`select * from app.desk_sign_in_bind(${digest}, null::uuid)`);
     expect(bound[0]!['account_id']).toBe(member.accountId);
 

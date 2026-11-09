@@ -454,8 +454,11 @@ describe('members.desk_verify: desk verification decisions', () => {
   it('only members.desk_verify roles approve a request', async () => {
     const w = await world();
     const d = await desk(w.b);
-    await expectByRole(w, STAFF_ROLES, ['receptionist', ...NO_FITNESS], 'forbidden', (tx) => tx`
-      select app.desk_sign_in_approve(${d.requestId}::uuid, ${d.referenceDigest}, ${d.memberId}::uuid, null::uuid)`);
+    const operation = randomUUID();
+    await expectByRole(w, STAFF_ROLES, ['receptionist', ...NO_FITNESS], 'forbidden', async (tx) => {
+      await tx`select app.desk_sign_in_reference_check(${d.requestId}::uuid, ${d.referenceDigest}, ${operation}::uuid)`;
+      return tx`select app.desk_sign_in_approve(${d.requestId}::uuid, ${d.referenceDigest}, ${d.memberId}::uuid, null::uuid, ${operation}::uuid)`;
+    });
   });
 
   it('only members.desk_verify roles decline a request', async () => {

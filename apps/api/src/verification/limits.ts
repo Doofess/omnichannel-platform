@@ -9,9 +9,10 @@ export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 /** Earliest next send for the same account and purpose. */
 export const RESEND_AFTER_MS = 60 * 1000;
 /**
- * Failed code checks per phone number in a rolling 24 hours, summed over every phone-attach challenge of every account
- * (D198). Past it the check answers RATE_LIMITED with the wait. Staff verify through phone attach like members, so their
- * failed checks are counted too.
+ * Failed code checks per phone number in a rolling 24 hours (D198), summed over that number's unverified challenges
+ * (`app.phone_failed_check_wait`). Code sign-in and the Windows quick code each have a budget of this size, counted
+ * separately. Past it the check answers RATE_LIMITED with the wait. Staff sign in like members (D376), so their failed
+ * checks are counted too.
  */
 export const MAX_FAILED_CHECKS_PER_DAY = 10;
 /** Sends per rolling hour, counted separately per account and per phone number (across all sessions). */

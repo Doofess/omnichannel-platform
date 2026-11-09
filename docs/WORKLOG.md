@@ -3141,3 +3141,31 @@ Decision: Option A stands; configuration 1 (email provider off). R makes it perm
 **Next action:** merge this PR (auto-merge after CI `check`). Then the owner's steps (D394): restore `gymbro-staging`; apply the INFRASTRUCTURE hosted Auth checklist; set the staging env from 1Password (`VERIFY_CODE_KEY`, `SUPABASE_SECRET_KEY`, `PIN_PEPPER`, `REVIEW_LOGINS`; `VERIFY_MODE` stays `disabled`); type `/staging-deploy`; run `pnpm review:seed-demo` through `op run`; run the smoke check; then, on the owner's go, the P3 desktop release and `DESKTOP_MIN_VERSION`.
 
 **Commit or PR / uncommitted work:** branch `feat/sign-in-removal` (500165ea..the docs commit after d975cb67), PR with auto-merge.
+
+## 2026-11-09 - Claude - sign-in removal follow-ups
+
+**Changed files:**
+
+- Server: new migration `supabase/migrations/20261109000100_desk_reference_hardening.sql`; `apps/api/src/routes/desk-verification.ts` (passes the operation id to the approval); comment only in `apps/api/src/verification/limits.ts`.
+- Desktop: `apps/desktop/src/renderer/desk/DeskApprovals.tsx` and `apps/desktop/test/renderer/desk.test.tsx`.
+- Tests: `apps/api/test/sign-in-codes.test.ts`; under `tests/integration/db/`: `desk-reference`, `desk-sign-in`, `desk-verification`, `account-recovery`, `manager-family-rls` and `phone-challenges`.
+- Docs: `docs/INFRASTRUCTURE.md` (MFA TOTP off in the hosted checklist, `IP_KEY` and the separate secret key in the staging env recipe, the staging env state of 2026-11-09), `docs/DECISIONS.md` (note "Sign-in removal follow-ups"), `docs/STATUS.md`, this entry; `FILE_MANIFEST.json`.
+
+**Decision source:** the user kept the three disputed review points unchanged and accepted Claude's recommendations for the rest (2026-11-09); the staging env choices are the user's answers the same day (DECISIONS note, items 1 and 6). The other items in that note are Claude's rulings, not user-confirmed. D393 and D394 apply.
+
+**Verification:**
+
+- The database part went to a Sonnet worker (effort high). Its new behaviour test (a NULL operation) failed first on the old function ("mismatch" instead of an error). The binding tests failed first only because the five-argument function and the new column did not exist. The restored tests cover rules that already held. I reviewed the migration and the route change.
+- The desktop test `a_row_from_an_unknown_client_names_no_client_like_the_phone` failed first ("Phone app" shown for client `ios`); `desk.test.tsx` 20/20 after the fix.
+- Full gate on 3760af17 (code; the docs commit adds only docs), after `npx supabase db reset`, with the local Supabase keys exported as CI does: typecheck ok; db 1417/1417; api 1606/1606; domain 798 passed, the one failure being the known nested-worktree `packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`; desktop 984/984; hooks 227 tests, 0 failed. Android was not run (no Android file and no contract changed).
+- Staging env checked by name, with no values shown: 1Password "GymBro staging - API keys" holds `SUPABASE_SECRET_KEY` (in `sb_secret_` form), `PIN_PEPPER`, `IP_KEY` and `REVIEW_LOGINS` (two entries); Vercel `gymbro-api-staging` lists all four as Production secrets, `VERIFY_MODE` is unchanged and `APPLE_ENABLED` is gone. `GET /api/v1/public/branches` on staging answered 200 with the Landmark branch, so the project is not paused.
+
+**Open questions / blockers:**
+
+- GitHub Actions minutes: about 2,150 wall-clock minutes of runs since 2026-11-01 (150 runs), against 2,000 a month on GitHub Free or 3,000 on Pro; the exact figure needs the `user` scope or the billing page. If CI cannot run, this PR waits for the December reset.
+- Supabase hosted Auth settings cannot be read back from here; the smoke check after `/staging-deploy` tests them (sign-up, the password grant including R6, a review number signing in, and a TOTP enrolment that must be refused).
+- Still deferred: `phone_challenges.session_id` (two start functions write it as NULL), the unraised `CHALLENGE_IMMUTABLE`, and the P1/P3 deferred minors in the 2026-11-07 and 2026-11-08 entries.
+
+**Next action:** merge this PR (auto-merge after CI `check`), then the owner types `/staging-deploy` (migrations through `20261109000100` and the API), then `pnpm review:seed-demo` through `op run` and the smoke check in `docs/INFRASTRUCTURE.md`.
+
+**Commit or PR / uncommitted work:** branch `fix/sign-in-follow-ups` from main 24b191fd (66b879b1, 3760af17 and the docs commit), PR with auto-merge.

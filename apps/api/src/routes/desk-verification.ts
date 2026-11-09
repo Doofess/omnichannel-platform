@@ -98,13 +98,16 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db' | 'env'>): Hono<AppEnv>
       c,
       'desk_request.approve',
       { id, ...body },
-      async (tx, _operationId, verdict) => {
-        // The check ran in `prepare`, which committed on its own (its miss count survives this transaction's rollback).
+      async (tx, operationId, verdict) => {
+        // The check ran in `prepare`, which committed on its own (its miss count and its match survive this transaction's
+        // rollback). The approval compares the digest again and also requires that a check matched under this same
+        // operation id (reference_match_operations), so the three-try limit holds in the database too.
         if (verdict === 'mismatch') throw new DomainError('DESK_REFERENCE_MISMATCH');
         if (verdict === 'closed') throw new DomainError('DESK_REQUEST_CLOSED');
         const data = await callJson(
           tx,
-          sql`select app.desk_sign_in_approve(${id}::uuid, ${referenceDigest}::bytea, ${body.member_id}::uuid, ${body.staff_id}::uuid) as r`,
+          sql`select app.desk_sign_in_approve(
+                ${id}::uuid, ${referenceDigest}::bytea, ${body.member_id}::uuid, ${body.staff_id}::uuid, ${operationId}::uuid) as r`,
         );
         return { status: 200, data };
       },
