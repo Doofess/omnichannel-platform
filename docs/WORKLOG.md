@@ -3303,3 +3303,35 @@ No code changed.
 **Next action:** the owner can enter the number in the customer service field of the branch information page, now on the local emulator and later on staging.
 
 **Commit or PR / uncommitted work:** branch `docs/customer-service-number` from main `5371fa5b`, one docs commit, PR with auto-merge.
+
+## 2026-11-09 - Claude - authentication template settings, checked against Meta
+
+**Changed files:**
+- `docs/pilot/WHATSAPP_SETUP.md` section 2 adds:
+  - plain English (`en`), not English (US);
+  - copy-code delivery, with the button text left at Meta's default;
+  - a 300-second message validity period;
+  - no "I didn't request a code" button;
+  - the corrected `limits.ts` path;
+  - Meta's pages and what they don't say.
+- `docs/STATUS.md`
+- `FILE_MANIFEST.json`
+
+No code changed.
+
+**Decision source:** the user asked to prepare the template for the Meta dashboard while business verification is pending (2026-11-09). The settings follow D200 and the API's send code (`apps/api/src/verification/whatsapp-sender.ts`, `code-sender.ts` with locales `he` and `en`). The validity period is a recommendation based on Meta's advice. No new decision.
+
+**Verification:**
+- Meta's authentication-template, copy-code, supported-languages and time-to-live pages were read on 2026-11-09:
+  - the code expiry may be 1 to 90 minutes;
+  - the button text is at most 25 characters;
+  - the validity period defaults to 10 minutes, ranges from 30 to 900 seconds, and Meta advises no longer than the code expiry;
+  - `en` is listed separately from `en_US`;
+  - the send example uses a body parameter plus a `url` button at index 0, matching the API.
+- Nothing was created at Meta.
+
+**Open questions / blockers:** whether WhatsApp Manager allows creating the template before business verification is UNVERIFIED.
+
+**Next action:** the owner tries Create template in WhatsApp Manager with these settings. If it is refused, it waits for business verification together with the number.
+
+**Commit or PR / uncommitted work:** branch `docs/auth-template-settings` from main `a2dfe06f`, one docs commit, PR with auto-merge.
