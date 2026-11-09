@@ -3260,3 +3260,26 @@ No code changed.
 **Next action:** on the user's go, Meta step 2 and then `VERIFY_MODE=whatsapp`. If the user wants to test with the demo numbers, a build with the demo branch id.
 
 **Commit or PR / uncommitted work:** branch `docs/desktop-0.2.0` from main `882c9698`, one docs commit, PR with auto-merge.
+
+## 2026-11-09 - Claude - WhatsApp code sender number
+
+**Changed files:**
+- `docs/pilot/WHATSAPP_SETUP.md`: business portfolio status, the sender number and what it needs before Meta registration.
+- `docs/BRANCH_INFORMATION.md`: the reception number confirmed, plus a new row for the code sender.
+- `docs/STATUS.md`
+- `FILE_MANIFEST.json`
+
+No code changed.
+
+**Decision source:** user-supplied facts, 2026-11-09: "the phone in the reception which we use to text customers using whatsapp is -> 054-7109495 and the phone that will only be used for the otps is -> 053-3563096". The reception number already matched `docs/BRANCH_INFORMATION.md`. The sender requirements are from section 1 of the setup guide. No new decision.
+
+**Verification:** none run. The numbers are recorded as given, and neither is registered at Meta yet.
+
+**Open questions / blockers:**
+- Meta business verification (submitted 2026-11-07) has not answered.
+- It is still UNVERIFIED whether the sender number and the template can be added before verification.
+- The display name and the payment method on the WhatsApp Business Account are still to do.
+
+**Next action:** the owner adds 053-356-3096 to the Greentech WhatsApp Business Account when ready, then creates the `gymbro_verify_code` template (section 2). After that, the 1Password and Vercel steps (sections 4-5), and `VERIFY_MODE=whatsapp` on the user's go.
+
+**Commit or PR / uncommitted work:** branch `docs/otp-sender-number` from main `44f68cee`, one docs commit, PR with auto-merge.

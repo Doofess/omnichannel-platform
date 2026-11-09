@@ -25,7 +25,13 @@ Business verification is one route to a higher sending limit (below); whether Me
 
 - The portfolio is **Greentech**. Meta's onboarding stopped without a business website (error **#2494070**). The business website is now **https://bookandry.com** (D367). Use **https://bookandry.com/privacy** for the privacy-policy URL and **https://bookandry.com/privacy#delete** for the data-deletion URL, at Meta and at Google Play.
 - The domain is **verified** in the portfolio (Settings, Domains). The home page carries Meta's `facebook-domain-verification` tag; keep it, because Meta re-checks verified domains. Meta's first check of the tag failed ("unable to find the Verification File") although the page served it; the DNS TXT option avoids the crawler if that happens again.
-- **Business verification** was submitted on 2026-11-07. Meta said it answers in about two days.
+- **Business verification** was submitted on 2026-11-07. Meta said it answers in about two days. No answer had come by 2026-11-09.
+- **Sender number** (user-supplied, 2026-11-09): **053-356-3096** (`+972533563096`), a phone used only for the codes. The reception phone, 054-710-9495 (docs/BRANCH_INFORMATION.md), keeps texting customers and is never the sender.
+
+  Before the sender number is added at Meta (section 1, item 3):
+  - It must have no WhatsApp or WhatsApp Business account. If it has one, delete the account in the app (Settings, Account, Delete account); uninstalling the app is not enough.
+  - Its SIM must stay active so it can receive Meta's SMS or voice-call registration code.
+  - Once registered on the Cloud API, it can no longer be used in the WhatsApp app.
 
 ### Test number (Meta's "Try it out")
 

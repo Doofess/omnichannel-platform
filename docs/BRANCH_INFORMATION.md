@@ -6,7 +6,8 @@ October 11, 2026. Explicit user-supplied facts and feature request. Pilot buildi
 |---|---|---|
 | Branch | Gold's Gym Landmark | Named pilot branch |
 | Address | HaArba'a St 13, Tel Aviv-Yafo, Israel | Recorded from user; exact map pin/entrance not independently verified |
-| Member contact WhatsApp | +972 54-710-9495 | Branch's current regular/private WhatsApp number; not WhatsApp Business API |
+| Member contact WhatsApp | +972 54-710-9495 | Branch's current regular/private WhatsApp number; not WhatsApp Business API. The user confirmed on 2026-11-09 that it is the reception phone used to text customers. It is never the code sender. |
+| Verification-code sender | +972 53-356-3096 (`+972533563096`) | User-supplied on 2026-11-09: a separate phone used only for the WhatsApp sign-in codes, through the Meta Cloud API (D200, D376). Not yet registered at Meta. See [WHATSAPP_SETUP](pilot/WHATSAPP_SETUP.md) |
 | Normalized international number | +972547109495 | Formatting normalization, not verification of number ownership |
 | Click-to-chat | https://wa.me/972547109495 | Number-formatted link; not opened/tested or a sent message |
 
