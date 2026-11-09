@@ -3162,6 +3162,11 @@
       "path": "docs/superpowers/plans/2026-11-08-sign-in-removal.md",
       "bytes": 35958,
       "sha256": "e83bf2bdddc6cc66d19ca2ba9a3e5b4b0941876daf7ff12fe3b798c44216710a"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-09-local-fake-data-seed.md",
+      "bytes": 25844,
+      "sha256": "2c6dcfa49d1d909a4e20f51d29cd1bebd0355bfe51b432b2f5a55447d7c9bb66"
     }
   ]
 }
