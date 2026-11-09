@@ -84,6 +84,7 @@ cat <<'EOF'
 On the phone, open "GymBro (dev)":
   - Sign in with phone 050-970-0001 and code 123456 (VERIFY_MODE=dev: nothing is sent). That number is the manager
     of Gold's Gym Landmark.
+  - Fake gym data (trainers, members, appointments): in another window run npx -y pnpm@12.4.1 seed:local
   - Keep the phone connected; this window runs the API until Ctrl+C.
 
 EOF
