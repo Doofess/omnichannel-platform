@@ -41,18 +41,23 @@ Business verification is one route to a higher sending limit (below). Whether Me
 
 ## 2. Create the authentication template
 
-Create **one template name** (for example `gymbro_verify_code`) with **two languages, Hebrew (`he`) and English (`en`)**. The API picks the language from the member's app language and sends the same name for both.
+Create **one template name** (for example `gymbro_verify_code`) with **two languages, Hebrew (`he`) and English (`en`)**. The API picks the language from the member's app language and sends the same name for both. In WhatsApp Manager (Message templates, Create template), pick plain **English**, not English (US) (`en_US`) or English (UK): the API asks for `en`, and Meta lists `en` as a separate language.
 
 | Setting | Value |
 |---|---|
 | Category | Authentication |
-| Button | Copy code |
+| Code delivery | Copy code (not zero-tap or one-tap autofill) |
 | `add_security_recommendation` | `true` ("For your security, do not share this code") |
-| `code_expiration_minutes` | `5` |
+| `code_expiration_minutes` | `5` (Meta allows 1 to 90) |
+| Button text | Meta's default, which Meta localizes per language (custom text is optional, at most 25 characters) |
+| `message_send_ttl_seconds` (message validity period) | `300`, if offered. Meta's default for authentication templates is 10 minutes, the range is 30 to 900 seconds, and Meta advises no longer than the code expiry. A code delivered after 5 minutes has already expired |
+| "I didn't request a code" button | Not added (Meta beta). The API fills exactly one button, the copy-code button at index 0 |
 
-The expiry must equal the API's code lifetime (`CHALLENGE_TTL_MS` in `apps/api/src/sms/limits.ts`, currently 5 minutes). If the lifetime is ever changed, change the template to match, so the message never promises a longer life than the API honours.
+The expiry must equal the API's code lifetime (`CHALLENGE_TTL_MS` in `apps/api/src/verification/limits.ts`, currently 5 minutes). If the lifetime is ever changed, change the template to match, so the message never promises a longer life than the API honours.
 
-Authentication templates have fixed preset text; you cannot add URLs, media or emoji. Meta decides within about 24 hours. Note the final template name.
+Authentication templates have fixed preset text ("<code> is your verification code."); you cannot add URLs, media or emoji. Meta decides within about 24 hours. Note the final template name. The API sends the code twice, as the body parameter and as the parameter of the button (`sub_type` `url`, index `0`), the shape Meta's copy-code send example uses.
+
+Meta's authentication-template pages (checked 2026-11-09: [authentication templates](https://developers.facebook.com/docs/whatsapp/business-management-api/authentication-templates), [copy code](https://developers.facebook.com/docs/whatsapp/business-management-api/authentication-templates/copy-code-button-authentication-templates), [supported languages](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates/supported-languages), [time-to-live](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/time-to-live)) say nothing about business verification. Whether WhatsApp Manager lets the owner create the template before verification is UNVERIFIED. Those pages do not link template approval to business verification either, so preparing the template is not expected to speed verification up.
 
 ## 3. Limits to know
 
