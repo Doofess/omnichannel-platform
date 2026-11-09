@@ -50,6 +50,14 @@ function touch(report: SeedReport, key: string): void {
   report.created[key] ??= 0;
 }
 
+/** A trainer's seeded booking notice: 12 h for the sign-in trainer, else 6, 12 or 24 h by a hash of the key. */
+function minNoticeHours(s: SeedStaff): 6 | 12 | 24 {
+  if (s.signIn) return 12;
+  let h = 0;
+  for (let i = 0; i < s.key.length; i++) h = (Math.imul(h, 31) + s.key.charCodeAt(i)) >>> 0;
+  return ([6, 12, 24] as const)[h % 3]!;
+}
+
 const TYPES = [
   { kind: 'trainer_session', he: 'אימון אישי', en: 'Personal training', color: '#2563EB' },
   { kind: 'consultant_meeting', he: 'ייעוץ כושר', en: 'Fitness counselling', color: '#B45309' },
@@ -108,6 +116,7 @@ export async function seedPeopleAndAvailability(
 
   // 2. staff, grants and provider profiles (no ON CONFLICT: the staff-number trigger runs before a conflict is seen)
   touch(report, 'staff');
+  touch(report, 'trainer_settings');
   await owner.begin(async (tx) => {
     for (const s of roster.staff) {
       const id = staffId(s.key);
@@ -128,6 +137,14 @@ export async function seedPeopleAndAvailability(
           select ${sid(s.key + ':profile')}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${id}::uuid, ${s.role}::text, true, false
            where not exists (select 1 from app.provider_profiles where staff_id = ${id} and branch_id = ${branchId})`;
         bump(report.created, 'provider_profiles', p.count);
+      }
+      if (s.role === 'trainer') {
+        // Without a row the API answers NOTICE_NOT_CONFIGURED to a member's booking. A notice the trainer set is kept.
+        const n = await tx`
+          insert into app.trainer_settings (organization_id, staff_id, min_notice_hours)
+          select ${orgId}::uuid, ${id}::uuid, ${minNoticeHours(s)}::smallint
+           where not exists (select 1 from app.trainer_settings where organization_id = ${orgId} and staff_id = ${id})`;
+        bump(report.created, 'trainer_settings', n.count);
       }
     }
   });

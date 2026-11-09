@@ -291,9 +291,36 @@ describe('inactive members after a failed run', () => {
         insert into app.admission_events (organization_id, branch_id, member_id, event_kind, reason, redacted_change, actor_role)
         values (${f.b.orgId}, ${f.b.branchId}, ${back!}, 'reactivate', 'rejoined', '{"active": true}'::jsonb, 'manager')`;
     });
-    const again = await seedPeopleAndAvailability(owner, wdb, f.b, f.roster, today);
+    await seedPeopleAndAvailability(owner, wdb, f.b, f.roster, today);
     await deactivateSeededInactive(owner, f.b, f.roster);
     const states = await owner`select id::text as id, active from app.member_records where id in ${owner(ids)}`;
     for (const r of states) expect(r['active'], r['id'] as string).toBe(r['id'] === back);
+  }, 180_000);
+});
+
+// ------------------------------------------------------------------------------------- final review: finding 3
+
+describe('trainer settings', () => {
+  it('every seeded trainer has one booking-notice row; the sign-in trainer 12 h; a notice already set is kept', async () => {
+    const w = await world();
+    const trainers = w.roster.staff.filter((s) => s.role === 'trainer');
+    const ids = trainers.map((t) => scopedId(w.b, t.key));
+    expect(w.first.created['trainer_settings']).toBe(trainers.length);
+    const rows = await owner`
+      select staff_id::text as staff_id, min_notice_hours::int as h from app.trainer_settings where organization_id = ${w.b.orgId}`;
+    expect(rows.map((r) => r['staff_id']).sort()).toEqual([...ids].sort());
+    for (const r of rows) expect([6, 12, 24], r['staff_id'] as string).toContain(r['h']);
+    const signIn = trainers.find((t) => t.signIn)!;
+    expect(rows.find((r) => r['staff_id'] === scopedId(w.b, signIn.key))!['h']).toBe(12);
+
+    // the trainer changed theirs: a re-run keeps it
+    const other = trainers.find((t) => !t.signIn)!;
+    await owner`update app.trainer_settings set min_notice_hours = 30 where staff_id = ${scopedId(w.b, other.key)}`;
+    const second = await seedPeopleAndAvailability(owner, wdb, w.b, w.roster, today);
+    expect(second.created['trainer_settings']).toBe(0);
+    const after = await owner`
+      select staff_id::text as staff_id, min_notice_hours::int as h from app.trainer_settings where organization_id = ${w.b.orgId}`;
+    expect(after).toHaveLength(trainers.length);
+    expect(after.find((r) => r['staff_id'] === scopedId(w.b, other.key))!['h']).toBe(30);
   }, 180_000);
 });

@@ -59,6 +59,8 @@ Sign in with the code 123456 while the API runs with `VERIFY_MODE=dev`:
 | 050-970-0007 | fitness manager |
 | 050-970-0008 | inactive member |
 
+The sign-in staff (050-970-0002 to 0007) stay "invited" until their first sign-in, and members can book a sign-in trainer only after that trainer has signed in once. To try member self-booking, sign in once as 050-970-0002, then sign in as 050-970-0005. Trainers' booking notice is seeded (6 to 24 h, 12 h for 0002).
+
 `npx supabase db reset`, and so the full gate, wipes the data. After a reset, run the device script again, then `seed:local`.
 
 ## Generated files
