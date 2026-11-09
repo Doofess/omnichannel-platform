@@ -1,0 +1,271 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { periodKindFor, periodSchedule } from '@omni/booking-domain';
+import type postgres from 'postgres';
+import { Temporal } from 'temporal-polyfill';
+import { accountEmail } from '../auth/session-minter.js';
+import { dbWorkerClock, type WorkerDb } from '../worker/db.js';
+import { publishDuePeriods } from '../worker/periods.js';
+import { seedId } from './ids.js';
+import type { Roster, SeedStaff } from './roster.js';
+import { seedWeeks } from './schedule.js';
+
+const TIME_ZONE = 'Asia/Jerusalem';
+
+export type SeedTarget = { orgId: string; branchId: string };
+export type SeedReport = { created: Record<string, number>; skipped: Record<string, number>; newMemberIds: string[] };
+
+type Tx = postgres.TransactionSql;
+
+export const SEED_ACCOUNT_KEY = 'account:seed';
+
+export function emptyReport(): SeedReport {
+  return { created: {}, skipped: {}, newMemberIds: [] };
+}
+
+function bump(counts: Record<string, number>, key: string, n = 1): void {
+  counts[key] = (counts[key] ?? 0) + n;
+}
+
+/** Lets one phase count a row under a name even when nothing was inserted, so a second run reports explicit zeros. */
+function touch(report: SeedReport, key: string): void {
+  report.created[key] ??= 0;
+}
+
+const TYPES = [
+  { kind: 'trainer_session', he: 'אימון אישי', en: 'Personal training', color: '#2563EB' },
+  { kind: 'consultant_meeting', he: 'ייעוץ כושר', en: 'Fitness counselling', color: '#B45309' },
+  { kind: 'couples_session', he: 'אימון זוגי', en: 'Couples training', color: '#00856A' },
+] as const;
+
+/**
+ * One api_operations row for the ledger and event rows of a run, created on first use so a run that writes nothing
+ * leaves nothing behind.
+ */
+export function operationLoader(owner: postgres.Sql | Tx, target: SeedTarget, principal: string) {
+  let id: string | null = null;
+  return async (): Promise<string> => {
+    if (id !== null) return id;
+    id = randomUUID();
+    await owner`
+      insert into app.api_operations
+        (id, organization_id, branch_id, request_principal_id, operation_kind, idempotency_key, request_hash, state,
+         http_status, replay_until, finished_at)
+      values (${id}, ${target.orgId}, ${target.branchId}, ${principal}, 'local_seed', ${'local-seed:' + randomUUID()},
+              ${randomBytes(32)}, 'succeeded', 200, pg_catalog.now() + interval '1 day', pg_catalog.now())`;
+    return id;
+  };
+}
+
+export async function seedPeopleAndAvailability(
+  owner: postgres.Sql,
+  worker: WorkerDb,
+  target: SeedTarget,
+  roster: Roster,
+  today: Temporal.PlainDate,
+): Promise<SeedReport> {
+  const report = emptyReport();
+  const { orgId, branchId } = target;
+  const accountId = seedId(SEED_ACCOUNT_KEY);
+  const weeks = seedWeeks(today);
+  const staffId = (key: string) => seedId(key);
+  const consultants = roster.staff.filter((s) => s.role === 'consultant');
+  const firstConsultant = consultants[0];
+  const firstReceptionist = roster.staff.find((s) => s.role === 'receptionist');
+  if (!firstConsultant || !firstReceptionist) throw new Error('SEED_ROSTER_INCOMPLETE');
+  const operation = operationLoader(owner, target, accountId);
+
+  // 1. the seed account: the creator of seeded appointments
+  await owner.begin(async (tx) => {
+    const email = accountEmail(accountId);
+    const users = await tx`
+      insert into auth.users (id, email)
+      select ${accountId}::uuid, ${email}::text where not exists (select 1 from auth.users where id = ${accountId})`;
+    await tx`
+      insert into app.app_accounts (id)
+      select ${accountId}::uuid where not exists (select 1 from app.app_accounts where id = ${accountId})`;
+    bump(report.created, 'account', users.count);
+  });
+
+  // 2. staff, grants and provider profiles (no ON CONFLICT: the staff-number trigger runs before a conflict is seen)
+  touch(report, 'staff');
+  await owner.begin(async (tx) => {
+    for (const s of roster.staff) {
+      const id = staffId(s.key);
+      const state = s.signIn ? 'invited' : 'active';
+      const r = await tx`
+        insert into app.staff_members (id, organization_id, display_name, form_of_address, state, phone_e164)
+        select ${id}::uuid, ${orgId}::uuid, ${s.displayName}::text, ${s.formOfAddress}::text, ${state}::text, ${s.phone}::text
+         where not exists (select 1 from app.staff_members where id = ${id})`;
+      bump(report.created, 'staff', r.count);
+      await tx`
+        insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+        select ${orgId}::uuid, ${branchId}::uuid, ${id}::uuid, ${s.role}::text, true, true
+         where not exists (select 1 from app.staff_role_grants
+                            where staff_id = ${id} and branch_id = ${branchId} and role = ${s.role})`;
+      if (s.role === 'trainer' || s.role === 'consultant') {
+        const p = await tx`
+          insert into app.provider_profiles (id, organization_id, branch_id, staff_id, provider_kind, enabled, whatsapp_opt_in)
+          select ${seedId(s.key + ':profile')}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${id}::uuid, ${s.role}::text, true, false
+           where not exists (select 1 from app.provider_profiles where staff_id = ${id} and branch_id = ${branchId})`;
+        bump(report.created, 'provider_profiles', p.count);
+      }
+    }
+  });
+
+  // 3. members, all inserted active (the appointment trigger reads the current flag; Task 4 deactivates afterwards)
+  touch(report, 'members');
+  const assignedFrom = weeks[0]!.subtract({ days: 30 }).toZonedDateTime({ timeZone: TIME_ZONE, plainTime: '00:00' }).toInstant().toString();
+  await owner.begin(async (tx) => {
+    for (const m of roster.members) {
+      await tx`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || ${m.phone}::text, 0))`;
+      const memberId = seedId(m.key);
+      const customerId = seedId(m.key + ':customer');
+      const exists = (await tx`select 1 from app.member_records where id = ${memberId}`).length > 0;
+      if (exists) continue;
+      await tx`
+        insert into app.customers (id, organization_id, display_name, form_of_address)
+        select ${customerId}::uuid, ${orgId}::uuid, ${m.displayName}::text, ${m.formOfAddress}::text
+         where not exists (select 1 from app.customers where id = ${customerId})`;
+      await tx`
+        insert into app.customer_numbers (organization_id, customer_id, client_number)
+        select ${orgId}::uuid, ${customerId}::uuid, ${m.clientNumber}::text
+         where not exists (select 1 from app.customer_numbers where customer_id = ${customerId})`;
+      await tx`
+        insert into app.member_records
+          (id, organization_id, branch_id, customer_id, phone_e164, active, workout_history_state)
+        values (${memberId}, ${orgId}, ${branchId}, ${customerId}, ${m.phone}, true, 'has_purchase')`;
+      await tx`
+        insert into app.phone_registry (organization_id, branch_id, member_id, phone_e164, registered_by_staff_id)
+        values (${orgId}, ${branchId}, ${memberId}, ${m.phone}, ${staffId(firstReceptionist.key)})`;
+      await tx`
+        insert into app.trainer_assignments
+          (organization_id, branch_id, member_id, trainer_staff_id, valid_from, valid_until, reason, actor_role)
+        values (${orgId}, ${branchId}, ${memberId}, ${staffId(m.trainerKey)}, ${assignedFrom}::timestamptz, null,
+                'local seed', 'manager')`;
+      bump(report.created, 'trainer_assignments');
+      if (m.consultantKey !== null) {
+        await tx`
+          insert into app.consultant_assignments
+            (organization_id, branch_id, member_id, consultant_staff_id, valid_from, valid_until, reason, actor_role)
+          values (${orgId}, ${branchId}, ${memberId}, ${staffId(m.consultantKey)}, ${assignedFrom}::timestamptz, null,
+                  'local seed', 'manager')`;
+        bump(report.created, 'consultant_assignments');
+      }
+      bump(report.created, 'members');
+      report.newMemberIds.push(memberId);
+    }
+  });
+
+  // 4. appointment types: an existing enabled type of a kind wins
+  touch(report, 'appointment_types');
+  await owner.begin(async (tx) => {
+    for (const t of TYPES) {
+      const found = await tx`
+        select 1 from app.appointment_types where branch_id = ${branchId} and kind = ${t.kind} and enabled limit 1`;
+      if (found.length > 0) continue;
+      await tx`
+        insert into app.appointment_types
+          (id, organization_id, branch_id, kind, name_he, name_en, color, default_duration_minutes, enabled)
+        values (${seedId('type:' + t.kind)}, ${orgId}, ${branchId}, ${t.kind}, ${t.he}, ${t.en}, ${t.color}, 60, true)`;
+      bump(report.created, 'appointment_types');
+    }
+  });
+
+  // 5. packages: a personal package comes with its sale, a counselling package without one
+  touch(report, 'personal_packages');
+  touch(report, 'counselling_packages');
+  await owner.begin(async (tx) => {
+    const consultantId = staffId(firstConsultant.key);
+    for (const m of roster.members) {
+      const memberId = seedId(m.key);
+      for (const p of m.packages) {
+        const packageId = seedId(p.key);
+        if ((await tx`select 1 from app.workout_packages where id = ${packageId}`).length > 0) continue;
+        const purchasedAt = p.purchasedOn.toZonedDateTime({ timeZone: TIME_ZONE, plainTime: '10:00' }).toInstant().toString();
+        let saleId: string | null = null;
+        if (p.kind === 'personal') {
+          const [price] = await tx<{ id: string; price_minor: string }[]>`
+            select id::text as id, price_minor::text as price_minor from app.package_prices
+             where branch_id = ${branchId} and kind = 'personal' and size = ${p.size} and level = ${p.level} and retired_at is null
+             order by id limit 1`;
+          if (price === undefined) throw new Error(`SEED_PRICE_MISSING: personal ${p.size} level ${p.level}`);
+          saleId = seedId(p.key + ':sale');
+          await tx`
+            insert into app.package_sales
+              (id, organization_id, branch_id, source, kind, size, level, price_minor, price_id, sold_on, member_id,
+               sold_by_staff_id, reason)
+            values (${saleId}, ${orgId}, ${branchId}, 'sale', 'personal', ${p.size}, ${p.level}, ${price.price_minor}::bigint,
+                    ${price.id}::uuid, ${p.purchasedOn.toString()}::date, ${memberId}, ${consultantId}, 'local seed')`;
+        }
+        await tx`
+          insert into app.workout_packages
+            (id, organization_id, branch_id, member_id, count, used, expires_on, purchased_at, source,
+             entered_by_staff_id, price_per_workout_minor, kind, sale_id)
+          values (${packageId}, ${orgId}, ${branchId}, ${memberId}, ${p.size}, 0, ${p.expiresOn?.toString() ?? null}::date,
+                  ${purchasedAt}::timestamptz, 'consultant_entry', ${consultantId}, null, ${p.kind}, ${saleId})`;
+        const op = await operation();
+        await tx`
+          insert into app.credit_ledger
+            (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason, actor_user_id, actor_staff_id,
+             actor_role, actor_session_id, operation_id)
+          values (${orgId}, ${branchId}, ${memberId}, ${packageId}, 'opening', ${p.size}, 'local seed', ${accountId},
+                  ${consultantId}, 'consultant', null, ${op})`;
+        bump(report.created, p.kind === 'personal' ? 'personal_packages' : 'counselling_packages');
+      }
+    }
+  });
+
+  // 6. availability: templates, draft periods, then the worker's own publication
+  touch(report, 'templates');
+  touch(report, 'periods');
+  await owner.begin(async (tx) => {
+    const [settings] = await tx<{ r: string }[]>`
+      select hours_revision::text as r from app.branch_pilot_settings where branch_id = ${branchId}`;
+    const providers: SeedStaff[] = roster.staff.filter((s) => s.role === 'trainer' || s.role === 'consultant');
+    for (const s of providers) {
+      const [profile] = await tx<{ id: string }[]>`
+        select id::text as id from app.provider_profiles where staff_id = ${staffId(s.key)} and branch_id = ${branchId}`;
+      if (profile === undefined) throw new Error('SEED_PROFILE_MISSING');
+      const kind = periodKindFor(s.role === 'consultant' ? 'consultant' : 'trainer');
+
+      const templateId = seedId(s.key + ':template');
+      const t = await tx`
+        insert into app.availability_templates
+          (id, organization_id, branch_id, provider_profile_id, period_kind, revision, initialized_from_hours_revision)
+        select ${templateId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${profile.id}::uuid, ${kind}::text, 1, ${settings?.r ?? '0'}::bigint
+         where not exists (select 1 from app.availability_templates where provider_profile_id = ${profile.id})`;
+      if (t.count > 0) {
+        bump(report.created, 'templates');
+        for (const w of s.template) {
+          await tx`
+            insert into app.availability_template_windows
+              (organization_id, branch_id, template_id, day_offset, local_start, local_end)
+            values (${orgId}, ${branchId}, ${templateId}, ${w.dayOffset}, ${w.start}::time, ${w.end}::time)`;
+        }
+      }
+
+      for (const startsOn of weeks) {
+        const schedule = periodSchedule({ startsOn, kind, timeZone: TIME_ZONE });
+        const inserted = await tx`
+          insert into app.availability_periods
+            (id, organization_id, branch_id, provider_profile_id, period_kind, starts_on, ends_on, locks_at, lock_reminder_at)
+          select ${seedId(`${s.key}:period:${startsOn.toString()}`)}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${profile.id}::uuid,
+                 ${kind}::text, ${schedule.startsOn.toString()}::date, ${schedule.endsOn.toString()}::date,
+                 ${schedule.locksAt.toString()}::timestamptz, ${schedule.lockReminderAt.toString()}::timestamptz
+           where not exists (select 1 from app.availability_periods
+                              where provider_profile_id = ${profile.id}
+                                and starts_on < ${schedule.endsOn.toString()}::date and ends_on > ${schedule.startsOn.toString()}::date)`;
+        bump(report.created, 'periods', inserted.count);
+      }
+    }
+  });
+
+  const published = await publishDuePeriods(worker, dbWorkerClock, 'local-seed', 500, { branchId });
+  if (published.failed > 0) {
+    const failed = await owner<{ id: string }[]>`
+      select period_id::text as id from app.period_publish_failures where branch_id = ${branchId} order by period_id`;
+    throw new Error(`SEED_PUBLISH_FAILED: ${failed.map((f) => f.id).join(', ')}`);
+  }
+  bump(report.created, 'periods_published', published.published);
+  return report;
+}
