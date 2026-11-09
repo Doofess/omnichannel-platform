@@ -1,3 +1,4 @@
+import { ROLE } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 import type { Roster, SeedMember, SeedStaff } from './roster.js';
 
@@ -91,8 +92,8 @@ export function planAppointments(roster: Roster, today: Temporal.PlainDate): Pla
     busyMemberDay.add(`${member.key}|${date}`);
   };
 
-  const trainers = roster.staff.filter((s) => s.role === 'trainer');
-  const consultants = roster.staff.filter((s) => s.role === 'consultant');
+  const trainers = roster.staff.filter((s) => s.role === ROLE.trainer);
+  const consultants = roster.staff.filter((s) => s.role === ROLE.consultant);
   const signInTrainer = trainers.find((t) => t.signIn);
   const signInMember = roster.members.find((m) => m.signIn && m.active);
 

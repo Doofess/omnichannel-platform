@@ -1,7 +1,13 @@
+import { ROLE } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 
 export type FormOfAddress = 'masculine' | 'feminine' | 'prefer_not_to_say' | null;
-export type SeedRole = 'trainer' | 'consultant' | 'receptionist' | 'vice_manager' | 'fitness_manager';
+export type SeedRole =
+  | typeof ROLE.trainer
+  | typeof ROLE.consultant
+  | typeof ROLE.receptionist
+  | typeof ROLE.vice_manager
+  | typeof ROLE.fitness_manager;
 export type TemplateWindow = { dayOffset: 0 | 1 | 2 | 3 | 4 | 5 | 6; start: string; end: string };
 export type SeedStaff = {
   key: string;
@@ -33,7 +39,7 @@ export type SeedMember = {
   signIn: boolean;
 };
 export type SignInPhones = Record<
-  'trainer' | 'consultant' | 'receptionist' | 'member' | 'viceManager' | 'fitnessManager' | 'inactiveMember',
+  typeof ROLE.trainer | typeof ROLE.consultant | typeof ROLE.receptionist | typeof ROLE.member | 'viceManager' | 'fitnessManager' | 'inactiveMember',
   string
 >;
 export type RosterPhones = { signIn: SignInPhones; staff: (i: number) => string; member: (i: number) => string };
@@ -166,16 +172,16 @@ export function buildRoster(opts: { today: Temporal.PlainDate; phones: RosterPho
       personIndex++;
     }
   };
-  addStaff('trainer', 8, phones.signIn.trainer, trainerTemplate);
-  addStaff('consultant', 3, phones.signIn.consultant, (i) =>
+  addStaff(ROLE.trainer, 8, phones.signIn.trainer, trainerTemplate);
+  addStaff(ROLE.consultant, 3, phones.signIn.consultant, (i) =>
     i === 2 ? windows(SUN_THU, '12:00', '20:00') : windows(SUN_THU, '09:00', '17:00'),
   );
-  addStaff('receptionist', 2, phones.signIn.receptionist, () => []);
-  addStaff('vice_manager', 1, phones.signIn.viceManager, () => []);
-  addStaff('fitness_manager', 1, phones.signIn.fitnessManager, () => []);
+  addStaff(ROLE.receptionist, 2, phones.signIn.receptionist, () => []);
+  addStaff(ROLE.vice_manager, 1, phones.signIn.viceManager, () => []);
+  addStaff(ROLE.fitness_manager, 1, phones.signIn.fitnessManager, () => []);
 
-  const trainers = staff.filter((s) => s.role === 'trainer');
-  const consultants = staff.filter((s) => s.role === 'consultant');
+  const trainers = staff.filter((s) => s.role === ROLE.trainer);
+  const consultants = staff.filter((s) => s.role === ROLE.consultant);
   const members: SeedMember[] = [];
   let consultantCounter = 0;
 

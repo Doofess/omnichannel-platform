@@ -4,6 +4,8 @@ import {
   packageKindFor,
   periodKindFor,
   periodSchedule,
+  PROVIDER_KIND,
+  ROLE,
   selectFundingPackage,
   type FundingPackage,
   type OffsetWindow,
@@ -96,9 +98,9 @@ export async function seedPeopleAndAvailability(
   const sid = (key: string) => scopedId(target, key);
   const weeks = seedWeeks(today);
   const staffId = (key: string) => sid(key);
-  const consultants = roster.staff.filter((s) => s.role === 'consultant');
+  const consultants = roster.staff.filter((s) => s.role === ROLE.consultant);
   const firstConsultant = consultants[0];
-  const firstReceptionist = roster.staff.find((s) => s.role === 'receptionist');
+  const firstReceptionist = roster.staff.find((s) => s.role === ROLE.receptionist);
   if (!firstConsultant || !firstReceptionist) throw new Error('SEED_ROSTER_INCOMPLETE');
   const operation = operationLoader(owner, target, accountId);
 
@@ -131,14 +133,14 @@ export async function seedPeopleAndAvailability(
         select ${orgId}::uuid, ${branchId}::uuid, ${id}::uuid, ${s.role}::text, true, true
          where not exists (select 1 from app.staff_role_grants
                             where staff_id = ${id} and branch_id = ${branchId} and role = ${s.role})`;
-      if (s.role === 'trainer' || s.role === 'consultant') {
+      if (s.role === ROLE.trainer || s.role === ROLE.consultant) {
         const p = await tx`
           insert into app.provider_profiles (id, organization_id, branch_id, staff_id, provider_kind, enabled, whatsapp_opt_in)
           select ${sid(s.key + ':profile')}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${id}::uuid, ${s.role}::text, true, false
            where not exists (select 1 from app.provider_profiles where staff_id = ${id} and branch_id = ${branchId})`;
         bump(report.created, 'provider_profiles', p.count);
       }
-      if (s.role === 'trainer') {
+      if (s.role === ROLE.trainer) {
         // Without a row the API answers NOTICE_NOT_CONFIGURED to a member's booking. A notice the trainer set is kept.
         const n = await tx`
           insert into app.trainer_settings (organization_id, staff_id, min_notice_hours)
@@ -178,14 +180,14 @@ export async function seedPeopleAndAvailability(
         insert into app.trainer_assignments
           (organization_id, branch_id, member_id, trainer_staff_id, valid_from, valid_until, reason, actor_role)
         values (${orgId}, ${branchId}, ${memberId}, ${staffId(m.trainerKey)}, ${assignedFrom}::timestamptz, null,
-                'local seed', 'manager')`;
+                'local seed', ${ROLE.manager})`;
       bump(report.created, 'trainer_assignments');
       if (m.consultantKey !== null) {
         await tx`
           insert into app.consultant_assignments
             (organization_id, branch_id, member_id, consultant_staff_id, valid_from, valid_until, reason, actor_role)
           values (${orgId}, ${branchId}, ${memberId}, ${staffId(m.consultantKey)}, ${assignedFrom}::timestamptz, null,
-                  'local seed', 'manager')`;
+                  'local seed', ${ROLE.manager})`;
         bump(report.created, 'consultant_assignments');
       }
       bump(report.created, 'members');
@@ -246,7 +248,7 @@ export async function seedPeopleAndAvailability(
             (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason, actor_user_id, actor_staff_id,
              actor_role, actor_session_id, operation_id)
           values (${orgId}, ${branchId}, ${memberId}, ${packageId}, 'opening', ${p.size}, 'local seed', ${accountId},
-                  ${consultantId}, 'consultant', null, ${op})`;
+                  ${consultantId}, ${ROLE.consultant}, null, ${op})`;
         bump(report.created, p.kind === 'personal' ? 'personal_packages' : 'counselling_packages');
       }
     }
@@ -258,12 +260,12 @@ export async function seedPeopleAndAvailability(
   await owner.begin(async (tx) => {
     const [settings] = await tx<{ r: string }[]>`
       select hours_revision::text as r from app.branch_pilot_settings where branch_id = ${branchId}`;
-    const providers: SeedStaff[] = roster.staff.filter((s) => s.role === 'trainer' || s.role === 'consultant');
+    const providers: SeedStaff[] = roster.staff.filter((s) => s.role === ROLE.trainer || s.role === ROLE.consultant);
     for (const s of providers) {
       const [profile] = await tx<{ id: string }[]>`
         select id::text as id from app.provider_profiles where staff_id = ${staffId(s.key)} and branch_id = ${branchId}`;
       if (profile === undefined) throw new Error('SEED_PROFILE_MISSING');
-      const kind = periodKindFor(s.role === 'consultant' ? 'consultant' : 'trainer');
+      const kind = periodKindFor(s.role === ROLE.consultant ? PROVIDER_KIND.consultant : PROVIDER_KIND.trainer);
 
       const templateId = sid(s.key + ':template');
       const t = await tx`

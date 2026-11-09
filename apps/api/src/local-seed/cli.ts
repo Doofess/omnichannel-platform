@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ROLE } from '@omni/booking-domain';
 import postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
 import { LANDMARK } from '../../../../packages/branch-setup/src/spec.js';
@@ -82,12 +83,12 @@ export async function localSeedMain(
     out('Sign-in (code 123456 when the API runs with VERIFY_MODE=dev):');
     const s = LOCAL_PHONES.signIn;
     const rows: [string, string][] = [
-      ['trainer', s.trainer],
-      ['consultant', s.consultant],
-      ['receptionist', s.receptionist],
+      [ROLE.trainer, s.trainer],
+      [ROLE.consultant, s.consultant],
+      [ROLE.receptionist, s.receptionist],
       ['member', s.member],
-      ['vice_manager', s.viceManager],
-      ['fitness_manager', s.fitnessManager],
+      [ROLE.vice_manager, s.viceManager],
+      [ROLE.fitness_manager, s.fitnessManager],
       ['inactive member', s.inactiveMember],
     ];
     for (const [role, phone] of rows) out(`  ${role.padEnd(16)}${phoneLabel(phone)}`);
