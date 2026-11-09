@@ -3355,26 +3355,28 @@ No code changed.
 **What it does:** `npx -y pnpm@12.4.1 seed:local` fills the local Landmark branch with:
 - 15 staff and 120 members with packages and assignments;
 - availability: provider templates, five weeks of periods, and publication through the worker's own `publishDuePeriods` wherever the Friday lock has passed;
-- appointments over the past and next two weeks, each funded from a package and carrying its `created` event, with no outbox rows.
+- appointments over the past and next two weeks, each funded from a package and carrying its `created` event, with no outbox rows;
+- a booking notice for each trainer (6, 12 or 24 h; 12 h for the sign-in trainer), so members can self-book; a notice already set is kept.
 
-It writes as the database owner to the fixed local addresses only. Row ids are derived from stable keys scoped to the branch, so a second run on the same day adds nothing, and each appointment's insert runs in its own savepoint, so a clash is skipped and counted. Role sign-ins are 050-970-0002 to 0008, with the code 123456 under `VERIFY_MODE=dev`; 050-970-0001 stays the device script's manager.
+It writes as the database owner to the fixed local addresses only. Row ids are derived from stable keys scoped to the branch, so a second run on the same day adds nothing, and each appointment's insert runs in its own savepoint, so a clash is skipped and counted. A draft-week appointment must fit the period's effective windows as the database has them (template or override, clipped to branch hours), and a disabled or non-active provider is skipped. Every run deactivates the roster's inactive members unless the app changed their activity. Role sign-ins are 050-970-0002 to 0008, with the code 123456 under `VERIFY_MODE=dev`; 050-970-0001 stays the device script's manager.
 
 **Decision source:** the user's choices of 2026-11-09 (all the recommended options): a realistic Landmark, one sign-in per role on 050-970-0002 onward, mostly Hebrew names, and a re-runnable local-only script delivered as a PR. No new product decision.
 
 The same day the user asked why Vercel emails them on every PR. Vercel's preview builds were blocked because GitHub does not link the commit email to the account. On the user's go-ahead, `vercel git disconnect` removed the Git connection of `gymbro-api-staging`. Staging is deployed only by hand, so nothing else changes.
 
 **Verification:**
-- `npx vitest run --project api apps/api/test/local-seed` passed 31 tests.
+- `npx vitest run --project api apps/api/test/local-seed` passed 36 tests (31, then 5 for the fixes after the final review).
 - `npx -y pnpm@12.4.1 typecheck` exited 0.
 - Real run on the local stack, 2026-11-09:
   - created 15 staff, 120 members, 174 packages, 11 templates, 55 periods (36 published) and 676 appointments; 6 members were set inactive; skipped 39 `no_credit` and 54 `package_expired`;
   - a second run created 0;
+  - after the review fixes, a run on 2026-11-10 added the 8 trainer booking notices (trainer 050-970-0002: 12 h) and 1 appointment for the new day, skipping 1 slot of an inactive member (`MEMBER_INACTIVE`); a further run created 0;
   - all seven sign-in phones are eligible under `app.sign_in_code_eligible(…, 'android')`;
   - the sign-in member has 3 past and 4 upcoming sessions with the sign-in trainer, who keeps about 12 free published hours more than 24 h ahead.
 - The Vercel CLI answered "Disconnected Doofess/omnichannel-platform."
 
 **Open questions / blockers:** none for the seed. The Windows app was not tried against the seeded data.
 
-**Next action:** sign in on the emulator with 050-970-0002 to 0008 and look through the screens with real-looking data. A `db reset` (and so the gate) wipes the seed: run the device script, then `seed:local`.
+**Next action:** sign in on the emulator with 050-970-0002 to 0008 and look through the screens with real-looking data. To try member self-booking, sign in once as 050-970-0002 first: sign-in staff stay invited until their first sign-in. A `db reset` (and so the gate) wipes the seed: run the device script, then `seed:local`.
 
 **Commit or PR / uncommitted work:** branch `feat/local-seed`, PR with auto-merge.
