@@ -36,6 +36,33 @@ Build-time values are environment variables read by `app/build.gradle.kts` into 
 `OMNI_API_URL`, `OMNI_SUPABASE_URL`, `OMNI_SUPABASE_PUBLISHABLE_KEY`, `OMNI_PILOT_BRANCH_ID`, `OMNI_FIREBASE_API_KEY`, `OMNI_FIREBASE_APP_ID`, `OMNI_FIREBASE_PROJECT_ID`, `OMNI_FIREBASE_SENDER_ID`, `OMNI_GOOGLE_MAPS_API_KEY` (the `password` field of `op://Projects/Google Maps API Key`, through `op run`; without it the location editor offers no map).
 The debug build defaults the two URLs to the emulator host (`10.0.2.2`); release defaults them to empty. Both need the publishable key and `OMNI_PILOT_BRANCH_ID` (the branch the staff and members belong to); without the branch id every signed-in account lands on the pending screen.
 
+## Fake data
+
+`npx -y pnpm@12.4.1 seed:local` fills the local Landmark branch with a synthetic gym, so every screen has something to show:
+- 8 trainers, 3 consultants, 2 receptionists, a vice manager and a fitness manager, with mostly Hebrew and some English names and mixed forms of address;
+- 120 members, each with a personal package and some with fitness counselling; a few are inactive, a few packages have expired and a few have no workouts left;
+- each provider's weekly availability, published where its Friday lock has passed (as the worker does) and draft after that;
+- about 680 appointments, from two weeks back to two weeks ahead.
+
+Run it after `bash scripts/android-device.sh`, which creates the branch; the API does not need to run. It writes only to the local stack: the database addresses are fixed in `apps/api/src/local-seed/cli.ts`. A second run on the same day adds nothing; a run on a later day adds the new days while the members' workouts last. Seeded appointments send no notifications or reminders.
+
+Sign in with the code 123456 while the API runs with `VERIFY_MODE=dev`:
+
+| Phone | Role |
+|---|---|
+| 050-970-0001 | manager (the device script's) |
+| 050-970-0002 | trainer |
+| 050-970-0003 | consultant |
+| 050-970-0004 | receptionist |
+| 050-970-0005 | member, a trainee of 050-970-0002 |
+| 050-970-0006 | vice manager |
+| 050-970-0007 | fitness manager |
+| 050-970-0008 | inactive member |
+
+The sign-in staff (050-970-0002 to 0007) stay "invited" until their first sign-in, and members can book a sign-in trainer only after that trainer has signed in once. To try member self-booking, sign in once as 050-970-0002, then sign in as 050-970-0005. Trainers' booking notice is seeded (6 to 24 h, 12 h for 0002).
+
+`npx supabase db reset`, and so the full gate, wipes the data. After a reset, run the device script again, then `seed:local`.
+
 ## Generated files
 
 Never edit by hand; regenerate and commit:
