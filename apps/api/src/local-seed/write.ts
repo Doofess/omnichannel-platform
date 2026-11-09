@@ -1,10 +1,15 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
+  effectiveDraftWindows,
   packageKindFor,
   periodKindFor,
   periodSchedule,
   selectFundingPackage,
   type FundingPackage,
+  type OffsetWindow,
+  type RegularHoursRow,
+  type SpecialDate,
+  type Window,
 } from '@omni/booking-domain';
 import type postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
@@ -292,6 +297,76 @@ function skipReason(err: unknown): string {
   return typeof e.message === 'string' ? e.message : 'unknown_error';
 }
 
+type SqlLike = postgres.Sql | Tx;
+
+const offsetWindow = (r: { day_offset: number; s: string; e: string }): OffsetWindow => ({
+  dayOffset: r.day_offset,
+  start: Temporal.PlainTime.from(r.s),
+  end: Temporal.PlainTime.from(r.e),
+});
+
+/**
+ * The effective windows of a draft period as the database has them now (D139): the provider's template or, in `replace`
+ * mode, the period's override windows, clipped to the branch's regular and special hours. The same inputs the worker's
+ * publication reads, through owner SQL.
+ */
+async function draftWindows(
+  sql: SqlLike,
+  branchId: string,
+  period: { id: string; version: number; starts_on: string; ends_on: string; override_mode: 'inherit' | 'replace' },
+  profileId: string,
+): Promise<Window[]> {
+  const startsOn = Temporal.PlainDate.from(period.starts_on);
+  const endsOn = Temporal.PlainDate.from(period.ends_on);
+  const [template] = await sql<{ id: string }[]>`
+    select id::text as id from app.availability_templates where provider_profile_id = ${profileId}`;
+  const templateRows =
+    template === undefined
+      ? null
+      : (
+          await sql<{ day_offset: number; s: string; e: string }[]>`
+            select day_offset::int as day_offset, local_start::text as s, local_end::text as e
+              from app.availability_template_windows where template_id = ${template.id} order by day_offset, local_start`
+        ).map(offsetWindow);
+  const overrideRows =
+    period.override_mode === 'replace'
+      ? (
+          await sql<{ day_offset: number; s: string; e: string }[]>`
+            select day_offset::int as day_offset, local_start::text as s, local_end::text as e
+              from app.availability_override_windows where period_id = ${period.id} order by day_offset, local_start`
+        ).map(offsetWindow)
+      : [];
+  const regular: RegularHoursRow[] = (
+    await sql<{ weekday: number; s: string; e: string }[]>`
+      select weekday::int as weekday, local_start::text as s, local_end::text as e
+        from app.branch_opening_hours where branch_id = ${branchId} order by weekday, local_start`
+  ).map((r) => ({ weekday: r.weekday, start: Temporal.PlainTime.from(r.s), end: Temporal.PlainTime.from(r.e) }));
+  const specialRows = await sql<{ id: string; d: string; closed: boolean }[]>`
+    select id::text as id, local_date::text as d, closed from app.branch_special_hours
+     where branch_id = ${branchId} and local_date >= ${period.starts_on}::date and local_date < ${period.ends_on}::date`;
+  const specialWindows =
+    specialRows.length === 0
+      ? []
+      : await sql<{ sid: string; s: string; e: string }[]>`
+          select special_hours_id::text as sid, local_start::text as s, local_end::text as e
+            from app.branch_special_hour_windows where special_hours_id in ${sql(specialRows.map((r) => r.id))}`;
+  const specials: SpecialDate[] = specialRows.map((r) => ({
+    date: Temporal.PlainDate.from(r.d),
+    closed: r.closed,
+    windows: specialWindows
+      .filter((w) => w.sid === r.id)
+      .map((w) => ({ start: Temporal.PlainTime.from(w.s), end: Temporal.PlainTime.from(w.e) })),
+  }));
+  return effectiveDraftWindows({
+    period: { id: period.id, version: period.version, startsOn, endsOn, overrideMode: period.override_mode },
+    templateWindows: templateRows,
+    overrideWindows: overrideRows,
+    regular,
+    specials,
+    timeZone: TIME_ZONE,
+  });
+}
+
 type Package = { id: string; kind: 'personal' | 'counselling'; count: number; used: number; expires_on: string | null; purchased_at: Date | null };
 
 /**
@@ -312,6 +387,7 @@ export async function seedAppointments(
   touch(report, 'appointments');
   if (plan.length === 0) return report;
 
+  const drafts = new Map<string, Window[]>(); // draft period id -> its effective windows, read once per run
   await owner.begin(async (tx) => {
     const ids = plan.map((p) => sid(p.key));
     const existing = new Set(
@@ -338,11 +414,19 @@ export async function seedAppointments(
           const providerId = sid(p.providerKey);
           const endsAt = p.startsAt.add({ minutes: p.minutes });
 
-          const [profile] = await sp<{ id: string }[]>`
-            select id::text as id from app.provider_profiles where staff_id = ${providerId} and branch_id = ${branchId}`;
+          const [profile] = await sp<{ id: string; enabled: boolean; state: string }[]>`
+            select pp.id::text as id, pp.enabled, sm.state
+              from app.provider_profiles pp join app.staff_members sm on sm.id = pp.staff_id
+             where pp.staff_id = ${providerId} and pp.branch_id = ${branchId}`;
           if (profile === undefined) return 'no_profile';
-          const [period] = await sp<{ id: string; state: string }[]>`
-            select id::text as id, state from app.availability_periods
+          // the API refuses these providers with PROVIDER_UNAVAILABLE; a sign-in staff member stays invited until first sign-in
+          if (!profile.enabled || !['active', 'invited'].includes(profile.state)) return 'provider_unavailable';
+          const [period] = await sp<
+            { id: string; state: string; version: string; starts_on: string; ends_on: string; override_mode: 'inherit' | 'replace' }[]
+          >`
+            select id::text as id, state, version::text as version, starts_on::text as starts_on, ends_on::text as ends_on,
+                   override_mode
+              from app.availability_periods
              where provider_profile_id = ${profile.id} and starts_on <= ${p.localDate.toString()}::date
                and ends_on > ${p.localDate.toString()}::date`;
           if (period === undefined) return 'no_period';
@@ -354,6 +438,19 @@ export async function seedAppointments(
                  and ends_at >= ${endsAt.toString()}::timestamptz limit 1`;
             if (w === undefined) return 'no_window';
             windowId = w.id;
+          } else {
+            // A draft period: the trigger only checks its dates, so the template, the replace-mode override and the branch
+            // hours are checked here (the API answers OUTSIDE_AVAILABILITY).
+            let windows = drafts.get(period.id);
+            if (windows === undefined) {
+              windows = await draftWindows(sp, branchId, { ...period, version: Number(period.version) }, profile.id);
+              drafts.set(period.id, windows);
+            }
+            const fits = windows.some(
+              (w) =>
+                Temporal.Instant.compare(w.startsAt, p.startsAt) <= 0 && Temporal.Instant.compare(w.endsAt, endsAt) >= 0,
+            );
+            if (!fits) return 'no_window';
           }
 
           const packageKind = packageKindFor(p.kind)!;

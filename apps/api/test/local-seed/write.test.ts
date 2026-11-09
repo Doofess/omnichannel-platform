@@ -206,3 +206,55 @@ describe('seedAppointments on a later day', () => {
     expect(report.created['appointments']).toBeGreaterThan(0);
   }, 180_000);
 });
+
+// ------------------------------------------------------------------------------------- final review: finding 1
+
+describe('draft periods follow the database, not the roster', () => {
+  const later = today.add({ days: 7 });
+
+  /** A planned appointment of `later` that lands in a draft period, and the trainer's weekday (0 = Sunday) it falls on. */
+  async function draftTarget(w: World): Promise<{ plan: PlannedAppointment[]; roster2: Roster; providerKey: string; weekday: number }> {
+    const roster2 = buildRoster({ today: later, phones: w.phones, memberCount: 24 });
+    const plan = planAppointments(roster2, later);
+    const drafts = await owner`
+      select starts_on::text as s, ends_on::text as e from app.availability_periods
+       where branch_id = ${w.b.branchId} and state = 'draft'`;
+    expect(drafts.length).toBeGreaterThan(0);
+    const inDraft = (p: PlannedAppointment) =>
+      drafts.some((d) => p.localDate.toString() >= (d['s'] as string) && p.localDate.toString() < (d['e'] as string));
+    const hit = plan.find((p) => p.kind === 'trainer_session' && inDraft(p))!;
+    expect(hit).toBeDefined();
+    return { plan, roster2, providerKey: hit.providerKey, weekday: hit.localDate.dayOfWeek % 7 };
+  }
+
+  it('a template edited in the app: no new draft appointment on the weekday whose windows were deleted', async () => {
+    const w = await world();
+    const { plan, roster2, providerKey, weekday } = await draftTarget(w);
+    const deleted = await owner`
+      delete from app.availability_template_windows
+       where day_offset = ${weekday} and template_id = ${scopedId(w.b, providerKey + ':template')}`;
+    expect(deleted.count).toBeGreaterThan(0);
+    const report = await seedAppointments(owner, w.b, roster2, plan, emptyReport());
+    expect(report.skipped['no_window'] ?? 0).toBeGreaterThan(0);
+    const onDay = await owner`
+      select count(*)::int as n from app.appointments a join app.availability_periods p on p.id = a.availability_period_id
+       where a.provider_staff_id = ${scopedId(w.b, providerKey)} and p.state = 'draft'
+         and extract(dow from a.starts_at at time zone 'Asia/Jerusalem') = ${weekday}`;
+    expect(onDay[0]!['n']).toBe(0);
+  }, 180_000);
+
+  it('a disabled provider profile or a disabled staff member is not booked', async () => {
+    const w = await world();
+    const { plan, roster2 } = await draftTarget(w);
+    const trainers = roster2.staff.filter((s) => s.role === 'trainer' && !s.signIn);
+    const [off, suspended] = [trainers[0]!, trainers[1]!];
+    await owner`update app.provider_profiles set enabled = false where staff_id = ${scopedId(w.b, off.key)}`;
+    await owner`update app.staff_members set state = 'disabled' where id = ${scopedId(w.b, suspended.key)}`;
+    const report = await seedAppointments(owner, w.b, roster2, plan, emptyReport());
+    expect(report.skipped['provider_unavailable'] ?? 0).toBeGreaterThan(0);
+    const n = await owner`
+      select count(*)::int as n from app.appointments
+       where provider_staff_id in (${scopedId(w.b, off.key)}, ${scopedId(w.b, suspended.key)})`;
+    expect(n[0]!['n']).toBe(0);
+  }, 180_000);
+});
