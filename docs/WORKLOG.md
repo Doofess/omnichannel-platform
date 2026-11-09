@@ -3283,3 +3283,23 @@ No code changed.
 **Next action:** once Meta approves the business, the owner adds 053-356-3096 to the Greentech WhatsApp Business Account, then creates the `gymbro_verify_code` template (section 2). After that, the 1Password and Vercel steps (sections 4-5), and `VERIFY_MODE=whatsapp` on the user's go.
 
 **Commit or PR / uncommitted work:** branch `docs/otp-sender-number` from main `44f68cee`, one docs commit, PR with auto-merge.
+
+## 2026-11-09 - Claude - chain customer service number and the Meta app secret's place
+
+**Changed files:**
+- `docs/BRANCH_INFORMATION.md`: a new row for the chain's customer service number.
+- `docs/pilot/WHATSAPP_SETUP.md`: section 4 says where `META_APP_SECRET` is kept and that the API does not use it.
+- `docs/STATUS.md`
+- `FILE_MANIFEST.json`
+
+No code changed.
+
+**Decision source:** user-supplied facts, 2026-11-09: "the chain's customer service number is : 053-3958019". The owner moved `META_APP_SECRET` into the 1Password item `GymBro - WhatsApp` on 2026-11-09. No new decision.
+
+**Verification:** `apps/api/src` has no webhook route and no reference to `META_APP_SECRET`, checked with grep. The number is recorded as given and was not called.
+
+**Open questions / blockers:** none new. Meta business verification is still unanswered.
+
+**Next action:** the owner can enter the number in the customer service field of the branch information page, now on the local emulator and later on staging.
+
+**Commit or PR / uncommitted work:** branch `docs/customer-service-number` from main `5371fa5b`, one docs commit, PR with auto-merge.

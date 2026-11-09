@@ -64,7 +64,7 @@ Authentication templates have fixed preset text; you cannot add URLs, media or e
 
 Everything lives in the **Projects** vault (D199). Never paste a value into chat, a file in Git or an `.env` file.
 
-**Item `GymBro - WhatsApp`**, an API Credential item the owner created on 2026-11-06 (the empty secure note of 2026-10-23 is archived). The access token is the item's built-in **`credential`** field, which `apps/api/.env.op` references; the other values are fields with these labels. `WHATSAPP_TEST_TO` holds the verified test recipient (E.164) for one-off test sends only; the API never reads it.
+**Item `GymBro - WhatsApp`**, an API Credential item the owner created on 2026-11-06 (the empty secure note of 2026-10-23 is archived). The access token is the item's built-in **`credential`** field, which `apps/api/.env.op` references; the other values are fields with these labels. `WHATSAPP_TEST_TO` holds the verified test recipient (E.164) for one-off test sends only; the API never reads it. `META_APP_SECRET` holds the Meta app's secret (App settings, Basic), moved here by the owner on 2026-11-09; the API does not use it, and it is not in Vercel. It would only be needed to check the signatures of incoming Meta webhooks, which the API does not receive.
 
 | Field | Where the value comes from |
 |---|---|
