@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 
 import { planAppointments, seedWeeks, type PlannedAppointment } from '../../src/local-seed/schedule.js';
 import {
-  deactivateNewInactive,
+  deactivateSeededInactive,
   emptyReport,
   scopedId,
   seedAppointments,
@@ -121,7 +121,7 @@ async function fullWorld(): Promise<Full> {
   const w = await world();
   const plan = planAppointments(w.roster, today);
   const report = await seedAppointments(owner, w.b, w.roster, plan, w.first);
-  await deactivateNewInactive(owner, w.b, w.roster, report);
+  await deactivateSeededInactive(owner, w.b, w.roster);
   return { ...w, plan, report };
 }
 
@@ -256,5 +256,44 @@ describe('draft periods follow the database, not the roster', () => {
       select count(*)::int as n from app.appointments
        where provider_staff_id in (${scopedId(w.b, off.key)}, ${scopedId(w.b, suspended.key)})`;
     expect(n[0]!['n']).toBe(0);
+  }, 180_000);
+});
+
+// ------------------------------------------------------------------------------------- final review: finding 2
+
+describe('inactive members after a failed run', () => {
+  const inactiveIds = (w: World) => w.roster.members.filter((m) => !m.active).map((m) => scopedId(w.b, m.key));
+  const activeOf = async (w: World, ids: string[]) =>
+    (await owner`select id::text as id, active from app.member_records where id in ${owner(ids)} order by id`).map(
+      (r) => r['active'] as boolean,
+    );
+
+  it('a crash after phase 3: the next full run deactivates the roster-inactive members', async () => {
+    const w = await world(); // phases 1-2 committed every member active; deactivation never ran
+    const ids = inactiveIds(w);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(await activeOf(w, ids)).toEqual(ids.map(() => true));
+    const plan = planAppointments(w.roster, today);
+    const second = await seedPeopleAndAvailability(owner, wdb, w.b, w.roster, today);
+    expect(second.newMemberIds).toEqual([]);
+    await seedAppointments(owner, w.b, w.roster, plan, second);
+    await deactivateSeededInactive(owner, w.b, w.roster);
+    expect(await activeOf(w, ids)).toEqual(ids.map(() => false));
+  }, 180_000);
+
+  it('a member reactivated in the app stays active', async () => {
+    const f = await fullWorld();
+    const ids = inactiveIds(f);
+    const [back] = ids;
+    await owner.begin(async (tx) => {
+      await tx`update app.member_records set active = true, activity_changed_at = now() where id = ${back!}`;
+      await tx`
+        insert into app.admission_events (organization_id, branch_id, member_id, event_kind, reason, redacted_change, actor_role)
+        values (${f.b.orgId}, ${f.b.branchId}, ${back!}, 'reactivate', 'rejoined', '{"active": true}'::jsonb, 'manager')`;
+    });
+    const again = await seedPeopleAndAvailability(owner, wdb, f.b, f.roster, today);
+    await deactivateSeededInactive(owner, f.b, f.roster);
+    const states = await owner`select id::text as id, active from app.member_records where id in ${owner(ids)}`;
+    for (const r of states) expect(r['active'], r['id'] as string).toBe(r['id'] === back);
   }, 180_000);
 });

@@ -6,7 +6,7 @@ import { LANDMARK } from '../../../../packages/branch-setup/src/spec.js';
 import { createDb } from '../db/client.js';
 import { buildRoster, LOCAL_PHONES } from './roster.js';
 import { planAppointments } from './schedule.js';
-import { deactivateNewInactive, seedAppointments, seedPeopleAndAvailability } from './write.js';
+import { deactivateSeededInactive, seedAppointments, seedPeopleAndAvailability } from './write.js';
 
 const OWNER_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const WORKER_URL = 'postgresql://app_worker_authenticator:local-only-worker@127.0.0.1:54322/postgres';
@@ -70,7 +70,7 @@ export async function localSeedMain(
     const target = { orgId: LANDMARK.orgId, branchId: LANDMARK.branchId };
     const report = await seedPeopleAndAvailability(owner, worker, target, roster, today);
     await seedAppointments(owner, target, roster, plan, report);
-    const deactivated = await deactivateNewInactive(owner, target, roster, report);
+    const deactivated = await deactivateSeededInactive(owner, target, roster);
 
     out(`Seeded Landmark TLV as of ${today.toString()}.`);
     out('Created:');

@@ -535,18 +535,19 @@ export async function seedAppointments(
   return report;
 }
 
-/** Deactivates the roster-inactive members this run created (D098); a member the user reactivated is left alone. */
-export async function deactivateNewInactive(
-  owner: postgres.Sql,
-  target: SeedTarget,
-  roster: Roster,
-  report: SeedReport,
-): Promise<number> {
-  const inactive = new Set(roster.members.filter((m) => !m.active).map((m) => scopedId(target, m.key)));
-  const ids = report.newMemberIds.filter((id) => inactive.has(id));
+/**
+ * Deactivates every roster-inactive seeded member that is still active and has no activity-change row in
+ * app.admission_events (D098). The API writes one on every switch, so a member the user reactivated, or switched off
+ * themself, is left alone. It runs on every run, so a first run that failed after the members were committed active is
+ * repaired by the next one. The seed writes no history row itself: its own deactivation is the unmarked state.
+ */
+export async function deactivateSeededInactive(owner: postgres.Sql, target: SeedTarget, roster: Roster): Promise<number> {
+  const ids = roster.members.filter((m) => !m.active).map((m) => scopedId(target, m.key));
   if (ids.length === 0) return 0;
   const result = await owner`
-    update app.member_records set active = false
-     where branch_id = ${target.branchId} and id in ${owner(ids)} and active`;
+    update app.member_records m set active = false, activity_changed_at = now()
+     where m.branch_id = ${target.branchId} and m.id in ${owner(ids)} and m.active
+       and not exists (select 1 from app.admission_events e
+                        where e.member_id = m.id and e.event_kind in ('reactivate', 'set_inactive'))`;
   return result.count;
 }
