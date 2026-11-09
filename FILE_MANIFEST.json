@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 493353,
-      "sha256": "93c3fcd033e3218b1118bae2346350abc044bbad3248d4bb9772dd8dec3229dc"
+      "bytes": 495090,
+      "sha256": "d0b37dc6945a76e3955c02f49264ac81d455842e93f1936849c8685692a56c84"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1660,8 +1660,8 @@
     },
     {
       "path": "docs/pilot/WHATSAPP_SETUP.md",
-      "bytes": 12943,
-      "sha256": "9ecba6c6c100c64d09e37413f98f6d83c8e540e9fe662cd0859617f49006aafe"
+      "bytes": 13332,
+      "sha256": "9b2b57f82e8040f7d0e04993152a8c2169c1bbc9767a83700db6abaf8d49af7d"
     },
     {
       "path": "docs/superpowers/plans/2026-10-23-whatsapp-verification.md",

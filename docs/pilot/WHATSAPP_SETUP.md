@@ -59,6 +59,8 @@ Authentication templates have fixed preset text ("<code> is your verification co
 
 Meta's authentication-template pages (checked 2026-11-09: [authentication templates](https://developers.facebook.com/docs/whatsapp/business-management-api/authentication-templates), [copy code](https://developers.facebook.com/docs/whatsapp/business-management-api/authentication-templates/copy-code-button-authentication-templates), [supported languages](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates/supported-languages), [time-to-live](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/time-to-live)) say nothing about business verification. Whether WhatsApp Manager lets the owner create the template before verification is UNVERIFIED. Those pages do not link template approval to business verification either, so preparing the template is not expected to speed verification up.
 
+Claude Code can read the template's review status and the account's phone numbers through Meta's WhatsApp Business Tools MCP (`whatsapp_biz` in `.mcp.json`, [Meta's page](https://developers.facebook.com/documentation/mcp/whatsapp-business-tools-mcp)) after you sign in once with `/mcp`. It changes the account or sends a message only on your explicit go-ahead (`.claude/rules/tools.md`).
+
 ## 3. Limits to know
 
 - A new portfolio can message **250 unique recipients per rolling 24 hours**. The pilot launch loads the whole branch (D119), so many members verifying in the first days can reach this cap. Business verification, or 2,000 delivered high-quality template messages in 30 days, raises it to 2,000. Plan the launch day around this.
