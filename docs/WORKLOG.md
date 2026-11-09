@@ -3169,3 +3169,48 @@ Decision: Option A stands; configuration 1 (email provider off). R makes it perm
 **Next action:** merge this PR (auto-merge after CI `check`), then the owner types `/staging-deploy` (migrations through `20261109000100` and the API), then `pnpm review:seed-demo` through `op run` and the smoke check in `docs/INFRASTRUCTURE.md`.
 
 **Commit or PR / uncommitted work:** branch `fix/sign-in-follow-ups` from main 24b191fd (66b879b1, 3760af17 and the docs commit), PR with auto-merge.
+
+## 2026-11-09 - Claude - staging deploy after plan R
+
+**Changed files:**
+
+- `docs/INFRASTRUCTURE.md`:
+  - the staging row now shows `20261109000100` and API `d0b1f4ab`;
+  - a new paragraph, "Brought up to date on November 9, 2026";
+  - the smoke check results and the ruling 8 count;
+  - the staging env bullet now says `SUPABASE_SECRET_KEY` and `REVIEW_LOGINS` are set.
+- `docs/STATUS.md`: one line.
+- `FILE_MANIFEST.json`.
+
+**Decision source:** D394 (the user's answer): after plan R, staging gets the migrations and the API, and only the store-review demo numbers sign in. The user started this run with `/staging-deploy`. The demo numbers in `REVIEW_LOGINS` were made up at the user's request. No new decision.
+
+**Verification:**
+
+- Main was `d0b1f4ab`. `git status` showed only the untracked `.agents/` and `.codex/` folders, which are Codex's setup and were left alone.
+- The dry run listed exactly the 17 migrations from `20261107000100` to `20261109000100`. `supabase inspect db table-stats` showed that the tables they touch were empty or nearly so.
+- The push applied all 17 ("Finished supabase db push.", exit 0). `migration list --linked` shows Local and Remote matching, 115 each, ending at `20261109000100`.
+- `vercel deploy --prod` created `dpl_D7aGSMgWAvz8cndD4NhW5qeEiXmF`: Ready, production, aliased to `gymbro-api-staging.vercel.app`.
+- `GET /auth/configuration` returned 200. `GET /me` returned 401 with `application/problem+json` and code `UNAUTHENTICATED`.
+- `pnpm review:seed-demo --confirm 1e1fe872` targeted the `gymbro-staging` pooler as `postgres.gjfthqplmcusedzpkcka` and reported "Created 21 rows."
+- Smoke check, 9 of 9 passed (a script outside the repo through `op run`, printing statuses only):
+  - configuration: 200, with no email or Google;
+  - member sign-in: codes 201, verify 200;
+  - trainer sign-in: codes 201, verify 200;
+  - `/me`: 200;
+  - manager phone: 201, nothing sent;
+  - R1 sign-up: 422;
+  - R2 password grant: 422;
+  - R6: `PUT` 200, then the grant 422;
+  - TOTP enrolment: 422.
+- Ruling 8, a read-only count as the owner: 2 `app_accounts`, 0 without a verified phone; 2 `auth.users`, all with an account; 1 demo organization.
+
+**Open questions / blockers:**
+
+- R6 left a random, unrecorded password in GoTrue on the demo member. It is unusable while the Email provider is off.
+- The previous production deployment (`dpl_EXNRYmPXPc86gFx3ha6EA1ni86Za`, 16:02) was not identified by commit. It is not a rollback target.
+- `VERIFY_MODE` stays `disabled` until the Meta template exists and the user approves live sends.
+- The P3 desktop release and `DESKTOP_MIN_VERSION` wait for the user.
+
+**Next action:** merge this PR. Then, on the user's word: the P3 desktop release, Meta step 2, then `VERIFY_MODE=whatsapp`.
+
+**Commit or PR / uncommitted work:** branch `docs/staging-deploy-2026-11-09` from main `d0b1f4ab`, one docs commit, PR with auto-merge.
