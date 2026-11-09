@@ -19,7 +19,7 @@ Facts about Meta's rules are in [PHONE_VERIFICATION_OPTIONS.md](PHONE_VERIFICATI
 4. A **display name** for the number, and a payment method on the WhatsApp Business Account.
 5. A **system user** in the portfolio, assigned to the app and the WhatsApp Business Account, with a **permanent access token** that has the `whatsapp_business_messaging` permission. A temporary token from the app dashboard expires within a day and is only for looking around.
 
-Business verification is one route to a higher sending limit (below); whether Meta requires it before you can send authentication templates is UNVERIFIED.
+Business verification is one route to a higher sending limit (below). Whether Meta requires it before you can send authentication templates is UNVERIFIED. In practice, on 2026-11-09 the owner reported that Meta would not let them add the sender number while the business was still waiting for approval, so the number, and with it the template, wait for verification.
 
 ### Business portfolio status (2026-11-07)
 

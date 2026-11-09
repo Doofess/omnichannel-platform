@@ -3277,9 +3277,9 @@ No code changed.
 
 **Open questions / blockers:**
 - Meta business verification (submitted 2026-11-07) has not answered.
-- It is still UNVERIFIED whether the sender number and the template can be added before verification.
+- The owner reported later the same day that Meta won't let them add the sender number until the business is approved. The number and the template therefore wait for verification.
 - The display name and the payment method on the WhatsApp Business Account are still to do.
 
-**Next action:** the owner adds 053-356-3096 to the Greentech WhatsApp Business Account when ready, then creates the `gymbro_verify_code` template (section 2). After that, the 1Password and Vercel steps (sections 4-5), and `VERIFY_MODE=whatsapp` on the user's go.
+**Next action:** once Meta approves the business, the owner adds 053-356-3096 to the Greentech WhatsApp Business Account, then creates the `gymbro_verify_code` template (section 2). After that, the 1Password and Vercel steps (sections 4-5), and `VERIFY_MODE=whatsapp` on the user's go.
 
 **Commit or PR / uncommitted work:** branch `docs/otp-sender-number` from main `44f68cee`, one docs commit, PR with auto-merge.
