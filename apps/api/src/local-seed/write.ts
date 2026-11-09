@@ -1,5 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { periodKindFor, periodSchedule } from '@omni/booking-domain';
+import {
+  packageKindFor,
+  periodKindFor,
+  periodSchedule,
+  selectFundingPackage,
+  type FundingPackage,
+} from '@omni/booking-domain';
 import type postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
 import { accountEmail } from '../auth/session-minter.js';
@@ -7,7 +13,7 @@ import { dbWorkerClock, type WorkerDb } from '../worker/db.js';
 import { publishDuePeriods } from '../worker/periods.js';
 import { seedId } from './ids.js';
 import type { Roster, SeedStaff } from './roster.js';
-import { seedWeeks } from './schedule.js';
+import { seedWeeks, type PlannedAppointment } from './schedule.js';
 
 const TIME_ZONE = 'Asia/Jerusalem';
 
@@ -17,6 +23,14 @@ export type SeedReport = { created: Record<string, number>; skipped: Record<stri
 type Tx = postgres.TransactionSql;
 
 export const SEED_ACCOUNT_KEY = 'account:seed';
+
+/**
+ * The id of a seeded row in one branch. The branch id is part of the hash so two branches (tests make a fresh one per
+ * run) never share row ids; for a given branch it is as stable as `seedId`. The seed account is global and uses `seedId`.
+ */
+export function scopedId(target: SeedTarget, key: string): string {
+  return seedId(`${target.branchId}|${key}`);
+}
 
 export function emptyReport(): SeedReport {
   return { created: {}, skipped: {}, newMemberIds: [] };
@@ -66,8 +80,9 @@ export async function seedPeopleAndAvailability(
   const report = emptyReport();
   const { orgId, branchId } = target;
   const accountId = seedId(SEED_ACCOUNT_KEY);
+  const sid = (key: string) => scopedId(target, key);
   const weeks = seedWeeks(today);
-  const staffId = (key: string) => seedId(key);
+  const staffId = (key: string) => sid(key);
   const consultants = roster.staff.filter((s) => s.role === 'consultant');
   const firstConsultant = consultants[0];
   const firstReceptionist = roster.staff.find((s) => s.role === 'receptionist');
@@ -105,7 +120,7 @@ export async function seedPeopleAndAvailability(
       if (s.role === 'trainer' || s.role === 'consultant') {
         const p = await tx`
           insert into app.provider_profiles (id, organization_id, branch_id, staff_id, provider_kind, enabled, whatsapp_opt_in)
-          select ${seedId(s.key + ':profile')}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${id}::uuid, ${s.role}::text, true, false
+          select ${sid(s.key + ':profile')}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${id}::uuid, ${s.role}::text, true, false
            where not exists (select 1 from app.provider_profiles where staff_id = ${id} and branch_id = ${branchId})`;
         bump(report.created, 'provider_profiles', p.count);
       }
@@ -118,8 +133,8 @@ export async function seedPeopleAndAvailability(
   await owner.begin(async (tx) => {
     for (const m of roster.members) {
       await tx`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || ${m.phone}::text, 0))`;
-      const memberId = seedId(m.key);
-      const customerId = seedId(m.key + ':customer');
+      const memberId = sid(m.key);
+      const customerId = sid(m.key + ':customer');
       const exists = (await tx`select 1 from app.member_records where id = ${memberId}`).length > 0;
       if (exists) continue;
       await tx`
@@ -166,7 +181,7 @@ export async function seedPeopleAndAvailability(
       await tx`
         insert into app.appointment_types
           (id, organization_id, branch_id, kind, name_he, name_en, color, default_duration_minutes, enabled)
-        values (${seedId('type:' + t.kind)}, ${orgId}, ${branchId}, ${t.kind}, ${t.he}, ${t.en}, ${t.color}, 60, true)`;
+        values (${sid('type:' + t.kind)}, ${orgId}, ${branchId}, ${t.kind}, ${t.he}, ${t.en}, ${t.color}, 60, true)`;
       bump(report.created, 'appointment_types');
     }
   });
@@ -177,9 +192,9 @@ export async function seedPeopleAndAvailability(
   await owner.begin(async (tx) => {
     const consultantId = staffId(firstConsultant.key);
     for (const m of roster.members) {
-      const memberId = seedId(m.key);
+      const memberId = sid(m.key);
       for (const p of m.packages) {
-        const packageId = seedId(p.key);
+        const packageId = sid(p.key);
         if ((await tx`select 1 from app.workout_packages where id = ${packageId}`).length > 0) continue;
         const purchasedAt = p.purchasedOn.toZonedDateTime({ timeZone: TIME_ZONE, plainTime: '10:00' }).toInstant().toString();
         let saleId: string | null = null;
@@ -189,7 +204,7 @@ export async function seedPeopleAndAvailability(
              where branch_id = ${branchId} and kind = 'personal' and size = ${p.size} and level = ${p.level} and retired_at is null
              order by id limit 1`;
           if (price === undefined) throw new Error(`SEED_PRICE_MISSING: personal ${p.size} level ${p.level}`);
-          saleId = seedId(p.key + ':sale');
+          saleId = sid(p.key + ':sale');
           await tx`
             insert into app.package_sales
               (id, organization_id, branch_id, source, kind, size, level, price_minor, price_id, sold_on, member_id,
@@ -228,7 +243,7 @@ export async function seedPeopleAndAvailability(
       if (profile === undefined) throw new Error('SEED_PROFILE_MISSING');
       const kind = periodKindFor(s.role === 'consultant' ? 'consultant' : 'trainer');
 
-      const templateId = seedId(s.key + ':template');
+      const templateId = sid(s.key + ':template');
       const t = await tx`
         insert into app.availability_templates
           (id, organization_id, branch_id, provider_profile_id, period_kind, revision, initialized_from_hours_revision)
@@ -249,7 +264,7 @@ export async function seedPeopleAndAvailability(
         const inserted = await tx`
           insert into app.availability_periods
             (id, organization_id, branch_id, provider_profile_id, period_kind, starts_on, ends_on, locks_at, lock_reminder_at)
-          select ${seedId(`${s.key}:period:${startsOn.toString()}`)}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${profile.id}::uuid,
+          select ${sid(`${s.key}:period:${startsOn.toString()}`)}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${profile.id}::uuid,
                  ${kind}::text, ${schedule.startsOn.toString()}::date, ${schedule.endsOn.toString()}::date,
                  ${schedule.locksAt.toString()}::timestamptz, ${schedule.lockReminderAt.toString()}::timestamptz
            where not exists (select 1 from app.availability_periods
@@ -268,4 +283,173 @@ export async function seedPeopleAndAvailability(
   }
   bump(report.created, 'periods_published', published.published);
   return report;
+}
+
+/** The code a database error is counted under: a clash of two appointments of one provider, or the error's message. */
+function skipReason(err: unknown): string {
+  const e = err as { code?: unknown; message?: unknown };
+  if (e.code === '23P01') return 'slot_taken';
+  return typeof e.message === 'string' ? e.message : 'unknown_error';
+}
+
+type Package = { id: string; kind: 'personal' | 'counselling'; count: number; used: number; expires_on: string | null; purchased_at: Date | null };
+
+/**
+ * Writes the planned appointments in plan order, one savepoint each, so a clash skips one appointment and never aborts the
+ * run. An appointment whose id already exists is left alone and not counted. Funding follows the domain's order.
+ */
+export async function seedAppointments(
+  owner: postgres.Sql,
+  target: SeedTarget,
+  roster: Roster,
+  plan: PlannedAppointment[],
+  report: SeedReport,
+): Promise<SeedReport> {
+  const { orgId, branchId } = target;
+  const accountId = seedId(SEED_ACCOUNT_KEY);
+  const sid = (key: string) => scopedId(target, key);
+  const roleOf = new Map(roster.staff.map((s) => [s.key, s.role]));
+  touch(report, 'appointments');
+  if (plan.length === 0) return report;
+
+  await owner.begin(async (tx) => {
+    const ids = plan.map((p) => sid(p.key));
+    const existing = new Set(
+      (await tx<{ id: string }[]>`select id::text as id from app.appointments where id in ${tx(ids)}`).map((r) => r.id),
+    );
+    if (ids.every((id) => existing.has(id))) return;
+    // Created before any savepoint, so a rolled-back appointment can never leave its operation row behind.
+    const operationId = await operationLoader(tx, target, accountId)();
+    const typeIds = new Map<string, string>();
+    for (const kind of ['trainer_session', 'consultant_meeting'] as const) {
+      const [t] = await tx<{ id: string }[]>`
+        select id::text as id from app.appointment_types where branch_id = ${branchId} and kind = ${kind} and enabled
+         order by id limit 1`;
+      if (t === undefined) throw new Error(`SEED_TYPE_MISSING: ${kind}`);
+      typeIds.set(kind, t.id);
+    }
+
+    for (const p of plan) {
+      const appointmentId = sid(p.key);
+      if (existing.has(appointmentId)) continue;
+      try {
+        const skipped = await tx.savepoint(async (sp) => {
+          const memberId = sid(p.memberKey);
+          const providerId = sid(p.providerKey);
+          const endsAt = p.startsAt.add({ minutes: p.minutes });
+
+          const [profile] = await sp<{ id: string }[]>`
+            select id::text as id from app.provider_profiles where staff_id = ${providerId} and branch_id = ${branchId}`;
+          if (profile === undefined) return 'no_profile';
+          const [period] = await sp<{ id: string; state: string }[]>`
+            select id::text as id, state from app.availability_periods
+             where provider_profile_id = ${profile.id} and starts_on <= ${p.localDate.toString()}::date
+               and ends_on > ${p.localDate.toString()}::date`;
+          if (period === undefined) return 'no_period';
+          let windowId: string | null = null;
+          if (period.state === 'published_locked') {
+            const [w] = await sp<{ id: string }[]>`
+              select id::text as id from app.published_availability_windows
+               where period_id = ${period.id} and starts_at <= ${p.startsAt.toString()}::timestamptz
+                 and ends_at >= ${endsAt.toString()}::timestamptz limit 1`;
+            if (w === undefined) return 'no_window';
+            windowId = w.id;
+          }
+
+          const packageKind = packageKindFor(p.kind)!;
+          const packages = await sp<Package[]>`
+            select id::text as id, kind, count, used, expires_on::text as expires_on, purchased_at
+              from app.workout_packages where member_id = ${memberId} and kind = ${packageKind}`;
+          const funding = selectFundingPackage(
+            packages.map(
+              (x): FundingPackage => ({
+                id: x.id,
+                kind: x.kind,
+                count: x.count,
+                used: x.used,
+                expiresOn: x.expires_on === null ? null : Temporal.PlainDate.from(x.expires_on),
+                purchasedAt: x.purchased_at === null ? null : Temporal.Instant.fromEpochMilliseconds(x.purchased_at.getTime()),
+              }),
+            ),
+            p.localDate,
+            packageKind,
+          );
+          if (!funding.ok) return funding.code.toLowerCase();
+
+          const [busy] = await sp`
+            select 1 from app.appointments
+             where member_id = ${memberId} and status = 'confirmed'
+               and starts_at < ${endsAt.toString()}::timestamptz and ends_at > ${p.startsAt.toString()}::timestamptz`;
+          if (busy !== undefined) return 'member_busy';
+          const [taken] = await sp`
+            select 1 from app.appointments
+             where provider_staff_id = ${providerId} and status = 'confirmed'
+               and starts_at < ${endsAt.toString()}::timestamptz and ends_at > ${p.startsAt.toString()}::timestamptz`;
+          if (taken !== undefined) return 'slot_taken';
+
+          const debited = await sp`
+            update app.workout_packages set used = used + 1
+             where id = ${funding.packageId}::uuid and used < count returning id`;
+          if (debited.length === 0) return 'no_credit';
+
+          const role = roleOf.get(p.providerKey)!;
+          await sp`
+            insert into app.appointments
+              (id, organization_id, branch_id, member_id, provider_staff_id, provider_profile_id, appointment_type_id, kind,
+               starts_at, ends_at, availability_period_id, availability_window_id, type_name_he_snapshot,
+               type_name_en_snapshot, color_snapshot, duration_minutes, created_by_account_id, created_by_staff_id,
+               created_by_role)
+            select ${appointmentId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${memberId}::uuid, ${providerId}::uuid,
+                   ${profile.id}::uuid, t.id, t.kind, ${p.startsAt.toString()}::timestamptz, ${endsAt.toString()}::timestamptz,
+                   ${period.id}::uuid, ${windowId}::uuid, t.name_he, t.name_en, t.color, ${p.minutes}::int,
+                   ${accountId}::uuid, ${providerId}::uuid, ${role}::text
+              from app.appointment_types t where t.id = ${typeIds.get(p.kind)!}::uuid`;
+          await sp`
+            insert into app.credit_ledger
+              (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta, reason, actor_user_id,
+               actor_staff_id, actor_role, actor_session_id, operation_id)
+            values (${orgId}, ${branchId}, ${memberId}, ${funding.packageId}, ${appointmentId}, 'consume', -1, 'booking',
+                    ${accountId}, ${providerId}, ${role}, null, ${operationId})`;
+          const after = JSON.stringify({
+            status: 'confirmed',
+            kind: p.kind,
+            provider_staff_id: providerId,
+            appointment_type_id: typeIds.get(p.kind),
+            starts_at: p.startsAt.toString(),
+            ends_at: endsAt.toString(),
+            duration_minutes: p.minutes,
+            funding: 'package',
+          });
+          await sp`
+            insert into app.appointment_events
+              (organization_id, branch_id, appointment_id, appointment_version, event_kind, before_redacted, after_redacted,
+               actor_user_id, actor_staff_id, actor_role, actor_session_id, operation_id)
+            values (${orgId}, ${branchId}, ${appointmentId}, 1, 'created', null, ${after}::text::jsonb,
+                    ${accountId}, ${providerId}, ${role}, null, ${operationId})`;
+          return null;
+        });
+        if (skipped === null) bump(report.created, 'appointments');
+        else bump(report.skipped, skipped);
+      } catch (err) {
+        bump(report.skipped, skipReason(err));
+      }
+    }
+  });
+  return report;
+}
+
+/** Deactivates the roster-inactive members this run created (D098); a member the user reactivated is left alone. */
+export async function deactivateNewInactive(
+  owner: postgres.Sql,
+  target: SeedTarget,
+  roster: Roster,
+  report: SeedReport,
+): Promise<number> {
+  const inactive = new Set(roster.members.filter((m) => !m.active).map((m) => scopedId(target, m.key)));
+  const ids = report.newMemberIds.filter((id) => inactive.has(id));
+  if (ids.length === 0) return 0;
+  const result = await owner`
+    update app.member_records set active = false
+     where branch_id = ${target.branchId} and id in ${owner(ids)} and active`;
+  return result.count;
 }
