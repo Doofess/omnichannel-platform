@@ -66,7 +66,9 @@ export function DeskApprovals({ branchId, role }: { branchId: string; role: Staf
                 {nameOf(item)}
               </span>
               <span className="desk-request-meta">
-                {item.client === 'windows' ? t('desk.client.windows') : t('desk.client.android')} ·{' '}
+                {/* Like the phone's DeskRow: a client this build does not know is not named. */}
+                {item.client === 'windows' ? `${t('desk.client.windows')} · ` : null}
+                {item.client === 'android' ? `${t('desk.client.android')} · ` : null}
                 <bdi dir="ltr">{item.phone_e164}</bdi> · {formatWhen(item.requested_at, lang)}
               </span>
               {item.staff ? (

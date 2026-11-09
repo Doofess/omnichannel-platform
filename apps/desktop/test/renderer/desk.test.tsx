@@ -241,6 +241,15 @@ describe('desk approvals', () => {
       expect(host.textContent).toContain('Phone app');
     });
 
+    it('a_row_from_an_unknown_client_names_no_client_like_the_phone', async () => {
+      const { host } = mount({ listDeskRequests: () => ({ items: [signIn({ client: 'ios' })] }) });
+      await flush();
+      const meta = must(host.querySelector('.desk-request-meta'), 'meta').textContent ?? '';
+      expect(meta).not.toContain('Computer');
+      expect(meta).not.toContain('Phone app');
+      expect(meta.startsWith('+972501234567 · ')).toBe(true);
+    });
+
     it('approving_a_sign_in_sends_the_typed_reference', async () => {
       const approve = vi.fn(() => ({ state: 'approved' }));
       const { host, call } = mount({ listDeskRequests: () => ({ items: [signIn()] }), approveDeskRequest: approve });
