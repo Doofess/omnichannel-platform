@@ -6,7 +6,7 @@ Releases of the Windows staff app (D359-D365) are built on the operator's own PC
 
 - 1Password is signed in (`op whoami`) and `gh` is signed in (`gh auth status`).
 - The repository `Doofess/gymbro-desktop-releases` exists (created once, Task 6 of the installer plan).
-- The staging Supabase project `gymbro-staging` is paused (Free plan). Restore it from the Supabase dashboard before testing sign-in on a release.
+- The staging Supabase project `gymbro-staging` is on the Free plan, which pauses after a week without use. If it is paused, restore it from the Supabase dashboard before testing sign-in on a release.
 - The 1Password field `PILOT_BRANCH_ID` (item "GymBro staging - API keys") holds the staging branch id `58f26f81-aa11-4fc0-86d5-c71b0c313e2c` since November 7, 2026 (D368); releases built before then carry a placeholder and show no branch screens. Updates do not need it.
 
 ## Publishing
@@ -18,6 +18,17 @@ node scripts/desktop-release.mjs --version X.Y.Z [--dry-run]
 The script refuses a dirty tree, a HEAD that is on no remote branch, and a version that is not newer than the latest release. Staging releases may come from any pushed branch; the release notes name the commit and branch. The version is not committed: it is passed to the build and recorded in the tag `desktop-vX.Y.Z` and the release `vX.Y.Z`. `--dry-run` builds and checks the files but uploads and tags nothing.
 
 It uploads the installer, its `.blockmap` and `latest.yml`. electron-builder writes dashes for the spaces in the product name in `latest.yml`, while GitHub would store a file with spaces under dots. The script uploads copies with the dashed names that `latest.yml` lists.
+
+## Checking a build before publishing
+
+Playwright cannot start the packaged app with `_electron.launch`, because the build turns off Node's inspect flags (`enableNodeCliInspectArguments: false`).
+
+Use Chromium's debugging port instead:
+1. Start `apps/desktop/release/win-unpacked/GymBro Staff Staging.exe` with `--user-data-dir=<a temporary folder>` and `--remote-debugging-port=<port>`. The temporary folder keeps it apart from an installed app.
+2. Attach with `chromium.connectOverCDP`.
+3. Stop the app by its PID when done.
+
+The build admits every account at the one branch it was built with (`MAIN_VITE_PILOT_BRANCH_ID`). An account of another organization, such as the store-review demo trainer, therefore stops at "the account is waiting for approval" after its code. On November 9, 2026, 0.2.0 was checked this way up to that screen: the sign-in code request and the code check worked against staging. The PIN step needs an account of the built branch, which on staging waits for WhatsApp codes.
 
 ## Installing
 

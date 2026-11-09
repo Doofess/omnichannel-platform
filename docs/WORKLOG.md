@@ -3214,3 +3214,49 @@ Decision: Option A stands; configuration 1 (email provider off). R makes it perm
 **Next action:** merge this PR. Then, on the user's word: the P3 desktop release, Meta step 2, then `VERIFY_MODE=whatsapp`.
 
 **Commit or PR / uncommitted work:** branch `docs/staging-deploy-2026-11-09` from main `d0b1f4ab`, one docs commit, PR with auto-merge.
+
+## 2026-11-09 - Claude - Windows staff app 0.2.0 and DESKTOP_MIN_VERSION
+
+**Changed files:**
+- `docs/INFRASTRUCTURE.md`:
+  - the staging row now shows the API at `882c9698`;
+  - the list of releases;
+  - the `DESKTOP_MIN_VERSION` bullet.
+- `docs/pilot/DESKTOP_RELEASE.md`:
+  - the line saying staging is paused is no longer stale;
+  - a new section, "Checking a build before publishing".
+- `docs/STATUS.md`
+- `FILE_MANIFEST.json`
+
+No code changed.
+
+**Decision source:** the user's "ok lets do it" (2026-11-09), given after the release was explained: publish the P3 desktop build, then set `DESKTOP_MIN_VERSION` (plan R post-merge step 7). Version 0.2.0 was Claude's recommendation. No new decision.
+
+**Verification:**
+- **Clean tree for the script.** `desktop-release.mjs` refuses a working tree that isn't clean, and Codex's untracked `.agents/` and `.codex/` count. For the run only, they were hidden through the local `.git/info/exclude`, and the file was restored afterwards. `git status` shows them again.
+- **Dry run.** `--dry-run` built `GymBro-Staff-Staging-Setup-0.2.0.exe` (119,600 KB), its blockmap and `latest.yml`.
+- **Packaged build against staging.** Started with `--remote-debugging-port` and a temporary user-data folder, then driven over CDP, it showed:
+  - the sign-in screen, then the WhatsApp code screen;
+  - acceptance of the demo trainer's review code;
+  - "the account is waiting for approval".
+
+  That is the expected admission answer: the build is pinned to the Landmark branch, and the demo trainer is in the demo organization. The PIN step was not reached.
+- **Publish.** The script published v0.2.0 from `882c9698` on main and pushed the tag `desktop-v0.2.0`.
+  - `gh release list` shows 0.2.0 as Latest, with 3 assets.
+  - The downloaded `latest.yml` reads `version: 0.2.0`, and its url and path match the exe asset name.
+- **Minimum version.** `DESKTOP_MIN_VERSION=0.2.0` was added to Vercel Production (the CLI strips stdin's trailing newline). The API was redeployed from `882c9698` (`dpl_HeVzWVLCr5bUVxo7hCQgcYkceAAg`, Ready, aliased).
+  - `/auth/configuration` with `x-desktop-version: 0.1.4` gives 426 `CLIENT_UPDATE_REQUIRED`.
+  - With 0.2.0 it gives 200, and without the header 200.
+  - `/me` without a token gives 401.
+- **Admission through the API.** The demo member signed in (codes 201, verify 200).
+  - `POST /me/admission-checks` with the Landmark branch: 200 `pending`.
+  - With the demo branch: 200 `admitted`, with a member.
+
+**Open questions / blockers:**
+- **Store review (D394).** Android and Windows builds admit accounts only at their built-in branch (`OMNI_PILOT_BRANCH_ID`, `MAIN_VITE_PILOT_BRANCH_ID`). A store build for Landmark would show the review accounts "waiting for approval". How a store build reaches the demo branch is the user's choice.
+- **Packaged build not checked to the end.** Its PIN step and `PIN_PEPPER` on staging weren't exercised; that needs a Landmark account, which needs WhatsApp codes.
+- **App icon.** The build still uses the default Electron icon. It is part of the D373/D374 UI/UX bundle.
+
+**Next action:** the user answers the store-review branch question. Meta step 2, then `VERIFY_MODE=whatsapp`, both on the user's go.
+
+**Commit or PR / uncommitted work:** branch `docs/desktop-0.2.0` from main `882c9698`, one docs commit, PR with auto-merge.

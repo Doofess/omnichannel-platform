@@ -42,7 +42,7 @@ The user created the staging cloud resources and directed this setup on October 
 
 | Part | Staging value |
 |---|---|
-| Supabase | Project `gymbro-staging`, ref `gjfthqplmcusedzpkcka`, `eu-central-1`, Free, Postgres 17.11; all migrations applied with `supabase db push` (last on November 9, 2026: through `20261109000100`, with the API at `d0b1f4ab`); JWT signing key ES256 |
+| Supabase | Project `gymbro-staging`, ref `gjfthqplmcusedzpkcka`, `eu-central-1`, Free, Postgres 17.11; all migrations applied with `supabase db push` (last on November 9, 2026: through `20261109000100`, with the API at `882c9698`, which is the code of `d0b1f4ab` plus docs); JWT signing key ES256 |
 | API | Vercel project `gymbro-api-staging` (root directory `apps/api`, Node 24.x, `fra1`), public at `https://gymbro-api-staging.vercel.app` (production target of the staging project; previews keep Vercel authentication) |
 | Environment | `API_DATABASE_URL` (transaction pooler, port 6543, `app_api_authenticator.<ref>`, `sslmode=require`), `REQUEST_DIGEST_KEY`, `PUSH_TOKEN_KEY` as sensitive values; `SUPABASE_URL`, `VERIFY_MODE` (`whatsapp` deployed, `dev` local only and refused on Vercel, `disabled` sends nothing, `fake` tests only; staging stays `disabled` until the Meta template is approved and live sending is authorized), `VERIFY_CODE_KEY` (base64, at least 32 bytes; required for `whatsapp` and `dev`; `disabled` uses a random key; a sensitive value; staging value is in "GymBro staging - API keys"), `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME` as sensitive values (required only with `VERIFY_MODE=whatsapp`; `WHATSAPP_GRAPH_VERSION` defaults to `v27.0`); set for Preview and Production. Phone sign-in adds `SUPABASE_SECRET_KEY`, `PIN_PEPPER`, `IP_KEY` and `REVIEW_LOGINS` (see "Hosted Auth settings and staging env recipe" below) |
 | Secrets | 1Password, Projects vault: the two login-role passwords and the database owner password in the GymBro Supabase note; the API keys in "GymBro staging - API keys"; the WhatsApp values in "GymBro - WhatsApp" (empty; the owner fills it in, see pilot/WHATSAPP_SETUP.md); `apps/api/.env.op` holds only `op://` references. 1Password is the source of truth and every new secret is stored there when created (D199). Never in Git |
@@ -100,7 +100,7 @@ R6 left a random password, never recorded, in GoTrue on the demo member. It is u
 - `REVIEW_LOGINS` is a JSON list of `{phone_e164, code}` with at least two entries, the member first and the trainer second. `pnpm review:seed-demo` takes it through `SETUP_DATABASE_URL` (through `op run` for staging).
 - The seed keeps the phones of demo rows that already exist. Changing the `REVIEW_LOGINS` numbers after a seed does not move them.
 - With `VERIFY_MODE=disabled`, every listed non-review number still gets 201 from `POST /auth/sign-in/codes` and nothing is sent; the API logs one `code_send_failed` `CODE_UNAVAILABLE` line per request. That is expected.
-- `DESKTOP_MIN_VERSION` is set after the first post-P3 desktop release. Until then, old desktop builds (0.1.4 and earlier) get 404 on the removed routes.
+- `DESKTOP_MIN_VERSION`: on November 9, 2026, the first post-P3 desktop release, 0.2.0, was published, and `DESKTOP_MIN_VERSION=0.2.0` was set in Vercel Production. It is in force from deployment `dpl_HeVzWVLCr5bUVxo7hCQgcYkceAAg`: a request with `x-desktop-version: 0.1.4` gets 426 `CLIENT_UPDATE_REQUIRED`, while 0.2.0 and requests without the header get 200. Before that, 0.1.4 and earlier got 404 on the removed routes.
 
 ## Firebase (messaging only) — plan 26, D268
 
@@ -108,7 +108,9 @@ The user's Firebase project serves only FCM for the native Android app (Supabase
 
 ## Windows desktop releases — desktop plan 3, D359-D365
 
-The staging Windows staff app is distributed only through the public GitHub repository `Doofess/gymbro-desktop-releases` (D360), which holds no source code. Each release (tag `vX.Y.Z`, title `GymBro Staff Staging X.Y.Z`) carries the unsigned installer, its `.blockmap` and `latest.yml`, which electron-updater reads as the update feed. The source commit is tagged `desktop-vX.Y.Z` in the private code repository. The Android and iOS apps are distributed and updated only through Google Play and the App Store (D360, D119). Releases are built on the operator's PC (D361); the runbook is `docs/pilot/DESKTOP_RELEASE.md`.
+The staging Windows staff app is distributed only through the public GitHub repository `Doofess/gymbro-desktop-releases` (D360), which holds no source code. Each release (tag `vX.Y.Z`, title `GymBro Staff Staging X.Y.Z`) carries the unsigned installer, its `.blockmap` and `latest.yml`, which electron-updater reads as the update feed. The source commit is tagged `desktop-vX.Y.Z` in the private code repository. The Android and iOS apps are distributed and updated only through Google Play and the App Store (D360, D119). Releases are built on the operator's PC (D361); the runbook is `docs/pilot/DESKTOP_RELEASE.md`. Releases so far:
+- 0.1.2 to 0.1.4, November 6, 2026, before phone sign-in;
+- 0.2.0, November 9, 2026, built from `882c9698` (tag `desktop-v0.2.0`), the first with phone sign-in and the PIN.
 
 | Variable | Where | Meaning |
 |---|---|---|
