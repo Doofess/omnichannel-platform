@@ -117,6 +117,14 @@ export type TemplateArgs = {
   credit_request_approved: { member_name: string; request_kind: CreditRequestKind; note: string | null };
   /** Requester-facing: the request was rejected. */
   credit_request_rejected: { member_name: string; request_kind: CreditRequestKind; note: string | null };
+  /** Giver-facing (D400): someone else booked a tour for them. The guest is never named. */
+  tour_booked_for_you: { actor_name: string; starts_at: Temporal.Instant };
+  /** Giver-facing: someone else moved their tour. */
+  tour_moved_for_you: { actor_name: string; from: Temporal.Instant; to: Temporal.Instant };
+  /** Giver-facing: someone else cancelled their tour. */
+  tour_cancelled_for_you: { actor_name: string; starts_at: Temporal.Instant };
+  /** Previous-giver-facing: the tour was given to another receptionist. */
+  tour_taken_from_you: { actor_name: string; starts_at: Temporal.Instant };
 };
 
 export type TemplateKey = keyof TemplateArgs;
@@ -153,6 +161,10 @@ export const TEMPLATE_KEYS = [
   'credit_request_no_charge',
   'credit_request_approved',
   'credit_request_rejected',
+  'tour_booked_for_you',
+  'tour_moved_for_you',
+  'tour_cancelled_for_you',
+  'tour_taken_from_you',
 ] as const satisfies readonly TemplateKey[];
 
 // --- formatting -----------------------------------------------------------------------------
@@ -776,6 +788,60 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     en: (a) => ({
       title: 'Request rejected',
       body: `Your ${REQUEST_KIND_EN[a.request_kind]} request for ${a.member_name} was rejected.${noteEn(a.note)}`,
+    }),
+  },
+
+  // Tour notices (D400). The action is in the passive, the actor is named separately, and nothing names the guest,
+  // so no Hebrew word here depends on anyone's gender; the three forms are the same wording.
+  tour_booked_for_you: {
+    args: { actor_name: 'string', starts_at: 'instant' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'נקבע לך סיור',
+      body: `נקבע לך סיור ב-${dtHe(a.starts_at)}. נקבע על ידי ${a.actor_name}.`,
+    })),
+    en: (a) => ({
+      title: 'Tour booked for you',
+      body: `A tour was booked for you on ${dtEn(a.starts_at)}. Booked by ${a.actor_name}.`,
+    }),
+  },
+
+  tour_moved_for_you: {
+    args: { actor_name: 'string', from: 'instant', to: 'instant' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'הסיור שלך הוזז',
+      body: `הסיור שלך הוזז מ-${dtHe(a.from)} אל ${dtHe(a.to)}. הוזז על ידי ${a.actor_name}.`,
+    })),
+    en: (a) => ({
+      title: 'Your tour was moved',
+      body: `Your tour was moved from ${dtEn(a.from)} to ${dtEn(a.to)}. Moved by ${a.actor_name}.`,
+    }),
+  },
+
+  tour_cancelled_for_you: {
+    args: { actor_name: 'string', starts_at: 'instant' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'הסיור שלך בוטל',
+      body: `הסיור שלך ב-${dtHe(a.starts_at)} בוטל. בוטל על ידי ${a.actor_name}.`,
+    })),
+    en: (a) => ({
+      title: 'Your tour was cancelled',
+      body: `Your tour on ${dtEn(a.starts_at)} was cancelled. Cancelled by ${a.actor_name}.`,
+    }),
+  },
+
+  tour_taken_from_you: {
+    args: { actor_name: 'string', starts_at: 'instant' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'סיור הועבר ממך',
+      body: `הסיור שלך ב-${dtHe(a.starts_at)} הועבר לאיש צוות אחר. הועבר על ידי ${a.actor_name}.`,
+    })),
+    en: (a) => ({
+      title: 'Tour taken from you',
+      body: `Your tour on ${dtEn(a.starts_at)} was given to another staff member. Changed by ${a.actor_name}.`,
     }),
   },
 };

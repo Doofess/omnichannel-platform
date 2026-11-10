@@ -38,6 +38,10 @@ const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
   credit_request_no_charge: { member_name: 'Avi', requester_name: 'Dana', starts_at: T },
   credit_request_approved: { member_name: 'Avi', request_kind: 'free_workout', note: 'ok' },
   credit_request_rejected: { member_name: 'Avi', request_kind: 'no_charge_cancel', note: null },
+  tour_booked_for_you: { actor_name: 'Dana', starts_at: T },
+  tour_moved_for_you: { actor_name: 'Dana', from: T, to: T2 },
+  tour_cancelled_for_you: { actor_name: 'Dana', starts_at: T },
+  tour_taken_from_you: { actor_name: 'Dana', starts_at: T },
 };
 
 const EN: Locale = { language: 'en', form: 'slash' };
@@ -89,7 +93,7 @@ describe('assignment notices (D124)', () => {
 describe('render', () => {
   it('covers_every_key', () => {
     expect([...TEMPLATE_KEYS].sort()).toEqual(Object.keys(ARGS).sort());
-    expect(TEMPLATE_KEYS).toHaveLength(31);
+    expect(TEMPLATE_KEYS).toHaveLength(35);
   });
 
   for (const key of Object.keys(ARGS) as TemplateKey[]) {

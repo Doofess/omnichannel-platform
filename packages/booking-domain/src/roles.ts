@@ -91,6 +91,9 @@ const GRANTS = {
   'staff.grant_branch_manager': [A, X],
   'staff.sessions_revoke': FAMILY_NO_FITNESS,
   'accounts.recover': FAMILY_NO_FITNESS, // D097 as revised: the fitness manager is left out, as for members.admission
+  'tours.read': [R, ...FAMILY],
+  'tours.manage_own': [R],
+  'tours.manage': FAMILY_NO_FITNESS,
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof GRANTS;
