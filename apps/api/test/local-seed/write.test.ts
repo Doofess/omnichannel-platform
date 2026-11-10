@@ -11,12 +11,13 @@ import {
 import { createDb } from '../../src/db/client.js';
 import { randomUUID } from 'node:crypto';
 
-import { planAppointments, seedWeeks, type PlannedAppointment } from '../../src/local-seed/schedule.js';
+import { planAppointments, planTours, seedWeeks, type PlannedAppointment } from '../../src/local-seed/schedule.js';
 import {
   deactivateSeededInactive,
   emptyReport,
   scopedId,
   seedAppointments,
+  seedTours,
   seedPeopleAndAvailability,
   type SeedReport,
 } from '../../src/local-seed/write.js';
@@ -322,5 +323,27 @@ describe('trainer settings', () => {
       select staff_id::text as staff_id, min_notice_hours::int as h from app.trainer_settings where organization_id = ${w.b.orgId}`;
     expect(after).toHaveLength(trainers.length);
     expect(after.find((r) => r['staff_id'] === scopedId(w.b, other.key))!['h']).toBe(30);
+  }, 180_000);
+});
+
+describe('seedTours', () => {
+  it('writes the planned tours, erased one included, and a second run adds none', async () => {
+    const f = await fullWorld();
+    const plan = planTours(f.roster, today);
+    const report = await seedTours(owner, f.b, plan, emptyReport());
+    expect(report.created['tours']).toBeGreaterThan(0);
+    for (const k of Object.keys(report.skipped)) expect(['tour_giver_not_active', 'slot_taken'], k).toContain(k);
+    const rows = await owner`
+      select giver_staff_id::text as giver, guest_name, guest_phone_e164, guest_erased_at, attended, joined, joined_source
+        from app.tours where branch_id = ${f.b.branchId}`;
+    expect(rows).toHaveLength(report.created['tours']!);
+    const second = rows.find((r) => r['giver'] !== scopedId(f.b, f.roster.staff.find((s) => s.signIn && s.role === 'receptionist')!.key));
+    expect(second).toBeDefined();
+    const erased = rows.filter((r) => r['guest_erased_at'] !== null);
+    expect(erased).toHaveLength(1);
+    expect(erased[0]!['guest_name']).toBeNull();
+    expect(rows.some((r) => r['joined'] && r['joined_source'] === 'staff')).toBe(true);
+    const again = await seedTours(owner, f.b, plan, emptyReport());
+    expect(again.created['tours'] ?? 0).toBe(0);
   }, 180_000);
 });
