@@ -5,6 +5,9 @@
 --    time-block trigger (20261110000100_tours.sql), which raises staff_time_blocks_no_overlap when the same person holds a
 --    tour at that time (one person may hold several roles). That is the same kind of collision, so it is a skip too.
 --    Only the constraint test is widened; the rest is copied unchanged.
+-- 2. app.tour_mark_joined (20261110000100_tours.sql) matched tours whose guest data is still unerased. A tour that ended
+--    more than 90 days ago counts as erased (D398) even while the sweep lags, so its phone must not be read to mark it
+--    joined: the match adds the same 90-day window.
 
 CREATE OR REPLACE FUNCTION app.book_standing_occurrence(
   p_slot uuid, p_local_date date, p_starts_at timestamptz, p_ends_at timestamptz,
@@ -209,3 +212,25 @@ REVOKE ALL ON FUNCTION app.book_standing_occurrence(uuid, date, timestamptz, tim
   FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.book_standing_occurrence(uuid, date, timestamptz, timestamptz, uuid, uuid, uuid, boolean, uuid)
   TO app_api, app_worker;
+
+-- 2. app.tour_mark_joined ----------------------------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION app.tour_mark_joined() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE app.tours t
+     SET joined = true, joined_source = 'auto', joined_at = pg_catalog.now()
+   WHERE t.organization_id = NEW.organization_id
+     AND t.guest_phone_e164 = NEW.phone_e164
+     AND t.status = 'confirmed'
+     AND t.starts_at <= pg_catalog.now()
+     AND t.guest_erased_at IS NULL
+     AND t.ends_at > pg_catalog.now() - interval '90 days'
+     AND NOT t.joined;
+  RETURN NULL;
+END
+$$;
+REVOKE ALL ON FUNCTION app.tour_mark_joined() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.tour_mark_joined() TO app_api;

@@ -797,6 +797,26 @@ describe('automatic joined (D401)', () => {
     expect(await joined(id)).toMatchObject({ joined: true, source: 'auto' });
   });
 
+  it('a tour that ended more than 90 days ago is not read for its phone while the sweep lags; one that ended 89 days ago is still marked', async () => {
+    const w = await openBranch();
+    const lateP = randomPhone();
+    const lateTour = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(90 * DAY + 11 * MIN), // ended 90 days and a minute ago; the sweep has not run
+      over: { guest_phone_e164: lateP },
+    });
+    const freshP = randomPhone();
+    const freshTour = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(89 * DAY + 10 * MIN), // ended 89 days ago
+      over: { guest_phone_e164: freshP },
+    });
+    await seedMember(w.b, { phone: lateP });
+    await seedMember(w.b, { phone: freshP });
+    expect(await joined(lateTour)).toMatchObject({ joined: false, source: null });
+    expect(await joined(freshTour)).toMatchObject({ joined: true, source: 'auto' });
+  });
+
   it('an active member from before the tour started, a future tour, a cancelled tour and an erased tour stay unmarked', async () => {
     const w = await openBranch();
     const phone = randomPhone();
