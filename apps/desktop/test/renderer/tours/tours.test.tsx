@@ -379,6 +379,8 @@ describe('the tour detail', () => {
     const sent = call.mock.calls.filter((c) => c[0] === 'moveTour')[0]!;
     expect(sent[3]).toMatchObject({ starts_at: '2026-10-26T09:15:00Z', expected_version: 1 });
     expect(dialog()?.querySelector('[data-testid="tour-giver"]')).not.toBeNull();
+    // the move dialog leaves the tour's own time out of its giver's busy flag; booking sends no tour_id
+    expect(call.mock.calls.filter((c) => c[0] === 'tourGivers').at(-1)![3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', tour_id: 'T1' });
   });
 });
 

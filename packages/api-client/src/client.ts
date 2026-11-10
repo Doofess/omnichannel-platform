@@ -522,7 +522,7 @@ export function createApiClient(o: ApiClientOptions) {
     tours: (branchId: string, role: ActingRole, q: { from: string; to: string; giver_staff_id?: string }): Promise<Tour[]> =>
       allPages(`/branches/${e(branchId)}/tours`, Tour, role, q),
     tour: (branchId: string, id: string, role: ActingRole): Promise<Tour> => one('GET', tourPath(branchId, id), Tour, { role }),
-    tourGivers: (branchId: string, role: ActingRole, q?: { starts_at?: string }): Promise<TourGiver[]> =>
+    tourGivers: (branchId: string, role: ActingRole, q?: { starts_at?: string; tour_id?: string }): Promise<TourGiver[]> =>
       one('GET', `/branches/${e(branchId)}/tour-givers`, z.array(TourGiver), { role, query: qs(q) }),
     bookTour: (branchId: string, b: CreateTourBody, role: ActingRole, m?: Mutation): Promise<Tour> =>
       write('POST', `/branches/${e(branchId)}/tours`, Tour, b, role, m),

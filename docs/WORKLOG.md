@@ -3453,3 +3453,29 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user reviews the Hebrew and the open question above; then a small follow-up for the move dialog's own-giver label and the stepper labels if wanted.
 
 **Commit or PR / uncommitted work:** branch `feat/tours`, PR with auto-merge.
+
+## 2026-11-10 - Claude - Tours follow-up
+
+**Changed files:**
+- `docs/DECISIONS.md`: D405 (the tours Hebrew approved), D406 (the three rulings confirmed), D407 (a trainer who is also a receptionist works one role at a time; members' offered times leave out their assigned trainer's tours; shifts stay with employee scheduling).
+- `supabase/migrations/20261110000300_member_busy_tours.sql`: `app.provider_busy` also gives a member the start and end of their assigned trainer's tours in the context branch, and nothing else about the tour.
+- `apps/api/src/routes/tours.ts`, `packages/api-contract` (with the regenerated `openapi.json`), `packages/api-client`: `GET /tour-givers` takes an optional `tour_id` that leaves the tour's own time out of its own giver's busy time; a malformed id is `INVALID_REQUEST`, an unreadable one `NOT_FOUND`.
+- `apps/desktop/src/renderer/tours/TourDialog.tsx`, `apps/android/.../api/Endpoints.kt`, `apps/android/.../tours/TourDetailViewModel.kt`: the move dialog sends the tour's id; booking a new tour sends none.
+- `apps/android/.../tours/TourFields.kt`: the −5 and +5 step labels are wrapped in a left-to-right isolate, so they no longer show as "5−" and "5+" in Hebrew.
+- Tests: `tests/integration/db/tours.test.ts`, `apps/api/test/availability-offered.test.ts`, `apps/api/test/tours.test.ts`, `apps/desktop/test/renderer/tours/tours.test.tsx`, Android `TourDetailTest`, `TourBookTest` and the new `TourTimeFieldsTest`.
+- `docs/pilot/DATA_MODEL_AND_API.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/STATUS.md`, the plan `docs/superpowers/plans/2026-11-10-tours-follow-up.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the plan's five tasks were run, Task 3 by a Sonnet worker and the rest inline, each test seen to fail first (the Android `tour_id` pass-through was tested only after the change). A fresh Opus review of the whole branch found no Critical or Important issue. On the emulator the manager (050-970-0001) opened a receptionist's tour on 11/11 at 08:40-08:50, chose Move and stepped −5: at 08:35-08:45 the receptionist's chip stayed free (no "אין זמן פנוי"), the buttons read "−5" and "+5" with the sign first, and the move went through. The member side was checked by the database and API tests only.
+
+**Decision source:** the user's message of 2026-11-10 ("hebrew is approved", a trainer can also be a receptionist but not both roles at the same time, "the three calls are ok") and their choice to hide tour times from members, recorded as D405-D407. Claude's rulings: the worker booked an extra slot in three `tour_id` tests to keep clear of a neighbouring tour; an unreadable `tour_id` is tested with a random UUID.
+
+**Verification:** after `npx supabase db reset`, `bash scripts/gate.sh`: typecheck ok, db 1468/1468, api 1690 passed and 17 skipped, desktop 1016/1016, hooks 0 failed. The same two failures as on the tours PR, which this branch does not cause: `apps/api/test/sign-in-real.test.ts` fails at collection ("supabaseKey is required", `SUPABASE_SECRET_KEY` unset) and `packages/member-import/test/paths.test.ts` fails only inside a nested worktree (domain 856/857). `bash scripts/android-gate.sh`: 1853 tests passed (1 skipped), drift, Kotlin models, strings and calendar vectors ok.
+
+**Open questions / blockers:**
+- Deferred minors from the review: a member's free windows show the exact 10-minute gap where their trainer gives a tour (no tour data, but the length hints at one); the trainer's tours at another branch are not left out of a member's offered times (the booking is still refused; one branch in the pilot); `TourTimeFieldsTest` pins the label text, not the drawn order.
+- Still open from the tours PR: "Now" at the exact 5-minute boundary or with client clock skew can give "appointment in the past"; correcting a guest's phone does not re-run auto-join; the worker's giver check for notices is looser than the database's; `nextFreeTourStart` steps through up to 288 candidates.
+- `apps/api/test/sign-in-real.test.ts` fails at collection locally when `SUPABASE_SECRET_KEY` is unset (also on `main`).
+
+**Next action:** none for tours unless the user picks up a deferred minor.
+
+**Commit or PR / uncommitted work:** branch `feat/tours-follow-up`, PR with auto-merge.

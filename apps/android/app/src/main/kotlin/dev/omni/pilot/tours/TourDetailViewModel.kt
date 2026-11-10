@@ -237,7 +237,7 @@ class TourDetailViewModel(
     private suspend fun loadMoveGivers() {
         val form = _extras.value.move ?: return
         try {
-            val givers = api.tourGivers(branchId, role, form.slot.startsAt().toString())
+            val givers = api.tourGivers(branchId, role, form.slot.startsAt().toString(), current()?.id)
             _extras.update { e -> e.move?.let { e.copy(move = it.copy(givers = givers)) } ?: e }
         } catch (e: CancellationException) {
             throw e

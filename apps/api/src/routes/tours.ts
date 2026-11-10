@@ -147,13 +147,26 @@ export function tourRoutes(deps: AppDeps): Hono<AppEnv> {
     assertMayRead(actor);
     const q = c.req.query();
     const startsAt = instantParam(q, 'starts_at', false);
+    const tourId = uuidParam(q, 'tour_id');
     const branchId = actor.branchId ?? invalid('branch_id', 'Required.');
+    const now = nowOf(deps);
     const data = await withActor(deps.db, actor, async (tx) => {
       const givers = await listGivers(tx, branchId);
+      // A move may reuse the tour's own time: its exact range stops counting as busy, for its own giver only.
+      const own = tourId === undefined ? undefined : await getTour(tx, tourId, now);
+      if (tourId !== undefined && own === undefined) throw new DomainError('NOT_FOUND');
       if (startsAt === undefined) return givers;
       const endsAt = startsAt.add({ minutes: TOUR_MINUTES });
       const out: { staff_id: string; display_name: string; free: boolean }[] = [];
-      for (const g of givers) out.push({ ...g, free: (await busyRanges(tx, g.staff_id, startsAt, endsAt)).length === 0 });
+      for (const g of givers) {
+        let busy = await busyRanges(tx, g.staff_id, startsAt, endsAt);
+        if (own !== undefined && own.status === 'confirmed' && own.giver_staff_id === g.staff_id) {
+          const s = Temporal.Instant.from(own.starts_at);
+          const e = Temporal.Instant.from(own.ends_at);
+          busy = busy.filter((r) => !(Temporal.Instant.compare(r.startsAt, s) === 0 && Temporal.Instant.compare(r.endsAt, e) === 0));
+        }
+        out.push({ ...g, free: busy.length === 0 });
+      }
       return out;
     });
     return ok(c, data);

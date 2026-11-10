@@ -230,7 +230,7 @@ const TourListQuery = z.strictObject({
   cursor: z.string().optional(),
 });
 const PreparedTourQuery = z.strictObject({ language: z.enum(['he', 'en']).optional() });
-const TourGiversQuery = z.strictObject({ starts_at: z.string().optional() });
+const TourGiversQuery = z.strictObject({ starts_at: z.string().optional(), tour_id: z.string().uuid().optional() });
 const PreparedReminderQuery = z.strictObject({ language: z.enum(['he', 'en']).optional(), member_id: z.string().optional() });
 const AppointmentTypesQuery = z.strictObject({ limit: z.string().optional(), cursor: z.string().optional() });
 const ProvidersQuery = z.strictObject({

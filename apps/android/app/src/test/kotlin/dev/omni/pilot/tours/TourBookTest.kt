@@ -158,6 +158,7 @@ class TourBookTest {
         assertEquals(listOf("g1", "g2"), mgr.state.value.givers.map { it.staff_id })
         assertEquals(listOf(false, true), mgr.state.value.givers.map { it.free })
         assertTrue("the giver list is asked for the chosen start", fake.requestsTo("GET", GIVERS).last().query.contains("starts_at="))
+        assertFalse("a new tour has no tour_id", fake.requestsTo("GET", GIVERS).last().query.contains("tour_id"))
         mgr.pickGiver("g2")
         mgr.setName("Guy")
         mgr.setPhone("0501234567")

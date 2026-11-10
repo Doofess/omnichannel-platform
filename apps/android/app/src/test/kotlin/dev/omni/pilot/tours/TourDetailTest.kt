@@ -144,6 +144,8 @@ class TourDetailTest {
         assertEquals("2026-11-02T08:05:00Z", b.getValue("starts_at").jsonPrimitive.content)
         assertEquals("g2", b.getValue("giver_staff_id").jsonPrimitive.content)
         assertEquals(3, b.getValue("expected_version").jsonPrimitive.content.toInt())
+        // the move form asks for the givers with the tour's id, so its own time is left out of its giver's busy flag
+        assertTrue(fake.requestsTo("GET", GIVERS).last().query.contains("tour_id=t1"))
     }
 
     @Test fun `a receptionist moves without naming a giver`() = runBlocking {

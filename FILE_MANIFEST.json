@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 35608,
-      "sha256": "406b98d04e8f981d86b234bb47d43b7351bf687b2d669c5965a5cbe17b17a2fd"
+      "bytes": 35724,
+      "sha256": "69d7ae8d6fe7b0ab3dc31531fb0f5e537b96d56341b1ac551b5fdc93e4384d29"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 25688,
-      "sha256": "9c649b79c10163b079f6445f0bd50303eb1c112c74a168112db4c2c64229fd1c"
+      "bytes": 25812,
+      "sha256": "bd98d447373b4fc50f08ace5e17476d6998a812cf0b42943ce81aaf7b79a03e2"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 268041,
-      "sha256": "4f65d9c90271bb67997603c27ea1de2aa030d3e23ed559fde8c359dd8fdc5f40"
+      "bytes": 269712,
+      "sha256": "c369142714bf37c4bfb83efe7aae7046b09f6416202dfce312babf08973509bc"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 245989,
-      "sha256": "ddc89903e0618a85285f7e966b4737df7c710e88ebc99562e7f035e11165da0f"
+      "bytes": 246263,
+      "sha256": "457a3befe59c6fd2bcb9c317c6e06d21702677a7e3c4e0b023f2f554909e4c78"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 74612,
-      "sha256": "b0cfd0093c3b43edc574bc087a07533ea56861c3f751a95752f62701bdb1dc42"
+      "bytes": 75310,
+      "sha256": "17a40748bfb406385891d0a71e06b0bf180647de714dfaf8ddd439334204329f"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 502079,
-      "sha256": "69db6beec03c03b9eeea7f0a6cb2031f525bc6dd01ca5909aab10f79c8a779c0"
+      "bytes": 506350,
+      "sha256": "aed72473cc66395607bd00782400e954bd2ed4927031288ab9f322b91bf658fd"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1490,8 +1490,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 34932,
-      "sha256": "04fabe09b176628cb4d5d54a46e7e0a5c41be3d95646b842d40b4bcdce33026f"
+      "bytes": 37384,
+      "sha256": "0e34b210856b2172b975df8dbfd86db327eac025601e6abd6c72233127c74e68"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -3172,6 +3172,11 @@
       "path": "docs/superpowers/plans/2026-11-10-receptionist-tours.md",
       "bytes": 39200,
       "sha256": "72297b22a003bafc25e2bbedc7c105a03a2f59447186252ea33d82bec5758e0a"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-10-tours-follow-up.md",
+      "bytes": 11938,
+      "sha256": "397d07a100861975b1f530cbee72a8f20d1e5b47893b3c3cedbd6d4051391ea1"
     }
   ]
 }
