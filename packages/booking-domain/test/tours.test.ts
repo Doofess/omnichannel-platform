@@ -221,6 +221,11 @@ describe('nextFreeTourStart', () => {
     const r = nextFreeTourStart(at('2026-11-10T09:00'), at('2026-11-10T10:07'), [], HOURS, NONE);
     expect(r?.equals(at('2026-11-10T10:05'))).toBe(true);
   });
+  it('stays on the local date of from: a late evening from never yields the next morning', () => {
+    // Sunday 23:58 rounds up to Monday 00:00; Monday opens at 06:00, but that is another day
+    const r = nextFreeTourStart(at('2026-11-15T23:58'), early, [], HOURS, NONE);
+    expect(r).toBeNull();
+  });
 });
 
 describe('tour notices', () => {

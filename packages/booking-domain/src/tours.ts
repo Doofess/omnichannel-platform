@@ -105,7 +105,7 @@ export function nextFreeTourStart(
 ): Temporal.Instant | null {
   const floor = Temporal.Instant.compare(from, currentTourMark(now)) >= 0 ? from : currentTourMark(now);
   let candidate = Temporal.Instant.fromEpochMilliseconds(Math.ceil(floor.epochMilliseconds / MARK_MS) * MARK_MS);
-  const date = localDateOf(candidate, PILOT_TIME_ZONE);
+  const date = localDateOf(from, PILOT_TIME_ZONE);
   while (localDateOf(candidate, PILOT_TIME_ZONE).equals(date)) {
     const end = candidate.add({ minutes: TOUR_MINUTES });
     let passes = true;
