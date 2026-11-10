@@ -35,6 +35,8 @@ import { assertRange, instantParam, invalid, nowOf, ts, uuidParam } from './book
 // Every effect of these commands is in their transaction, so a deadlock between two overlapping inserts is rerun.
 const DB_ONLY = { retryTransientDb: true } as const;
 const GUEST_FIELDS = ['guest_name', 'guest_phone_e164'];
+// The cancel note is free text and can name the guest (tours/cancel.ts), so it is keyed like the guest fields.
+const CANCEL_FIELDS = ['note'];
 const LANGUAGES = ['he', 'en'] as const;
 
 /** The acting role must hold tours.read before anything else is looked at. */
@@ -134,7 +136,7 @@ export function tourRoutes(deps: AppDeps): Hono<AppEnv> {
   });
 
   command<MoveTourBody>('/branches/:branch_id/tours/:id/move', 'tour.move', MoveTourBody, moveTour);
-  command<CancelTourBody>('/branches/:branch_id/tours/:id/cancel', 'tour.cancel', CancelTourBody, cancelTour);
+  command<CancelTourBody>('/branches/:branch_id/tours/:id/cancel', 'tour.cancel', CancelTourBody, cancelTour, CANCEL_FIELDS);
   command<EditTourGuestBody>('/branches/:branch_id/tours/:id/guest', 'tour.edit_guest', EditTourGuestBody, editTourGuest, GUEST_FIELDS);
   command<MarkTourBody>('/branches/:branch_id/tours/:id/marks', 'tour.mark', MarkTourBody, markTour);
 

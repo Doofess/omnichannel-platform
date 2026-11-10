@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
@@ -12,7 +12,7 @@ import {
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
 import { at } from './support/booking.js';
-import { testApp, tokenFor } from './support/harness.js';
+import { testApp, testEnv, tokenFor } from './support/harness.js';
 
 // Plan "receptionist tours", Task 4: the /branches/{branch_id}/tours routes over HTTP against the real database (RLS,
 // the tour triggers, the time blocks). Time is pinned through deps.now (Sunday 2027-01-03 08:00 local). January 2027 is
@@ -748,6 +748,32 @@ describe('guest details stay out of everything but the tour row', () => {
       }
     }
     expect(ops.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the cancel note is keyed in the request hash', () => {
+  it('the stored hash of a cancel covers an HMAC of the note, never the note itself', async () => {
+    const start = freshStart();
+    const created = await call(recA, 'receptionist', 'POST', '/tours', { starts_at: start, ...newGuest() });
+    const id = created.body['data']['id'] as string;
+    const note = `Gwen Synthetic ${randomUUID().slice(0, 8)} asked to cancel`;
+    const key = randomUUID();
+    const body = { expected_version: 1, reason: 'other', note };
+    const res = await call(manager, 'manager', 'POST', `/tours/${id}/cancel`, body, { key });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const [row] = await owner`select encode(request_hash, 'hex') as h from app.api_operations where idempotency_key = ${key}`;
+    const scope = JSON.stringify(['manager', b.orgId, b.branchId]);
+    const hashOf = (noteValue: string): string =>
+      createHash('sha256')
+        .update('tour.cancel')
+        .update('\n')
+        .update(scope)
+        .update('\n')
+        .update(JSON.stringify({ ...body, id, note: noteValue }, ['expected_version', 'id', 'note', 'reason']))
+        .digest('hex');
+    const keyed = `hmac:${createHmac('sha256', testEnv.REQUEST_DIGEST_KEY).update(JSON.stringify(note)).digest('hex')}`;
+    expect(row!['h']).not.toBe(hashOf(note));
+    expect(row!['h']).toBe(hashOf(keyed));
   });
 });
 
