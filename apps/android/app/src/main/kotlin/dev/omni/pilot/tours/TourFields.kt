@@ -33,6 +33,7 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
 
@@ -64,7 +65,7 @@ fun TourTimeFields(
         MutedText(str(K.TOURS_TIME))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             // A left-to-right isolate keeps the sign before the digits in Hebrew (a bare "−5" shows as "5−").
-            OmniButton("\u2066−5\u2069", onClick = { onStep(-1) }, variant = ButtonVariant.Secondary, modifier = Modifier.width(72.dp).testTag("$tag-earlier"))
+            OmniButton(isolate("−5"), onClick = { onStep(-1) }, variant = ButtonVariant.Secondary, modifier = Modifier.width(72.dp).testTag("$tag-earlier"))
             Text(
                 str(K.TOURS_RANGE, "from" to slot.rangeText().substringBefore('-'), "to" to slot.rangeText().substringAfter('-')),
                 color = c.text,
@@ -72,7 +73,7 @@ fun TourTimeFields(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).testTag("$tag-range"),
             )
-            OmniButton("\u2066+5\u2069", onClick = { onStep(1) }, variant = ButtonVariant.Secondary, modifier = Modifier.width(72.dp).testTag("$tag-later"))
+            OmniButton(isolate("+5"), onClick = { onStep(1) }, variant = ButtonVariant.Secondary, modifier = Modifier.width(72.dp).testTag("$tag-later"))
         }
         OmniButton(str(K.TOURS_NOW), onClick = onNow, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("$tag-now"))
     }

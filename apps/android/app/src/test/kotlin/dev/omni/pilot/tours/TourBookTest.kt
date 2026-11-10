@@ -218,6 +218,24 @@ class TourBookTest {
         assertEquals(keys[0], keys[1])
     }
 
+    @Test fun `a lost answer on the clock keeps the start it sent, so the retry is the same booking`() = runBlocking {
+        fake.on("GET", GIVERS, page(emptyList()))
+        fake.on("POST", BASE, Answer.NetworkFailure, Answer.Reply(201, """{"data":${tour("new1")},"request_id":"r"}"""))
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        vm.start()
+        vm.setName("Guy")
+        vm.setPhone("0501234567")
+        vm.submit()
+        // the answer was lost at 10:04; Book is pressed again after the 10:05 mark
+        now = Instant.parse("2026-11-02T08:05:20Z")
+        vm.submit()
+        val sent = fake.requestsTo("POST", BASE)
+        assertEquals(2, sent.size)
+        val starts = sent.map { Json.parseToJsonElement(it.body).jsonObject.getValue("starts_at").jsonPrimitive.content }
+        assertEquals(listOf("2026-11-02T08:00:00Z", "2026-11-02T08:00:00Z"), starts)
+        assertEquals(sent[0].headers["idempotency-key"], sent[1].headers["idempotency-key"])
+    }
+
     // ---- screen
 
     @Test fun `the screen shows the range, takes a name and a phone and books`() {

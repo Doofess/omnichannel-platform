@@ -189,8 +189,9 @@ class TourBookViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // A lost answer keeps the key: the same press again is answered once by the server.
-                if (!answerMayBeLost(e)) intent.settle()
+                // A lost answer keeps the key: the same press again is answered once by the server. It also stops
+                // following the clock, so a retry after the next 5-minute mark sends the same start, not a second tour.
+                if (answerMayBeLost(e)) followNow = false else intent.settle()
                 val free = (e as? ApiProblem)?.takeIf { it.code == "SLOT_UNAVAILABLE" }
                 _state.update { it.copy(error = errorRef(e), nextFree = free?.nextFreeStartsAt) }
             }
