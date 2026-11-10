@@ -274,6 +274,26 @@ export async function seedProviderProfile(
   return profileId;
 }
 
+/** A staff member with a live receptionist grant in the branch (D396: the only people who give tours). */
+export async function seedReceptionist(b: Branch): Promise<string> {
+  const staffId = await seedStaff(b.orgId);
+  await owner`
+    insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+    values (${b.orgId}, ${b.branchId}, ${staffId}, 'receptionist', true, true)`;
+  return staffId;
+}
+
+/** A receptionist who is also a consultant (grant and provider profile) in the branch: one person, two kinds of time. */
+export async function seedReceptionistConsultant(
+  b: Branch,
+): Promise<{ staffId: string; profileId: string }> {
+  const p = await seedProvider(b, 'consultant');
+  await owner`
+    insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+    values (${b.orgId}, ${b.branchId}, ${p.staffId}, 'receptionist', true, true)`;
+  return p;
+}
+
 /** A staff member with a live manager grant in the branch. */
 export async function seedManager(b: Branch): Promise<string> {
   const staffId = await seedStaff(b.orgId);
