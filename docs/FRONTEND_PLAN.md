@@ -280,6 +280,13 @@ Draft: layout and wording are proposals. Built in `apps/android` to the [plan 37
 - **Conflicts:** a version conflict re-reads the branch or card and keeps the draft; a reload while the draft has changes keeps the version it started from, so the next Save meets the conflict instead of overwriting another manager's change.
 - **Rulings and Hebrew:** Claude's rulings are in DECISIONS.md "Plan 37b rulings"; the execution and review rulings, the walkthrough and the nine new Hebrew strings are in the WORKLOG entry.
 
+## Receptionist tours (D382, D396-D404, D404 desk start)
+
+- **Desk page first (D404):** when the acting role is receptionist, the Windows app opens on the desk page (today's tours, desk approvals and New tour) and everyone else on the calendar; a person's own section choice then wins, and acting as a role without the desk sends the window to the calendar.
+- **Calendars:** a tour draws in the staff calendars in violet with a hatch and the label "Tour" (Hebrew copy in `packages/strings`), a distinct appointment type colour; a tour hidden from the acting role stays out (D380), but its time still blocks overlaps. Tour detail shows the giver, the guest, status, "came" and "joined" marks (a joined mark set by the backend says so), the prepared WhatsApp button (D399; no call button, D403) and move, cancel (fixed reasons plus Other, D402) and guest-edit dialogs.
+- **New tour:** from the desk page and the calendar on Windows, and from the Home screen on Android (a New tour card for roles that book tours). A manager-family role picks the giver among the branch's receptionists, each marked free or busy for the chosen time.
+- **Android:** a "My tours" entry in the calendar's provider picker shows the receptionist's own tours; an inbox notice about a tour (D400) opens the tour.
+
 ## Review outcome and readiness
 
 Resolved this review: full staff/manager workflows on desktop and phone; member lists plus assigned-trainer self-booking under D101–D102; employee app workspace; one clear role/channel map. Older web-only/customer-only lead sketches are superseded and current documents are reconciled. Hours/announcements remain deferred roadmap proposals; their earlier member web presentation is revised by D146. One role-aware phone app remains a proposal.

@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 30780,
-      "sha256": "a46b18119cb93a412e91e4ec188e7166a51b879517228162da79f69110293918"
+      "bytes": 35424,
+      "sha256": "db1674c4acbe5c4435225a158e3b61b4df566a5393bc5b8fd0082fd772ca99d6"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,8 +500,8 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 22722,
-      "sha256": "d5f4e4e4a50ec4ce201f79123fe2408d53af5c82fc0f840b76d78e19590d8e74"
+      "bytes": 25688,
+      "sha256": "9c649b79c10163b079f6445f0bd50303eb1c112c74a168112db4c2c64229fd1c"
     },
     {
       "path": "docs/DECISIONS.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 63068,
-      "sha256": "5e0ba1baac4b8d83ce440f2825ef1d1c1723e65edd6866e304daf7c59561dbf5"
+      "bytes": 64355,
+      "sha256": "bb0102c3622db6681f1b09caaf97d9d39e1e6e6f7304b0a4895dd7312182f0c1"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 241281,
-      "sha256": "2017b686d84dd6318d335d3ee048766a6f2deb2d6bf554e019b309cbfaff16e2"
+      "bytes": 245989,
+      "sha256": "ddc89903e0618a85285f7e966b4737df7c710e88ebc99562e7f035e11165da0f"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 70916,
-      "sha256": "8af7bd09bb0558ab89bd7b7bcb6c9440083e7de8f00582db45c86888a533fe6a"
+      "bytes": 71602,
+      "sha256": "9d65aa9a6e824001f861bc85480c33b0df85a302e167ff6a725f507ed0eb28f6"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
