@@ -713,7 +713,7 @@ describe('app.provider_busy', () => {
     ]);
   });
 
-  it('does not return tours of another branch, and shows a member nothing of a tour', async () => {
+  it('does not return tours of another branch, and gives a member only the busy time of a tour their trainer gives (D407)', async () => {
     const p = await personWorld();
     const giver = p.person.staffId;
     await insertTour(owner, p.b, { giver, startsAt: at('12:00') });
@@ -728,7 +728,19 @@ describe('app.provider_busy', () => {
     await owner`
       insert into app.trainer_assignments (organization_id, branch_id, member_id, trainer_staff_id, valid_from, reason, actor_role)
       values (${p.b.orgId}, ${p.b.branchId}, ${member.memberId!}, ${trainer.staffId}, now() - interval '2 days', 'test', 'manager')`;
-    expect(await busy(member, p.b, trainer.staffId)).toHaveLength(0);
+    const rows = await busy(member, p.b, trainer.staffId);
+    // times only: provider_busy returns no id, kind or guest
+    expect(rows.map((r) => Object.keys(r).sort())).toEqual([['ends_at', 'starts_at']]);
+    expect(rows.map((r) => [r['starts_at'], r['ends_at']])).toEqual([[new Date(at('12:00')), new Date(at('12:10'))]]);
+    // not for a person who is not the member's trainer
+    expect(await busy(member, p.b, giver)).toHaveLength(0);
+    // nor for a member assigned to someone else
+    const otherTrainer = await seedProvider(p.b, 'trainer');
+    const otherMember = await seedMemberActor(p.b);
+    await owner`
+      insert into app.trainer_assignments (organization_id, branch_id, member_id, trainer_staff_id, valid_from, reason, actor_role)
+      values (${p.b.orgId}, ${p.b.branchId}, ${otherMember.memberId!}, ${otherTrainer.staffId}, now() - interval '2 days', 'test', 'manager')`;
+    expect(await busy(otherMember, p.b, trainer.staffId)).toHaveLength(0);
     const manager = await seedStaffActor(p.b, 'manager', { write: true });
     expect(await busy(manager, p.b, trainer.staffId)).toHaveLength(1);
   });

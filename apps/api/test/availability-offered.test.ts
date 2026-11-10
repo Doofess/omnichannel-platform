@@ -119,4 +119,34 @@ describe('GET /availability: offered_starts', () => {
     expect(d['free_windows']).toEqual([]);
     expect(d['offered_starts']).toEqual([]);
   });
+
+  // D407: a trainer who is also a receptionist gives a tour; the member's offered times leave that time out.
+  it('member: a time the trainer gives a tour is not offered', async () => {
+    const MON = '2027-01-04';
+    const m = await seedMemberActor(w.b);
+    await assignTrainer(w.b, m.memberId, w.trainerA.staffId);
+    await seedPackage(w.b, m.memberId, { count: 5 });
+    const q = {
+      from: '2027-01-03T22:00:00Z',
+      to: '2027-01-04T22:00:00Z',
+      provider_staff_id: w.trainerA.staffId,
+      appointment_type_id: w.typeT,
+    };
+    const startsOf = async (): Promise<string[]> =>
+      (await avail(m, 'member', q))['offered_starts'].map((s: Json) => s['starts_at']);
+    const before = await startsOf();
+    // the Monday window is 08:00-12:00 local with 08:00-09:00 booked: 09:00 to 11:00 local are offered
+    expect(before).toEqual(['2027-01-04T07:00:00Z', '2027-01-04T07:30:00Z', '2027-01-04T08:00:00Z', '2027-01-04T08:30:00Z', '2027-01-04T09:00:00Z']);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${w.b.orgId}, ${w.b.branchId}, ${w.trainerA.staffId}, 'receptionist', true, true)`;
+    await owner`
+      insert into app.tours (organization_id, branch_id, giver_staff_id, starts_at, ends_at, guest_name, guest_phone_e164,
+                             created_by_account_id, created_by_staff_id, created_by_role)
+      values (${w.b.orgId}, ${w.b.branchId}, ${w.trainerA.staffId}, ${at(MON, '10:00')}::timestamptz,
+              ${at(MON, '10:10')}::timestamptz, 'Synthetic Guest', '+972500000407',
+              ${w.trainerA.accountId}, ${w.trainerA.staffId}, 'receptionist')`;
+    // 09:30 and 10:00 local would overlap the 10:00-10:10 tour; 09:00, 10:30 and 11:00 stay offered
+    expect(await startsOf()).toEqual(['2027-01-04T07:00:00Z', '2027-01-04T08:30:00Z', '2027-01-04T09:00:00Z']);
+  });
 });

@@ -500,8 +500,8 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 25688,
-      "sha256": "9c649b79c10163b079f6445f0bd50303eb1c112c74a168112db4c2c64229fd1c"
+      "bytes": 25812,
+      "sha256": "bd98d447373b4fc50f08ace5e17476d6998a812cf0b42943ce81aaf7b79a03e2"
     },
     {
       "path": "docs/DECISIONS.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 245989,
-      "sha256": "ddc89903e0618a85285f7e966b4737df7c710e88ebc99562e7f035e11165da0f"
+      "bytes": 246167,
+      "sha256": "831684b70eec95362c4006b6d96bf8d8c1d26870d066c122561ff4d413261a36"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
