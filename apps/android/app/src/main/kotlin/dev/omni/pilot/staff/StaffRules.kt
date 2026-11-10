@@ -37,6 +37,12 @@ data class StaffPowers(
     val revokesStaffSessions: Boolean,
     /** Change a person's phone number after an ID check (`accounts.recover`, P1). */
     val recoversAccounts: Boolean,
+    /** Read receptionist tours (`tours.read`): the calendar's tour entries. */
+    val seesTours: Boolean,
+    /** Book, move, cancel and mark one's own tours (`tours.manage_own`). */
+    val booksOwnTours: Boolean,
+    /** Book for any receptionist of the branch and change the giver (`tours.manage`). */
+    val booksAnyTour: Boolean,
 )
 
 fun staffPowers(permissions: Set<String>, role: ActingRole): StaffPowers {
@@ -67,6 +73,9 @@ fun staffPowers(permissions: Set<String>, role: ActingRole): StaffPowers {
         revokesMemberSessions = has("members.sessions_revoke"),
         revokesStaffSessions = has("staff.sessions_revoke"),
         recoversAccounts = has("accounts.recover"),
+        seesTours = has("tours.read"),
+        booksOwnTours = has("tours.manage_own"),
+        booksAnyTour = has("tours.manage"),
     )
 }
 

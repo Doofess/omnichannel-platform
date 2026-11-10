@@ -99,6 +99,17 @@ class InboxDetailScreenTest {
         assertEquals("a1", opened)
     }
 
+    @Test fun `a tour target shows the open-tour button for staff and opens it`() {
+        fake.on("GET", path, item("tour", "t1"))
+        var opened: String? = null
+        rule.setOmni { InboxDetailScreen(InboxDetailViewModel(fake.api, "b1", ActingRole.receptionist, "n1"), onBack = {}, onOpenHome = {}, onOpenMember = {}, onOpenTour = { opened = it }) }
+        rule.waitUntil(5_000) { shownTag("inbox-open-tour") }
+        rule.onNodeWithText(hebrew(K.TOURS_OPEN)).assertExists()
+        assertTrue("a tour is no appointment", !shownTag("inbox-open"))
+        rule.onNodeWithTag("inbox-open-tour").performClick()
+        assertEquals("t1", opened)
+    }
+
     @Test fun `a member target shows no button`() {
         fake.on("GET", path, item("member", "m1"))
         rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = {}, onOpenMember = {}, onOpenAppointment = {}) }

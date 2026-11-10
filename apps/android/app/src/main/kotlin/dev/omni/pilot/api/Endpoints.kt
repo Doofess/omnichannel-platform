@@ -98,6 +98,12 @@ import dev.omni.pilot.api.model.SignupProfileBody
 import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.api.model.StopSeriesBody
+import dev.omni.pilot.api.model.CancelTourBody
+import dev.omni.pilot.api.model.CreateTourBody
+import dev.omni.pilot.api.model.EditTourGuestBody
+import dev.omni.pilot.api.model.MoveTourBody
+import dev.omni.pilot.api.model.Tour
+import dev.omni.pilot.api.model.TourGiver
 import dev.omni.pilot.api.model.UnlinkCoupleBody
 import dev.omni.pilot.api.model.UpdatePriceBody
 import dev.omni.pilot.api.model.WithdrawCreditRequestBody
@@ -720,3 +726,68 @@ suspend fun ApiClient.recoverAccount(branchId: String, role: ActingRole, body: R
         role = role,
         mutation = m,
     )
+
+// Receptionist tours (D382, D396-D404): the nine routes of `packages/api-contract/src/tours.ts`.
+
+private fun tourPath(branchId: String, id: String, rest: String = "") = branchPath(branchId, "/tours/${enc(id)}$rest")
+
+/** One page of the confirmed tours that overlap [from, to) (the server caps the span at 744 hours). */
+suspend fun ApiClient.tours(branchId: String, role: ActingRole, from: String, to: String, giverStaffId: String?, cursor: String? = null): Paged<Tour> =
+    list(
+        "GET",
+        branchPath(branchId, "/tours"),
+        Tour.serializer(),
+        role = role,
+        query = buildMap {
+            put("from", from)
+            put("to", to)
+            giverStaffId?.let { put("giver_staff_id", it) }
+            put("limit", ALL_PAGES_LIMIT)
+            cursor?.let { put("cursor", it) }
+        },
+    )
+
+/** The tours that overlap [from, to), all pages. */
+suspend fun ApiClient.toursInRange(branchId: String, role: ActingRole, from: String, to: String, giverStaffId: String?): List<Tour> =
+    allPages { cursor -> tours(branchId, role, from, to, giverStaffId, cursor) }
+
+suspend fun ApiClient.tour(branchId: String, role: ActingRole, id: String): Tour =
+    one("GET", tourPath(branchId, id), Tour.serializer(), role = role)
+
+/** The receptionists who can give a tour; with [startsAt] each carries `free` for that start. */
+suspend fun ApiClient.tourGivers(branchId: String, role: ActingRole, startsAt: String?): List<TourGiver> =
+    list(
+        "GET",
+        branchPath(branchId, "/tour-givers"),
+        TourGiver.serializer(),
+        role = role,
+        query = buildMap { startsAt?.let { put("starts_at", it) } },
+    ).data
+
+suspend fun ApiClient.bookTour(branchId: String, role: ActingRole, body: CreateTourBody, m: Mutation): Tour =
+    one("POST", branchPath(branchId, "/tours"), Tour.serializer(), body, CreateTourBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.moveTour(branchId: String, role: ActingRole, id: String, body: MoveTourBody, m: Mutation): Tour =
+    one("POST", tourPath(branchId, id, "/move"), Tour.serializer(), body, MoveTourBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.cancelTour(branchId: String, role: ActingRole, id: String, body: CancelTourBody, m: Mutation): Tour =
+    one("POST", tourPath(branchId, id, "/cancel"), Tour.serializer(), body, CancelTourBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.editTourGuest(branchId: String, role: ActingRole, id: String, body: EditTourGuestBody, m: Mutation): Tour =
+    one("POST", tourPath(branchId, id, "/guest"), Tour.serializer(), body, EditTourGuestBody.serializer(), role = role, mutation = m)
+
+/** What a mark changes: [attended] only when [setAttended] (null then clears the mark, so the body carries an explicit null), [joined] when given. */
+data class TourMark(val setAttended: Boolean = false, val attended: Boolean? = null, val joined: Boolean? = null)
+
+suspend fun ApiClient.markTour(branchId: String, role: ActingRole, id: String, expectedVersion: Int, mark: TourMark, m: Mutation): Tour {
+    val body = buildJsonObject {
+        if (mark.setAttended) put("attended", mark.attended?.let(::JsonPrimitive) ?: JsonNull)
+        mark.joined?.let { put("joined", JsonPrimitive(it)) }
+        put("expected_version", JsonPrimitive(expectedVersion))
+    }
+    return one("POST", tourPath(branchId, id, "/marks"), Tour.serializer(), body, JsonObject.serializer(), role = role, mutation = m)
+}
+
+/** The prepared WhatsApp message for the guest ([language] `he` or `en`). Nothing is sent and delivery is not tracked (D399, D403). */
+suspend fun ApiClient.preparedTourWhatsapp(branchId: String, role: ActingRole, id: String, language: String): PreparedReminder =
+    one("GET", tourPath(branchId, id, "/prepared-whatsapp"), PreparedReminder.serializer(), role = role, query = mapOf("language" to language))

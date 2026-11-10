@@ -43,9 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Appointment
+import dev.omni.pilot.api.model.Tour
 import dev.omni.pilot.appointments.AppointmentBlock
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.tours.TourBlock
 import dev.omni.pilot.ui.glass.motionEnabled
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
@@ -68,12 +70,14 @@ fun WeekGrid(
     onAppointment: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewer: ActingRole,
+    tours: List<Tour> = emptyList(),
+    onTour: (String) -> Unit = {},
 ) {
     val c = LocalOmniColors.current
     val today = JerusalemTime.today()
-    val columns = remember(week, appts, pxPerHour) {
+    val columns = remember(week, appts, pxPerHour, tours) {
         week.map { d ->
-            val layout = layoutDay(d, appts, emptyList(), START_HOUR, END_HOUR, pxPerHour)
+            val layout = layoutDay(d, appts, emptyList(), START_HOUR, END_HOUR, pxPerHour, tours)
             Triple(d, lanesOf(layout.items, MIN_BLOCK), layout)
         }
     }
@@ -83,7 +87,7 @@ fun WeekGrid(
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val animate = motionEnabled(LocalContext.current)
-    val firstTop = columns.flatMap { it.second }.filter { it.item.kind == LayoutItem.Kind.Appt }.minOfOrNull { it.item.top }
+    val firstTop = columns.flatMap { it.second }.filter { it.item.kind != LayoutItem.Kind.Free }.minOfOrNull { it.item.top }
     val weekStart = week.firstOrNull()
 
     LaunchedEffect(weekStart, firstTop != null) {
@@ -151,8 +155,16 @@ fun WeekGrid(
                             Box(Modifier.offset(y = ((h - START_HOUR) * pxPerHour).dp).fillMaxWidth().height(0.5.dp).background(c.border))
                         }
                         for (placed in laned) {
-                            val appt = placed.item.appt ?: continue
                             val w = maxWidth / placed.lanes
+                            val tour = placed.item.tour
+                            if (tour != null) {
+                                TourBlock(
+                                    tour, onClick = { onTour(tour.id) },
+                                    modifier = Modifier.offset(x = w * placed.lane, y = placed.item.top.dp).width(w).height(placed.item.height.dp),
+                                )
+                                continue
+                            }
+                            val appt = placed.item.appt ?: continue
                             AppointmentBlock(
                                 appt, viewer, compact = true, onClick = { onAppointment(appt.id) },
                                 modifier = Modifier.offset(x = w * placed.lane, y = placed.item.top.dp).width(w)

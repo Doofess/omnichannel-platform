@@ -78,7 +78,11 @@ fun typesForRole(types: List<AppointmentType>, role: ActingRole, powers: StaffPo
 private fun byProvider(providerKind: String) =
     if (providerKind == "consultant") AppointmentTypeKind.CONSULTANT_MEETING else AppointmentTypeKind.TRAINER_SESSION
 
-/** A row of provider chips, one per choice; nothing for a locked role or an empty list. Tags: `provider-picker`, `provider-<id>`. */
+/**
+ * A row of chips: first the tour entries (My tours, then the other receptionists, each with a diamond and the word "Tour"
+ * in its accessible name), then one provider chip per choice. Nothing for a locked role or no choice at all.
+ * Tags: `provider-picker`, `provider-<id>`, `tours-<key>` (`tours-mine` for My tours).
+ */
 @Composable
 fun ProviderPicker(
     providers: List<Provider>,
@@ -86,8 +90,11 @@ fun ProviderPicker(
     onChange: (String) -> Unit,
     locked: Boolean,
     modifier: Modifier = Modifier,
+    tourEntries: List<TourEntry> = emptyList(),
+    tourKey: String? = null,
+    onTours: (String) -> Unit = {},
 ) {
-    if (locked || providers.isEmpty()) return
+    if (locked || (providers.isEmpty() && tourEntries.isEmpty())) return
     val c = LocalOmniColors.current
     val label = str(K.APPOINTMENTS_PROVIDER_PICKER)
     Row(
@@ -95,8 +102,29 @@ fun ProviderPicker(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        for (e in tourEntries) {
+            val on = e.key == tourKey
+            val name = if (e.key == MY_TOURS_KEY) str(K.TOURS_MINE) else e.name
+            val described = str(K.TOURS_LABEL) + ", " + name
+            Surface(
+                modifier = Modifier.defaultMinSize(minWidth = 72.dp, minHeight = 48.dp)
+                    .selectable(selected = on, role = Role.Button, onClick = { onTours(e.key) })
+                    .semantics { contentDescription = described }
+                    .testTag("tours-${e.key}"),
+                shape = RoundedCornerShape(24.dp),
+                color = if (on) c.accent else c.bg,
+                border = BorderStroke(2.dp, if (on) c.text else c.border),
+            ) {
+                Text(
+                    (if (on) "✓ " else "") + "◆ " + name,
+                    color = if (on) c.onAccent else c.text,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+            }
+        }
         for (p in providers) {
-            val on = p.id == providerId
+            val on = tourKey == null && p.id == providerId
             Surface(
                 modifier = Modifier.defaultMinSize(minWidth = 72.dp, minHeight = 48.dp)
                     .selectable(selected = on, role = Role.Button, onClick = { onChange(p.id) })

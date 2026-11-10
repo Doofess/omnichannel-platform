@@ -15,6 +15,9 @@ import dev.omni.pilot.api.model.OfferedStart
 import dev.omni.pilot.api.model.Provider
 import dev.omni.pilot.api.model.ProviderProviderProfile
 import dev.omni.pilot.api.model.ProviderProviderProfileKind
+import dev.omni.pilot.api.model.Tour
+import dev.omni.pilot.api.tourGivers
+import dev.omni.pilot.api.toursInRange
 import dev.omni.pilot.api.providers
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
@@ -36,6 +39,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 const val STAFF_LIST_PAGE_SIZE = 50
+
+/** The picker entry of "My tours" (the acting receptionist own tours). */
+const val MY_TOURS_KEY = "mine"
+
+/** The preference value of a remembered tour entry is this prefix and its key (a provider is remembered as its bare id). */
+private const val TOURS_PREF = "tours:"
+
+/** The tour list view reads this many days ahead. */
+private const val TOUR_LIST_DAYS = 14L
+
+/** One tour entry of the picker: [key] is [MY_TOURS_KEY] or a giver staff id; [name] is empty for My tours (the screen words it). */
+data class TourEntry(val key: String, val name: String)
 
 /** A trainer's own provider entry: the picker is hidden for them, and the name (from their own card) is the booking confirm's "with". */
 internal fun standInProvider(id: String, branchId: String, name: String) = Provider(
@@ -68,6 +83,14 @@ data class StaffCalendarState(
     val types: List<AppointmentType> = emptyList(),
     val bookable: List<AppointmentType> = emptyList(),
     val list: ListState = ListState(),
+    /** The tour entries the picker offers (empty unless the role holds `tours.read`). */
+    val tourEntries: List<TourEntry> = emptyList(),
+    /** The tour entry on show (My tours or a giver), or null while a provider calendar is. */
+    val tourKey: String? = null,
+    /** The confirmed tours of the period (or of the list window) for [tourKey]. */
+    val tours: List<Tour> = emptyList(),
+    /** Whether this role may book a tour for the entry on show. */
+    val tourBookable: Boolean = false,
 ) {
     /** Whether this role can book on this provider's calendar: the plus button and tapping free time need it. */
     val canBook: Boolean get() = provider != null && bookable.isNotEmpty()
@@ -106,6 +129,8 @@ class StaffCalendarViewModel(
     private var shownAvailability: String? = null
     private var listKey: String? = null
     private var nextCursor: String? = null
+    private var toursKey: String? = null
+    private var shownTours: String? = null
 
     /**
      * The first load: the remembered view and provider, the types and the providers, then the view on show. Called again
@@ -172,11 +197,34 @@ class StaffCalendarViewModel(
         val s = _state.value
         if (s.locked) return@withLock
         val chosen = s.providers.firstOrNull { it.id == id } ?: return@withLock
-        if (chosen.id == s.provider?.id) return@withLock
+        if (chosen.id == s.provider?.id && s.tourKey == null) return@withLock
         prefs.setCalendarProvider(acting.role, chosen.id)
+        _state.update { it.copy(tourKey = null, tours = emptyList(), tourBookable = false) }
         applyProvider(chosen)
         reload(force = false)
     }
+
+    /** Shows the tours of [key] ([MY_TOURS_KEY] or a giver) and remembers the choice for this role. An entry not offered is ignored. */
+    suspend fun setTours(key: String) = mutex.withLock {
+        val s = _state.value
+        if (s.locked || s.tourEntries.none { it.key == key } || s.tourKey == key) return@withLock
+        prefs.setCalendarProvider(acting.role, TOURS_PREF + key)
+        calendarKey = null
+        availabilityKey = null
+        shownCalendar = null
+        shownAvailability = null
+        toursKey = null
+        shownTours = null
+        _state.update { it.copy(tourKey = key, tourBookable = mayBookTours(key), tours = emptyList(), appts = emptyList(), free = emptyList(), offered = emptyList()) }
+        reload(force = false)
+    }
+
+    /** My tours is mine to book; a giver tours only for a role that books any tour (D396). */
+    private fun mayBookTours(key: String): Boolean =
+        if (key == MY_TOURS_KEY) acting.staff.booksOwnTours || acting.staff.booksAnyTour else acting.staff.booksAnyTour
+
+    /** The giver whose tours [key] names (My tours is the acting staff member own). */
+    private fun giverOf(key: String): String? = if (key == MY_TOURS_KEY) acting.staffId else key
 
     /** Appends the next page of the provider's upcoming list, when there is one. */
     suspend fun loadMore() = mutex.withLock {
@@ -228,13 +276,26 @@ class StaffCalendarViewModel(
                 api.providers(acting.branchId, acting.role, kind = if (acting.staff.meetingsOnly) "consultant" else null)
             }
             val choices = providerChoices(acting.role, acting.staff, all, ownStaffId, acting.branchId)
-            val storedId = if (locked) null else prefs.calendarProvider(acting.role).first()
+            val stored = if (locked) null else prefs.calendarProvider(acting.role).first()
+            val entries = tourEntriesOf(locked)
+            // Tours are remembered in the same preference as "tours:<key>"; a receptionist with no choice yet starts on My tours.
+            val tourStart = when {
+                stored?.startsWith(TOURS_PREF) == true -> entries.firstOrNull { it.key == stored.removePrefix(TOURS_PREF) }
+                stored == null && entries.firstOrNull()?.key == MY_TOURS_KEY -> entries.first()
+                else -> null
+            }
+            val storedId = stored?.takeUnless { it.startsWith(TOURS_PREF) }
             val chosen = if (locked) {
                 choices.firstOrNull()
             } else {
                 choices.firstOrNull { it.id == storedId } ?: choices.firstOrNull { it.id == ownStaffId } ?: choices.firstOrNull()
             }
-            _state.update { it.copy(view = remembered, types = types, providers = choices, locked = locked, ready = true, error = null) }
+            _state.update {
+                it.copy(
+                    view = remembered, types = types, providers = choices, locked = locked, ready = true, error = null,
+                    tourEntries = entries, tourKey = tourStart?.key, tourBookable = tourStart != null && mayBookTours(tourStart.key),
+                )
+            }
             applyProvider(chosen)
             initialised = true
         } catch (e: CancellationException) {
@@ -244,9 +305,20 @@ class StaffCalendarViewModel(
         }
     }
 
+    /** My tours first (for a role that gives tours), then the other receptionists; nothing without `tours.read`. */
+    private suspend fun tourEntriesOf(locked: Boolean): List<TourEntry> {
+        if (locked || !acting.staff.seesTours) return emptyList()
+        val own = acting.staffId
+        val mine = acting.staff.booksOwnTours && own != null
+        val givers = api.tourGivers(acting.branchId, acting.role, null)
+        return (if (mine) listOf(TourEntry(MY_TOURS_KEY, "")) else emptyList()) +
+            givers.filter { !(mine && it.staff_id == own) }.map { TourEntry(it.staff_id, it.display_name) }
+    }
+
     /** True when everything on show was read (or there is nothing to read). */
     private suspend fun load(force: Boolean): Boolean {
         val s = _state.value
+        s.tourKey?.let { return loadTours(s, it, force) }
         val provider = s.provider ?: return true
         _state.update { it.copy(loading = true) }
         var listFailed = false
@@ -276,6 +348,54 @@ class StaffCalendarViewModel(
             }
             _state.update { it.copy(error = null) }
             return !listFailed
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(error = errorRef(e)) }
+            return false
+        } finally {
+            _state.update { it.copy(loading = false) }
+        }
+    }
+
+    private suspend fun loadTours(s: StaffCalendarState, key: String, force: Boolean): Boolean {
+        _state.update { it.copy(loading = true) }
+        try {
+            val (period, ranges) = when (s.view) {
+                CalendarView.day, CalendarView.week -> {
+                    val week = JerusalemTime.weekOf(s.selected)
+                    "w:${week.first()}" to listOf(JerusalemTime.rangeOf(week.first(), week.last()))
+                }
+                CalendarView.month -> {
+                    val first = s.selected.withDayOfMonth(1)
+                    "m:$first" to JerusalemTime.capRange(JerusalemTime.rangeOf(first, first.plusMonths(1).minusDays(1)))
+                }
+                CalendarView.list -> {
+                    val today = JerusalemTime.today()
+                    "l:$today" to listOf(JerusalemTime.rangeOf(today, today.plusDays(TOUR_LIST_DAYS - 1)))
+                }
+            }
+            val giver = giverOf(key)
+            val id = "$key|$period"
+            if (force || id != toursKey) {
+                if (id != shownTours) {
+                    shownTours = null
+                    _state.update { it.copy(tours = emptyList()) }
+                }
+                try {
+                    val rows = ranges.flatMap { r -> api.toursInRange(acting.branchId, acting.role, r.from, r.to, giver) }
+                        .associateBy { it.id }.values
+                        .sortedWith(compareBy<Tour> { Instant.parse(it.starts_at) }.thenBy { it.id })
+                    toursKey = id
+                    shownTours = id
+                    _state.update { it.copy(tours = rows) }
+                } catch (e: Exception) {
+                    toursKey = null
+                    throw e
+                }
+            }
+            _state.update { it.copy(error = null) }
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

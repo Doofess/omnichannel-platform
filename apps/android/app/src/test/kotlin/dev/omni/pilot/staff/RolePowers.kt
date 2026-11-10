@@ -43,6 +43,9 @@ fun rolePermissions(role: ActingRole): Set<String> {
         "branch.hours_and_info" to noFitness,
         "staff.admin" to noFitness,
         "staff.grant_branch_manager" to setOf(ActingRole.area_manager, ActingRole.chain_admin),
+        "tours.read" to FAMILY + r,
+        "tours.manage_own" to setOf(r),
+        "tours.manage" to noFitness,
     )
     return grants.filterValues { role in it }.keys
 }

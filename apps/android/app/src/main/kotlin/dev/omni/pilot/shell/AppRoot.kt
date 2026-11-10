@@ -76,6 +76,9 @@ import dev.omni.pilot.push.RequestNotificationPermissionOnce
 import dev.omni.pilot.requests.RequestDetailModel
 import dev.omni.pilot.requests.RequestsModel
 import dev.omni.pilot.sales.MonthlyModel
+import dev.omni.pilot.tours.TourBookArgs
+import dev.omni.pilot.tours.TourBookViewModel
+import dev.omni.pilot.tours.TourDetailViewModel
 import dev.omni.pilot.sales.PriceListModel
 import dev.omni.pilot.staff.StaffListModel
 import dev.omni.pilot.strings.K
@@ -152,6 +155,8 @@ class AppServices(
     fun staffCalendar(acting: ActingContext) = StaffCalendarViewModel(api, acting, prefs)
     fun booking(acting: ActingContext, args: BookArgs) = BookingViewModel(api, acting, args, scope)
     fun appointmentDetail(acting: ActingContext, id: String) = AppointmentDetailViewModel(api, acting, id, external, scope)
+    fun tourBook(acting: ActingContext, args: TourBookArgs) = TourBookViewModel(api, acting, args, scope)
+    fun tourDetail(acting: ActingContext, id: String) = TourDetailViewModel(api, acting, id, external, scope)
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
     fun handoff(acting: ActingContext, id: String) = MoveViewModel(api, acting, id, MoveMode.Handoff)
     fun purchases(acting: ActingContext, memberId: String) = PurchasesModel(api, acting, memberId)

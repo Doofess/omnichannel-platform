@@ -19,4 +19,8 @@ class ApiProblem(
     /** MEMBER_OVERLAP_CONFIRMATION_REQUIRED: send back as `overlap_confirmation` to book anyway. */
     val overlapConfirmation: String? = null,
     val assignedConsultant: AssignedConsultant? = null,
+    /** SLOT_UNAVAILABLE on a tour: whether the answer carried `details.next_free_starts_at` (it may be null: no time is free that day). */
+    val hasNextFreeStartsAt: Boolean = false,
+    /** SLOT_UNAVAILABLE on a tour: the giver's first free 5-minute start that day (an ISO instant), or null. */
+    val nextFreeStartsAt: String? = null,
 ) : Exception("HTTP $status $code")

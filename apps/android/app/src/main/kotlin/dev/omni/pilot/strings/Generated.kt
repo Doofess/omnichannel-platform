@@ -835,6 +835,12 @@ object K {
     const val TOURS_EMPTY_TODAY = "tours.empty.today"
     const val TOURS_A11Y = "tours.a11y"
     const val TOURS_A11Y_ERASED = "tours.a11yErased"
+    const val TOURS_DATE = "tours.date"
+    const val TOURS_TIME = "tours.time"
+    const val TOURS_BOOK = "tours.book"
+    const val TOURS_SAVE = "tours.save"
+    const val TOURS_NO_FREE_TIME = "tours.noFreeTime"
+    const val TOURS_OPEN = "tours.open"
     const val TOURS_NOTICE_TOUR_BOOKED_FOR_YOU = "tours.notice.tour_booked_for_you"
     const val TOURS_NOTICE_TOUR_MOVED_FOR_YOU = "tours.notice.tour_moved_for_you"
     const val TOURS_NOTICE_TOUR_CANCELLED_FOR_YOU = "tours.notice.tour_cancelled_for_you"
@@ -1701,6 +1707,12 @@ internal object CatalogEn {
         "tours.empty.today" to "No tours today",
         "tours.a11y" to "Tour, {name}, {time}, {giver}",
         "tours.a11yErased" to "Tour, {time}, {giver}",
+        "tours.date" to "Date",
+        "tours.time" to "Time",
+        "tours.book" to "Book tour",
+        "tours.save" to "Save",
+        "tours.noFreeTime" to "No time is free that day.",
+        "tours.open" to "Open tour",
         "tours.notice.tour_booked_for_you" to "Tour booked for you",
         "tours.notice.tour_moved_for_you" to "Your tour was moved",
         "tours.notice.tour_cancelled_for_you" to "Your tour was cancelled",
@@ -2570,6 +2582,12 @@ internal object CatalogHe {
         "tours.empty.today" to HeEntry.Plain("אין סיורים היום"),
         "tours.a11y" to HeEntry.Plain("סיור, {name}, {time}, {giver}"),
         "tours.a11yErased" to HeEntry.Plain("סיור, {time}, {giver}"),
+        "tours.date" to HeEntry.Plain("תאריך"),
+        "tours.time" to HeEntry.Plain("שעה"),
+        "tours.book" to HeEntry.Plain("קביעת הסיור"),
+        "tours.save" to HeEntry.Plain("שמירה"),
+        "tours.noFreeTime" to HeEntry.Plain("אין שעה פנויה ביום זה."),
+        "tours.open" to HeEntry.Plain("פתיחת הסיור"),
         "tours.notice.tour_booked_for_you" to HeEntry.Plain("נקבע לך סיור"),
         "tours.notice.tour_moved_for_you" to HeEntry.Plain("הסיור שלך הוזז"),
         "tours.notice.tour_cancelled_for_you" to HeEntry.Plain("הסיור שלך בוטל"),

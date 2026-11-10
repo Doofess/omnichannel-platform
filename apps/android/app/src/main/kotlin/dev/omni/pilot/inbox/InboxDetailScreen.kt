@@ -39,6 +39,7 @@ fun InboxDetailScreen(
     modifier: Modifier = Modifier,
     onOpenAppointment: (String) -> Unit = {},
     onOpenRequest: (String) -> Unit = {},
+    onOpenTour: (String) -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
@@ -73,6 +74,9 @@ fun InboxDetailScreen(
                         onClick = { scope.launch { vm.memberTarget()?.let(onOpenMember) } },
                         modifier = Modifier.testTag("inbox-open-member"),
                     )
+                }
+                if (!vm.isMember && kind == "tour") {
+                    OmniButton(str(K.TOURS_OPEN), onClick = { onOpenTour(n.target.id) }, modifier = Modifier.testTag("inbox-open-tour"))
                 }
                 if (!vm.isMember && kind == "credit_request") {
                     OmniButton(str(K.REQUESTS_OPEN), onClick = { onOpenRequest(n.target.id) }, modifier = Modifier.testTag("inbox-open-request"))

@@ -45,6 +45,9 @@ class HomeViewModel(
     /** Whether this role approves desk requests, so Home shows the desk card (by permission `members.desk_verify`). */
     val seesDesk: Boolean get() = acting.staff.deskVerify
 
+    /** Whether this role books tours (own or any), so Home shows New tour (by permission, D382). */
+    val booksTours: Boolean get() = acting.staff.booksOwnTours || acting.staff.booksAnyTour
+
     val showsNext: Boolean get() = !acting.role.isStaff() || isProvider
 
     private val isProvider get() = acting.role == ActingRole.trainer || acting.role == ActingRole.consultant

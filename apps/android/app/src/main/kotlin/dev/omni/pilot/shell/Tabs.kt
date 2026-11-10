@@ -98,6 +98,9 @@ import dev.omni.pilot.staff.StaffScreen
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.tours.TourBookArgs
+import dev.omni.pilot.tours.TourBookScreen
+import dev.omni.pilot.tours.TourDetailScreen
 import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.LeaveGuard
 import dev.omni.pilot.ui.LocalBottomInset
@@ -169,6 +172,8 @@ const val APPOINTMENTS = "appointments"
 const val APPOINTMENT = "appointments/{id}"
 const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}&member={member}"
 const val BOOK_SELF = "appointments/book-self"
+const val TOUR_NEW = "appointments/tours/new?day={day}&giver={giver}"
+const val TOUR = "appointments/tours/{id}"
 const val MOVE = "appointments/{id}/move"
 const val HANDOFF = "appointments/{id}/handoff"
 const val MEMBERS = "appointments/members"
@@ -304,6 +309,26 @@ fun NavController.openStaff() = navigate(STAFF) { launchSingleTop = true }
 /** Opens the desk-approval list on top of Home; a second tap while it is open does not push another. */
 fun NavController.openDesk() = navigate(DESK) { launchSingleTop = true }
 
+/** Switches to the Appointments tab and opens one tour on top of it. */
+fun NavController.openTour(id: String) {
+    openTab(Tab.Appointments)
+    navigate("appointments/tours/${android.net.Uri.encode(id)}")
+}
+
+/** Switches to the Appointments tab and opens New tour on top of it (the day and giver are optional). */
+fun NavController.newTour(day: LocalDate? = null, giver: String? = null) {
+    openTab(Tab.Appointments)
+    navigate(tourNewRoute(day, giver))
+}
+
+/** The New tour page for [day] (today when null) and, when a manager came from one, that [giver]. */
+fun tourNewRoute(day: LocalDate?, giver: String?): String =
+    buildString {
+        append("appointments/tours/new?")
+        if (day != null) append("day=").append(day).append('&')
+        if (giver != null) append("giver=").append(android.net.Uri.encode(giver))
+    }.trimEnd('&', '?')
+
 /** Switches to the Appointments tab and opens one appointment on top of it. */
 fun NavController.openAppointment(id: String) {
     openTab(Tab.Appointments)
@@ -355,6 +380,8 @@ fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavCon
             onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
             onBook = { day, start, provider -> nav.navigate(bookRoute(day, start, provider)) },
             onMembers = { nav.openMembers() },
+            onOpenTour = { id -> nav.navigate("appointments/tours/${android.net.Uri.encode(id)}") },
+            onBookTour = { day, giver -> nav.navigate(tourNewRoute(day, giver)) },
         )
     }
 }
@@ -420,6 +447,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 markRead = { id -> services.api.markNotificationRead(services.pilotBranchId, role, id, Mutation(newIdempotencyKey())) },
                 openAppointment = { id -> nav.openAppointment(id) },
                 openRequest = { id -> nav.openRequest(id) },
+                openTour = { id -> nav.openTour(id) },
                 openInbox = { id ->
                     nav.openTab(Tab.Inbox)
                     nav.navigate("inbox/${android.net.Uri.encode(id)}")
@@ -469,7 +497,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
                             val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, requests = requests, scope = services.scope)
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, requests = requests, scope = services.scope)
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
@@ -511,6 +539,35 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         onOpenMember = { memberId -> nav.openMember(memberId) },
                         onHandoff = { handId -> nav.navigate("appointments/${android.net.Uri.encode(handId)}/handoff") },
                     )
+                }
+            }
+            composable(
+                TOUR_NEW,
+                arguments = listOf("day", "giver").map { name ->
+                    navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
+                },
+            ) { backStack ->
+                if (role != null && role.isStaff()) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    val given = backStack.arguments
+                    val args = TourBookArgs(
+                        day = given?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                        giver = given?.getString("giver"),
+                    )
+                    // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
+                    val vm = backStack.retainedModel(services, "Home:tourBook:${role.wire}:${backStack.id}") { services.tourBook(acting, args) }
+                    TourBookScreen(vm, onBack = { nav.popResumed() }, onDone = { tour ->
+                        // The booked tour opens in place of the form.
+                        if (nav.popEntry(backStack)) nav.navigate("appointments/tours/${android.net.Uri.encode(tour.id)}")
+                    })
+                }
+            }
+            composable(TOUR, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                if (role != null && role.isStaff() && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    val vm = backStack.retainedModel(services, "Home:tourDetail:${role.wire}:$id") { services.tourDetail(acting, id) }
+                    TourDetailScreen(vm, onBack = { nav.popResumed() })
                 }
             }
             composable(MEMBERS) { backStack ->
@@ -809,6 +866,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         onOpenHome = { nav.openTab(Tab.Home) },
                         onOpenMember = { m -> nav.openMember(m) },
                         onOpenRequest = { r -> nav.openRequest(r) },
+                        onOpenTour = { t -> nav.openTour(t) },
                     )
                 }
             }

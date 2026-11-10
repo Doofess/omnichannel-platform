@@ -5,6 +5,7 @@ import dev.omni.pilot.api.model.Page
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /** The one JSON configuration for every request and response: lenient about additions, strict about required fields. */
 object OmniJson {
@@ -36,6 +37,8 @@ data class Problem(
     val overlap_confirmation: String? = null,
     /** CONSULTANT_CONFIRMATION_REQUIRED. */
     val assigned_consultant: JsonElement? = null,
+    /** SLOT_UNAVAILABLE on a tour: `next_free_starts_at` (a string, or null when no time is free that day). */
+    val details: JsonObject? = null,
 )
 
 @Serializable
