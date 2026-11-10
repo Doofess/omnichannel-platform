@@ -754,7 +754,9 @@ const tourChanged: Handler = async (ctx) => {
   }
   if (event.eventKind === 'tour.moved' && typeof previousId === 'string' && previousId !== giverId) {
     if (await tell(previousId)) {
-      await put(ctx, { staffId: previousId }, 'tour_taken_from_you', { actor_name: await actorName(), starts_at: startsAt }, 'appointment', target);
+      // the start the previous giver had: a hand-off combined with a move carries it as `from`
+      const hadStart = event.payload['from'] === undefined ? startsAt : instant(event.payload['from'], 'from');
+      await put(ctx, { staffId: previousId }, 'tour_taken_from_you', { actor_name: await actorName(), starts_at: hadStart }, 'appointment', target);
     }
     if (await tell(giverId)) {
       await put(ctx, { staffId: giverId }, 'tour_booked_for_you', { actor_name: await actorName(), starts_at: startsAt }, 'appointment', target);

@@ -135,6 +135,25 @@ describe('tour notices (D400)', () => {
     ]);
   });
 
+  it('a hand-off combined with a move tells the old giver the start they had and the new giver the new start', async () => {
+    const { tour } = await book(recA, 'receptionist', recA);
+    const oldStart = tour['starts_at'] as string;
+    const newStart = new Date(Date.parse(oldStart) + 60 * 60_000).toISOString();
+    const r = await call(manager, 'manager', 'POST', `/tours/${tour['id']}/move`, {
+      starts_at: newStart,
+      giver_staff_id: recB.staffId,
+      expected_version: 1,
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    await drain();
+    const rows = await inboxOf(tour['id']);
+    const argsOf = (staff: string, key: string) => rows.find((x) => x['staff'] === staff && x['template_key'] === key)?.['template_args'] as Json;
+    const taken = argsOf(recA.staffId, 'tour_taken_from_you');
+    const booked = argsOf(recB.staffId, 'tour_booked_for_you');
+    expect(Date.parse(taken['starts_at'])).toBe(Date.parse(oldStart));
+    expect(Date.parse(booked['starts_at'])).toBe(Date.parse(newStart));
+  });
+
   it('a giver who lost the receptionist grant gets nothing', async () => {
     const { tour } = await book(manager, 'manager', recC);
     await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${recC.staffId}::uuid and role = 'receptionist'`;
