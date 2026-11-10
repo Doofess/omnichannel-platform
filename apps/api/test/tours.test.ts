@@ -714,6 +714,50 @@ describe('GET /tour-givers', () => {
     expectProblem(await call(consultant, 'consultant', 'GET', '/tour-givers'), 403, 'FORBIDDEN');
     expectProblem(await call(manager, 'manager', 'GET', '/tour-givers?starts_at=yesterday'), 400, 'INVALID_REQUEST');
   });
+
+  describe('tour_id (the move dialog)', () => {
+    const giversAt = async (startsAt: string, tourId?: string): Promise<Map<string, Json>> => {
+      const extra = tourId === undefined ? '' : `&tour_id=${tourId}`;
+      const res = await call(manager, 'manager', 'GET', `/tour-givers?starts_at=${encodeURIComponent(startsAt)}${extra}`);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return new Map<string, Json>(res.body['data'].map((g: Json) => [g['staff_id'], g]));
+    };
+    const minus5 = (iso: string): string => new Date(Date.parse(iso) - 300_000).toISOString();
+
+    it("(a) the moved tour's own time stops counting as busy for its own giver", async () => {
+      freshStart(); // skip a slot so that T - 5 min meets no earlier test's tour
+      const start = freshStart();
+      const t = await bookedTour(recA, start);
+      expect((await giversAt(minus5(start))).get(recA.staffId)!['free']).toBe(false);
+      expect((await giversAt(minus5(start), t['id'])).get(recA.staffId)!['free']).toBe(true);
+    });
+
+    it('(b) a second giver busy at that time stays busy', async () => {
+      freshStart(); // skip a slot so that T - 5 min meets no earlier test's tour
+      const start = freshStart();
+      const t = await bookedTour(recA, start);
+      await bookedTour(recB, start);
+      const g = await giversAt(minus5(start), t['id']);
+      expect(g.get(recA.staffId)!['free']).toBe(true);
+      expect(g.get(recB.staffId)!['free']).toBe(false);
+    });
+
+    it("(c) a cancelled tour's id changes nothing", async () => {
+      freshStart(); // skip a slot so that T - 5 min meets no earlier test's tour
+      const start = freshStart();
+      const t = await bookedTour(recA, start);
+      const cancelled = await call(manager, 'manager', 'POST', `/tours/${t['id']}/cancel`, { expected_version: 1, reason: 'other' });
+      expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+      await bookedTour(recA, start);
+      expect((await giversAt(minus5(start), t['id'])).get(recA.staffId)!['free']).toBe(false);
+    });
+
+    it('(d) a malformed id is INVALID_REQUEST and an unreadable one is NOT_FOUND', async () => {
+      const start = encodeURIComponent(freshStart());
+      expectProblem(await call(manager, 'manager', 'GET', `/tour-givers?starts_at=${start}&tour_id=nope`), 400, 'INVALID_REQUEST');
+      expectProblem(await call(manager, 'manager', 'GET', `/tour-givers?starts_at=${start}&tour_id=${randomUUID()}`), 404, 'NOT_FOUND');
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------------------------- privacy

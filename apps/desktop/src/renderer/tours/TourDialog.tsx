@@ -53,6 +53,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
   }, []);
 
   const moving = tour !== undefined;
+  const tourId = tour?.id;
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState(false);
@@ -72,7 +73,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
   useEffect(() => {
     if (!picksGiver) return;
     let live = true;
-    void fetchTourGivers(branchId, role, startsAt ? { starts_at: startsAt } : {}).then((r) => {
+    void fetchTourGivers(branchId, role, startsAt ? { starts_at: startsAt, ...(tourId ? { tour_id: tourId } : {}) } : {}).then((r) => {
       if (!live || !r.ok) return;
       setGivers(r.data);
       setGiverId((cur) => {
@@ -83,7 +84,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
     return () => {
       live = false;
     };
-  }, [branchId, role, picksGiver, startsAt, ownStaffId]);
+  }, [branchId, role, picksGiver, startsAt, ownStaffId, tourId]);
 
   const { submit, pending, failure } = useSubmit<CreateTourBody | MoveTourBody, Tour>(async (body, m) => {
     const r = tour ? await moveTour(branchId, tour.id, body as MoveTourBody, role, m) : await bookTour(branchId, body as CreateTourBody, role, m);

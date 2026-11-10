@@ -754,14 +754,20 @@ suspend fun ApiClient.toursInRange(branchId: String, role: ActingRole, from: Str
 suspend fun ApiClient.tour(branchId: String, role: ActingRole, id: String): Tour =
     one("GET", tourPath(branchId, id), Tour.serializer(), role = role)
 
-/** The receptionists who can give a tour; with [startsAt] each carries `free` for that start. */
-suspend fun ApiClient.tourGivers(branchId: String, role: ActingRole, startsAt: String?): List<TourGiver> =
+/**
+ * The receptionists who can give a tour; with [startsAt] each carries `free` for that start. With [tourId] (the tour being
+ * moved) that tour's own time does not count as busy for its own giver.
+ */
+suspend fun ApiClient.tourGivers(branchId: String, role: ActingRole, startsAt: String?, tourId: String? = null): List<TourGiver> =
     list(
         "GET",
         branchPath(branchId, "/tour-givers"),
         TourGiver.serializer(),
         role = role,
-        query = buildMap { startsAt?.let { put("starts_at", it) } },
+        query = buildMap {
+            startsAt?.let { put("starts_at", it) }
+            tourId?.let { put("tour_id", it) }
+        },
     ).data
 
 suspend fun ApiClient.bookTour(branchId: String, role: ActingRole, body: CreateTourBody, m: Mutation): Tour =

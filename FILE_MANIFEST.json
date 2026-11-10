@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 35608,
-      "sha256": "406b98d04e8f981d86b234bb47d43b7351bf687b2d669c5965a5cbe17b17a2fd"
+      "bytes": 35724,
+      "sha256": "69d7ae8d6fe7b0ab3dc31531fb0f5e537b96d56341b1ac551b5fdc93e4384d29"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -1490,8 +1490,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 34932,
-      "sha256": "04fabe09b176628cb4d5d54a46e7e0a5c41be3d95646b842d40b4bcdce33026f"
+      "bytes": 37384,
+      "sha256": "0e34b210856b2172b975df8dbfd86db327eac025601e6abd6c72233127c74e68"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
