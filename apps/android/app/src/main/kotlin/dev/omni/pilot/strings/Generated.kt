@@ -797,6 +797,48 @@ object K {
     const val UPDATE_REQUIRED_BODY = "update.requiredBody"
     const val UPDATE_REQUIRED_NONE = "update.requiredNone"
     const val UPDATE_RETRY = "update.retry"
+    const val TOURS_LABEL = "tours.label"
+    const val TOURS_FILTER = "tours.filter"
+    const val TOURS_NEW = "tours.new"
+    const val TOURS_MINE = "tours.mine"
+    const val TOURS_NOW = "tours.now"
+    const val TOURS_BOOK_AT = "tours.bookAt"
+    const val TOURS_RANGE = "tours.range"
+    const val TOURS_GUEST_NAME = "tours.guestName"
+    const val TOURS_GUEST_PHONE = "tours.guestPhone"
+    const val TOURS_PHONE_INVALID = "tours.phoneInvalid"
+    const val TOURS_GIVER = "tours.giver"
+    const val TOURS_GIVER_BUSY = "tours.giverBusy"
+    const val TOURS_ERASED = "tours.erased"
+    const val TOURS_MOVE = "tours.move"
+    const val TOURS_CANCEL = "tours.cancel"
+    const val TOURS_REASON_GUEST_CANCELLED = "tours.reason.guest_cancelled"
+    const val TOURS_REASON_GUEST_NO_ANSWER = "tours.reason.guest_no_answer"
+    const val TOURS_REASON_OTHER = "tours.reason.other"
+    const val TOURS_NOTE = "tours.note"
+    const val TOURS_CORRECT = "tours.correct"
+    const val TOURS_ATTENDANCE = "tours.attendance"
+    const val TOURS_ATTENDANCE_CAME = "tours.attendance.came"
+    const val TOURS_ATTENDANCE_DIDNT = "tours.attendance.didnt"
+    const val TOURS_ATTENDANCE_UNMARKED = "tours.attendance.unmarked"
+    const val TOURS_JOINED = "tours.joined"
+    const val TOURS_JOINED_YES = "tours.joined.yes"
+    const val TOURS_JOINED_NO = "tours.joined.no"
+    const val TOURS_JOINED_AUTO = "tours.joined.auto"
+    const val TOURS_WHATSAPP = "tours.whatsapp"
+    const val TOURS_WHATSAPP_HE = "tours.whatsappHe"
+    const val TOURS_WHATSAPP_EN = "tours.whatsappEn"
+    const val TOURS_CONFIRM_BOOK = "tours.confirmBook"
+    const val TOURS_CONFIRM_MOVE = "tours.confirmMove"
+    const val TOURS_CONFIRM_CANCEL = "tours.confirmCancel"
+    const val TOURS_EMPTY_CALENDAR = "tours.empty.calendar"
+    const val TOURS_EMPTY_TODAY = "tours.empty.today"
+    const val TOURS_A11Y = "tours.a11y"
+    const val TOURS_A11Y_ERASED = "tours.a11yErased"
+    const val TOURS_NOTICE_TOUR_BOOKED_FOR_YOU = "tours.notice.tour_booked_for_you"
+    const val TOURS_NOTICE_TOUR_MOVED_FOR_YOU = "tours.notice.tour_moved_for_you"
+    const val TOURS_NOTICE_TOUR_CANCELLED_FOR_YOU = "tours.notice.tour_cancelled_for_you"
+    const val TOURS_NOTICE_TOUR_TAKEN_FROM_YOU = "tours.notice.tour_taken_from_you"
 }
 
 internal object CatalogEn {
@@ -1618,9 +1660,54 @@ internal object CatalogEn {
         "update.requiredBody" to "This version is no longer supported. Update the app to keep working.",
         "update.requiredNone" to "No update was found. Check the internet connection and try again.",
         "update.retry" to "Try again",
+        "tours.label" to "Tour",
+        "tours.filter" to "Tours",
+        "tours.new" to "New tour",
+        "tours.mine" to "My tours",
+        "tours.now" to "Now",
+        "tours.bookAt" to "Book at {time}",
+        "tours.range" to "{from}-{to}",
+        "tours.guestName" to "Name",
+        "tours.guestPhone" to "Phone",
+        "tours.phoneInvalid" to "Enter a valid phone number.",
     )
 
-    val entries: Map<String, String> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() }
+    private fun part10(): Map<String, String> = mapOf(
+        "tours.giver" to "Giver",
+        "tours.giverBusy" to "Busy",
+        "tours.erased" to "Contact details erased",
+        "tours.move" to "Move tour",
+        "tours.cancel" to "Cancel tour",
+        "tours.reason.guest_cancelled" to "Guest cancelled",
+        "tours.reason.guest_no_answer" to "No answer",
+        "tours.reason.other" to "Other",
+        "tours.note" to "Note (optional)",
+        "tours.correct" to "Correct details",
+        "tours.attendance" to "Attendance",
+        "tours.attendance.came" to "Came",
+        "tours.attendance.didnt" to "Didn't come",
+        "tours.attendance.unmarked" to "Not marked",
+        "tours.joined" to "Joined",
+        "tours.joined.yes" to "Joined",
+        "tours.joined.no" to "Did not join",
+        "tours.joined.auto" to "Detected automatically",
+        "tours.whatsapp" to "WhatsApp",
+        "tours.whatsappHe" to "WhatsApp in Hebrew",
+        "tours.whatsappEn" to "WhatsApp in English",
+        "tours.confirmBook" to "Book a tour at {time}?",
+        "tours.confirmMove" to "Move the tour to {time}?",
+        "tours.confirmCancel" to "Cancel the tour at {time}?",
+        "tours.empty.calendar" to "No tours in this range",
+        "tours.empty.today" to "No tours today",
+        "tours.a11y" to "Tour, {name}, {time}, {giver}",
+        "tours.a11yErased" to "Tour, {time}, {giver}",
+        "tours.notice.tour_booked_for_you" to "Tour booked for you",
+        "tours.notice.tour_moved_for_you" to "Your tour was moved",
+        "tours.notice.tour_cancelled_for_you" to "Your tour was cancelled",
+        "tours.notice.tour_taken_from_you" to "A tour was taken from you",
+    )
+
+    val entries: Map<String, String> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() + part10() }
 }
 
 internal object CatalogHe {
@@ -2442,9 +2529,54 @@ internal object CatalogHe {
         "update.requiredBody" to HeEntry.Plain("הגרסה הזו כבר לא נתמכת. צריך לעדכן את האפליקציה כדי להמשיך לעבוד."),
         "update.requiredNone" to HeEntry.Plain("לא נמצא עדכון. צריך לבדוק את החיבור לאינטרנט ולנסות שוב."),
         "update.retry" to HeEntry.Plain("ניסיון נוסף"),
+        "tours.label" to HeEntry.Plain("סיור"),
+        "tours.filter" to HeEntry.Plain("סיורים"),
+        "tours.new" to HeEntry.Plain("סיור חדש"),
+        "tours.mine" to HeEntry.Plain("הסיורים שלי"),
+        "tours.now" to HeEntry.Plain("עכשיו"),
+        "tours.bookAt" to HeEntry.Plain("קביעה ל-{time}"),
+        "tours.range" to HeEntry.Plain("{from}-{to}"),
+        "tours.guestName" to HeEntry.Plain("שם"),
+        "tours.guestPhone" to HeEntry.Plain("טלפון"),
+        "tours.phoneInvalid" to HeEntry.Plain("צריך להזין מספר טלפון תקין."),
     )
 
-    val entries: Map<String, HeEntry> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() }
+    private fun part10(): Map<String, HeEntry> = mapOf(
+        "tours.giver" to HeEntry.Plain("נותן/ת הסיור"),
+        "tours.giverBusy" to HeEntry.Plain("אין זמן פנוי"),
+        "tours.erased" to HeEntry.Plain("פרטי הקשר נמחקו"),
+        "tours.move" to HeEntry.Plain("הזזת הסיור"),
+        "tours.cancel" to HeEntry.Plain("ביטול הסיור"),
+        "tours.reason.guest_cancelled" to HeEntry.Plain("ביטול לפי בקשה"),
+        "tours.reason.guest_no_answer" to HeEntry.Plain("אין מענה"),
+        "tours.reason.other" to HeEntry.Plain("אחר"),
+        "tours.note" to HeEntry.Plain("הערה (לא חובה)"),
+        "tours.correct" to HeEntry.Plain("תיקון פרטים"),
+        "tours.attendance" to HeEntry.Plain("הגעה"),
+        "tours.attendance.came" to HeEntry.Plain("הייתה הגעה"),
+        "tours.attendance.didnt" to HeEntry.Plain("לא הייתה הגעה"),
+        "tours.attendance.unmarked" to HeEntry.Plain("לא סומן"),
+        "tours.joined" to HeEntry.Plain("הצטרפות"),
+        "tours.joined.yes" to HeEntry.Plain("יש הצטרפות"),
+        "tours.joined.no" to HeEntry.Plain("אין הצטרפות"),
+        "tours.joined.auto" to HeEntry.Plain("זוהה אוטומטית"),
+        "tours.whatsapp" to HeEntry.Plain("וואטסאפ"),
+        "tours.whatsappHe" to HeEntry.Plain("וואטסאפ בעברית"),
+        "tours.whatsappEn" to HeEntry.Plain("וואטסאפ באנגלית"),
+        "tours.confirmBook" to HeEntry.Plain("לקבוע סיור ב-{time}?"),
+        "tours.confirmMove" to HeEntry.Plain("להזיז את הסיור ל-{time}?"),
+        "tours.confirmCancel" to HeEntry.Plain("לבטל את הסיור ב-{time}?"),
+        "tours.empty.calendar" to HeEntry.Plain("אין סיורים בטווח הזה"),
+        "tours.empty.today" to HeEntry.Plain("אין סיורים היום"),
+        "tours.a11y" to HeEntry.Plain("סיור, {name}, {time}, {giver}"),
+        "tours.a11yErased" to HeEntry.Plain("סיור, {time}, {giver}"),
+        "tours.notice.tour_booked_for_you" to HeEntry.Plain("נקבע לך סיור"),
+        "tours.notice.tour_moved_for_you" to HeEntry.Plain("הסיור שלך הוזז"),
+        "tours.notice.tour_cancelled_for_you" to HeEntry.Plain("הסיור שלך בוטל"),
+        "tours.notice.tour_taken_from_you" to HeEntry.Plain("סיור הועבר ממך"),
+    )
+
+    val entries: Map<String, HeEntry> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() + part10() }
 }
 
 internal object ErrorsEn {
