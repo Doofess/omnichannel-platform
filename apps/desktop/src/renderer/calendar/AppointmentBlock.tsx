@@ -1,6 +1,8 @@
 import type { CSSProperties, MouseEvent } from 'react';
 import type { Appointment } from '@omni/api-contract';
 import { formatRange, type Laned } from '@omni/client-core';
+import { useTourText } from '../tours/format';
+import '../tours/tours.css';
 import type { DragHandlers } from './useDragMove';
 
 /** The shortest a block is drawn, so a half-hour session stays a target the pointer can hit. Lanes follow it. */
@@ -69,6 +71,42 @@ export function AppointmentBlock({
           {range}
         </bdi>
       ) : null}
+    </button>
+  );
+}
+
+/**
+ * A tour on the time grid: a compact strip at its true height (ten minutes), one clipped line "Tour · first name", or
+ * just "Tour" once the guest was erased. The full text is its tooltip and accessible name. It never drags (a tour
+ * moves from its details), and it is not an empty slot, so a click opens it.
+ */
+export function TourBlock({ laned, selected, onOpen }: { laned: Laned; selected: boolean; onOpen: (id: string) => void }) {
+  const { item, lane, lanes } = laned;
+  const tour = item.tour!;
+  const text = useTourText()(tour);
+  const style = {
+    '--top': `${item.top}px`,
+    '--h': `${item.height}px`,
+    '--lane': lane,
+    '--lanes': lanes,
+  } as CSSProperties;
+  return (
+    <button
+      type="button"
+      className="ab ab-tour"
+      style={style}
+      title={text.full}
+      aria-label={text.full}
+      aria-pressed={selected}
+      data-tour={tour.id}
+      data-top={item.top}
+      data-lane={lane}
+      data-lanes={lanes}
+      onClick={() => onOpen(tour.id)}
+    >
+      <span className="ab-name" dir="auto">
+        {text.short}
+      </span>
     </button>
   );
 }

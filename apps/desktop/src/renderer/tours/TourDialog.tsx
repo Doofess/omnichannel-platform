@@ -1,0 +1,233 @@
+import { useEffect, useRef, useState } from 'react';
+import type { CreateTourBody, MoveTourBody, Tour, TourGiver } from '@omni/api-contract';
+import { formatTime, todayLocal } from '@omni/client-core';
+import type { StaffPowers } from '@omni/client-core/staff';
+import { useFailureText } from '../app/failure';
+import { useLocale } from '../app/Providers';
+import { useSubmit } from '../app/useSubmit';
+import { normalizePhone } from '../auth/support';
+import type { ActingRole } from '../calendar/api';
+import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { bookTour, fetchTourGivers, moveTour } from './api';
+import { currentMark, dateOf, endOf, startOf, timeOf } from './clock';
+import { GuestFields } from './GuestFields';
+import './tours.css';
+
+export type TourDialogProps = {
+  branchId: string;
+  role: ActingRole;
+  staff: StaffPowers;
+  /** The signed-in staff member: the giver unless a manager picks another. */
+  ownStaffId?: string | undefined;
+  /** Present: the dialog moves this tour (date, time and, for a manager, the giver) instead of booking a new one. */
+  tour?: Tour | undefined;
+  onDone: (tour: Tour) => void;
+  /** Someone else changed the tour first (VERSION_CONFLICT): reload what the owner shows. */
+  onConflict?: (() => void) | undefined;
+  onClose: () => void;
+};
+
+/**
+ * Books a tour, or moves one (D382, D396-D404). A tour is ten minutes on a 5-minute mark: the person gives a date and
+ * a time (5-minute steps) or presses Now, which is worked out when it is pressed, so a walk-in at 10:07 is 10:05
+ * (never "in the past"). The range is shown before booking. A busy giver gets the giver's next free start as a
+ * one-press booking. The phone is sent as E.164.
+ */
+export function TourDialog(props: TourDialogProps) {
+  const { t } = useLocale();
+  const { tour } = props;
+  return <TourForm key={tour?.id ?? 'new'} {...props} title={t(tour ? 'tours.move' : 'tours.new')} />;
+}
+
+function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onConflict, onClose }: TourDialogProps & { title: string }) {
+  const { t } = useLocale();
+  const failureText = useFailureText();
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  const moving = tour !== undefined;
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState(false);
+  const [date, setDate] = useState(() => (tour ? dateOf(tour.starts_at) : todayLocal().toString()));
+  const [time, setTime] = useState(() => (tour ? timeOf(tour.starts_at) : timeOf(currentMark().toString())));
+  // A new tour starts as a walk-in: its start is the 5-minute mark of the moment it is booked, until a date or time is typed.
+  const [followNow, setFollowNow] = useState(!moving);
+  const [giverId, setGiverId] = useState(tour?.giver_staff_id ?? '');
+  const [givers, setGivers] = useState<TourGiver[]>([]);
+  const phoneRef = useRef<HTMLInputElement>(null);
+
+  const startsAt = startOf(date, time);
+  const range = startsAt ? t('tours.range', { from: formatTime(startsAt), to: formatTime(endOf(startsAt)) }) : null;
+
+  // A manager picks the giver from the branch's receptionists, each marked busy or free at the chosen time.
+  const picksGiver = staff.booksAnyTour;
+  useEffect(() => {
+    if (!picksGiver) return;
+    let live = true;
+    void fetchTourGivers(branchId, role, startsAt ? { starts_at: startsAt } : {}).then((r) => {
+      if (!live || !r.ok) return;
+      setGivers(r.data);
+      setGiverId((cur) => {
+        if (r.data.some((g) => g.staff_id === cur)) return cur;
+        return (r.data.find((g) => g.staff_id === ownStaffId) ?? r.data.find((g) => g.free !== false) ?? r.data[0])?.staff_id ?? '';
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [branchId, role, picksGiver, startsAt, ownStaffId]);
+
+  const { submit, pending, failure } = useSubmit<CreateTourBody | MoveTourBody, Tour>(async (body, m) => {
+    const r = tour ? await moveTour(branchId, tour.id, body as MoveTourBody, role, m) : await bookTour(branchId, body as CreateTourBody, role, m);
+    if (alive.current && !r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') onConflict?.();
+    return r;
+  });
+
+  const send = async (override?: string) => {
+    if (pending || !alive.current) return;
+    const start = override ?? (followNow ? currentMark().toString() : startsAt);
+    if (!start) return;
+    if (override) {
+      setDate(dateOf(override));
+      setTime(timeOf(override));
+      setFollowNow(false);
+    }
+    const giver = picksGiver && giverId && giverId !== tour?.giver_staff_id ? { giver_staff_id: giverId } : {};
+    let body: CreateTourBody | MoveTourBody;
+    if (tour) {
+      body = { starts_at: start, expected_version: tour.version, ...giver };
+    } else {
+      const e164 = normalizePhone(phone.trim());
+      if (!e164) {
+        setPhoneError(true);
+        phoneRef.current?.focus();
+        return;
+      }
+      body = { starts_at: start, guest_name: name.trim(), guest_phone_e164: e164, ...(picksGiver && giverId ? { giver_staff_id: giverId } : {}) };
+    }
+    const r = await submit(body);
+    if (r?.ok && alive.current) onDone(r.data);
+  };
+
+  const slot = failure?.kind === 'problem' && failure.code === 'SLOT_UNAVAILABLE' ? failure.problem : null;
+  const nextFree = slot?.nextFreeStartsAt ?? null;
+  const canSend = (moving || name.trim() !== '') && (followNow || startsAt !== null);
+
+  return (
+    <Dialog
+      open
+      title={title}
+      onClose={onClose}
+      closeDisabled={pending}
+      actions={
+        <Button variant="primary" busy={pending} disabled={!canSend} onClick={() => void send()}>
+          {t(moving ? 'tours.move' : 'tours.book')}
+        </Button>
+      }
+    >
+      <form
+        className="book-form tour-form"
+        onSubmit={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          // Enter in a field books (the footer button sits outside the form): one press, no native submit as well.
+          if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return;
+          e.preventDefault();
+          if (canSend) void send();
+        }}
+      >
+        {failure && !slot ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+        {slot && failure ? (
+          <Banner tone="danger">
+            <span>{failureText(failure)}</span>
+            {nextFree ? (
+              <Button variant="secondary" className="tour-nextfree" busy={pending} onClick={() => void send(nextFree)}>
+                {t('tours.bookAt', { time: formatTime(nextFree) })}
+              </Button>
+            ) : (
+              <span className="tour-nofree">{t('tours.noFreeTime')}</span>
+            )}
+          </Banner>
+        ) : null}
+        {moving ? null : (
+          <GuestFields
+            name={name}
+            phone={phone}
+            phoneError={phoneError}
+            phoneRef={phoneRef}
+            onName={setName}
+            onPhone={(v) => {
+              setPhone(v);
+              setPhoneError(false);
+            }}
+          />
+        )}
+        <div className="tour-when">
+          <label className="field">
+            <span className="field-label">{t('tours.date')}</span>
+            <input
+              className="field-input"
+              type="date"
+              value={date}
+              onChange={(e) => {
+                setDate(e.target.value);
+                setFollowNow(false);
+              }}
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">{t('tours.time')}</span>
+            <input
+              className="field-input"
+              type="time"
+              step={300}
+              dir="ltr"
+              value={time}
+              onChange={(e) => {
+                setTime(e.target.value);
+                setFollowNow(false);
+              }}
+            />
+          </label>
+          {moving ? null : (
+            <Button
+              className="tour-now"
+              aria-pressed={followNow}
+              onClick={() => {
+                setDate(todayLocal().toString());
+                setTime(timeOf(currentMark().toString()));
+                setFollowNow(true);
+              }}
+            >
+              {t('tours.now')}
+            </Button>
+          )}
+        </div>
+        {range ? (
+          <p className="tour-range" aria-live="polite">
+            <bdi dir="ltr">{range}</bdi>
+          </p>
+        ) : null}
+        {picksGiver && givers.length > 0 ? (
+          <label className="field">
+            <span className="field-label">{t('tours.giver')}</span>
+            <select className="field-input" data-testid="tour-giver" value={giverId} onChange={(e) => setGiverId(e.target.value)}>
+              {givers.map((g) => (
+                <option key={g.staff_id} value={g.staff_id}>
+                  {g.free === false ? `${g.display_name} (${t('tours.giverBusy')})` : g.display_name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </form>
+    </Dialog>
+  );
+}

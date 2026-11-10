@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
-import type { Appointment, Observance } from '@omni/api-contract';
+import type { Appointment, Observance, Tour } from '@omni/api-contract';
 import { lanesOf, layoutDay, minutesFromDayStart, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
-import { AppointmentBlock, MIN_BLOCK } from './AppointmentBlock';
+import { AppointmentBlock, MIN_BLOCK, TourBlock } from './AppointmentBlock';
 import { useDateText } from './dates';
 import { observanceLabel, observancesOn } from './observances';
 import { minutesAtY, SLOT_MINUTES } from './slot';
@@ -37,6 +37,9 @@ export function TimeGrid({
   onSlot,
   onMove,
   canDrag,
+  tours = [],
+  selectedTourId = null,
+  onOpenTour,
 }: {
   days: readonly PlainDate[];
   appts: readonly Appointment[];
@@ -52,6 +55,10 @@ export function TimeGrid({
   onMove?: ((a: Appointment, startsAt: string) => void) | undefined;
   /** Whether this block may be dragged now (the owner knows the role, the clock and the open details). All when absent. */
   canDrag?: ((a: Appointment) => boolean) | undefined;
+  /** The branch's tours of these days (receptionists and managers only): thin blocks that never drag. */
+  tours?: readonly Tour[];
+  selectedTourId?: string | null;
+  onOpenTour?: ((id: string) => void) | undefined;
 }) {
   const { t, lang } = useLocale();
   const dateText = useDateText();
@@ -59,10 +66,10 @@ export function TimeGrid({
   const columns = useMemo(
     () =>
       days.map((d) => {
-        const layout = layoutDay(d, appts, [], { startHour: START_HOUR, endHour: END_HOUR, pxPerHour: PX_PER_HOUR });
+        const layout = layoutDay(d, appts, [], { startHour: START_HOUR, endHour: END_HOUR, pxPerHour: PX_PER_HOUR }, tours);
         return { day: d, laned: lanesOf(layout.items, MIN_BLOCK), before: layout.hiddenBefore, after: layout.hiddenAfter };
       }),
-    [days, appts],
+    [days, appts, tours],
   );
 
   // Drag a block to move it. The columns' rects are read at the moment of each pointer event; the target day is the
@@ -86,13 +93,13 @@ export function TimeGrid({
   // block (a drag that did not start, a slip) or with another button never counts, and one press counts once.
   const pressedEmpty = useRef(false);
   const onColumnDown = (e: PointerEvent<HTMLElement>) => {
-    pressedEmpty.current = e.button === 0 && e.isPrimary !== false && !(e.target instanceof Element && e.target.closest('[data-appt]'));
+    pressedEmpty.current = e.button === 0 && e.isPrimary !== false && !(e.target instanceof Element && e.target.closest('[data-appt], [data-tour]'));
   };
   const onColumnClick = (day: PlainDate) => (e: MouseEvent<HTMLElement>) => {
     const pressed = pressedEmpty.current;
     pressedEmpty.current = false;
     if (!onSlot || !pressed || e.button !== 0 || e.defaultPrevented || drag.busy()) return; // a drag's release is not a click
-    if (e.target instanceof Element && e.target.closest('[data-appt]')) return; // a block opens its own details
+    if (e.target instanceof Element && e.target.closest('[data-appt], [data-tour]')) return; // a block opens its own details
     const minutes = minutesAtY(e.clientY - e.currentTarget.getBoundingClientRect().top, START_HOUR, END_HOUR, PX_PER_HOUR);
     if (minutes !== null) onSlot(day, minutes);
   };
@@ -196,18 +203,22 @@ export function TimeGrid({
                   </span>
                 </div>
               ) : null}
-              {laned.map((l) => (
-                <AppointmentBlock
-                  key={l.item.id}
-                  laned={l}
-                  name={l.item.appt!.member.display_name ?? '—'}
-                  selected={l.item.id === selectedId}
-                  onOpen={onOpen}
-                  drag={drag.bind(l.item.appt!)}
-                  dragging={ghost?.apptId === l.item.id}
-                  consumeClick={drag.consumeClick}
-                />
-              ))}
+              {laned.map((l) =>
+                l.item.kind === 'tour' ? (
+                  <TourBlock key={`tour-${l.item.id}`} laned={l} selected={l.item.id === selectedTourId} onOpen={(id) => onOpenTour?.(id)} />
+                ) : (
+                  <AppointmentBlock
+                    key={l.item.id}
+                    laned={l}
+                    name={l.item.appt!.member.display_name ?? '—'}
+                    selected={l.item.id === selectedId}
+                    onOpen={onOpen}
+                    drag={drag.bind(l.item.appt!)}
+                    dragging={ghost?.apptId === l.item.id}
+                    consumeClick={drag.consumeClick}
+                  />
+                ),
+              )}
               {ghost && ghost.day.equals(day) ? (
                 <DragGhostBox ghost={ghost} appt={appts.find((a) => a.id === ghost.apptId)} label={`${dateText.weekday(day)} ${dateText.dayNumber(day)}`} />
               ) : null}

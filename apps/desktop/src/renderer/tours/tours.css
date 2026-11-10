@@ -1,0 +1,112 @@
+/* Receptionist tours (D382, D396-D404). A tour is a ten-minute visit, so it is drawn as a thin hatched strip at its
+   true height: a diagonal hatch in the violet palette colour where an appointment has a flat tint. The hatch, the
+   "Tour" label and the full accessible name carry the meaning; colour is never the only cue. Logical properties only,
+   so Hebrew mirrors on its own; no yellow text on white (D143). */
+.ab-tour,
+.mv-chip-tour,
+.lv-row-tour,
+.desk-row-tour {
+  --hue: var(--palette-violet);
+  background:
+    repeating-linear-gradient(
+      135deg,
+      color-mix(in oklch, var(--hue) 30%, var(--bg)) 0 3px,
+      color-mix(in oklch, var(--hue) 9%, var(--bg)) 3px 7px
+    );
+}
+.ab-tour {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-block: 0;
+  font-size: 0.6875rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ab-tour .ab-name {
+  min-inline-size: 0;
+  font-weight: 700;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ab-tour:hover,
+  .mv-chip-tour:hover,
+  .lv-row-tour:hover,
+  .desk-row-tour:hover {
+    background:
+      repeating-linear-gradient(
+        135deg,
+        color-mix(in oklch, var(--hue) 42%, var(--bg)) 0 3px,
+        color-mix(in oklch, var(--hue) 16%, var(--bg)) 3px 7px
+      );
+  }
+}
+.mv-chip-tour .mv-name {
+  font-weight: 700;
+}
+
+/* The word "Tour" as a small stub: dark text on a violet tint, so it reads without relying on the hue. */
+.tour-tag {
+  display: inline-block;
+  padding: 1px var(--space-s);
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--palette-violet) 22%, var(--bg));
+  border-inline-start: 4px solid var(--palette-violet);
+  color: var(--text);
+  font-weight: 700;
+}
+.desk-row-tour .desk-what {
+  font-weight: 700;
+}
+
+/* Detail pane and dialogs. */
+.tour-detail .detail-title {
+  margin: 0;
+}
+.tour-auto {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.tour-marks {
+  display: grid;
+  gap: var(--space-s);
+}
+.tour-markrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.tour-marks .btn[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+  font-weight: 700;
+}
+.tour-form {
+  min-inline-size: min(28rem, 100%);
+}
+.tour-when {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-m);
+}
+.tour-now[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+.tour-range {
+  margin: 0;
+  font-size: var(--step-1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tour-reasons {
+  display: grid;
+  gap: var(--space-xs);
+}
+.tour-nextfree {
+  margin-inline-start: var(--space-m);
+}
+.tour-nofree {
+  font-weight: 600;
+}

@@ -54,10 +54,17 @@ import {
   StaffList,
   StaffRow,
   TeamMember,
+  Tour,
+  TourGiver,
   UploadResult,
   type AdmissionCheckBody,
   type AppointmentListQuery,
   type BookBody,
+  type CancelTourBody,
+  type CreateTourBody,
+  type EditTourGuestBody,
+  type MarkTourBody,
+  type MoveTourBody,
   type CancelBody,
   type ChangeSeriesBody,
   type ColourKeyWire,
@@ -164,6 +171,8 @@ export class ApiProblem extends Error {
   assignedConsultant?: { staff_id: string; display_name: string };
   /** PIN_INVALID: wrong PIN tries left before the PIN locks (0: it is locked now). */
   attemptsLeft?: number;
+  /** SLOT_UNAVAILABLE on a tour: the giver's first free start that day (an instant), or null when none is free. */
+  nextFreeStartsAt?: string | null;
   constructor(init: {
     status: number;
     code: string;
@@ -176,6 +185,7 @@ export class ApiProblem extends Error {
     currentVersion?: number;
     assignedConsultant?: { staff_id: string; display_name: string };
     attemptsLeft?: number;
+    nextFreeStartsAt?: string | null;
   }) {
     super(init.message);
     this.name = 'ApiProblem';
@@ -189,6 +199,7 @@ export class ApiProblem extends Error {
     if (init.currentVersion !== undefined) this.currentVersion = init.currentVersion;
     if (init.assignedConsultant !== undefined) this.assignedConsultant = init.assignedConsultant;
     if (init.attemptsLeft !== undefined) this.attemptsLeft = init.attemptsLeft;
+    if (init.nextFreeStartsAt !== undefined) this.nextFreeStartsAt = init.nextFreeStartsAt;
   }
 }
 
@@ -277,6 +288,7 @@ export function createApiClient(o: ApiClientOptions) {
           ...(p.data.overlap_confirmation !== undefined && { overlapConfirmation: p.data.overlap_confirmation }),
           ...(p.data.current_version !== undefined && { currentVersion: p.data.current_version }),
           ...(p.data.assigned_consultant !== undefined && { assignedConsultant: p.data.assigned_consultant }),
+          ...(p.data.details?.next_free_starts_at !== undefined && { nextFreeStartsAt: p.data.details.next_free_starts_at }),
         });
       }
       throw problem({
@@ -306,6 +318,7 @@ export function createApiClient(o: ApiClientOptions) {
   const infoPath = (b: string, rest = '') => `/branches/${e(b)}/branch-info${rest}`;
   const write = <S extends z.ZodType>(method: string, path: string, schema: S, body: unknown, role: ActingRole, m?: Mutation) =>
     one(method, path, schema, { body, mutation: m, mutating: true, role });
+  const tourPath = (b: string, id: string, rest = '') => `/branches/${e(b)}/tours/${e(id)}${rest}`;
   const apptPath = (b: string, id: string, rest = '') => `/branches/${e(b)}/appointments/${e(id)}${rest}`;
   const seriesPath = (b: string, profile: string, rest = '') => `/branches/${e(b)}/providers/${e(profile)}/standing-series${rest}`;
   /** `?a=1&b=2` from the defined values of q, or an empty string. */
@@ -505,6 +518,24 @@ export function createApiClient(o: ApiClientOptions) {
       q: { from: string; to: string; provider_staff_id?: string },
     ): Promise<Appointment[]> =>
       allPages(`/branches/${e(branchId)}/appointments`, Appointment, role, { ...q, view: 'all', status: 'confirmed' }),
+    // Receptionist tours (D382, D396-D404): the whole range in one read, following the cursor.
+    tours: (branchId: string, role: ActingRole, q: { from: string; to: string; giver_staff_id?: string }): Promise<Tour[]> =>
+      allPages(`/branches/${e(branchId)}/tours`, Tour, role, q),
+    tour: (branchId: string, id: string, role: ActingRole): Promise<Tour> => one('GET', tourPath(branchId, id), Tour, { role }),
+    tourGivers: (branchId: string, role: ActingRole, q?: { starts_at?: string }): Promise<TourGiver[]> =>
+      one('GET', `/branches/${e(branchId)}/tour-givers`, z.array(TourGiver), { role, query: qs(q) }),
+    bookTour: (branchId: string, b: CreateTourBody, role: ActingRole, m?: Mutation): Promise<Tour> =>
+      write('POST', `/branches/${e(branchId)}/tours`, Tour, b, role, m),
+    moveTour: (branchId: string, id: string, b: MoveTourBody, role: ActingRole, m?: Mutation): Promise<Tour> =>
+      write('POST', tourPath(branchId, id, '/move'), Tour, b, role, m),
+    cancelTour: (branchId: string, id: string, b: CancelTourBody, role: ActingRole, m?: Mutation): Promise<Tour> =>
+      write('POST', tourPath(branchId, id, '/cancel'), Tour, b, role, m),
+    editTourGuest: (branchId: string, id: string, b: EditTourGuestBody, role: ActingRole, m?: Mutation): Promise<Tour> =>
+      write('POST', tourPath(branchId, id, '/guest'), Tour, b, role, m),
+    markTour: (branchId: string, id: string, b: MarkTourBody, role: ActingRole, m?: Mutation): Promise<Tour> =>
+      write('POST', tourPath(branchId, id, '/marks'), Tour, b, role, m),
+    preparedTourWhatsapp: (branchId: string, id: string, role: ActingRole, q?: { language?: string }): Promise<PreparedReminder> =>
+      one('GET', tourPath(branchId, id, '/prepared-whatsapp'), PreparedReminder, { role, query: qs(q) }),
     appointment: (branchId: string, id: string, role: ActingRole): Promise<Appointment> =>
       one('GET', apptPath(branchId, id), Appointment, { role }),
     appointmentContact: (branchId: string, id: string, role: ActingRole): Promise<AppointmentContact> =>

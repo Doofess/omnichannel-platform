@@ -5,7 +5,8 @@ import { useLocale } from '../app/Providers';
 import { fetchAppointmentTypes, fetchMyColours } from '../appointments/api';
 import type { ActingRole } from './api';
 
-export type TypeChip = { type: AppointmentType; colourKey: string };
+/** One chip: an appointment type, or the Tours chip (`__tours`), which only needs an id and its names. */
+export type TypeChip = { type: Pick<AppointmentType, 'id' | 'name_he' | 'name_en'>; colourKey: string };
 
 /**
  * The kinds of appointment a role can see on the company calendar: the row security of the calendar read
