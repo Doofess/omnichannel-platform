@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 268041,
-      "sha256": "4f65d9c90271bb67997603c27ea1de2aa030d3e23ed559fde8c359dd8fdc5f40"
+      "bytes": 269712,
+      "sha256": "c369142714bf37c4bfb83efe7aae7046b09f6416202dfce312babf08973509bc"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3172,6 +3172,11 @@
       "path": "docs/superpowers/plans/2026-11-10-receptionist-tours.md",
       "bytes": 39200,
       "sha256": "72297b22a003bafc25e2bbedc7c105a03a2f59447186252ea33d82bec5758e0a"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-10-tours-follow-up.md",
+      "bytes": 11938,
+      "sha256": "397d07a100861975b1f530cbee72a8f20d1e5b47893b3c3cedbd6d4051391ea1"
     }
   ]
 }
