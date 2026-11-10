@@ -383,8 +383,8 @@ describe('the tour detail', () => {
 });
 
 describe('the desk page', () => {
-  const mountDesk = (role: 'receptionist' | 'manager' = 'receptionist', onOpenTour = vi.fn()) => {
-    const call = serve({ tours: [tour({ attended: true, joined: true, joined_source: 'auto' })], handlers: { listDeskRequests: () => ({ items: [] }), bookTour: () => tour() } });
+  const mountDesk = (role: 'receptionist' | 'manager' = 'receptionist', onOpenTour = vi.fn(), extra: { tours?: ReturnType<typeof tour>[]; appts?: ReturnType<typeof appt>[] } = {}) => {
+    const call = serve({ tours: extra.tours ?? [tour({ attended: true, joined: true, joined_source: 'auto' })], appts: extra.appts, handlers: { listDeskRequests: () => ({ items: [] }), bookTour: () => tour() } });
     const host = render(
       <Providers me={en}>
         <DeskPage branchId="b1" role={role} staff={powersOf(role)} ownStaffId="R1" onOpenAppointment={vi.fn()} onOpenTour={onOpenTour} />
@@ -403,6 +403,16 @@ describe('the desk page', () => {
     expect(row.textContent).toContain('Joined');
     await click(row);
     expect(onOpenTour).toHaveBeenCalledWith(expect.objectContaining({ id: 'T1' }));
+  });
+
+  it('lists tours and appointments together in time order', async () => {
+    const { host } = mountDesk('receptionist', vi.fn(), {
+      tours: [tour({ id: 'T1', starts_at: '2026-10-26T07:30:00Z', ends_at: '2026-10-26T07:40:00Z' })],
+      appts: [appt('2026-10-26T08:00:00Z', '2026-10-26T09:00:00Z', { id: 'A2' }), appt('2026-10-26T07:00:00Z', '2026-10-26T08:00:00Z', { id: 'A1' })],
+    });
+    await settle();
+    const ids = [...host.querySelectorAll('.desk-rows > [data-testid]')].map((n) => n.getAttribute('data-testid'));
+    expect(ids).toEqual(['desk-appt-A1', 'desk-tour-T1', 'desk-appt-A2']);
   });
 
   it('New tour books and hands the tour to the owner to open', async () => {
