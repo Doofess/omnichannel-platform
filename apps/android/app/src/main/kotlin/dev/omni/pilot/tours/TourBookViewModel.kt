@@ -88,6 +88,9 @@ class TourBookViewModel(
     /** Whether the form offers the giver picker (a role that books any tour). */
     val offersGiverPicker: Boolean get() = acting.staff.booksAnyTour
 
+    /** True while the start came from the clock (opened on today, or Now): Book then reads the clock again. */
+    private var followNow = false
+
     private val _state = MutableStateFlow(TourBookState(slot = initialSlot()))
     val state: StateFlow<TourBookState> = _state.asStateFlow()
 
@@ -95,6 +98,7 @@ class TourBookViewModel(
         val today = JerusalemTime.today(clock())
         val day = args.day ?: today
         // Today opens on the current mark; another day on 09:00.
+        followNow = day == today
         return if (day == today) TourSlot.ofMark(clock()).copy(day = day) else TourSlot(day, 9 * 60)
     }
 
@@ -129,12 +133,21 @@ class TourBookViewModel(
 
     fun setPhone(text: String) = changed { it.copy(phone = text, phoneError = null) }
 
-    fun setDay(day: LocalDate) = slotChanged(_state.value.slot.onDay(day))
+    fun setDay(day: LocalDate) {
+        followNow = false
+        slotChanged(_state.value.slot.onDay(day))
+    }
 
-    fun step(marks: Int) = slotChanged(_state.value.slot.step(marks))
+    fun step(marks: Int) {
+        followNow = false
+        slotChanged(_state.value.slot.step(marks))
+    }
 
     /** The current five-minute mark, read now (never an earlier one: the server refuses a start in the past). */
-    fun now() = slotChanged(TourSlot.ofMark(clock()))
+    fun now() {
+        followNow = true
+        slotChanged(TourSlot.ofMark(clock()))
+    }
 
     suspend fun pickGiver(id: String) {
         _state.update { it.copy(giverId = id, error = null) }
@@ -143,6 +156,7 @@ class TourBookViewModel(
     /** Books the tour at the free start the server named; one press. */
     suspend fun bookAtNextFree() {
         val next = _state.value.nextFree ?: return
+        followNow = false
         _state.update { it.copy(slot = TourSlot.of(next), nextFree = null, error = null) }
         submit()
     }
@@ -151,6 +165,8 @@ class TourBookViewModel(
     suspend fun submit() {
         if (!sending.tryLock()) return
         try {
+            // Following the clock: the start is the mark now, so a form left open never sends a start the server calls past.
+            if (followNow) _state.update { it.copy(slot = TourSlot.ofMark(clock())) }
             val s = _state.value
             val name = s.name.trim()
             val phone = normalizePhone(s.phone)

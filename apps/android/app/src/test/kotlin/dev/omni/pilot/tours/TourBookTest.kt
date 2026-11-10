@@ -60,6 +60,30 @@ class TourBookTest {
 
     private fun posted() = Json.parseToJsonElement(fake.requestsTo("POST", BASE).last().body).jsonObject
 
+    @Test fun `a form left on the clock books the mark at Book, not the one it opened on`() = runBlocking {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        vm.start()
+        vm.setName("Guy")
+        vm.setPhone("050-1234567")
+        now = Instant.parse("2026-11-02T08:07:00Z")
+        vm.submit()
+        assertEquals("2026-11-02T08:05:00Z", posted().getValue("starts_at").jsonPrimitive.content)
+    }
+
+    @Test fun `a time the user stepped is sent unchanged`() = runBlocking {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        vm.start()
+        vm.step(1)
+        vm.step(-1)
+        vm.setName("Guy")
+        vm.setPhone("050-1234567")
+        now = Instant.parse("2026-11-02T08:07:00Z")
+        vm.submit()
+        assertEquals("2026-11-02T08:00:00Z", posted().getValue("starts_at").jsonPrimitive.content)
+    }
+
     @Test fun `Now pressed at 10 07 books 10 05, and the range shows before booking`() = runBlocking {
         program()
         val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
