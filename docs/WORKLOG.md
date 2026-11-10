@@ -3426,3 +3426,30 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the owner creates `gymbro_verify_code` (he and en) in WhatsApp Manager with the section 2 settings, adds a payment method, and generates the system user's permanent token into 1Password `GymBro - WhatsApp` with the sender's phone number ID. Then Claude reads the template's review status. Staging stays `VERIFY_MODE=disabled` until the user's go.
 
 **Commit or PR / uncommitted work:** branch `docs/whatsapp-mcp-status`, PR with auto-merge.
+
+## 2026-11-10 - Claude - Receptionist tours
+
+**Changed files:**
+- `supabase/migrations/20261110000100_tours.sql`, `20261110000150_tour_outbox.sql`, `20261110000200_standing_and_joined_fixes.sql`: the tours table, `app.staff_time_blocks` (tours and appointments block the giver's time), the creator, giver, terminal and joined triggers, RLS, the outbox branch for tour events, and the review fixes (a tour at a standing occurrence's time is a skip; auto-join reads no phone past 90 days).
+- `packages/booking-domain`, `packages/strings`, `packages/api-contract`, `packages/api-client`, `packages/client-core`: tour rules (10 minutes on a 5-minute mark inside branch hours, who may do what), notices, 48 `tours.*` keys and error texts, the OpenAPI routes, and the day layout with tours.
+- `apps/api`: tour routes (book, move, cancel, guest correction, marks, prepared WhatsApp, givers), the worker's tour notices and the 90-day guest erase, and the local seed's tours.
+- `apps/desktop`: the receptionist's desk page as the Windows start page (D404), tours in the calendar, the tour dialog and detail.
+- `apps/android`: tours in the staff calendar, the tour form (Now and the stepper), tour detail, and generated models and strings.
+- `tests/integration/db`: tour, standing-occurrence and outbox tests.
+- `docs/pilot/DATA_MODEL_AND_API.md`, `docs/API.md`, `docs/DATABASE.md`, `docs/FRONTEND_PLAN.md`, `docs/pilot/LAUNCH_READINESS.md` (O28), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the plan's 11 tasks were run, Tasks 2-10 by Sonnet workers, with an Opus whole-branch review at the end. The review found no Critical issue; seven Important findings were fixed, each with a test that failed first (standing series fail on a trainer's tour, Android walk-in start frozen at open, old giver told the new start, auto-join past 90 days, cancel note hashed unkeyed, desk page order, Hebrew slash and gendered copy). On the emulator the receptionist booked a walk-in with Now, marked came and joined, opened the Hebrew WhatsApp message (a wa.me link; nothing was sent), moved and cancelled a tour; the manager moved one of the receptionist's tours. After the worker ran (`pnpm worker -- --once`; `android-device.sh` runs only the API), the receptionist's inbox showed "הסיור שלך הוזז מ-12/11 בשעה 09:05 אל 12/11 בשעה 09:00" and its Open button opened the moved tour.
+
+**Decision source:** D382, D396-D404 and the plan the user approved on 2026-11-10. Claude's rulings, not user-confirmed: guest details can be corrected any time until the erase; the WhatsApp language is chosen per send; a walk-in books the current 5-minute mark; the sign-in receptionist's seeded tours appear only after their first sign-in and another `seed:local`.
+
+**Verification:** after `npx supabase db reset`, `bash scripts/gate.sh`: typecheck ok, db 1468/1468, api 1685 passed and 17 skipped, desktop 1016/1016, hooks 0 failed. Two failures that this branch does not cause: `apps/api/test/sign-in-real.test.ts` fails at collection ("supabaseKey is required", `SUPABASE_SECRET_KEY` unset), as on `main`; `packages/member-import/test/paths.test.ts` (one test) fails only inside a nested worktree and passes in the main checkout (domain 856/857). `bash scripts/android-gate.sh`: 1852 tests passed, drift, Kotlin models, strings and calendar vectors ok. Emulator walk-through as above.
+
+**Open questions / blockers:**
+- The new Hebrew (in the PR body) needs the user's review.
+- A member's offered times do not leave out a tour of a trainer who is also a receptionist, so such a self-booking can fail with "slot unavailable" (rare; the user decides whether members' availability should count tours).
+- Deferred minors: the move dialog labels the tour's own giver "no free time" when the new time overlaps only the tour itself (Move still works); Android's −5/+5 labels show as "5−"/"5+" in RTL; "Now" at the exact 5-minute boundary or with client clock skew can still give "appointment in the past"; correcting a guest's phone does not re-run auto-join; the worker's giver check for notices is looser than the database's; `nextFreeTourStart` steps through up to 288 candidates.
+- The privacy policy item (O28) is the owner's before launch.
+
+**Next action:** the user reviews the Hebrew and the open question above; then a small follow-up for the move dialog's own-giver label and the stepper labels if wanted.
+
+**Commit or PR / uncommitted work:** branch `feat/tours`, PR with auto-merge.

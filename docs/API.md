@@ -271,7 +271,7 @@ Implemented in `apps/api/src/routes/tours.ts` and `apps/api/src/tours/*`; contra
 
 Notes. Refusal order for a tour action: `FORBIDDEN`, `APPOINTMENT_CANCELLED`, `APPOINTMENT_IN_PAST` (a giver may not edit after the start; a `tours.manage` holder may), `TOUR_NOT_STARTED` (marks only after the start), `CONTACT_UNAVAILABLE`. `SLOT_UNAVAILABLE` (409) carries `details.next_free_starts_at`, the giver's next free 5-minute mark; it is a hint read through `app.provider_busy`, which sees the giver's tours in the context branch only, and the database refusal is authoritative. The giver must be an active staff member with a live, writable receptionist grant at the branch (`TOUR_GIVER_INVALID`, 422). Idempotency kinds: `tour.create`, `tour.move`, `tour.cancel`, `tour.edit_guest`, `tour.mark`; the stored result is `{tour_id}` and the guest's name and phone are keyed-digested in the request hash, so the response is read back after commit and a replay of an erased tour reads as erased. Outbox kinds: `tour.created`, `tour.moved`, `tour.cancelled` (aggregate kind `tour`); they notify the giver of a change somebody else made and the previous giver when a tour was taken, never for one's own changes and never naming the guest (D400). The worker's sweep erases guest name, phone and cancel note 90 days after the tour ends (D398).
 
-New error codes: `TOUR_GIVER_INVALID` (422), `TOUR_NOT_STARTED` (409), `CONTACT_UNAVAILABLE` (422).
+New error codes: `TOUR_GIVER_INVALID` (422), `TOUR_NOT_STARTED` (409). `CONTACT_UNAVAILABLE` (422) is the existing contact-link code, here also returned once the guest's name and phone are erased.
 
 ## Phone sign-in (P1, plan R)
 
