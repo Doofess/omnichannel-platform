@@ -90,7 +90,7 @@ CREATE TRIGGER tours_touch_version BEFORE UPDATE ON app.tours
 CREATE TRIGGER tours_no_delete BEFORE DELETE ON app.tours
   FOR EACH ROW EXECUTE FUNCTION app.deny_change();
 
--- The giver must hold a live receptionist grant at the branch (D396). Checked on insert and when the giver changes, so
+-- The giver must be an active staff member with a live, writable receptionist grant at the branch (D396). Checked on insert and when the giver changes, so
 -- a grant revoked later never blocks a cancel or a mark. DEFINER: a receptionist's session cannot read other staff
 -- members' grants. The share lock keeps a concurrent revoke from slipping between the check and the commit.
 CREATE FUNCTION app.check_tour_giver() RETURNS trigger
@@ -98,10 +98,13 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  PERFORM 1 FROM app.staff_role_grants g
+  PERFORM 1
+     FROM app.staff_role_grants g
+     JOIN app.staff_members sm ON sm.organization_id = g.organization_id AND sm.id = g.staff_id
     WHERE g.organization_id = NEW.organization_id AND g.branch_id = NEW.branch_id
-      AND g.staff_id = NEW.giver_staff_id AND g.role = 'receptionist' AND g.revoked_at IS NULL
-    FOR SHARE;
+      AND g.staff_id = NEW.giver_staff_id AND g.role = 'receptionist'
+      AND g.can_write AND g.revoked_at IS NULL AND sm.state = 'active'
+    FOR SHARE OF g, sm;
   IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'TOUR_GIVER_INVALID';
   END IF;
@@ -140,7 +143,9 @@ BEGIN
        OR NEW.created_by_role IS DISTINCT FROM OLD.created_by_role
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
        OR NEW.guest_erased_at IS DISTINCT FROM OLD.guest_erased_at
-       OR (NEW.joined_source = 'auto' AND OLD.joined_source IS DISTINCT FROM 'auto') THEN
+       OR (NEW.joined_source = 'auto' AND OLD.joined_source IS DISTINCT FROM 'auto')
+       OR (NEW.cancelled_by_staff_id IS DISTINCT FROM OLD.cancelled_by_staff_id
+           AND NEW.cancelled_by_staff_id IS DISTINCT FROM app.actor_staff_id()) THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'FORBIDDEN';
     END IF;
   END IF;
@@ -149,6 +154,47 @@ END
 $$;
 CREATE TRIGGER tours_update_guard BEFORE UPDATE ON app.tours
   FOR EACH ROW EXECUTE FUNCTION app.guard_tour_update();
+
+-- A cancelled tour is final for the API, as appointments are (20261019002600): no revival past the hours and giver
+-- checks, no marks, no corrections. The erase sweep and the joined triggers run as definer, so they are not checked.
+CREATE FUNCTION app.guard_tour_terminal() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user = 'app_api' AND session_user <> 'app_operator' THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'APPOINTMENT_CANCELLED';
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER tours_terminal_guard BEFORE UPDATE ON app.tours
+  FOR EACH ROW WHEN (OLD.status = 'cancelled')
+  EXECUTE FUNCTION app.guard_tour_terminal();
+
+-- An API insert names the acting account, role and staff member as its creator (as guard_appointment_creator does) and
+-- starts as a plain booking: confirmed, not cancelled, unmarked, not joined and not erased.
+CREATE FUNCTION app.guard_tour_creator() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user = 'app_api' AND session_user <> 'app_operator'
+     AND (NEW.created_by_account_id IS DISTINCT FROM app.ctx_account()
+          OR NEW.created_by_role IS DISTINCT FROM app.ctx_role()
+          OR NEW.created_by_staff_id IS DISTINCT FROM app.actor_staff_id()
+          OR NEW.status <> 'confirmed'
+          OR NEW.cancelled_by_staff_id IS NOT NULL
+          OR NEW.attended IS NOT NULL
+          OR NEW.joined
+          OR NEW.guest_erased_at IS NOT NULL) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'FORBIDDEN';
+  END IF;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER tours_creator_guard AFTER INSERT ON app.tours
+  FOR EACH ROW EXECUTE FUNCTION app.guard_tour_creator();
 
 -- 2. Time blocks: one thing at a time per person -----------------------------------------------------------------------
 
@@ -202,6 +248,20 @@ CREATE TRIGGER appointments_time_block_update AFTER UPDATE ON app.appointments
     (OLD.starts_at, OLD.ends_at, OLD.provider_staff_id, OLD.status)
     IS DISTINCT FROM (NEW.starts_at, NEW.ends_at, NEW.provider_staff_id, NEW.status))
   EXECUTE FUNCTION app.sync_appointment_time_block();
+
+-- Only the owner can delete an appointment (app_api has no delete policy), but a deleted row must not leave its block
+-- holding the person's time. Tours can't be deleted at all (tours_no_delete).
+CREATE FUNCTION app.drop_appointment_time_block() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  DELETE FROM app.staff_time_blocks WHERE source_kind = 'appointment' AND source_id = OLD.id;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER appointments_time_block_delete AFTER DELETE ON app.appointments
+  FOR EACH ROW EXECUTE FUNCTION app.drop_appointment_time_block();
 
 CREATE FUNCTION app.sync_tour_time_block() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
@@ -338,8 +398,14 @@ REVOKE ALL ON FUNCTION app.check_tour_giver() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.check_tour_giver() TO app_api;
 REVOKE ALL ON FUNCTION app.guard_tour_update() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.guard_tour_update() TO app_api;
+REVOKE ALL ON FUNCTION app.guard_tour_terminal() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.guard_tour_terminal() TO app_api;
+REVOKE ALL ON FUNCTION app.guard_tour_creator() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.guard_tour_creator() TO app_api;
 REVOKE ALL ON FUNCTION app.sync_appointment_time_block() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.sync_appointment_time_block() TO app_api;
+REVOKE ALL ON FUNCTION app.drop_appointment_time_block() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.drop_appointment_time_block() TO app_api;
 REVOKE ALL ON FUNCTION app.sync_tour_time_block() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.sync_tour_time_block() TO app_api;
 REVOKE ALL ON FUNCTION app.tour_mark_joined() FROM PUBLIC;

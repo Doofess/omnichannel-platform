@@ -388,6 +388,14 @@ describe('tours: the giver and branch hours', () => {
     const other = await seedBranchIn(w.b.orgId);
     const elsewhere = await seedReceptionist(other);
     await expectRule(insertTour(owner, w.b, { giver: elsewhere, startsAt: at('10:00') }), 'TOUR_GIVER_INVALID');
+
+    // a disabled staff member, and a receptionist grant that can't write, are not givers either
+    const disabled = await seedReceptionist(w.b);
+    await owner`update app.staff_members set state = 'disabled' where id = ${disabled}`;
+    await expectRule(insertTour(owner, w.b, { giver: disabled, startsAt: at('10:00') }), 'TOUR_GIVER_INVALID');
+    const readOnly = await seedReceptionist(w.b);
+    await owner`update app.staff_role_grants set can_write = false where staff_id = ${readOnly} and role = 'receptionist'`;
+    await expectRule(insertTour(owner, w.b, { giver: readOnly, startsAt: at('10:00') }), 'TOUR_GIVER_INVALID');
   });
 
   it('a move to another giver needs that giver to be a receptionist; other updates do not recheck the grant', async () => {
@@ -504,6 +512,16 @@ describe('time blocks: one thing at a time per person', () => {
     await owner`update app.appointments set status = 'cancelled', cancelled_at = now(), cancel_reason = 'test'
                 where id = ${id}`;
     expect(await blocksOf(id)).toHaveLength(0);
+  });
+
+  it('deleting an appointment (owner only) deletes its block, so the time frees up', async () => {
+    const p = await personWorld();
+    const id = await p.meeting(at('10:00'));
+    expect(await blocksOf(id)).toHaveLength(1);
+    await owner`delete from app.appointments where id = ${id}`;
+    expect(await blocksOf(id)).toHaveLength(0);
+    // the freed time takes a new meeting
+    expect(await blocksOf(await p.meeting(at('10:00')))).toHaveLength(1);
   });
 
   it('booking, moving (also to another giver) and cancelling a tour insert, update and delete its block', async () => {
@@ -889,9 +907,62 @@ describe('tours: row level security', () => {
       insertTour(tx, rw.b, {
         giver,
         startsAt,
-        over: { created_by_staff_id: actor.staffId ?? rw.r1.staffId! },
+        over: {
+          created_by_account_id: actor.accountId,
+          created_by_role: actor.role,
+          created_by_staff_id: actor.staffId ?? rw.r1.staffId!,
+        },
       }),
     );
+
+  it('an API insert names the acting account, role and staff as creator and arrives confirmed, unmarked, unerased', async () => {
+    const rw = await rlsWorld();
+    const mine = { created_by_account_id: rw.r1.accountId, created_by_role: 'receptionist', created_by_staff_id: rw.r1.staffId! };
+    const bad: Row[] = [
+      { ...mine, created_by_account_id: rw.manager.accountId },
+      { ...mine, created_by_role: 'manager' },
+      { ...mine, created_by_staff_id: rw.r2.staffId! },
+      { ...mine, joined: true, joined_source: 'auto', joined_at: at('10:00') },
+      { ...mine, joined: true, joined_source: 'staff', joined_at: at('10:00') },
+      { ...mine, attended: true },
+      { ...mine, cancelled_by_staff_id: rw.r1.staffId! },
+      { ...mine, status: 'cancelled', cancelled_at: at('09:00'), cancel_reason: 'guest_cancelled' },
+      { ...mine, guest_name: null, guest_phone_e164: null, guest_erased_at: at('09:00') },
+    ];
+    for (const over of bad) {
+      await expectRule(
+        act(rw, rw.r1, (tx) => insertTour(tx, rw.b, { giver: rw.r1.staffId!, startsAt: at('10:00'), over })),
+        'FORBIDDEN',
+      );
+    }
+    const [n] = await owner`select count(*)::int as n from app.tours where branch_id = ${rw.b.branchId}`;
+    expect(n?.['n']).toBe(0);
+    await expect(
+      act(rw, rw.r1, (tx) => insertTour(tx, rw.b, { giver: rw.r1.staffId!, startsAt: at('10:00'), over: mine })),
+    ).resolves.toBeTypeOf('string');
+  });
+
+  it('a cancelled tour is final through the API, and the canceller is the acting staff member', async () => {
+    const rw = await rlsWorld();
+    const id = await insertTour(owner, rw.b, { giver: rw.r1.staffId!, startsAt: at('10:00') });
+    await expectRule(
+      act(rw, rw.manager, (tx) => tx`update app.tours set status = 'cancelled', cancelled_at = now(),
+        cancel_reason = 'guest_cancelled', cancelled_by_staff_id = ${rw.r1.staffId!} where id = ${id}`),
+      'FORBIDDEN',
+    );
+    await act(rw, rw.manager, (tx) => tx`update app.tours set status = 'cancelled', cancelled_at = now(),
+      cancel_reason = 'guest_cancelled', cancelled_by_staff_id = ${rw.manager.staffId!} where id = ${id}`);
+    await expectRule(
+      act(rw, rw.manager, (tx) => tx`update app.tours set status = 'confirmed', cancelled_at = null,
+        cancel_reason = null, cancelled_by_staff_id = null where id = ${id}`),
+      'APPOINTMENT_CANCELLED',
+    );
+    await expectRule(
+      act(rw, rw.r1, (tx) => tx`update app.tours set attended = true where id = ${id}`),
+      'APPOINTMENT_CANCELLED',
+    );
+    expect((await tourRow(id))['status']).toBe('cancelled');
+  });
 
   it('a receptionist inserts only a tour they give', async () => {
     const rw = await rlsWorld();
@@ -913,9 +984,9 @@ describe('tours: row level security', () => {
     for (const actor of [rw.fitness, rw.trainer, rw.consultant, rw.member]) {
       await expectSqlState(insertAs(rw, actor, rw.r1.staffId!, at('10:00')), '42501');
     }
-    // a read-only receptionist grant cannot insert either
+    // a read-only receptionist grant cannot insert either; it isn't a valid giver, which the BEFORE trigger finds first
     const readOnly = await seedStaffActor(rw.b, 'receptionist');
-    await expectSqlState(insertAs(rw, readOnly, readOnly.staffId!, at('10:00')), '42501');
+    await expectRule(insertAs(rw, readOnly, readOnly.staffId!, at('10:00')), 'TOUR_GIVER_INVALID');
     const [n] = await owner`select count(*)::int as n from app.tours where branch_id = ${rw.b.branchId}`;
     expect(n?.['n']).toBe(0);
   });
