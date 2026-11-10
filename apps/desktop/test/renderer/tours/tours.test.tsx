@@ -384,7 +384,7 @@ describe('the tour detail', () => {
 
 describe('the desk page', () => {
   const mountDesk = (role: 'receptionist' | 'manager' = 'receptionist', onOpenTour = vi.fn(), extra: { tours?: ReturnType<typeof tour>[]; appts?: ReturnType<typeof appt>[] } = {}) => {
-    const call = serve({ tours: extra.tours ?? [tour({ attended: true, joined: true, joined_source: 'auto' })], appts: extra.appts, handlers: { listDeskRequests: () => ({ items: [] }), bookTour: () => tour() } });
+    const call = serve({ tours: extra.tours ?? [tour({ attended: true, joined: true, joined_source: 'auto' })], ...(extra.appts ? { appts: extra.appts } : {}), handlers: { listDeskRequests: () => ({ items: [] }), bookTour: () => tour() } });
     const host = render(
       <Providers me={en}>
         <DeskPage branchId="b1" role={role} staff={powersOf(role)} ownStaffId="R1" onOpenAppointment={vi.fn()} onOpenTour={onOpenTour} />
