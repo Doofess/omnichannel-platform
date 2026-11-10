@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 22983,
-      "sha256": "ca0101a0ddb3a00dd1ad1889acd80b3ebe7a95f21b1ad0204a9ea013e90a62c2"
+      "bytes": 23400,
+      "sha256": "92f5d087bc93b13f6eb685d01b3066fc54aadb2a0e9a1e0f8b241da3f30d4fb0"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 1414,
-      "sha256": "c3fc6abdb5fd8e5856999312ac4949d4c4e3842afc375b525c9b6da36d69686a"
+      "bytes": 1452,
+      "sha256": "fda8906596c4252ab5f8c82c0af3e4d3f40b3170d6c69cc3cfb16d9763be2b67"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 262054,
-      "sha256": "47a8c18acd1937d32ade1699c44fcc4a182a0ddc593a32a207a17c9a659e498e"
+      "bytes": 265521,
+      "sha256": "60c85f31049bee489e523a87a93b57638db1c073090f8cd16c9a564a6ba19aac"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 30218,
-      "sha256": "259ec03c6d27271e10bac344428de99fe85671a9d4fc05a71d647d0fceb137ae"
+      "bytes": 30476,
+      "sha256": "8ae3563202cc9a0ce4d82252e0b62c3eacfa6160b465bb194492678d18ff5c7b"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 29279,
-      "sha256": "34458a1467fe87be28f10c95267839649b23b3e64cf8ef59a2e1ce65bea852d6"
+      "bytes": 29835,
+      "sha256": "01a36e3d931c5b5dd0cca26c1753efc6fef55c6d1adc5476ec7836115b257b67"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -3167,6 +3167,11 @@
       "path": "docs/superpowers/plans/2026-11-09-local-fake-data-seed.md",
       "bytes": 25844,
       "sha256": "2c6dcfa49d1d909a4e20f51d29cd1bebd0355bfe51b432b2f5a55447d7c9bb66"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-10-receptionist-tours.md",
+      "bytes": 24050,
+      "sha256": "cc6025a53915cb2e5e8da324525653a073ea031be76c97cdf882654493acd3dc"
     }
   ]
 }
