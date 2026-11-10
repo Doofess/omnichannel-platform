@@ -301,6 +301,26 @@ describe('app.book_standing_occurrence: skips', () => {
     expect(await occurrences(s)).toHaveLength(1);
   });
 
+  it('a_tour_of_the_trainer_at_that_time_is_a_slot_unavailable_skip_with_one_notice', async () => {
+    const s = await scenario();
+    // one person, two roles: the trainer also holds a receptionist grant and gives a tour at the slot's time
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${s.b.orgId}, ${s.b.branchId}, ${s.trainer.staffId}, 'receptionist', true, true)`;
+    await owner`
+      insert into app.tours
+        (organization_id, branch_id, giver_staff_id, starts_at, ends_at, guest_name, guest_phone_e164,
+         created_by_account_id, created_by_staff_id, created_by_role)
+      values (${s.b.orgId}, ${s.b.branchId}, ${s.trainer.staffId}, ${at(MON, '19:20')}::timestamptz,
+              ${at(MON, '19:30')}::timestamptz, 'Synthetic Guest', '+972501234567',
+              ${s.trainer.accountId}, ${s.trainer.staffId}, 'receptionist')`;
+    const { book } = await lockAndBook(s);
+    expect(book).toMatchObject({ appointment_id: null, skip_reason: 'SLOT_UNAVAILABLE' });
+    expect(await occurrences(s)).toEqual([{ outcome: 'skipped', skip_reason: 'SLOT_UNAVAILABLE', appointment_id: null }]);
+    expect(await usedOf(s.packageId)).toBe(0);
+    expect(await count(outbox(s, 'standing.occurrence_skipped'))).toBe(1);
+  });
+
   it('a_member_overlap_is_a_member_overlap_skip', async () => {
     const s = await scenario();
     const other = await seedProvider(s.b, 'trainer');

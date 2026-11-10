@@ -3,6 +3,9 @@ import type { AppointmentType } from '@omni/api-contract';
 
 const KEY = 'omni.typeFilter.';
 
+/** The fixed id of the Tours chip (receptionists and managers): it hides and shows tours like an appointment type. */
+export const TOURS_FILTER_ID = '__tours';
+
 // Storage can be blocked or missing; the choice then lasts for this run only.
 function read(accountId: string): string[] {
   try {

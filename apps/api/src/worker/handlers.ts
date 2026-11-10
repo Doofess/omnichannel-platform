@@ -130,7 +130,7 @@ async function subjectNames(
 }
 
 type To = { memberId: string } | { staffId: string };
-type Target = { kind: 'appointment' | 'period' | 'standing_series' | 'member' | 'couple' | 'couple_request' | 'credit_request'; id: string };
+type Target = { kind: 'appointment' | 'period' | 'standing_series' | 'member' | 'couple' | 'couple_request' | 'credit_request' | 'tour'; id: string };
 
 /**
  * One inbox row (`on conflict do nothing`: a replayed event writes it once). `not_before` is the processing instant. No row
@@ -723,6 +723,61 @@ const creditRequestDecided: Handler = async (ctx) => {
   await put(ctx, to, state === 'approved' ? 'credit_request_approved' : 'credit_request_rejected', args, 'credit', target, { grantOptional: true });
 };
 
+/** A staff member who may be told of a tour: an active receptionist grant at the branch (a lost grant gets nothing). */
+async function mayGiveTours(tx: Tx, staffId: string, branchId: string): Promise<boolean> {
+  const rows = await tx.execute<{ n: number }>(sql`
+    select count(*)::int as n from app.staff_role_grants
+    where staff_id = ${staffId}::uuid and branch_id = ${branchId}::uuid and role = ${ROLE.receptionist} and revoked_at is null`);
+  return rows[0]!.n > 0;
+}
+
+/**
+ * tour.created / tour.moved / tour.cancelled (D400): the giver hears of a change somebody else made, and the previous
+ * giver hears when a tour was taken from them. Nothing for one's own changes, and nothing names the guest (the payload
+ * never carries it). Corrections, marks and auto-joins write no event.
+ */
+const tourChanged: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const giverId = str(event.payload['giver_staff_id'], 'giver_staff_id');
+  const actorId = str(event.payload['actor_staff_id'], 'actor_staff_id');
+  const startsAt = instant(event.payload['starts_at'], 'starts_at');
+  const target: Target = { kind: 'tour', id: str(event.payload['tour_id'], 'tour_id') };
+  const previousId = event.payload['previous_giver_staff_id'];
+  const actorName = async (): Promise<string> => staffName(tx, actorId);
+  const tell = async (staffId: string): Promise<boolean> => staffId !== actorId && (await mayGiveTours(tx, staffId, event.branchId));
+
+  if (event.eventKind === 'tour.cancelled') {
+    if (await tell(giverId)) {
+      await put(ctx, { staffId: giverId }, 'tour_cancelled_for_you', { actor_name: await actorName(), starts_at: startsAt }, 'appointment', target);
+    }
+    return;
+  }
+  if (event.eventKind === 'tour.moved' && typeof previousId === 'string' && previousId !== giverId) {
+    if (await tell(previousId)) {
+      // the start the previous giver had: a hand-off combined with a move carries it as `from`
+      const hadStart = event.payload['from'] === undefined ? startsAt : instant(event.payload['from'], 'from');
+      await put(ctx, { staffId: previousId }, 'tour_taken_from_you', { actor_name: await actorName(), starts_at: hadStart }, 'appointment', target);
+    }
+    if (await tell(giverId)) {
+      await put(ctx, { staffId: giverId }, 'tour_booked_for_you', { actor_name: await actorName(), starts_at: startsAt }, 'appointment', target);
+    }
+    return;
+  }
+  if (!(await tell(giverId))) return;
+  if (event.eventKind === 'tour.created') {
+    await put(ctx, { staffId: giverId }, 'tour_booked_for_you', { actor_name: await actorName(), starts_at: startsAt }, 'appointment', target);
+  } else {
+    await put(
+      ctx,
+      { staffId: giverId },
+      'tour_moved_for_you',
+      { actor_name: await actorName(), from: instant(event.payload['from'], 'from'), to: instant(event.payload['to'], 'to') },
+      'appointment',
+      target,
+    );
+  }
+};
+
 export const HANDLERS: Handlers = {
   'appointment.created': created,
   'appointment.moved': changed,
@@ -741,4 +796,7 @@ export const HANDLERS: Handlers = {
   'couple.unlinked': coupleRecorded,
   'credit_request.created': creditRequestCreated,
   'credit_request.decided': creditRequestDecided,
+  'tour.created': tourChanged,
+  'tour.moved': tourChanged,
+  'tour.cancelled': tourChanged,
 };

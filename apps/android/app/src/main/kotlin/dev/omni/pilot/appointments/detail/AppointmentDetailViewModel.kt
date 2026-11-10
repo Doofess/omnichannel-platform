@@ -10,7 +10,7 @@ import dev.omni.pilot.api.answerMayBeLost
 import dev.omni.pilot.api.appointment
 import dev.omni.pilot.api.appointmentContact
 import dev.omni.pilot.api.cancelAppointment
-import dev.omni.pilot.api.model.AllowedAction
+import dev.omni.pilot.api.model.AppointmentAllowedAction
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.AppointmentColourSource
 import dev.omni.pilot.api.model.AppointmentContact
@@ -63,16 +63,16 @@ enum class DetailAction { Contact, Reminder, Move, Handoff, Duration, Cancel }
 fun Appointment.detailActions(viewer: ActingRole, powers: StaffPowers): List<DetailAction> {
     val allowed = allowed_actions
     return buildList {
-        if (AllowedAction.CONTACT in allowed) add(DetailAction.Contact)
-        if (AllowedAction.PREPARED_REMINDER in allowed) add(DetailAction.Reminder)
-        if (AllowedAction.MOVE in allowed) add(DetailAction.Move)
+        if (AppointmentAllowedAction.CONTACT in allowed) add(DetailAction.Contact)
+        if (AppointmentAllowedAction.PREPARED_REMINDER in allowed) add(DetailAction.Reminder)
+        if (AppointmentAllowedAction.MOVE in allowed) add(DetailAction.Move)
         if (mayHandoff(viewer, powers) &&
-            provider.kind == AppointmentProviderKind.TRAINER && AllowedAction.MOVE in allowed
+            provider.kind == AppointmentProviderKind.TRAINER && AppointmentAllowedAction.MOVE in allowed
         ) {
             add(DetailAction.Handoff)
         }
-        if (AllowedAction.DURATION in allowed) add(DetailAction.Duration)
-        if (AllowedAction.CANCEL in allowed) add(DetailAction.Cancel)
+        if (AppointmentAllowedAction.DURATION in allowed) add(DetailAction.Duration)
+        if (AppointmentAllowedAction.CANCEL in allowed) add(DetailAction.Cancel)
     }
 }
 
@@ -178,7 +178,7 @@ class AppointmentDetailViewModel(
     suspend fun load() {
         if (!read()) return
         val appt = (_state.value as? DetailState.Loaded)?.appt ?: return
-        if (AllowedAction.CONTACT in appt.allowed_actions && _extras.value.contact == null) {
+        if (AppointmentAllowedAction.CONTACT in appt.allowed_actions && _extras.value.contact == null) {
             try {
                 val contact = api.appointmentContact(branchId, role, id)
                 _extras.update { it.copy(contact = contact) }

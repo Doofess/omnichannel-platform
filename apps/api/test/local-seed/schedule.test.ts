@@ -1,7 +1,7 @@
 import { Temporal } from 'temporal-polyfill';
 import { describe, expect, it } from 'vitest';
 import { LOCAL_PHONES, buildRoster } from '../../src/local-seed/roster.js';
-import { planAppointments, seedWeeks } from '../../src/local-seed/schedule.js';
+import { planAppointments, planTours, seedWeeks } from '../../src/local-seed/schedule.js';
 
 const today = Temporal.PlainDate.from('2026-11-09');
 const roster = buildRoster({ today, phones: LOCAL_PHONES });
@@ -102,5 +102,78 @@ describe('local seed schedule', () => {
       );
       expect(inWeek.length).toBeLessThanOrEqual(0.4 * hoursPerWeek);
     }
+  });
+});
+
+describe('local seed tours', () => {
+  const tours = planTours(roster, today);
+  const receptionists = roster.staff.filter((s) => s.role === 'receptionist');
+  const memberPhones = new Set(roster.members.map((m) => m.phone));
+  const regular = (offset: number): [number, number][] =>
+    offset === 5 ? [[7 * 60, 17 * 60]] : offset === 6 ? [[8 * 60, 13 * 60], [17 * 60, 22 * 60]] : [[6 * 60, 23 * 60]];
+  const minute = (t: { localStart: Temporal.PlainTime }) => t.localStart.hour * 60 + t.localStart.minute;
+
+  it('one to three tours per receptionist on every day of the five weeks', () => {
+    const first = seedWeeks(today)[0]!;
+    expect(receptionists).toHaveLength(2);
+    for (const r of receptionists) {
+      for (let i = 0; i < 35; i++) {
+        const date = first.add({ days: i });
+        const n = tours.filter((t) => t.giverKey === r.key && t.localDate.equals(date)).length;
+        expect(n, `${r.key} ${date}`).toBeGreaterThanOrEqual(1);
+        expect(n, `${r.key} ${date}`).toBeLessThanOrEqual(3);
+      }
+    }
+  });
+
+  it('5-minute marks inside branch hours, 10 minutes, never overlapping per giver, one back-to-back pair', () => {
+    let backToBack = 0;
+    for (const t of tours) {
+      expect(minute(t) % 5, t.key).toBe(0);
+      expect(t.endsAt.epochMilliseconds - t.startsAt.epochMilliseconds).toBe(10 * 60_000);
+      const offset = t.localDate.dayOfWeek % 7;
+      expect(regular(offset).some(([a, b]) => minute(t) >= a && minute(t) + 10 <= b), t.key).toBe(true);
+    }
+    for (const r of receptionists) {
+      const mine = tours.filter((t) => t.giverKey === r.key).sort((a, b) => Temporal.Instant.compare(a.startsAt, b.startsAt));
+      for (let i = 1; i < mine.length; i++) {
+        const gap = Temporal.Instant.compare(mine[i]!.startsAt, mine[i - 1]!.endsAt);
+        expect(gap, mine[i]!.key).toBeGreaterThanOrEqual(0);
+        if (gap === 0) backToBack++;
+      }
+    }
+    expect(backToBack).toBeGreaterThanOrEqual(1);
+  });
+
+  it('past tours carry a mix of marks, future ones none', () => {
+    const past = tours.filter((t) => !t.erased && before(t.localDate, today));
+    expect(past.some((t) => t.attended === true)).toBe(true);
+    expect(past.some((t) => t.attended === false)).toBe(true);
+    expect(past.some((t) => t.attended === null)).toBe(true);
+    expect(past.some((t) => t.joined)).toBe(true);
+    for (const t of past.filter((x) => x.joined)) expect(t.attended).toBe(true);
+    for (const t of tours.filter((x) => !before(x.localDate, today))) {
+      expect(t.attended, t.key).toBeNull();
+      expect(t.joined, t.key).toBe(false);
+    }
+  });
+
+  it('exactly one tour that ended 100 days ago, already erased', () => {
+    const erased = tours.filter((t) => t.erased);
+    expect(erased).toHaveLength(1);
+    const e = erased[0]!;
+    expect(e.guestName).toBeNull();
+    expect(e.guestPhone).toBeNull();
+    expect(e.localDate.equals(today.subtract({ days: 100 }))).toBe(true);
+    for (const t of tours.filter((x) => !x.erased)) {
+      expect(t.guestName, t.key).toBeTruthy();
+      expect(t.guestPhone, t.key).toMatch(/^\+97250980\d{4}$/);
+      expect(memberPhones.has(t.guestPhone!), t.key).toBe(false);
+    }
+  });
+
+  it('unique keys and stable across runs', () => {
+    expect(new Set(tours.map((t) => t.key)).size).toBe(tours.length);
+    expect(planTours(roster, today).map((t) => t.key)).toEqual(tours.map((t) => t.key));
   });
 });

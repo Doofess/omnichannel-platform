@@ -77,6 +77,15 @@ export const ALLOWED_METHODS = [
   'book',
   'moveAppointment',
   'cancelAppointment',
+  'tours',
+  'tour',
+  'tourGivers',
+  'bookTour',
+  'moveTour',
+  'cancelTour',
+  'editTourGuest',
+  'markTour',
+  'preparedTourWhatsapp',
   'changeDuration',
   'preparedReminder',
   'consultantAssignments',
@@ -149,6 +158,8 @@ export type BridgeProblem = {
   assignedConsultant?: { staff_id: string; display_name: string };
   /** A wrong PIN or code: how many tries are left (0 = none). */
   attemptsLeft?: number;
+  /** SLOT_UNAVAILABLE on a tour: the giver's first free start that day (an instant), or null when none is free. */
+  nextFreeStartsAt?: string | null;
 };
 
 /**

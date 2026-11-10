@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { RequestPowers } from '@omni/client-core/requests';
 import { isStaff, type StaffPowers } from '@omni/client-core/staff';
-import type { Appointment } from '@omni/api-contract';
+import type { Appointment, Tour } from '@omni/api-contract';
 import { addDays, defaultRole, localDate, todayLocal, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
 import { BookDialog, type BookInitial } from '../appointments/BookDialog';
@@ -11,6 +11,8 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { Spinner } from '../ui/Spinner';
+import { TourDialog } from '../tours/TourDialog';
+import { TourDetail } from '../tours/TourDetail';
 import type { ActingRole } from './api';
 import { DayView } from './DayView';
 import { useDateText } from './dates';
@@ -18,8 +20,8 @@ import { DetailPane } from './DetailPane';
 import { ListView } from './ListView';
 import { MonthView } from './MonthView';
 import { ProviderFilter } from './ProviderFilter';
-import { TypeFilter, useTypeChips } from './TypeFilter';
-import { useTypeFilter } from './typeFilterPref';
+import { TypeFilter, useTypeChips, type TypeChip } from './TypeFilter';
+import { TOURS_FILTER_ID, useTypeFilter } from './typeFilterPref';
 import { useCalendar, useFailureText } from './useCalendar';
 import { useCalendarView, type View } from './viewPref';
 import { WeekView } from './WeekView';
@@ -59,6 +61,7 @@ export function CalendarPage({
   ownStaffId,
   accountId,
   openAppointment,
+  openTour,
   noChargeCancel,
   requestPowers,
   staff,
@@ -80,6 +83,8 @@ export function CalendarPage({
   accountId?: string | undefined;
   /** An appointment to open on first show (from the desk's today list): its day, in the day view, with its details. */
   openAppointment?: Appointment | null | undefined;
+  /** A tour to open on first show (from the desk's today list, or a tour notice): its day, in the day view, with its details. */
+  openTour?: Tour | null | undefined;
 }) {
   const { t, dir } = useLocale();
   const dateText = useDateText();
@@ -93,42 +98,54 @@ export function CalendarPage({
   // The view the person chose is remembered; opening a day from the week or the month shows the day view without
   // replacing that choice (as on the phone).
   const [remembered, remember] = useCalendarView(accountId);
-  const [drilled, setDrilled] = useState(openAppointment != null);
+  const [drilled, setDrilled] = useState(openAppointment != null || openTour != null);
   const view: View = drilled ? 'day' : remembered;
   const choose = (v: View) => {
     setDrilled(false);
     remember(v);
   };
-  const [day, setDay] = useState<PlainDate>(() => (openAppointment ? localDate(openAppointment.starts_at) : initialDay ? parseDay(initialDay) : todayLocal()));
+  const [day, setDay] = useState<PlainDate>(() => (openAppointment ? localDate(openAppointment.starts_at) : openTour ? localDate(openTour.starts_at) : initialDay ? parseDay(initialDay) : todayLocal()));
   const [providerId, setProviderId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(openAppointment?.id ?? null);
   const [booking, setBooking] = useState<{ initial?: BookInitial } | null>(null);
   const [booked, setBooked] = useState<Appointment | null>(openAppointment ?? null);
+  // A tour is opened in its own pane; the pane of an appointment and the pane of a tour are never both open.
+  const [openTourId, setOpenTourId] = useState<string | null>(openTour?.id ?? null);
+  const [bookedTour, setBookedTour] = useState<Tour | null>(openTour ?? null);
+  const [newTour, setNewTour] = useState(false);
   // A block dropped on another start: the MoveDialog opens on it and re-reads the appointment before anything is sent.
   // The details pane's latest re-read: it overrides the row's claim of what the open block may do.
   const [paneFresh, setPaneFresh] = useState<Appointment | null>(null);
   const [moving, setMoving] = useState<{ appt: Appointment; startsAt: string } | null>(null);
   const span = view === 'month' ? 'month' : view === 'list' ? 'list' : 'week';
-  const { days, scoped, ownStaffId: ownId, appts, providers, observances, failures, refresh, reload } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId, span });
+  const { days, scoped, ownStaffId: ownId, appts, providers, tours, givers, observances, failures, refresh, reload } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId, span, seesTours: staff.seesTours });
   const today = localDate(nowIso);
   // The type filter (D260): the chips show when the role sees two or more types. It narrows what the views draw, not
   // the booking dialog, slot clicks or free times, and not the details pane's lookup.
   const typeChips = useTypeChips(branchId, staffRole, staff.meetingsOnly);
-  const typeList = useMemo(() => typeChips.map((c) => c.type), [typeChips]);
+  // The Tours chip (fixed id `__tours`) sits after the appointment types for a role that sees tours.
+  const chips = useMemo<TypeChip[]>(
+    () => (staff.seesTours ? [...typeChips, { type: { id: TOURS_FILTER_ID, name_he: t('tours.filter'), name_en: t('tours.filter') }, colourKey: 'violet' }] : typeChips),
+    [typeChips, staff.seesTours, t],
+  );
+  const typeList = useMemo(() => chips.map((c) => c.type), [chips]);
   const typeFilter = useTypeFilter(accountId, typeList);
-  const filtering = typeChips.length >= 2 && typeFilter.hidden.size > 0;
+  const filtering = chips.length >= 2 && typeFilter.hidden.size > 0;
   const shownAppts = useMemo(() => (appts && filtering ? appts.filter((a) => !typeFilter.hidden.has(a.type.id)) : appts), [appts, filtering, typeFilter.hidden]);
+  const shownTours = useMemo(() => (typeFilter.hidden.has(TOURS_FILTER_ID) ? [] : tours), [tours, typeFilter.hidden]);
 
   // One step back or forward: a day, a week or a month (the list has no period).
   const shift = (d: PlainDate, n: 1 | -1) => (view === 'month' ? d.add({ months: n }) : addDays(d, n * (view === 'day' ? 1 : 7)));
   const go = (d: PlainDate) => {
     setDay(d);
     setOpenId(null);
+    setOpenTourId(null);
   };
   const drill = (d: PlainDate) => {
     setDay(d);
     setDrilled(true);
     setOpenId(null);
+    setOpenTourId(null);
   };
 
   // ← / → move a day or week, mirrored in right-to-left; T jumps to today; Esc closes the details.
@@ -137,14 +154,17 @@ export function CalendarPage({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (booking || moving) return; // a dialog is open: the keys belong to it
+      if (booking || moving || newTour) return; // a dialog is open: the keys belong to it
       const el = e.target;
       if (el instanceof HTMLElement && el.closest('dialog')) return; // a dialog of the details pane owns its keys
       if (el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
       if (view !== 'list' && e.key === forward) go(shift(day, 1));
       else if (view !== 'list' && e.key === back) go(shift(day, -1));
       else if (view !== 'list' && (e.key === 't' || e.key === 'T' || e.code === 'KeyT')) go(todayLocal());
-      else if (e.key === 'Escape' && openId) setOpenId(null);
+      else if (e.key === 'Escape' && (openId || openTourId)) {
+        setOpenId(null);
+        setOpenTourId(null);
+      }
       else return;
       e.preventDefault();
     };
@@ -154,6 +174,7 @@ export function CalendarPage({
 
   if (!staffRole) return null;
   const open = appts?.find((a) => a.id === openId) ?? (booked?.id === openId ? booked : null);
+  const openedTour = openTourId === null ? null : (tours.find((x) => x.id === openTourId) ?? (bookedTour?.id === openTourId ? bookedTour : null));
   const title = { day: dateText.day(day), week: dateText.week(days), month: dateText.month(day.year, day.month), list: t('appointments.upcoming') }[view];
   const prevLabel = { day: t('calendar.prevDay'), week: t('appointments.prevWeek'), month: t('calendar.prevMonth'), list: '' }[view];
   const nextLabel = { day: t('calendar.nextDay'), week: t('appointments.nextWeek'), month: t('calendar.nextMonth'), list: '' }[view];
@@ -166,7 +187,16 @@ export function CalendarPage({
     today,
     nowIso,
     selectedId: open?.id ?? null,
-    onOpen: setOpenId,
+    onOpen: (id: string) => {
+      setOpenTourId(null);
+      setOpenId(id);
+    },
+    tours: shownTours,
+    selectedTourId: openedTour?.id ?? null,
+    onOpenTour: (id: string) => {
+      setOpenId(null);
+      setOpenTourId(id);
+    },
     onMove: (a: Appointment, startsAt: string) => setMoving({ appt: a, startsAt }),
     // A drag starts only for a block that can move now (Review Focus 3), so a drop never opens a dialog that cannot
     // send. After the start only a role with appointments.correct_after_start moves (D141, D335). The pane's fresh read, when it is this block's, wins.
@@ -180,7 +210,29 @@ export function CalendarPage({
   // A row of the list opens its details; the list's own row stands in until the pane's fresh read answers.
   const onOpenRow = (id: string, a: Appointment) => {
     setBooked(a);
+    setOpenTourId(null);
     setOpenId(id);
+  };
+  const onOpenTourRow = (x: Tour) => {
+    setBookedTour(x);
+    setOpenId(null);
+    setOpenTourId(x.id);
+  };
+  // The tour just booked: show its day, open its details, and read the calendar again.
+  const onTourBooked = (x: Tour) => {
+    setNewTour(false);
+    onOpenTourRow(x);
+    setDay(localDate(x.starts_at));
+    reload();
+  };
+  // A write in the tour pane (moved, cancelled, marked, corrected): read the calendar again and follow it to its week.
+  const onTourChanged = (x?: Tour) => {
+    if (x) {
+      setBookedTour(x);
+      const d = localDate(x.starts_at);
+      if (view !== 'list' && !days.some((dd) => dd.equals(d))) setDay(d);
+    }
+    reload();
   };
   const onBooked = (a: Appointment) => {
     setBooking(null);
@@ -231,8 +283,13 @@ export function CalendarPage({
           <Button variant="primary" onClick={() => setBooking({})}>
             {t('calendar.newAppointment')}
           </Button>
-          {typeChips.length >= 2 ? <TypeFilter types={typeChips} hidden={typeFilter.hidden} onChange={typeFilter.toggle} /> : null}
-          {!scoped ? <ProviderFilter providers={providers} value={providerId} onChange={(id) => { setProviderId(id); setOpenId(null); }} /> : null}
+          {staff.booksOwnTours || staff.booksAnyTour ? (
+            <Button variant="secondary" onClick={() => setNewTour(true)}>
+              {t('tours.new')}
+            </Button>
+          ) : null}
+          {chips.length >= 2 ? <TypeFilter types={chips} hidden={typeFilter.hidden} onChange={typeFilter.toggle} /> : null}
+          {!scoped ? <ProviderFilter providers={providers} givers={givers} value={providerId} onChange={(id) => { setProviderId(id); setOpenId(null); setOpenTourId(null); }} /> : null}
           <div className="cal-seg" role="group" aria-label={t('calendar.view.label')}>
             {(['day', 'week', 'month', 'list'] as const).map((v) => (
               <button key={v} type="button" data-view={v} aria-pressed={view === v} onClick={() => choose(v)}>
@@ -260,15 +317,20 @@ export function CalendarPage({
               observances={observances}
               today={today}
               selectedId={open?.id ?? null}
-              onOpen={setOpenId}
+              onOpen={gridProps.onOpen}
               onDay={drill}
+              tours={shownTours}
+              selectedTourId={openedTour?.id ?? null}
+              onOpenTour={gridProps.onOpenTour}
             />
           ) : listProvider !== null || !scoped ? (
-            <ListView hiddenTypes={filtering ? typeFilter.hidden : undefined} branchId={branchId} role={staffRole} providerId={listProvider} refresh={refresh} selectedId={open?.id ?? null} onOpen={onOpenRow} />
+            <ListView hiddenTypes={filtering ? typeFilter.hidden : undefined} branchId={branchId} role={staffRole} providerId={listProvider} refresh={refresh} selectedId={open?.id ?? null} onOpen={onOpenRow} withTours={staff.seesTours} selectedTourId={openedTour?.id ?? null} onOpenTour={onOpenTourRow} />
           ) : null}
         </div>
-        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} staff={staff} noChargeCancel={noChargeCancel} requestPowers={requestPowers} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
+        {openedTour ? <TourDetail key={openedTour.id} tour={openedTour} branchId={branchId} role={staffRole} staff={staff} ownStaffId={ownId ?? undefined} onClose={() => setOpenTourId(null)} onChanged={onTourChanged} /> : null}
+        {open && !openedTour ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} staff={staff} noChargeCancel={noChargeCancel} requestPowers={requestPowers} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
       </div>
+      {newTour ? <TourDialog branchId={branchId} role={staffRole} staff={staff} ownStaffId={ownId ?? undefined} onDone={onTourBooked} onClose={() => setNewTour(false)} /> : null}
       {moving ? (
         <MoveDialog
           open

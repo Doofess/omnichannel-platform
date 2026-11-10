@@ -1,4 +1,4 @@
-import type { Appointment, Observance } from '@omni/api-contract';
+import type { Appointment, Observance, Tour } from '@omni/api-contract';
 import type { PlainDate } from '@omni/client-core';
 import { TimeGrid } from './TimeGrid';
 
@@ -15,6 +15,9 @@ export function WeekView(props: {
   onSlot?: ((day: PlainDate, minutes: number) => void) | undefined;
   onMove?: ((a: Appointment, startsAt: string) => void) | undefined;
   canDrag?: ((a: Appointment) => boolean) | undefined;
+  tours?: readonly Tour[];
+  selectedTourId?: string | null;
+  onOpenTour?: ((id: string) => void) | undefined;
 }) {
   return <TimeGrid {...props} />;
 }

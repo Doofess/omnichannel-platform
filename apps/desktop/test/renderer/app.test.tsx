@@ -125,6 +125,7 @@ describe('signed-in window', () => {
     const base = w.call;
     w.call = async (m: unknown, ...rest: unknown[]) => (m === 'calendar' ? { ok: true, data: [a] } : base(m, ...rest));
     const navTo = async (label: string) => click([...host.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.includes(label)));
+    await navTo('Calendar');
     await navTo('Home');
     await vi.waitFor(async () => {
       await flush(1);

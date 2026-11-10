@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Appointment, Observance, Provider } from '@omni/api-contract';
+import type { Appointment, Observance, Provider, Tour } from '@omni/api-contract';
 import { capRange, rangeOf, weekOf, weeksOfMonth, type PlainDate } from '@omni/client-core';
 import { failureOf, type Failure } from '../app/failure';
+import { fetchToursOver, fetchTourGivers } from '../tours/api';
+import type { Giver } from './ProviderFilter';
 import { fetchCalendar, fetchMyCard, fetchObservances, fetchProviders, type ActingRole } from './api';
 
 export { failureOf, useFailureText, type Failure } from '../app/failure';
@@ -32,8 +34,8 @@ async function fetchPeriod(branchId: string, role: ActingRole, range: { from: st
  * the month view, none for the list), the providers for the filter and the period's holidays. `providerId` null means all providers. A scoped role is held back until its own staff id is known, so it
  * never briefly shows other people's appointments.
  */
-export function useCalendar(opts: { branchId: string; role: ActingRole | null; day: PlainDate; providerId: string | null; ownStaffId?: string | undefined; span?: Span }) {
-  const { branchId, role, day, providerId, ownStaffId, span = 'week' } = opts;
+export function useCalendar(opts: { branchId: string; role: ActingRole | null; day: PlainDate; providerId: string | null; ownStaffId?: string | undefined; span?: Span; seesTours?: boolean }) {
+  const { branchId, role, day, providerId, ownStaffId, span = 'week', seesTours = false } = opts;
   const scoped = isScoped(role);
   const monthKey = `${day.year}-${day.month}`;
   const days = useMemo(
@@ -46,12 +48,14 @@ export function useCalendar(opts: { branchId: string; role: ActingRole | null; d
   const [ownId, setOwnId] = useState<Loaded<string>>(null);
   const [calendar, setCalendar] = useState<Loaded<Appointment[]>>(null);
   const [providers, setProviders] = useState<Loaded<Provider[]>>(null);
+  const [tours, setTours] = useState<Loaded<Tour[]>>(null);
+  const [givers, setGivers] = useState<Loaded<Giver[]>>(null);
   const [observances, setObservances] = useState<Loaded<Observance[]>>(null);
   const [failures, setFailures] = useState<Record<string, Failure | null>>({});
   const setFailure = (source: string, f: Failure | null) => setFailures((cur) => ({ ...cur, [source]: f }));
   const [reloadTick, setReloadTick] = useState(0);
   const reload = useCallback(() => setReloadTick((n) => n + 1), []);
-  const seq = useRef({ card: 0, calendar: 0, providers: 0, observances: 0 });
+  const seq = useRef({ card: 0, calendar: 0, providers: 0, observances: 0, tours: 0, givers: 0 });
 
   const cardKey = `${branchId}|${role}`;
   useEffect(() => {
@@ -76,6 +80,31 @@ export function useCalendar(opts: { branchId: string; role: ActingRole | null; d
       if (r.ok) setCalendar({ key: calendarKey, value: r.data });
     });
   }, [calendarKey, ready, reloadTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tours (D380): only an acting role with tours.read asks, and only for the days the grid shows, following the cursor.
+  const toursKey = `${branchId}|${role}|${span}|${first}|${providerId ?? ''}`;
+  const wantsTours = seesTours && role !== null && !scoped && span !== 'list';
+  useEffect(() => {
+    if (!role || !wantsTours) return;
+    const n = ++seq.current.tours;
+    void fetchToursOver(branchId, role, rangeOf(days[0]!, days[days.length - 1]!), providerId).then((r) => {
+      if (n !== seq.current.tours) return;
+      setFailure('tours', failureOf(r));
+      if (r.ok) setTours({ key: toursKey, value: r.data });
+    });
+  }, [toursKey, wantsTours, reloadTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The receptionists who give tours: extra entries of the provider filter.
+  const giversKey = `${branchId}|${role}`;
+  const wantsGivers = seesTours && role !== null && !scoped;
+  useEffect(() => {
+    if (!role || !wantsGivers) return;
+    const n = ++seq.current.givers;
+    void fetchTourGivers(branchId, role).then((r) => {
+      if (n !== seq.current.givers) return;
+      if (r.ok) setGivers({ key: giversKey, value: r.data });
+    });
+  }, [giversKey, wantsGivers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const providersKey = `${branchId}|${role}`;
   const wantsProviders = role !== null && !scoped;
@@ -108,6 +137,9 @@ export function useCalendar(opts: { branchId: string; role: ActingRole | null; d
     /** null while the week is loading (also when the filter or week changed and the new answer is not in yet). */
     appts: calendar?.key === calendarKey ? calendar.value : null,
     providers: providers?.key === providersKey ? providers.value : [],
+    /** The tours of the shown period; empty when the role does not see tours or until they are read. */
+    tours: tours?.key === toursKey && wantsTours ? tours.value : [],
+    givers: givers?.key === giversKey && wantsGivers ? givers.value : [],
     observances: observances?.key === observancesKey ? observances.value : [],
     failures: Object.values(failures).filter((f): f is Failure => f !== null),
     /** Counts the reads asked for so far: the list reads again when it changes. */

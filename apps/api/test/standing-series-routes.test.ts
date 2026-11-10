@@ -168,6 +168,26 @@ describe('standing series routes', () => {
     expect(await skipEvents(w)).toBe(0);
   }, 60_000);
 
+  it('skips_an_occurrence_where_the_trainer_has_a_tour_instead_of_failing_the_save', async () => {
+    const w = await newWorld({ publishedWeek2: true });
+    // one person, two roles: the trainer also gives a receptionist tour in the series' Monday 19:00 hour
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${w.b.orgId}, ${w.b.branchId}, ${w.trainer.staffId}, 'receptionist', true, true)`;
+    await owner`
+      insert into app.tours
+        (organization_id, branch_id, giver_staff_id, starts_at, ends_at, guest_name, guest_phone_e164,
+         created_by_account_id, created_by_staff_id, created_by_role)
+      values (${w.b.orgId}, ${w.b.branchId}, ${w.trainer.staffId}, ${at('2027-01-11', '19:30')}::timestamptz,
+              ${at('2027-01-11', '19:40')}::timestamptz, 'Synthetic Guest', '+972501234567',
+              ${w.trainer.accountId}, ${w.trainer.staffId}, 'receptionist')`;
+    const res = await create(w, w.trainer, 'trainer');
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const skipped = (res.body['data']['occurrences'] as Json[]).filter((o) => o['outcome'] === 'skipped');
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0]).toMatchObject({ local_date: '2027-01-11', reason: 'SLOT_UNAVAILABLE' });
+  }, 60_000);
+
   it('a_manager_with_a_reason_saves_audits_once_and_the_trainer_hears_of_the_skip', async () => {
     const w = await newWorld({ publishedWeek2: true });
     await seedSpecialHours(w.b, { date: '2027-01-11', closed: true, windows: [] });

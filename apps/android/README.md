@@ -43,6 +43,7 @@ The debug build defaults the two URLs to the emulator host (`10.0.2.2`); release
 - 120 members, each with a personal package and some with fitness counselling; a few are inactive, a few packages have expired and a few have no workouts left;
 - each provider's weekly availability, published where its Friday lock has passed (as the worker does) and draft after that;
 - about 680 appointments, from two weeks back to two weeks ahead.
+- receptionist tours: 1 to 3 a day for each of the two receptionists over the same five weeks, some back to back, past ones marked came, did not come or unmarked (some joined by staff), plus one that ended 100 days ago and is already erased; guests are synthetic (+97250980xxxx). The sign-in receptionist (050-970-0004) stays "invited" until first sign-in, and the database accepts only active givers, so that receptionist's tours are written by the first `seed:local` after that sign-in.
 
 Run it after `bash scripts/android-device.sh`, which creates the branch; the API does not need to run. It writes only to the local stack: the database addresses are fixed in `apps/api/src/local-seed/cli.ts`. A second run on the same day adds nothing; a run on a later day adds the new days while the members' workouts last. Seeded appointments send no notifications or reminders.
 

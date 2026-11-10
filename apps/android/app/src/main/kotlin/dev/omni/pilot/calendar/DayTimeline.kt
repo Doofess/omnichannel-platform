@@ -36,10 +36,12 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.FreeWindow
 import dev.omni.pilot.api.model.FreeWindowState
+import dev.omni.pilot.api.model.Tour
 import dev.omni.pilot.appointments.AppointmentBlock
 import dev.omni.pilot.appointments.dashedBorder
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.tours.TourBlock
 import dev.omni.pilot.ui.glass.motionEnabled
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
@@ -77,15 +79,17 @@ fun DayTimeline(
     onFree: ((FreeWindow) -> Unit)?,
     modifier: Modifier = Modifier,
     viewer: ActingRole,
+    tours: List<Tour> = emptyList(),
+    onTour: (String) -> Unit = {},
 ) {
     val c = LocalOmniColors.current
-    val layout = remember(day, appts, free, pxPerHour) { layoutDay(day, appts, free, START_HOUR, END_HOUR, pxPerHour) }
+    val layout = remember(day, appts, free, pxPerHour, tours) { layoutDay(day, appts, free, START_HOUR, END_HOUR, pxPerHour, tours) }
     val laned = remember(layout) { lanesOf(layout.items, MIN_BLOCK) }
     val total = ((END_HOUR - START_HOUR) * pxPerHour).dp
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val animate = motionEnabled(LocalContext.current)
-    val firstTop = layout.items.filter { it.kind == LayoutItem.Kind.Appt }.minOfOrNull { it.top }
+    val firstTop = layout.items.filter { it.kind != LayoutItem.Kind.Free }.minOfOrNull { it.top }
 
     LaunchedEffect(day, firstTop != null) {
         val target = gridScrollTarget(currentTop(day, pxPerHour), firstTop, pxPerHour) ?: return@LaunchedEffect
@@ -117,9 +121,13 @@ fun DayTimeline(
                     for (placed in laned) {
                         val item = placed.item
                         val w = maxWidth / placed.lanes
-                        val h = maxOf(item.height, MIN_BLOCK).dp
+                        // A tour is drawn at its true height (ten minutes is a short block); everything else has a floor.
+                        val h = (if (item.kind == LayoutItem.Kind.Tour) item.height else maxOf(item.height, MIN_BLOCK)).dp
                         val place = Modifier.offset(x = w * placed.lane, y = item.top.dp).width(w).height(h).padding(end = 2.dp)
-                        if (item.kind == LayoutItem.Kind.Appt) {
+                        if (item.kind == LayoutItem.Kind.Tour) {
+                            val tour = item.tour ?: continue
+                            TourBlock(tour, onClick = { onTour(tour.id) }, modifier = place)
+                        } else if (item.kind == LayoutItem.Kind.Appt) {
                             val appt = item.appt ?: continue
                             AppointmentBlock(appt, viewer, compact = h < 44.dp, onClick = { onAppointment(appt.id) }, modifier = place)
                         } else {

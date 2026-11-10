@@ -23,6 +23,9 @@ data class NotificationTap(
     /** The credit request this push is about, when it is about one. */
     val requestId: String? get() = if (targetKind == "credit_request") targetId?.takeIf { it.isNotBlank() } else null
 
+    /** The tour this push is about, when it is about one. */
+    val tourId: String? get() = if (targetKind == "tour") targetId?.takeIf { it.isNotBlank() } else null
+
     companion object {
         fun from(intent: Intent?): NotificationTap? {
             val id = intent?.getStringExtra(EXTRA_NOTIFICATION_ID)?.takeIf { it.isNotBlank() } ?: return null
@@ -37,7 +40,7 @@ data class NotificationTap(
 }
 
 /**
- * Where a tap leads. A push about an appointment or a credit request marks the notification read first (a failure does not
+ * Where a tap leads. A push about an appointment, a tour or a credit request marks the notification read first (a failure does not
  * stop the tap) and then opens it; every other push opens its inbox item, which marks itself read.
  */
 suspend fun routeTap(
@@ -46,10 +49,12 @@ suspend fun routeTap(
     openAppointment: (appointmentId: String) -> Unit,
     openRequest: (requestId: String) -> Unit,
     openInbox: (notificationId: String) -> Unit,
+    openTour: (tourId: String) -> Unit = {},
 ) {
     val appointment = tap.appointmentId
     val request = tap.requestId
-    if (appointment == null && request == null) {
+    val tour = tap.tourId
+    if (appointment == null && request == null && tour == null) {
         openInbox(tap.notificationId)
         return
     }
@@ -60,5 +65,5 @@ suspend fun routeTap(
     } catch (_: Exception) {
         // Still unread on the server; the inbox list shows it as unread until it is opened there.
     }
-    if (appointment != null) openAppointment(appointment) else openRequest(request!!)
+    if (appointment != null) openAppointment(appointment) else if (tour != null) openTour(tour) else openRequest(request!!)
 }

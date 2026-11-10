@@ -112,7 +112,7 @@ describe('t', () => {
   });
 
   it('every key resolves in both languages when all its args are supplied', () => {
-    const args = { minutes: 15, phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00', name: 'Dana', reference: 'A1B2C3', n: 3, used: 2, count: 10, trainer: 'Noa', type: 'Personal', day: 'Sun', reason: 'x', a: 'Dana', b: 'Eli', weekday: 'Mon', month: 'Nov', year: 2026, from: 2, to: 8, fromMonth: 'Nov', toMonth: 'Dec', fromYear: 2026, toYear: 2027, member: 'Dana', state: 'x', assigned: 'Rina', chosen: 'Avi', page: 1, total: 3, size: 12, level: 2, price: '2,100', when: 'Sun 09:00', kind: 'Personal', item: 'Personal, pack of 12, level 2', old: '2,000', new: '2,100', personal: 1, couples: 2, number: 7, roles: 'Trainer', version: '0.2.0', percent: 42 };
+    const args = { minutes: 15, phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00', name: 'Dana', reference: 'A1B2C3', n: 3, used: 2, count: 10, trainer: 'Noa', type: 'Personal', day: 'Sun', reason: 'x', a: 'Dana', b: 'Eli', weekday: 'Mon', month: 'Nov', year: 2026, from: 2, to: 8, fromMonth: 'Nov', toMonth: 'Dec', fromYear: 2026, toYear: 2027, member: 'Dana', state: 'x', assigned: 'Rina', chosen: 'Avi', page: 1, total: 3, size: 12, level: 2, price: '2,100', when: 'Sun 09:00', kind: 'Personal', item: 'Personal, pack of 12, level 2', old: '2,000', new: '2,100', personal: 1, couples: 2, number: 7, roles: 'Trainer', version: '0.2.0', percent: 42, giver: 'Noa' };
     for (const key of Object.keys(en) as StringKey[]) {
       for (const lang of ['he', 'en'] as const) {
         expect(t(key, { lang, form: 'slash' }, args).length).toBeGreaterThan(0);
@@ -286,5 +286,49 @@ describe('sign-in removal (plan R)', () => {
     expect(errorMessage('DESKTOP_CODE_REQUIRED', { lang: 'he', form: 'slash' })).toBe(
       'צריך קודם קוד אימות חדש בוואטסאפ. בקש/י קוד ונסה/י שוב.',
     );
+  });
+});
+
+describe('tour copy (D396-D404)', () => {
+  const KEYS = Object.keys(en).filter((k) => k.startsWith('tours.')) as StringKey[];
+
+  it('has the tour keys in both languages, including the four notice labels', () => {
+    for (const k of ['tours.label', 'tours.filter', 'tours.erased', 'tours.a11y', 'tours.a11yErased', 'tours.notice.tour_taken_from_you']) {
+      expect(KEYS).toContain(k);
+    }
+    for (const n of ['tour_booked_for_you', 'tour_moved_for_you', 'tour_cancelled_for_you', 'tour_taken_from_you']) {
+      expect(en[`tours.notice.${n}` as StringKey], n).toBeTruthy();
+      expect(he[`tours.notice.${n}` as StringKey], n).toBeTruthy();
+    }
+  });
+
+  it('the giver label and error are neutral wording, not a slash form', () => {
+    expect(he['tours.giver']).toBe('הסיור עם');
+    expect(errorMessage('TOUR_GIVER_INVALID', { lang: 'he', form: 'slash' })).toBe('ניתן לקבוע סיור רק למי שיש תפקיד קבלה פעיל בסניף.');
+  });
+
+  it('no tour Hebrew key has a slash form', () => {
+    for (const k of KEYS) {
+      const v = he[k];
+      for (const text of typeof v === 'string' ? [v] : Object.values(v)) expect(/[א-ת]\/[א-ת]/.test(text), k).toBe(false);
+    }
+  });
+
+  it('Hebrew never names the guest with a gendered noun or verb', () => {
+    const GENDERED = /מבקר|אורח|מתעניין|הגיע|הצטרף/;
+    for (const k of KEYS) {
+      const v = he[k];
+      for (const text of typeof v === 'string' ? [v] : Object.values(v)) expect(GENDERED.test(text), k).toBe(false);
+    }
+    expect(he['tours.erased']).toBe('פרטי הקשר נמחקו');
+    expect(he['tours.label']).toBe('סיור');
+  });
+
+  it('keeps the same placeholders in both languages', () => {
+    const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+    for (const k of KEYS) {
+      const v = he[k];
+      for (const text of typeof v === 'string' ? [v] : Object.values(v)) expect(ph(text), k).toBe(ph(en[k]));
+    }
   });
 });

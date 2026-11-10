@@ -64,6 +64,31 @@ class NotificationTapTest {
         assertNull(NotificationTap("n1", "b1", "appointment", " ").appointmentId)
     }
 
+    @Test fun `a tour push marks the notification read and opens the tour`() = runBlocking {
+        val calls = mutableListOf<String>()
+        val tap = NotificationTap("n1", "b1", "tour", "t1")
+        assertEquals("t1", tap.tourId)
+        assertEquals(null, tap.appointmentId)
+        routeTap(
+            tap,
+            markRead = { calls += "read:$it" },
+            openAppointment = { calls += "appointment:$it" },
+            openRequest = { calls += "request:$it" },
+            openInbox = { calls += "inbox:$it" },
+            openTour = { calls += "tour:$it" },
+        )
+        assertEquals(listOf("read:n1", "tour:t1"), calls)
+    }
+
+    @Test fun `an appointment push still opens the appointment`() = runBlocking {
+        val calls = mutableListOf<String>()
+        routeTap(
+            NotificationTap("n1", "b1", "appointment", "a1"),
+            markRead = {}, openAppointment = { calls += "appointment:$it" }, openRequest = {}, openInbox = {}, openTour = { calls += "tour:$it" },
+        )
+        assertEquals(listOf("appointment:a1"), calls)
+    }
+
     @Test fun `push data with an appointment target opens the appointment after the read`() = runBlocking {
         val calls = mutableListOf<String>()
         routeTap(

@@ -6,9 +6,10 @@ import kotlinx.serialization.Serializable
 /** Open enum: a value the app does not know yet still decodes and compares unequal to every constant. */
 @JvmInline
 @Serializable
-value class Status(val value: String) {
+value class CancelReason(val value: String) {
     companion object {
-        val CONFIRMED = Status("confirmed")
-        val CANCELLED = Status("cancelled")
+        val GUEST_CANCELLED = CancelReason("guest_cancelled")
+        val GUEST_NO_ANSWER = CancelReason("guest_no_answer")
+        val OTHER = CancelReason("other")
     }
 }

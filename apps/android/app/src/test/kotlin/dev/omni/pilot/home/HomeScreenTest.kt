@@ -38,6 +38,37 @@ class HomeScreenTest {
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun shown(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
+    private fun tourVm(role: ActingRole, me: Me) = HomeViewModel(fake.api, ActingContext(fake.api, "b1", role, me))
+
+    @Test fun `New tour shows for a role that books tours and runs its callback`() {
+        var started = 0
+        rule.setOmni { HomeScreen(tourVm(ActingRole.receptionist, dev.omni.pilot.appointments.staff.ToursFixtures.receptionist()), onOpen = {}, onNewTour = { started++ }) }
+        rule.waitUntil(5_000) { exists("home-new-tour") }
+        rule.onNodeWithTag("home-new-tour").performClick()
+        assertEquals(1, started)
+        assertTrue(!exists("next-appointment"))
+    }
+
+    @Test fun `New tour shows for a manager, and not for a read-only role or a trainer`() {
+        rule.setOmni { HomeScreen(tourVm(ActingRole.manager, dev.omni.pilot.appointments.staff.ToursFixtures.manager()), onOpen = {}) }
+        rule.waitUntil(5_000) { exists("home-new-tour") }
+    }
+
+    @Test fun `a role that only reads tours gets no New tour button`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        rule.setOmni { HomeScreen(tourVm(ActingRole.fitness_manager, dev.omni.pilot.appointments.staff.ToursFixtures.fitnessManager()), onOpen = {}) }
+        rule.waitForIdle()
+        assertTrue(!exists("home-new-tour"))
+    }
+
+    @Test fun `a trainer gets no New tour button`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(dev.omni.pilot.appointments.staff.StaffFixtures.cardOk))
+        rule.setOmni { HomeScreen(tourVm(ActingRole.trainer, dev.omni.pilot.appointments.staff.ToursFixtures.trainer()), onOpen = {}) }
+        rule.waitForIdle()
+        assertTrue(!exists("home-new-tour"))
+    }
+
     @Test fun `the next appointment card shows its title and opens the appointment`() {
         fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
         var opened: String? = null

@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.sp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.api.model.Appointment
-import dev.omni.pilot.api.model.Status
+import dev.omni.pilot.api.model.AppointmentStatus
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
@@ -67,7 +67,7 @@ internal class BlockLook(val cancelled: Boolean, val fill: Color, val bar: Color
 @Composable
 internal fun blockLook(appt: Appointment): BlockLook {
     val c = LocalOmniColors.current
-    if (appt.status == Status.CANCELLED) return BlockLook(cancelled = true, fill = c.surface, bar = c.muted)
+    if (appt.status == AppointmentStatus.CANCELLED) return BlockLook(cancelled = true, fill = c.surface, bar = c.muted)
     val swatch = Palette.swatch(appt.colour.key.value, dark = isDarkTheme())
     return BlockLook(cancelled = false, fill = swatch.copy(alpha = Palette.BLOCK_TINT), bar = swatch)
 }

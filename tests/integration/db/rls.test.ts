@@ -91,6 +91,8 @@ const FUNCTION_ONLY = [
   'phone_challenges',
   'public_limit_events',
   'review_phones',
+  // tours plan, Task 3: one block per confirmed appointment or tour, kept by SECURITY DEFINER triggers (tours.test.ts)
+  'staff_time_blocks',
 ] as const;
 
 // Shared reference data, readable by every app_api session, written by nobody (observances.test.ts and
@@ -110,8 +112,8 @@ const CONFIG_DELETABLE = [
 ] as const;
 
 // Functions app_api must not execute: the operator's price edits (granted to app_operator) and the owner-only seed and
-// request cutover (plan 33).
-const OPERATOR_ONLY_FUNCTIONS = ['operator_set_price', 'operator_retire_price', 'seed_default_prices', 'close_open_couple_requests'];
+// request cutover (plan 33), and the tour guest erase, which only the worker runs (tours.test.ts).
+const OPERATOR_ONLY_FUNCTIONS = ['operator_set_price', 'operator_retire_price', 'seed_default_prices', 'close_open_couple_requests', 'tour_guest_erase_sweep'];
 
 /** Policy scope of every app table. A new table must be classified here (see the coverage test). */
 const SCOPE_SELF_ORG = ['organizations'] as const; // id = ctx_org
@@ -173,6 +175,7 @@ const SCOPE_BRANCH = [
   'staff_cards',
   'staff_certificates',
   'staff_role_grants',
+  'tours',
   'trainer_assignments',
   'workout_packages',
 ] as const;

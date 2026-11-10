@@ -1,11 +1,11 @@
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type Ref } from 'react';
 import './ui.css';
 
 export function TextField({
   label,
   error,
   ...rest
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & { label: string; error?: string | undefined }) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & { label: string; error?: string | undefined; ref?: Ref<HTMLInputElement> | undefined }) {
   const id = useId();
   const errorId = `${id}-error`;
   return (

@@ -1,18 +1,26 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { Appointment, Observance } from '@omni/api-contract';
-import { formatRange, groupByDay, groupSpan } from '@omni/client-core';
+import type { Appointment, Observance, Tour } from '@omni/api-contract';
+import { addDays, formatRange, groupSpan, localDate, rangeOf, todayLocal, type PlainDate } from '@omni/client-core';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { fetchAppointments } from '../appointments/api';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
+import { fetchToursOver } from '../tours/api';
+import { useTourText } from '../tours/format';
+import '../tours/tours.css';
 import { appointmentHue } from './AppointmentBlock';
 import { fetchObservances, type ActingRole } from './api';
 import { useDateText } from './dates';
 import { observanceLabel, observancesOn } from './observances';
+import { TOURS_FILTER_ID } from './typeFilterPref';
 
 const PAGE = 50;
+
+type Row = { kind: 'appt'; a: Appointment } | { kind: 'tour'; tour: Tour };
+/** Tours are read this far ahead when the appointments' own pages end first. */
+const TOUR_HORIZON_DAYS = 30;
 
 type Loaded = { key: string; rows: Appointment[]; next: string | null };
 
@@ -28,6 +36,9 @@ export function ListView({
   refresh,
   selectedId,
   onOpen,
+  withTours = false,
+  selectedTourId = null,
+  onOpenTour,
 }: {
   branchId: string;
   role: ActingRole;
@@ -37,7 +48,12 @@ export function ListView({
   refresh: number;
   selectedId: string | null;
   onOpen: (id: string, appt: Appointment) => void;
+  /** The acting role sees tours (D380): they are read up to the last loaded appointment's day and listed by start. */
+  withTours?: boolean;
+  selectedTourId?: string | null;
+  onOpenTour?: ((tour: Tour) => void) | undefined;
 }) {
+  const tourText = useTourText();
   const { t, lang } = useLocale();
   const dateText = useDateText();
   const failureText = useFailureText();
@@ -46,7 +62,9 @@ export function ListView({
   const [failure, setFailure] = useState<Failure | null>(null);
   const [paging, setPaging] = useState(false);
   const [observances, setObservances] = useState<Observance[]>([]);
+  const [tourList, setTourList] = useState<{ key: string; rows: Tour[] } | null>(null);
   const seq = useRef(0);
+  const tourSeq = useRef(0);
 
   const query = (cursor?: string) => ({
     view: 'upcoming' as const,
@@ -67,7 +85,47 @@ export function ListView({
 
   const shown = loaded?.key === key ? loaded : null;
   const visibleRows = useMemo(() => (shown?.rows ?? []).filter((a) => !hiddenTypes?.has(a.type.id)), [shown, hiddenTypes]);
-  const sections = useMemo(() => groupByDay(visibleRows), [visibleRows]);
+  const toursHidden = hiddenTypes?.has(TOURS_FILTER_ID) ?? false;
+
+  // Tours reach as far as the appointments loaded: to the end of the last one's day while more pages follow, and at
+  // least TOUR_HORIZON_DAYS ahead once they have all been read, so the two kinds interleave without a gap.
+  const lastApptDay: PlainDate | null = shown && shown.rows.length > 0 ? localDate(shown.rows[shown.rows.length - 1]!.starts_at) : null;
+  const horizon = addDays(todayLocal(), TOUR_HORIZON_DAYS);
+  const tourTo: PlainDate | null = !shown ? null : shown.next && lastApptDay ? lastApptDay : lastApptDay && lastApptDay.toString() > horizon.toString() ? lastApptDay : horizon;
+  const tourKey = `${key}|${tourTo?.toString() ?? ''}|${refresh}`;
+  useEffect(() => {
+    if (!withTours || toursHidden || !tourTo) return;
+    const n = ++tourSeq.current;
+    void fetchToursOver(branchId, role, rangeOf(todayLocal(), tourTo), providerId).then((r) => {
+      if (n !== tourSeq.current) return;
+      if (r.ok) setTourList({ key: tourKey, rows: r.data });
+    });
+    return () => void ++tourSeq.current;
+  }, [withTours, toursHidden, tourKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownTours = withTours && !toursHidden && tourList?.key === tourKey ? tourList.rows : [];
+
+  const rows = useMemo<Row[]>(() => {
+    const all: Row[] = [...visibleRows.map((a): Row => ({ kind: 'appt', a })), ...shownTours.map((tour): Row => ({ kind: 'tour', tour }))];
+    const start = (r: Row) => Date.parse(r.kind === 'appt' ? r.a.starts_at : r.tour.starts_at);
+    // The server's order stands for appointments; a tour goes in before the first row that starts after it.
+    const out: Row[] = [];
+    for (const r of all.filter((x) => x.kind === 'appt')) out.push(r);
+    for (const r of all.filter((x) => x.kind === 'tour')) {
+      const at = out.findIndex((x) => start(x) > start(r));
+      out.splice(at === -1 ? out.length : at, 0, r);
+    }
+    return out;
+  }, [visibleRows, shownTours]);
+  const sections = useMemo(() => {
+    const groups: { day: PlainDate; items: Row[] }[] = [];
+    for (const r of rows) {
+      const day = localDate(r.kind === 'appt' ? r.a.starts_at : r.tour.starts_at);
+      const last = groups[groups.length - 1];
+      if (last && last.day.equals(day)) last.items.push(r);
+      else groups.push({ day, items: [r] });
+    }
+    return groups;
+  }, [rows]);
   const span = groupSpan(sections);
   const from = span?.from;
   const to = span?.to;
@@ -97,7 +155,7 @@ export function ListView({
     <div className="lv" data-testid="list-view">
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       {shown === null && !failure ? <Spinner /> : null}
-      {shown && visibleRows.length === 0 ? <p className="lv-empty">{t('appointments.empty.upcoming')}</p> : null}
+      {shown && rows.length === 0 ? <p className="lv-empty">{t('appointments.empty.upcoming')}</p> : null}
       {sections.map((s) => {
         const dayKey = s.day.toString();
         const names = observancesOn(dayKey, observances).map((o) => observanceLabel(o, lang));
@@ -111,7 +169,36 @@ export function ListView({
                 </span>
               ))}
             </h3>
-            {s.items.map((a) => (
+            {s.items.map((row) => {
+              if (row.kind === 'tour') {
+                const x = row.tour;
+                const text = tourText(x);
+                return (
+                  <button
+                    key={`tour-${x.id}`}
+                    type="button"
+                    className="lv-row lv-row-tour"
+                    data-list-row
+                    data-tour={x.id}
+                    title={text.full}
+                    aria-label={text.full}
+                    aria-pressed={x.id === selectedTourId}
+                    onClick={() => onOpenTour?.(x)}
+                  >
+                    <bdi className="lv-time" dir="ltr">
+                      {formatRange(x.starts_at, x.ends_at)}
+                    </bdi>
+                    <span className="lv-name" dir="auto" data-row-name>
+                      {x.guest ? x.guest.name : t('tours.label')}
+                    </span>
+                    <span className="lv-meta" dir="auto">
+                      {[t('tours.label'), providerId ? null : x.giver_name].filter(Boolean).join(' · ')}
+                    </span>
+                  </button>
+                );
+              }
+              const a = row.a;
+              return (
               <button
                 key={a.id}
                 type="button"
@@ -134,7 +221,8 @@ export function ListView({
                     .join(' · ')}
                 </span>
               </button>
-            ))}
+              );
+            })}
           </section>
         );
       })}

@@ -12,6 +12,8 @@ export function defaultColourKey(kind: string): ColourKey {
       return 'blue';
     case 'couples_session':
       return 'teal';
+    case 'tour':
+      return 'violet';
     case 'consultant_meeting':
       return 'berry';
     default:

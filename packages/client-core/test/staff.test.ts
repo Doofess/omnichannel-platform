@@ -70,6 +70,19 @@ describe('staffPowers', () => {
   });
 });
 
+describe('staffPowers tours', () => {
+  const want = { receptionist: [true, true, false], fitness_manager: [true, false, false], manager: [true, false, true], consultant: [false, false, false] } as const;
+  for (const [role, [sees, own, any]] of Object.entries(want)) {
+    it(role, () => {
+      const p = staffPowers(perms(role as (typeof STAFF_ROLES)[number]), role);
+      expect([p.seesTours, p.booksOwnTours, p.booksAnyTour]).toEqual([sees, own, any]);
+    });
+  }
+  it('an unknown permission list has none', () => {
+    expect(staffPowers(undefined, null)).toMatchObject({ seesTours: false, booksOwnTours: false, booksAnyTour: false });
+  });
+});
+
 describe('isStaff', () => {
   it('is false for member and nothing', () => {
     expect([isStaff('member'), isStaff(null), isStaff(undefined), isStaff('trainer')]).toEqual([false, false, false, true]);

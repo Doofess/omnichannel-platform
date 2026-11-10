@@ -1,10 +1,10 @@
 package dev.omni.pilot.api
 
-import dev.omni.pilot.api.model.AllowedAction
+import dev.omni.pilot.api.model.AppointmentAllowedAction
 import dev.omni.pilot.api.model.AppointmentProviderKind
 import dev.omni.pilot.api.model.BookBody
 import dev.omni.pilot.api.model.Key
-import dev.omni.pilot.api.model.Status
+import dev.omni.pilot.api.model.AppointmentStatus
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import kotlinx.coroutines.runBlocking
@@ -139,11 +139,11 @@ class AppointmentEndpointsTest {
         fake.on("GET", "/branches/$branch/appointments/a1", Answer.ok(json))
         val a = fake.api.appointment(branch, ActingRole.member, "a1")
         assertEquals(listOf("move", "teleport"), a.allowed_actions.map { it.value })
-        assertEquals(AllowedAction.MOVE, a.allowed_actions[0])
+        assertEquals(AppointmentAllowedAction.MOVE, a.allowed_actions[0])
         assertEquals("pink", a.colour.key.value)
         assertFalse(a.colour.key == Key.BLUE)
         assertEquals("no_show", a.status.value)
-        assertFalse(a.status == Status.CANCELLED)
+        assertFalse(a.status == AppointmentStatus.CANCELLED)
         assertEquals("physio", a.provider.kind.value)
         assertFalse(a.provider.kind == AppointmentProviderKind.TRAINER)
         assertEquals("7", a.hours_revision!!.content)

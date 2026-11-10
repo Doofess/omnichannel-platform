@@ -51,7 +51,8 @@ import kotlinx.coroutines.CoroutineScope
  * files credit requests also gets the requests section from [requests] (D327), whether or not it has a next card; [scope] is
  * the app scope its decisions are written on. A role with a Sales section gets its card, which runs [onSales] (D328). A role
  * with none of these keeps the "coming soon" line.
- * Tags: `home`, `next-appointment`, `home-empty`, `home-error`, `home-sales`, `home-staff`, `home-desk`, and the section's own (`requests-section`).
+ * A role that books tours also gets a New tour card that runs [onNewTour].
+ * Tags: `home`, `home-new-tour`, `next-appointment`, `home-empty`, `home-error`, `home-sales`, `home-staff`, `home-desk`, and the section's own (`requests-section`).
  */
 @Composable
 fun HomeScreen(
@@ -61,6 +62,7 @@ fun HomeScreen(
     onSales: () -> Unit = {},
     onStaff: () -> Unit = {},
     onDesk: () -> Unit = {},
+    onNewTour: () -> Unit = {},
     requests: RequestsModel? = null,
     scope: CoroutineScope = rememberCoroutineScope(),
 ) {
@@ -72,7 +74,7 @@ fun HomeScreen(
     LaunchedEffect(requests) { requests?.refresh() }
     LaunchedEffect(requests) { requests?.watch() }
     Screen(title = str(K.TABS_HOME), modifier = modifier.testTag("home")) {
-        if (!vm.showsNext && !showsRequests && !vm.seesSales && !vm.seesStaff && !vm.seesDesk) {
+        if (!vm.showsNext && !showsRequests && !vm.seesSales && !vm.seesStaff && !vm.seesDesk && !vm.booksTours) {
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen
         }
@@ -84,10 +86,21 @@ fun HomeScreen(
                 state.loaded -> MutedText(str(K.APPOINTMENTS_EMPTY_UPCOMING), Modifier.testTag("home-empty"))
             }
         }
+        if (vm.booksTours) NewTourCard(onNewTour)
         if (requests != null && showsRequests) RequestsSection(requests, scope)
         if (vm.seesSales) SalesCard(onSales)
         if (vm.seesStaff) StaffCard(onStaff)
         if (vm.seesDesk) DeskCard(onDesk)
+    }
+}
+
+@Composable
+private fun NewTourCard(onOpen: () -> Unit) {
+    val c = LocalOmniColors.current
+    OmniCard(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("home-new-tour")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("◆ " + str(K.TOURS_NEW), color = c.text, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

@@ -75,6 +75,7 @@ const ALLOWED: Record<string, string> = {
   'function:branch_team': 'provider kind or own provider record (a trainer or consultant provider), not a manager question',
   'function:check_appointment_provider_kind': 'provider kind or own provider record (a trainer or consultant provider), not a manager question',
   'function:check_assignment_consultant': 'provider kind or own provider record (a trainer or consultant provider), not a manager question',
+  'function:check_tour_giver': 'a tour is given by a receptionist by definition (D396): the giver grant, not a manager question',
   'function:check_assignment_trainer': 'provider kind or own provider record (a trainer or consultant provider), not a manager question',
   'function:check_period_kind': 'provider kind or own provider record (a trainer or consultant provider), not a manager question',
   'function:credit_request_problem': 'provider kind or own provider record (a trainer or consultant provider), not a manager question',
@@ -274,5 +275,28 @@ describe('app.me_branches role_permissions', () => {
       },
     );
     expect(rows[0]).not.toHaveProperty('role_permissions');
+  });
+});
+
+describe('tour permissions and policies (D396, D397)', () => {
+  it('the three permissions sit on the roles the plan names', async () => {
+    const rows = await owner<{ permission: string; roles: string[] }[]>`
+      select permission, array_agg(role order by role) as roles
+        from app.role_permissions where permission like 'tours.%' group by permission order by permission`;
+    expect(rows.map((r) => ({ ...r }))).toEqual([
+      { permission: 'tours.manage', roles: ['area_manager', 'chain_admin', 'manager', 'vice_manager'] },
+      { permission: 'tours.manage_own', roles: ['receptionist'] },
+      {
+        permission: 'tours.read',
+        roles: ['area_manager', 'chain_admin', 'fitness_manager', 'manager', 'receptionist', 'vice_manager'],
+      },
+    ]);
+  });
+
+  it('tours has a select, insert and update policy for app_api and no delete; the time blocks have none', async () => {
+    const rows = await owner<{ tablename: string; cmd: string }[]>`
+      select tablename::text, cmd::text from pg_policies
+       where schemaname = 'app' and tablename in ('tours', 'staff_time_blocks') order by 1, 2`;
+    expect(rows.map((r) => `${r.tablename}.${r.cmd}`)).toEqual(['tours.INSERT', 'tours.SELECT', 'tours.UPDATE']);
   });
 });

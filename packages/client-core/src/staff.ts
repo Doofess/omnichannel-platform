@@ -28,6 +28,12 @@ export type StaffPowers = {
   staffAdmin: boolean;
   grantBranchManager: boolean;
   approvesImport: boolean;
+  /** tours.read: sees the branch's tours (D380). */
+  seesTours: boolean;
+  /** tours.manage_own: books and changes only the tours they give. */
+  booksOwnTours: boolean;
+  /** tours.manage: books for any receptionist of the branch and may change the giver. */
+  booksAnyTour: boolean;
 };
 
 export function staffPowers(permissions: readonly string[] | undefined, role: string | null | undefined): StaffPowers {
@@ -54,6 +60,9 @@ export function staffPowers(permissions: readonly string[] | undefined, role: st
     staffAdmin: has('staff.admin'),
     grantBranchManager: has('staff.grant_branch_manager'),
     approvesImport: has('import.approve'),
+    seesTours: has('tours.read'),
+    booksOwnTours: has('tours.manage_own'),
+    booksAnyTour: has('tours.manage'),
   };
 }
 

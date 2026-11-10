@@ -273,6 +273,23 @@ describe.each(RUNNERS)('bookStandingOccurrence as the %s', (who) => {
     expect(await usedOf(s.packageId!)).toBe(0);
   });
 
+  it('skips_SLOT_UNAVAILABLE_when_the_trainer_has_a_tour_then_and_keeps_the_credit', async () => {
+    const s = await scenario();
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${s.b.orgId}, ${s.b.branchId}, ${s.trainer.staffId}, 'receptionist', true, true)`;
+    await owner`
+      insert into app.tours
+        (organization_id, branch_id, giver_staff_id, starts_at, ends_at, guest_name, guest_phone_e164,
+         created_by_account_id, created_by_staff_id, created_by_role)
+      values (${s.b.orgId}, ${s.b.branchId}, ${s.trainer.staffId}, ${at(MON, '19:20')}::timestamptz,
+              ${at(MON, '19:30')}::timestamptz, 'Synthetic Guest', '+972501234567',
+              ${s.trainer.accountId}, ${s.trainer.staffId}, 'receptionist')`;
+    const out = await run(who, s, MON);
+    expect(out).toEqual({ localDate: MON, localTime: '19:00', outcome: 'skipped', reason: 'SLOT_UNAVAILABLE' });
+    expect(await usedOf(s.packageId!)).toBe(0);
+  });
+
   it('skips_MEMBER_OVERLAP_when_the_trainee_is_already_booked_then', async () => {
     const s = await scenario();
     const otherTrainer = (await seedStaffActor(s.b, 'trainer', { write: true })) as Person;

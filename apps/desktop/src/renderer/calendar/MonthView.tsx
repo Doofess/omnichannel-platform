@@ -1,15 +1,19 @@
 import { useMemo, type CSSProperties } from 'react';
-import type { Appointment, Observance } from '@omni/api-contract';
+import type { Appointment, Observance, Tour } from '@omni/api-contract';
 import { formatTime, localDate, weeksOfMonth, type PlainDate, type PlainYearMonth } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
 import { appointmentHue } from './AppointmentBlock';
 import { useDateText } from './dates';
 import { observanceLabel, observancesOn } from './observances';
+import { useTourText } from '../tours/format';
+import '../tours/tours.css';
 
 /** Chips drawn in one cell before "+N more". A fixed count, so the cell reads the same at any window size. */
 export const MAX_CHIPS = 3;
 
-const byStart = (a: Appointment, b: Appointment) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+type Entry = { kind: 'appt'; a: Appointment } | { kind: 'tour'; tour: Tour };
+
+const byStart = (a: Pick<Appointment, 'starts_at' | 'id'>, b: Pick<Appointment, 'starts_at' | 'id'>) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
  * A month as weeks of seven day cells, Sunday first. Each cell lists its appointments as chips (time, then the member)
@@ -24,6 +28,9 @@ export function MonthView({
   selectedId,
   onOpen,
   onDay,
+  tours = [],
+  selectedTourId = null,
+  onOpenTour,
 }: {
   month: PlainYearMonth;
   appts: readonly Appointment[];
@@ -32,19 +39,23 @@ export function MonthView({
   selectedId: string | null;
   onOpen: (id: string) => void;
   onDay: (day: PlainDate) => void;
+  /** The branch's tours of the grid (receptionists and managers): after each day's appointments, inside the same chip count. */
+  tours?: readonly Tour[];
+  selectedTourId?: string | null;
+  onOpenTour?: ((id: string) => void) | undefined;
 }) {
   const { t, lang } = useLocale();
+  const tourText = useTourText();
   const dateText = useDateText();
   const weeks = useMemo(() => weeksOfMonth(month.year, month.month), [month.year, month.month]);
   // Bucketed by the Asia/Jerusalem start date, never the device's, and in start order.
   const byDay = useMemo(() => {
-    const map = new Map<string, Appointment[]>();
-    for (const a of [...appts].sort(byStart)) {
-      const key = localDate(a.starts_at).toString();
-      map.set(key, [...(map.get(key) ?? []), a]);
-    }
+    const map = new Map<string, Entry[]>();
+    const add = (key: string, e: Entry) => map.set(key, [...(map.get(key) ?? []), e]);
+    for (const a of [...appts].sort(byStart)) add(localDate(a.starts_at).toString(), { kind: 'appt', a });
+    for (const x of [...tours].sort(byStart)) add(localDate(x.starts_at).toString(), { kind: 'tour', tour: x });
     return map;
-  }, [appts]);
+  }, [appts, tours]);
 
   return (
     <div className="mv" data-testid="month-view" style={{ '--weeks': weeks.length } as CSSProperties}>
@@ -76,7 +87,31 @@ export function MonthView({
                     </span>
                   ))}
                 </div>
-                {list.slice(0, MAX_CHIPS).map((a) => {
+                {list.slice(0, MAX_CHIPS).map((entry) => {
+                  if (entry.kind === 'tour') {
+                    const x = entry.tour;
+                    const text = tourText(x);
+                    return (
+                      <button
+                        key={`tour-${x.id}`}
+                        type="button"
+                        className="mv-chip mv-chip-tour"
+                        data-tour={x.id}
+                        title={text.full}
+                        aria-label={text.full}
+                        aria-pressed={x.id === selectedTourId}
+                        onClick={() => onOpenTour?.(x.id)}
+                      >
+                        <bdi className="mv-time" dir="ltr" data-chip-time>
+                          {formatTime(x.starts_at)}
+                        </bdi>
+                        <span className="mv-name" dir="auto" data-chip-name>
+                          {text.short}
+                        </span>
+                      </button>
+                    );
+                  }
+                  const a = entry.a;
                   const time = formatTime(a.starts_at);
                   const name = a.member.display_name ?? '—';
                   return (

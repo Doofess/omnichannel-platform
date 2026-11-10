@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import type { Appointment, FreeWindow } from '@omni/api-contract';
+import type { Appointment, FreeWindow, Tour } from '@omni/api-contract';
 import { Temporal } from 'temporal-polyfill';
 import { layoutDay } from '../src/layout.js';
+import { lanesOf } from '../src/lanes.js';
 
 const opts = { startHour: 6, endHour: 23, pxPerHour: 64 } as const;
 const day = Temporal.PlainDate.from('2026-11-01');
@@ -66,5 +67,41 @@ describe('layoutDay', () => {
     );
     const ids = r.items.map((x) => x.id);
     expect(new Set(ids).size).toBe(2);
+  });
+});
+
+const tour = (id: string, starts_at: string, ends_at: string): Tour =>
+  ({ id, starts_at, ends_at, status: 'confirmed', colour: { key: 'violet' } }) as Tour;
+
+describe('layoutDay with tours', () => {
+  it('adds tour items with their tour and true height', () => {
+    // 10:00-10:10 local.
+    const r = layoutDay(day, [], [], opts, [tour('t1', '2026-11-01T08:00:00Z', '2026-11-01T08:10:00Z')]);
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0]).toMatchObject({ kind: 'tour', id: 't1', top: 256 });
+    expect(r.items[0]!.height).toBeCloseTo(64 / 6);
+    expect(r.items[0]!.tour?.id).toBe('t1');
+  });
+
+  it('leaves out cancelled tours', () => {
+    const t = { ...tour('t1', '2026-11-01T08:00:00Z', '2026-11-01T08:10:00Z'), status: 'cancelled' };
+    expect(layoutDay(day, [], [], opts, [t]).items).toHaveLength(0);
+  });
+
+  it('three back-to-back tours beside a meeting make two lanes, the tours stacked in one', () => {
+    const tours = [
+      tour('t1', '2026-11-01T08:00:00Z', '2026-11-01T08:10:00Z'),
+      tour('t2', '2026-11-01T08:10:00Z', '2026-11-01T08:20:00Z'),
+      tour('t3', '2026-11-01T08:20:00Z', '2026-11-01T08:30:00Z'),
+    ];
+    const r = layoutDay(day, [appt('2026-11-01T08:00:00Z', '2026-11-01T08:30:00Z')], [], opts, tours);
+    const laned = lanesOf(r.items, 24);
+    const lane = Object.fromEntries(laned.map((l) => [l.item.id, [l.lane, l.lanes]]));
+    expect(lane).toEqual({ a1: [0, 2], t1: [1, 2], t2: [1, 2], t3: [1, 2] });
+  });
+
+  it('a lone tour takes the full width', () => {
+    const r = layoutDay(day, [], [], opts, [tour('t1', '2026-11-01T08:00:00Z', '2026-11-01T08:10:00Z')]);
+    expect(lanesOf(r.items, 24).map((l) => [l.lane, l.lanes])).toEqual([[0, 1]]);
   });
 });

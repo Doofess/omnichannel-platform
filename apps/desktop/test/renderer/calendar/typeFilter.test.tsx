@@ -43,22 +43,23 @@ afterEach(() => {
 });
 
 describe('the appointment-type filter (D260)', () => {
-  it('a manager sees one chip per enabled type; a receptionist sees none', async () => {
+  it('a manager sees one chip per enabled type and Tours; a receptionist sees the meetings chip and Tours', async () => {
     const host = await mount();
     expect([...bar(host)!.querySelectorAll('[data-type-chip]')].map((c) => c.textContent)).toEqual([
       'Personal session',
       'Counselling meeting',
       'Couples session',
+      'Tours',
     ]);
     expect(chip(host, 'T1')!.getAttribute('aria-pressed')).toBe('true');
     cleanup();
     const reception = await mount({ roles: ['receptionist'] });
-    expect(bar(reception)).toBeNull();
+    expect([...bar(reception)!.querySelectorAll('[data-type-chip]')].map((c) => c.textContent)).toEqual(['Counselling meeting', 'Tours']);
   });
 
   it('a consultant sees every kind: the meetings they hold and the sessions they booked for trainees', async () => {
     const host = await mount({ roles: ['consultant'] });
-    expect(bar(host)!.querySelectorAll('[data-type-chip]').length).toBe(3);
+    expect(bar(host)!.querySelectorAll('[data-type-chip]').length).toBe(3); // a consultant sees no tours, so no Tours chip
   });
 
   it('hiding personal training removes those blocks in week view and those chips in month view, and the +N more count follows', async () => {
@@ -91,12 +92,13 @@ describe('the appointment-type filter (D260)', () => {
 
   it('the last visible chip cannot be turned off', async () => {
     const host = await mount();
+    await toggle(host, '__tours');
     await toggle(host, 'T1');
     await toggle(host, 'T3');
     await toggle(host, 'T2');
     expect(chip(host, 'T2')!.getAttribute('aria-pressed')).toBe('true');
     expect(blocks(host)).toEqual(['C1']);
-    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual(['T1', 'T3']);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual(['T1', 'T3', '__tours']);
   });
 
   it('the choice survives a remount; storage throwing shows all types; an unknown stored id is ignored', async () => {

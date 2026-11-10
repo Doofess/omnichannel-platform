@@ -15,6 +15,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -193,6 +194,8 @@ class ApiClient(
                 conflicts = conflictsOf(parsed.conflicts),
                 overlapConfirmation = parsed.overlap_confirmation,
                 assignedConsultant = assignedConsultantOf(parsed.assigned_consultant),
+                hasNextFreeStartsAt = parsed.details?.containsKey("next_free_starts_at") == true,
+                nextFreeStartsAt = (parsed.details?.get("next_free_starts_at") as? JsonPrimitive)?.takeIf { it.isString }?.content,
             )
         } else {
             ApiProblem(raw.status, "TEMPORARILY_UNAVAILABLE")

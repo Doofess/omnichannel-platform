@@ -2,6 +2,7 @@ package dev.omni.pilot.calendar
 
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.FreeWindow
+import dev.omni.pilot.api.model.Tour
 import java.time.LocalDate
 
 /** One block on the day timeline: an appointment or a free window, with its pixel position. */
@@ -14,8 +15,10 @@ data class LayoutItem(
     val endsAt: String,
     val state: String?,
     val appt: Appointment?,
+    /** The tour of a [Kind.Tour] item. */
+    val tour: Tour? = null,
 ) {
-    enum class Kind { Appt, Free }
+    enum class Kind { Appt, Free, Tour }
 }
 
 /** The placed blocks plus how many appointments lie wholly before and after the visible span. */
@@ -32,6 +35,7 @@ fun layoutDay(
     startHour: Int,
     endHour: Int,
     pxPerHour: Float,
+    tours: List<Tour> = emptyList(),
 ): DayLayout {
     val spanStart = startHour * 60.0
     val spanEnd = endHour * 60.0
@@ -40,7 +44,7 @@ fun layoutDay(
     var hiddenBefore = 0
     var hiddenAfter = 0
 
-    fun place(kind: LayoutItem.Kind, id: String, startsAt: String, endsAt: String, state: String?, appt: Appointment?) {
+    fun place(kind: LayoutItem.Kind, id: String, startsAt: String, endsAt: String, state: String?, appt: Appointment?, tour: Tour? = null) {
         val s = JerusalemTime.minutesFromDayStart(startsAt, d)
         val e = JerusalemTime.minutesFromDayStart(endsAt, d)
         if (e <= 0 || s >= 1440) return // not on this day
@@ -52,10 +56,11 @@ fun layoutDay(
             }
             return
         }
-        items.add(LayoutItem(kind, id, ((cs - spanStart) * px).toFloat(), ((ce - cs) * px).toFloat(), startsAt, endsAt, state, appt))
+        items.add(LayoutItem(kind, id, ((cs - spanStart) * px).toFloat(), ((ce - cs) * px).toFloat(), startsAt, endsAt, state, appt, tour))
     }
 
     for (a in appts) place(LayoutItem.Kind.Appt, a.id, a.starts_at, a.ends_at, a.status.value, a)
+    for (t in tours) place(LayoutItem.Kind.Tour, t.id, t.starts_at, t.ends_at, t.status.value, null, t)
     free.forEachIndexed { i, w -> place(LayoutItem.Kind.Free, "${w.window_id ?: w.period_id}:$i", w.starts_at, w.ends_at, w.state.value, null) }
     return DayLayout(items.sortedBy { it.top }, hiddenBefore, hiddenAfter)
 }

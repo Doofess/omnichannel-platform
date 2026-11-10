@@ -15,6 +15,9 @@ fun defaultColourKey(kind: AppointmentTypeKind): Key = when (kind) {
     else -> Key.GRAPHITE
 }
 
+/** The colour every tour has (palette key `violet`, D382); there is no per-viewer override. An unknown key from a newer server draws as violet too. */
+val TOUR_COLOUR: Key = Key.VIOLET
+
 /** The catalog key of a swatch's name; a key the app does not know is named (and drawn) as graphite. */
 fun colourNameKey(key: Key): String = when (key) {
     Key.BLUE -> K.COLOUR_NAME_BLUE

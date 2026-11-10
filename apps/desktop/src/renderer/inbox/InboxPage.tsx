@@ -20,7 +20,7 @@ export interface InboxPageProps {
   openId?: string | null;
   /** The number of unread items among those loaded, whenever it changes (for the sidebar badge). */
   onUnreadChange?: (unread: number) => void;
-  /** The "Open appointment" button of an item whose target is an appointment. Hidden when absent. */
+  /** The "Open appointment" and "Open tour" buttons of an item whose target is an appointment or a tour. Hidden when absent. */
   onOpenTarget?: (target: InboxTarget) => void;
   /** The "Open request" button of an item whose target is a credit request (D327); called with the request id when pressed. Hidden when absent. */
   onOpenRequest?: (id: string) => void;
@@ -145,6 +145,11 @@ export function InboxPage({ branchId, role, openId = null, onUnreadChange, onOpe
             {onOpenTarget && detail.target.kind === 'appointment' ? (
               <Button variant="primary" onClick={() => onOpenTarget(detail.target)}>
                 {t('appointments.openFromInbox')}
+              </Button>
+            ) : null}
+            {onOpenTarget && detail.target.kind === 'tour' ? (
+              <Button variant="primary" onClick={() => onOpenTarget(detail.target)}>
+                {t('tours.open')}
               </Button>
             ) : null}
             {onOpenRequest && requestPowers && detail.target.kind === 'credit_request' ? (

@@ -20,7 +20,7 @@ import { dbWorkerClock, type WorkerDb } from '../worker/db.js';
 import { publishDuePeriods } from '../worker/periods.js';
 import { seedId } from './ids.js';
 import type { Roster, SeedStaff } from './roster.js';
-import { seedWeeks, type PlannedAppointment } from './schedule.js';
+import { seedWeeks, type PlannedAppointment, type PlannedTour } from './schedule.js';
 
 const TIME_ZONE = 'Asia/Jerusalem';
 
@@ -548,6 +548,56 @@ export async function seedAppointments(
         else bump(report.skipped, skipped);
       } catch (err) {
         bump(report.skipped, skipReason(err));
+      }
+    }
+  });
+  return report;
+}
+
+/**
+ * Writes the planned tours with plain inserts, one savepoint each, so a clash or a closed date skips one tour and never
+ * aborts the run. A tour whose id exists is left alone and not counted. A giver who has not signed in yet is still
+ * `invited`; the database accepts only active givers (D396), so those tours are counted as skipped and a later run
+ * writes them. The seed connects as the owner, so the API-only guards do not apply.
+ */
+export async function seedTours(
+  owner: postgres.Sql,
+  target: SeedTarget,
+  plan: PlannedTour[],
+  report: SeedReport,
+): Promise<SeedReport> {
+  const { orgId, branchId } = target;
+  const accountId = seedId(SEED_ACCOUNT_KEY);
+  const sid = (key: string) => scopedId(target, key);
+  touch(report, 'tours');
+  if (plan.length === 0) return report;
+  await owner.begin(async (tx) => {
+    const ids = plan.map((p) => sid(p.key));
+    const existing = new Set(
+      (await tx<{ id: string }[]>`select id::text as id from app.tours where id in ${tx(ids)}`).map((r) => r.id),
+    );
+    for (const p of plan) {
+      const id = sid(p.key);
+      if (existing.has(id)) continue;
+      const giverId = sid(p.giverKey);
+      const joinedAt = p.joined ? p.endsAt.add({ minutes: 30 }).toString() : null;
+      try {
+        await tx.savepoint(async (sp) => {
+          await sp`
+            insert into app.tours
+              (id, organization_id, branch_id, giver_staff_id, starts_at, ends_at, guest_name, guest_phone_e164,
+               guest_erased_at, attended, joined, joined_source, joined_at,
+               created_by_account_id, created_by_staff_id, created_by_role)
+            values (${id}, ${orgId}, ${branchId}, ${giverId}, ${p.startsAt.toString()}::timestamptz,
+                    ${p.endsAt.toString()}::timestamptz, ${p.guestName}, ${p.guestPhone},
+                    ${p.erased ? p.endsAt.toString() : null}::timestamptz, ${p.attended}, ${p.joined},
+                    ${p.joined ? 'staff' : null}, ${joinedAt}::timestamptz,
+                    ${accountId}, ${giverId}, ${ROLE.receptionist})`;
+        });
+        bump(report.created, 'tours');
+      } catch (err) {
+        const message = (err as { message?: unknown }).message;
+        bump(report.skipped, message === 'TOUR_GIVER_INVALID' ? 'tour_giver_not_active' : skipReason(err));
       }
     }
   });

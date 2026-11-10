@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Appointment, Me } from '@omni/api-contract';
+import type { Appointment, Me, Tour } from '@omni/api-contract';
 import { rolesAt } from '@omni/client-core/roles';
 import { requestPowers, seesRequests } from '@omni/client-core/requests';
 import { salesPowers, seesSales } from '@omni/client-core/sales';
@@ -62,11 +62,13 @@ type ThemeChoice = { preference: ThemePreference; change: (p: ThemePreference) =
 /** The signed-in window, once the gate says `app`: calendar, inbox and account in the Slack-style shell. */
 function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; onMeChanged: () => Promise<Me | null> }) {
   const bridge = useBridge();
-  const [section, setSection] = useState<Section>('calendar');
+  // null until the person picks a section: a role that may book its own tours (the receptionist) then starts on the desk page (D404), everyone else on the calendar.
+  const [section, setSection] = useState<Section | null>(null);
   const [memberId, setMemberId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   // An appointment picked on the desk: the calendar opens on it, and is remounted for each pick.
   const [toOpen, setToOpen] = useState<Appointment | null>(null);
+  const [toOpenTour, setToOpenTour] = useState<Tour | null>(null);
   const [unread, setUnread] = useState(0);
   const branchId = bridge.branch.pilotBranchId;
   const roles = rolesAt(me, branchId);
@@ -89,13 +91,35 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   const staff = staffPowers(actingPermissions, role);
   const ownStaffId = me.branches.find((b) => b.branch_id === branchId)?.staff_id;
   const requestsState = useOpenRequests(branchId, role, powers, ownStaffId);
+  const chosen: Section = section ?? (staff.deskVerify && staff.booksOwnTours ? 'desk' : 'calendar');
   const shown: Section =
-    (section === 'desk' && !staff.deskVerify) ||
-    (section === 'requests' && !showRequests) ||
-    (section === 'sales' && !showSales) ||
-    (section === 'staff' && !staff.staffAdmin)
+    (chosen === 'desk' && !staff.deskVerify) ||
+    (chosen === 'requests' && !showRequests) ||
+    (chosen === 'sales' && !showSales) ||
+    (chosen === 'staff' && !staff.staffAdmin)
       ? 'calendar'
-      : section;
+      : chosen;
+  const openAppointment = (a: Appointment) => {
+    setToOpenTour(null);
+    setToOpen(a);
+    setSection('calendar');
+  };
+  const openTour = (x: Tour) => {
+    setToOpen(null);
+    setToOpenTour(x);
+    setSection('calendar');
+  };
+  // A notice's target is read again, so the calendar opens on what the server says now; a failed read leaves the inbox as it is.
+  const openTarget = async (target: { kind: string; id: string }) => {
+    if (!role) return;
+    if (target.kind === 'tour') {
+      const r = await bridge.api.call('tour', branchId, target.id, role);
+      if (r.ok && r.data) openTour(r.data);
+    } else if (target.kind === 'appointment') {
+      const r = await bridge.api.call('appointment', branchId, target.id, role);
+      if (r.ok && r.data) openAppointment(r.data);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -126,23 +150,22 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         role={role}
         staff={staff}
         ownStaffId={ownStaffId}
-        onOpenAppointment={(a) => {
-          setToOpen(a);
-          setSection('calendar');
-        }}
+        onOpenAppointment={openAppointment}
+        onOpenTour={openTour}
       />
     );
   else if (shown === 'requests' && role) page = <RequestsPage branchId={branchId} role={role} powers={powers} ownStaffId={ownStaffId} />;
   else if (shown === 'calendar')
     page = (
       <CalendarPage
-        key={toOpen?.id ?? 'none'}
+        key={toOpen?.id ?? toOpenTour?.id ?? 'none'}
         branchId={branchId}
         roles={roles}
         role={role}
         ownStaffId={ownStaffId}
         accountId={me.account_id}
         openAppointment={toOpen}
+        openTour={toOpenTour}
         noChargeCancel={noChargeCancel}
         requestPowers={powers}
         staff={staff}
@@ -161,10 +184,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         powers={powers}
         sales={sales}
         staff={staff}
-        onOpenAppointment={(a) => {
-          setToOpen(a);
-          setSection('calendar');
-        }}
+        onOpenAppointment={openAppointment}
       />
     );
   else if (shown === 'sales' && role) page = <SalesPage branchId={branchId} role={role} powers={sales} />;
@@ -176,6 +196,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         role={role}
         openId={openId}
         onUnreadChange={setUnread}
+        onOpenTarget={(target) => void openTarget(target)}
         requestPowers={powers}
         ownStaffId={ownStaffId}
         onOpenRequest={() => void requestsState.reload()}
@@ -197,7 +218,10 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
     <Shell
       section={shown}
       onSection={(s) => {
-        if (s === 'calendar') setToOpen(null);
+        if (s === 'calendar') {
+          setToOpen(null);
+          setToOpenTour(null);
+        }
         setSection(s);
       }}
       onOpenMember={setMemberId}

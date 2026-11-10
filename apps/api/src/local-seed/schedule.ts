@@ -160,3 +160,91 @@ export function planAppointments(roster: Roster, today: Temporal.PlainDate): Pla
   void memberByKey;
   return plans.sort((a, b) => Temporal.Instant.compare(a.startsAt, b.startsAt) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
+
+export type PlannedTour = {
+  key: string;
+  giverKey: string;
+  localDate: Temporal.PlainDate;
+  localStart: Temporal.PlainTime;
+  startsAt: Temporal.Instant;
+  endsAt: Temporal.Instant;
+  /** Both null for the tour written already erased (D398). */
+  guestName: string | null;
+  guestPhone: string | null;
+  erased: boolean;
+  attended: boolean | null;
+  joined: boolean;
+};
+
+const TOUR_MINUTES = 10;
+const GUEST_FIRST = ['Maya', 'Noam', 'Tal', 'Yael', 'Omer', 'Shir', 'Eden', 'Itai', 'Lior', 'Dana', 'Amit', 'Roni'];
+const GUEST_LAST = ['Test', 'Sample', 'Demo', 'Fake', 'Mock', 'Trial'];
+
+/**
+ * The window a tour is planned in per weekday (0 = Sunday), in minutes from midnight: well inside Landmark TLV's regular
+ * hours (Sun-Thu 06:00-23:00, Fri 07:00-17:00, Sat 08:00-13:00), so only a special date can refuse a tour.
+ */
+function tourWindow(dayOffset: number): [number, number] {
+  if (dayOffset === 5) return [8 * 60, 16 * 60];
+  if (dayOffset === 6) return [9 * 60, 12 * 60];
+  return [8 * 60, 21 * 60];
+}
+
+/**
+ * Plans each receptionist's tours over the same 5 weeks as the appointments: 1-3 per day on 5-minute marks, never
+ * overlapping, some back to back, plus one tour that ended 100 days ago, written already erased (by the second receptionist, the one who is active before any sign-in). Past tours carry a mix
+ * of attendance marks, and some guests joined by staff. Every decision is a hash of a stable key.
+ */
+export function planTours(roster: Roster, today: Temporal.PlainDate): PlannedTour[] {
+  const receptionists = roster.staff.filter((s) => s.role === ROLE.receptionist);
+  const first = seedWeeks(today)[0]!;
+  const tours: PlannedTour[] = [];
+
+  const make = (giver: SeedStaff, date: Temporal.PlainDate, startMinute: number, erased: boolean): PlannedTour => {
+    const localStart = Temporal.PlainTime.from({ hour: Math.floor(startMinute / 60), minute: startMinute % 60 });
+    const startsAt = date.toZonedDateTime({ timeZone: TIME_ZONE, plainTime: localStart }).toInstant();
+    const key = `tour:${giver.key}:${date.toString()}T${localStart.toString({ smallestUnit: 'minute' })}`;
+    const past = Temporal.PlainDate.compare(date, today) < 0;
+    const h = hash(`${key}|mark`) % 10;
+    const attended: boolean | null = erased ? true : !past ? null : h < 6 ? true : h < 8 ? false : null;
+    const first = GUEST_FIRST[hash(`${key}|first`) % GUEST_FIRST.length]!;
+    const last = GUEST_LAST[hash(`${key}|last`) % GUEST_LAST.length]!;
+    return {
+      key,
+      giverKey: giver.key,
+      localDate: date,
+      localStart,
+      startsAt,
+      endsAt: startsAt.add({ minutes: TOUR_MINUTES }),
+      guestName: erased ? null : `${first} ${last}`,
+      guestPhone: erased ? null : `+97250980${String(hash(`${key}|phone`) % 10000).padStart(4, '0')}`,
+      erased,
+      attended,
+      joined: !erased && attended === true && hash(`${key}|joined`) % 4 === 0,
+    };
+  };
+
+  receptionists.forEach((giver, index) => {
+    for (let i = 0; i < 35; i++) {
+      const date = first.add({ days: i });
+      const dayKey = `${giver.key}|${date.toString()}`;
+      const forced = index === 0 && date.equals(today);
+      const count = forced ? 3 : 1 + (hash(`${dayKey}|count`) % 3);
+      const [from, to] = tourWindow(date.dayOfWeek % 7);
+      let cursor = from + 5 * (hash(`${dayKey}|offset`) % 12);
+      for (let n = 0; n < count; n++) {
+        if (cursor + TOUR_MINUTES > to) break;
+        tours.push(make(giver, date, cursor, false));
+        const backToBack = (forced && n === 0) || hash(`${dayKey}|gap|${n}`) % 2 === 0;
+        cursor += TOUR_MINUTES + (backToBack ? 0 : 5 * (1 + (hash(`${dayKey}|gap|${n}|len`) % 6)));
+      }
+    }
+  });
+
+  const old = receptionists[1] ?? receptionists[0];
+  if (old) {
+    const date = today.subtract({ days: 100 });
+    tours.push(make(old, date, tourWindow(date.dayOfWeek % 7)[0] + 120, true));
+  }
+  return tours.sort((a, b) => Temporal.Instant.compare(a.startsAt, b.startsAt) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}

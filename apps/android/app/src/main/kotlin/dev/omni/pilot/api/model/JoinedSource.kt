@@ -6,12 +6,9 @@ import kotlinx.serialization.Serializable
 /** Open enum: a value the app does not know yet still decodes and compares unequal to every constant. */
 @JvmInline
 @Serializable
-value class AllowedAction(val value: String) {
+value class JoinedSource(val value: String) {
     companion object {
-        val MOVE = AllowedAction("move")
-        val DURATION = AllowedAction("duration")
-        val CANCEL = AllowedAction("cancel")
-        val CONTACT = AllowedAction("contact")
-        val PREPARED_REMINDER = AllowedAction("prepared_reminder")
+        val AUTO = JoinedSource("auto")
+        val STAFF = JoinedSource("staff")
     }
 }

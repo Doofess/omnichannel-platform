@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 22983,
-      "sha256": "ca0101a0ddb3a00dd1ad1889acd80b3ebe7a95f21b1ad0204a9ea013e90a62c2"
+      "bytes": 23710,
+      "sha256": "707315d75d37b2ff87a5b90356a2299753a5d87f0a1824199e5ab45b29450563"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 1414,
-      "sha256": "c3fc6abdb5fd8e5856999312ac4949d4c4e3842afc375b525c9b6da36d69686a"
+      "bytes": 1452,
+      "sha256": "d444f0b7124539a73973ce3cf060b1acf11813722b2a55e3fa6804c231ab2fc9"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 30780,
-      "sha256": "a46b18119cb93a412e91e4ec188e7166a51b879517228162da79f69110293918"
+      "bytes": 35608,
+      "sha256": "406b98d04e8f981d86b234bb47d43b7351bf687b2d669c5965a5cbe17b17a2fd"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 22722,
-      "sha256": "d5f4e4e4a50ec4ce201f79123fe2408d53af5c82fc0f840b76d78e19590d8e74"
+      "bytes": 25688,
+      "sha256": "9c649b79c10163b079f6445f0bd50303eb1c112c74a168112db4c2c64229fd1c"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 262054,
-      "sha256": "47a8c18acd1937d32ade1699c44fcc4a182a0ddc593a32a207a17c9a659e498e"
+      "bytes": 268041,
+      "sha256": "4f65d9c90271bb67997603c27ea1de2aa030d3e23ed559fde8c359dd8fdc5f40"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 63068,
-      "sha256": "5e0ba1baac4b8d83ce440f2825ef1d1c1723e65edd6866e304daf7c59561dbf5"
+      "bytes": 64355,
+      "sha256": "bb0102c3622db6681f1b09caaf97d9d39e1e6e6f7304b0a4895dd7312182f0c1"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 30218,
-      "sha256": "259ec03c6d27271e10bac344428de99fe85671a9d4fc05a71d647d0fceb137ae"
+      "bytes": 30597,
+      "sha256": "bcf837dfc53ec44ac8242b9b9090937ab635b4c7801fca28b0e08fc9b1becc65"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 241281,
-      "sha256": "2017b686d84dd6318d335d3ee048766a6f2deb2d6bf554e019b309cbfaff16e2"
+      "bytes": 245989,
+      "sha256": "ddc89903e0618a85285f7e966b4737df7c710e88ebc99562e7f035e11165da0f"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 70916,
-      "sha256": "8af7bd09bb0558ab89bd7b7bcb6c9440083e7de8f00582db45c86888a533fe6a"
+      "bytes": 71602,
+      "sha256": "9d65aa9a6e824001f861bc85480c33b0df85a302e167ff6a725f507ed0eb28f6"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 29279,
-      "sha256": "34458a1467fe87be28f10c95267839649b23b3e64cf8ef59a2e1ce65bea852d6"
+      "bytes": 30060,
+      "sha256": "38e684033a60214ee8bab9c50dda90f27c5ef69ee8f7d02c5f07de14ebb45156"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 73768,
-      "sha256": "3d092846bc35bc7de74513ca33a6d2a205a466ce8f5767efe1123c05a8421c1a"
+      "bytes": 74612,
+      "sha256": "b0cfd0093c3b43edc574bc087a07533ea56861c3f751a95752f62701bdb1dc42"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 497571,
-      "sha256": "2762408149a9b418f759c544e26acc52e2b7da679dc06eb2c5fe6cf35eccac0b"
+      "bytes": 502079,
+      "sha256": "69db6beec03c03b9eeea7f0a6cb2031f525bc6dd01ca5909aab10f79c8a779c0"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3167,6 +3167,11 @@
       "path": "docs/superpowers/plans/2026-11-09-local-fake-data-seed.md",
       "bytes": 25844,
       "sha256": "2c6dcfa49d1d909a4e20f51d29cd1bebd0355bfe51b432b2f5a55447d7c9bb66"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-10-receptionist-tours.md",
+      "bytes": 39200,
+      "sha256": "72297b22a003bafc25e2bbedc7c105a03a2f59447186252ea33d82bec5758e0a"
     }
   ]
 }
