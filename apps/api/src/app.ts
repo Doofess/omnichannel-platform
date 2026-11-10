@@ -33,6 +33,7 @@ import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
 import { providerAvailabilityRoutes } from './routes/provider-availability.js';
 import { signInRoutes } from './routes/sign-in.js';
 import { standingSeriesRoutes } from './routes/standing-series.js';
+import { tourRoutes } from './routes/tours.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
 import type { SessionMinter } from './auth/session-minter.js';
@@ -154,6 +155,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', bookingContactRoutes(deps));
   app.route('/api/v1', bookingReadRoutes(deps));
   app.route('/api/v1', bookingWriteRoutes(deps));
+  app.route('/api/v1', tourRoutes(deps));
   app.route('/api/v1', providerAvailabilityRoutes(deps));
   app.route('/api/v1', standingSeriesRoutes(deps));
   app.route('/api/v1', memberRoutes(deps));

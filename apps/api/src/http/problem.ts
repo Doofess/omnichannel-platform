@@ -167,6 +167,17 @@ export class OutsideDefaultWeekError extends DomainError {
   }
 }
 
+/** SLOT_UNAVAILABLE for a tour: the giver's first free 5-minute start that day inside branch hours, or null (a hint only). */
+export class SlotUnavailableError extends DomainError {
+  readonly nextFreeStartsAt: string | null;
+
+  constructor(nextFreeStartsAt: string | null) {
+    super('SLOT_UNAVAILABLE');
+    this.name = 'SlotUnavailableError';
+    this.nextFreeStartsAt = nextFreeStartsAt;
+  }
+}
+
 export interface OverlapConflict {
   /** Present only for a conflict the actor may read. */
   appointment_id?: string;
@@ -256,6 +267,12 @@ function toProblemBody(err: unknown, requestId: string, extra: Record<string, un
     return problem(err.code, "The member's regular consultant is someone else; confirm to book anyway.", requestId, {
       ...extra,
       assigned_consultant: err.assignedConsultant,
+    });
+  }
+  if (err instanceof SlotUnavailableError) {
+    return problem(err.code, 'The giver is busy at that time.', requestId, {
+      ...extra,
+      details: { next_free_starts_at: err.nextFreeStartsAt },
     });
   }
   if (err instanceof LinkInvalidError) {

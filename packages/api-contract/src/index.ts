@@ -9,6 +9,7 @@ export * from './couples.js';
 export * from './credit-requests.js';
 export * from './profiles.js';
 export * from './appointments.js';
+export * from './tours.js';
 export * from './standing.js';
 export * from './colours.js';
 export * from './observances.js';

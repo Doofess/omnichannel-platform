@@ -25,7 +25,7 @@ import { InvalidRequestError } from '../http/problem.js';
 
 export const DEFAULT_LIMIT = 50;
 export const MAX_LIMIT = 100;
-const TS = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
+export const TS = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
 const TS_CURSOR = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 
 /** The viewer's identity inside the branch: a member id for a member, a staff id for staff. */

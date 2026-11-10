@@ -45,6 +45,8 @@ export const Problem = z.looseObject({
   field_errors: z.array(FieldError).optional(),
   conflicts: z.array(z.looseObject({})).optional(),
   overlap_confirmation: z.string().optional(),
+  /** SLOT_UNAVAILABLE on a tour: the giver's first free 5-minute start that day inside branch hours, or null. */
+  details: z.looseObject({ next_free_starts_at: z.string().nullable().optional() }).optional(),
   /** CONSULTANT_CONFIRMATION_REQUIRED: the member's assigned consultant. */
   assigned_consultant: z.object({ staff_id: z.string(), display_name: z.string() }).optional(),
 });
