@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 23400,
-      "sha256": "92f5d087bc93b13f6eb685d01b3066fc54aadb2a0e9a1e0f8b241da3f30d4fb0"
+      "bytes": 23710,
+      "sha256": "707315d75d37b2ff87a5b90356a2299753a5d87f0a1824199e5ab45b29450563"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -441,7 +441,7 @@
     {
       "path": "CLAUDE.md",
       "bytes": 1452,
-      "sha256": "fda8906596c4252ab5f8c82c0af3e4d3f40b3170d6c69cc3cfb16d9763be2b67"
+      "sha256": "d444f0b7124539a73973ce3cf060b1acf11813722b2a55e3fa6804c231ab2fc9"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 265521,
-      "sha256": "60c85f31049bee489e523a87a93b57638db1c073090f8cd16c9a564a6ba19aac"
+      "bytes": 268041,
+      "sha256": "4f65d9c90271bb67997603c27ea1de2aa030d3e23ed559fde8c359dd8fdc5f40"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 30476,
-      "sha256": "8ae3563202cc9a0ce4d82252e0b62c3eacfa6160b465bb194492678d18ff5c7b"
+      "bytes": 30597,
+      "sha256": "bcf837dfc53ec44ac8242b9b9090937ab635b4c7801fca28b0e08fc9b1becc65"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 29835,
-      "sha256": "01a36e3d931c5b5dd0cca26c1753efc6fef55c6d1adc5476ec7836115b257b67"
+      "bytes": 30060,
+      "sha256": "38e684033a60214ee8bab9c50dda90f27c5ef69ee8f7d02c5f07de14ebb45156"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -3170,8 +3170,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-10-receptionist-tours.md",
-      "bytes": 24050,
-      "sha256": "cc6025a53915cb2e5e8da324525653a073ea031be76c97cdf882654493acd3dc"
+      "bytes": 39200,
+      "sha256": "72297b22a003bafc25e2bbedc7c105a03a2f59447186252ea33d82bec5758e0a"
     }
   ]
 }
