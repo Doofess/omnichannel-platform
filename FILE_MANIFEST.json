@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 73297,
-      "sha256": "c3ef9eaa24c6e02e994028b71de4a53197c2fa13846a9f4042bd62e2812b3fa2"
+      "bytes": 73768,
+      "sha256": "3d092846bc35bc7de74513ca33a6d2a205a466ce8f5767efe1123c05a8421c1a"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 495090,
-      "sha256": "d0b37dc6945a76e3955c02f49264ac81d455842e93f1936849c8685692a56c84"
+      "bytes": 497571,
+      "sha256": "2762408149a9b418f759c544e26acc52e2b7da679dc06eb2c5fe6cf35eccac0b"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1660,8 +1660,8 @@
     },
     {
       "path": "docs/pilot/WHATSAPP_SETUP.md",
-      "bytes": 13332,
-      "sha256": "9b2b57f82e8040f7d0e04993152a8c2169c1bbc9767a83700db6abaf8d49af7d"
+      "bytes": 15078,
+      "sha256": "8e17105df7c1cb105682f54ed79243bfc9e1c6b66347485d5cdf189a5c3883f8"
     },
     {
       "path": "docs/superpowers/plans/2026-10-23-whatsapp-verification.md",
