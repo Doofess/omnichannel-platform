@@ -837,7 +837,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     agreement: 'reader',
     he: allForms((a) => ({
       title: 'סיור הועבר ממך',
-      body: `הסיור שלך ב-${dtHe(a.starts_at)} הועבר לאיש צוות אחר. הועבר על ידי ${a.actor_name}.`,
+      body: `הסיור ב-${dtHe(a.starts_at)} כבר לא אצלך. הועבר על ידי ${a.actor_name}.`,
     })),
     en: (a) => ({
       title: 'Tour taken from you',

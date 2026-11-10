@@ -109,7 +109,7 @@ export const heErrors: Record<ErrorCode, HeEntry> = {
   NOTICE_TOO_SHORT: 'המועד קרוב מדי. נדרשת הודעה מראש.',
   NOTICE_OUT_OF_RANGE: 'ההודעה מראש חייבת להיות בין 6 ל-36 שעות.',
   OUTSIDE_BRANCH_HOURS: 'המועד מחוץ לשעות הפעילות של הסניף.',
-  TOUR_GIVER_INVALID: 'נותן הסיור חייב להיות איש צוות עם תפקיד קבלה בסניף.',
+  TOUR_GIVER_INVALID: 'ניתן לקבוע סיור רק למי שיש תפקיד קבלה פעיל בסניף.',
   TOUR_NOT_STARTED: 'הסיור עדיין לא התחיל.',
   OUTSIDE_DEFAULT_WEEK: 'המועד מחוץ לשבוע המוגדר כברירת מחדל.',
   CONTACT_UNAVAILABLE: 'אין כרגע דרך ליצור קשר.',

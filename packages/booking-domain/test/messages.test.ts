@@ -90,6 +90,17 @@ describe('assignment notices (D124)', () => {
   });
 });
 
+describe('tour_taken_from_you copy', () => {
+  it('says the tour is no longer with the reader, in all three forms', () => {
+    const body = 'הסיור ב-10/11 בשעה 08:05 כבר לא אצלך. הועבר על ידי Dana.';
+    for (const form of ['masculine', 'feminine', 'slash'] as const) {
+      const r = render('tour_taken_from_you', { actor_name: 'Dana', starts_at: T }, { language: 'he', form });
+      expect(r.title).toBe('סיור הועבר ממך');
+      expect(r.body).toBe(body);
+    }
+  });
+});
+
 describe('render', () => {
   it('covers_every_key', () => {
     expect([...TEMPLATE_KEYS].sort()).toEqual(Object.keys(ARGS).sort());

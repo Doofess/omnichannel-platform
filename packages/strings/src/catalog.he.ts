@@ -891,7 +891,7 @@ export const he: Record<StringKey, HeEntry> = {
   'tours.guestName': 'שם',
   'tours.guestPhone': 'טלפון',
   'tours.phoneInvalid': 'צריך להזין מספר טלפון תקין.',
-  'tours.giver': 'נותן/ת הסיור',
+  'tours.giver': 'הסיור עם',
   'tours.giverBusy': 'אין זמן פנוי',
   'tours.erased': 'פרטי הקשר נמחקו',
   'tours.move': 'הזזת הסיור',

@@ -2554,7 +2554,7 @@ internal object CatalogHe {
     )
 
     private fun part10(): Map<String, HeEntry> = mapOf(
-        "tours.giver" to HeEntry.Plain("נותן/ת הסיור"),
+        "tours.giver" to HeEntry.Plain("הסיור עם"),
         "tours.giverBusy" to HeEntry.Plain("אין זמן פנוי"),
         "tours.erased" to HeEntry.Plain("פרטי הקשר נמחקו"),
         "tours.move" to HeEntry.Plain("הזזת הסיור"),
@@ -2824,7 +2824,7 @@ internal object ErrorsHe {
         "NOTICE_TOO_SHORT" to HeEntry.Plain("המועד קרוב מדי. נדרשת הודעה מראש."),
         "NOTICE_OUT_OF_RANGE" to HeEntry.Plain("ההודעה מראש חייבת להיות בין 6 ל-36 שעות."),
         "OUTSIDE_BRANCH_HOURS" to HeEntry.Plain("המועד מחוץ לשעות הפעילות של הסניף."),
-        "TOUR_GIVER_INVALID" to HeEntry.Plain("נותן הסיור חייב להיות איש צוות עם תפקיד קבלה בסניף."),
+        "TOUR_GIVER_INVALID" to HeEntry.Plain("ניתן לקבוע סיור רק למי שיש תפקיד קבלה פעיל בסניף."),
         "TOUR_NOT_STARTED" to HeEntry.Plain("הסיור עדיין לא התחיל."),
         "OUTSIDE_DEFAULT_WEEK" to HeEntry.Plain("המועד מחוץ לשבוע המוגדר כברירת מחדל."),
         "CONTACT_UNAVAILABLE" to HeEntry.Plain("אין כרגע דרך ליצור קשר."),

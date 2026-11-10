@@ -302,6 +302,18 @@ describe('tour copy (D396-D404)', () => {
     }
   });
 
+  it('the giver label and error are neutral wording, not a slash form', () => {
+    expect(he['tours.giver']).toBe('הסיור עם');
+    expect(errorMessage('TOUR_GIVER_INVALID', { lang: 'he', form: 'slash' })).toBe('ניתן לקבוע סיור רק למי שיש תפקיד קבלה פעיל בסניף.');
+  });
+
+  it('no tour Hebrew key has a slash form', () => {
+    for (const k of KEYS) {
+      const v = he[k];
+      for (const text of typeof v === 'string' ? [v] : Object.values(v)) expect(/[א-ת]\/[א-ת]/.test(text), k).toBe(false);
+    }
+  });
+
   it('Hebrew never names the guest with a gendered noun or verb', () => {
     const GENDERED = /מבקר|אורח|מתעניין|הגיע|הצטרף/;
     for (const k of KEYS) {
