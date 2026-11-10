@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CreateTourBody, MoveTourBody, Tour, TourGiver } from '@omni/api-contract';
 import { formatTime, todayLocal } from '@omni/client-core';
 import type { StaffPowers } from '@omni/client-core/staff';
-import { useFailureText } from '../app/failure';
+import { answerMayBeLost, useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
 import { normalizePhone } from '../auth/support';
@@ -78,13 +78,15 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
       setGivers(r.data);
       setGiverId((cur) => {
         if (r.data.some((g) => g.staff_id === cur)) return cur;
+        // A tour's own giver who has since left the list stays: a move changes the time, never the giver, on its own.
+        if (tour && cur === tour.giver_staff_id) return cur;
         return (r.data.find((g) => g.staff_id === ownStaffId) ?? r.data.find((g) => g.free !== false) ?? r.data[0])?.staff_id ?? '';
       });
     });
     return () => {
       live = false;
     };
-  }, [branchId, role, picksGiver, startsAt, ownStaffId, tourId]);
+  }, [branchId, role, picksGiver, startsAt, ownStaffId, tourId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { submit, pending, failure } = useSubmit<CreateTourBody | MoveTourBody, Tour>(async (body, m) => {
     const r = tour ? await moveTour(branchId, tour.id, body as MoveTourBody, role, m) : await bookTour(branchId, body as CreateTourBody, role, m);
@@ -115,9 +117,20 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
       body = { starts_at: start, guest_name: name.trim(), guest_phone_e164: e164, ...(picksGiver && giverId ? { giver_staff_id: giverId } : {}) };
     }
     const r = await submit(body);
+    // A lost answer may have booked it: the retry must send this very start, so a Now that crosses a mark stops following.
+    if (r && answerMayBeLost(r) && followNow && alive.current) {
+      setDate(dateOf(start));
+      setTime(timeOf(start));
+      setFollowNow(false);
+    }
     if (r?.ok && alive.current) onDone(r.data);
   };
 
+  // The tour's own giver is always an option, so the select shows who has it even when the list no longer names them.
+  const giverOptions: TourGiver[] =
+    tour && givers.length > 0 && !givers.some((g) => g.staff_id === tour.giver_staff_id)
+      ? [{ staff_id: tour.giver_staff_id, display_name: tour.giver_name }, ...givers]
+      : givers;
   const slot = failure?.kind === 'problem' && failure.code === 'SLOT_UNAVAILABLE' ? failure.problem : null;
   const nextFree = slot?.nextFreeStartsAt ?? null;
   const canSend = (moving || name.trim() !== '') && (followNow || startsAt !== null);
@@ -220,7 +233,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
           <label className="field">
             <span className="field-label">{t('tours.giver')}</span>
             <select className="field-input" data-testid="tour-giver" value={giverId} onChange={(e) => setGiverId(e.target.value)}>
-              {givers.map((g) => (
+              {giverOptions.map((g) => (
                 <option key={g.staff_id} value={g.staff_id}>
                   {g.free === false ? `${g.display_name} (${t('tours.giverBusy')})` : g.display_name}
                 </option>

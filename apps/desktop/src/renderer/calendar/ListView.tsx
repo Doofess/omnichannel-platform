@@ -102,7 +102,12 @@ export function ListView({
     });
     return () => void ++tourSeq.current;
   }, [withTours, toursHidden, tourKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shownTours = withTours && !toursHidden && tourList?.key === tourKey ? tourList.rows : [];
+  // Like the appointments' 'upcoming' view (the server keeps confirmed rows whose end is after the read), a tour that has ended is left out.
+  const shownTours = useMemo(() => {
+    if (!withTours || toursHidden || tourList?.key !== tourKey) return [];
+    const now = Date.now();
+    return tourList.rows.filter((x) => Date.parse(x.ends_at) > now);
+  }, [withTours, toursHidden, tourList, tourKey]);
 
   const rows = useMemo<Row[]>(() => {
     const all: Row[] = [...visibleRows.map((a): Row => ({ kind: 'appt', a })), ...shownTours.map((tour): Row => ({ kind: 'tour', tour }))];

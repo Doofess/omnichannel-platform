@@ -38,6 +38,7 @@ export function DeskToday({
   const [rows, setRows] = useState<Appointment[] | null>(null);
   const [tours, setTours] = useState<Tour[]>([]);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [toursFailure, setToursFailure] = useState<Failure | null>(null);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -53,12 +54,16 @@ export function DeskToday({
   }, [branchId, role, refresh]);
 
   useEffect(() => {
-    if (!seesTours) return;
+    if (!seesTours) {
+      setTours([]);
+      setToursFailure(null);
+      return;
+    }
     let live = true;
     void fetchToursOver(branchId, role, dayRange(todayLocal())).then((r) => {
       if (!live) return;
-      if (r.ok) setTours(r.data);
-      else setFailure(failureOf(r));
+      setToursFailure(failureOf(r));
+      setTours(r.ok ? r.data : []);
     });
     return () => {
       live = false;
@@ -132,7 +137,7 @@ export function DeskToday({
       <h2 id="desk-today-h" className="desk-heading">
         {t('home.today')}
       </h2>
-      {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+      {failure ?? toursFailure ? <Banner tone="danger">{failureText((failure ?? toursFailure)!)}</Banner> : null}
       {rows === null && !failure ? <Spinner /> : null}
       {rows?.length === 0 && tours.length === 0 ? <p className="desk-empty">{t('home.todayEmpty')}</p> : null}
       <div className="desk-rows">
