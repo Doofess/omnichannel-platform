@@ -3505,3 +3505,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** merge the PR; then the Android list when the user hands it over.
 
 **Commit or PR / uncommitted work:** branch `fix/tours-review`, PR with auto-merge.
+
+## 2026-11-11 - Claude - Walk-in grace minute confirmed (D409)
+
+**Changed files:** `docs/DECISIONS.md` (D409 row; the tours review implementation note now names it), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the tours review fixes (PR #114) left one open question: the 60-second grace (`TOUR_START_GRACE_SECONDS` in `packages/booking-domain/src/tours.ts`), a Claude ruling that softens D406 by one minute. The user asked for an explanation, was shown the case it covers (a "Now" tap at 10:04:58 that reaches the server at 10:05:02 picks 10:00, which the strict rule refuses as past) and its cost (during the minute after a mark, the server accepts a start up to about 6 minutes back, for any booking, not only "Now"), and kept it.
+
+**Decision source:** the user's answer of 2026-11-11, "Keep the 1-minute grace (Recommended)", recorded as D409.
+
+**Verification:** docs only; no code changed. The D409 row and the implementation note were checked in the diff.
+
+**Open questions / blockers:** none from this change. The user's Android change list still waits until they finish it.
+
+**Next action:** merge the PR.
+
+**Commit or PR / uncommitted work:** branch `docs/now-grace-d409`, PR with auto-merge.
