@@ -247,6 +247,50 @@ class TabStackNavigationTest {
         assertTrue("not the members list", !exists("members"))
     }
 
+    // Back events inside the enter transition of the page [tag] opens: the clock is held, so the page has not settled.
+    private fun openAndBackAtOnce(tag: String, backs: Int) {
+        rule.waitForIdle()
+        val press = rule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { press() }
+        repeat(3) { rule.mainClock.advanceTimeByFrame() } // a few frames into the enter transition
+        repeat(backs) {
+            rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            rule.mainClock.advanceTimeByFrame()
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+    }
+
+    @Test fun `system Back while a page is still opening returns to the page that opened it`() {
+        staff("manager")
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("members-open") }
+        openAndBackAtOnce("members-open", backs = 1)
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        assertTrue("the list that was opening is gone", !exists("members"))
+    }
+
+    @Test fun `system Back while another tab is still opening goes Home, as it does once the tab has settled`() {
+        staff("manager")
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("members-open") }
+        openAndBackAtOnce("tab-account", backs = 1)
+        rule.waitUntil(5_000) { exists("home") }
+    }
+
+    @Test fun `two system Backs while a page is still opening go back one page, not two`() {
+        staff("manager")
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("members-open") }
+        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("member-m1") }
+        openAndBackAtOnce("member-m1", backs = 2)
+        rule.waitUntil(5_000) { exists("members") }
+        assertTrue("the page that was opening is gone", !exists("member-page"))
+        assertTrue("not the calendar", !exists("staff-calendar"))
+    }
+
     @Test fun `a popped member page releases its retained model`() {
         val s = staff("manager")
         fun memberModels() = s.retainedKeys().filter { ":memberPage:" in it }

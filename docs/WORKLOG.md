@@ -3617,3 +3617,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** after the user's go-ahead on task 2, build task 3 from the plan.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, docs commit, not pushed.
+
+## 2026-11-11 - Claude - Android: back works while a page is still opening
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt` (the back guard under the NavHost, a small `LastMove` class), `apps/android/app/src/test/kotlin/dev/omni/pilot/shell/TabStackNavigationTest.kt` (three tests), new `apps/android/app/src/test/kotlin/dev/omni/pilot/shell/LastMoveTest.kt`, `docs/FRONTEND_PLAN.md` (one sentence in the D412 item), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** checking task 2 on the emulator, the user reported that Android's back did not return from the Staff page to Home. Later presses worked, so the first tries did not reproduce it; pressing back at set delays after the tap did: up to about 0.7 s after a page opens, back did nothing. The cause is the guard added on 2026-10-31 (`dd7ba24d`), which swallows back whenever the top entry is not RESUMED, to stop a second back during a page's exit transition from popping the page below as well. An entry is also not RESUMED during its own enter transition, so back was swallowed there too. Before task 2 this went unnoticed because the in-app Back button was the usual way out; with the buttons gone (D412), Android's back is the only way. The guard now knows the last change of the top page: after a return to the page right under it, back still does nothing until the page settles; after a page or tab was opened, back leaves it. The controller's destination listener reports each change with the entry on top and the one under it, so nothing depends on timing or on remembered history, and it is right again after the activity is recreated.
+
+**Decision source:** the user's bug report of 2026-11-11 during the check of task 2 (D412). No requirement changed; the rule that two quick backs go back one page (2026-10-31) is kept.
+
+**Verification:** the three new navigation tests failed before the fix (the opening page stayed) and pass after; `TabStackNavigationTest` 20 of 20, `LastMoveTest` 7 of 7. On the emulator with the fixed build: back sent 0, 0.2, 0.4, 0.6 and 1 s after tapping Staff on Home returned to Home each time (before the fix: 0, 0.3 and 0.6 s stayed on Staff); back from the settled Staff page returned to Home; back 0.2 s after switching from the Appointments tab to the Account tab went Home. Android gate (`bash scripts/android-gate.sh`): 1879 tests passed, lint, debug APK and the three drift checks ok. Whether this is exactly what the user hit is not proven: their press was not recorded.
+
+**Open questions / blockers:** the user repeats the check of task 2.
+
+**Next action:** after the user's go-ahead on task 2, build task 3 from the plan.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): Android's back works while a page is still opening`, not pushed.

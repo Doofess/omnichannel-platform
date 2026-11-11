@@ -16,6 +16,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -256,6 +257,25 @@ private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", 
 private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
     STACK_MODELS.any { key.startsWith("Home:$it:${old.wire}:") || key == "Home:$it:${old.wire}" } ||
         (old == ActingRole.member && key.startsWith("Home:selfBooking:"))
+}
+
+/**
+ * Whether the last change of the top page was a return to the page right under it (a Back, a finished form) or the
+ * opening of another one (a page pushed, a tab switched). The controller reports every change with the entry now on top
+ * and the one under it; it is a return when the entry now on top is the one that was under the previous top.
+ */
+internal class LastMove {
+    private var top: String? = null
+    private var under: String? = null
+    var returned = false
+        private set
+
+    fun topIs(id: String?, under: String?) {
+        if (id == null || id == top) return
+        returned = id == this.under
+        top = id
+        this.under = under
+    }
 }
 
 /**
@@ -867,9 +887,21 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 }
             }
         }
-        // A Back during the exit transition of the page being left would pop the page below it as well.
+        // While pages change, the top entry is not RESUMED and a Back does not reach the NavHost. After a return to the
+        // page below (its exit transition still runs) a Back would pop that page as well, so it does nothing. After a
+        // page or a tab was opened (its enter transition still runs) a Back leaves it, as it does once it has settled.
         val top by (entry?.lifecycle?.currentStateFlow ?: MutableStateFlow(Lifecycle.State.RESUMED)).collectAsState()
-        BackHandler(enabled = top != Lifecycle.State.RESUMED && nav.previousBackStackEntry != null) {}
+        val lastMove = remember { LastMove() }
+        DisposableEffect(nav) {
+            val listener = NavController.OnDestinationChangedListener { c, _, _ ->
+                lastMove.topIs(c.currentBackStackEntry?.id, under = c.previousBackStackEntry?.id)
+            }
+            nav.addOnDestinationChangedListener(listener)
+            onDispose { nav.removeOnDestinationChangedListener(listener) }
+        }
+        BackHandler(enabled = top != Lifecycle.State.RESUMED && nav.previousBackStackEntry != null) {
+            if (!lastMove.returned) nav.popBackStack()
+        }
         }
     }
     }
