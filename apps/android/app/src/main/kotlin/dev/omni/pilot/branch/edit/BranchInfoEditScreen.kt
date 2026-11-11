@@ -39,12 +39,12 @@ import dev.omni.pilot.upload.rememberPhotoSource
 import kotlinx.coroutines.launch
 
 /**
- * The branch information editor as a full screen (plan 37b ruling 13): the two addresses, the reception, customer-service and
- * WhatsApp phones (left to right, WhatsApp required) and the background picture, then Save. `media_complete: false` hides the
+ * The branch information editor as a full screen (plan 37b ruling 13): the two addresses, the WhatsApp and customer-service
+ * phones (left to right, WhatsApp required) and the background picture, then Save. `media_complete: false` hides the
  * picture controls with `branch.mediaUnavailable`; the text still saves. While a pick waits for its crop, [CropScreen] covers
  * the form. [onDone] runs once after a save; [onBack] leaves without saving.
  * Tags: `branch-edit-screen`, `branch-edit-back`, `branch-edit-loading`, `branch-edit-error`, `branch-edit-retry`,
- * `branch-edit-address-he`, `branch-edit-address-en`, `branch-edit-reception`, `branch-edit-service`, `branch-edit-whatsapp`,
+ * `branch-edit-address-he`, `branch-edit-address-en`, `branch-edit-whatsapp`, `branch-edit-service`,
  * `branch-edit-background`, `branch-edit-media-locked`, `branch-edit-uploading`, `branch-edit-save`.
  */
 @Composable
@@ -115,9 +115,8 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState) {
         maxLength = ADDRESS_MAX,
         enabled = !state.busy,
     )
-    PhoneField(model, state, BranchPhone.Reception, K.BRANCH_EDIT_RECEPTION_PHONE, draft.reception, "branch-edit-reception")
-    PhoneField(model, state, BranchPhone.Service, K.BRANCH_EDIT_SERVICE_PHONE, draft.service, "branch-edit-service")
     PhoneField(model, state, BranchPhone.Whatsapp, K.BRANCH_EDIT_WHATSAPP_PHONE, draft.whatsapp, "branch-edit-whatsapp")
+    PhoneField(model, state, BranchPhone.Service, K.BRANCH_EDIT_SERVICE_PHONE, draft.service, "branch-edit-service")
 
     val controls = !state.mediaLocked
     val source = rememberPhotoSource(SLOT_BACKGROUND, model::picked, model::noCamera)

@@ -37,8 +37,7 @@ const info = (over: Partial<BranchInfo> = {}): BranchInfo => ({
     apple: 'https://maps.apple.com/?ll=32.07,34.78&q=x',
   },
   phones: {
-    reception: { e164: '+97235550101', tel_url: 'tel:+97235550101' },
-    customer_service: null,
+    customer_service: { e164: '+97235550101', tel_url: 'tel:+97235550101' },
     whatsapp: null,
   },
   whatsapp_url: 'https://wa.me/97235550101',
@@ -125,6 +124,9 @@ describe('branch section', () => {
     expect(host.textContent).toContain('1 Example St');
     expect(host.textContent).toContain('+97235550101');
     expect(host.querySelector('a[href^="tel:"]')).toBeNull();
+    // D411: the branch has no separate reception phone, only customer service and the WhatsApp link
+    expect(host.querySelector('.ca')!.textContent).not.toContain('Reception');
+    expect(host.querySelectorAll('.ca-phone')).toHaveLength(1);
     const write = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
     await click(buttonByText(host, 'Copy'));

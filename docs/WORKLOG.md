@@ -3553,3 +3553,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** build task 1 from the plan (a `worker` for the code, then the gates), then hand it to the user on the emulator.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list` (worktree `.claude/worktrees/android-change-list`), not pushed.
+
+## 2026-11-11 - Claude - Android change list task 1: one branch number, WhatsApp only (D411)
+
+**Changed files:** contract `packages/api-contract/src/profiles.ts`, `openapi.json`; API `apps/api/src/branch-info/load.ts`, `save.ts`; Android `api/Endpoints.kt`, `branch/ContactButtons.kt`, `branch/edit/BranchInfoEditModel.kt`, `BranchInfoEditScreen.kt`, the generated `api/model/BranchInfo*.kt` (`BranchInfoPhonesReception.kt` removed) and `strings/Generated.kt`; Windows `apps/desktop/src/renderer/branch/BranchInfoDialog.tsx`, `ContactActions.tsx`; strings `catalog.he.ts`, `catalog.en.ts` (`branch.reception` and `branchEdit.receptionPhone` removed, nothing new); tests in `apps/api/test/branch-info.test.ts`, `packages/api-contract/test/contract.test.ts`, `packages/api-client/test/client.test.ts`, `apps/desktop/test/renderer/branch/`, and the Android branch and endpoint tests; docs `docs/pilot/DATA_MODEL_AND_API.md`, `docs/BRANCH_INFORMATION.md`, `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the reception phone left the API contract and both apps. `GET` branch info answers `phones: {customer_service, whatsapp}`; the strict `PUT B/branch-info` body no longer has `reception_phone_e164` and refuses it with `INVALID_REQUEST`. The API neither reads nor writes `branch_profiles.reception_phone_e164`: a number stored before D411 is left as it is and never shown, and the audit snapshot no longer carries the field. Android's branch page lists WhatsApp (now the main button), customer service, Google Maps and Waze; both editors have two phone fields, WhatsApp first. No migration. A Sonnet worker wrote the code test-first; Claude checked the diff and ran the checks below.
+
+**Decision source:** D411 (the user's list item 1 and answers of 2026-11-11). Not decided by the user, left as built: the Windows branch card keeps its order (map links, customer service, WhatsApp).
+
+**Verification:** `pnpm typecheck` passed. `vitest --project api apps/api/test/branch-info.test.ts` 21 of 21 (including: the removed key is refused; a stored old reception number is not read and survives a save; a null WhatsApp number is still refused). `vitest --project domain` 857 of 858; the one failure is `packages/member-import/test/paths.test.ts`, noted as failing on `main` before this change, which does not touch `packages/member-import`. `pnpm test:desktop` 1022 of 1022. `pnpm test:hooks` 227 of 227. `bash scripts/android-gate.sh`: 1856 tests passed, lint and debug APK built, OpenAPI drift, Kotlin models, strings and calendar vectors ok. Not run: the full API and database suites (the local database holds the user's hand-testing data; the reset-and-gate run happens before the PR). The user's check on the emulator is still to come.
+
+**Open questions / blockers:** an app build from before this change would send `reception_phone_e164` and get `INVALID_REQUEST` on saving the branch page; no such build is released. `app.public_branch_info()` still returns the unused column until the next migration re-makes it.
+
+**Next action:** the user checks task 1 on the emulator; then L02 (in-app back buttons), after its questions.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(branch): one branch number, WhatsApp only (D411)`, not pushed; the PR comes after about five tasks.

@@ -16,19 +16,15 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.isolate
 
 /**
- * Reception and customer-service calls (dialler, the number isolated), WhatsApp, and Google Maps / Waze. A button shows
- * only when its data is there and, for links, is `https://`. Tags `branch-call-reception`, `branch-call-customer-service`,
- * `branch-whatsapp`, `branch-map-google`, `branch-map-waze`.
+ * WhatsApp (the branch's own number, D411), the customer-service call (dialler, the number isolated), and Google Maps / Waze.
+ * A button shows only when its data is there and, for links, is `https://`. Tags `branch-whatsapp`,
+ * `branch-call-customer-service`, `branch-map-google`, `branch-map-waze`.
  */
 @Composable
 fun ContactButtons(info: BranchInfo, links: ExternalLinks, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        info.phones.reception?.let { p ->
-            OmniButton(
-                "${str(K.BRANCH_RECEPTION)} ${isolate(p.e164)}",
-                onClick = { links.dial(p.tel_url) },
-                modifier = Modifier.testTag("branch-call-reception"),
-            )
+        info.whatsapp_url?.takeIf { isHttps(it) }?.let { url ->
+            OmniButton(str(K.BRANCH_CONTACT_WHATS_APP), onClick = { links.open(url) }, modifier = Modifier.testTag("branch-whatsapp"))
         }
         info.phones.customer_service?.let { p ->
             OmniButton(
@@ -37,9 +33,6 @@ fun ContactButtons(info: BranchInfo, links: ExternalLinks, modifier: Modifier = 
                 variant = ButtonVariant.Secondary,
                 modifier = Modifier.testTag("branch-call-customer-service"),
             )
-        }
-        info.whatsapp_url?.takeIf { isHttps(it) }?.let { url ->
-            OmniButton(str(K.BRANCH_CONTACT_WHATS_APP), onClick = { links.open(url) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-whatsapp"))
         }
         info.map_links?.google?.takeIf { isHttps(it) }?.let { url ->
             OmniButton(str(K.BRANCH_MAPS_GOOGLE), onClick = { links.open(url) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-map-google"))

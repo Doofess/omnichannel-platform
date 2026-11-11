@@ -19,7 +19,6 @@ type Profile = {
   id: string;
   address_he: string;
   address_en: string;
-  reception_phone_e164: string | null;
   customer_service_phone_e164: string | null;
   background: string | null;
   gallery: string[];
@@ -46,7 +45,7 @@ async function requireManager(tx: Tx, actor: ActorContext): Promise<string> {
 
 async function profileRow(tx: Tx, actor: ActorContext, lock: boolean): Promise<Profile | null> {
   const rows = await tx.execute<Omit<Profile, 'gallery'> & { gallery: string[] | string }>(sql`
-    select id::text as id, address_he, address_en, reception_phone_e164, customer_service_phone_e164,
+    select id::text as id, address_he, address_en, customer_service_phone_e164,
            background_media_id::text as background, gallery_media_ids::text[] as gallery,
            latitude as lat, longitude as lng, google_place_id, version::int as version
     from app.branch_profiles
@@ -96,7 +95,6 @@ const numberOrNull = (v: string | number | null): number | null => (v === null ?
 const infoFields = (p: Profile, whatsapp: string | null) => ({
   address_he: p.address_he,
   address_en: p.address_en,
-  reception_phone_e164: p.reception_phone_e164,
   customer_service_phone_e164: p.customer_service_phone_e164,
   whatsapp_phone_e164: whatsapp,
   background_media_id: p.background,
@@ -142,7 +140,6 @@ export async function saveInfo(
   const next = {
     address_he: body.address_he,
     address_en: body.address_en,
-    reception_phone_e164: body.reception_phone_e164,
     customer_service_phone_e164: body.customer_service_phone_e164,
     whatsapp_phone_e164: whatsapp,
     background_media_id: nextBackground,
@@ -163,10 +160,10 @@ export async function saveInfo(
   if (current === null) {
     const inserted = await tx.execute<{ id: string }>(sql`
       insert into app.branch_profiles
-        (organization_id, branch_id, address_he, address_en, reception_phone_e164, customer_service_phone_e164,
+        (organization_id, branch_id, address_he, address_en, customer_service_phone_e164,
          background_media_id)
       values (${actor.orgId}::uuid, ${actor.branchId}::uuid, ${next.address_he}, ${next.address_en},
-              ${next.reception_phone_e164}, ${next.customer_service_phone_e164}, ${nextBackground}::uuid)
+              ${next.customer_service_phone_e164}, ${nextBackground}::uuid)
       on conflict (organization_id, branch_id) do nothing
       returning id::text as id`);
     if (inserted[0] === undefined) {
@@ -178,7 +175,6 @@ export async function saveInfo(
     await tx.execute(sql`
       update app.branch_profiles
       set address_he = ${next.address_he}, address_en = ${next.address_en},
-          reception_phone_e164 = ${next.reception_phone_e164},
           customer_service_phone_e164 = ${next.customer_service_phone_e164},
           background_media_id = ${nextBackground}::uuid
       where id = ${profileId}::uuid`);

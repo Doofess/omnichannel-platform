@@ -9,7 +9,6 @@ import dev.omni.pilot.api.model.BranchInfoGalleryContentType
 import dev.omni.pilot.api.model.BranchInfoLocation
 import dev.omni.pilot.api.model.BranchInfoPhones
 import dev.omni.pilot.api.model.BranchInfoPhonesCustomerService
-import dev.omni.pilot.api.model.BranchInfoPhonesReception
 import dev.omni.pilot.api.model.BranchInfoPhonesWhatsapp
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.branch.BranchFixtures
@@ -39,7 +38,6 @@ object BranchEditFixtures {
         mediaComplete: Boolean = true,
         background: Boolean = true,
         gallery: List<String> = listOf("e1", "e2"),
-        reception: String? = "+97239999999",
         service: String? = "+97238888888",
         whatsapp: String? = "+972501234567",
         addressHe: String = "רחוב הבדיקה 1",
@@ -51,7 +49,6 @@ object BranchEditFixtures {
         address_en = addressEn,
         location = location,
         phones = BranchInfoPhones(
-            reception = reception?.let { BranchInfoPhonesReception(it, "tel:$it") },
             customer_service = service?.let { BranchInfoPhonesCustomerService(it, "tel:$it") },
             whatsapp = whatsapp?.let { BranchInfoPhonesWhatsapp(it, "tel:$it") },
         ),

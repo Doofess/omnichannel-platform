@@ -48,7 +48,7 @@ const info = {
   address_en: 'A',
   location: null,
   map_links: null,
-  phones: { reception: null, customer_service: null, whatsapp: null },
+  phones: { customer_service: null, whatsapp: null },
   whatsapp_url: 'https://wa.me/97235550101',
   background: null,
   gallery: [],

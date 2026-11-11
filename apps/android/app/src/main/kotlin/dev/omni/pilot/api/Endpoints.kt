@@ -472,7 +472,6 @@ suspend fun ApiClient.saveBranchInfo(
     m: Mutation,
 ): BranchInfo {
     val nulls = buildSet {
-        add("reception_phone_e164")
         add("customer_service_phone_e164")
         add("whatsapp_phone_e164")
         if (clearBackground) add("background_media_id")

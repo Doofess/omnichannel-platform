@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class BranchInfoPhones(
-    val reception: BranchInfoPhonesReception?,
     val customer_service: BranchInfoPhonesCustomerService?,
     val whatsapp: BranchInfoPhonesWhatsapp?,
 )

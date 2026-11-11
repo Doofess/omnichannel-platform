@@ -11,7 +11,6 @@ import dev.omni.pilot.api.model.BranchInfoHoursDayWindow
 import dev.omni.pilot.api.model.BranchInfoMapLinks
 import dev.omni.pilot.api.model.BranchInfoPhones
 import dev.omni.pilot.api.model.BranchInfoPhonesCustomerService
-import dev.omni.pilot.api.model.BranchInfoPhonesReception
 import dev.omni.pilot.testing.Answer
 import java.time.LocalDate
 
@@ -49,7 +48,6 @@ object BranchFixtures {
         location = null,
         map_links = if (maps) BranchInfoMapLinks("https://maps.google.com/?q=1", "https://waze.com/ul?q=1", "https://maps.apple.com/?q=1") else null,
         phones = BranchInfoPhones(
-            reception = BranchInfoPhonesReception("+97231234567", "tel:+97231234567"),
             customer_service = BranchInfoPhonesCustomerService("+97239876543", "tel:+97239876543"),
             whatsapp = null,
         ),
@@ -68,7 +66,7 @@ object BranchFixtures {
             """{"local_date":"${d.local_date}","weekday":${d.weekday},"closed":${d.closed},"windows":[$w],"special":${d.special}}"""
         }
         return """{"branch":{"branch_id":"b1","name_he":"סניף","name_en":"$nameEn","address_he":"כתובת","address_en":"Addr",""" +
-            """"location":null,"map_links":null,"phones":{"reception":null,"customer_service":null,"whatsapp":null},""" +
+            """"location":null,"map_links":null,"phones":{"customer_service":null,"whatsapp":null},""" +
             """"whatsapp_url":null,"background":null,"gallery":[],"hours":{"timezone":"Asia/Jerusalem","days":[$dayJson]},"version":1}}"""
     }
 

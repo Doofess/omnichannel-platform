@@ -3,6 +3,7 @@ package dev.omni.pilot.branch.edit
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
@@ -90,10 +91,20 @@ class BranchEditScreensTest {
 
     @Test fun `the phone fields and the English address are left to right in Hebrew, the Hebrew address follows the screen`() {
         showInfo()
-        for (tag in listOf("branch-edit-reception", "branch-edit-service", "branch-edit-whatsapp", "branch-edit-address-en")) {
+        for (tag in listOf("branch-edit-whatsapp", "branch-edit-service", "branch-edit-address-en")) {
             assertEquals(tag, LayoutDirection.Ltr, rule.onNodeWithTag(tag).fetchSemanticsNode().layoutInfo.layoutDirection)
         }
         assertEquals(LayoutDirection.Rtl, rule.onNodeWithTag("branch-edit-address-he").fetchSemanticsNode().layoutInfo.layoutDirection)
+    }
+
+    @Test fun `the editor has the WhatsApp field then the customer-service field and no reception field (D411)`() {
+        showInfo()
+        assertTrue(exists("branch-edit-whatsapp"))
+        assertTrue(exists("branch-edit-service"))
+        assertFalse(exists("branch-edit-reception"))
+        val whatsapp = rule.onNodeWithTag("branch-edit-whatsapp").fetchSemanticsNode().positionInRoot.y
+        val service = rule.onNodeWithTag("branch-edit-service").fetchSemanticsNode().positionInRoot.y
+        assertTrue("WhatsApp is above customer service", whatsapp < service)
     }
 
     @Test fun `the background has the choose, take and remove buttons and Save waits for a change`() {

@@ -33,8 +33,8 @@ class WireNullsTest {
     }
 
     @Test fun `an empty set changes nothing and a required null field is sent when named`() {
-        val body = BranchInfoBody("a", "b", null, null, null, null, 1)
-        assertFalse(withNulls(body, BranchInfoBody.serializer(), emptySet()).containsKey("reception_phone_e164"))
-        assertEquals(JsonNull, withNulls(body, BranchInfoBody.serializer(), setOf("reception_phone_e164"))["reception_phone_e164"])
+        val body = BranchInfoBody("a", "b", null, null, null, 1)
+        assertFalse(withNulls(body, BranchInfoBody.serializer(), emptySet()).containsKey("customer_service_phone_e164"))
+        assertEquals(JsonNull, withNulls(body, BranchInfoBody.serializer(), setOf("customer_service_phone_e164"))["customer_service_phone_e164"])
     }
 }

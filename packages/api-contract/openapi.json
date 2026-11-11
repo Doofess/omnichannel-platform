@@ -7851,28 +7851,6 @@
           "phones": {
             "type": "object",
             "properties": {
-              "reception": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "e164": {
-                        "type": "string"
-                      },
-                      "tel_url": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "e164",
-                      "tel_url"
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
               "customer_service": {
                 "anyOf": [
                   {
@@ -7919,7 +7897,6 @@
               }
             },
             "required": [
-              "reception",
               "customer_service",
               "whatsapp"
             ]
@@ -8103,17 +8080,6 @@
             "minLength": 1,
             "maxLength": 300
           },
-          "reception_phone_e164": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^\\+[1-9]\\d{7,14}$"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "customer_service_phone_e164": {
             "anyOf": [
               {
@@ -8156,7 +8122,6 @@
         "required": [
           "address_he",
           "address_en",
-          "reception_phone_e164",
           "customer_service_phone_e164",
           "whatsapp_phone_e164",
           "expected_version"

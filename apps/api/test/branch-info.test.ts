@@ -122,7 +122,6 @@ const auditOf = async (profileId: string, action: string): Promise<Json[]> =>
 const INFO = {
   address_he: 'רחוב הבדיקה 5, תל אביב',
   address_en: '5 Test Street, Tel Aviv',
-  reception_phone_e164: '+97235550100',
   customer_service_phone_e164: '+97235550101',
   whatsapp_phone_e164: '+972500000009',
 };
@@ -178,7 +177,6 @@ describe('GET /public/branches/:branch_id', () => {
       map_links: null,
       version: 2,
       phones: {
-        reception: { e164: '+97235550100', tel_url: 'tel:+97235550100' },
         customer_service: { e164: '+97235550101', tel_url: 'tel:+97235550101' },
         whatsapp: { e164: '+972500000009', tel_url: 'tel:+972500000009' },
       },
@@ -314,6 +312,30 @@ describe('PUT /branches/:branch_id/branch-info', () => {
     expect((await profileOf(wb.branchId))['version']).toBe(1);
   });
 
+  it('refuses reception_phone_e164 (D411), and ignores a reception number stored before it', async () => {
+    const wb = await seedBranch();
+    const wm = (await seedStaffActor(wb, 'manager', { write: true })) as Manager;
+    const body = { ...INFO, background_media_id: null, expected_version: 0 };
+    expectProblem(await put(wb, wm, 'manager', '', { ...body, reception_phone_e164: '+972501234567' }), 400, 'INVALID_REQUEST');
+    expect(await owner`select 1 from app.branch_profiles where branch_id = ${wb.branchId}`).toHaveLength(0);
+
+    const created = await put(wb, wm, 'manager', '', body);
+    expect(created.status).toBe(200);
+    expect(Object.keys(created.body['data'].branch.phones).sort()).toEqual(['customer_service', 'whatsapp']);
+
+    // a page from before D411 still holds a reception number: it is not read, and a save leaves it alone
+    await owner`update app.branch_profiles set reception_phone_e164 = '+97235550100' where branch_id = ${wb.branchId}`;
+    const version = (await profileOf(wb.branchId))['version'] as number;
+    const saved = await put(wb, wm, 'manager', '', { ...body, address_en: '9 Third Street', expected_version: version });
+    expect(saved.status).toBe(200);
+    expect(saved.body['data'].branch).toMatchObject({ address_en: '9 Third Street', version: version + 1 });
+    expect(saved.body['data'].branch.phones).not.toHaveProperty('reception');
+    const row = (await owner`select reception_phone_e164 from app.branch_profiles where branch_id = ${wb.branchId}`)[0] as Json;
+    expect(row['reception_phone_e164']).toBe('+97235550100');
+    const read = await pub(`/branches/${wb.branchId}`);
+    expect(read.body['data'].branch.phones).not.toHaveProperty('reception');
+  });
+
   it('creates the page, writes the WhatsApp number to the branch and leaves one audit row per write with the right action', async () => {
     const wb = await seedBranch();
     const wm = (await seedStaffActor(wb, 'manager', { write: true })) as Manager;
@@ -337,17 +359,17 @@ describe('PUT /branches/:branch_id/branch-info', () => {
     const second = await put(wb, wm, 'manager', '', {
       ...INFO,
       address_en: '7 Other Street',
-      reception_phone_e164: null,
       background_media_id: null,
       expected_version: 1,
     });
     expect(second.status).toBe(200);
     expect(second.body['data'].branch).toMatchObject({ address_en: '7 Other Street', version: 2 });
-    expect(second.body['data'].branch.phones.reception).toBeNull();
+    expect(Object.keys(second.body['data'].branch.phones).sort()).toEqual(['customer_service', 'whatsapp']);
     const rows = await auditOf(profile, 'branch_info.update');
     expect(rows).toHaveLength(2);
-    expect(rows[1]!['before_redacted']).toMatchObject({ address_en: INFO.address_en, reception_phone_e164: INFO.reception_phone_e164 });
-    expect(rows[1]!['after_redacted']).toMatchObject({ address_en: '7 Other Street', reception_phone_e164: null });
+    expect(rows[1]!['before_redacted']).toMatchObject({ address_en: INFO.address_en });
+    expect(rows[1]!['after_redacted']).toMatchObject({ address_en: '7 Other Street' });
+    expect(rows[1]!['after_redacted']).not.toHaveProperty('reception_phone_e164');
 
     // the other two actions leave their own rows and do not add to this one
     expect((await put(wb, wm, 'manager', '/location', { location: { lat: 32, lng: 34 }, expected_version: 2 })).status).toBe(200);
@@ -551,7 +573,7 @@ describe('Storage unavailable for signed links (I1, I3)', () => {
     expect(branch).toMatchObject({
       address_he: INFO.address_he,
       address_en: INFO.address_en,
-      phones: { reception: { e164: INFO.reception_phone_e164 }, whatsapp: { e164: INFO.whatsapp_phone_e164 } },
+      phones: { whatsapp: { e164: INFO.whatsapp_phone_e164 } },
       background: null,
       gallery: [],
       version: 2,

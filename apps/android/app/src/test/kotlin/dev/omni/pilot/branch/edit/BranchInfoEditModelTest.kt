@@ -51,7 +51,6 @@ class BranchInfoEditModelTest {
         val s = m.state.value
         assertEquals("רחוב הבדיקה 1", s.draft.addressHe)
         assertEquals("1 Test St", s.draft.addressEn)
-        assertEquals("+97239999999", s.draft.reception)
         assertEquals("+97238888888", s.draft.service)
         assertEquals("+972501234567", s.draft.whatsapp)
         assertEquals(PictureSlot.Keep, s.draft.background)
@@ -59,14 +58,14 @@ class BranchInfoEditModelTest {
         assertFalse(s.hasChanges())
     }
 
-    @Test fun `a local reception number is sent as E164 and an empty customer service as an explicit null`() {
+    @Test fun `a local WhatsApp number is sent as E164, an empty customer service as an explicit null, and no reception key`() {
         val m = kit.loadedInfo()
         h.fake.on("PUT", INFO, answer(info(version = 2)))
-        m.setPhone(BranchPhone.Reception, "03-1234567")
+        m.setPhone(BranchPhone.Whatsapp, "050-1234567")
         m.setPhone(BranchPhone.Service, "")
         m.saveAndWait()
         val sent = body(put.single())
-        assertEquals(JsonPrimitive("+97231234567"), sent["reception_phone_e164"])
+        assertFalse("D411: the reception number is not sent", sent.containsKey("reception_phone_e164"))
         assertEquals(JsonNull, sent["customer_service_phone_e164"])
         assertTrue("the key is present, not dropped", sent.containsKey("customer_service_phone_e164"))
         assertEquals(JsonPrimitive("+972501234567"), sent["whatsapp_phone_e164"])
@@ -91,12 +90,12 @@ class BranchInfoEditModelTest {
         assertTrue("editing the field clears its mark", m.state.value.invalidPhones.isEmpty())
     }
 
-    @Test fun `a reception number of 12 shows phoneInvalid and sends nothing`() {
+    @Test fun `a customer service number of 12 shows phoneInvalid and sends nothing`() {
         val m = kit.loadedInfo()
-        m.setPhone(BranchPhone.Reception, "12")
+        m.setPhone(BranchPhone.Service, "12")
         m.saveAndWait()
         assertTrue(put.isEmpty())
-        assertEquals(setOf(BranchPhone.Reception), m.state.value.invalidPhones)
+        assertEquals(setOf(BranchPhone.Service), m.state.value.invalidPhones)
     }
 
     @Test fun `an address of 301 characters is refused and not cut`() {

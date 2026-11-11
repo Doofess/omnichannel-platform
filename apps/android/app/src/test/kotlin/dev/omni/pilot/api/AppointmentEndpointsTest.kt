@@ -217,7 +217,7 @@ class AppointmentEndpointsTest {
 
     private companion object {
         const val BRANCH_JSON = """{"branch_id":"b1","name_he":"x","name_en":"y","address_he":"a","address_en":"b","location":null,"map_links":null,
-            "phones":{"reception":null,"customer_service":null,"whatsapp":null},"whatsapp_url":null,"background":null,"gallery":[],
+            "phones":{"customer_service":null,"whatsapp":null},"whatsapp_url":null,"background":null,"gallery":[],
             "hours":{"timezone":"Asia/Jerusalem","days":[]},"version":1}"""
     }
 }

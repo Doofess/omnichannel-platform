@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -67,9 +68,19 @@ class BranchPageTest {
     @Test fun `the branch name follows the language and the phone buttons dial their tel link`() {
         show(BranchState.Ready(BranchFixtures.info()))
         assertTrue(shown("סניף בדיקה"))
-        rule.onNodeWithTag("branch-call-reception").performScrollTo().performClick()
         rule.onNodeWithTag("branch-call-customer-service").performScrollTo().performClick()
-        assertEquals(listOf("tel:+97231234567", "tel:+97239876543"), dialled)
+        assertEquals(listOf("tel:+97239876543"), dialled)
+    }
+
+    @Test fun `the branch has a WhatsApp button first, then customer service, and no reception call button (D411)`() {
+        show(BranchState.Ready(BranchFixtures.info()))
+        assertTrue(exists("branch-whatsapp"))
+        assertTrue(exists("branch-call-customer-service"))
+        assertFalse(exists("branch-call-reception"))
+        val tags = listOf("branch-whatsapp", "branch-call-customer-service", "branch-map-google", "branch-map-waze")
+        val tops = tags.map { rule.onNodeWithTag(it).fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted(), tops)
+        assertEquals(tops.distinct(), tops)
     }
 
     @Test fun `map buttons exist only with map links`() {
