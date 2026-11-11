@@ -10,7 +10,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { Temporal } from 'temporal-polyfill';
 import type { AppDeps, AppEnv } from '../app.js';
-import { CURSOR_TS_ID, dbClock, decodeCursor, loadBranch, loadViewer, paginate, parseLimit, busyRanges } from '../booking/load.js';
+import { CURSOR_TS_ID, dbClock, decodeCursor, loadBranch, loadViewer, paginate, parseLimit, busyRanges, withoutOwnRange } from '../booking/load.js';
 import { waUrl } from '../booking/whatsapp.js';
 import { withActor, type ActorContext, type Tx } from '../db/client.js';
 import { idParam, jsonObject, parseBody } from '../http/body.js';
@@ -152,19 +152,19 @@ export function tourRoutes(deps: AppDeps): Hono<AppEnv> {
     const now = nowOf(deps);
     const data = await withActor(deps.db, actor, async (tx) => {
       const givers = await listGivers(tx, branchId);
+      if (startsAt === undefined) return givers;
       // A move may reuse the tour's own time: its exact range stops counting as busy, for its own giver only.
       const own = tourId === undefined ? undefined : await getTour(tx, tourId, now);
       if (tourId !== undefined && own === undefined) throw new DomainError('NOT_FOUND');
-      if (startsAt === undefined) return givers;
       const endsAt = startsAt.add({ minutes: TOUR_MINUTES });
       const out: { staff_id: string; display_name: string; free: boolean }[] = [];
       for (const g of givers) {
-        let busy = await busyRanges(tx, g.staff_id, startsAt, endsAt);
-        if (own !== undefined && own.status === 'confirmed' && own.giver_staff_id === g.staff_id) {
-          const s = Temporal.Instant.from(own.starts_at);
-          const e = Temporal.Instant.from(own.ends_at);
-          busy = busy.filter((r) => !(Temporal.Instant.compare(r.startsAt, s) === 0 && Temporal.Instant.compare(r.endsAt, e) === 0));
-        }
+        const busy = withoutOwnRange(
+          await busyRanges(tx, g.staff_id, startsAt, endsAt),
+          own !== undefined && own.status === 'confirmed' && own.giver_staff_id === g.staff_id
+            ? { startsAt: Temporal.Instant.from(own.starts_at), endsAt: Temporal.Instant.from(own.ends_at) }
+            : null,
+        );
         out.push({ ...g, free: busy.length === 0 });
       }
       return out;

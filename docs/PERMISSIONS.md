@@ -45,7 +45,7 @@ Sources: explicit cross-branch user example M013; proposed matrices and enforcem
 
 An organization is the tenant. Staff authenticate individually and have an organization-specific membership and branch assignments. Customer home branch, staff assigned branch, and area-manager branch set must be represented separately. A shared customer profile is organization-wide, but edit authority depends on scope; having read access does not imply edit access.
 
-The explicit user example: a reception salesperson can view customer cards from other branches but cannot edit them; an area manager managing several branches can edit within that area. No user may cross into another chain's data merely by changing IDs or request parameters.
+The explicit user example (revised by D408, 2026-11-10: branches are isolated, so reception no longer reads other branches' cards): a reception salesperson can view customer cards from other branches but cannot edit them; an area manager managing several branches can edit within that area. No user may cross into another chain's data merely by changing IDs or request parameters.
 
 | Action | Customer | Reception | Branch manager | Area manager | Chain administrator |
 |---|---|---|---|---|---|

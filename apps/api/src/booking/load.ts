@@ -467,6 +467,14 @@ export async function busyRanges(
   return rows.map((r) => ({ startsAt: Temporal.Instant.from(r.s), endsAt: Temporal.Instant.from(r.e) }));
 }
 
+type Range = { startsAt: Temporal.Instant; endsAt: Temporal.Instant };
+
+/** `busy` without a range exactly equal to `own` (a moved item's own current time); null `own` changes nothing. */
+export function withoutOwnRange<R extends Range>(busy: R[], own: Range | null): R[] {
+  if (own === null) return busy;
+  return busy.filter((r) => !(Temporal.Instant.compare(r.startsAt, own.startsAt) === 0 && Temporal.Instant.compare(r.endsAt, own.endsAt) === 0));
+}
+
 export type MemberBusyRow = { id: string; version: number; starts_at: string; ends_at: string; visible: boolean };
 
 /**

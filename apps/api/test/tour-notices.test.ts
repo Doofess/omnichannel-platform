@@ -162,6 +162,24 @@ describe('tour notices (D400)', () => {
     expect(await inboxOf(tour['id'])).toHaveLength(0);
   });
 
+  it('a disabled giver with an open grant, and a giver whose grant lost can_write, get no cancel notice', async () => {
+    const gone = (await seedStaffActor(b, 'receptionist', { write: true })) as Person;
+    const readOnly = (await seedStaffActor(b, 'receptionist', { write: true })) as Person;
+    const a = await book(manager, 'manager', gone);
+    const c = await book(manager, 'manager', readOnly);
+    await drain();
+    await owner`update app.staff_members set state = 'disabled' where id = ${gone.staffId}::uuid`;
+    await owner`update app.staff_role_grants set can_write = false where staff_id = ${readOnly.staffId}::uuid and role = 'receptionist'`;
+    for (const t of [a.tour, c.tour]) {
+      const r = await call(manager, 'manager', 'POST', `/tours/${t['id']}/cancel`, { expected_version: 1, reason: 'guest_cancelled' });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+    }
+    expect((await drain()).failed).toBe(0);
+    for (const t of [a.tour, c.tour]) {
+      expect((await inboxOf(t['id'])).map((x) => x['template_key'])).not.toContain('tour_cancelled_for_you');
+    }
+  });
+
   it('notice arguments carry no guest name or phone', async () => {
     const { tour, guest: g } = await book(manager, 'manager', recA);
     await call(manager, 'manager', 'POST', `/tours/${tour['id']}/move`, { starts_at: freshStart(), expected_version: 1 });
@@ -179,9 +197,10 @@ describe('tour notices (D400)', () => {
 describe('guest erase sweep', () => {
   it('runSweeps reports tourGuestsErased; a tour ended 90+ days ago lists without its guest, keeps marks and reason, and a 89-day one keeps its guest', async () => {
     const mk = async (daysAgo: number, over: Record<string, unknown> = {}): Promise<string> => {
-      // 12:00 local that many days ago (inside regular hours on every weekday), so the tour triggers accept the row
-      const day = new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
-      const starts = new Date(`${day}T10:00:00Z`);
+      // 12:00 local that many days ago (inside regular hours on every weekday), so the tour triggers accept the row;
+      // a fixed 10:00Z was 13:00 under summer time, when Saturday's morning hours have just closed
+      const day = Temporal.Now.plainDateISO('Asia/Jerusalem').subtract({ days: daysAgo });
+      const starts = new Date(day.toZonedDateTime({ timeZone: 'Asia/Jerusalem', plainTime: '12:00' }).epochMilliseconds);
       const ends = new Date(starts.getTime() + 600_000);
       const id = randomUUID();
       await owner`insert into app.tours ${owner({

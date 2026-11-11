@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { Temporal } from 'temporal-polyfill';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
@@ -6,6 +7,7 @@ import {
   seedBranch,
   seedRegularHours,
   seedSpecialHours,
+  seedMember,
   seedStaffActor,
   seedMemberActor,
   type Actor,
@@ -524,6 +526,28 @@ describe('POST /tours/{id}/move', () => {
     expect((await call(recA, 'receptionist', 'GET', `/tours/${t['id']}`)).body['data']['starts_at']).toBe(t['starts_at']);
   });
 
+  it('the next free start after a refused move does not count its own time as busy', async () => {
+    const giver = recD;
+    const b0 = await book(manager, 'manager', giver, at(WED, '22:00'));
+    expect(b0.status, JSON.stringify(b0.body)).toBe(201);
+    const a = await book(manager, 'manager', giver, at(WED, '22:15'));
+    expect(a.status).toBe(201);
+    const r = await call(manager, 'manager', 'POST', `/tours/${a.body['data']['id']}/move`, { starts_at: at(WED, '22:05'), expected_version: 1 });
+    expectProblem(r, 409, 'SLOT_UNAVAILABLE');
+    expect(r.body['details']).toEqual({ next_free_starts_at: instant(at(WED, '22:10')) });
+  });
+
+  it('the next free start after a refused move is never the tour\'s own current start (a move there changes nothing)', async () => {
+    const giver = recD;
+    const x = await book(manager, 'manager', giver, at(WED, '21:00'));
+    expect(x.status, JSON.stringify(x.body)).toBe(201);
+    const a = await book(manager, 'manager', giver, at(WED, '21:10'));
+    expect(a.status).toBe(201);
+    const r = await call(manager, 'manager', 'POST', `/tours/${a.body['data']['id']}/move`, { starts_at: at(WED, '21:05'), expected_version: 1 });
+    expectProblem(r, 409, 'SLOT_UNAVAILABLE');
+    expect(r.body['details']).toEqual({ next_free_starts_at: instant(at(WED, '21:15')) });
+  });
+
   it('after the start only a tours.manage holder moves: APPOINTMENT_IN_PAST for the receptionist, 200 and an audit row for a manager', async () => {
     const t = await bookedTour();
     clock = () => new Date(Date.parse(t['starts_at']) + 60_000).toISOString();
@@ -611,6 +635,30 @@ describe('POST /tours/{id}/guest', () => {
     expect(audit.map((a) => a['action'])).toEqual(['tour_created', 'tour_guest_corrected']);
     expect(JSON.stringify(audit)).not.toContain(guest.guest_name);
     expect(JSON.stringify(audit)).not.toContain(guest.guest_phone_e164);
+  });
+
+  it('a correction to an active member phone marks the started tour joined and returns the final version', async () => {
+    // the database decides "started" with its own clock, so the tour is inserted in real time: yesterday 12:00 local,
+    // inside the branch hours on every weekday, whatever the hour of the run (three hours back failed before 09:00)
+    const startsAt = new Date(
+      Temporal.Now.plainDateISO('Asia/Jerusalem')
+        .subtract({ days: 1 })
+        .toZonedDateTime({ timeZone: 'Asia/Jerusalem', plainTime: '12:00' }).epochMilliseconds,
+    );
+    const [t] = await owner`
+      insert into app.tours (organization_id, branch_id, giver_staff_id, starts_at, ends_at, guest_name, guest_phone_e164,
+                             created_by_account_id, created_by_staff_id, created_by_role)
+      values (${b.orgId}, ${b.branchId}, ${recA.staffId}, ${startsAt.toISOString()}, ${new Date(+startsAt + 600_000).toISOString()},
+              'Old Synthetic Guest', ${randomPhone()}, ${recA.accountId}, ${recA.staffId}, 'receptionist')
+      returning id`;
+    clock = () => new Date().toISOString();
+    const phone = randomPhone();
+    await seedMember(b, { phone });
+    const r = await call(recA, 'receptionist', 'POST', `/tours/${t!['id']}/guest`, { ...newGuest(), guest_phone_e164: phone, expected_version: 1 });
+    expect(r.status).toBe(200);
+    expect(r.body['data']).toMatchObject({ joined: true, joined_source: 'auto', version: 3 });
+    const m = await call(recA, 'receptionist', 'POST', `/tours/${t!['id']}/marks`, { attended: true, expected_version: r.body['data']['version'] });
+    expect(m.status).toBe(200);
   });
 
   it('another receptionist may not; a manager may; a bad phone or stale version is refused', async () => {
@@ -750,6 +798,14 @@ describe('GET /tour-givers', () => {
       expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
       await bookedTour(recA, start);
       expect((await giversAt(minus5(start), t['id'])).get(recA.staffId)!['free']).toBe(false);
+    });
+
+    it('(e) without starts_at the plain list comes back; a trainer is still FORBIDDEN', async () => {
+      const t = await bookedTour();
+      const plain = await call(manager, 'manager', 'GET', `/tour-givers?tour_id=${t['id']}`);
+      expect(plain.status).toBe(200);
+      expect(plain.body['data'].map((g: Json) => Object.keys(g).sort())[0]).toEqual(['display_name', 'staff_id']);
+      expectProblem(await call(trainer, 'trainer', 'GET', `/tour-givers?tour_id=${t['id']}`), 403, 'FORBIDDEN');
     });
 
     it('(d) a malformed id is INVALID_REQUEST and an unreadable one is NOT_FOUND', async () => {

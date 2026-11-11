@@ -7,8 +7,8 @@ import { loadViewer } from '../booking/load.js';
 import { domainActor, guardedWrite, hoursAround, insertTourAudit, insertTourOutbox, requireScope } from './load.js';
 
 // POST /tours: a receptionist books for themselves, a tours.manage holder for any receptionist of the branch (D397). A tour
-// needs no availability, package or credit; its start is on a 5-minute mark, not before the current mark and inside the
-// branch's effective hours (checkTourStart). One transaction: the insert (in a savepoint, so an overlap can still read the
+// needs no availability, package or credit; its start is on a 5-minute mark, not before the current mark (the previous
+// mark still passes for a minute after a mark) and inside the branch's effective hours (checkTourStart). One transaction: the insert (in a savepoint, so an overlap can still read the
 // giver's busy times), the outbox row and the audit row. PostgreSQL is the final guard: the giver's grant, the branch hours
 // (the D153 lock), the creator columns and the two exclusions.
 

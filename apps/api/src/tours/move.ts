@@ -63,7 +63,16 @@ export async function moveTour(
     checkTourStart(newStart, lockedNow, hours.regular, hours.specials);
   }
 
-  const updated = await guardedWrite(tx, { branchId, giverStaffId: newGiver, startsAt: newStart, now: lockedNow }, (sp) =>
+  const updated = await guardedWrite(
+    tx,
+    {
+      branchId,
+      giverStaffId: newGiver,
+      startsAt: newStart,
+      now: lockedNow,
+      ...(newGiver === row.giver_staff_id ? { own: { startsAt: oldStart, endsAt: Temporal.Instant.from(row.ends_at) } } : {}),
+    },
+    (sp) =>
     sp.execute<{ version: number }>(sql`
       update app.tours
       set starts_at = ${newStart.toString()}::timestamptz, ends_at = ${newEnd.toString()}::timestamptz,

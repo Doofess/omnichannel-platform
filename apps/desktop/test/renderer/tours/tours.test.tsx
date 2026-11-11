@@ -147,6 +147,22 @@ describe('tours on the calendar', () => {
     expect(rows).toEqual(['A1', 'T1', 'A2']);
   });
 
+  it('the list leaves out a tour that has ended today and keeps one still to come', async () => {
+    vi.setSystemTime(new Date('2026-10-26T13:00:00Z')); // 15:00 in Jerusalem
+    serve({
+      tours: [
+        tour({ id: 'T1', starts_at: '2026-10-26T09:00:00Z', ends_at: '2026-10-26T09:10:00Z' }),
+        tour({ id: 'T2', starts_at: '2026-10-26T13:30:00Z', ends_at: '2026-10-26T13:40:00Z' }),
+      ],
+    });
+    const host = mount();
+    await settle();
+    await chooseView(host, 'list');
+    await settle();
+    const rows = [...host.querySelectorAll<HTMLElement>('[data-list-row]')].map((r) => r.dataset.tour);
+    expect(rows).toEqual(['T2']);
+  });
+
   it('a receptionist as giver filters the tours by giver_staff_id', async () => {
     const call = serve({ tours: [tour(), tour({ id: 'T2', giver_staff_id: 'R2', giver_name: 'Ron' })] });
     const host = mount('manager', 'M1');
@@ -194,6 +210,25 @@ describe('the New tour dialog', () => {
     const [, branch, body, role] = bookCall(call);
     expect([branch, role]).toEqual(['b1', 'receptionist']);
     expect(body).toEqual({ starts_at: '2026-10-26T08:05:00Z', guest_name: 'Gal Cohen', guest_phone_e164: '+972501234567' });
+  });
+
+  it('a retry after a lost answer resends the same start under the same key, even past the next 5-minute mark', async () => {
+    let n = 0;
+    const call = serve({ handlers: { bookTour: () => (n++ === 0 ? { ok: false, network: true } : tour()) } });
+    const host = mount();
+    await settle();
+    await open(host);
+    vi.setSystemTime(new Date('2026-10-26T08:04:59Z'));
+    await typeInto(field('input[data-tour-name]'), 'Gal Cohen');
+    await typeInto(field('input[type="tel"]'), '0501234567');
+    await click(must(buttonByText(dialog()!, 'Book tour'), 'Book'));
+    expect(field('input[type="time"]').value).toBe('10:00');
+    vi.setSystemTime(new Date('2026-10-26T08:05:01Z'));
+    await click(must(buttonByText(dialog()!, 'Book tour'), 'Book again'));
+    const [first, second] = callsOf(call, 'bookTour');
+    expect((first![2] as { starts_at: string }).starts_at).toBe('2026-10-26T08:00:00Z');
+    expect(second![2]).toEqual(first![2]);
+    expect(second![4]).toEqual(first![4]);
   });
 
   it('Enter in the name field books, and a receptionist has no giver picker', async () => {
@@ -382,6 +417,58 @@ describe('the tour detail', () => {
     // the move dialog leaves the tour's own time out of its giver's busy flag; booking sends no tour_id
     expect(call.mock.calls.filter((c) => c[0] === 'tourGivers').at(-1)![3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', tour_id: 'T1' });
   });
+
+  it('moving a tour whose giver the list lacks changes only the time and keeps the giver shown', async () => {
+    const t = tour({ giver_staff_id: 'R3', giver_name: 'Rita' });
+    const call = serve({ tours: [t], handlers: { moveTour: () => t } });
+    const host = mount('manager', 'M1');
+    await settle();
+    await click(must(block(host), 'block'));
+    await settle();
+    await click(must(buttonByText(host, 'Move tour'), 'move'));
+    await settle();
+    await typeInto(field('input[type="time"]'), '11:15');
+    await settle();
+    const select = must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver');
+    expect(select.value).toBe('R3');
+    expect(select.selectedOptions[0]?.textContent).toBe('Rita');
+    await click(must(buttonByText(dialog()!, 'Move tour'), 'confirm move'));
+    const sent = callsOf(call, 'moveTour')[0]!;
+    expect(sent[3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', expected_version: 1 });
+  });
+
+  it('after a version conflict the move dialog follows a giver changed meanwhile, so a second press never hands the tour back', async () => {
+    // someone hands R1's tour to R2 while this manager has the move dialog open
+    let handedOff = false;
+    let n = 0;
+    const call = serve({
+      tours: [tour()],
+      handlers: {
+        tour: () => (handedOff ? tour({ giver_staff_id: 'R2', giver_name: 'Ron', version: 2 }) : tour()),
+        moveTour: () => {
+          if (n++ > 0) return tour({ giver_staff_id: 'R2', giver_name: 'Ron', version: 3 });
+          handedOff = true;
+          return problem('VERSION_CONFLICT', { currentVersion: 2 });
+        },
+      },
+    });
+    const host = mount('manager', 'M1');
+    await settle();
+    await click(must(block(host), 'block'));
+    await settle();
+    await click(must(buttonByText(host, 'Move tour'), 'move'));
+    await settle();
+    await typeInto(field('input[type="time"]'), '11:15');
+    await settle();
+    await click(must(buttonByText(dialog()!, 'Move tour'), 'confirm move'));
+    await settle();
+    expect(must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver').value).toBe('R2');
+    await click(must(buttonByText(dialog()!, 'Move tour'), 'confirm move again'));
+    await settle();
+    const moves = callsOf(call, 'moveTour');
+    expect(moves).toHaveLength(2);
+    expect(moves[1]![3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', expected_version: 2 });
+  });
 });
 
 describe('the desk page', () => {
@@ -426,5 +513,35 @@ describe('the desk page', () => {
     await click(must(buttonByText(dialog()!, 'Book tour'), 'Book'));
     await settle();
     expect(onOpenTour).toHaveBeenCalledWith(expect.objectContaining({ id: 'T1' }));
+  });
+
+  it('a failed tours read still shows the failure beside a good appointments read, and drops the old tours', async () => {
+    let fail = false;
+    const t = tour();
+    const call = serve({
+      tours: [t],
+      handlers: {
+        listDeskRequests: () => ({ items: [] }),
+        bookTour: () => t,
+        tours: () => (fail ? { ok: false, network: true } : [t]),
+      },
+    });
+    const host = render(
+      <Providers me={en}>
+        <DeskPage branchId="b1" role="receptionist" staff={powersOf('receptionist')} ownStaffId="R1" onOpenAppointment={vi.fn()} onOpenTour={vi.fn()} />
+      </Providers>,
+    );
+    await settle();
+    expect(host.querySelector('[data-testid="desk-tour-T1"]')).not.toBeNull();
+    expect(host.querySelector('.desk-today [role="alert"]')).toBeNull();
+    fail = true;
+    await open(host);
+    await typeInto(field('input[data-tour-name]'), 'Gal');
+    await typeInto(field('input[type="tel"]'), '0501234567');
+    await click(must(buttonByText(dialog()!, 'Book tour'), 'Book'));
+    await settle();
+    expect(callsOf(call, 'tours').length).toBeGreaterThan(1);
+    expect(host.querySelector('.desk-today [role="alert"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="desk-tour-T1"]')).toBeNull();
   });
 });

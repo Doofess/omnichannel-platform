@@ -809,6 +809,89 @@ describe('automatic joined (D401)', () => {
     expect(await joined(id)).toMatchObject({ joined: true, source: 'auto' });
   });
 
+  it('correcting the guest phone to an active member\'s phone marks a started tour; other cases do not', async () => {
+    const w = await openBranch();
+    const p1 = randomPhone();
+    const started = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(3 * 60 * MIN),
+      over: { guest_phone_e164: p1 },
+    });
+    const pMember = randomPhone();
+    await seedMember(w.b, { phone: pMember });
+    await owner`update app.tours set guest_phone_e164 = ${pMember} where id = ${started}`;
+    expect(await joined(started)).toMatchObject({ joined: true, source: 'auto' });
+
+    const noMember = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(4 * 60 * MIN),
+      over: { guest_phone_e164: randomPhone() },
+    });
+    await owner`update app.tours set guest_phone_e164 = ${randomPhone()} where id = ${noMember}`;
+    expect(await joined(noMember)).toMatchObject({ joined: false });
+
+    const pInactive = randomPhone();
+    await seedMember(w.b, { phone: pInactive, active: false });
+    const inactive = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(5 * 60 * MIN),
+      over: { guest_phone_e164: randomPhone() },
+    });
+    await owner`update app.tours set guest_phone_e164 = ${pInactive} where id = ${inactive}`;
+    expect(await joined(inactive)).toMatchObject({ joined: false });
+
+    const future = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(-2 * DAY),
+      over: { guest_phone_e164: randomPhone() },
+    });
+    await owner`update app.tours set guest_phone_e164 = ${pMember} where id = ${future}`;
+    expect(await joined(future)).toMatchObject({ joined: false });
+
+    const byStaff = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(6 * 60 * MIN),
+      over: { guest_phone_e164: randomPhone(), joined: true, joined_source: 'staff', joined_at: '2027-01-01T00:00:00Z' },
+    });
+    await owner`update app.tours set guest_phone_e164 = ${pMember} where id = ${byStaff}`;
+    expect(await joined(byStaff)).toMatchObject({ joined: true, source: 'staff' });
+
+    // an active member at another branch of the same company does not count (D408): no cross-branch membership probe
+    const pElsewhere = randomPhone();
+    await seedMember(await seedBranchIn(w.b.orgId), { phone: pElsewhere });
+    const elsewhere = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(7 * 60 * MIN),
+      over: { guest_phone_e164: randomPhone() },
+    });
+    await owner`update app.tours set guest_phone_e164 = ${pElsewhere} where id = ${elsewhere}`;
+    expect(await joined(elsewhere)).toMatchObject({ joined: false });
+  });
+
+  it('a correction does not mark a guest who was already an active member before the tour started (D401)', async () => {
+    const w = await openBranch();
+    const startsAt = startAgo(3 * 60 * MIN);
+    const before = new Date(Date.parse(startsAt) - DAY).toISOString();
+    const pAlready = randomPhone();
+    const { memberId: already } = await seedMember(w.b, { phone: pAlready });
+    await owner`update app.member_records set created_at = ${before}, activity_changed_at = ${before} where id = ${already}`;
+    const t1 = await insertTour(owner, w.b, { giver: w.giver, startsAt, over: { guest_phone_e164: randomPhone() } });
+    await owner`update app.tours set guest_phone_e164 = ${pAlready} where id = ${t1}`;
+    expect(await joined(t1)).toMatchObject({ joined: false });
+
+    // a member record from before the tour that became active again after it started still counts, as on the member side
+    const pRejoined = randomPhone();
+    const { memberId: rejoined } = await seedMember(w.b, { phone: pRejoined });
+    await owner`update app.member_records set created_at = ${before} where id = ${rejoined}`;
+    const t2 = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(4 * 60 * MIN),
+      over: { guest_phone_e164: randomPhone() },
+    });
+    await owner`update app.tours set guest_phone_e164 = ${pRejoined} where id = ${t2}`;
+    expect(await joined(t2)).toMatchObject({ joined: true, source: 'auto' });
+  });
+
   it('a tour that ended more than 90 days ago is not read for its phone while the sweep lags; one that ended 89 days ago is still marked', async () => {
     const w = await openBranch();
     const lateP = randomPhone();
@@ -896,6 +979,24 @@ describe('automatic joined (D401)', () => {
     const kept = await tourRow(staffMarked);
     expect(kept['joined_source']).toBe('staff');
     expect((kept['joined_at'] as Date).toISOString()).toBe('2027-01-01T00:00:00.000Z');
+  });
+
+  it('a member at another branch of the same company does not mark the tour (D408)', async () => {
+    const w = await openBranch();
+    const phone = randomPhone();
+    const tour = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(3 * 60 * MIN),
+      over: { guest_phone_e164: phone },
+    });
+    // inserted active at one sister branch, reactivated at another
+    await seedMember(await seedBranchIn(w.b.orgId), { phone });
+    const { memberId } = await seedMember(await seedBranchIn(w.b.orgId), { phone, active: false });
+    await owner`update app.member_records set active = true where id = ${memberId}`;
+    expect(await joined(tour)).toMatchObject({ joined: false });
+
+    await seedMember(w.b, { phone });
+    expect(await joined(tour)).toMatchObject({ joined: true, source: 'auto' });
   });
 
   it('app_api cannot set a tour joined by the backend', async () => {

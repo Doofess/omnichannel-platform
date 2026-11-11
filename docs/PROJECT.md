@@ -21,7 +21,7 @@ The latest proposed specification (M022) includes:
 - Reception staff booking on a customer's behalf and a staff calendar.
 - Provider eligibility, regular hours, exceptions, variable durations, preparation/cleanup buffers, and branch booking policies.
 - Branch administration and backend authorization for customers, reception, branch managers, area managers, and chain administrators.
-- One-to-one appointments with exactly one provider resource initially; a provider may work at multiple branches but cannot overlap across branches.
+- One-to-one appointments with exactly one provider resource initially; a provider may work at multiple branches but cannot overlap across branches (revised by D408: work stays within one branch; the overlap guard still holds across branches).
 - Shared stable API contracts for mobile and staff Windows Electron (D145; earlier web client revised by D146), booking audit history, API idempotency, and transactional outbox events.
 
 M022 excludes group classes, membership billing, EMV, POS, inventory, product catalog, recurring payments, packages, and advanced reporting from the first MVP. Earlier answers mentioned classes; retain that history, but use the latest one-to-one scope. The assistant labeled class exclusion confirmed, although no separate explicit user rejection of classes was captured; record that provenance rather than inventing an approval.

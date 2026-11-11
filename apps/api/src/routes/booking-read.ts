@@ -23,6 +23,7 @@ import {
   CURSOR_TS_ID_AS_OF,
   accountBranches,
   busyRanges,
+  withoutOwnRange,
   currentTrainer,
   decodeCursor,
   getAppointment,
@@ -465,9 +466,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         const own = await getAppointment(tx, excludeId, now);
         if (own === undefined) throw new DomainError('NOT_FOUND');
         if (own.status === 'confirmed' && own.provider_staff_id === providerId) {
-          const s = Temporal.Instant.from(own.starts_at);
-          const e = Temporal.Instant.from(own.ends_at);
-          busy = busy.filter((r) => !(Temporal.Instant.compare(r.startsAt, s) === 0 && Temporal.Instant.compare(r.endsAt, e) === 0));
+          busy = withoutOwnRange(busy, { startsAt: Temporal.Instant.from(own.starts_at), endsAt: Temporal.Instant.from(own.ends_at) });
         }
       }
       // A member cannot double-book itself (MEMBER_SELF_BOOKING_OVERLAP), so its own confirmed appointments with any
