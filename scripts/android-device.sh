@@ -73,7 +73,9 @@ echo "APK: apps/android/app/build/outputs/apk/debug/app-debug.apk"
 "$ADB" reverse tcp:54321 tcp:54321 >/dev/null
 
 # 7. the API, with fresh keys each run
-key() { node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64'))"; }
+# A key never starts with "/": Git Bash rewrites an environment value that looks like a POSIX path ("/abc" becomes
+# "C:/Program Files/Git/abc") on its way to node, and the API then refuses PUSH_TOKEN_KEY (about one run in 64).
+key() { node -e "const c=require('node:crypto');let k;do{k=c.randomBytes(32).toString('base64')}while(k[0]==='/');process.stdout.write(k)"; }
 export PORT API_DATABASE_URL=postgresql://app_api_authenticator:local-only-app-api@127.0.0.1:54322/postgres
 export SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SECRET_KEY="$SECRET" STORAGE_SECRET_KEY="$SECRET"
 REQUEST_DIGEST_KEY="$(key)"; PUSH_TOKEN_KEY="$(key)"; VERIFY_CODE_KEY="$(key)"
