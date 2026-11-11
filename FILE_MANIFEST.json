@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 23710,
-      "sha256": "707315d75d37b2ff87a5b90356a2299753a5d87f0a1824199e5ab45b29450563"
+      "bytes": 23846,
+      "sha256": "15b4e7431082ba3c8331d0611139158022e81b5122a3b37f783b7127ca6b1ec6"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 25812,
-      "sha256": "bd98d447373b4fc50f08ace5e17476d6998a812cf0b42943ce81aaf7b79a03e2"
+      "bytes": 26108,
+      "sha256": "77a2b0d9a942a86b976bbe3edfa6d68163ec9e4e67d86689198a0b3f8b15a9d7"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 269712,
-      "sha256": "c369142714bf37c4bfb83efe7aae7046b09f6416202dfce312babf08973509bc"
+      "bytes": 273236,
+      "sha256": "a3fc403ae9eb921aadd78d42b95340ca0ef08fd619132ad9f2bed2ce1f1251cb"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 30597,
-      "sha256": "bcf837dfc53ec44ac8242b9b9090937ab635b4c7801fca28b0e08fc9b1becc65"
+      "bytes": 30702,
+      "sha256": "2c1f2aba5afa0cd4108563661c7a674b5f041043dc8c33a413320d4ec30c637c"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 246263,
-      "sha256": "457a3befe59c6fd2bcb9c317c6e06d21702677a7e3c4e0b023f2f554909e4c78"
+      "bytes": 246537,
+      "sha256": "3ef35aad26bdf913f5dfd2ae0afd957b3f2f0a5d5b6363fb765b5c166e40b7bf"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -705,8 +705,8 @@
     },
     {
       "path": "docs/PROJECT.md",
-      "bytes": 19185,
-      "sha256": "b649f3d198965a6376a7fb92c44647ec10a9ee59860fea1ed5a2b46e18815a1b"
+      "bytes": 19351,
+      "sha256": "b8bf4db7e3c9769833095f0769bb6df9b78fe19edb2d5291e72896dd158d721c"
     },
     {
       "path": "docs/research/GYM_PLATFORM_EVALUATION.md",
