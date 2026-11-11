@@ -3633,3 +3633,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** after the user's go-ahead on task 2, build task 3 from the plan.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): Android's back works while a page is still opening`, not pushed.
+
+## 2026-11-11 - Claude - The emulator's Back button did nothing: the AVD had no keyboard device
+
+**Changed files:** `apps/android/README.md` (one sentence on `hw.keyboard=yes`), this entry, `FILE_MANIFEST.json`. Outside the repository: `hw.keyboard=no` became `hw.keyboard=yes` in the AVD `omni_pixel`'s `config.ini` on this PC (a copy of the old file is beside it, `config.ini.bak-2026-11-11`), and the emulator was restarted with a cold boot.
+
+**What happened:** after the fix in the entry above the user reported that back still did not work, and that they press the Back button of the emulator's own toolbar. A back key sent with `adb shell input keyevent` worked at every delay and with the key held from 40 ms to 1.5 s, so the app was not the cause. A real mouse click on the toolbar's Home button left the app in front, and one on Back left the Staff page showing: the toolbar's keys reached nothing. The guest had no keyboard device for them (`getevent` listed only the PS/2 keyboard, the power button and the touch devices), because the AVD's `config.ini` said `hw.keyboard=no`. With `hw.keyboard=yes` the device `qwerty2` appears, and the same real clicks work: Home leaves the app, Back returns from the Staff page to Home. So the user's report was an emulator setting and not the app; until task 2 nobody needed that button, because every screen had its own Back. The fix of the entry above stays: back pressed within about 0.7 s of opening a page was really swallowed, reproduced with timed `adb` presses.
+
+**Decision source:** the user's report of 2026-11-11 ("didn't work, im using the emulator back button"). No requirement changed.
+
+**Verification:** before the setting change, real clicks (Windows mouse events at the buttons' own positions, checked to be over the button first): toolbar Home, the app stayed in front; toolbar Back on the settled Staff page, the Staff page stayed. After it: toolbar Home, the launcher in front; toolbar Back on the settled Staff page, Home page of the app. An earlier attempt at the same click from Windows PowerShell 5.1 was invalid: that shell ignores the 150% display scaling, so its one click landed at the wrong place on the screen; the test script now refuses to run there. No app code changed in this entry, so no gate run.
+
+**Open questions / blockers:** the user repeats the check of task 2.
+
+**Next action:** after the user's go-ahead on task 2, build task 3 from the plan.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): the emulator's toolbar keys need hw.keyboard=yes`, not pushed.
