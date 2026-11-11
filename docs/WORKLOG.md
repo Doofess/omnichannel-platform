@@ -3521,3 +3521,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** merge the PR.
 
 **Commit or PR / uncommitted work:** branch `docs/now-grace-d409`, PR with auto-merge.
+
+## 2026-11-11 - Claude - Couples clarification (D410)
+
+**Changed files:** `docs/DECISIONS.md` (D410), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** while hand-testing the Android app on the emulator (local stack, `seed:local`), the user stated that couples sessions are a different item from personal sessions. Checked against the code before answering: `selectCouplesFunding` in `packages/booking-domain/src/funding.ts` funds a couples session only from couples packages, and the server refuses couples work without a live link (D317), so the statement matched what is built. One place could suggest otherwise: Android offers the couples type to every linked member, even with no couples workouts left (`SelfBookingViewModel` and `SeriesFormViewModel` check only the link, and the staff booking form disables only unlinked members, D282), and the server refuses only after it is picked. The user chose to grey it out with the reason and to keep direct linking.
+
+**Decision source:** the user's message and answers of 2026-11-11, recorded as D410.
+
+**Verification:** docs only; no code changed.
+
+**Open questions / blockers:** whether the Windows booking form greys out the couples type too (D257's strict parity), to ask in the plan of the user's Android change list.
+
+**Next action:** merge the PR; build the D410 greying with the Android change list once the user hands it over.
+
+**Commit or PR / uncommitted work:** branch `docs/couples-d410`, PR with auto-merge.
