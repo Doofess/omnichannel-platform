@@ -287,6 +287,13 @@ Draft: layout and wording are proposals. Built in `apps/android` to the [plan 37
 - **New tour:** from the desk page and the calendar on Windows, and from the Home screen on Android (a New tour card for roles that book tours). A manager-family role picks the giver among the branch's receptionists, each marked free or busy for the chosen time.
 - **Android:** a "My tours" entry in the calendar's provider picker shows the receptionist's own tours; an inbox notice about a tour (D400) opens the tour.
 
+## Android change list (2026-11-11) — D411, D412
+
+Built in `apps/android` to the [change list plan](superpowers/plans/2026-11-11-android-change-list.md), one item at a time, each checked by the user on the emulator.
+
+- **One branch number (D411):** the branch page lists WhatsApp (the main button), the customer-service call, Google Maps and Waze; there is no reception call button. The branch editor has two numbers, WhatsApp (required) first, on Android and Windows.
+- **No in-app Back (D412):** an Android screen has no "Back" button where Android's own back (button or gesture) does the same job; the screens no longer take an `onBack` callback unless their own back handler needs it (the certificate upload, the branch page before sign-in). On the code screen Android's back returns to the number step, in place of "change number"; on the number step it leaves the app. Kept: the Back step inside the confirmation dialogs (add staff, register member, price entry) and the booking screen's "another consultant" confirmation, where Android's back closes the dialog or the screen, and the viewer's Close. A screen that blocks leaving while a save is running blocks Android's back the same way. Windows keeps its Back buttons.
+
 ## Review outcome and readiness
 
 Resolved this review: full staff/manager workflows on desktop and phone; member lists plus assigned-trainer self-booking under D101–D102; employee app workspace; one clear role/channel map. Older web-only/customer-only lead sketches are superseded and current documents are reconciled. Hours/announcements remain deferred roadmap proposals; their earlier member web presentation is revised by D146. One role-aware phone app remains a proposal.

@@ -110,7 +110,7 @@ class AppointmentDetailColourTest {
         fake.on("PUT", put, Answer.Reply(204, ""))
         fake.on("GET", PATH, Answer.ok(appt(version = 3)), Answer.ok(appt(version = 4, colour = """{"key":"orange","source":"appointment"}""")))
         val v = vm()
-        rule.setOmni { AppointmentDetailScreen(v, onMove = {}, onBack = {}, onHandoff = {}) }
+        rule.setOmni { AppointmentDetailScreen(v, onMove = {}, onHandoff = {}) }
         waitFor { exists("colour-open") }
         rule.onNodeWithTag("colour-open").performClick()
         rule.onNodeWithTag("colour-orange").performClick()
@@ -125,7 +125,7 @@ class AppointmentDetailColourTest {
         fake.on("PUT", put, Answer.problem(500, "INTERNAL"))
         val v = vm()
         read(v, appt(colour = """{"key":"berry","source":"default"}"""))
-        rule.setOmni { AppointmentDetailScreen(v, onMove = {}, onBack = {}, onHandoff = {}) }
+        rule.setOmni { AppointmentDetailScreen(v, onMove = {}, onHandoff = {}) }
         waitFor { exists("colour-open") }
         rule.onNodeWithTag("colour-open").performClick()
         rule.onNodeWithTag("colour-orange").performClick()
@@ -150,14 +150,14 @@ class AppointmentDetailColourTest {
 
     @Test fun `no colour row on a cancelled appointment`() {
         fake.on("GET", PATH, Answer.ok(appt(status = "cancelled", actions = "[]")))
-        rule.setOmni { AppointmentDetailScreen(vm(), onMove = {}, onBack = {}, onHandoff = {}) }
+        rule.setOmni { AppointmentDetailScreen(vm(), onMove = {}, onHandoff = {}) }
         waitFor { exists("appt-title") }
         assertFalse(exists("colour-open"))
     }
 
     @Test fun `the member sees the colour row`() {
         fake.on("GET", PATH, Answer.ok(appt(actions = "[]", colour = """{"key":"berry","source":"default"}""")))
-        rule.setOmni { AppointmentDetailScreen(vm(ActingRole.member), onMove = {}, onBack = {}, onHandoff = {}) }
+        rule.setOmni { AppointmentDetailScreen(vm(ActingRole.member), onMove = {}, onHandoff = {}) }
         waitFor { exists("colour-open") }
         val expected = hebrew(K.COLOUR_ROW) + ": " + hebrew(K.COLOUR_NAME_BERRY)
         rule.onNodeWithTag("colour-open").assert(

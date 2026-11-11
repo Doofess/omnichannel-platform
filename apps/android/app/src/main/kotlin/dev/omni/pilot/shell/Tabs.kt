@@ -535,7 +535,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     AppointmentDetailScreen(
                         vm,
                         onMove = { moveId -> nav.navigate("appointments/${android.net.Uri.encode(moveId)}/move") },
-                        onBack = { nav.popResumed() },
                         onOpenMember = { memberId -> nav.openMember(memberId) },
                         onHandoff = { handId -> nav.navigate("appointments/${android.net.Uri.encode(handId)}/handoff") },
                     )
@@ -556,7 +555,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     )
                     // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                     val vm = backStack.retainedModel(services, "Home:tourBook:${role.wire}:${backStack.id}") { services.tourBook(acting, args) }
-                    TourBookScreen(vm, onBack = { nav.popResumed() }, onDone = { tour ->
+                    TourBookScreen(vm, onDone = { tour ->
                         // The booked tour opens in place of the form.
                         if (nav.popEntry(backStack)) nav.navigate("appointments/tours/${android.net.Uri.encode(tour.id)}")
                     })
@@ -567,7 +566,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     val vm = backStack.retainedModel(services, "Home:tourDetail:${role.wire}:$id") { services.tourDetail(acting, id) }
-                    TourDetailScreen(vm, onBack = { nav.popResumed() })
+                    TourDetailScreen(vm)
                 }
             }
             composable(MEMBERS) { backStack ->
@@ -604,7 +603,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     val vm = backStack.retainedModel(services, "Home:purchases:${role.wire}:${backStack.id}") { services.purchases(acting, id) }
-                    PurchaseHistoryScreen(vm, onBack = { nav.popResumed() })
+                    PurchaseHistoryScreen(vm)
                 }
             }
             composable(
@@ -676,7 +675,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                             manager?.setPrimaryClip(android.content.ClipData.newPlainText("", text))
                         },
-                        onBack = { nav.popResumed() },
                         // The owner and a manager (cards.manage) edit (`cardButtons`); Manage goes to a manager on someone else's card.
                         onEdit = if (cardButtons(acting, id).edit) {
                             { nav.navigate("branch/card/${android.net.Uri.encode(id)}/edit") }
@@ -701,7 +699,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             vm,
                             services.images,
                             onDone = { nav.popEntry(backStack) },
-                            onBack = { nav.popResumed() },
                             onAddCertificate = { nav.navigate("branch/card/${android.net.Uri.encode(id)}/certificate") },
                         )
                     }
@@ -716,7 +713,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         val vm = backStack.retainedModel(services, "Home:branchEdit:${role.wire}:${backStack.id}") {
                             services.branchEdit(acting, branch) { discardCapture(app, it) }
                         }
-                        BranchInfoEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                        BranchInfoEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) })
                     }
                 }
             }
@@ -729,7 +726,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         val vm = backStack.retainedModel(services, "Home:galleryEdit:${role.wire}:${backStack.id}") {
                             services.galleryEdit(acting, branch) { discardCapture(app, it) }
                         }
-                        GalleryEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                        GalleryEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) })
                     }
                 }
             }
@@ -750,7 +747,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             mapAvailable = mapAvailable,
                             map = { pin, onMove -> PinMap(pin, onMove) },
                             onDone = { nav.popEntry(backStack) },
-                            onBack = { nav.popResumed() },
                         )
                     }
                 }
@@ -778,14 +774,14 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     // Only a manager (cards.manage) on someone else's card: the owner edits, and nobody else hides anything.
                     if (cardViewer(acting, id) == CardViewer.Manager) {
                         val vm = cardVisibility(services, nav, role, acting, id, backStack)
-                        VisibilityScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                        VisibilityScreen(vm, onDone = { nav.popEntry(backStack) })
                     }
                 }
             }
             composable(COLOURS) { backStack ->
                 // Colours belong to the account, not to a role: the page survives a role switch.
                 val vm = backStack.retainedModel(services, "Home:colours") { services.appointmentColours() }
-                AppointmentColoursScreen(vm, onBack = { nav.popResumed() })
+                AppointmentColoursScreen(vm)
             }
             composable(BOOK_SELF) { backStack ->
                 // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
@@ -800,7 +796,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old reason or time.
                     val vm = backStack.retainedModel(services, "Home:move:${role.wire}:${backStack.id}") { services.move(acting, id) }
-                    MoveScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                    MoveScreen(vm, onDone = { nav.popEntry(backStack) })
                 }
             }
             composable(HANDOFF, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
@@ -811,7 +807,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     if (mayHandoff(role, acting.staff)) {
                         // One model per visit (keyed by the back stack entry), like the move page.
                         val vm = backStack.retainedModel(services, "Home:handoff:${role.wire}:${backStack.id}") { services.handoff(acting, id) }
-                        MoveScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                        MoveScreen(vm, onDone = { nav.popEntry(backStack) })
                     }
                 }
             }
@@ -822,7 +818,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old row.
                     val vm = backStack.retainedModel(services, "Home:requestDetail:${role.wire}:${backStack.id}") { services.requestDetail(acting, id) }
-                    RequestScreen(vm, services.scope, onBack = { nav.popResumed() }, now = { java.time.Instant.ofEpochMilli(services.clock()) })
+                    RequestScreen(vm, services.scope, now = { java.time.Instant.ofEpochMilli(services.clock()) })
                 }
             }
             composable(SALES) { backStack ->
@@ -832,7 +828,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     if (acting.sales.sees) {
                         val vm = backStack.retainedModel(services, "Home:monthly:${role.wire}:${backStack.id}") { services.monthly(acting) }
                         val prices = backStack.retainedModel(services, "Home:prices:${role.wire}:${backStack.id}") { services.priceList(acting) }
-                        SalesScreen(vm, prices, acting.sales, services.scope, onBack = { nav.popResumed() })
+                        SalesScreen(vm, prices, acting.sales, services.scope)
                     }
                 }
             }
@@ -841,7 +837,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // The gate is the permission, not the role; the screen pops itself when the acting role loses it. One model per visit.
                     val vm = backStack.retainedModel(services, "Home:staff:${role.wire}:${backStack.id}") { services.staffList(acting) }
-                    StaffScreen(vm, services.scope, allowed = acting.staff.staffAdmin, onBack = { nav.popResumed() }, onLost = { nav.popLost(STAFF) })
+                    StaffScreen(vm, services.scope, allowed = acting.staff.staffAdmin, onLost = { nav.popLost(STAFF) })
                 }
             }
             composable(DESK) { backStack ->
@@ -849,7 +845,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // The gate is the permission, not the role; the screen pops itself when the acting role loses it. One model per visit.
                     val vm = backStack.retainedModel(services, "Home:desk:${role.wire}:${backStack.id}") { services.deskApprovals(acting) }
-                    DeskApprovalsScreen(vm, onBack = { nav.popResumed() }, allowed = acting.staff.deskVerify, onLost = { nav.popLost(DESK) })
+                    DeskApprovalsScreen(vm, allowed = acting.staff.deskVerify, onLost = { nav.popLost(DESK) })
                 }
             }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
@@ -862,7 +858,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val vm = backStack.retainedModel(services, "Home:inboxDetail:${role.wire}:$id:$lang") {
                         services.inboxDetail(role, id, onRead = list::markRead)
                     }
-                    InboxDetailScreen(vm, onBack = { nav.popResumed() }, onOpenAppointment = { appt -> nav.openAppointment(appt) },
+                    InboxDetailScreen(vm, onOpenAppointment = { appt -> nav.openAppointment(appt) },
                         onOpenHome = { nav.openTab(Tab.Home) },
                         onOpenMember = { m -> nav.openMember(m) },
                         onOpenRequest = { r -> nav.openRequest(r) },

@@ -32,8 +32,8 @@
 
 | # | Item (the user's words, shortened) | Status |
 |---|---|---|
-| L01 | Branch screen: the WhatsApp number goes, it is the reception number; the code-sender number is never shown | Task 1 below (D411): built, waits for the user's check |
-| L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21 |
+| L01 | Branch screen: the WhatsApp number goes, it is the reception number; the code-sender number is never shown | Task 1 below (D411): built; the user checked it 2026-11-11 ("task 1 looks right") |
+| L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21: built, waits for the user's check |
 | L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | open |
 | L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | open |
 | L05 | The Members button moves from the appointments screen to Home | open |
@@ -52,7 +52,7 @@
 | L18 | A much nicer sign-in screen, with privacy policy and terms | open |
 | L19 | The sign-in screen remembers the last account that signed in, like the desktop app | open |
 | L20 | Other brands (WhatsApp, Google Maps, Waze) styled in their colours and logo | open |
-| L21 | Code screen: no "change number"; Android's back button does it | in task 2 (D412) |
+| L21 | Code screen: no "change number"; Android's back button does it | in task 2 (D412): built, waits for the user's check |
 | L22 | Code screen: "verify at the reception" appears only after a second send, in place of "send again" | open (the user's screenshot 094022) |
 | L23 | Hebrew guiding text more direct ("כתוב לנו בוואטסאפ" rather than "ניתן לכתוב לנו בוואטסאפ") | open |
 | L24 | "Phone isn't registered" instead of "wrong code" for an unknown phone | open (conflicts with D181; ask) |
@@ -91,7 +91,7 @@ The branch's own number is the reception's WhatsApp number, already stored as `b
 - [x] **Step 4: Android code and strings.** Make the listed Android changes, remove the two strings, run `npx -y pnpm@12.4.1 strings:kotlin`. Run `bash scripts/android-gate.sh`: pass.
 - [x] **Step 5: Windows.** Failing test first in `apps/desktop/test/renderer/branch/` (the dialog shows two phone fields and sends no `reception_phone_e164`; the contact actions show no reception row), then the two components. Run the desktop tests: pass.
 - [x] **Step 6: docs, commit.** Docs as listed, STATUS line, WORKLOG entry; manifest; commit `feat(branch): one branch number, WhatsApp only (D411)`.
-- [ ] **Step 7: hand to the user.** Restart the dev API from this worktree (stop the old one by PID), install the build on the emulator, and ask the user to check: branch page buttons, the edit screen's two numbers, a save.
+- [x] **Step 7: hand to the user.** Restart the dev API from this worktree (stop the old one by PID), install the build on the emulator, and ask the user to check: branch page buttons, the edit screen's two numbers, a save.
 
 ---
 
@@ -110,7 +110,7 @@ Android only; no API, contract, Windows or string change. Every screen draws its
 
 **Interfaces:** none.
 
-- [ ] **Step 1: failing tests.** Phone screen: on the code step there is no `change-number`; Android's back returns to the number step with the code field cleared; while the code check is running back does nothing; on the number step no handler is enabled. For each screen above: the tag is absent. For the screens with their own handler (`PublicBranchScreen`, `CertificateAddScreen`) Android's back still calls `onBack` (and still cancels the certificate upload). For the edit screens: back while busy is still swallowed (those tests exist; keep them green). If the tabs host has a test harness, one navigation test: open an appointment's details, Android's back shows the list again. See them fail.
-- [ ] **Step 2: code.** Remove the buttons and the dead `onBack` parameters, add the code-step handler. Tests that used a removed button to leave a screen now use Android's back. Run the affected test classes, then `bash scripts/android-gate.sh`: pass.
-- [ ] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): no in-app Back where Android's back does the job (D412)`.
+- [x] **Step 1: failing tests.** Phone screen: on the code step there is no `change-number`; Android's back returns to the number step with the code field cleared; while the code check is running back does nothing; on the number step no handler is enabled. For each screen above: the tag is absent. For the screens with their own handler (`PublicBranchScreen`, `CertificateAddScreen`) Android's back still calls `onBack` (and still cancels the certificate upload). For the edit screens: back while busy is still swallowed (those tests exist; keep them green). If the tabs host has a test harness, one navigation test: open an appointment's details, Android's back shows the list again. See them fail.
+- [x] **Step 2: code.** Remove the buttons and the dead `onBack` parameters, add the code-step handler. Tests that used a removed button to leave a screen now use Android's back. Run the affected test classes, then `bash scripts/android-gate.sh`: pass.
+- [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): no in-app Back where Android's back does the job (D412)`.
 - [ ] **Step 4: hand to the user.** Install the build and ask the user to check: back from each kind of screen (details, edit, the branch page before sign-in), the code screen's back, and that the dialogs' Back step and the viewer's Close are still there.

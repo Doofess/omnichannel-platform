@@ -42,13 +42,13 @@ import kotlinx.coroutines.launch
  * The branch information editor as a full screen (plan 37b ruling 13): the two addresses, the WhatsApp and customer-service
  * phones (left to right, WhatsApp required) and the background picture, then Save. `media_complete: false` hides the
  * picture controls with `branch.mediaUnavailable`; the text still saves. While a pick waits for its crop, [CropScreen] covers
- * the form. [onDone] runs once after a save; [onBack] leaves without saving.
- * Tags: `branch-edit-screen`, `branch-edit-back`, `branch-edit-loading`, `branch-edit-error`, `branch-edit-retry`,
+ * the form. [onDone] runs once after a save. Android's back leaves without saving and is swallowed while a Save is out.
+ * Tags: `branch-edit-screen`, `branch-edit-loading`, `branch-edit-error`, `branch-edit-retry`,
  * `branch-edit-address-he`, `branch-edit-address-en`, `branch-edit-whatsapp`, `branch-edit-service`,
  * `branch-edit-background`, `branch-edit-media-locked`, `branch-edit-uploading`, `branch-edit-save`.
  */
 @Composable
-fun BranchInfoEditScreen(model: BranchInfoEditModel, images: RemoteImages, onDone: () -> Unit, onBack: () -> Unit) {
+fun BranchInfoEditScreen(model: BranchInfoEditModel, images: RemoteImages, onDone: () -> Unit) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
@@ -60,7 +60,6 @@ fun BranchInfoEditScreen(model: BranchInfoEditModel, images: RemoteImages, onDon
         Box(Modifier.fillMaxSize().testTag("branch-edit-screen")) {
             // While the crop screen is up the form behind it is out of the accessibility tree.
             Screen(title = str(K.BRANCH_EDIT_TITLE), modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
-                OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, enabled = !state.busy, modifier = Modifier.testTag("branch-edit-back"))
                 if (state.info == null) {
                     val error = state.error
                     if (error == null) {

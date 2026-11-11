@@ -3585,3 +3585,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** after the user's go-ahead on task 1, build task 2 from the plan.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, docs commit, not pushed.
+
+## 2026-11-11 - Claude - Android change list task 2: no in-app Back where Android's back does the job (D412)
+
+**Changed files:** Android only, under `apps/android/app/src/main/kotlin/dev/omni/pilot/`: the Back button left `account/AppointmentColoursScreen.kt`, `branch/StaffCardScreen.kt`, `branch/PublicBranchScreen.kt`, `appointments/detail/AppointmentDetailScreen.kt`, `appointments/detail/MoveScreen.kt`, `branch/edit/` (`CertificateAddScreen.kt`, `CardEditScreen.kt`, `BranchInfoEditScreen.kt`, `LocationEditScreen.kt`, `VisibilityScreen.kt`, `GalleryEditScreen.kt`), `desk/DeskApprovalsScreen.kt`, `tours/TourDetailScreen.kt`, `tours/TourBookScreen.kt`, `inbox/InboxDetailScreen.kt`, `members/PurchaseHistoryScreen.kt`, `members/SeriesFormScreen.kt`, `requests/RequestScreen.kt`, `sales/SalesScreen.kt`, `staff/StaffScreen.kt`; `onboarding/PhoneScreen.kt` (no "change number", a back handler on the code step); `shell/Tabs.kt` (call sites); about 25 test files and a `systemBack()` helper in the tests' `testing/ComposeHelpers.kt`. Docs: `docs/FRONTEND_PLAN.md` (new section), `docs/DECISIONS.md` (D412 marked built), the plan, `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user said task 1 looks right, so task 2 was built. Twenty screens lost their Back button, and seventeen of them lost the `onBack` parameter with it; the certificate upload and the branch page before sign-in keep `onBack` because their own back handlers use it. The code screen lost "change number": Android's back on the code step clears the code and returns to the number step, does nothing while the code is being checked, and is not intercepted on the number step. Kept as decided: the Back step in the three confirmation dialogs, the booking screen's "another consultant" confirmation, the month stepper, the viewer's Close. No string changed. A Sonnet worker wrote the tests first (36 of 286 failed against the old code, all on assertions) and then the code; Claude checked the diff and ran the gate.
+
+**Decision source:** D412 (the user's list items 2 and 21 and answers of 2026-11-11); the user's "task 1 looks right" of 2026-11-11 for starting it.
+
+**Verification:** `bash scripts/android-gate.sh` passed on the second run: 1869 tests, lint and the debug APK, OpenAPI drift, Kotlin models, strings and calendar vectors ok. The first run had one failure, `CardEditModelTest` "an unreadable pick shows media unreadable and leaves nothing", in code this task does not touch: the test checks for leftover files as soon as the error shows, while `CardEditModel.stageAndCrop` deletes the staged file just after setting the error (a race in the test; fixed in the next commit). No TypeScript package changed, so no TypeScript suite was run. The user's check on the emulator is still to come.
+
+**Open questions / blockers:** none from this task. Noticed, not changed: leaving an edit screen still drops unsaved changes without asking.
+
+**Next action:** the user checks task 2 on the emulator; then L03 (the gallery), after its questions.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): no in-app Back where Android's back does the job (D412)`, not pushed.

@@ -102,8 +102,7 @@ class SeriesFormFollowUpsTest {
         rule.waitUntil(5_000) { exists("series-no-profile") }
         assertFalse(exists("series-gone"))
         assertFalse(exists("series-save"))
-        rule.onNodeWithTag("series-gone-back").performClick()
-        assertEquals(1, done)
+        rule.onNodeWithTag("series-gone-back").assertDoesNotExist()
     }
 
     @Test fun `editing a series that is no longer listed says so and offers back, not a create form`() {
@@ -112,7 +111,6 @@ class SeriesFormFollowUpsTest {
         rule.onNodeWithTag("series-gone").assertTextEquals(hebrew(K.STANDING_GONE))
         assertFalse(exists("slot-0"))
         assertFalse(exists("series-save"))
-        rule.onNodeWithTag("series-gone-back").performClick()
-        assertEquals(1, done)
+        rule.onNodeWithTag("series-gone-back").assertDoesNotExist()
     }
 }

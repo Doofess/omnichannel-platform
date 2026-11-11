@@ -25,7 +25,6 @@ import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
-import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
@@ -40,7 +39,7 @@ import kotlinx.coroutines.launch
 /**
  * Moves an appointment to another time with the same provider, type and length (port of `MoveForm.tsx`): a week strip, the
  * offered times, a required reason, then a centred confirm window that becomes the overlap window when the server asks.
- * [onDone] runs once after the move. Tags: `move`, `move-back`, `move-gone`, `move-error`, `week-header`,
+ * [onDone] runs once after the move. Tags: `move`, `move-gone`, `move-error`, `week-header`,
  * `move-time-required`, `move-reason`, `move-open`, `move-dialog`, `move-summary`, `move-confirm`, `move-overlap-dialog`,
  * `move-overlap-confirm`.
  *
@@ -49,7 +48,7 @@ import kotlinx.coroutines.launch
  * above starts with `handoff` instead of `move`; the banners `week-jumped` and `week-none-soon` also appear there.
  */
 @Composable
-fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
     val scope = rememberCoroutineScope()
@@ -58,7 +57,6 @@ fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, onBack: () -> Unit, modifi
 
     val tag = vm.mode.tag
     Screen(title = str(vm.mode.title), modifier = modifier.testTag(tag), clearNote = true) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("$tag-back"))
         when {
             state.gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("$tag-gone"))
             state.appt == null -> state.loadError?.let {

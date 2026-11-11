@@ -16,6 +16,7 @@ import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.testing.systemBack
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.hebrew
@@ -253,7 +254,8 @@ class AppointmentsNavigationTest {
         rule.onNodeWithTag("cancel-confirm").performClick()
         rule.waitUntil(5_000) { fake.requestsTo("POST", "/branches/b1/appointments/a1/cancel").isNotEmpty() }
         rule.waitUntil(5_000) { !exists("cancel-dialog") }
-        rule.onNodeWithTag("appt-back").performClick()
+        rule.onNodeWithTag("appt-back").assertDoesNotExist()
+        rule.systemBack()
         rule.waitUntil(5_000) { exists("staff-calendar") }
         rule.waitUntil(5_000) { !exists("appt-block-a1") }
     }
@@ -353,7 +355,8 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("appointment-colours") }
         rule.waitUntil(5_000) { exists("type-colour-t1") }
         rule.onNodeWithTag("tab-account").assertIsSelected()
-        rule.onNodeWithTag("colours-back").performClick()
+        rule.onNodeWithTag("colours-back").assertDoesNotExist()
+        rule.systemBack()
         rule.waitUntil(5_000) { exists("colours-link") }
     }
 

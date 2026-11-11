@@ -33,10 +33,10 @@ class SalesScreenTest {
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun shown(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
-    private fun show(acting: dev.omni.pilot.appointments.ActingContext, onBack: () -> Unit = {}) {
+    private fun show(acting: dev.omni.pilot.appointments.ActingContext) {
         val model = MonthlyModel(fake.api, acting) { now }
         val prices = PriceListModel(fake.api, acting)
-        rule.setOmni { SalesScreen(model, prices, acting.sales, appScope(), onBack = onBack) }
+        rule.setOmni { SalesScreen(model, prices, acting.sales, appScope()) }
     }
 
     private val twoMonths = SalesFixtures.report(
@@ -129,11 +129,9 @@ class SalesScreenTest {
         assertTrue(!exists("sales-error"))
     }
 
-    @Test fun `back runs onBack`() {
+    @Test fun `there is no Back button, Android back is left to the host`() {
         fake.on("GET", MONTHLY, SalesFixtures.report())
-        var backed = false
-        show(SalesFixtures.manager(fake)) { backed = true }
-        rule.onNodeWithTag("sales-back").performClick()
-        assertTrue(backed)
+        show(SalesFixtures.manager(fake))
+        rule.onNodeWithTag("sales-back").assertDoesNotExist()
     }
 }

@@ -241,7 +241,8 @@ class TabStackNavigationTest {
         openMemberPage()
         tap("appt-row-a1")
         rule.waitUntil(5_000) { exists("appointment-detail") }
-        rule.onNodeWithTag("appt-back").performClick()
+        rule.onNodeWithTag("appt-back").assertDoesNotExist()
+        systemBack()
         rule.waitUntil(5_000) { exists("member-page") }
         assertTrue("not the members list", !exists("members"))
     }
@@ -277,7 +278,8 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("member-page") }
         tap("appt-row-a1")
         rule.waitUntil(5_000) { exists("appointment-detail") }
-        rule.onNodeWithTag("appt-back").performClick()
+        rule.onNodeWithTag("appt-back").assertDoesNotExist()
+        systemBack()
         rule.waitUntil(5_000) { exists("member-page") }
         systemBack()
         rule.waitUntil(5_000) { exists("members") }
@@ -326,16 +328,13 @@ class TabStackNavigationTest {
         assertTrue("not Home", !exists("home"))
     }
 
-    @Test fun `two in-app Backs in a row from a detail land on the member page, not the members list`() {
+    @Test fun `two system Backs in a row from a detail land on the member page, not the members list`() {
         staff("manager")
         openMemberPage()
         tap("appt-row-a1")
         rule.waitUntil(5_000) { exists("appointment-detail") }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
-        rule.onNodeWithTag("appt-back").performClick()
-        rule.onNodeWithTag("appt-back").performClick()
-        rule.mainClock.autoAdvance = true
+        rule.onNodeWithTag("appt-back").assertDoesNotExist()
+        twiceBackWithinTransition()
         rule.waitForIdle()
         rule.waitUntil(5_000) { exists("member-page") }
         assertTrue("not the members list", !exists("members"))
@@ -370,7 +369,8 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("inbox-item-n1") }
         rule.onNodeWithTag("inbox-item-n1").performClick()
         rule.waitUntil(5_000) { exists("inbox-detail") && shown("שונה") }
-        rule.onNodeWithTag("inbox-back").performClick()
+        rule.onNodeWithTag("inbox-back").assertDoesNotExist()
+        systemBack()
         rule.waitUntil(5_000) { exists("inbox-item-n1") }
         lang.set("en")
         runBlocking { s.gate.refreshMe() }
@@ -399,7 +399,8 @@ class TabStackNavigationTest {
         listTitle.set("Moved later")
         val hold = fake.hold("GET", "/branches/b1/me/notifications")
         rule.waitForIdle()
-        rule.onNodeWithTag("inbox-back").performClick()
+        rule.onNodeWithTag("inbox-back").assertDoesNotExist()
+        systemBack()
         rule.waitUntil(5_000) { hold.isReached }
         assertTrue("read, before the list refreshes", !unread())
         hold.release()

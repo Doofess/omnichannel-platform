@@ -55,7 +55,7 @@ class CertificateListTest {
     private fun show(role: ActingRole = ActingRole.trainer, json: String = three(), staffId: String = "s1", vararg permissions: String): CardEditModel {
         h.fake.on("GET", cardPath(), cardAnswer(json))
         val model = h.model(h.acting(role, staffId, *permissions))
-        rule.setOmni(Lang.he) { CardEditScreen(model, RemoteImages(OkHttpClient()), onDone = {}, onBack = {}, onAddCertificate = { adds++ }) }
+        rule.setOmni(Lang.he) { CardEditScreen(model, RemoteImages(OkHttpClient()), onDone = {}, onAddCertificate = { adds++ }) }
         rule.waitUntil(5_000) { exists("card-save") }
         return model
     }

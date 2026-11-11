@@ -35,7 +35,7 @@ class DeskApprovalsScreenTest {
     private fun show(vararg items: String) {
         fake.on("GET", DeskFixtures.BASE, DeskFixtures.list(*items))
         val model = DeskApprovalsModel(fake.api, DeskFixtures.acting(fake))
-        rule.setOmni { DeskApprovalsScreen(model, onBack = {}) }
+        rule.setOmni { DeskApprovalsScreen(model) }
         rule.waitUntil(5_000) { exists("desk-row-d1") || exists("desk-empty") }
     }
 
@@ -119,7 +119,7 @@ class DeskApprovalsScreenTest {
         fake.on("POST", "${DeskFixtures.BASE}/d1/approve", Answer.ok("""{"state":"approved","member_id":"m1"}"""))
         fake.on("GET", DeskFixtures.BASE, DeskFixtures.list(DeskFixtures.json(id = "d1", kind = "sign_in")), DeskFixtures.list())
         val model = DeskApprovalsModel(fake.api, DeskFixtures.acting(fake))
-        rule.setOmni { DeskApprovalsScreen(model, onBack = {}) }
+        rule.setOmni { DeskApprovalsScreen(model) }
         rule.waitUntil(5_000) { exists("desk-row-d1") }
         val reload = fake.hold("GET", DeskFixtures.BASE)
         rule.onNodeWithTag("desk-approve-d1").performScrollTo().performClick()
@@ -137,7 +137,7 @@ class DeskApprovalsScreenTest {
         fake.on("POST", "${DeskFixtures.BASE}/d1/decline", Answer.ok("""{"state":"declined"}"""))
         fake.on("GET", DeskFixtures.BASE, DeskFixtures.list(DeskFixtures.json(id = "d1", kind = "sign_in")), DeskFixtures.list())
         val model = DeskApprovalsModel(fake.api, DeskFixtures.acting(fake))
-        rule.setOmni { DeskApprovalsScreen(model, onBack = {}) }
+        rule.setOmni { DeskApprovalsScreen(model) }
         rule.waitUntil(5_000) { exists("desk-row-d1") }
         val reload = fake.hold("GET", DeskFixtures.BASE)
         rule.onNodeWithTag("desk-decline-d1").performScrollTo().performClick()
@@ -180,5 +180,10 @@ class DeskApprovalsScreenTest {
         rule.onNodeWithTag("desk-confirm").performClick()
         rule.waitUntil(5_000) { !exists("desk-dialog") }
         assertEquals(1, fake.requestsTo("POST", "${DeskFixtures.BASE}/d1/decline").size)
+    }
+
+    @Test fun `there is no Back button, Android back is left to the host`() {
+        show(DeskFixtures.json(id = "d1"))
+        rule.onNodeWithTag("desk-back").assertDoesNotExist()
     }
 }

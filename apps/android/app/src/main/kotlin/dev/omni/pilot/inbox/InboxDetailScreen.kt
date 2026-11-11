@@ -17,7 +17,6 @@ import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
-import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
@@ -33,7 +32,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun InboxDetailScreen(
     vm: InboxDetailViewModel,
-    onBack: () -> Unit,
     onOpenHome: () -> Unit,
     onOpenMember: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -48,7 +46,6 @@ fun InboxDetailScreen(
     LaunchedEffect(vm) { vm.load() }
 
     Screen(title = null, modifier = modifier.testTag("inbox-detail")) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("inbox-back"))
         when (val s = state) {
             InboxDetailState.Loading -> Unit
             InboxDetailState.Gone -> Text(str(K.INBOX_GONE), color = c.text, modifier = Modifier.testTag("inbox-gone"))

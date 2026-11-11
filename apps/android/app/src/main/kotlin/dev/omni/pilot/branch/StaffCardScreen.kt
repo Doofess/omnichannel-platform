@@ -96,9 +96,9 @@ private fun HiddenBadge(modifier: Modifier = Modifier) {
  * `true` flag and nowhere else; no role is checked (ruling 8). A picture or file that fails asks the model to re-read
  * ([CardModel.onMediaExpired]); an open viewer follows the new links. [clipboard] copies text (the website address). [openPages] opens a
  * downloaded PDF (a test replaces it).
- * [onEdit] and [onManage] show the `card.edit` and `card.manage` buttons under Back once the card is read; the route decides
+ * [onEdit] and [onManage] show the `card.edit` and `card.manage` buttons under the title once the card is read; the route decides
  * who gets them (plan 37b ruling 18), this screen checks no role.
- * Tags: `staff-card`, `card-back`, `card-edit`, `card-manage`, `card-name`, `card-hero`, `card-photo`, `card-phone`, `card-call`, `card-whatsapp`,
+ * Tags: `staff-card`, `card-edit`, `card-manage`, `card-name`, `card-hero`, `card-photo`, `card-phone`, `card-call`, `card-whatsapp`,
  * `certificate-{id}`, `card-hidden`, `card-loading`, `card-error`, `card-retry`, `card-not-found`.
  */
 @Composable
@@ -109,7 +109,6 @@ fun StaffCardScreen(
     pdf: PdfFile,
     links: ExternalLinks,
     clipboard: (String) -> Unit,
-    onBack: () -> Unit,
     openPages: (File) -> PdfPages? = ::openPdfPages,
     onEdit: (() -> Unit)? = null,
     onManage: (() -> Unit)? = null,
@@ -124,7 +123,6 @@ fun StaffCardScreen(
             val viewerOpen = open != null && state is CardState.Ready
             // While a viewer is open the page behind it is out of the accessibility tree, so TalkBack lands on the viewer.
             Screen(title = str(K.BRANCH_TITLE), modifier = if (viewerOpen) Modifier.clearAndSetSemantics {} else Modifier) {
-                OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-back"))
                 when (val s = state) {
                     CardState.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.testTag("card-loading"))

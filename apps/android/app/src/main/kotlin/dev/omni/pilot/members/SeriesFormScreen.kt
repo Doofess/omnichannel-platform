@@ -113,11 +113,9 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
             // The assigned trainer has no enabled profile, so no series list was read: say that, not "no longer available".
             vm.editing && !s.hasProfile -> if (loadError == null) {
                 MutedText(about(member, K.STANDING_NO_PROFILE), Modifier.testTag("series-no-profile"))
-                OmniButton(str(K.COMMON_BACK), onClick = onDone, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("series-gone-back"))
             }
             vm.editing && s.existing == null -> if (loadError == null) {
                 Banner(str(K.STANDING_GONE), tone = BannerTone.Danger, modifier = Modifier.testTag("series-gone"))
-                OmniButton(str(K.COMMON_BACK), onClick = onDone, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("series-gone-back"))
             }
             else -> {
                 s.error?.let {

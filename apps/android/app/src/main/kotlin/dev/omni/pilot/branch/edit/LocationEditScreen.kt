@@ -49,9 +49,9 @@ import kotlinx.coroutines.launch
  * longitude fields (left to right) and Save work with or without a map. When [mapAvailable] (a build with a Maps key and Google
  * Play services) the [map] slot shows above them: it gets the pin (null while none is set) and reports a drag or a tap through
  * `onMove`. "Check in Maps" opens [googleMapsCheckHref] through [links]. Remove pin asks first in a window that cannot be
- * dismissed while the write is out. [onDone] runs once after a save or a remove; [onBack] leaves without saving, and is off while
+ * dismissed while the write is out. [onDone] runs once after a save or a remove. Android's back leaves without saving, and is swallowed while
  * a write is out.
- * Tags: `location-screen`, `location-back`, `location-loading`, `location-error`, `location-retry`, `location-map`,
+ * Tags: `location-screen`, `location-loading`, `location-error`, `location-retry`, `location-map`,
  * `location-map-hint`, `location-paste`, `location-lat`, `location-lng`, `location-check`, `location-save`, `location-remove`,
  * `location-remove-dialog`, `location-remove-error`, `location-remove-cancel`, `location-remove-confirm`.
  */
@@ -62,7 +62,6 @@ fun LocationEditScreen(
     mapAvailable: Boolean,
     map: @Composable (pin: LatLng?, onMove: (Double, Double) -> Unit) -> Unit,
     onDone: () -> Unit,
-    onBack: () -> Unit,
 ) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -75,7 +74,6 @@ fun LocationEditScreen(
     var mapTouched by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().testTag("location-screen")) {
         Screen(title = str(K.BRANCH_EDIT_LOCATION), scrollEnabled = !mapTouched) {
-            OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, enabled = !state.busy, modifier = Modifier.testTag("location-back"))
             if (state.info == null) {
                 val error = state.error
                 if (error == null) {

@@ -53,7 +53,7 @@ class CardEditScreenTest {
     private fun show(role: ActingRole, json: String = cardJson(), staffId: String = "s1", vararg permissions: String, lang: Lang = Lang.he): CardEditModel {
         h.fake.on("GET", cardPath(), cardAnswer(json))
         val model = h.model(h.acting(role, staffId, *permissions))
-        rule.setOmni(lang) { CardEditScreen(model, RemoteImages(OkHttpClient()), onDone = { done++ }, onBack = { back++ }) }
+        rule.setOmni(lang) { CardEditScreen(model, RemoteImages(OkHttpClient()), onDone = { done++ }) }
         rule.waitUntil(5_000) { exists("card-save") }
         return model
     }
@@ -142,10 +142,9 @@ class CardEditScreenTest {
         assertEquals(1, h.leftovers().size)
     }
 
-    @Test fun `the Back button leaves`() {
+    @Test fun `there is no Back button, Android back is left to the host`() {
         show(ActingRole.trainer)
-        rule.onNodeWithTag("card-edit-back").performClick()
-        assertEquals(1, back)
+        rule.onNodeWithTag("card-edit-back").assertDoesNotExist()
     }
 
     @Test fun `while a Save is out Back is off and the system back is swallowed, and both work again after it fails`() {
@@ -156,20 +155,19 @@ class CardEditScreenTest {
         val model = h.model(h.acting(ActingRole.trainer, "s1"))
         rule.setOmni(Lang.he) {
             dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            CardEditScreen(model, RemoteImages(OkHttpClient()), onDone = { done++ }, onBack = { back++ })
+            CardEditScreen(model, RemoteImages(OkHttpClient()), onDone = { done++ })
         }
         rule.waitUntil(5_000) { exists("card-save") }
         rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
         rule.onNodeWithTag("card-save").performScrollTo().performClick()
         rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
         rule.waitForIdle()
-        rule.onNodeWithTag("card-edit-back").assertIsNotEnabled()
+        rule.onNodeWithTag("card-edit-back").assertDoesNotExist()
         assertTrue("the system back is taken while the write is out", dispatcher!!.hasEnabledCallbacks())
         hold.release()
         rule.waitUntil(5_000) { !model.state.value.busy }
         rule.waitForIdle()
         assertFalse(dispatcher!!.hasEnabledCallbacks())
-        rule.onNodeWithTag("card-edit-back").performScrollTo().performClick()
-        assertEquals(1, back)
+        rule.onNodeWithTag("card-edit-back").assertDoesNotExist()
     }
 }

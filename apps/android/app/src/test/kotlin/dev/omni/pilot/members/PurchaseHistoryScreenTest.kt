@@ -27,7 +27,6 @@ import org.robolectric.RobolectricTestRunner
 class PurchaseHistoryScreenTest {
     @get:Rule val rule = createComposeRule()
     private val fake = FakeApi()
-    private var backed = 0
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun shownText(text: String) = rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -36,7 +35,7 @@ class PurchaseHistoryScreenTest {
         fake.on("GET", PURCHASES, answer)
         val acting = if (trainer) SalesFixtures.trainerFor(fake) else SalesFixtures.consultantFor(fake)
         val model = PurchasesModel(fake.api, acting, "m1")
-        rule.setOmni { PurchaseHistoryScreen(model, onBack = { backed++ }) }
+        rule.setOmni { PurchaseHistoryScreen(model) }
         rule.waitUntil(5_000) { exists("purchase-s2") || exists("purchases-empty") || exists("purchases-failure") }
     }
 
@@ -108,15 +107,14 @@ class PurchaseHistoryScreenTest {
     @Test fun `FORBIDDEN shows no rows and no banner`() {
         fake.on("GET", PURCHASES, Answer.problem(403, "FORBIDDEN"))
         val model = PurchasesModel(fake.api, SalesFixtures.trainerFor(fake), "m1")
-        rule.setOmni { PurchaseHistoryScreen(model, onBack = {}) }
+        rule.setOmni { PurchaseHistoryScreen(model) }
         rule.waitUntil(5_000) { fake.requestsTo("GET", PURCHASES).isNotEmpty() }
         rule.waitForIdle()
         assertFalse(exists("purchases-failure") || exists("purchases-empty") || exists("purchase-s1"))
     }
 
-    @Test fun `Back goes back`() {
+    @Test fun `there is no Back button, Android back is left to the host`() {
         show(SalesFixtures.history(rows))
-        rule.onNodeWithTag("purchases-back").performClick()
-        assertEquals(1, backed)
+        rule.onNodeWithTag("purchases-back").assertDoesNotExist()
     }
 }

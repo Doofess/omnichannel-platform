@@ -14,9 +14,11 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.testing.systemBack
 import java.time.LocalDate
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +43,7 @@ class PublicBranchScreenTest {
     }
 
     private var view: android.view.View? = null
+    private var backs = 0
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
@@ -50,20 +53,28 @@ class PublicBranchScreenTest {
         val branch = BranchModel(fake.api, "b1", { 0L }, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
         rule.setOmni(Lang.he) {
             view = androidx.compose.ui.platform.LocalView.current
-            PublicBranchScreen(branch, Lang.he, LocalDate.of(2026, 11, 2), images, links, onBack = {})
+            PublicBranchScreen(branch, Lang.he, LocalDate.of(2026, 11, 2), images, links, onBack = { backs++ })
         }
     }
 
     @Test fun `an open gallery viewer hides the public page behind it from accessibility services`() {
         show()
         rule.waitUntil(5_000) { exists("gallery-1") }
-        assertTrue(exists("branch-public-back"))
+        assertTrue(exists("branch-hours"))
         rule.onNodeWithTag("gallery-1").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("image-viewer") }
-        rule.onNodeWithTag("branch-public-back").assertDoesNotExist()
+        rule.onNodeWithTag("branch-hours").assertDoesNotExist()
         rule.onNodeWithTag("viewer-close").performClick()
         rule.waitUntil(5_000) { !exists("image-viewer") }
-        assertTrue(exists("branch-public-back"))
+        assertTrue(exists("branch-hours"))
+    }
+
+    @Test fun `there is no Back button on the page, and Android back still calls onBack`() {
+        show()
+        rule.waitUntil(5_000) { exists("branch-hours") }
+        rule.onNodeWithTag("branch-public-back").assertDoesNotExist()
+        rule.systemBack()
+        assertEquals(1, backs)
     }
 
     @Test fun `the public gallery viewer starts below the status bar`() {

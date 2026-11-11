@@ -27,6 +27,7 @@ import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.testing.systemBack
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.english
@@ -224,7 +225,8 @@ class AppRootTest {
             assertEquals(r.route, null, r.headers["x-acting-role"])
         }
         assertTrue(fake.requests.none { "/team" in it.path || "/card" in it.path })
-        tap("branch-public-back")
+        assertTrue(!rule.onAllTags("branch-public-back"))
+        rule.systemBack()
         rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
         assertTrue(!rule.onAllTags("branch-public"))
     }
@@ -250,7 +252,8 @@ class AppRootTest {
         rule.waitForIdle()
         assertTrue(rule.onAllTags("branch-public"))
         assertTrue(!rule.onAllTags("check-again"))
-        tap("branch-public-back")
+        assertTrue(!rule.onAllTags("branch-public-back"))
+        rule.systemBack()
         rule.waitUntil(5_000) { rule.onAllTags("check-again") }
         assertTrue(!rule.onAllTags("branch-public"))
     }
@@ -275,7 +278,8 @@ class AppRootTest {
         tap("team-row-s1")
         rule.waitUntil(5_000) { rule.onAllTags("staff-card") }
         assertEquals("member", env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).last().headers["x-acting-role"])
-        tap("card-back")
+        assertTrue(!rule.onAllTags("card-back"))
+        rule.systemBack()
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
         tap("team-row-s1")
         rule.waitUntil(5_000) { rule.onAllTags("staff-card") }
@@ -394,7 +398,8 @@ class AppRootTest {
         tap("card-manage")
         rule.waitUntil(5_000) { rule.onAllTags("visibility-screen") && rule.onAllTags("vis-card") }
         assertEquals(1, s.retainedKeys().count { ":cardVisibility:vice_manager:" in it })
-        tap("visibility-back")
+        assertTrue(!rule.onAllTags("visibility-back"))
+        rule.systemBack()
         rule.waitUntil(5_000) { rule.onAllTags("staff-card") && !rule.onAllTags("visibility-screen") }
         rule.waitUntil(5_000) { s.retainedKeys().none { ":cardVisibility:" in it } }
     }
@@ -472,20 +477,23 @@ class AppRootTest {
         tap("branch-edit-open-info")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
         assertEquals(1, s.retainedKeys().count { ":branchEdit:manager:" in it })
-        tap("branch-edit-back")
+        assertTrue(!rule.onAllTags("branch-edit-back"))
+        rule.systemBack()
         rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("branch-edit-screen") }
         rule.waitUntil(5_000) { s.retainedKeys().none { ":branchEdit:" in it } }
         tap("branch-edit-open-gallery")
         rule.waitUntil(5_000) { rule.onAllTags("gallery-edit-screen") && rule.onAllTags("gallery-save") }
         assertEquals(1, s.retainedKeys().count { ":galleryEdit:manager:" in it })
-        tap("gallery-edit-back")
+        assertTrue(!rule.onAllTags("gallery-edit-back"))
+        rule.systemBack()
         rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("gallery-edit-screen") }
         rule.waitUntil(5_000) { s.retainedKeys().none { ":galleryEdit:" in it } }
         tap("branch-edit-open-location")
         rule.waitUntil(5_000) { rule.onAllTags("location-screen") && rule.onAllTags("location-save") }
         assertEquals(1, s.retainedKeys().count { ":locationEdit:manager:" in it })
         assertTrue("no Google map without a build key", !rule.onAllTags("location-map"))
-        tap("location-back")
+        assertTrue(!rule.onAllTags("location-back"))
+        rule.systemBack()
         rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("location-screen") }
         rule.waitUntil(5_000) { s.retainedKeys().none { ":locationEdit:" in it } }
     }
@@ -510,7 +518,7 @@ class AppRootTest {
             tester.emulateSavedInstanceStateRestore()
             rule.waitUntil(5_000) { rule.onAllTags(screen) && rule.onAllTags(save) }
             assertTrue("the rebuilt page read the branch", env!!.fake.requestsTo("GET", BranchFixtures.PATH).size > before)
-            tap(when (screen) { "branch-edit-screen" -> "branch-edit-back"; "gallery-edit-screen" -> "gallery-edit-back"; else -> "location-back" })
+            rule.systemBack()
             rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags(screen) }
         }
     }

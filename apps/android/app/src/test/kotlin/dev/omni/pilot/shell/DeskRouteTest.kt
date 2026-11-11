@@ -44,7 +44,7 @@ class DeskRouteTest {
             nav = rememberNavController()
             NavHost(nav, "list") {
                 composable("list") { Text("list") }
-                composable(DESK) { DeskApprovalsScreen(model, allowed = allowed, onBack = {}, onLost = { nav.popLost(DESK) }) }
+                composable(DESK) { DeskApprovalsScreen(model, allowed = allowed, onLost = { nav.popLost(DESK) }) }
             }
         }
         rule.runOnUiThread { nav.navigate(DESK) }

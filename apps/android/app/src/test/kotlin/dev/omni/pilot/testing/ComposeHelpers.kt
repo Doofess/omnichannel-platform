@@ -1,13 +1,16 @@
 package dev.omni.pilot.testing
 
 import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.FakeAuthGateway
 import dev.omni.pilot.auth.FakeSecretBox
@@ -106,4 +109,13 @@ fun meJson(
         """"profile_completion_required":$profileRequired,"verified_phone_e164":"+972501234567",""" +
         """"branches":[{"branch_id":"$branch"$admissionJson$memberJson$activeJson,"staff_roles":[$staffJson]$grantsJson}],""" +
         """"capabilities":[],"passkey_enrollment_available":false,"pin_set":false}"""
+}
+
+/** Android's own back (button or gesture) as the activity's dispatcher hands it to the screen under test. */
+@Suppress("UNCHECKED_CAST")
+fun ComposeContentTestRule.systemBack() {
+    waitForIdle()
+    (this as AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>)
+        .activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+    waitForIdle()
 }
