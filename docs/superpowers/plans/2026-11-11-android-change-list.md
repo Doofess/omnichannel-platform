@@ -26,13 +26,14 @@
 
 - A branch whose stored page still has a reception number from before task 1: the page and the editor must simply not show it, and a save must not fail.
 - An older installed app that still sends `reception_phone_e164`: the strict body refuses it with `INVALID_REQUEST`; acceptable before the pilot (no released build), but say so in the PR.
+- Task 2: Android's back (button or gesture) while a save is running on an edit screen must stay blocked; back on the code screen while a code check is running must do nothing; the branch page opened before sign-in must return to sign-in, not leave the app; a double back tap must not pop two screens.
 
 ## The list
 
 | # | Item (the user's words, shortened) | Status |
 |---|---|---|
 | L01 | Branch screen: the WhatsApp number goes, it is the reception number; the code-sender number is never shown | Task 1 below (D411): built, waits for the user's check |
-| L02 | No in-app back button where Android's own back button does the job | open |
+| L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21 |
 | L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | open |
 | L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | open |
 | L05 | The Members button moves from the appointments screen to Home | open |
@@ -51,7 +52,7 @@
 | L18 | A much nicer sign-in screen, with privacy policy and terms | open |
 | L19 | The sign-in screen remembers the last account that signed in, like the desktop app | open |
 | L20 | Other brands (WhatsApp, Google Maps, Waze) styled in their colours and logo | open |
-| L21 | Code screen: no "change number"; Android's back button does it | open |
+| L21 | Code screen: no "change number"; Android's back button does it | in task 2 (D412) |
 | L22 | Code screen: "verify at the reception" appears only after a second send, in place of "send again" | open (the user's screenshot 094022) |
 | L23 | Hebrew guiding text more direct ("כתוב לנו בוואטסאפ" rather than "ניתן לכתוב לנו בוואטסאפ") | open |
 | L24 | "Phone isn't registered" instead of "wrong code" for an unknown phone | open (conflicts with D181; ask) |
@@ -91,3 +92,25 @@ The branch's own number is the reception's WhatsApp number, already stored as `b
 - [x] **Step 5: Windows.** Failing test first in `apps/desktop/test/renderer/branch/` (the dialog shows two phone fields and sends no `reception_phone_e164`; the contact actions show no reception row), then the two components. Run the desktop tests: pass.
 - [x] **Step 6: docs, commit.** Docs as listed, STATUS line, WORKLOG entry; manifest; commit `feat(branch): one branch number, WhatsApp only (D411)`.
 - [ ] **Step 7: hand to the user.** Restart the dev API from this worktree (stop the old one by PID), install the build on the emulator, and ask the user to check: branch page buttons, the edit screen's two numbers, a save.
+
+---
+
+### Task 2 (L02 + L21): no in-app Back where Android's back does the job (D412)
+
+Android only; no API, contract, Windows or string change. Every screen draws its own `OmniButton(str(K.COMMON_BACK), ...)` (there is no shared top bar), and inside the tabs `NavHost` (`shell/Tabs.kt`) Android's back already pops the same entry the button popped. The button goes; the screen's own `BackHandler`, where it has one, stays.
+
+**Files** (under `apps/android/app/src/main/kotlin/dev/omni/pilot/`):
+- Remove the Back button (tag in brackets): `account/AppointmentColoursScreen.kt` (`colours-back`), `branch/StaffCardScreen.kt` (`card-back`), `branch/PublicBranchScreen.kt` (`branch-public-back`; its `BackHandler` stays), `appointments/detail/AppointmentDetailScreen.kt` (`appt-back`), `appointments/detail/MoveScreen.kt` (`<tag>-back`), `branch/edit/CertificateAddScreen.kt` (`cert-add-back`; its `BackHandler` keeps cancelling the upload), `branch/edit/CardEditScreen.kt` (`card-edit-back`), `branch/edit/BranchInfoEditScreen.kt` (`branch-edit-back`), `branch/edit/LocationEditScreen.kt` (`location-back`), `branch/edit/VisibilityScreen.kt` (`visibility-back`), `branch/edit/GalleryEditScreen.kt` (`gallery-edit-back`), `desk/DeskApprovalsScreen.kt` (`desk-back`), `tours/TourDetailScreen.kt` and `tours/TourBookScreen.kt` (`tour-back`), `inbox/InboxDetailScreen.kt` (`inbox-back`), `members/PurchaseHistoryScreen.kt` (`purchases-back`), `members/SeriesFormScreen.kt` (`series-gone-back`, twice), `requests/RequestScreen.kt` (`request-back`), `sales/SalesScreen.kt` (`sales-back`), `staff/StaffScreen.kt` (`staff-back-screen`). A grep for `K.COMMON_BACK` is the truth; this list is the reading of 2026-11-11.
+- Modify: `onboarding/PhoneScreen.kt`: the `change-number` button goes; on the code step a `BackHandler` does what the button did (`code = ""`, `vm.changeNumber()`), and does nothing while `state.busy`. On the number step back is not intercepted (it leaves the app, as now).
+- Keep, do not touch: `staff/StaffViews.kt` (`staff-back`), `members/RegisterMemberDialog.kt` (`register-back`), `sales/PriceViews.kt` (`price-back`), `appointments/staff/BookingScreen.kt` (`other-consultant-back`), `sales/MonthlyView.kt` (month step), `media/ImageViewer.kt` and `media/PdfViewer.kt` (`viewer-close`), `accounts/RecoveryDialog.kt` (it uses `K.PHONE_CHANGE_NUMBER` as its confirm label).
+- An `onBack` parameter that nothing in the screen uses any more is removed with its argument at the call site (`shell/Tabs.kt`, `shell/AppRoot.kt`); one that a `BackHandler` or an after-save path still uses stays.
+- Where a removed button shared a row with another button, the other button keeps its place and takes the row; no other layout change (`frontend-design` only if a row has to be rearranged).
+- Test: the screen tests that click a removed tag (13 test files use `-back` tags), `onboarding` phone screen tests. Android's back is driven through `LocalOnBackPressedDispatcherOwner` as in `branch/edit/BranchEditScreensTest.kt:147`.
+- Docs: `docs/FRONTEND_PLAN.md` (one line under the Android notes: no in-app Back where the system back does the job, D412), `docs/STATUS.md`, `docs/WORKLOG.md`.
+
+**Interfaces:** none.
+
+- [ ] **Step 1: failing tests.** Phone screen: on the code step there is no `change-number`; Android's back returns to the number step with the code field cleared; while the code check is running back does nothing; on the number step no handler is enabled. For each screen above: the tag is absent. For the screens with their own handler (`PublicBranchScreen`, `CertificateAddScreen`) Android's back still calls `onBack` (and still cancels the certificate upload). For the edit screens: back while busy is still swallowed (those tests exist; keep them green). If the tabs host has a test harness, one navigation test: open an appointment's details, Android's back shows the list again. See them fail.
+- [ ] **Step 2: code.** Remove the buttons and the dead `onBack` parameters, add the code-step handler. Tests that used a removed button to leave a screen now use Android's back. Run the affected test classes, then `bash scripts/android-gate.sh`: pass.
+- [ ] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): no in-app Back where Android's back does the job (D412)`.
+- [ ] **Step 4: hand to the user.** Install the build and ask the user to check: back from each kind of screen (details, edit, the branch page before sign-in), the code screen's back, and that the dialogs' Back step and the viewer's Close are still there.

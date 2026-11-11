@@ -3569,3 +3569,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks task 1 on the emulator; then L02 (in-app back buttons), after its questions.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(branch): one branch number, WhatsApp only (D411)`, not pushed; the PR comes after about five tasks.
+
+## 2026-11-11 - Claude - Android change list: D412 and the plan for task 2 (back buttons)
+
+**Changed files:** `docs/DECISIONS.md` (D412; D411 marked built), `docs/superpowers/plans/2026-11-11-android-change-list.md` (task 2 section, table rows L02 and L21, review focus), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** a read-only inventory of the Android app found about 25 `K.COMMON_BACK` buttons, each drawn by its own screen, and no shared top bar. On about 20 of them Android's back does the same thing (a `NavHost` pop, or the screen's own `BackHandler`). Five are something else: the Back step inside three confirmation dialogs and the booking screen's "another consultant" confirmation (Android's back closes the dialog or the screen there), and the month stepper. The code screen has no back handling, so Android's back on the code step leaves the app today; removing "change number" needs a handler there. The user answered four questions and the plan section was written from them. No code changed.
+
+**Decision source:** the user's list items 2 and 21 and answers of 2026-11-11 ("Remove from all", "Keep them", "Keep Close", "Together now"), recorded as D412. Claude's rulings are named in the D412 row (the booking confirmation keeps its Back; busy screens keep blocking back; no discard prompt is added; Windows unchanged).
+
+**Verification:** docs only.
+
+**Open questions / blockers:** the user's check of task 1 on the emulator comes first.
+
+**Next action:** after the user's go-ahead on task 1, build task 2 from the plan.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, docs commit, not pushed.
