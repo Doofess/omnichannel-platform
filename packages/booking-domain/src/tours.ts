@@ -21,6 +21,8 @@ export type TourFacts = {
 
 const ORDER: readonly TourAction[] = ['move', 'cancel', 'edit_guest', 'mark', 'prepared_whatsapp'];
 const MARK_MS = 5 * 60 * 1000;
+/** A start computed just before a mark is still accepted this long after it (a retry after a lost answer). */
+export const TOUR_START_GRACE_SECONDS = 60;
 
 function isPast(tour: TourFacts, now: Temporal.Instant): boolean {
   return Temporal.Instant.compare(now, tour.startsAt) >= 0;
@@ -87,7 +89,7 @@ export function checkTourStart(
   specials: readonly SpecialDate[],
 ): void {
   if (!onMark(startsAt)) throw new DomainError('INVALID_REQUEST', 'a tour starts on a 5-minute mark');
-  if (Temporal.Instant.compare(startsAt, currentTourMark(now)) < 0) throw new DomainError('APPOINTMENT_IN_PAST');
+  if (Temporal.Instant.compare(startsAt, currentTourMark(now.subtract({ seconds: TOUR_START_GRACE_SECONDS }))) < 0) throw new DomainError('APPOINTMENT_IN_PAST');
   const endsAt = startsAt.add({ minutes: TOUR_MINUTES });
   if (!fitsBranchHours(startsAt, endsAt, regular, specials, PILOT_TIME_ZONE)) throw new DomainError('OUTSIDE_BRANCH_HOURS');
 }

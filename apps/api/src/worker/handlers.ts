@@ -723,11 +723,14 @@ const creditRequestDecided: Handler = async (ctx) => {
   await put(ctx, to, state === 'approved' ? 'credit_request_approved' : 'credit_request_rejected', args, 'credit', target, { grantOptional: true });
 };
 
-/** A staff member who may be told of a tour: an active receptionist grant at the branch (a lost grant gets nothing). */
+/** A staff member who may be told of a tour: an active receptionist grant at the branch (a lost or read-only grant, or a disabled record, gets nothing). */
 async function mayGiveTours(tx: Tx, staffId: string, branchId: string): Promise<boolean> {
   const rows = await tx.execute<{ n: number }>(sql`
-    select count(*)::int as n from app.staff_role_grants
-    where staff_id = ${staffId}::uuid and branch_id = ${branchId}::uuid and role = ${ROLE.receptionist} and revoked_at is null`);
+    select count(*)::int as n from app.staff_members sm
+    where sm.id = ${staffId}::uuid and sm.state = 'active'
+      and exists (select 1 from app.staff_role_grants g
+                   where g.staff_id = sm.id and g.branch_id = ${branchId}::uuid and g.role = ${ROLE.receptionist}
+                     and g.can_write and g.revoked_at is null)`);
   return rows[0]!.n > 0;
 }
 

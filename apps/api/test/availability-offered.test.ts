@@ -140,13 +140,23 @@ describe('GET /availability: offered_starts', () => {
     await owner`
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${w.b.orgId}, ${w.b.branchId}, ${w.trainerA.staffId}, 'receptionist', true, true)`;
-    await owner`
-      insert into app.tours (organization_id, branch_id, giver_staff_id, starts_at, ends_at, guest_name, guest_phone_e164,
-                             created_by_account_id, created_by_staff_id, created_by_role)
-      values (${w.b.orgId}, ${w.b.branchId}, ${w.trainerA.staffId}, ${at(MON, '10:00')}::timestamptz,
-              ${at(MON, '10:10')}::timestamptz, 'Synthetic Guest', '+972500000407',
-              ${w.trainerA.accountId}, ${w.trainerA.staffId}, 'receptionist')`;
-    // 09:30 and 10:00 local would overlap the 10:00-10:10 tour; 09:00, 10:30 and 11:00 stay offered
-    expect(await startsOf()).toEqual(['2027-01-04T07:00:00Z', '2027-01-04T08:30:00Z', '2027-01-04T09:00:00Z']);
+    try {
+      await owner`
+        insert into app.tours (organization_id, branch_id, giver_staff_id, starts_at, ends_at, guest_name, guest_phone_e164,
+                               created_by_account_id, created_by_staff_id, created_by_role)
+        values (${w.b.orgId}, ${w.b.branchId}, ${w.trainerA.staffId}, ${at(MON, '10:00')}::timestamptz,
+                ${at(MON, '10:10')}::timestamptz, 'Synthetic Guest', '+972500000407',
+                ${w.trainerA.accountId}, ${w.trainerA.staffId}, 'receptionist')
+        returning id`;
+      // 09:30 and 10:00 local would overlap the 10:00-10:10 tour; 09:00, 10:30 and 11:00 stay offered
+      expect(await startsOf()).toEqual(['2027-01-04T07:00:00Z', '2027-01-04T08:30:00Z', '2027-01-04T09:00:00Z']);
+    } finally {
+      // leave nothing behind for the tests that share this trainer
+      await owner`update app.tours
+                   set status = 'cancelled', cancelled_at = now(), cancelled_by_staff_id = ${w.trainerA.staffId}::uuid, cancel_reason = 'other'
+                   where giver_staff_id = ${w.trainerA.staffId}::uuid and guest_phone_e164 = '+972500000407' and status = 'confirmed'`;
+      await owner`update app.staff_role_grants set revoked_at = now()
+                  where staff_id = ${w.trainerA.staffId}::uuid and role = 'receptionist' and revoked_at is null`;
+    }
   });
 });

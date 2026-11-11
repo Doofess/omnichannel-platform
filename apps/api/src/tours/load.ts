@@ -14,7 +14,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
 import { SlotUnavailableError, pgConstraint, pgSqlState } from '../http/problem.js';
-import { TS, branchHours, busyRanges, type Viewer } from '../booking/load.js';
+import { TS, branchHours, busyRanges, withoutOwnRange, type Viewer } from '../booking/load.js';
 
 // Row loaders and write helpers shared by the tour commands and reads. Every loader runs inside withActor, so RLS decides
 // which tours a caller sees (tours.read for the acting role, in the branch); nothing here widens that. The erased state
@@ -143,6 +143,15 @@ export async function listGivers(tx: Tx, branchId: string): Promise<{ staff_id: 
 
 // ------------------------------------------------------------------------------------------------ write helpers
 
+/** `own` is the moved tour's current range when its giver stays: the hint must not count it as busy. */
+type TourSlot = {
+  branchId: string;
+  giverStaffId: string;
+  startsAt: Temporal.Instant;
+  now: Temporal.Instant;
+  own?: { startsAt: Temporal.Instant; endsAt: Temporal.Instant };
+};
+
 /**
  * Runs one write in a savepoint. An exclusion violation (a tour or a person's appointment already holds the time) leaves
  * the transaction usable and becomes SLOT_UNAVAILABLE carrying the giver's next free start (the hint; the database
@@ -151,7 +160,7 @@ export async function listGivers(tx: Tx, branchId: string): Promise<{ staff_id: 
  */
 export async function guardedWrite<T>(
   tx: Tx,
-  slot: { branchId: string; giverStaffId: string; startsAt: Temporal.Instant; now: Temporal.Instant },
+  slot: TourSlot,
   write: (sp: Tx) => Promise<T>,
 ): Promise<T> {
   try {
@@ -165,15 +174,12 @@ export async function guardedWrite<T>(
   }
 }
 
-async function nextFreeStart(
-  tx: Tx,
-  slot: { branchId: string; giverStaffId: string; startsAt: Temporal.Instant; now: Temporal.Instant },
-): Promise<string | null> {
+async function nextFreeStart(tx: Tx, slot: TourSlot): Promise<string | null> {
   const date = localDateOf(slot.startsAt, PILOT_TIME_ZONE);
   const dayStart = date.toZonedDateTime(PILOT_TIME_ZONE).toInstant();
   const dayEnd = date.add({ days: 1 }).toZonedDateTime(PILOT_TIME_ZONE).toInstant();
   const [busy, hours] = await Promise.all([
-    busyRanges(tx, slot.giverStaffId, dayStart, dayEnd),
+    busyRanges(tx, slot.giverStaffId, dayStart, dayEnd).then((r) => withoutOwnRange(r, slot.own ?? null)),
     hoursAround(tx, slot.branchId, [slot.startsAt]),
   ]);
   const next = nextFreeTourStart(slot.startsAt, slot.now, busy, hours.regular, hours.specials);

@@ -190,6 +190,12 @@ describe('checkTourStart', () => {
     expect(code(at('2026-11-10T10:05'), now)).toBeNull();
     expect(code(at('2026-11-10T10:00'), now)).toBe('APPOINTMENT_IN_PAST');
   });
+  it('a start computed just before a mark still passes for 60 seconds after it', () => {
+    expect(code(at('2026-11-10T10:00'), at('2026-11-10T10:05:00'))).toBeNull();
+    expect(code(at('2026-11-10T10:00'), at('2026-11-10T10:05:59'))).toBeNull();
+    expect(code(at('2026-11-10T10:00'), at('2026-11-10T10:06:00'))).toBe('APPOINTMENT_IN_PAST');
+    expect(code(at('2026-11-10T09:55'), at('2026-11-10T10:05:30'))).toBe('APPOINTMENT_IN_PAST');
+  });
   it('a closed special date is outside hours', () => {
     const closed: SpecialDate[] = [{ date: Temporal.PlainDate.from(FRIDAY), closed: true, windows: [] }];
     expect(code(at(`${FRIDAY}T10:00`), earlyNow, closed)).toBe('OUTSIDE_BRANCH_HOURS');
