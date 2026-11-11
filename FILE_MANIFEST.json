@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 35724,
-      "sha256": "69d7ae8d6fe7b0ab3dc31531fb0f5e537b96d56341b1ac551b5fdc93e4384d29"
+      "bytes": 35776,
+      "sha256": "79d997b8b60cfa56eb4cf6b7fab873980edf356c9660204df3506c88167d190e"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 26108,
-      "sha256": "77a2b0d9a942a86b976bbe3edfa6d68163ec9e4e67d86689198a0b3f8b15a9d7"
+      "bytes": 26218,
+      "sha256": "1ed123cf99d323996b363f5d3cccd8ae896708240d0584900d35a66112d51305"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 273236,
-      "sha256": "a3fc403ae9eb921aadd78d42b95340ca0ef08fd619132ad9f2bed2ce1f1251cb"
+      "bytes": 273705,
+      "sha256": "3c776cadd48bea49e55456eb8a6ce998a4ebe9a8a933769f56a087a4024ad035"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 246537,
-      "sha256": "3ef35aad26bdf913f5dfd2ae0afd957b3f2f0a5d5b6363fb765b5c166e40b7bf"
+      "bytes": 246671,
+      "sha256": "5ba8d2f567924e7ce7739bd4350d52dedc855a5fa8e5f1f63b5b9b8fe95f4849"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",

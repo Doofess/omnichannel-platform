@@ -537,6 +537,17 @@ describe('POST /tours/{id}/move', () => {
     expect(r.body['details']).toEqual({ next_free_starts_at: instant(at(WED, '22:10')) });
   });
 
+  it('the next free start after a refused move is never the tour\'s own current start (a move there changes nothing)', async () => {
+    const giver = recD;
+    const x = await book(manager, 'manager', giver, at(WED, '21:00'));
+    expect(x.status, JSON.stringify(x.body)).toBe(201);
+    const a = await book(manager, 'manager', giver, at(WED, '21:10'));
+    expect(a.status).toBe(201);
+    const r = await call(manager, 'manager', 'POST', `/tours/${a.body['data']['id']}/move`, { starts_at: at(WED, '21:05'), expected_version: 1 });
+    expectProblem(r, 409, 'SLOT_UNAVAILABLE');
+    expect(r.body['details']).toEqual({ next_free_starts_at: instant(at(WED, '21:15')) });
+  });
+
   it('after the start only a tours.manage holder moves: APPOINTMENT_IN_PAST for the receptionist, 200 and an audit row for a manager', async () => {
     const t = await bookedTour();
     clock = () => new Date(Date.parse(t['starts_at']) + 60_000).toISOString();

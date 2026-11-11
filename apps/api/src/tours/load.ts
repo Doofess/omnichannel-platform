@@ -182,7 +182,11 @@ async function nextFreeStart(tx: Tx, slot: TourSlot): Promise<string | null> {
     busyRanges(tx, slot.giverStaffId, dayStart, dayEnd).then((r) => withoutOwnRange(r, slot.own ?? null)),
     hoursAround(tx, slot.branchId, [slot.startsAt]),
   ]);
-  const next = nextFreeTourStart(slot.startsAt, slot.now, busy, hours.regular, hours.specials);
+  let next = nextFreeTourStart(slot.startsAt, slot.now, busy, hours.regular, hours.specials);
+  // A moved tour's own start is free once its own time is left out, but a move there changes nothing: name the next one.
+  if (next !== null && slot.own !== undefined && Temporal.Instant.compare(next, slot.own.startsAt) === 0) {
+    next = nextFreeTourStart(next.add({ minutes: 5 }), slot.now, busy, hours.regular, hours.specials);
+  }
   return next === null ? null : next.toString();
 }
 

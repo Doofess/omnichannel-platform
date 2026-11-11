@@ -81,7 +81,10 @@ function onMark(startsAt: Temporal.Instant): boolean {
   return z.minute % 5 === 0 && z.second === 0 && z.millisecond === 0 && z.microsecond === 0 && z.nanosecond === 0;
 }
 
-/** INVALID_REQUEST off a 5-minute mark, APPOINTMENT_IN_PAST before the current mark, OUTSIDE_BRANCH_HOURS. */
+/**
+ * INVALID_REQUEST off a 5-minute mark, APPOINTMENT_IN_PAST before the current mark (the previous mark still passes for
+ * TOUR_START_GRACE_SECONDS after a mark), OUTSIDE_BRANCH_HOURS.
+ */
 export function checkTourStart(
   startsAt: Temporal.Instant,
   now: Temporal.Instant,

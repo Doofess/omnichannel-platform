@@ -62,6 +62,12 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
   // A new tour starts as a walk-in: its start is the 5-minute mark of the moment it is booked, until a date or time is typed.
   const [followNow, setFollowNow] = useState(!moving);
   const [giverId, setGiverId] = useState(tour?.giver_staff_id ?? '');
+  // After a version conflict the tour is read again; when someone else changed its giver meanwhile, the picker follows,
+  // so the next press never hands the tour back.
+  const tourGiver = tour?.giver_staff_id;
+  useEffect(() => {
+    if (tourGiver !== undefined) setGiverId(tourGiver);
+  }, [tourGiver]);
   const [givers, setGivers] = useState<TourGiver[]>([]);
   const phoneRef = useRef<HTMLInputElement>(null);
 

@@ -436,6 +436,39 @@ describe('the tour detail', () => {
     const sent = callsOf(call, 'moveTour')[0]!;
     expect(sent[3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', expected_version: 1 });
   });
+
+  it('after a version conflict the move dialog follows a giver changed meanwhile, so a second press never hands the tour back', async () => {
+    // someone hands R1's tour to R2 while this manager has the move dialog open
+    let handedOff = false;
+    let n = 0;
+    const call = serve({
+      tours: [tour()],
+      handlers: {
+        tour: () => (handedOff ? tour({ giver_staff_id: 'R2', giver_name: 'Ron', version: 2 }) : tour()),
+        moveTour: () => {
+          if (n++ > 0) return tour({ giver_staff_id: 'R2', giver_name: 'Ron', version: 3 });
+          handedOff = true;
+          return problem('VERSION_CONFLICT', { currentVersion: 2 });
+        },
+      },
+    });
+    const host = mount('manager', 'M1');
+    await settle();
+    await click(must(block(host), 'block'));
+    await settle();
+    await click(must(buttonByText(host, 'Move tour'), 'move'));
+    await settle();
+    await typeInto(field('input[type="time"]'), '11:15');
+    await settle();
+    await click(must(buttonByText(dialog()!, 'Move tour'), 'confirm move'));
+    await settle();
+    expect(must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver').value).toBe('R2');
+    await click(must(buttonByText(dialog()!, 'Move tour'), 'confirm move again'));
+    await settle();
+    const moves = callsOf(call, 'moveTour');
+    expect(moves).toHaveLength(2);
+    expect(moves[1]![3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', expected_version: 2 });
+  });
 });
 
 describe('the desk page', () => {

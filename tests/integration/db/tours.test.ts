@@ -868,6 +868,30 @@ describe('automatic joined (D401)', () => {
     expect(await joined(elsewhere)).toMatchObject({ joined: false });
   });
 
+  it('a correction does not mark a guest who was already an active member before the tour started (D401)', async () => {
+    const w = await openBranch();
+    const startsAt = startAgo(3 * 60 * MIN);
+    const before = new Date(Date.parse(startsAt) - DAY).toISOString();
+    const pAlready = randomPhone();
+    const { memberId: already } = await seedMember(w.b, { phone: pAlready });
+    await owner`update app.member_records set created_at = ${before}, activity_changed_at = ${before} where id = ${already}`;
+    const t1 = await insertTour(owner, w.b, { giver: w.giver, startsAt, over: { guest_phone_e164: randomPhone() } });
+    await owner`update app.tours set guest_phone_e164 = ${pAlready} where id = ${t1}`;
+    expect(await joined(t1)).toMatchObject({ joined: false });
+
+    // a member record from before the tour that became active again after it started still counts, as on the member side
+    const pRejoined = randomPhone();
+    const { memberId: rejoined } = await seedMember(w.b, { phone: pRejoined });
+    await owner`update app.member_records set created_at = ${before} where id = ${rejoined}`;
+    const t2 = await insertTour(owner, w.b, {
+      giver: w.giver,
+      startsAt: startAgo(4 * 60 * MIN),
+      over: { guest_phone_e164: randomPhone() },
+    });
+    await owner`update app.tours set guest_phone_e164 = ${pRejoined} where id = ${t2}`;
+    expect(await joined(t2)).toMatchObject({ joined: true, source: 'auto' });
+  });
+
   it('a tour that ended more than 90 days ago is not read for its phone while the sweep lags; one that ended 89 days ago is still marked', async () => {
     const w = await openBranch();
     const lateP = randomPhone();

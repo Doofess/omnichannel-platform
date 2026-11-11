@@ -1,7 +1,7 @@
 -- Automatic "joined" (D401) within the tour's own branch (D408: branches are isolated from each other).
 --
--- 1. A guest-phone correction on a started tour marks it joined when an active member record of the tour's branch already
---    has that phone. Until now only a member-side change (insert, reactivation, phone change) marked tours. Staff who
+-- 1. A guest-phone correction on a started tour marks it joined when an active member record of the tour's branch, created
+--    or made active since the tour started, already has that phone. Until now only a member-side change (insert, reactivation, phone change) marked tours. Staff who
 --    correct a phone see the result, so a match at another branch would tell them whether a phone is a member there; in
 --    their own branch they can already read the members, so it reveals nothing new.
 -- 2. app.tour_mark_joined (as in 20261110000200_standing_and_joined_fixes.sql) matched tours anywhere in the organization;
@@ -27,6 +27,10 @@ BEGIN
           AND m.branch_id = t.branch_id
           AND m.phone_e164 = t.guest_phone_e164
           AND m.active
+          -- joined means joined after the tour started (D401): a guest who was already an active member is never
+          -- marked. A record created or made active again since the start counts, as on the member side; a phone
+          -- change keeps no time, so a member whose phone changed after the start is left to staff.
+          AND GREATEST(m.created_at, m.activity_changed_at) >= t.starts_at
      );
   RETURN NULL;
 END
