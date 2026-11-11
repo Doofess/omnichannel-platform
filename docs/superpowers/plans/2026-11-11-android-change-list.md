@@ -27,6 +27,7 @@
 - A branch whose stored page still has a reception number from before task 1: the page and the editor must simply not show it, and a save must not fail.
 - An older installed app that still sends `reception_phone_e164`: the strict body refuses it with `INVALID_REQUEST`; acceptable before the pilot (no released build), but say so in the PR.
 - Task 2: Android's back (button or gesture) while a save is running on an edit screen must stay blocked; back on the code screen while a code check is running must do nothing; the branch page opened before sign-in must return to sign-in, not leave the app; a double back tap must not pop two screens.
+- Task 3: after the gallery or location editor saves and returns to the edit screen, a Save there must not fail on a stale version, and text typed before opening the editor must still be there; the popup over the branch page before sign-in; right-to-left swipe order in the popup and scroll order in the row; a branch with no pictures (no row) and with one picture (no swipe); a picture whose signed link has expired.
 
 ## The list
 
@@ -34,7 +35,7 @@
 |---|---|---|
 | L01 | Branch screen: the WhatsApp number goes, it is the reception number; the code-sender number is never shown | Task 1 below (D411): built; the user checked it 2026-11-11 ("task 1 looks right") |
 | L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21: built, waits for the user's check |
-| L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | open |
+| L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413) |
 | L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | open |
 | L05 | The Members button moves from the appointments screen to Home | open |
 | L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first) |
@@ -114,3 +115,27 @@ Android only; no API, contract, Windows or string change. Every screen draws its
 - [x] **Step 2: code.** Remove the buttons and the dead `onBack` parameters, add the code-step handler. Tests that used a removed button to leave a screen now use Android's back. Run the affected test classes, then `bash scripts/android-gate.sh`: pass.
 - [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): no in-app Back where Android's back does the job (D412)`.
 - [ ] **Step 4: hand to the user.** Install the build and ask the user to check: back from each kind of screen (details, edit, the branch page before sign-in), the code screen's back, and that the dialogs' Back step and the viewer's Close are still there.
+
+---
+
+### Task 3 (L03): gallery slider on the branch page, editors open from the edit screen (D413)
+
+Android, plus one new string and the local fake data. No API or contract change; Windows unchanged. Load the `frontend-design` skill before the layout work; colours and shapes follow D143/D144 and the page's existing 12 dp corners.
+
+**Files** (Android paths under `apps/android/app/src/main/kotlin/dev/omni/pilot/`):
+- Modify: `branch/BranchPage.kt`. Order: background and name, `ContactButtons`, the manager's edit button, the gallery row, the hours card, then the rest. The gallery is one horizontally scrolling row (tag `branch-gallery`, cells `gallery-<index>`, content description `K.VIEWER_PICTURE_OF` as now) of square pictures with rounded corners, about a third of the screen wide so the next one peeks in; no heading; no row when there are no pictures. The 4-column grid goes. `EditButtons` shows only `branch-edit-open-info`.
+- Create: `branch/GalleryPopup.kt`. The tapped picture pops out over the page on a dimmed scrim (tags `gallery-popup`, `gallery-popup-scrim`, `gallery-popup-pager`): a pager starting at the tapped index, swiped sideways in reading order like `media/ImageViewer.kt`; a tap on the scrim or Android's back closes it; no Previous, Next or Close buttons. `branch/BranchTabScreen.kt` and `branch/PublicBranchScreen.kt` show it in place of `GalleryViewer`, which goes if nothing else uses it. `media/ImageViewer.kt` stays for certificate pictures.
+- Modify: `branch/edit/BranchInfoEditScreen.kt`: two secondary buttons after the form's fields, `branch-edit-open-gallery` (`K.BRANCH_EDIT_GALLERY`) and `branch-edit-open-location` (the new `K.BRANCH_EDIT_OPEN_LOCATION`), off while busy; parameters `onOpenGallery: () -> Unit` and `onOpenLocation: (() -> Unit)?` (null hides the button, with the gate the branch page used). `shell/Tabs.kt` passes them at the edit route; `BranchEditActions` on the page keeps only `info`.
+- Modify: `branch/edit/BranchInfoEditModel.kt` (or the route) so that returning from the gallery or location editor after a save leaves the edit screen with the new version and the typed text (see Review Focus).
+- Strings: `packages/strings/src/catalog.en.ts` `'branchEdit.openLocation': 'Edit branch location'`, `catalog.he.ts` `'עריכת מיקום הסניף'` (approved by the user 2026-11-11); `npx -y pnpm@12.4.1 strings:kotlin`. `branchEdit.location` stays (the editor's title, and Windows).
+- Modify: `apps/api/src/local-seed/` (`write.ts` and friends): the Landmark branch page gets a verified location (HaArba'a St 13, about 32.0707, 34.7867; synthetic, no place id) and six generated pictures in its gallery, through the same media path the API uses. If the media path makes that more than a small addition, leave the pictures out, say so, and push sample images to the emulator with `adb` instead.
+- Test: `branch/BranchPageTest.kt`, `branch/BranchTabScreenTest.kt`, the public branch screen test, a new `branch/GalleryPopupTest.kt`, `branch/edit/BranchEditScreensTest.kt`, `branch/edit/BranchInfoEditModelTest.kt`, `shell/` navigation tests, the local-seed test if there is one.
+- Docs: `docs/FRONTEND_PLAN.md` (the change-list section; the plan 37 viewer line now names certificates only), `docs/STATUS.md`, `docs/WORKLOG.md`.
+
+**Interfaces:** none outside Android. New string key `branchEdit.openLocation`.
+
+- [ ] **Step 1: failing tests.** Page: the row sits between the edit button and the hours card; cells are square and the row scrolls sideways with eight pictures; no row without pictures; the page has `branch-edit-open-info` and neither `branch-edit-open-gallery` nor `branch-edit-open-location`. Popup: a tap on `gallery-2` opens the popup on the third picture; a swipe shows the neighbour; a tap on the scrim closes; Android's back closes; `viewer-close`, `viewer-previous` and `viewer-next` do not exist; the same before sign-in. Edit screen: both open buttons exist and call their callbacks; the location one is absent when its callback is null; both are off while a save is out. Navigation: edit screen, gallery editor, Android's back, the edit screen is there with its typed text. Model: after the gallery editor saved, a Save from the edit screen succeeds. See them fail.
+- [ ] **Step 2: Android code and the string.** `frontend-design` first. Then the changes above; `strings:kotlin`. Affected test classes, then `bash scripts/android-gate.sh`: pass.
+- [ ] **Step 3: local fake data.** Failing test first where the seed has tests; then the location and the pictures; `npx -y pnpm@12.4.1 typecheck` and the seed's tests: pass. Run `npx -y pnpm@12.4.1 seed:local` against the local stack (no reset).
+- [ ] **Step 4: docs, commit.** Docs as listed; manifest; commit `feat(android): gallery slider on the branch page, editors open from the edit screen (D413)`.
+- [ ] **Step 5: hand to the user.** Restart the dev API from this worktree, install the build, and ask the user to check: the row and its scrolling, the popup (swipe, tap outside, back), the single edit button, the two buttons inside the edit screen, the Google Maps and Waze buttons with the test location, and the page before sign-in.

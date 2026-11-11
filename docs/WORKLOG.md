@@ -3601,3 +3601,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks task 2 on the emulator; then L03 (the gallery), after its questions.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): no in-app Back where Android's back does the job (D412)`, not pushed.
+
+## 2026-11-11 - Claude - Android change list: D413 and the plan for task 3 (gallery slider)
+
+**Changed files:** `docs/DECISIONS.md` (D413), `docs/superpowers/plans/2026-11-11-android-change-list.md` (task 3 section, table row L03, review focus), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`. Also since the last entry: `apps/android/app/src/test/kotlin/dev/omni/pilot/branch/edit/CardEditModelTest.kt` (the unreadable-pick test waits for the staged copy to be deleted; it raced once in the gate) and `scripts/android-device.sh` (a generated key never starts with "/": Git Bash rewrote such a value into a Windows path and the API refused `PUSH_TOKEN_KEY`, about one run in 64).
+
+**What happened:** task 2's build was installed on the emulator for the user's check. A read-only look at the branch page found that viewers already see the gallery inside the page as a 4-column grid, and that a manager sees three buttons there: "Edit branch page", "Gallery" (the editor) and "Map location". Asked what item 3 meant, the user described a different page: a sliding row of rounded square pictures between the buttons and the hours, a popup on tap that closes on a tap outside, the gallery editor as a separate screen reached from the edit screen, and the location editor under "Edit branch location" in the edit screen. Four follow-up answers settled the popup's swipe, the Hebrew label, the reorder controls and a test location. The local fake data has neither gallery pictures nor a location, which is why the user had not seen the Google Maps and Waze buttons. No code for task 3 yet.
+
+**Decision source:** the user's answers of 2026-11-11, quoted in D413. Claude's rulings are named in the D413 row (no heading on the row; certificates keep the full-screen viewer; Windows unchanged; generated pictures in the local fake data).
+
+**Verification:** docs only for D413. The test fix: `CardEditModelTest` 28 of 28, three runs in a row. The script fix: `bash -n` passed, the generator still gives 44 characters for 32 bytes, and the API started with it.
+
+**Open questions / blockers:** the user's check of task 2 comes first.
+
+**Next action:** after the user's go-ahead on task 2, build task 3 from the plan.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, docs commit, not pushed.
