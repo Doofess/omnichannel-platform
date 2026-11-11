@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -27,8 +30,10 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import dev.omni.pilot.ui.glass.GlassTopBar
@@ -59,6 +64,43 @@ fun contentBottomPadding(base: Dp = 24.dp): Dp {
  */
 @Composable
 fun Screen(title: String?, modifier: Modifier = Modifier, clearNote: Boolean = false, scrollEnabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    ScreenFrame(title, modifier, clearNote) { haze, padding ->
+        Column(
+            Modifier.fillMaxSize().hazeSource(haze).verticalScroll(rememberScrollState(), enabled = scrollEnabled).padding(padding),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            content()
+        }
+    }
+}
+
+/**
+ * [Screen] for a long list: the same frame, gutter and glass bar, but the content is a lazy column, so only the rows near
+ * the window are composed, measured and drawn (a page of many cards otherwise does all of it in its first frame). [spacing]
+ * is the gap between items; [listTag] tags the list itself.
+ */
+@Composable
+fun LazyScreen(
+    title: String?,
+    modifier: Modifier = Modifier,
+    clearNote: Boolean = false,
+    spacing: Dp = 16.dp,
+    listTag: String? = null,
+    content: LazyListScope.() -> Unit,
+) {
+    ScreenFrame(title, modifier, clearNote) { haze, padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().hazeSource(haze).then(if (listTag != null) Modifier.testTag(listTag) else Modifier),
+            contentPadding = padding,
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            content = content,
+        )
+    }
+}
+
+/** What [Screen] and [LazyScreen] share: background, insets, the content's [PaddingValues] and the glass bar over it. */
+@Composable
+private fun ScreenFrame(title: String?, modifier: Modifier, clearNote: Boolean, body: @Composable (HazeState, PaddingValues) -> Unit) {
     val c = LocalOmniColors.current
     val haze = rememberHazeState()
     // Under a bottom bar the bottom inset is content padding (below), not outer padding.
@@ -70,13 +112,7 @@ fun Screen(title: String?, modifier: Modifier = Modifier, clearNote: Boolean = f
     val noteHeight = if (clearNote) with(LocalDensity.current) { Feedback.heightPx.collectAsState().value.toDp() } else 0.dp
     val top = if (title == null) 24.dp else TopBarHeight + WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets)) {
-        Column(
-            Modifier.fillMaxSize().hazeSource(haze).verticalScroll(rememberScrollState(), enabled = scrollEnabled)
-                .padding(start = 16.dp, end = 16.dp, top = top, bottom = contentBottomPadding(24.dp + noteHeight)),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            content()
-        }
+        body(haze, PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = contentBottomPadding(24.dp + noteHeight)))
         if (title != null) {
             CompositionLocalProvider(LocalHazeState provides haze) { GlassTopBar(title, Modifier.align(Alignment.TopCenter)) }
         }

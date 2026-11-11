@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import dev.omni.pilot.api.ActingRole
@@ -86,6 +87,16 @@ class StaffScreenTest {
         inRow("s1", "staff-roles").assertExists()
         assertFalse(rule.onAllNodes(hasTestTag("staff-remove") and hasAnyAncestor(hasTestTag("staff-row-s1"))).fetchSemanticsNodes().isNotEmpty())
         inRow("s2", "staff-remove").assertExists()
+    }
+
+    @Test fun `a long list composes only the rows near the window until scrolled to`() {
+        fake.on("GET", STAFF, StaffFixtures.list(*Array(40) { StaffFixtures.row("x${it + 1}", it + 1, "Person ${it + 1}", listOf("trainer")) }))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-x1") }
+        rule.onNodeWithTag("staff-row-x40").assertDoesNotExist()
+        rule.onNodeWithTag("staff-list").performScrollToNode(hasTestTag("staff-row-x40"))
+        rule.onNodeWithTag("staff-row-x40").assertExists()
+        rule.onNodeWithTag("staff-row-x1").assertDoesNotExist()
     }
 
     @Test fun `a branch manager sees Change roles but no Remove on a row holding manager`() {

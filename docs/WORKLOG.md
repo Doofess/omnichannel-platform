@@ -3681,3 +3681,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user looks at the notices; the Staff and Sales opening lag fix is next in this branch.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(local-seed): sample inbox notices for every role`, not pushed.
+
+## 2026-11-11 - Claude - Android: Staff and Sales build only the rows on screen
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/Screen.kt` (new `LazyScreen`, with a private `ScreenFrame` it shares with `Screen`), `staff/StaffScreen.kt`, `staff/StaffViews.kt` (`staffItems`, `StaffWindows`, `StaffWindowsHost` in place of `StaffList`), `sales/SalesScreen.kt`, `sales/MonthlyView.kt` (`monthlyState`, `monthlyItems`), the tests `staff/StaffScreenTest.kt` and `sales/SalesScreenTest.kt`, `docs/FRONTEND_PLAN.md` (one bullet), this entry, `FILE_MANIFEST.json`.
+
+**What changed:** the user reported that going into the staff list or Sales "lags and not smooth", and that it was not so before the back change (D414). Measured on the emulator with `dumpsys gfxinfo`, the build before D414 and the D414 build open both pages the same way: Staff had one frame of about 300 ms (about 85 ms composing and 155 ms measuring and drawing) and Sales one of 150 to 200 ms, while Desk had none. So D414 did not add it; back became smoother with D414, which makes the opening stand out. Cause: `Screen` is one scrolling column, and Staff put all 16 staff cards, and Sales every month's card, into it, so the first frame composed, measured and drew every card, on screen or not. Fix: `LazyScreen`, the same frame around a lazy column, used by Staff and Sales; the staff windows (invite, edit, leave) moved out of the list into `StaffWindowsHost`, and the price list stays one item (it is short and holds its own dialog state). Nothing in the look or the wording changed.
+
+**Decision source:** explicit user report, 2026-11-11: "going back using the android back button is smooth and with the currect motion in place. but, going *in* either, staff list or sales lags and not smooth" and "wasn't like that before the last change i should mention". No requirement changed; no decision number.
+
+**Verification:** `bash scripts/android-gate.sh`: `android: 1890 tests passed`, drift, Kotlin models, strings and calendar vectors ok (run after the import sort, 2026-11-11 22:32). Two new tests check that a list longer than the window does not compose its last rows until scrolled to. On the emulator (the fixed build, second pass): opening Staff, the first frame is about 60 ms (25 to 35 ms of it the app's own work) and Sales about 67 ms, with no frame near the earlier 300 ms and 150 to 200 ms; the frames of 60 to 120 ms that remain are the emulator's render thread and are the same on Desk. Returning to Home still shows frames of 150 to 200 ms. The emulator draws in software (`-gpu swiftshader_indirect`) and runs a debug build, so its absolute numbers are several times a phone's; the comparison between pages and builds is what counts. Not measured on a real phone.
+
+**Open questions / blockers:** Home is still one scrolling column, and with the seven sample requests the manager now has (the notices seed) returning to Home builds all of its cards at once; making Home lazy is offered to the user, not done. The price list as lazy items likewise.
+
+**Next action:** the user's word on task 2 of the change list, then task 3 (D413).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `perf(android): Staff and Sales build only the rows on screen`, not pushed. The trimmed `CLAUDE.md` from the setup health check is left uncommitted for the user's review.
