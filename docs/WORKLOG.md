@@ -3665,3 +3665,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** after the user's go-ahead on task 2, build task 3 from the plan.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): back returns to the screen a page was opened from (D414)`, not pushed.
+
+## 2026-11-11 - Claude - Sample inbox notices in the local fake data
+
+**Changed files:** `apps/api/src/local-seed/notices.ts` (new), `apps/api/src/local-seed/cli.ts` (runs it after the tours), `apps/api/test/local-seed/notices.test.ts` (new), `apps/android/README.md` (one bullet under Fake data), this entry, `FILE_MANIFEST.json`.
+
+**What changed:** `seed:local` now writes in-app notices for the five sign-in accounts, one or more of every notice kind the code still produces, each for an account whose role really receives it: the manager (050-970-0001) seven credit requests to decide (free workout and no charge), the trainer (0002) twelve, the consultant (0003) five, the receptionist (0004) five and the member (0005) thirteen, read and unread, created over the last six days. The rows have the shape the worker writes (category, template key, arguments, target), and each has an outbox event already marked processed, so no sender picks them up. For targets that open, the seed also writes nine credit requests and one couple (the member 0005 and another active member of the same trainer). The no-charge requests sit on their own cancelled sessions in the state the cancel flow leaves (credit kept, one consume entry, the package still used), so approving and rejecting them works; the first version pointed them at confirmed sessions and approving returned 500, found by the test added for it. Not seeded: `couple_link_request` and `couple_link_declined`, which are in the catalog but have no producer any more. Two notices are approximations: the two couples-session notices open an ordinary seeded appointment (no couples session is seeded), and the standing-times notices carry a placeholder target (the app has no screen for it).
+
+**Decision source:** explicit user request, 2026-11-11: "can you include fake notifications ? i want to look at how they look in the app". Local synthetic data only; no requirement changed. Claude's rulings: which accounts get which kinds (by role), the couple and the credit requests as supporting rows.
+
+**Verification:** `npx -y pnpm@12.4.1 exec vitest run --project api apps/api/test/local-seed`: 5 files, 49 tests passed (they check that every seeded notice renders, that every target exists, that a second run adds nothing, and that the seeded manager approves and rejects one open request of each kind through the real routes with 200). `npx -y pnpm@12.4.1 --filter @omni/api exec tsc --noEmit`: clean. `npx -y pnpm@12.4.1 seed:local` ran against the local stack (by the worker), the second run adding nothing. Not checked by me on the emulator yet: how each notice looks; that is the user's own look.
+
+**Open questions / blockers:** none. If the emulator registers a push device later, re-run the seed so the notices' events stay processed for it.
+
+**Next action:** the user looks at the notices; the Staff and Sales opening lag fix is next in this branch.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(local-seed): sample inbox notices for every role`, not pushed.

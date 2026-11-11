@@ -6,6 +6,7 @@ import { Temporal } from 'temporal-polyfill';
 import { LANDMARK } from '../../../../packages/branch-setup/src/spec.js';
 import { createDb } from '../db/client.js';
 import { buildRoster, LOCAL_PHONES } from './roster.js';
+import { seedNotices } from './notices.js';
 import { planAppointments, planTours } from './schedule.js';
 import { deactivateSeededInactive, seedAppointments, seedPeopleAndAvailability, seedTours } from './write.js';
 
@@ -72,6 +73,7 @@ export async function localSeedMain(
     const report = await seedPeopleAndAvailability(owner, worker, target, roster, today);
     await seedAppointments(owner, target, roster, plan, report);
     await seedTours(owner, target, planTours(roster, today), report);
+    await seedNotices(owner, target, roster, deps.now ?? Temporal.Now.instant(), report);
     const deactivated = await deactivateSeededInactive(owner, target, roster);
 
     out(`Seeded Landmark TLV as of ${today.toString()}.`);
