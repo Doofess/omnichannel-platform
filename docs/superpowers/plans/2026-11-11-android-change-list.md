@@ -40,7 +40,7 @@
 | L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first) |
 | L07 | Week and month cells become tall rectangles like Google or Outlook calendar; a manager's cell lists several appointments, one per line | open (the user adds a picture) |
 | L08 | Remove the summary text between the calendar and the previous/next buttons (week and month views) | open |
-| L09 | Account screen shows the signed-in person's role | open |
+| L09 | Account screen shows the signed-in person's role. Staff only; members see no role (user, 2026-11-11: "later in the settings/account screen, for staff only, add their role somewhere in there") | open (with L10; where on the screen is Claude's to propose) |
 | L10 | Account becomes Settings, with the account inside it; appointment colours on the same screen, not a sub-screen | open |
 | L11 | Switching tabs in the bottom bar forgets the sub-screens that were open | open |
 | L12 | Home title: "good morning/afternoon/evening/night, + full name" by time of day | open |
