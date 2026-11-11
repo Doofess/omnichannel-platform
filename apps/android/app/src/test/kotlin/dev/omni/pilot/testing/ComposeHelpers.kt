@@ -91,7 +91,12 @@ fun meJson(
     memberActive: Boolean? = null,
     /** Give each staff role its appointment permissions (ROLE_PERMISSIONS of roles.ts) in `role_permissions`. */
     appointmentGrants: Boolean = false,
+    /** With [appointmentGrants], also the tour permissions: read and manage for the manager family, read and manage_own for the receptionist. */
+    tourGrants: Boolean = false,
+    /** `staff_id` of the branch entry (the acting staff member's own id); null leaves it out. */
+    staffId: String? = null,
 ): String {
+    val staffIdJson = if (staffId == null) "" else ""","staff_id":"$staffId""""
     val formJson = if (form == null) "" else ""","form_of_address":"$form""""
     val admissionJson = if (admission == null) "" else ""","admission":"$admission""""
     val memberJson = if (memberId == null) "" else ""","member_id":"$memberId""""
@@ -102,12 +107,16 @@ fun meJson(
         val perms = buildList {
             if (r in family) add("appointments.manage_workouts")
             if (r in family || r == "receptionist") add("appointments.manage_consultant_meetings")
+            if (tourGrants) {
+                if (r in family) addAll(listOf("tours.read", "tours.manage"))
+                if (r == "receptionist") addAll(listOf("tours.read", "tours.manage_own"))
+            }
         }
         """{"role":"$r","permissions":[${perms.joinToString(",") { "\"$it\"" }}]}"""
     }
     return """{"account_id":"a1","account_version":$version,"language":"$language"$formJson,""" +
         """"profile_completion_required":$profileRequired,"verified_phone_e164":"+972501234567",""" +
-        """"branches":[{"branch_id":"$branch"$admissionJson$memberJson$activeJson,"staff_roles":[$staffJson]$grantsJson}],""" +
+        """"branches":[{"branch_id":"$branch"$admissionJson$memberJson$activeJson$staffIdJson,"staff_roles":[$staffJson]$grantsJson}],""" +
         """"capabilities":[],"passkey_enrollment_available":false,"pin_set":false}"""
 }
 

@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyChild
@@ -21,6 +22,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.start
 import dev.omni.pilot.appointments.staff.StaffFixtures
+import dev.omni.pilot.appointments.staff.ToursFixtures
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.members.MemberPageFixtures
@@ -73,11 +75,17 @@ class TabStackNavigationTest {
         rule.waitForIdle()
     }
 
-    private fun staff(vararg roles: String, acting: ActingRole = ActingRole.manager): AppServices {
+    private fun staff(vararg roles: String, acting: ActingRole = ActingRole.manager, tours: Boolean = false): AppServices {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         val fake = e.fake
         val appt = DetailFixtures.appt(actions = """["move"]""", startsAt = at(9, 0), endsAt = at(10, 0))
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = roles.toList(), appointmentGrants = true)))
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = roles.toList(), appointmentGrants = true, tourGrants = tours, staffId = if (tours) "g1" else null)))
+        if (tours) {
+            fake.on("GET", ToursFixtures.BASE, page(emptyList()))
+            fake.on("GET", ToursFixtures.GIVERS, page(listOf(ToursFixtures.giver("g1", "Dana R", free = true))))
+            fake.on("POST", ToursFixtures.BASE, Answer.Reply(201, """{"data":${ToursFixtures.tour("new1")},"request_id":"r"}"""))
+            fake.on("GET", "${ToursFixtures.BASE}/new1", Answer.ok(ToursFixtures.tour("new1")))
+        }
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
         fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
@@ -336,6 +344,7 @@ class TabStackNavigationTest {
         rule.onNodeWithTag("next-appointment").performClick()
         rule.waitUntil(5_000) { exists("appointment-detail") }
         assertTrue("opened the detail, not left on Home", !exists("home"))
+        rule.onNodeWithTag("tab-home").assertIsSelected()
         tap("appt-member-link")
         rule.waitUntil(5_000) { exists("member-book") }
         tap("member-book")
@@ -344,10 +353,141 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("member-page") }
         systemBack()
         rule.waitUntil(5_000) { exists("appointment-detail") }
-        systemBack()
-        rule.waitUntil(5_000) { exists("staff-calendar") }
+        // D414: the detail was opened from Home, so Back goes to Home, not through the calendar.
         systemBack()
         rule.waitUntil(5_000) { exists("home") }
+        assertTrue("not the calendar", !exists("staff-calendar"))
+    }
+
+    private fun bookTour() {
+        rule.waitUntil(5_000) { exists("tour-book-screen") }
+        rule.onNodeWithTag("tour-name").performTextInput("Guy")
+        rule.onNodeWithTag("tour-phone").performTextInput("0501234567")
+        rule.onNodeWithTag("tour-book").performClick()
+        rule.waitUntil(5_000) { exists("tour-detail") }
+    }
+
+    @Test fun `New tour from Home keeps Home selected and Back returns to Home`() {
+        staff("receptionist", acting = ActingRole.receptionist, tours = true)
+        rule.waitUntil(5_000) { exists("home-new-tour") }
+        rule.onNodeWithTag("home-new-tour").performClick()
+        rule.waitUntil(5_000) { exists("tour-book-screen") }
+        rule.onNodeWithTag("tab-home").assertIsSelected()
+        systemBack()
+        rule.waitUntil(5_000) { exists("home") }
+        assertTrue("not the calendar", !exists("staff-calendar"))
+    }
+
+    @Test fun `a tour booked from Home opens in the Appointments tab, and Back goes to the calendar, then Home`() {
+        staff("receptionist", acting = ActingRole.receptionist, tours = true)
+        rule.waitUntil(5_000) { exists("home-new-tour") }
+        rule.onNodeWithTag("home-new-tour").performClick()
+        bookTour()
+        rule.onNodeWithTag("tab-appointments").assertIsSelected()
+        assertTrue("the form is gone", !exists("tour-book-screen"))
+        systemBack()
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        rule.onNodeWithTag("tab-appointments").assertIsSelected()
+        systemBack()
+        rule.waitUntil(5_000) { exists("home") }
+        rule.onNodeWithTag("tab-home").assertIsSelected()
+    }
+
+    @Test fun `a tour booked from the calendar opens in place of the form, and Back returns to the calendar`() {
+        staff("receptionist", acting = ActingRole.receptionist, tours = true)
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("add-tour") }
+        rule.onNodeWithTag("add-tour").performClick()
+        bookTour()
+        rule.onNodeWithTag("tab-appointments").assertIsSelected()
+        systemBack()
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        assertTrue("not the form", !exists("tour-book-screen"))
+        assertTrue("not Home", !exists("home"))
+    }
+
+    private fun openNextFromHome() {
+        rule.waitUntil(5_000) { exists("next-appointment") }
+        rule.onNodeWithTag("next-appointment").performClick()
+        rule.waitUntil(5_000) { exists("appointment-detail") }
+    }
+
+    @Test fun `tapping the highlighted Home tab pops an appointment opened from Home`() {
+        staff("manager", "trainer", acting = ActingRole.trainer)
+        openNextFromHome()
+        tab("home")
+        rule.waitUntil(5_000) { exists("home") }
+        assertTrue(!exists("appointment-detail"))
+        assertTrue(!exists("staff-calendar"))
+    }
+
+    @Test fun `Home keeps the page that was open there while another tab is shown`() {
+        staff("manager", "trainer", acting = ActingRole.trainer)
+        openNextFromHome()
+        tab("account")
+        rule.waitUntil(5_000) { exists("colours-link") }
+        rule.onNodeWithTag("tab-account").assertIsSelected()
+        tab("home")
+        rule.waitUntil(5_000) { exists("appointment-detail") }
+        rule.onNodeWithTag("tab-home").assertIsSelected()
+        systemBack()
+        rule.waitUntil(5_000) { exists("home") }
+    }
+
+    private fun openNoticeAppointment() {
+        val item = notice("Moved", "2026-10-29T10:01:00Z")
+        env!!.fake.on("GET", "/branches/b1/me/notifications", list(item))
+        env!!.fake.on("GET", "/branches/b1/me/notifications/n1", Answer.ok(item))
+        tab("inbox")
+        rule.waitUntil(5_000) { exists("inbox-item-n1") }
+        rule.onNodeWithTag("inbox-item-n1").performClick()
+        rule.waitUntil(5_000) { exists("inbox-open") }
+        rule.onNodeWithTag("inbox-open").performClick()
+        rule.waitUntil(5_000) { exists("appointment-detail") }
+    }
+
+    @Test fun `an appointment opened from a notice keeps Inbox selected, and Back returns to the notice, then the list`() {
+        staff("manager")
+        openNoticeAppointment()
+        rule.onNodeWithTag("tab-inbox").assertIsSelected()
+        systemBack()
+        rule.waitUntil(5_000) { exists("inbox-detail") }
+        assertTrue("not the calendar", !exists("staff-calendar"))
+        systemBack()
+        rule.waitUntil(5_000) { exists("inbox-list") }
+    }
+
+    @Test fun `a new acting role returns to Home from an appointment opened there`() {
+        val s = staff("manager", "trainer", acting = ActingRole.trainer)
+        openNextFromHome()
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        rule.waitUntil(5_000) { exists("home") }
+        assertTrue(!exists("appointment-detail"))
+    }
+
+    // The role is changed in the Account tab, so the page opened from Home is in Home's saved stack at that moment.
+    @Test fun `a new acting role drops an appointment left open on Home while another tab is shown`() {
+        val s = staff("manager", "trainer", acting = ActingRole.trainer)
+        openNextFromHome()
+        tab("account")
+        rule.waitUntil(5_000) { exists("colours-link") }
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        rule.waitForIdle()
+        tab("home")
+        rule.waitUntil(5_000) { exists("home") }
+        assertTrue("the page built for the old role is gone", !exists("appointment-detail"))
+    }
+
+    @Test fun `a new acting role drops an appointment opened from a notice`() {
+        val s = staff("manager", "trainer", acting = ActingRole.manager)
+        openNoticeAppointment()
+        tab("account")
+        rule.waitUntil(5_000) { exists("colours-link") }
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        rule.waitForIdle()
+        tab("inbox")
+        rule.waitUntil(5_000) { exists("inbox-list") }
+        assertTrue("the page built for the old role is gone", !exists("appointment-detail") && !exists("inbox-detail"))
     }
 
     // Two Back events inside the exit transition of the first: the clock is held, so the second falls in it.

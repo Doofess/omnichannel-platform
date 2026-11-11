@@ -1,6 +1,9 @@
 package dev.omni.pilot.shell
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -314,9 +317,8 @@ private fun NavController.openTab(tab: Tab) = navigate(tab.key) {
     restoreState = true
 }
 
-/** Switches to the Home tab and opens one credit request on top of it. */
+/** Opens one credit request on top of the screen it was opened from (D414). */
 fun NavController.openRequest(id: String) {
-    openTab(Tab.Home)
     navigate("request/${android.net.Uri.encode(id)}")
 }
 
@@ -329,15 +331,13 @@ fun NavController.openStaff() = navigate(STAFF) { launchSingleTop = true }
 /** Opens the desk-approval list on top of Home; a second tap while it is open does not push another. */
 fun NavController.openDesk() = navigate(DESK) { launchSingleTop = true }
 
-/** Switches to the Appointments tab and opens one tour on top of it. */
+/** Opens one tour on top of the screen it was opened from (D414). */
 fun NavController.openTour(id: String) {
-    openTab(Tab.Appointments)
     navigate("appointments/tours/${android.net.Uri.encode(id)}")
 }
 
-/** Switches to the Appointments tab and opens New tour on top of it (the day and giver are optional). */
+/** Opens New tour on top of the screen it was opened from (the day and giver are optional). */
 fun NavController.newTour(day: LocalDate? = null, giver: String? = null) {
-    openTab(Tab.Appointments)
     navigate(tourNewRoute(day, giver))
 }
 
@@ -349,21 +349,17 @@ fun tourNewRoute(day: LocalDate?, giver: String?): String =
         if (giver != null) append("giver=").append(android.net.Uri.encode(giver))
     }.trimEnd('&', '?')
 
-/** Switches to the Appointments tab and opens one appointment on top of it. */
+/** Opens one appointment on top of the screen it was opened from (D414): Back returns to that screen. */
 fun NavController.openAppointment(id: String) {
-    openTab(Tab.Appointments)
     navigate("appointments/${android.net.Uri.encode(id)}")
 }
 
 /**
- * Switches to the Appointments tab and opens one member's page on top of it. A second call for the page already on top
+ * Opens one member's page on top of the screen it was opened from (D414). A second call for the page already on top
  * (a double tap) does nothing. It is not `launchSingleTop`: for another member that reuses the top entry, and with it the
  * retained page model keyed by the entry id, so the new member would show the old member's page.
  */
-fun NavController.openMember(id: String) {
-    openTab(Tab.Appointments)
-    pushMember(id)
-}
+fun NavController.openMember(id: String) = pushMember(id)
 
 /**
  * Pushes one member's page on top of the stack. A second call for the page already on top (a double tap on the partner
@@ -380,6 +376,10 @@ fun NavController.openMembers() = navigate(MEMBERS) { launchSingleTop = true }
 
 /** The booking page with [memberId] already chosen. */
 fun bookForMember(memberId: String): String = "appointments/book?member=${android.net.Uri.encode(memberId)}"
+
+/** The tab whose stack is on show: the one whose root is in the back stack, or Home (the start) when none is. */
+private fun NavController.shownTab(): Tab =
+    Tab.entries.firstOrNull { it != Tab.Home && runCatching { getBackStackEntry(it.key) }.isSuccess } ?: Tab.Home
 
 /** The Appointments tab: a member's calendar and self-booking, or the staff calendar. */
 @Composable
@@ -419,8 +419,9 @@ fun bookRoute(day: LocalDate, start: String?, provider: String): String =
 fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: AppServices, modifier: Modifier = Modifier) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
-    // The inbox detail belongs to the Inbox tab; a request page belongs to Home.
-    val current = entry?.destination?.route?.substringBefore('/')?.let { if (it == "request" || it == SALES || it == STAFF || it == DESK) Tab.Home.key else it }
+    // The stack is always [home, (one other tab root)?, pages...] (openTab pops up to Home), so the tab on show is the one
+    // whose root is in it, whatever the route of the page on top: a page belongs to the screen it was opened from (D414).
+    val current = remember(entry) { if (entry == null) null else nav.shownTab().key }
     val storedRole by account.role.collectAsState(null)
     val role = resolveActingRole(roles, storedRole)
     val tap by services.pendingTap.collectAsState()
@@ -430,8 +431,9 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     // One scope for the shell's own follow-up work (a tap, the calendar's day after a booking): a route that leaves must
     // not cancel what it started.
     val shellScope = rememberCoroutineScope()
-    // A new acting role starts the Appointments tab from its root: a booking or move page built for the old role must
-    // not come back under the new one (a member must never see a move form, D104). The first role is not a change; the
+    // A new acting role drops the pages above every tab's root: a booking or move page built for the old role must
+    // not come back under the new one (a member must never see a move form, D104), and a page opened from a notice or
+    // from Home can be one. The first role is not a change; the
     // flow's first value is the stored role itself, so the default shown before DataStore answers does not count either.
     val currentRoles by rememberUpdatedState(roles)
     LaunchedEffect(account) {
@@ -439,15 +441,13 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
         account.role.map { resolveActingRole(currentRoles, it) }.distinctUntilChanged().collect { next ->
             val old = previous
             if (old != null && next != old) {
-                // The saved stack of the tab, and, should the tab be on show, its pages above the root.
-                nav.clearBackStack(Tab.Appointments.key)
-                if (nav.currentDestination?.route?.startsWith("appointments") == true) {
-                    nav.popBackStack(Tab.Appointments.key, inclusive = false)
-                }
-                // The Branch tab's card pages read as the old role too.
-                nav.clearBackStack(Tab.Branch.key)
-                if (nav.currentDestination?.route?.startsWith("branch/") == true) {
-                    nav.popBackStack(Tab.Branch.key, inclusive = false)
+                // The saved stack of every tab (a notice in Inbox, or Home itself, can carry appointment pages) and, should
+                // such a page be on show (an appointment, or a Branch card page, which reads as the old role too), the
+                // pages above the root of the tab on show.
+                for (tab in Tab.entries) nav.clearBackStack(tab.key)
+                val route = nav.currentDestination?.route
+                if (route?.startsWith("appointments") == true || route?.startsWith("branch/") == true) {
+                    nav.popBackStack(nav.shownTab().key, inclusive = false)
                 }
                 // The cleared entries never clear their own stores (their tab is not on show), so release their models now,
                 // not when the tab is next shown.
@@ -508,7 +508,12 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     ) { padding ->
         // The content runs under the glass bar so it blurs; screens pad their scrolling content by the bar's height.
         CompositionLocalProvider(LocalBottomInset provides padding.calculateBottomPadding()) {
-        NavHost(nav, startDestination = Tab.Home.key, modifier = Modifier.hazeSource(haze).padding(top = padding.calculateTopPadding())) {
+        NavHost(
+            nav, startDestination = Tab.Home.key, modifier = Modifier.hazeSource(haze).padding(top = padding.calculateTopPadding()),
+            // Back by key or swipe uses the same cross-fade as every other page change, not the library's shrink to 70%.
+            predictivePopEnterTransition = { fadeIn(animationSpec = tween(700)) },
+            predictivePopExitTransition = { fadeOut(animationSpec = tween(700)) },
+        ) {
             for (tab in Tab.entries) {
                 composable(tab.key) {
                     when {
@@ -576,8 +581,13 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                     val vm = backStack.retainedModel(services, "Home:tourBook:${role.wire}:${backStack.id}") { services.tourBook(acting, args) }
                     TourBookScreen(vm, onDone = { tour ->
-                        // The booked tour opens in place of the form.
-                        if (nav.popEntry(backStack)) nav.navigate("appointments/tours/${android.net.Uri.encode(tour.id)}")
+                        // The booked tour opens in place of the form, in the Appointments tab: from Home, Back then goes to
+                        // the calendar and on to Home (D414).
+                        val inAppointments = nav.shownTab() == Tab.Appointments
+                        if (nav.popEntry(backStack)) {
+                            if (!inAppointments) nav.openTab(Tab.Appointments)
+                            nav.navigate("appointments/tours/${android.net.Uri.encode(tour.id)}")
+                        }
                     })
                 }
             }
