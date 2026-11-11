@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 275812,
-      "sha256": "f0f11d90ac18a821a2d5618cd2df2ff47db4d5794d9b6351333782c613b9ee8a"
+      "bytes": 277325,
+      "sha256": "7f05a6e79d27faeb0b19489002d8694cb7b532930f6b4a61ec66eb5712b14d17"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 76668,
-      "sha256": "40e1f8e9f932eb5638adbaa0e01994882bbb9ae9af06206b9460a8750620a9fc"
+      "bytes": 77057,
+      "sha256": "08588836cd4f7bfc5802f3c5a39c8e6c7d6eb931f5d601ce5bea4460487d6cd2"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 514988,
-      "sha256": "185d0d322a4d2b000848a8d2741487ca6d8a30df05b30789b3abdebbf36ecb9b"
+      "bytes": 516485,
+      "sha256": "8f3266f6fa83ce935d50554c1a1f46eb593ebebfb6a2b9c92ebe22abe499fb22"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3182,6 +3182,11 @@
       "path": "docs/superpowers/plans/2026-11-10-tours-review-fixes.md",
       "bytes": 10467,
       "sha256": "fa899afaec229473969dd366a03eb29ab7091fa0a7f396cd4f403dcd0fab2ec9"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
+      "bytes": 12680,
+      "sha256": "f8d53f7e46bc419ea13cce7cdcb0afbed131920a5e464b76aaf1665c228c071d"
     }
   ]
 }

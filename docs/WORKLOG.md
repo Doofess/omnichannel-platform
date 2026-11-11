@@ -3537,3 +3537,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** merge the PR; build the D410 greying with the Android change list once the user hands it over.
 
 **Commit or PR / uncommitted work:** branch `docs/couples-d410`, PR with auto-merge.
+
+## 2026-11-11 - Claude - Android change list: plan and D411
+
+**Changed files:** `docs/superpowers/plans/2026-11-11-android-change-list.md` (new), `docs/DECISIONS.md` (D411), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user named their Android change list (30 items) and asked for the items to be done one by one. The plan lists all 30 (L01-L30) and details task 1. Sizing task 1 showed the branch stores three numbers (`branches.whatsapp_phone_e164`, and reception and customer service on `branch_profiles`); locally only the WhatsApp one is set. The code-sender number appears nowhere in the code. No code changed yet.
+
+**Decision source:** the user's list and answers of 2026-11-11: "One branch, PR every few tasks (Recommended)", "Yes, I check each one (Recommended)", and for task 1 "One number everywhere (Recommended)" and "WhatsApp only because the chain works with out any incoming calls to branches, only to the customer service" (D411). Claude's rulings in D411: keep the stored column and label, defer dropping the unused column.
+
+**Verification:** docs only.
+
+**Open questions / blockers:** per item, asked when its turn comes (the plan table marks the known ones: L06, L07, L24, L28).
+
+**Next action:** build task 1 from the plan (a `worker` for the code, then the gates), then hand it to the user on the emulator.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list` (worktree `.claude/worktrees/android-change-list`), not pushed.
