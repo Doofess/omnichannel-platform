@@ -107,7 +107,6 @@ import dev.omni.pilot.tours.TourDetailScreen
 import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.LeaveGuard
 import dev.omni.pilot.ui.LocalBottomInset
-import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -315,8 +314,18 @@ private fun NavController.openTab(tab: Tab) = navigate(tab.key) {
     restoreState = true
 }
 
-/** Opens one credit request on top of the screen it was opened from (D414). */
+/**
+ * Whether the page on top is already [route] for [id]. A second tap can land while the page is still opening; pushing it
+ * again would leave two pages for one item, and Back would seem to do nothing. Not `launchSingleTop`: see [openMember].
+ */
+private fun NavController.onTop(route: String, id: String): Boolean {
+    val top = currentBackStackEntry
+    return top?.destination?.route == route && top.arguments?.getString("id") == id
+}
+
+/** Opens one credit request on top of the screen it was opened from (D414); a second call for the one on top does nothing. */
 fun NavController.openRequest(id: String) {
+    if (onTop(REQUEST_DETAIL, id)) return
     navigate("request/${android.net.Uri.encode(id)}")
 }
 
@@ -329,13 +338,18 @@ fun NavController.openStaff() = navigate(STAFF) { launchSingleTop = true }
 /** Opens the desk-approval list on top of Home; a second tap while it is open does not push another. */
 fun NavController.openDesk() = navigate(DESK) { launchSingleTop = true }
 
-/** Opens one tour on top of the screen it was opened from (D414). */
+/** Opens one tour on top of the screen it was opened from (D414); a second call for the one on top does nothing. */
 fun NavController.openTour(id: String) {
+    if (onTop(TOUR, id)) return
     navigate("appointments/tours/${android.net.Uri.encode(id)}")
 }
 
-/** Opens New tour on top of the screen it was opened from (the day and giver are optional). */
+/**
+ * Opens New tour on top of the screen it was opened from (the day and giver are optional). A second call while the form
+ * is on top does nothing.
+ */
 fun NavController.newTour(day: LocalDate? = null, giver: String? = null) {
+    if (currentBackStackEntry?.destination?.route == TOUR_NEW) return
     navigate(tourNewRoute(day, giver))
 }
 
@@ -347,8 +361,12 @@ fun tourNewRoute(day: LocalDate?, giver: String?): String =
         if (giver != null) append("giver=").append(android.net.Uri.encode(giver))
     }.trimEnd('&', '?')
 
-/** Opens one appointment on top of the screen it was opened from (D414): Back returns to that screen. */
+/**
+ * Opens one appointment on top of the screen it was opened from (D414): Back returns to that screen. A second call for
+ * the one on top does nothing.
+ */
 fun NavController.openAppointment(id: String) {
+    if (onTop(APPOINTMENT, id)) return
     navigate("appointments/${android.net.Uri.encode(id)}")
 }
 
@@ -364,8 +382,7 @@ fun NavController.openMember(id: String) = pushMember(id)
  * link) does nothing.
  */
 fun NavController.pushMember(id: String) {
-    val top = currentBackStackEntry
-    if (top?.destination?.route == MEMBER && top.arguments?.getString("id") == id) return
+    if (onTop(MEMBER, id)) return
     navigate("appointments/member/${android.net.Uri.encode(id)}")
 }
 
@@ -580,10 +597,14 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val vm = backStack.retainedModel(services, "Home:tourBook:${role.wire}:${backStack.id}") { services.tourBook(acting, args) }
                     TourBookScreen(vm, onDone = { tour ->
                         // The booked tour opens in place of the form, in the Appointments tab: from Home, Back then goes to
-                        // the calendar and on to Home (D414).
+                        // the calendar and on to Home (D414). The tab comes back with the pages left open in it (D283);
+                        // they are popped, so the calendar is right under the tour and their models close with them.
                         val inAppointments = nav.shownTab() == Tab.Appointments
                         if (nav.popEntry(backStack)) {
-                            if (!inAppointments) nav.openTab(Tab.Appointments)
+                            if (!inAppointments) {
+                                nav.openTab(Tab.Appointments)
+                                nav.popBackStack(Tab.Appointments.key, inclusive = false)
+                            }
                             nav.navigate("appointments/tours/${android.net.Uri.encode(tour.id)}")
                         }
                     })

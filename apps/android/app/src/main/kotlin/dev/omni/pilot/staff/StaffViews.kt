@@ -49,7 +49,6 @@ import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 /** The row a window is open for (null for add), and in which mode. */
 internal data class Opened(val mode: StaffMode, val row: StaffRow?)

@@ -393,6 +393,25 @@ class TabStackNavigationTest {
         rule.onNodeWithTag("tab-home").assertIsSelected()
     }
 
+    // The Appointments tab keeps its stack while another tab shows (D283), but D414 puts the calendar right under the tour.
+    @Test fun `a tour booked from Home has the calendar beneath it, not a page left open in the Appointments tab`() {
+        staff("receptionist", acting = ActingRole.receptionist, tours = true)
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("add-tour") }
+        rule.onNodeWithTag("add-tour").performClick()
+        rule.waitUntil(5_000) { exists("tour-book-screen") }
+        tab("home")
+        rule.waitUntil(5_000) { exists("home-new-tour") }
+        rule.onNodeWithTag("home-new-tour").performClick()
+        bookTour()
+        rule.onNodeWithTag("tab-appointments").assertIsSelected()
+        systemBack()
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        assertTrue("not the form left open in the tab", !exists("tour-book-screen"))
+        systemBack()
+        rule.waitUntil(5_000) { exists("home") }
+    }
+
     @Test fun `a tour booked from the calendar opens in place of the form, and Back returns to the calendar`() {
         staff("receptionist", acting = ActingRole.receptionist, tours = true)
         tab("appointments")
