@@ -213,6 +213,21 @@ class BranchInfoEditModel(
         )
     }
 
+    /**
+     * The branch was saved by another editor on top of this one (the gallery or location editor, D413) and answered [saved]. It
+     * replaces the branch this editor started from, so the next Save here sends the version that save made instead of failing on
+     * a stale one; the draft keeps the fields typed so far and takes the rest from [saved] (the same rule as a conflict). A
+     * branch that is not newer than the one held, or one called before the first read, changes nothing.
+     */
+    fun adopt(saved: BranchInfo) {
+        synchronized(picker.lock) {
+            _state.update { s ->
+                val held = s.info
+                if (held == null || saved.version <= held.version) s else rebase(s, saved)
+            }
+        }
+    }
+
     fun setAddressHe(text: String) = edit { it.copy(draft = it.draft.copy(addressHe = text)) }
 
     fun setAddressEn(text: String) = edit { it.copy(draft = it.draft.copy(addressEn = text)) }

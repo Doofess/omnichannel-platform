@@ -1,38 +1,44 @@
 package dev.omni.pilot.shell
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.inbox.NotificationTap
+import dev.omni.pilot.onboarding.DeskTicket
+import dev.omni.pilot.onboarding.DeskTicketStore
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
-import dev.omni.pilot.testing.systemBack
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.english
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.meJson
+import dev.omni.pilot.testing.systemBack
+import dev.omni.pilot.testing.testDeskTickets
+import dev.omni.pilot.testing.testInstallationId
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -47,10 +53,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import dev.omni.pilot.onboarding.DeskTicketStore
-import dev.omni.pilot.onboarding.DeskTicket
-import dev.omni.pilot.testing.testDeskTickets
-import dev.omni.pilot.testing.testInstallationId
 
 @RunWith(RobolectricTestRunner::class)
 class AppRootTest {
@@ -447,14 +449,14 @@ class AppRootTest {
         return s
     }
 
-    @Test fun `a branch manager sees Edit, Gallery and Location on the Branch tab`() {
+    @Test fun `a branch manager sees the one Edit button on the Branch tab, and no Gallery or Location button`() {
         val s = branchEditorServices()
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
         rule.onNodeWithTag("tab-branch").performClick()
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
-        assertTrue(rule.onAllTags("branch-edit-open-gallery"))
-        assertTrue(rule.onAllTags("branch-edit-open-location"))
+        assertTrue(!rule.onAllTags("branch-edit-open-gallery"))
+        assertTrue(!rule.onAllTags("branch-edit-open-location"))
     }
 
     @Test fun `a fitness manager has no branch edit button`() {
@@ -468,7 +470,7 @@ class AppRootTest {
         assertTrue(!rule.onAllTags("branch-edit-open-location"))
     }
 
-    @Test fun `the branch page, gallery and location open from their buttons, are held per entry and released on Back`() {
+    @Test fun `the edit page opens from the Edit button and the gallery and location open from inside it, each held per entry and released on Back`() {
         val s = branchEditorServices()
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
@@ -478,15 +480,13 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
         assertEquals(1, s.retainedKeys().count { ":branchEdit:manager:" in it })
         assertTrue(!rule.onAllTags("branch-edit-back"))
-        rule.systemBack()
-        rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("branch-edit-screen") }
-        rule.waitUntil(5_000) { s.retainedKeys().none { ":branchEdit:" in it } }
         tap("branch-edit-open-gallery")
         rule.waitUntil(5_000) { rule.onAllTags("gallery-edit-screen") && rule.onAllTags("gallery-save") }
         assertEquals(1, s.retainedKeys().count { ":galleryEdit:manager:" in it })
+        assertEquals("the edit page stays held under the gallery", 1, s.retainedKeys().count { ":branchEdit:manager:" in it })
         assertTrue(!rule.onAllTags("gallery-edit-back"))
         rule.systemBack()
-        rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("gallery-edit-screen") }
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && !rule.onAllTags("gallery-edit-screen") }
         rule.waitUntil(5_000) { s.retainedKeys().none { ":galleryEdit:" in it } }
         tap("branch-edit-open-location")
         rule.waitUntil(5_000) { rule.onAllTags("location-screen") && rule.onAllTags("location-save") }
@@ -494,32 +494,60 @@ class AppRootTest {
         assertTrue("no Google map without a build key", !rule.onAllTags("location-map"))
         assertTrue(!rule.onAllTags("location-back"))
         rule.systemBack()
-        rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("location-screen") }
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && !rule.onAllTags("location-screen") }
         rule.waitUntil(5_000) { s.retainedKeys().none { ":locationEdit:" in it } }
+        rule.systemBack()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("branch-edit-screen") }
+        rule.waitUntil(5_000) { s.retainedKeys().none { ":branchEdit:" in it } }
     }
 
-    @Test fun `after the app was recreated, the branch page, the gallery and the location rebuild their models and read the branch themselves`() {
+    @Test fun `coming back from the gallery or the location editor, the edit page has the text typed before`() {
+        val s = branchEditorServices()
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
+        tap("branch-edit-open-info")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-address-en") }
+        rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextReplacement("Typed St")
+        for ((open, screen) in listOf("branch-edit-open-gallery" to "gallery-edit-screen", "branch-edit-open-location" to "location-screen")) {
+            tap(open)
+            rule.waitUntil(5_000) { rule.onAllTags(screen) }
+            assertTrue(!rule.onAllTags("branch-edit-screen"))
+            rule.systemBack()
+            rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && !rule.onAllTags(screen) }
+            rule.onNodeWithTag("branch-edit-address-en").performScrollTo().assertTextContains("Typed St")
+        }
+    }
+
+    @Test fun `after the app was recreated, the edit page, the gallery and the location rebuild their models and read the branch themselves`() {
         val s = branchEditorServices()
         val tester = StateRestorationTester(rule)
         tester.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
         rule.onNodeWithTag("tab-branch").performClick()
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
+        tap("branch-edit-open-info")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
+        var before = env!!.fake.requestsTo("GET", BranchFixtures.PATH).size
+        s.release(s.retainedKeys())
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
+        assertTrue("the rebuilt page read the branch", env!!.fake.requestsTo("GET", BranchFixtures.PATH).size > before)
         for ((open, screen, save) in listOf(
-            Triple("branch-edit-open-info", "branch-edit-screen", "branch-edit-save"),
             Triple("branch-edit-open-gallery", "gallery-edit-screen", "gallery-save"),
             Triple("branch-edit-open-location", "location-screen", "location-save"),
         )) {
             tap(open)
             rule.waitUntil(5_000) { rule.onAllTags(screen) && rule.onAllTags(save) }
             // The process died: every retained model is gone, and only the page on top is composed again.
-            val before = env!!.fake.requestsTo("GET", BranchFixtures.PATH).size
+            before = env!!.fake.requestsTo("GET", BranchFixtures.PATH).size
             s.release(s.retainedKeys())
             tester.emulateSavedInstanceStateRestore()
             rule.waitUntil(5_000) { rule.onAllTags(screen) && rule.onAllTags(save) }
             assertTrue("the rebuilt page read the branch", env!!.fake.requestsTo("GET", BranchFixtures.PATH).size > before)
             rule.systemBack()
-            rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags(screen) }
+            rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && !rule.onAllTags(screen) }
         }
     }
 }

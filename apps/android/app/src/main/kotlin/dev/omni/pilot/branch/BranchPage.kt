@@ -5,11 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.BranchInfo
+import dev.omni.pilot.api.model.BranchInfoGallery
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.media.LocalRemoteImages
 import dev.omni.pilot.media.RemoteImage
@@ -38,11 +41,12 @@ import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 internal const val GALLERY_MAX = 8
-private const val GALLERY_COLUMNS = 4
+/** Each gallery picture is this share of the row width: about a third, so the next picture peeks in from the edge. */
+private const val GALLERY_CELL_FRACTION = 0.3f
 
 /**
  * The branch page body, hosted by the Branch tab and by the signed-out screen: background, name and address, contact and
- * map buttons, this week's hours and the gallery; the tab puts the team list in [teamSlot]. It does not scroll itself.
+ * map buttons, the gallery row, this week's hours; the tab puts the team list in [teamSlot]. It does not scroll itself.
  * A picture that fails calls [onExpired]; a gallery tap calls [onOpenGallery] with the picture's index.
  */
 @Composable
@@ -108,47 +112,46 @@ private fun Ready(
     }
     ContactButtons(info, links)
     if (edit != null) EditButtons(edit)
+    val pictures = info.gallery.take(GALLERY_MAX)
+    if (pictures.isNotEmpty()) GalleryRow(pictures, onExpired, onOpenGallery)
     OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("branch-hours")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(str(K.HOURS_TITLE), style = MaterialTheme.typography.titleMedium, color = c.text)
             HoursWeek(hoursWeek(info.hours.days, today))
         }
     }
-    val pictures = info.gallery.take(GALLERY_MAX)
-    if (pictures.isNotEmpty()) {
-        Column(Modifier.testTag("branch-gallery"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(str(K.BRANCH_GALLERY), style = MaterialTheme.typography.titleMedium, color = c.text)
-            pictures.chunked(GALLERY_COLUMNS).forEachIndexed { rowIndex, row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEachIndexed { col, pic ->
-                        val index = rowIndex * GALLERY_COLUMNS + col
-                        Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp)).clickable { onOpenGallery(index) }.testTag("gallery-$index")) {
-                            RemoteImage(
-                                mediaId = pic.media_id,
-                                url = pic.url,
-                                contentDescription = str(K.VIEWER_PICTURE_OF, "n" to (index + 1), "total" to pictures.size),
-                                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                                targetPx = 240,
-                                fallback = { Box(Modifier.fillMaxWidth().aspectRatio(1f).background(c.border)) },
-                                onExpired = onExpired,
-                            )
-                        }
-                    }
-                    repeat(GALLERY_COLUMNS - row.size) { Box(Modifier.weight(1f)) }
-                }
+}
+
+/**
+ * The gallery as one row of square pictures with rounded corners (D413), no heading. A [LazyRow] follows the layout direction, so
+ * in Hebrew the first picture is at the right and the row scrolls from right to left, as reading goes. Cells are
+ * `gallery-<index>`; a tap calls [onOpen] with the index.
+ */
+@Composable
+private fun GalleryRow(pictures: List<BranchInfoGallery>, onExpired: () -> Unit, onOpen: (Int) -> Unit) {
+    val c = LocalOmniColors.current
+    LazyRow(Modifier.fillMaxWidth().testTag("branch-gallery"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(pictures, key = { _, pic -> pic.media_id }) { index, pic ->
+            Box(
+                Modifier.fillParentMaxWidth(GALLERY_CELL_FRACTION).aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+                    .clickable { onOpen(index) }.testTag("gallery-$index"),
+            ) {
+                RemoteImage(
+                    mediaId = pic.media_id,
+                    url = pic.url,
+                    contentDescription = str(K.VIEWER_PICTURE_OF, "n" to (index + 1), "total" to pictures.size),
+                    modifier = Modifier.fillMaxSize(),
+                    targetPx = 360,
+                    fallback = { Box(Modifier.fillMaxSize().background(c.border)) },
+                    onExpired = onExpired,
+                )
             }
         }
     }
 }
 
-/** The manager's three edit buttons under the contact buttons (plan 37b ruling 18); location only when its route exists. */
+/** The manager's one edit button under the contact buttons (D413); the gallery and location editors open from the edit screen. */
 @Composable
 private fun EditButtons(edit: BranchEditActions) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OmniButton(str(K.BRANCH_EDIT_TITLE), onClick = edit.info, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-info"))
-        OmniButton(str(K.BRANCH_EDIT_GALLERY), onClick = edit.gallery, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-gallery"))
-        edit.location?.let {
-            OmniButton(str(K.BRANCH_EDIT_LOCATION), onClick = it, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-location"))
-        }
-    }
+    OmniButton(str(K.BRANCH_EDIT_TITLE), onClick = edit.info, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-info"))
 }

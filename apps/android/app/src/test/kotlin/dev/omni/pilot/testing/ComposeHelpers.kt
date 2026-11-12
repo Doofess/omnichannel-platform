@@ -120,6 +120,13 @@ fun meJson(
         """"capabilities":[],"passkey_enrollment_available":false,"pin_set":false}"""
 }
 
+/** Android's back while a pop-up window is open: it goes to that window (a Dialog), not to the activity under it. */
+fun ComposeContentTestRule.dialogBack() {
+    waitForIdle()
+    runOnUiThread { org.robolectric.shadows.ShadowDialog.getLatestDialog().onBackPressed() }
+    waitForIdle()
+}
+
 /** Android's own back (button or gesture) as the activity's dispatcher hands it to the screen under test. */
 @Suppress("UNCHECKED_CAST")
 fun ComposeContentTestRule.systemBack() {

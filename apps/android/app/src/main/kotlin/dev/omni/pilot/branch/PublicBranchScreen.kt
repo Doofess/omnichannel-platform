@@ -1,11 +1,7 @@
 package dev.omni.pilot.branch
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +19,6 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.theme.LocalOmniColors
 
 /**
  * The branch page before sign-in (D208, D232), opened from the sign-in and pending screens: the same page as the tab but
@@ -44,7 +39,7 @@ fun PublicBranchScreen(
     LaunchedEffect(model) { model.load() }
     BackHandler(onBack = onBack)
     Box(Modifier.fillMaxSize().testTag("branch-public")) {
-        // While a viewer is open the page behind it is out of the accessibility tree, so TalkBack lands on the viewer.
+        // While the popup is open the page behind it is out of the accessibility tree, so TalkBack lands on the popup.
         Screen(title = str(K.BRANCH_TITLE), modifier = if (gallery != null) Modifier.clearAndSetSemantics {} else Modifier) {
             BranchPage(
                 state = state,
@@ -58,10 +53,7 @@ fun PublicBranchScreen(
             )
         }
         gallery?.let { i ->
-            // This page is outside the tab Scaffold, so the viewer clears the system bars itself and paints the status-bar strip.
-            Box(Modifier.fillMaxSize().background(LocalOmniColors.current.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
-                GalleryViewer(state, i, images, onClose = { gallery = null }, onExpired = { model.onMediaExpired() })
-            }
+            GalleryPopup(state, i, images, onClose = { gallery = null }, onExpired = { model.onMediaExpired() })
         }
     }
 }

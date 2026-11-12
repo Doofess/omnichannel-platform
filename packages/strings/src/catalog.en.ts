@@ -522,6 +522,7 @@ export const en = {
   'branchEdit.background': 'Background photo',
   'branchEdit.gallery': 'Gallery',
   'branchEdit.location': 'Map location',
+  'branchEdit.openLocation': 'Edit branch location',
   'branchEdit.save': 'Save',
   'branchEdit.saved': 'The branch page was saved',
   'importApproval.title': 'Approve member import',

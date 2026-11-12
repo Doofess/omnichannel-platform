@@ -45,10 +45,18 @@ import kotlinx.coroutines.launch
  * the form. [onDone] runs once after a save. Android's back leaves without saving and is swallowed while a Save is out.
  * Tags: `branch-edit-screen`, `branch-edit-loading`, `branch-edit-error`, `branch-edit-retry`,
  * `branch-edit-address-he`, `branch-edit-address-en`, `branch-edit-whatsapp`, `branch-edit-service`,
- * `branch-edit-background`, `branch-edit-media-locked`, `branch-edit-uploading`, `branch-edit-save`.
+ * `branch-edit-background`, `branch-edit-media-locked`, `branch-edit-uploading`, `branch-edit-save`, `branch-edit-open-gallery`,
+ * `branch-edit-open-location`. The last two open the gallery and location editors ([onOpenGallery], [onOpenLocation]; null hides
+ * the location one) and are off while a Save is out.
  */
 @Composable
-fun BranchInfoEditScreen(model: BranchInfoEditModel, images: RemoteImages, onDone: () -> Unit) {
+fun BranchInfoEditScreen(
+    model: BranchInfoEditModel,
+    images: RemoteImages,
+    onDone: () -> Unit,
+    onOpenGallery: () -> Unit,
+    onOpenLocation: (() -> Unit)?,
+) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
@@ -71,7 +79,7 @@ fun BranchInfoEditScreen(model: BranchInfoEditModel, images: RemoteImages, onDon
                         OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { model.load() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-retry"))
                     }
                 } else {
-                    Form(model, state)
+                    Form(model, state, onOpenGallery, onOpenLocation)
                 }
             }
             if (cropping != null) {
@@ -88,7 +96,7 @@ fun BranchInfoEditScreen(model: BranchInfoEditModel, images: RemoteImages, onDon
 }
 
 @Composable
-private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState) {
+private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenGallery: () -> Unit, onOpenLocation: (() -> Unit)?) {
     val c = LocalOmniColors.current
     val info = state.info ?: return
     val idle = !state.busy && !state.pick.preparing
@@ -142,6 +150,24 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState) {
         enabled = state.hasChanges() && state.addressesOk() && !state.pick.preparing,
         modifier = Modifier.testTag("branch-edit-save"),
     )
+
+    // The gallery and location editors are pages of their own (D413). What is typed here stays in the model while they are open.
+    OmniButton(
+        str(K.BRANCH_EDIT_GALLERY),
+        onClick = onOpenGallery,
+        variant = ButtonVariant.Secondary,
+        enabled = idle,
+        modifier = Modifier.testTag("branch-edit-open-gallery"),
+    )
+    onOpenLocation?.let {
+        OmniButton(
+            str(K.BRANCH_EDIT_OPEN_LOCATION),
+            onClick = it,
+            variant = ButtonVariant.Secondary,
+            enabled = idle,
+            modifier = Modifier.testTag("branch-edit-open-location"),
+        )
+    }
 }
 
 @Composable

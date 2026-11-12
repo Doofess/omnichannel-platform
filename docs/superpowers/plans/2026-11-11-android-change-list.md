@@ -34,8 +34,8 @@
 | # | Item (the user's words, shortened) | Status |
 |---|---|---|
 | L01 | Branch screen: the WhatsApp number goes, it is the reception number; the code-sender number is never shown | Task 1 below (D411): built; the user checked it 2026-11-11 ("task 1 looks right") |
-| L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21: built, waits for the user's check |
-| L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413) |
+| L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21: built; the user approved it 2026-11-12 |
+| L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413): built, waits for the user's check |
 | L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | open |
 | L05 | The Members button moves from the appointments screen to Home | open |
 | L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first) |
@@ -53,7 +53,7 @@
 | L18 | A much nicer sign-in screen, with privacy policy and terms | open |
 | L19 | The sign-in screen remembers the last account that signed in, like the desktop app | open |
 | L20 | Other brands (WhatsApp, Google Maps, Waze) styled in their colours and logo | open |
-| L21 | Code screen: no "change number"; Android's back button does it | in task 2 (D412): built, waits for the user's check |
+| L21 | Code screen: no "change number"; Android's back button does it | in task 2 (D412): built; the user approved it 2026-11-12 |
 | L22 | Code screen: "verify at the reception" appears only after a second send, in place of "send again" | open (the user's screenshot 094022) |
 | L23 | Hebrew guiding text more direct ("כתוב לנו בוואטסאפ" rather than "ניתן לכתוב לנו בוואטסאפ") | open |
 | L24 | "Phone isn't registered" instead of "wrong code" for an unknown phone | open (conflicts with D181; ask) |
@@ -114,7 +114,7 @@ Android only; no API, contract, Windows or string change. Every screen draws its
 - [x] **Step 1: failing tests.** Phone screen: on the code step there is no `change-number`; Android's back returns to the number step with the code field cleared; while the code check is running back does nothing; on the number step no handler is enabled. For each screen above: the tag is absent. For the screens with their own handler (`PublicBranchScreen`, `CertificateAddScreen`) Android's back still calls `onBack` (and still cancels the certificate upload). For the edit screens: back while busy is still swallowed (those tests exist; keep them green). If the tabs host has a test harness, one navigation test: open an appointment's details, Android's back shows the list again. See them fail.
 - [x] **Step 2: code.** Remove the buttons and the dead `onBack` parameters, add the code-step handler. Tests that used a removed button to leave a screen now use Android's back. Run the affected test classes, then `bash scripts/android-gate.sh`: pass.
 - [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): no in-app Back where Android's back does the job (D412)`. Found in the user's check and built after it, each with its own commit: back while a page is still opening, the emulator's `hw.keyboard=yes`, and D414 (back returns to the screen the page was opened from; back by key or swipe cross-fades).
-- [ ] **Step 4: hand to the user.** Install the build and ask the user to check: back from each kind of screen (details, edit, the branch page before sign-in), the code screen's back, and that the dialogs' Back step and the viewer's Close are still there.
+- [x] **Step 4: hand to the user.** Install the build and ask the user to check: back from each kind of screen (details, edit, the branch page before sign-in), the code screen's back, and that the dialogs' Back step and the viewer's Close are still there.
 
 ---
 
@@ -134,8 +134,8 @@ Android, plus one new string and the local fake data. No API or contract change;
 
 **Interfaces:** none outside Android. New string key `branchEdit.openLocation`.
 
-- [ ] **Step 1: failing tests.** Page: the row sits between the edit button and the hours card; cells are square and the row scrolls sideways with eight pictures; no row without pictures; the page has `branch-edit-open-info` and neither `branch-edit-open-gallery` nor `branch-edit-open-location`. Popup: a tap on `gallery-2` opens the popup on the third picture; a swipe shows the neighbour; a tap on the scrim closes; Android's back closes; `viewer-close`, `viewer-previous` and `viewer-next` do not exist; the same before sign-in. Edit screen: both open buttons exist and call their callbacks; the location one is absent when its callback is null; both are off while a save is out. Navigation: edit screen, gallery editor, Android's back, the edit screen is there with its typed text. Model: after the gallery editor saved, a Save from the edit screen succeeds. See them fail.
-- [ ] **Step 2: Android code and the string.** `frontend-design` first. Then the changes above; `strings:kotlin`. Affected test classes, then `bash scripts/android-gate.sh`: pass.
-- [ ] **Step 3: local fake data.** Failing test first where the seed has tests; then the location and the pictures; `npx -y pnpm@12.4.1 typecheck` and the seed's tests: pass. Run `npx -y pnpm@12.4.1 seed:local` against the local stack (no reset).
-- [ ] **Step 4: docs, commit.** Docs as listed; manifest; commit `feat(android): gallery slider on the branch page, editors open from the edit screen (D413)`.
+- [x] **Step 1: failing tests.** Page: the row sits between the edit button and the hours card; cells are square and the row scrolls sideways with eight pictures; no row without pictures; the page has `branch-edit-open-info` and neither `branch-edit-open-gallery` nor `branch-edit-open-location`. Popup: a tap on `gallery-2` opens the popup on the third picture; a swipe shows the neighbour; a tap on the scrim closes; Android's back closes; `viewer-close`, `viewer-previous` and `viewer-next` do not exist; the same before sign-in. Edit screen: both open buttons exist and call their callbacks; the location one is absent when its callback is null; both are off while a save is out. Navigation: edit screen, gallery editor, Android's back, the edit screen is there with its typed text. Model: after the gallery editor saved, a Save from the edit screen succeeds. See them fail.
+- [x] **Step 2: Android code and the string.** `frontend-design` first. Then the changes above; `strings:kotlin`. Affected test classes, then `bash scripts/android-gate.sh`: pass.
+- [x] **Step 3: local fake data.** Failing test first where the seed has tests; then the location and the pictures; `npx -y pnpm@12.4.1 typecheck` and the seed's tests: pass. Run `npx -y pnpm@12.4.1 seed:local` against the local stack (no reset).
+- [x] **Step 4: docs, commit.** Docs as listed; manifest; commit `feat(android): gallery slider on the branch page, editors open from the edit screen (D413)`.
 - [ ] **Step 5: hand to the user.** Restart the dev API from this worktree, install the build, and ask the user to check: the row and its scrolling, the popup (swipe, tap outside, back), the single edit button, the two buttons inside the edit screen, the Google Maps and Waze buttons with the test location, and the page before sign-in.

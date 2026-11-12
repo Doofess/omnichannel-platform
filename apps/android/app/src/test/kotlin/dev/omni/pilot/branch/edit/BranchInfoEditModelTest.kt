@@ -188,6 +188,62 @@ class BranchInfoEditModelTest {
         assertTrue(m.state.value.done)
     }
 
+    // A save made by the gallery or location editor opened over this one (D413) ------------------------------------
+
+    @Test fun `after the gallery editor saved, a Save from the edit screen sends the new version and keeps the typed text`() {
+        val m = kit.loadedInfo(info(version = 1))
+        h.fake.on("PUT", INFO, answer(info(version = 3)))
+        m.setAddressEn("Typed St")
+        m.adopt(info(version = 2, gallery = listOf("e1", "e2", "e3")))
+        assertEquals(2, m.state.value.info!!.version)
+        assertEquals("the typed text stays", "Typed St", m.state.value.draft.addressEn)
+        assertTrue(m.state.value.hasChanges())
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(2), body(put.single())["expected_version"])
+        assertEquals(JsonPrimitive("Typed St"), body(put.single())["address_en"])
+        assertNull(m.state.value.error)
+        assertTrue(m.state.value.done)
+    }
+
+    @Test fun `the screen reads the branch again when it returns and the adopted version stays`() {
+        val m = kit.loadedInfo(info(version = 1))
+        h.fake.on("GET", READ, answer(info(version = 2)))
+        h.fake.on("PUT", INFO, answer(info(version = 3)))
+        m.setAddressEn("Typed St")
+        m.adopt(info(version = 2))
+        runBlocking { m.load() }
+        assertEquals(2, m.state.value.info!!.version)
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(2), body(put.single())["expected_version"])
+        assertTrue(m.state.value.done)
+    }
+
+    @Test fun `a read that came first and kept the old version still gives way to the adopted one`() {
+        val m = kit.loadedInfo(info(version = 1))
+        h.fake.on("GET", READ, answer(info(version = 2)))
+        h.fake.on("PUT", INFO, answer(info(version = 3)))
+        m.setAddressEn("Typed St")
+        runBlocking { m.load() }
+        assertEquals("a read under a change keeps the version the user started from", 1, m.state.value.info!!.version)
+        m.adopt(info(version = 2))
+        assertEquals(2, m.state.value.info!!.version)
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(2), body(put.single())["expected_version"])
+        assertTrue(m.state.value.done)
+    }
+
+    @Test fun `an adopted branch that is not newer, or one adopted before the first read, changes nothing`() {
+        val m = kit.loadedInfo(info(version = 2))
+        m.setAddressEn("Typed St")
+        m.adopt(info(version = 2, addressEn = "Other"))
+        m.adopt(info(version = 1, addressEn = "Older"))
+        assertEquals(2, m.state.value.info!!.version)
+        assertEquals("Typed St", m.state.value.draft.addressEn)
+        val early = kit.infoModel()
+        early.adopt(info(version = 9))
+        assertNull(early.state.value.info)
+    }
+
     @Test fun `a prepared background keeps the old version through a locked read and the next complete one`() {
         val m = kit.loadedInfo(info(version = 3))
         h.fake.on("GET", READ, answer(info(version = 4, mediaComplete = false)), answer(info(version = 4)))

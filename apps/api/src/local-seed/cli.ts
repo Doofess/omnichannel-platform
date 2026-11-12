@@ -8,7 +8,13 @@ import { createDb } from '../db/client.js';
 import { buildRoster, LOCAL_PHONES } from './roster.js';
 import { seedNotices } from './notices.js';
 import { planAppointments, planTours } from './schedule.js';
-import { deactivateSeededInactive, seedAppointments, seedPeopleAndAvailability, seedTours } from './write.js';
+import {
+  deactivateSeededInactive,
+  seedAppointments,
+  seedBranchLocation,
+  seedPeopleAndAvailability,
+  seedTours,
+} from './write.js';
 
 const OWNER_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const WORKER_URL = 'postgresql://app_worker_authenticator:local-only-worker@127.0.0.1:54322/postgres';
@@ -74,6 +80,7 @@ export async function localSeedMain(
     await seedAppointments(owner, target, roster, plan, report);
     await seedTours(owner, target, planTours(roster, today), report);
     await seedNotices(owner, target, roster, deps.now ?? Temporal.Now.instant(), report);
+    await seedBranchLocation(owner, target, roster, report);
     const deactivated = await deactivateSeededInactive(owner, target, roster);
 
     out(`Seeded Landmark TLV as of ${today.toString()}.`);

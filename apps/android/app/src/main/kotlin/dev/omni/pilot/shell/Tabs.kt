@@ -51,13 +51,11 @@ import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.account.AppointmentColoursScreen
 import dev.omni.pilot.api.ActingRole
-import dev.omni.pilot.appointments.ActingContext
-import dev.omni.pilot.staff.isStaff
-import dev.omni.pilot.staff.mayHandoff
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.markNotificationRead
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.newIdempotencyKey
+import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.detail.AppointmentDetailScreen
 import dev.omni.pilot.appointments.detail.MoveScreen
 import dev.omni.pilot.appointments.member.MemberAppointmentsScreen
@@ -67,23 +65,22 @@ import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.branch.BranchEditActions
 import dev.omni.pilot.branch.BranchTabScreen
-import dev.omni.pilot.branch.branchEditOffered
 import dev.omni.pilot.branch.StaffCardScreen
+import dev.omni.pilot.branch.branchEditOffered
 import dev.omni.pilot.branch.edit.BranchInfoEditScreen
 import dev.omni.pilot.branch.edit.CardEditModel
 import dev.omni.pilot.branch.edit.CardEditScreen
-import dev.omni.pilot.branch.edit.CertificateAddScreen
-import dev.omni.pilot.branch.edit.cardButtons
 import dev.omni.pilot.branch.edit.CardViewer
-import dev.omni.pilot.branch.edit.cardViewer
+import dev.omni.pilot.branch.edit.CertificateAddScreen
 import dev.omni.pilot.branch.edit.GalleryEditScreen
 import dev.omni.pilot.branch.edit.LocationEditScreen
 import dev.omni.pilot.branch.edit.PinMap
 import dev.omni.pilot.branch.edit.VisibilityModel
 import dev.omni.pilot.branch.edit.VisibilityScreen
+import dev.omni.pilot.branch.edit.cardButtons
+import dev.omni.pilot.branch.edit.cardViewer
 import dev.omni.pilot.branch.edit.mapsAvailable
 import dev.omni.pilot.branch.edit.mayUploadCardFiles
-import dev.omni.pilot.upload.discardCapture
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.desk.DeskApprovalsScreen
 import dev.omni.pilot.gate.resolveActingRole
@@ -93,12 +90,14 @@ import dev.omni.pilot.inbox.InboxScreen
 import dev.omni.pilot.inbox.routeTap
 import dev.omni.pilot.members.LinkPartnerScreen
 import dev.omni.pilot.members.MemberPageScreen
-import dev.omni.pilot.members.PurchaseHistoryScreen
 import dev.omni.pilot.members.MembersScreen
+import dev.omni.pilot.members.PurchaseHistoryScreen
 import dev.omni.pilot.members.SeriesFormScreen
 import dev.omni.pilot.requests.RequestScreen
 import dev.omni.pilot.sales.SalesScreen
 import dev.omni.pilot.staff.StaffScreen
+import dev.omni.pilot.staff.isStaff
+import dev.omni.pilot.staff.mayHandoff
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
@@ -112,6 +111,7 @@ import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.upload.discardCapture
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -161,11 +161,9 @@ const val BRANCH_CARD_CERTIFICATE = "branch/card/{staffId}/certificate"
 // A manager hides or shows a card, its pictures or a certificate, a full screen over the card page (plan 37b ruling 11).
 const val BRANCH_CARD_VISIBILITY = "branch/card/{staffId}/visibility"
 
-// The branch information editor and the gallery editor, full screens over the Branch tab (plan 37b rulings 13 and 14).
+// The branch information editor is a full screen over the Branch tab; the gallery editor and the map-pin editor open over it (plan 37b rulings 13, 14 and 16; D413).
 const val BRANCH_EDIT = "branch/edit"
 const val BRANCH_GALLERY = "branch/gallery"
-
-// The map-pin editor, a full screen over the Branch tab (plan 37b ruling 16).
 const val BRANCH_LOCATION = "branch/location"
 
 // The Account tab's page.
@@ -541,7 +539,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                                 links = services.external,
                                 onOpenCard = { staffId -> nav.navigate("branch/card/${android.net.Uri.encode(staffId)}") },
                                 edit = if (branchEditOffered(acting)) {
-                                    BranchEditActions(info = { nav.navigate(BRANCH_EDIT) }, gallery = { nav.navigate(BRANCH_GALLERY) }, location = { nav.navigate(BRANCH_LOCATION) })
+                                    BranchEditActions(info = { nav.navigate(BRANCH_EDIT) })
                                 } else {
                                     null
                                 },
@@ -743,7 +741,17 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         val vm = backStack.retainedModel(services, "Home:branchEdit:${role.wire}:${backStack.id}") {
                             services.branchEdit(acting, branch) { discardCapture(app, it) }
                         }
-                        BranchInfoEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) })
+                        // The gallery and location editors open over this screen and save into the Branch tab's model; this editor
+                        // adopts what they saved, so its next Save is not a stale version and the typed text stays (D413).
+                        val saved by branch.saved.collectAsState()
+                        LaunchedEffect(vm, saved) { saved?.let(vm::adopt) }
+                        BranchInfoEditScreen(
+                            vm,
+                            services.images,
+                            onDone = { nav.popEntry(backStack) },
+                            onOpenGallery = { nav.navigate(BRANCH_GALLERY) },
+                            onOpenLocation = { nav.navigate(BRANCH_LOCATION) },
+                        )
                     }
                 }
             }

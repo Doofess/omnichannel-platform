@@ -582,6 +582,7 @@ export const he: Record<StringKey, HeEntry> = {
   'branchEdit.background': 'תמונת רקע',
   'branchEdit.gallery': 'גלריה',
   'branchEdit.location': 'מיקום במפה',
+  'branchEdit.openLocation': 'עריכת מיקום הסניף',
   'branchEdit.save': 'שמירה',
   'branchEdit.saved': 'דף הסניף נשמר',
   'importApproval.title': 'אישור ייבוא מנויים',

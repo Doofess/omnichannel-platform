@@ -59,10 +59,16 @@ class BranchEditScreensTest {
     private fun count(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().size
     private val images = RemoteImages(OkHttpClient())
 
-    private fun showInfo(json: dev.omni.pilot.api.model.BranchInfo = info(), lang: Lang = Lang.he): BranchInfoEditModel {
+    private val opened = mutableListOf<String>()
+
+    private fun showInfo(
+        json: dev.omni.pilot.api.model.BranchInfo = info(),
+        lang: Lang = Lang.he,
+        location: (() -> Unit)? = { opened += "location" },
+    ): BranchInfoEditModel {
         h.fake.on("GET", READ, answer(json))
         val model = kit.infoModel()
-        rule.setOmni(lang) { BranchInfoEditScreen(model, images, onDone = { done++ }) }
+        rule.setOmni(lang) { BranchInfoEditScreen(model, images, onDone = { done++ }, onOpenGallery = { opened += "gallery" }, onOpenLocation = location) }
         rule.waitUntil(5_000) { exists("branch-edit-save") }
         return model
     }
@@ -153,7 +159,7 @@ class BranchEditScreensTest {
                 dispatcher!!.addCallback(pop)
                 onDispose { pop.remove() }
             }
-            BranchInfoEditScreen(model, images, onDone = { done++ })
+            BranchInfoEditScreen(model, images, onDone = { done++ }, onOpenGallery = {}, onOpenLocation = {})
         }
         rule.waitUntil(5_000) { exists("branch-edit-save") }
         rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
@@ -172,6 +178,41 @@ class BranchEditScreensTest {
         assertEquals(0, done)
     }
 
+    @Test fun `the edit screen has the gallery and location buttons after Save and each calls its callback`() {
+        showInfo()
+        assertTrue(exists("branch-edit-open-gallery"))
+        assertTrue(exists("branch-edit-open-location"))
+        assertEquals(1, count(hebrew("branchEdit.gallery")))
+        assertEquals(1, count(hebrew("branchEdit.openLocation")))
+        val save = rule.onNodeWithTag("branch-edit-save").fetchSemanticsNode().positionInRoot.y
+        assertTrue(save < rule.onNodeWithTag("branch-edit-open-gallery").fetchSemanticsNode().positionInRoot.y)
+        rule.onNodeWithTag("branch-edit-open-gallery").performScrollTo().performClick()
+        rule.onNodeWithTag("branch-edit-open-location").performScrollTo().performClick()
+        assertEquals(listOf("gallery", "location"), opened)
+    }
+
+    @Test fun `without a location callback the location button is absent`() {
+        showInfo(location = null)
+        assertTrue(exists("branch-edit-open-gallery"))
+        assertFalse(exists("branch-edit-open-location"))
+    }
+
+    @Test fun `both open buttons are off while a Save is out`() {
+        val hold = h.fake.hold("PUT", INFO)
+        h.fake.on("PUT", INFO, Answer.problem(500, "INTERNAL"))
+        val model = showInfo()
+        rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
+        rule.onNodeWithTag("branch-edit-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag("branch-edit-open-gallery").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("branch-edit-open-location").performScrollTo().assertIsNotEnabled()
+        hold.release()
+        rule.waitUntil(5_000) { !model.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag("branch-edit-open-gallery").performScrollTo().assertIsEnabled()
+    }
+
     @Test fun `a saved branch calls onDone once`() {
         h.fake.on("PUT", INFO, answer(info(version = 2)))
         val model = showInfo()
@@ -184,7 +225,7 @@ class BranchEditScreensTest {
     @Test fun `a branch that cannot be read shows the error with Retry`() {
         h.fake.on("GET", READ, Answer.NetworkFailure, answer(info()))
         val model = kit.infoModel()
-        rule.setOmni(Lang.he) { BranchInfoEditScreen(model, images, onDone = {}) }
+        rule.setOmni(Lang.he) { BranchInfoEditScreen(model, images, onDone = {}, onOpenGallery = {}, onOpenLocation = null) }
         rule.waitUntil(5_000) { exists("branch-edit-retry") }
         rule.onNodeWithTag("branch-edit-retry").performClick()
         rule.waitUntil(5_000) { exists("branch-edit-save") }
