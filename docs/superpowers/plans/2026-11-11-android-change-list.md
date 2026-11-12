@@ -35,7 +35,7 @@
 |---|---|---|
 | L01 | Branch screen: the WhatsApp number goes, it is the reception number; the code-sender number is never shown | Task 1 below (D411): built; the user checked it 2026-11-11 ("task 1 looks right") |
 | L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21: built; the user approved it 2026-11-12 |
-| L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413): built, waits for the user's check |
+| L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413): built; the user approved it 2026-11-12 |
 | L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | open |
 | L05 | The Members button moves from the appointments screen to Home | open |
 | L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first) |
@@ -138,4 +138,4 @@ Android, plus one new string and the local fake data. No API or contract change;
 - [x] **Step 2: Android code and the string.** `frontend-design` first. Then the changes above; `strings:kotlin`. Affected test classes, then `bash scripts/android-gate.sh`: pass.
 - [x] **Step 3: local fake data.** Failing test first where the seed has tests; then the location and the pictures; `npx -y pnpm@12.4.1 typecheck` and the seed's tests: pass. Run `npx -y pnpm@12.4.1 seed:local` against the local stack (no reset).
 - [x] **Step 4: docs, commit.** Docs as listed; manifest; commit `feat(android): gallery slider on the branch page, editors open from the edit screen (D413)`.
-- [ ] **Step 5: hand to the user.** Restart the dev API from this worktree, install the build, and ask the user to check: the row and its scrolling, the popup (swipe, tap outside, back), the single edit button, the two buttons inside the edit screen, the Google Maps and Waze buttons with the test location, and the page before sign-in.
+- [x] **Step 5: hand to the user.** Restart the dev API from this worktree, install the build, and ask the user to check: the row and its scrolling, the popup (swipe, tap outside, back), the single edit button, the two buttons inside the edit screen, the Google Maps and Waze buttons with the test location, and the page before sign-in.

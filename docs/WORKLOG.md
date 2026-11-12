@@ -3729,3 +3729,21 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks task 3 on the emulator; then task 4 (L04).
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): review follow-ups, the calendar under a tour booked from Home, no double pages`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-12 - Claude - Task 3 approved; the sign-in code boxes opened no number pad on the emulator (an emulator setting)
+
+**Changed files:** `docs/STATUS.md` and the plan (task 3 approved), `apps/android/README.md` (the emulator keyboard note), this entry, `FILE_MANIFEST.json`. Outside the repository: Gboard's switch "Show keyboard" (its settings, Physical keyboard) is on in the AVD `omni_pixel` on this PC, and `settings put secure show_ime_with_hard_keyboard 1`.
+
+**What happened:** the user checked task 3 on the emulator: "everything passed". They then reported that the sign-in code step would not open the number pad. It is not the app: `ui/CodeField.kt` is unchanged on this branch and the only change to the sign-in screen (`onboarding/PhoneScreen.kt`) is task 2's back handling, the code field was focused and connected to the keyboard service (`dumpsys input_method`: `inputType=0x12`, `mInputShown=true`), and the keyboard's panel had no height (`contentTopInsets=2264`, the full window). The cause is the AVD's `hw.keyboard=yes`, set on 2026-11-11 so that the emulator toolbar's Back button works: Android then reports a physical keyboard (`qwerty/v/v` in the configuration) and Gboard goes into its physical-keyboard mode, in every app. Android's own Settings search box showed the same: a floating toolbar and no keys. In that mode a text field gets the toolbar and a number-password field gets nothing, which is why the code boxes looked dead. Typing on the PC's keyboard worked throughout.
+
+**What was changed on the emulator:** Gboard's "Show keyboard" switch turned on. With it the code boxes open the number pad (seen by screenshot, `contentTopInsets=1497`). Text and phone fields still show only the floating toolbar (checked on the app's phone field and on Settings search, by touch only); the toolbar's bottom button offers "Show keyboard" for one time. Tried without effect: `show_ime_with_hard_keyboard=1` alone, restarting Gboard, and a closed keyboard lid sent through the emulator console (`event send EV_SW:0:1`), which did not change Android's configuration.
+
+**Decision source:** the user's report of 2026-11-12. No product rule changes; no app code changes.
+
+**Verification:** as above, on the emulator. The build of commit 11fc33b9 (the review fixes) is installed.
+
+**Open questions / blockers:** the full on-screen keyboard in every field comes back only with `hw.keyboard=no`, which takes away the emulator toolbar's Back and Home buttons (entry of 2026-11-11). The user chooses; until then the AVD stays as it is. The flaky Android unit tests and the time-dependent seed test still need a look before the PR.
+
+**Next action:** task 4 (L04, icons on buttons): its open design questions go to the user first.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 3 approved; the emulator keyboard with a hardware keyboard device`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
