@@ -3747,3 +3747,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** task 4 (L04, icons on buttons): its open design questions go to the user first.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 3 approved; the emulator keyboard with a hardware keyboard device`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-12 - Claude - Android change list task 4: arrows on the steppers, icons on call, add and edit buttons; the map buttons ready for the brands' icons (D415, D416)
+
+**Changed files:** Android (`apps/android/app/src/main/kotlin/dev/omni/pilot/`): `ui/Button.kt` (`OmniButton` takes an icon; new `OmniIconButton` and `OmniMarkButton`), `calendar/PeriodHeader.kt` (arrow steppers), `branch/ContactButtons.kt` (phone icon; `MapMarks`), `branch/BranchPage.kt`, `branch/StaffCardScreen.kt`, `branch/edit/BranchInfoEditScreen.kt`, `branch/edit/CertificateList.kt`, `members/MembersScreen.kt`, `members/PackagesSection.kt`, `members/SeriesFormScreen.kt`, `members/StandingSection.kt`, `sales/PriceViews.kt`, `staff/StaffViews.kt`. New tests: `ui/ButtonIconTest.kt`, `calendar/PeriodHeaderTest.kt`, `branch/ContactButtonsTest.kt`. Docs: `docs/DECISIONS.md` (D415, D416), the plan (task 4), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`. No strings, API, contract or Windows change.
+
+**What was built:** the previous and next buttons of every day, week and month stepper are round arrow buttons that follow the reading direction, with their words as screen-reader labels; Today keeps its word. The customer-service call button has a phone icon; the add buttons (certificate, price, staff member, member, package, standing session, time slot) a plus; the edit buttons (branch page, staff card, gallery, location, standing session, price "Change", staff "Change roles") a pencil. Left as words on purpose: the picture buttons ("Choose a picture", "Take a photo"), the buttons that open a picker or a reassignment window (duration, member, trainer, consultant, phone number, recovery), Save, Cancel, Delete, Book, WhatsApp. The map buttons are unchanged on screen; the code can now show a round button with a brand's own mark once that mark is named in `MapMarks.Approved`.
+
+**Decision source:** the user's change list (item 4) and the user's answers of 2026-11-12, quoted in D415 and D416. The web search on brand icons (a helper agent, pages not re-read by me): no official round icon-only button from Google Maps or Waze for apps that link to them; Google asks for a permission request, Waze has a brand request form (https://support.google.com/waze/contact/waze_brand_requests); WhatsApp offers only a "Chat on WhatsApp" text button to be used unchanged. Claude's rulings are listed in the two rows.
+
+**Verification:** `bash scripts/android-gate.sh` on the final tree: `android: 1933 tests passed`, drift, kotlin models, strings and calendar vectors ok. The new tests failed first for want of the new code (the icon parameter, `OmniIconButton`, `MapMarks`). No existing test found a stepper button by its text, so none changed. Not yet seen on the emulator by the user.
+
+**Open questions / blockers:** the user sends the approval requests to Google and Waze; on an approval, plan step 6. Two buttons side by side with an icon (price and staff rows) may wrap their Hebrew text on a narrow phone: on the user's check list. The flaky Android unit tests and the time-dependent seed test still need a look before the PR.
+
+**Next action:** the user checks task 4 on the emulator; then task 5 (L05).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): arrows on the steppers, icons on call, add and edit buttons (D415)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

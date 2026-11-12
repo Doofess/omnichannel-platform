@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -158,6 +160,7 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
         variant = ButtonVariant.Secondary,
         enabled = idle,
         modifier = Modifier.testTag("branch-edit-open-gallery"),
+        icon = Icons.Filled.Edit,
     )
     onOpenLocation?.let {
         OmniButton(
@@ -166,6 +169,7 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
             variant = ButtonVariant.Secondary,
             enabled = idle,
             modifier = Modifier.testTag("branch-edit-open-location"),
+            icon = Icons.Filled.Edit,
         )
     }
 }

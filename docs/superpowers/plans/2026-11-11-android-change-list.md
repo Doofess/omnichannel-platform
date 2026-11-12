@@ -28,6 +28,7 @@
 - An older installed app that still sends `reception_phone_e164`: the strict body refuses it with `INVALID_REQUEST`; acceptable before the pilot (no released build), but say so in the PR.
 - Task 2: Android's back (button or gesture) while a save is running on an edit screen must stay blocked; back on the code screen while a code check is running must do nothing; the branch page opened before sign-in must return to sign-in, not leave the app; a double back tap must not pop two screens.
 - Task 3: after the gallery or location editor saves and returns to the edit screen, a Save there must not fail on a stale version, and text typed before opening the editor must still be there; the popup over the branch page before sign-in; right-to-left swipe order in the popup and scroll order in the row; a branch with no pictures (no row) and with one picture (no swipe); a picture whose signed link has expired.
+- Task 4: an arrow-only stepper must still say its word to a screen reader and point the reading direction's way in Hebrew and English; a stepper with one side missing keeps the title centred; an icon beside text must not make a narrow button's Hebrew text wrap badly (the price and staff rows have two buttons side by side); no brand file for Google Maps or Waze may be in the repository before its approval (D416).
 
 ## The list
 
@@ -36,7 +37,7 @@
 | L01 | Branch screen: the WhatsApp number goes, it is the reception number; the code-sender number is never shown | Task 1 below (D411): built; the user checked it 2026-11-11 ("task 1 looks right") |
 | L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21: built; the user approved it 2026-11-12 |
 | L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413): built; the user approved it 2026-11-12 |
-| L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | open |
+| L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | Task 4 below (D415, D416): built, waits for the user's check; the map buttons stay words until Google and Waze approve their icons (step 6) |
 | L05 | The Members button moves from the appointments screen to Home | open |
 | L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first) |
 | L07 | Week and month cells become tall rectangles like Google or Outlook calendar; a manager's cell lists several appointments, one per line | open (the user adds a picture) |
@@ -139,3 +140,29 @@ Android, plus one new string and the local fake data. No API or contract change;
 - [x] **Step 3: local fake data.** Failing test first where the seed has tests; then the location and the pictures; `npx -y pnpm@12.4.1 typecheck` and the seed's tests: pass. Run `npx -y pnpm@12.4.1 seed:local` against the local stack (no reset).
 - [x] **Step 4: docs, commit.** Docs as listed; manifest; commit `feat(android): gallery slider on the branch page, editors open from the edit screen (D413)`.
 - [x] **Step 5: hand to the user.** Restart the dev API from this worktree, install the build, and ask the user to check: the row and its scrolling, the popup (swipe, tap outside, back), the single edit button, the two buttons inside the edit screen, the Google Maps and Waze buttons with the test location, and the page before sign-in.
+
+---
+
+### Task 4 (L04): icons on buttons (D415)
+
+Android only. No new strings, no API or contract change; Windows unchanged. Load the `frontend-design` skill before the layout work; colours and shapes follow D143/D144 and the existing buttons. The map buttons are step 5: the search for the apps' official icons (2026-11-12) found none that may be used without the brands' approval, and the user chose to ask the brands first and to have the app ready for the icons (D416).
+
+**Design (within the existing system):** an arrow-only button is the Secondary button at its minimum size: a 48 dp circle with the same outline, fill, press depth and disabled look as `OmniButton(variant = Secondary)`, holding one 24 dp icon in the text colour. An icon beside text is 20 dp, sits before the text with an 8 dp gap, and takes the text's colour in every variant and state (yellow is never the icon's colour on white). Nothing else about the buttons changes.
+
+**Files** (Android paths under `apps/android/app/src/main/kotlin/dev/omni/pilot/`):
+- Modify: `ui/Button.kt`. `OmniButton` gains `icon: ImageVector? = null`, drawn before the text with `contentDescription = null`; a busy button shows its spinner in place of icon and text as now. New `OmniIconButton(icon, contentDescription, onClick, modifier, enabled)`: the 48 dp round Secondary button above, role Button, the description as its label.
+- Modify: `calendar/PeriodHeader.kt`. The previous and next buttons become `OmniIconButton`s with `Icons.AutoMirrored.Filled.KeyboardArrowLeft` and `KeyboardArrowRight` (they mirror in Hebrew, so previous sits at the start and points to the start) and `prevLabel` / `nextLabel` as their descriptions. Tags stay `<tag>-prev`, `<tag>-next`, `<tag>-today`. A side without a handler keeps an empty 48 dp space so the title stays centred. Today stays a word button. The KDoc says arrows (D415).
+- Modify: `branch/ContactButtons.kt`: the customer-service call button gets `Icons.Filled.Call`.
+- Modify, plus icon (`Icons.Filled.Add`): the buttons that add or create something: `K.CERTIFICATE_ADD` (`branch/edit/CertificateList.kt`), `K.PRICES_ADD` (`sales/PriceViews.kt`), `K.STAFF_ADD` (`staff/StaffViews.kt`), `K.MEMBER_ADMIN_REGISTER` (`members/MembersScreen.kt`), `K.PACKAGES_ADD` (`members/PackagesSection.kt`), `K.STANDING_ADD` (`members/StandingSection.kt`), `K.STANDING_ADD_SLOT` (`members/SeriesFormScreen.kt`), and any other `OmniButton` whose English text in `packages/strings/src/catalog.en.ts` starts with "Add", "New" or "Register" and opens a form or adds an item. Not Book buttons, not Home's "◆ New tour" row (the ◆ is the tours marker).
+- Modify, pencil icon (`Icons.Filled.Edit`): the buttons that open an editor: `K.BRANCH_EDIT_TITLE` (`branch/BranchPage.kt`), `K.CARD_EDIT` (`branch/StaffCardScreen.kt`), `K.BRANCH_EDIT_GALLERY` and `K.BRANCH_EDIT_OPEN_LOCATION` (`branch/edit/BranchInfoEditScreen.kt`), `K.STANDING_EDIT` (`members/StandingSection.kt`), and any other `OmniButton` whose English text starts with "Edit" or "Change" and opens an edit screen or dialog. Not Save buttons.
+- Test: a new `ui/ButtonIconTest.kt` (or the existing button test), `calendar/PeriodHeaderTest.kt` if there is one, and the screen tests that find a stepper button by its text.
+- Docs: `docs/FRONTEND_PLAN.md` (the change-list section; the D237 line on the steppers), `docs/STATUS.md`, `docs/WORKLOG.md`.
+
+**Interfaces:** `OmniButton(..., icon: ImageVector? = null)`, `OmniIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true)`.
+
+- [x] **Step 1: failing tests.** `OmniButton` with an icon shows the text and one icon node, and a screen reader reads only the text; busy hides both. `OmniIconButton` has the Button role, its description, a 48 dp touch target, and does nothing when disabled. `PeriodHeader`: `-prev` and `-next` carry the labels as content descriptions and show no text; a missing handler leaves no button but keeps the title centred; `-today` still shows its word; in Hebrew the previous button is to the right of the title. The branch page's call button, one add button and one edit button each have their icon. See them fail.
+- [x] **Step 2: the code.** `frontend-design` first. Then the changes above. Fix the tests that looked for a stepper button by its text. Affected test classes, then `bash scripts/android-gate.sh`: pass.
+- [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): arrows on the steppers, icons on call, add and edit buttons (D415)`.
+- [ ] **Step 4: hand to the user.** Install the build and ask the user to check: the arrows on the day, week and month steppers in Hebrew and English (calendar, booking, move, new tour, the member's own calendar), the Today button, the call button, an add button and an edit button.
+- [x] **Step 5: the map buttons (D416).** The user's decision: ask the brands first, and have the app ready. Built with steps 1 to 3: `MapMarks` and its `Approved` value in `branch/ContactButtons.kt` (both empty, so the buttons are words), `OmniMarkButton` in `ui/Button.kt` (the round button with a mark in its own colours), `ContactButtons(..., marks)`, and `branch/ContactButtonsTest.kt` (words without a mark; round, 48 dp, no words, the name as the label and one row with marks; the same links; one brand at a time), which uses a stand-in drawable.
+- [ ] **Step 6: when a brand approves.** The user sends Google's and Waze's approval requests. On an approval: the brand's own file as a drawable under `apps/android/app/src/main/res/drawable`, its name in `MapMarks.Approved`, the test's first case updated, a look at the mark's size inside the 48 dp circle against the brand's clear-space rule, the approval noted in `docs/DECISIONS.md`, and the user's check on the emulator.

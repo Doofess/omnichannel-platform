@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,11 +41,11 @@ import dev.omni.pilot.strings.formFor
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.BlockLeaving
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
-import dev.omni.pilot.ui.BlockLeaving
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -145,6 +147,7 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                 OmniButton(
                     str(K.STANDING_ADD_SLOT), onClick = vm::addRow, variant = ButtonVariant.Secondary,
                     enabled = s.rows.size < 14, modifier = Modifier.testTag("slot-add"),
+                    icon = Icons.Filled.Add,
                 )
 
                 if (s.existing != null) BookedChoice(s.booked, vm::setBooked, "series-booked")
