@@ -3763,3 +3763,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks task 4 on the emulator; then task 5 (L05).
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): arrows on the steppers, icons on call, add and edit buttons (D415)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-14 - Claude - Task 4 approved
+
+**Changed files:** `docs/STATUS.md` and the plan (task 4 approved, step 4 ticked), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user checked task 4 (D415, D416) on the emulator: "all is checked you can move on". That covers the arrows on the steppers, Today, the phone, plus and pencil icons, the price "Change" and staff "Change roles" pencils, and the side-by-side rows.
+
+**Decision source:** the user's message of 2026-11-14. No rule changes.
+
+**Verification:** the user's check on the emulator of commit 181a4355.
+
+**Open questions / blockers:** the approval requests to Google and Waze are the user's to send (D416, plan step 6). The sign-in step accepted a malformed number on the emulator (`+9705097000012`, typed into a field that already held `+972`); the earlier offer of an Android check for such numbers is still open. The flaky Android unit tests and the time-dependent seed test still need a look before the PR.
+
+**Next action:** task 5 (L05, the Members button moves from the appointments screen to Home).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 4 approved`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

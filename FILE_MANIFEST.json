@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 78446,
-      "sha256": "d0abf0cab71865580c2e9feb88d71c5cf301b05b1c81357bd2b79760327d6f98"
+      "bytes": 78466,
+      "sha256": "226a38182eb8461fb311a20d0e0e6aee39fe9181382285af1034ce9b4ee02a55"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 558868,
-      "sha256": "15ad176eddf6ca9871916fc19ed253e25acb9add16690b1051f13149c61b421c"
+      "bytes": 560138,
+      "sha256": "9347ac20ef88c184d7962b630a341cce1aed47f48b192eaaf08d07514cbb154d"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 30195,
-      "sha256": "256aa7ae1c3be2edab673b3bbdc4f25d0bd2c3c4742a12238d3350d005933c6b"
+      "bytes": 30200,
+      "sha256": "aa045728638c90c2e3a1013c03151a18b277cb50dfd8a2de958e650f00ad351f"
     }
   ]
 }
