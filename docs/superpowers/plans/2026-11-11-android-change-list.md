@@ -37,7 +37,7 @@
 | L01 | Branch screen: the WhatsApp number goes, it is the reception number; the code-sender number is never shown | Task 1 below (D411): built; the user checked it 2026-11-11 ("task 1 looks right") |
 | L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21: built; the user approved it 2026-11-12 |
 | L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413): built; the user approved it 2026-11-12 |
-| L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | Task 4 below (D415, D416): built; the user approved it 2026-11-14; the map buttons stay words until Google and Waze approve their icons (step 6) |
+| L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | Task 4 below (D415, D416): built; the user approved it 2026-11-14; the arrows and Today turned yellow after it (D418, waits for the user's check); the map buttons stay words until Google and Waze approve their icons (step 6) |
 | L05 | The Members button moves from the appointments screen to Home | Task 5 below (D417): built; waits for the user's check |
 | L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first) |
 | L07 | Week and month cells become tall rectangles like Google or Outlook calendar; a manager's cell lists several appointments, one per line | open (the user adds a picture) |

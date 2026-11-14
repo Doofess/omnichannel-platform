@@ -3813,3 +3813,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks task 5 (with D418); then task 6, and the PR preparation (the flaky Android unit tests, the full reset-and-gate run).
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): the Members card on Home, not on the calendar (D417)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-14 - Claude - Yellow arrows and Today on the steppers (D418)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/Button.kt` (`OmniIconButton` takes a variant; Primary is the round accent-filled button with the primary buttons' elevation, border and disabled colours), `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/PeriodHeader.kt` (arrows and Today primary), new `apps/android/app/src/test/kotlin/dev/omni/pilot/calendar/PeriodHeaderPixelTest.kt`; `docs/DECISIONS.md` (D418), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan's L04 row, this entry, `FILE_MANIFEST.json`.
+
+**Decision source:** the user's message of 2026-11-14, quoted in D418. Claude's rulings (all steppers, yellow only as a fill) are in the row.
+
+**Verification:** the pixel test (the arrows and Today are mostly the theme's accent colour) failed first with 0% accent and passes now; `bash scripts/android-gate.sh`: `android: 1945 tests passed`, drift, kotlin models, strings and calendar vectors ok.
+
+**Open questions / blockers:** none; the user checks the look on the emulator.
+
+**Next action:** the user checks D418 with task 5.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): yellow arrows and Today on the steppers (D418)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

@@ -31,6 +31,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
  * [previous][title][next]: an arrow on each stepper, mirrored in Hebrew, with the words as their labels (D415, revising D237
  * for the steppers); the title wraps rather than cut. A button shows only with its handler (the first week cannot go back
  * before today) and an empty 48 dp space keeps the title centred; "today" stays a word button below when [onToday] is given.
+ * The arrows and Today wear the accent fill, Gold's yellow (D418).
  * Tags: `testTag`, `testTag-title`, `-prev`, `-next`, `-today`.
  */
 @Composable
@@ -48,7 +49,7 @@ fun PeriodHeader(
     Column(modifier.fillMaxWidth().testTag(testTag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onPrev != null) {
-                OmniIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, prevLabel, onClick = onPrev, modifier = Modifier.testTag("$testTag-prev"))
+                OmniIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, prevLabel, onClick = onPrev, modifier = Modifier.testTag("$testTag-prev"), variant = ButtonVariant.Primary)
             } else {
                 Spacer(Modifier.size(48.dp))
             }
@@ -61,13 +62,13 @@ fun PeriodHeader(
                 modifier = Modifier.weight(1f).semantics { heading() }.testTag("$testTag-title"),
             )
             if (onNext != null) {
-                OmniIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, nextLabel, onClick = onNext, modifier = Modifier.testTag("$testTag-next"))
+                OmniIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, nextLabel, onClick = onNext, modifier = Modifier.testTag("$testTag-next"), variant = ButtonVariant.Primary)
             } else {
                 Spacer(Modifier.size(48.dp))
             }
         }
         if (onToday != null) {
-            OmniButton(str(K.APPOINTMENTS_TODAY), onClick = onToday, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("$testTag-today"))
+            OmniButton(str(K.APPOINTMENTS_TODAY), onClick = onToday, variant = ButtonVariant.Primary, modifier = Modifier.testTag("$testTag-today"))
         }
     }
 }

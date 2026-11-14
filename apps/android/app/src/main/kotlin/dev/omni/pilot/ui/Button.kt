@@ -118,8 +118,9 @@ fun OmniButton(
 }
 
 /**
- * A 48 dp round button holding one 24 dp [icon]: the Secondary look (outline, press depth, disabled colours) at its smallest.
- * [contentDescription] is its label for a screen reader; it never fills the width.
+ * A 48 dp round button holding one 24 dp [icon]: the [OmniButton] look of its [variant] (Secondary: outline; Primary: the
+ * accent fill with onAccent icon) with its press depth and disabled colours, at its smallest. [contentDescription] is its
+ * label for a screen reader; it never fills the width.
  */
 @Composable
 fun OmniIconButton(
@@ -128,7 +129,10 @@ fun OmniIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-) = RoundButton(contentDescription, onClick, modifier, enabled) { Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp)) }
+    variant: ButtonVariant = ButtonVariant.Secondary,
+) = RoundButton(contentDescription, onClick, modifier, enabled, primary = variant == ButtonVariant.Primary) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+}
 
 /**
  * The same round button holding another app's own [mark] (28 dp) in the mark's own colours, never tinted: a brand's mark is
@@ -148,18 +152,39 @@ private fun RoundButton(
     onClick: () -> Unit,
     modifier: Modifier,
     enabled: Boolean,
+    primary: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val c = LocalOmniColors.current
     val source = remember { MutableInteractionSource() }
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier.size(48.dp).pressDepth(source).semantics { role = Role.Button; this.contentDescription = contentDescription },
-        enabled = enabled,
-        interactionSource = source,
-        shape = CircleShape,
-        contentPadding = PaddingValues(0.dp),
-        border = BorderStroke(1.dp, if (enabled) c.text else c.border),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text, disabledContentColor = c.muted),
-    ) { content() }
+    val sized = modifier.size(48.dp).pressDepth(source).semantics { role = Role.Button; this.contentDescription = contentDescription }
+    if (primary) {
+        Button(
+            onClick = onClick,
+            modifier = sized,
+            enabled = enabled,
+            interactionSource = source,
+            shape = CircleShape,
+            contentPadding = PaddingValues(0.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
+            border = if (enabled) BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)) else null,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = c.accent,
+                contentColor = c.onAccent,
+                disabledContainerColor = c.border,
+                disabledContentColor = c.muted,
+            ),
+        ) { content() }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = sized,
+            enabled = enabled,
+            interactionSource = source,
+            shape = CircleShape,
+            contentPadding = PaddingValues(0.dp),
+            border = BorderStroke(1.dp, if (enabled) c.text else c.border),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text, disabledContentColor = c.muted),
+        ) { content() }
+    }
 }
