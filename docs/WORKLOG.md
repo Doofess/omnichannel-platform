@@ -3779,3 +3779,21 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** task 5 (L05, the Members button moves from the appointments screen to Home).
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 4 approved`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-14 - Claude - The local seed always books an upcoming session for the sign-in member
+
+**Changed files:** `apps/api/src/local-seed/roster.ts`, `apps/api/src/local-seed/schedule.ts`, `apps/api/test/local-seed/schedule.test.ts`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** `apps/api/test/local-seed/write.test.ts` ("appointments: creates some, skips only for credit, windows and funding match") failed on some days: it wants the sign-in member to have a confirmed session with their trainer both before and after the moment the test runs. Two causes, both in the synthetic data, neither in the product: (1) the plan counted a session today as the upcoming one, and late in the day that session is already over (a 120-day sweep found 2027-02-04 with nothing after today); (2) the seed books in date order and skips a session without credit, and the sign-in member's randomly drawn package (12 workouts in the write test's 24-member roster) was used up by the past sessions, so every later one was skipped (seen on 2026-11-14: 18 planned, 12 workouts).
+
+**Fix:** the sign-in pair's forced sessions are one before today and one after today (today counts as neither); the sign-in member's personal package is always 48 workouts at level 2 with an expiry 180 days after purchase (D294's list). The random draws still happen for that member, so every other member's data is as before. An existing local database is not changed; a fresh `seed:local` gives the new package.
+
+**Decision source:** Claude's fix of the synthetic seed; no product rule.
+
+**Verification:** the new schedule test (every day for 120 days from 2026-11-01, default and 24-member rosters: a past session, a session after today, all sessions within the package and before its expiry) failed first on each cause and passes now; `vitest run test/local-seed/` (with the local database): 5 files, 53 tests passed; `tsc -p apps/api` clean.
+
+**Open questions / blockers:** the flaky Android unit tests still need a look before the PR.
+
+**Next action:** task 5 (D417) and the yellow steppers (D418), then the PR preparation.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(api): the local seed always books an upcoming session for the sign-in member`, not pushed. Task 5 work is uncommitted in the tree (a worker is on it); the trimmed `CLAUDE.md` is left uncommitted for the user's review.

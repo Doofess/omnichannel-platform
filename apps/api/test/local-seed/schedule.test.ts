@@ -90,7 +90,7 @@ describe('local seed schedule', () => {
     const mine = plans.filter((p) => p.memberKey === 'member:0' && p.kind === 'trainer_session');
     expect(mine.every((p) => p.providerKey === trainer.key)).toBe(true);
     expect(mine.some((p) => before(p.localDate, today))).toBe(true);
-    expect(mine.some((p) => !before(p.localDate, today))).toBe(true);
+    expect(mine.some((p) => before(today, p.localDate))).toBe(true);
     const hoursPerWeek = trainer.template.length === 0 ? 0 : trainer.template.reduce((n, w) => n + (Number(w.end.slice(0, 2)) - Number(w.start.slice(0, 2))), 0);
     for (const sunday of seedWeeks(today)) {
       const inWeek = plans.filter(
@@ -101,6 +101,25 @@ describe('local seed schedule', () => {
           p.localDate.since(sunday, { largestUnit: 'days' }).days < 7,
       );
       expect(inWeek.length).toBeLessThanOrEqual(0.4 * hoursPerWeek);
+    }
+  });
+
+  // A session today may already be over when the seed runs, so the upcoming one must be on a later day; and the seed books
+  // in date order, so the past sessions must not use up the package before it (the write test's roster has 24 members,
+  // which gives the sign-in member more sessions than the default roster does).
+  it.each([undefined, 24])('sign-in pair: a past session and a paid one after today, whatever the day (members %s)', (memberCount) => {
+    for (let i = 0; i < 120; i++) {
+      const day = Temporal.PlainDate.from('2026-11-01').add({ days: i });
+      const r = buildRoster({ today: day, phones: LOCAL_PHONES, ...(memberCount ? { memberCount } : {}) });
+      const trainer = r.staff.find((s) => s.role === 'trainer' && s.signIn)!;
+      const member = r.members.find((m) => m.signIn && m.active)!;
+      const pair = planAppointments(r, day).filter((p) => p.memberKey === member.key && p.providerKey === trainer.key);
+      expect(pair.some((p) => before(p.localDate, day)), `${day} past`).toBe(true);
+      expect(pair.some((p) => before(day, p.localDate)), `${day} after today`).toBe(true);
+      const personal = member.packages.find((p) => p.kind === 'personal')!;
+      expect(pair.length, `${day} sessions within the package`).toBeLessThanOrEqual(personal.size);
+      const last = pair.map((p) => p.localDate).sort(Temporal.PlainDate.compare).at(-1)!;
+      expect(personal.expiresOn === null || !before(personal.expiresOn, last), `${day} not expired`).toBe(true);
     }
   });
 });
