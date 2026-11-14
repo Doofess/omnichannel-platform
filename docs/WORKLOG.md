@@ -3827,3 +3827,23 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks D418 with task 5.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): yellow arrows and Today on the steppers (D418)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-14 - Claude - Code review follow-ups on the branch: the notice seed
+
+**Changed files:** `apps/api/src/local-seed/notices.ts`, `apps/api/test/local-seed/notices.test.ts`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user ran `/code-review` on the branch. Two findings were real in the local notice seed: `pick()` strode by 2, which skips every odd index of an even-length list (a list of 2 gave one item every time, so several notices named one appointment); and the header comment said seeded notices are never pushed, while a device registered after the seed has no `suppressed` attempt, so the push worker, if someone runs it (it is not part of the dev API), would push that recipient's notices of the last week.
+
+**Fix:** the stride is 1 for an even length and stays 2 for an odd one, so the default data is unchanged; the comment says to run `seed:local` again after signing in on a device, which adds the attempts for every seeded row.
+
+**Not changed, with the reason:** the trimmed `CLAUDE.md` is the user's to review; D418's row and the manifest come with their commits; the map buttons' unused mark row is the user's choice (D416, "make it ready to just add the icon when its ready"); `reception_phone_e164` leaving the branch save body needs no grace period, since no client was released before D411 (dropping the column is a later migration if wanted); the seeded map pin does bump the page version (the `branch_profiles_touch_version` trigger); the shell's Back while a page is still opening can pass a busy page's guard only if a save starts and Back comes within the opening animation, left as it is.
+
+**Decision source:** Claude's review fixes of synthetic seed data; no product rule.
+
+**Verification:** the new `pick` test (every item of lists of 1 to 8 reached, neighbours differ) failed first on lengths 2, 4, 6 and 8 and passes now; `vitest run test/local-seed/` (with the local database): 5 files, 62 tests passed; `tsc -p apps/api` clean.
+
+**Open questions / blockers:** none.
+
+**Next action:** the user checks task 5 and D418 on the emulator.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(local-seed): seeded notices spread over even-length lists too`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

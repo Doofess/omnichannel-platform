@@ -16,9 +16,11 @@ export const MANAGER_PHONE = '+972509700001';
  * producer any more (couple_link_request, couple_link_declined: the couple request routes are gone) and are not seeded.
  *
  * Seeded notices are inbox rows only. The source outbox event is written already `processed` (the worker polls
- * `pending` ones) and, for every device the recipient has now, a `suppressed` push attempt, so the push planner (which
- * looks at inbox rows without any attempt) never sends them. A row that already exists is left alone, so a notice the
- * user marked read stays read.
+ * `pending` ones) and, for every device the recipient has when the seed runs, a `suppressed` push attempt, so the push
+ * planner (which looks at inbox rows without any attempt) skips them. A device registered later has no such attempt: if
+ * the worker runs (it is not part of the dev API) it would push that recipient's notices of the last week, so run
+ * `seed:local` again after signing in on a device; it adds the attempts for every seeded row. A row that already exists
+ * is left alone, so a notice the user marked read stays read.
  */
 
 type Category = 'appointment' | 'credit' | 'availability' | 'standing' | 'assignment' | 'couple';
@@ -43,8 +45,13 @@ const SEED_NOTICE_TEMPLATES = 'local-seed-notice';
 const formOf = (s: SeedStaff | SeedMember | undefined): Form =>
   s?.formOfAddress === 'masculine' ? 'masculine' : s?.formOfAddress === 'feminine' ? 'feminine' : 'slash';
 
-/** Picks `i`-th element cycling over a list, with a stride so neighbouring notices land on different items. */
-const pick = <T>(list: T[], i: number): T | undefined => (list.length === 0 ? undefined : list[(i * 2) % list.length]);
+/**
+ * Picks the `i`-th element cycling over a list, with a stride so neighbouring notices land on different items. The stride
+ * is 2 for an odd length and 1 for an even one: 2 shares a factor with an even length and would skip every odd index (and
+ * give one item over and over for a list of 2).
+ */
+export const pick = <T>(list: T[], i: number): T | undefined =>
+  list.length === 0 ? undefined : list[(i * (list.length % 2 === 0 ? 1 : 2)) % list.length];
 
 export async function seedNotices(
   owner: postgres.Sql,

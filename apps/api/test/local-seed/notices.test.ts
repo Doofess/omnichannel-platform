@@ -5,7 +5,7 @@ import { owner, roleUrl } from '../../../../tests/integration/db/support/db.js';
 import { randomPhone, seedBranch, seedRegularHours, seedStaffActor, type Actor } from '../../../../tests/integration/db/support/fixtures.js';
 import { createDb } from '../../src/db/client.js';
 import { testApp, tokenFor } from '../support/harness.js';
-import { seedNotices } from '../../src/local-seed/notices.js';
+import { pick, seedNotices } from '../../src/local-seed/notices.js';
 import { buildRoster, type RosterPhones } from '../../src/local-seed/roster.js';
 import { planAppointments, planTours } from '../../src/local-seed/schedule.js';
 import {
@@ -29,6 +29,17 @@ const draw = (n: number): string[] => Array.from({ length: n }, () => randomPhon
 /** Kinds with no producer any more (the couple request routes are gone), so the seed leaves them out. */
 const UNSEEDED = ['couple_link_request', 'couple_link_declined'];
 const INSTANTS = new Set(['starts_at', 'from', 'to', 'period_start', 'locks_at']);
+
+describe('pick', () => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('reaches every item of a list of %i, and neighbours differ', (n) => {
+    const list = Array.from({ length: n }, (_, i) => i);
+    const picks = Array.from({ length: n }, (_, i) => pick(list, i));
+    expect(new Set(picks).size).toBe(n);
+    if (n > 1) for (let i = 1; i < n; i++) expect(picks[i]).not.toBe(picks[i - 1]);
+  });
+
+  it('gives nothing for an empty list', () => expect(pick([], 3)).toBeUndefined());
+});
 
 describe('seedNotices', () => {
   let managerPhone = '';
