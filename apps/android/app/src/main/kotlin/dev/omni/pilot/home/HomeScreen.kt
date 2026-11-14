@@ -51,8 +51,9 @@ import kotlinx.coroutines.CoroutineScope
  * files credit requests also gets the requests section from [requests] (D327), whether or not it has a next card; [scope] is
  * the app scope its decisions are written on. A role with a Sales section gets its card, which runs [onSales] (D328). A role
  * with none of these keeps the "coming soon" line.
- * A role that books tours also gets a New tour card that runs [onNewTour].
- * Tags: `home`, `home-new-tour`, `next-appointment`, `home-empty`, `home-error`, `home-sales`, `home-staff`, `home-desk`, and the section's own (`requests-section`).
+ * A role that books tours also gets a New tour card that runs [onNewTour]. Every staff role gets a Members card that runs [onMembers],
+ * right after the next-appointment card or line and the New tour card, above the requests (D417).
+ * Tags: `home`, `home-new-tour`, `home-members`, `next-appointment`, `home-empty`, `home-error`, `home-sales`, `home-staff`, `home-desk`, and the section's own (`requests-section`).
  */
 @Composable
 fun HomeScreen(
@@ -63,6 +64,7 @@ fun HomeScreen(
     onStaff: () -> Unit = {},
     onDesk: () -> Unit = {},
     onNewTour: () -> Unit = {},
+    onMembers: () -> Unit = {},
     requests: RequestsModel? = null,
     scope: CoroutineScope = rememberCoroutineScope(),
 ) {
@@ -74,7 +76,7 @@ fun HomeScreen(
     LaunchedEffect(requests) { requests?.refresh() }
     LaunchedEffect(requests) { requests?.watch() }
     Screen(title = str(K.TABS_HOME), modifier = modifier.testTag("home")) {
-        if (!vm.showsNext && !showsRequests && !vm.seesSales && !vm.seesStaff && !vm.seesDesk && !vm.booksTours) {
+        if (!vm.showsNext && !showsRequests && !vm.seesSales && !vm.seesStaff && !vm.seesDesk && !vm.booksTours && !vm.seesMembers) {
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen
         }
@@ -86,50 +88,22 @@ fun HomeScreen(
                 state.loaded -> MutedText(str(K.APPOINTMENTS_EMPTY_UPCOMING), Modifier.testTag("home-empty"))
             }
         }
-        if (vm.booksTours) NewTourCard(onNewTour)
+        if (vm.booksTours) LinkCard("◆ " + str(K.TOURS_NEW), "home-new-tour", onNewTour)
+        if (vm.seesMembers) LinkCard(str(K.MEMBERS_TITLE), "home-members", onMembers)
         if (requests != null && showsRequests) RequestsSection(requests, scope)
-        if (vm.seesSales) SalesCard(onSales)
-        if (vm.seesStaff) StaffCard(onStaff)
-        if (vm.seesDesk) DeskCard(onDesk)
+        if (vm.seesSales) LinkCard(str(K.SALES_TITLE), "home-sales", onSales)
+        if (vm.seesStaff) LinkCard(str(K.STAFF_TITLE), "home-staff", onStaff)
+        if (vm.seesDesk) LinkCard(str(K.DESK_TITLE), "home-desk", onDesk)
     }
 }
 
+/** A Home card that opens another page: its [label] in bold, tagged [tag]. */
 @Composable
-private fun NewTourCard(onOpen: () -> Unit) {
+private fun LinkCard(label: String, tag: String, onOpen: () -> Unit) {
     val c = LocalOmniColors.current
-    OmniCard(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("home-new-tour")) {
+    OmniCard(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag(tag)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("◆ " + str(K.TOURS_NEW), color = c.text, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun SalesCard(onOpen: () -> Unit) {
-    val c = LocalOmniColors.current
-    OmniCard(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("home-sales")) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(str(K.SALES_TITLE), color = c.text, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun StaffCard(onOpen: () -> Unit) {
-    val c = LocalOmniColors.current
-    OmniCard(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("home-staff")) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(str(K.STAFF_TITLE), color = c.text, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun DeskCard(onOpen: () -> Unit) {
-    val c = LocalOmniColors.current
-    OmniCard(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("home-desk")) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(str(K.DESK_TITLE), color = c.text, fontWeight = FontWeight.Bold)
+            Text(label, color = c.text, fontWeight = FontWeight.Bold)
         }
     }
 }

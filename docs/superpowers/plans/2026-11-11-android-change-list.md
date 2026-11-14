@@ -38,7 +38,7 @@
 | L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21: built; the user approved it 2026-11-12 |
 | L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413): built; the user approved it 2026-11-12 |
 | L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | Task 4 below (D415, D416): built; the user approved it 2026-11-14; the map buttons stay words until Google and Waze approve their icons (step 6) |
-| L05 | The Members button moves from the appointments screen to Home | open |
+| L05 | The Members button moves from the appointments screen to Home | Task 5 below (D417): built; waits for the user's check |
 | L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first) |
 | L07 | Week and month cells become tall rectangles like Google or Outlook calendar; a manager's cell lists several appointments, one per line | open (the user adds a picture) |
 | L08 | Remove the summary text between the calendar and the previous/next buttons (week and month views) | open |
@@ -166,3 +166,21 @@ Android only. No new strings, no API or contract change; Windows unchanged. Load
 - [x] **Step 4: hand to the user.** Install the build and ask the user to check: the arrows on the day, week and month steppers in Hebrew and English (calendar, booking, move, new tour, the member's own calendar), the Today button, the call button, an add button and an edit button.
 - [x] **Step 5: the map buttons (D416).** The user's decision: ask the brands first, and have the app ready. Built with steps 1 to 3: `MapMarks` and its `Approved` value in `branch/ContactButtons.kt` (both empty, so the buttons are words), `OmniMarkButton` in `ui/Button.kt` (the round button with a mark in its own colours), `ContactButtons(..., marks)`, and `branch/ContactButtonsTest.kt` (words without a mark; round, 48 dp, no words, the name as the label and one row with marks; the same links; one brand at a time), which uses a stand-in drawable.
 - [ ] **Step 6: when a brand approves.** The user sends Google's and Waze's approval requests. On an approval: the brand's own file as a drawable under `apps/android/app/src/main/res/drawable`, its name in `MapMarks.Approved`, the test's first case updated, a look at the mark's size inside the 48 dp circle against the brand's clear-space rule, the approval noted in `docs/DECISIONS.md`, and the user's check on the emulator.
+---
+
+### Task 5 (L05): the Members card on Home (D417)
+
+Android only. No new strings, no API or contract change; Windows unchanged. The card copies the look of the Sales, Staff and Waiting-for-approval cards, so no styling work.
+
+**Files** (Android paths under `apps/android/app/src/main/kotlin/dev/omni/pilot/`):
+- Modify: `home/HomeViewModel.kt`: `seesMembers` (every staff role, `acting.role.isStaff()`, as the calendar button was).
+- Modify: `home/HomeScreen.kt`: `onMembers`; a `MembersCard` (tag `home-members`, text `K.MEMBERS_TITLE`) after the next-appointment card or line and the New tour card, before the requests section and the other cards; the KDoc and the "coming soon" condition count it.
+- Modify: `appointments/staff/StaffCalendarScreen.kt`: the Members button (`members-open`) and the `onMembers` parameter go.
+- Modify: `shell/Tabs.kt`: Home passes `onMembers = { nav.openMembers() }`; `AppointmentsTab` no longer does. The members list keeps its route; it opens on top of Home (D414).
+- Test: `home/HomeScreenTest.kt` (the card for each staff role, its place, none for a member, the click), `shell/AppointmentsNavigationTest.kt` and `shell/TabStackNavigationTest.kt` (the tests that opened the list from the calendar open it from Home; the calendar has no `members-open`).
+- Docs: `docs/FRONTEND_PLAN.md` (change-list section), `docs/STATUS.md`, `docs/WORKLOG.md`.
+
+- [x] **Step 1: failing tests.** Home shows `home-members` for a trainer, consultant, receptionist and manager, not for a member; on a manager's Home it sits below `home-new-tour` and above `requests-section` and `home-sales`; on a trainer's Home below the next-appointment card; a tap opens `members` with the Home tab selected, and Android's back returns to Home; the staff calendar has no `members-open`. See them fail.
+- [x] **Step 2: the code.** The changes above. The navigation tests that used `members-open` keep what they test, moved to the Home card (a stack kept across a tab switch and popped by a tap on the active tab, a page mid-save, a double tap, Back during the opening). Affected test classes, then `bash scripts/android-gate.sh`: pass.
+- [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): the Members card on Home, not on the calendar (D417)`.
+- [ ] **Step 4: hand to the user.** Install the build and ask the user to check: the card on Home for a manager and a trainer, the list and a member page opened from it, Back to Home, the calendar without the button.

@@ -414,7 +414,6 @@ fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavCon
             vm,
             onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
             onBook = { day, start, provider -> nav.navigate(bookRoute(day, start, provider)) },
-            onMembers = { nav.openMembers() },
             onOpenTour = { id -> nav.navigate("appointments/tours/${android.net.Uri.encode(id)}") },
             onBookTour = { day, giver -> nav.navigate(tourNewRoute(day, giver)) },
         )
@@ -459,7 +458,14 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 // The saved stack of every tab (a notice in Inbox, or Home itself, can carry appointment pages) and, should
                 // such a page be on show (an appointment, or a Branch card page, which reads as the old role too), the
                 // pages above the root of the tab on show.
+                val shownBefore = nav.shownTab()
                 for (tab in Tab.entries) nav.clearBackStack(tab.key)
+                // Clearing Home's saved pages while another tab is on show takes the whole back stack, Home's root with it
+                // (clearBackStack restores them and pops through Home). Rebuild the usual shape: Home, the tab on show above it.
+                if (nav.currentDestination == null) {
+                    nav.navigate(Tab.Home.key)
+                    if (shownBefore != Tab.Home) nav.openTab(shownBefore)
+                }
                 val route = nav.currentDestination?.route
                 if (route?.startsWith("appointments") == true || route?.startsWith("branch/") == true) {
                     nav.popBackStack(nav.shownTab().key, inclusive = false)
@@ -537,7 +543,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
                             val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, requests = requests, scope = services.scope)
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, requests = requests, scope = services.scope)
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }

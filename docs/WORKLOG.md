@@ -3797,3 +3797,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** task 5 (D417) and the yellow steppers (D418), then the PR preparation.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(api): the local seed always books an upcoming session for the sign-in member`, not pushed. Task 5 work is uncommitted in the tree (a worker is on it); the trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-14 - Claude - Task 5: the Members card on Home (D417)
+
+**Changed files:** under `apps/android/app/src/main/kotlin/dev/omni/pilot/`: `home/HomeViewModel.kt` (`seesMembers`, every staff role), `home/HomeScreen.kt` (`onMembers`, the Members card `home-members` after the next-appointment card or line and the New tour card; the five Home cards that open a page are one `LinkCard` now, same tags, texts and look), `appointments/staff/StaffCalendarScreen.kt` (no Members button, no `onMembers`), `shell/Tabs.kt` (Home opens the members list; a role switch rebuilds the back stack when clearing Home's saved pages emptied it, see below); tests `home/HomeScreenTest.kt`, `shell/AppointmentsNavigationTest.kt`, `shell/TabStackNavigationTest.kt`; `docs/DECISIONS.md` (D417), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan (task 5, L05 row), this entry, `FILE_MANIFEST.json`.
+
+**Decision source:** the user's change list item 5 and their answer of 2026-11-14 ("Near the top (Recommended)"), quoted in D417.
+
+**Found on the way:** a role switch on the Account tab while Home had pages saved above it (the members list now, an appointment opened from Home before) left a blank screen: `clearBackStack` for Home restores those pages and pops through Home's root, emptying the whole back stack. A `worker` agent (Sonnet) built steps 1 and 2 and reopened the tab on show; Claude's review found that left Back on Account closing the app, added the test "after a role switch that cleared Home's saved pages, Back on Account still goes to Home" (failed first: Home never came), and rebuilt the usual shape, Home with the tab on show above it.
+
+**Verification:** the new Home tests failed first (9 of 27 waiting for `home-members`); `AppointmentsNavigationTest` 21 and `TabStackNavigationTest` 32 tests pass; `bash scripts/android-gate.sh`: `android: 1945 tests passed`, drift, kotlin models, strings and calendar vectors ok.
+
+**Open questions / blockers:** none; the user checks it on the emulator.
+
+**Next action:** the user checks task 5 (with D418); then task 6, and the PR preparation (the flaky Android unit tests, the full reset-and-gate run).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): the Members card on Home, not on the calendar (D417)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

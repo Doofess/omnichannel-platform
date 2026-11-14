@@ -3,18 +3,18 @@ package dev.omni.pilot.shell
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyChild
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.detail.DetailFixtures
@@ -28,8 +28,8 @@ import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.members.MemberPageFixtures
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
-import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.TestEnv
+import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.testDeskTickets
 import dev.omni.pilot.testing.testInstallationId
@@ -126,9 +126,9 @@ class TabStackNavigationTest {
     private fun tab(name: String) = rule.onNodeWithTag("tab-$name").performClick()
 
     private fun openMemberPage() {
-        tab("appointments")
-        rule.waitUntil(5_000) { exists("members-open") }
-        rule.onNodeWithTag("members-open").performClick()
+        tab("home")
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
         rule.waitUntil(5_000) { exists("member-m1") }
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("member-book") }
@@ -136,18 +136,17 @@ class TabStackNavigationTest {
 
     @Test fun `switching tabs keeps the stack, tapping the active tab pops to root`() {
         staff("manager")
-        // Appointments: calendar -> members list.
-        tab("appointments")
-        rule.waitUntil(5_000) { exists("members-open") }
-        rule.onNodeWithTag("members-open").performClick()
+        // Home: root -> members list.
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
         rule.waitUntil(5_000) { exists("members") }
         tab("account")
         rule.waitUntil(5_000) { exists("colours-link") }
-        tab("appointments")
+        tab("home")
         rule.waitUntil(5_000) { exists("members") }
-        assertTrue("another tab keeps the stack", !exists("staff-calendar"))
-        tab("appointments")
-        rule.waitUntil(5_000) { exists("staff-calendar") }
+        assertTrue("another tab keeps the stack", !exists("home"))
+        tab("home")
+        rule.waitUntil(5_000) { exists("home") }
         assertTrue("the active tab's tap pops to its root", !exists("members"))
         // Account: root -> colours.
         tab("account")
@@ -165,34 +164,32 @@ class TabStackNavigationTest {
 
     @Test fun `tapping the active tab does not leave a page that is mid-save`() {
         staff("manager")
-        tab("appointments")
-        rule.waitUntil(5_000) { exists("members-open") }
-        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
         rule.waitUntil(5_000) { exists("members") }
         // What the series form does while it saves: BlockLeaving(busy) holds the guard.
         rule.runOnUiThread { LeaveGuard.hold() }
         try {
-            tab("appointments")
+            tab("home")
             rule.waitForIdle()
-            assertTrue("the page stays while it saves", exists("members") && !exists("staff-calendar"))
+            assertTrue("the page stays while it saves", exists("members") && !exists("home"))
         } finally {
             rule.runOnUiThread { LeaveGuard.release() }
         }
-        tab("appointments")
-        rule.waitUntil(5_000) { exists("staff-calendar") }
+        tab("home")
+        rule.waitUntil(5_000) { exists("home") }
         assertTrue(!exists("members"))
     }
 
-    @Test fun `a double tap on the members button through the tab shell opens the list once`() {
+    @Test fun `a double tap on the members card through the tab shell opens the list once`() {
         staff("manager")
-        tab("appointments")
-        rule.waitUntil(5_000) { exists("members-open") }
-        val press = rule.onNodeWithTag("members-open").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        rule.waitUntil(5_000) { exists("home-members") }
+        val press = rule.onNodeWithTag("home-members").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
         rule.runOnUiThread { press(); press() }
         rule.waitUntil(5_000) { exists("members") }
         // One Back from a list pushed twice would land on the first copy.
         systemBack()
-        rule.waitUntil(5_000) { exists("staff-calendar") }
+        rule.waitUntil(5_000) { exists("home") }
         assertTrue(!exists("members"))
     }
 
@@ -212,6 +209,24 @@ class TabStackNavigationTest {
         tab("inbox")
         rule.waitUntil(5_000) { exists("inbox-list") }
         assertTrue(!exists("inbox-detail"))
+    }
+
+    @Test fun `the staff calendar has no Members button`() {
+        staff("manager")
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        assertTrue(!exists("members-open"))
+    }
+
+    @Test fun `Members opened from Home keeps the Home tab selected, and Back returns to Home`() {
+        staff("manager")
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
+        rule.waitUntil(5_000) { exists("members") }
+        rule.onNodeWithTag("tab-home").assertIsSelected()
+        systemBack()
+        rule.waitUntil(5_000) { exists("home") }
+        assertTrue(!exists("members"))
     }
 
     @Test fun `system back from the booking form returns to the calendar`() {
@@ -272,31 +287,29 @@ class TabStackNavigationTest {
 
     @Test fun `system Back while a page is still opening returns to the page that opened it`() {
         staff("manager")
-        tab("appointments")
-        rule.waitUntil(5_000) { exists("members-open") }
-        openAndBackAtOnce("members-open", backs = 1)
-        rule.waitUntil(5_000) { exists("staff-calendar") }
+        rule.waitUntil(5_000) { exists("home-members") }
+        openAndBackAtOnce("home-members", backs = 1)
+        rule.waitUntil(5_000) { exists("home") }
         assertTrue("the list that was opening is gone", !exists("members"))
     }
 
     @Test fun `system Back while another tab is still opening goes Home, as it does once the tab has settled`() {
         staff("manager")
         tab("appointments")
-        rule.waitUntil(5_000) { exists("members-open") }
+        rule.waitUntil(5_000) { exists("staff-calendar") }
         openAndBackAtOnce("tab-account", backs = 1)
         rule.waitUntil(5_000) { exists("home") }
     }
 
     @Test fun `two system Backs while a page is still opening go back one page, not two`() {
         staff("manager")
-        tab("appointments")
-        rule.waitUntil(5_000) { exists("members-open") }
-        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
         rule.waitUntil(5_000) { exists("member-m1") }
         openAndBackAtOnce("member-m1", backs = 2)
         rule.waitUntil(5_000) { exists("members") }
         assertTrue("the page that was opening is gone", !exists("member-page"))
-        assertTrue("not the calendar", !exists("staff-calendar"))
+        assertTrue("not Home", !exists("home"))
     }
 
     @Test fun `a popped member page releases its retained model`() {
@@ -309,7 +322,7 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("colours-link") }
         rule.waitForIdle()
         assertTrue("a saved entry keeps its model", memberModels().size == 1)
-        tab("appointments")
+        tab("home")
         rule.waitUntil(5_000) { exists("member-book") }
         systemBack()
         rule.waitUntil(5_000) { exists("members") }
@@ -322,7 +335,7 @@ class TabStackNavigationTest {
         openMemberPage()
         tab("account")
         rule.waitUntil(5_000) { exists("colours-link") }
-        tab("appointments")
+        tab("home")
         rule.waitUntil(5_000) { exists("member-book") }
         tap("member-book")
         rule.waitUntil(5_000) { exists("booking") }
@@ -546,8 +559,8 @@ class TabStackNavigationTest {
     @Test fun `a tab tap that pops to root releases the popped member page`() {
         val s = staff("manager")
         openMemberPage()
-        tab("appointments")
-        rule.waitUntil(5_000) { exists("staff-calendar") }
+        tab("home")
+        rule.waitUntil(5_000) { exists("home") }
         rule.waitForIdle()
         assertTrue(s.retainedKeys().toString(), s.retainedKeys().none { ":memberPage:" in it || it.startsWith("Home:members:") })
     }

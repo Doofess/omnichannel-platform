@@ -26,10 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.FreeWindow
 import dev.omni.pilot.appointments.AppointmentRow
@@ -94,7 +94,6 @@ fun StaffCalendarScreen(
     onOpen: (String) -> Unit,
     onBook: (day: LocalDate, start: String?, provider: String) -> Unit,
     modifier: Modifier = Modifier,
-    onMembers: () -> Unit = {},
     onOpenTour: (String) -> Unit = {},
     onBookTour: (day: LocalDate, giver: String?) -> Unit = { _, _ -> },
 ) {
@@ -114,10 +113,6 @@ fun StaffCalendarScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 color = c.text,
                 modifier = Modifier.padding(top = 24.dp).semantics { heading() },
-            )
-            OmniButton(
-                str(K.MEMBERS_TITLE), onClick = onMembers, variant = ButtonVariant.Secondary,
-                modifier = Modifier.testTag("members-open"),
             )
             ProviderPicker(
                 providers = state.providers,
