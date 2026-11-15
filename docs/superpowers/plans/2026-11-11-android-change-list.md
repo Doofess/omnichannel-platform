@@ -37,8 +37,8 @@
 | L01 | Branch screen: the WhatsApp number goes, it is the reception number; the code-sender number is never shown | Task 1 below (D411): built; the user checked it 2026-11-11 ("task 1 looks right") |
 | L02 | No in-app back button where Android's own back button does the job | Task 2 below (D412), with L21: built; the user approved it 2026-11-12 |
 | L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413): built; the user approved it 2026-11-12 |
-| L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | Task 4 below (D415, D416): built; the user approved it 2026-11-14; the arrows and Today turned yellow after it (D418, waits for the user's check); the map buttons stay words until Google and Waze approve their icons (step 6) |
-| L05 | The Members button moves from the appointments screen to Home | Task 5 below (D417): built; waits for the user's check |
+| L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | Task 4 below (D415, D416): built; the user approved it 2026-11-14; the arrows and Today turned yellow after it (D418, approved 2026-11-15); the map buttons stay words until Google and Waze approve their icons (step 6) |
+| L05 | The Members button moves from the appointments screen to Home | Task 5 below (D417): built; the user approved it 2026-11-15 |
 | L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first) |
 | L07 | Week and month cells become tall rectangles like Google or Outlook calendar; a manager's cell lists several appointments, one per line | open (the user adds a picture) |
 | L08 | Remove the summary text between the calendar and the previous/next buttons (week and month views) | open |
@@ -183,4 +183,4 @@ Android only. No new strings, no API or contract change; Windows unchanged. The 
 - [x] **Step 1: failing tests.** Home shows `home-members` for a trainer, consultant, receptionist and manager, not for a member; on a manager's Home it sits below `home-new-tour` and above `requests-section` and `home-sales`; on a trainer's Home below the next-appointment card; a tap opens `members` with the Home tab selected, and Android's back returns to Home; the staff calendar has no `members-open`. See them fail.
 - [x] **Step 2: the code.** The changes above. The navigation tests that used `members-open` keep what they test, moved to the Home card (a stack kept across a tab switch and popped by a tap on the active tab, a page mid-save, a double tap, Back during the opening). Affected test classes, then `bash scripts/android-gate.sh`: pass.
 - [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): the Members card on Home, not on the calendar (D417)`.
-- [ ] **Step 4: hand to the user.** Install the build and ask the user to check: the card on Home for a manager and a trainer, the list and a member page opened from it, Back to Home, the calendar without the button.
+- [x] **Step 4: hand to the user.** Install the build and ask the user to check: the card on Home for a manager and a trainer, the list and a member page opened from it, Back to Home, the calendar without the button.

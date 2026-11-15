@@ -3847,3 +3847,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks task 5 and D418 on the emulator.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(local-seed): seeded notices spread over even-length lists too`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 5 and D418 approved
+
+**Changed files:** `docs/STATUS.md` and the plan (task 5 and D418 approved, task 5 step 4 ticked), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the PC had restarted, so Docker, the local stack, the emulator and the dev API (`scripts/android-device.sh`, port 8790) were started again; the local data from `seed:local` survived. The user checked task 5 (D417: the Members card on Home for the manager and the trainer, the list and a member page from it, Back to Home, the calendar without the button, Home again after a role switch) and D418 (yellow arrows and Today on the steppers) on the emulator: "ok we can continue now".
+
+**Decision source:** the user's message of 2026-11-15. No rule changes.
+
+**Verification:** the user's check on the emulator of commits 2a4d518d and d620d264.
+
+**Open questions / blockers:** before the PR, the flaky Android tests `InboxScreenTest` (lazy-list IndexOutOfBounds) and `SelfBookingScreenTest` (NPE in RecomposeScopeImpl) need a fix, then the full reset-and-gate run. Still unanswered offers: a check for a `+972` number that is too short, a "discard changes?" prompt, and dropping `reception_phone_e164`.
+
+**Next action:** task 6 (L06, the manager's add button on the appointments screen and the week cells that do nothing on tap; find out first).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 5 and D418 approved`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
