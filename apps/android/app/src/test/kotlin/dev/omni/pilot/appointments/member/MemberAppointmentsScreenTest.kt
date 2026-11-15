@@ -18,6 +18,7 @@ import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.io.File
+import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -113,5 +114,23 @@ class MemberAppointmentsScreenTest {
         rule.waitForIdle()
         assertTrue("no count line in the month", !exists("view-count"))
         assertTrue(rule.onAllNodesWithText(hebrew(K.CALENDAR_COUNT_ONE)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `an empty day says nothing under the week strip`() {
+        // One appointment today: its block says the week has been read; then another day of the same week has none.
+        val today = JerusalemTime.today()
+        val other = if (today.dayOfWeek == DayOfWeek.SATURDAY) today.minusDays(1) else today.plusDays(1)
+        val at = ZonedDateTime.of(today, LocalTime.of(10, 0), ZoneId.of("Asia/Jerusalem")).toInstant()
+        val row = MemberFixtures.appointment("a2", startsAt = at.toString(), endsAt = at.plusSeconds(3600).toString())
+        fake.on("GET", "/branches/b1/appointments") { _ -> page(listOf(row)) }
+        show()
+        rule.waitUntil(5_000) { exists("appt-row-a2") }
+        rule.onNodeWithTag("calendar-view-day").performClick()
+        rule.waitUntil(5_000) { exists("appt-block-a2") }
+        rule.onNodeWithTag("strip-day-$other").performClick()
+        rule.waitUntil(5_000) { !exists("appt-block-a2") }
+        rule.waitForIdle()
+        assertTrue("no empty-day line", !exists("day-empty"))
+        assertTrue(rule.onAllNodesWithText(hebrew(K.CALENDAR_EMPTY_DAY)).fetchSemanticsNodes().isEmpty())
     }
 }

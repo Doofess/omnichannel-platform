@@ -188,8 +188,6 @@ private fun DayBody(
         )
         WeekStrip(week, selected, onSelect = select)
         RangeError(state)
-        val empty = state.rangeLoaded && state.range.none { JerusalemTime.localDate(it.starts_at) == selected }
-        if (empty) MutedText(str(K.CALENDAR_EMPTY_DAY), Modifier.testTag("day-empty"))
         DayTimeline(
             day = selected,
             appts = state.range,

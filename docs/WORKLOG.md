@@ -3879,3 +3879,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks task 6 on the emulator; then task 7 is L06 (the manager's add button and the week cells).
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): no count line above the week and month calendars (D419)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 6 follow-up: no empty message on an empty day or tours list (D419)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/appointments/member/MemberAppointmentsScreen.kt`, `appointments/staff/StaffCalendarScreen.kt`, `packages/strings/src/catalog.he.ts`, `catalog.en.ts`, the regenerated `strings/Generated.kt`, the tests `MemberAppointmentsScreenTest.kt` and `StaffCalendarToursTest.kt`, `docs/DECISIONS.md` (D419 widened), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan (task 6 step 5), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** after task 6's first build, Claude said it had kept two texts that were not the count line. The user: "remove that and the Tours list message". A member's day view no longer says "No appointments on this day" under the week strip (the staff day view never did), and an empty tours list shows nothing. `tours.empty.calendar` was used nowhere else and left the catalog; `calendar.empty.day` stays, since each month cell still speaks it for a day without appointments.
+
+**Decision source:** the user's message of 2026-11-15, added to D419. Claude's ruling: the appointment list's "There are no upcoming appointments." was not asked about and stays.
+
+**Verification:** the two new tests (a member's empty day; a receptionist's empty My tours list) failed first and pass now; the earlier tours test now checks the removed Hebrew text directly; the three affected classes passed; `vitest` in `packages/strings`: 38 passed; `bash scripts/android-gate.sh`: `android: 1950 tests passed, drift, kotlin models, strings and calendar vectors ok`.
+
+**Open questions / blockers:** none.
+
+**Next action:** task 7 (L06). The user approved task 6 before this build finished: "its ok. for this small change we can just move on".
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): no empty message on an empty day or tours list (D419)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

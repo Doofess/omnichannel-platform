@@ -848,7 +848,6 @@ export const en = {
   'tours.confirmBook': 'Book a tour at {time}?',
   'tours.confirmMove': 'Move the tour to {time}?',
   'tours.confirmCancel': 'Cancel the tour at {time}?',
-  'tours.empty.calendar': 'No tours in this range',
   'tours.empty.today': 'No tours today',
   'tours.a11y': 'Tour, {name}, {time}, {giver}',
   'tours.a11yErased': 'Tour, {time}, {giver}',

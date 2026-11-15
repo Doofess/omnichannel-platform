@@ -828,7 +828,6 @@ object K {
     const val TOURS_CONFIRM_BOOK = "tours.confirmBook"
     const val TOURS_CONFIRM_MOVE = "tours.confirmMove"
     const val TOURS_CONFIRM_CANCEL = "tours.confirmCancel"
-    const val TOURS_EMPTY_CALENDAR = "tours.empty.calendar"
     const val TOURS_EMPTY_TODAY = "tours.empty.today"
     const val TOURS_A11Y = "tours.a11y"
     const val TOURS_A11Y_ERASED = "tours.a11yErased"
@@ -1697,7 +1696,6 @@ internal object CatalogEn {
         "tours.confirmBook" to "Book a tour at {time}?",
         "tours.confirmMove" to "Move the tour to {time}?",
         "tours.confirmCancel" to "Cancel the tour at {time}?",
-        "tours.empty.calendar" to "No tours in this range",
         "tours.empty.today" to "No tours today",
         "tours.a11y" to "Tour, {name}, {time}, {giver}",
         "tours.a11yErased" to "Tour, {time}, {giver}",
@@ -2569,7 +2567,6 @@ internal object CatalogHe {
         "tours.confirmBook" to HeEntry.Plain("לקבוע סיור ב-{time}?"),
         "tours.confirmMove" to HeEntry.Plain("להזיז את הסיור ל-{time}?"),
         "tours.confirmCancel" to HeEntry.Plain("לבטל את הסיור ב-{time}?"),
-        "tours.empty.calendar" to HeEntry.Plain("אין סיורים בטווח הזה"),
         "tours.empty.today" to HeEntry.Plain("אין סיורים היום"),
         "tours.a11y" to HeEntry.Plain("סיור, {name}, {time}, {giver}"),
         "tours.a11yErased" to HeEntry.Plain("סיור, {time}, {giver}"),

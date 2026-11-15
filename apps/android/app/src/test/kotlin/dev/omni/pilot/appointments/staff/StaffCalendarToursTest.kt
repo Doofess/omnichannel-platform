@@ -247,11 +247,31 @@ class StaffCalendarToursTest {
         rule.waitUntil(5_000) { exists("week-grid") }
         rule.waitForIdle()
         assertTrue("no count line in the week", !exists("view-count"))
-        assertTrue(rule.onAllNodesWithText(hebrew(K.TOURS_EMPTY_CALENDAR)).fetchSemanticsNodes().isEmpty())
+        assertTrue(rule.onAllNodesWithText(NO_TOURS_HE).fetchSemanticsNodes().isEmpty())
         runBlocking { vm.setView(CalendarView.month) }
         rule.waitUntil(5_000) { exists("month-grid") }
         rule.waitForIdle()
         assertTrue("no count line in the month", !exists("view-count"))
-        assertTrue(rule.onAllNodesWithText(hebrew(K.TOURS_EMPTY_CALENDAR)).fetchSemanticsNodes().isEmpty())
+        assertTrue(rule.onAllNodesWithText(NO_TOURS_HE).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `an empty tours list says nothing`() {
+        program(tours = emptyList())
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        runBlocking {
+            vm.start()
+            vm.select(monday)
+            vm.setView(CalendarView.list)
+        }
+        show(vm)
+        rule.waitUntil(5_000) { exists("tour-list") }
+        rule.waitForIdle()
+        assertTrue("no empty message", !exists("tour-list-empty"))
+        assertTrue(rule.onAllNodesWithText(NO_TOURS_HE).fetchSemanticsNodes().isEmpty())
+    }
+
+    private companion object {
+        /** The empty message the calendar and the tours list no longer show (D419), once `tours.empty.calendar`. */
+        const val NO_TOURS_HE = "אין סיורים בטווח הזה"
     }
 }

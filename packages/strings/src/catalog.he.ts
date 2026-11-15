@@ -912,7 +912,6 @@ export const he: Record<StringKey, HeEntry> = {
   'tours.confirmBook': 'לקבוע סיור ב-{time}?',
   'tours.confirmMove': 'להזיז את הסיור ל-{time}?',
   'tours.confirmCancel': 'לבטל את הסיור ב-{time}?',
-  'tours.empty.calendar': 'אין סיורים בטווח הזה',
   'tours.empty.today': 'אין סיורים היום',
   'tours.a11y': 'סיור, {name}, {time}, {giver}',
   'tours.a11yErased': 'סיור, {time}, {giver}',

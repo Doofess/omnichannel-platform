@@ -248,7 +248,7 @@ private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, sco
     }
 }
 
-/** The tours of the next two weeks of the giver on show, by day (tour entries have no appointment list). Tags: `tour-list`, `tour-list-empty`, `tour-row-<id>`. */
+/** The tours of the next two weeks of the giver on show, by day (tour entries have no appointment list). An empty list shows nothing (D419). Tags: `tour-list`, `tour-row-<id>`. */
 @Composable
 private fun TourListBody(state: StaffCalendarState, onOpenTour: (String) -> Unit, modifier: Modifier) {
     val c = LocalOmniColors.current
@@ -257,9 +257,6 @@ private fun TourListBody(state: StaffCalendarState, onOpenTour: (String) -> Unit
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 8.dp),
     ) {
-        if (!state.loading && state.tours.isEmpty()) {
-            item(key = "empty") { MutedText(str(K.TOURS_EMPTY_CALENDAR), Modifier.testTag("tour-list-empty")) }
-        }
         val byDay = state.tours.groupBy { JerusalemTime.localDate(it.starts_at) }.toSortedMap()
         for ((day, rows) in byDay) {
             item(key = "day-$day") {
