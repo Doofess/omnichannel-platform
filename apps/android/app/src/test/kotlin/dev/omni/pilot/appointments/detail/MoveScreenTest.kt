@@ -95,7 +95,8 @@ class MoveScreenTest {
         rule.onNodeWithTag("move-open").performClick()
         rule.waitUntil(5_000) { exists("move-dialog") }
         rule.onNodeWithTag("move-confirm").performClick()
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        // The second read follows the refusal: the test thread drives the screen, so it waits by polling, not by blocking.
+        rule.waitUntil(5_000) { entered.count == 0L }
         rule.waitForIdle()
         release.countDown()
         rule.waitUntil(5_000) { !exists("time-$mon9") && exists("time-$mon9half") }

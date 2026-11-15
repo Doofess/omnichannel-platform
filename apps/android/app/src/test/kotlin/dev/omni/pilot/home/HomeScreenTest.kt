@@ -1,6 +1,6 @@
 package dev.omni.pilot.home
 
-import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -227,7 +227,8 @@ class HomeScreenTest {
     }
 
     // Members card (D417): every staff role, never a member; after the next/New tour cards, before requests and Sales.
-    private fun top(tag: String) = rule.onNodeWithTag(tag).getBoundsInRoot().top
+    // Unclipped: a card the cards above push out of the page still has its place in the order.
+    private fun top(tag: String) = rule.onNodeWithTag(tag).getUnclippedBoundsInRoot().top
 
     private fun showsMembersFor(role: ActingRole) {
         fake.on("GET", "/branches/b1/appointments", page(emptyList()))

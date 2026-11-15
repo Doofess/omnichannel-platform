@@ -1,8 +1,18 @@
 package dev.omni.pilot.testing
 
+import android.os.Looper
+import androidx.compose.runtime.MonotonicFrameClock
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.launch
 import okhttp3.Headers
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -10,8 +20,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import okio.Buffer
 
 /** One request the fake saw; [path] is relative to `/api/v1`. */
@@ -51,6 +59,27 @@ class Hold {
 }
 
 /**
+ * Where [FakeApi] runs a call. A coroutine started from a composition (its context holds the frame clock) gets its answer
+ * back on the main thread, as the app's own main dispatcher gives it. Without that, the Compose test environment's
+ * unconfined dispatcher resumes the screen's collector on whichever thread finished the call, so a view model's state
+ * (and the snapshot state `collectAsState` writes from it) changes off the main thread while the test thread composes
+ * and measures, and Compose fails at random (IndexOutOfBoundsException in a lazy list, NullPointerException in
+ * `RecomposeScopeImpl.invalidateForResult`, a condition that never holds). Any other caller runs on [Dispatchers.IO] as
+ * the app does.
+ */
+private object CallDispatcher : CoroutineDispatcher() {
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean =
+        if (context[MonotonicFrameClock] != null) Looper.myLooper() != Looper.getMainLooper() else Dispatchers.IO.isDispatchNeeded(context)
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        val clock = context[MonotonicFrameClock]
+        if (clock == null) Dispatchers.IO.dispatch(context, block) else scope.launch { clock.withFrameNanos { block.run() } }
+    }
+}
+
+/**
  * A programmable stand-in for the server: an [ApiClient] whose OkHttp client answers from per-route queues, so the
  * real call layer (headers, bodies, idempotency keys, problem decoding) is exercised without a socket. Answers are
  * used in order and the last one repeats; a route with a handler computes its answer from the request. An
@@ -62,6 +91,7 @@ class FakeApi {
     private val queues = mutableMapOf<String, ArrayDeque<Answer>>()
     private val handlers = mutableMapOf<String, (Recorded) -> Answer>()
     private val holds = mutableMapOf<String, Hold>()
+    private val holdsOnce = mutableSetOf<String>()
 
     /** Set by a test that wants the session-ending hook of the real app wiring. */
     @Volatile var onProblem: (ApiProblem) -> Unit = {}
@@ -79,8 +109,16 @@ class FakeApi {
         synchronized(lock) { handlers[key(method, path)] = handler }
     }
 
-    /** The next request to the route is recorded, then waits (outside the lock) until the returned [Hold] is released. */
-    fun hold(method: String, path: String): Hold = Hold().also { synchronized(lock) { holds[key(method, path)] = it } }
+    /**
+     * The next request to the route is recorded, then waits (outside the lock) until the returned [Hold] is released.
+     * Until then a later request to the route waits on it too, unless [once]: then only the first one is held.
+     */
+    fun hold(method: String, path: String, once: Boolean = false): Hold = Hold().also {
+        synchronized(lock) {
+            holds[key(method, path)] = it
+            if (once) holdsOnce += key(method, path) else holdsOnce -= key(method, path)
+        }
+    }
 
     fun requestsTo(method: String, path: String): List<Recorded> = requests.filter { it.method == method && it.path == path }
 
@@ -102,7 +140,8 @@ class FakeApi {
         val body = req.body?.let { b -> Buffer().also { b.writeTo(it) }.readUtf8() }.orEmpty()
         val path = req.url.encodedPath.removePrefix("/api/v1")
         val answered = answerFor(Recorded(req.method, path, req.headers, body, req.url.encodedQuery.orEmpty()))
-        synchronized(lock) { holds["${req.method} $path"] }?.arrive()
+        val route = "${req.method} $path"
+        synchronized(lock) { if (holdsOnce.remove(route)) holds.remove(route) else holds[route] }?.arrive()
         when (val answer = answered) {
             Answer.NetworkFailure -> throw IOException("simulated network failure")
             is Answer.Reply -> Response.Builder()
@@ -120,5 +159,6 @@ class FakeApi {
         client = OkHttpClient.Builder().addInterceptor(interceptor).build(),
         tokens = { "jwt-1" },
         onProblem = { onProblem(it) },
+        io = CallDispatcher,
     )
 }

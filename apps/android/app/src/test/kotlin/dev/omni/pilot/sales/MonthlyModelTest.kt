@@ -6,7 +6,6 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.sales.SalesFixtures.MONTHLY
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
-import dev.omni.pilot.testing.Hold
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -126,15 +125,15 @@ class MonthlyModelTest {
     }
 
     @Test fun `a slow answer for an old range cannot overwrite the new one`() = runBlocking {
-        val hold = Hold()
+        // A handler runs under the fake's lock, so it must not block: the held answer waits in a one-shot hold instead.
         fake.on("GET", MONTHLY) { r ->
             if (r.query == "from=2025-12&to=2026-11") {
-                hold.arrive()
                 SalesFixtures.report(SalesFixtures.month("2026-11", p = 9 to 900))
             } else {
                 SalesFixtures.report(SalesFixtures.month("2026-10", p = 1 to 100))
             }
         }
+        val hold = fake.hold("GET", MONTHLY, once = true)
         val m = model()
         val slow = launch(Dispatchers.IO) { m.load() }
         while (!hold.isReached) kotlinx.coroutines.delay(5)

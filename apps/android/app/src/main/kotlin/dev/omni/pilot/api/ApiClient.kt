@@ -7,6 +7,7 @@ import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -43,6 +44,8 @@ class ApiClient(
     private val newKey: () -> String = ::newIdempotencyKey,
     private val onProblem: (ApiProblem) -> Unit = {},
     private val timeoutMs: Long = 30_000,
+    /** Where the blocking exchange runs; a test passes its own so an answer comes back on the thread the test drives. */
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val base = baseUrl.trimEnd('/') + "/api/v1"
     private val jsonType = "application/json".toMediaType()
@@ -127,7 +130,7 @@ class ApiClient(
             builder.method(method, if (method == "GET") null else ByteArray(0).toRequestBody(null))
         }
         val call = client.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build().newCall(builder.build())
-        val raw = withContext(Dispatchers.IO) { await(call, route) }
+        val raw = withContext(io) { await(call, route) }
         if (!raw.ok) throw problemOf(raw)
         return raw
     }

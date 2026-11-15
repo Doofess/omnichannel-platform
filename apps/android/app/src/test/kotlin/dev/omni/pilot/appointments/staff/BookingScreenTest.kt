@@ -142,7 +142,8 @@ class BookingScreenTest {
         rule.onNodeWithTag("book-open").performClick()
         rule.waitUntil(5_000) { exists("book-dialog") }
         rule.onNodeWithTag("book-confirm").performClick()
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        // The second read follows the refusal: the test thread drives the screen, so it waits by polling, not by blocking.
+        rule.waitUntil(5_000) { entered.count == 0L }
         rule.waitForIdle()
         release.countDown()
         // The taken time is gone from the chips, the other stays, and nothing is chosen.
