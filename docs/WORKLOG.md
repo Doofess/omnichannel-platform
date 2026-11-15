@@ -3959,3 +3959,35 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** task 8 (L07) once the user's picture (or the go-ahead to start from a common phone calendar's month view) is in.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list` (continues after PR #117), commit `fix: review follow-ups of PR #117`, not pushed; it goes with the next PR. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Merges go through the pre-merge review
+
+**Changed files:** `.claude/rules/environment.md` (the `main` line: merging follows the user-level `pre-merge-review` skill, then `gh pr merge <PR url> --auto --merge --match-head-commit <full headRefOid>`; a fix after auto-merge is on; how to avoid the mention refusal), `docs/STATUS.md` (one line), `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**What happened:** at the user's request, claude-setup now installs a user-level skill, `pre-merge-review`, with a `PreToolUse` gate hook (claude-setup PRs #65 and #67, installed on this PC, `/setup-check`: all 4 shells match). The gate refuses a `gh pr merge` until a `/code-review high` of the PR's current head has been triaged and recorded (`gate.py record`, which also posts the triage as a PR comment), and the merge must name that head with `--match-head-commit`. It also refuses a `git push` while the branch's PR has auto-merge on. The old line here, "merged with `gh pr merge --auto --merge`", is the form the gate now refuses; it was written for the habit that caused the user's request (auto-merge turned on at PR creation, GitHub merging while the user's own review still ran). The gate counts any mention of a merge in a command's text, so a grep or a commit message that quotes the command is refused too: write such text with the file-writing tool or `git commit -F <file>`.
+
+**Decision source:** the user's 2026-11-15 choices for the skill (user level, a blocking hook, the built-in `/code-review high`, Claude triages and fixes). A working rule for Claude, not a product decision; no ledger entry.
+
+**Verification:** the gate was tested in claude-setup (`Ran 473 tests`, `OK (skipped=6)`), refused setup-check's test merge on this PC, and let claude-setup PR #67 merge after its review was recorded, with `--match-head-commit` naming the reviewed head. This PR's own review found the mention refusal in practice (a `grep` for the merge command was refused); the rule line now says how to avoid it.
+
+**Open questions / blockers:** none. Dated plans under `docs/superpowers/plans/` still show the old merge command and STATUS lines say "PR with auto-merge" for past PRs; they record past work and stay as written. The gate is Claude's (a Claude Code hook); Codex merges are not covered by it.
+
+**Next action:** the next PR here (the Android change list's follow-ups) goes through the skill before its merge.
+
+**Commit or PR / uncommitted work:** branch `docs/pre-merge-review-rule`, PR #118; its review fixes are follow-up commits on the same branch.
+
+## 2026-11-15 - Claude - Dependabot upgrades
+
+**Changed files:** `apps/api/package.json` (hono 4.13.13 to 4.13.18, `@hono/node-server` 2.1.5 to 2.1.8, vercel 64.5.0 to 65.16.0), `pnpm-workspace.yaml` (an `overrides` block), `pnpm-lock.yaml`, `docs/STATUS.md` (one line), `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**What happened:** the user asked to look at GitHub's 58 open Dependabot alerts on `main` (1 critical, 18 high, 33 moderate, 6 low) and chose one upgrade PR. Matched against the lockfile, 18 were in code that ships or runs: Hono in the API (5 advisories, each counted for `apps/api/package.json` and the lockfile), `@hono/node-server` (the local runner only) and js-yaml 4.1.1 in `electron-updater` (the Windows app reads its update feed with it). The other 40, the critical tar one included, were in build tools: the Vercel CLI (an `apps/api` devDependency that the staging-deploy skill runs), electron-builder and exceljs. None of the Hono advisories reaches the API: it uses no `csrf()`, `mount()`, `hono/css` or `validator('form')`, and a probe on 4.13.13 with the API's own shape (the `/api/v1/*` guard, sub-apps through `app.route`) ran no handler without the guard (paths with an encoded line terminator reached only the 404 handler). The direct bumps fix Hono and its server. Overrides move js-yaml to 4.3.2 and, inside the Vercel CLI, tar, minimatch 10, path-to-regexp 6 and 8, smol-toml, ajv, zod 4 to fixed versions of the same major, and undici 5.28 to 5.29 (2 of undici 5's 18 alerts; the other 16 need undici 6). These apply to the whole install, but in this lockfile they change only the Vercel CLI's tree, plus js-yaml for electron-builder and electron-updater (tar 7.5.22 and ajv 8.20 there were already above the ranges). Vercel CLI 65 alone fixed none of its own alerts; its only breaking change (65.0.0) is in `vercel traces inspect --json`, and `vercel deploy --help` still lists `--prod`, `--yes` and `--archive`.
+
+**Decision source:** the user's 2026-11-15 choice ("one upgrade PR"). Maintenance, not a product decision; no ledger entry.
+
+**Verification:** `pnpm typecheck` passed. Vitest: db 80 files, 1471 tests passed; api 94 files, 1737 tests passed (with the local stack's `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` exported as CI does); desktop 84 files, 1022 tests passed; hooks 227 tests, 0 failed. Domain: 857 passed, 1 failed, `packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`, which fails the same way in a worktree on the old lockfile: a worktree under `.claude/worktrees/` lies inside the main checkout, so the test's sibling folder is inside a repository too. The new worktree's Electron download failed once (os error 183 on `dist/locales`); `npx install-electron --no` fixed it. No database reset. Nothing under `apps/android` changed, so the Android gate was not run. Each open alert's vulnerable range, checked against the new lockfile: 22 of 58 still match. js-yaml 4.3.2, resolved as app-builder-lib and electron-updater see it, loads `electron-builder.yml` and a sample `latest.yml`, and electron-updater loads. The last staging build (2026-11-09) installed with pnpm 12.4.1 from `package.json#packageManager`, the version that reads these overrides from `pnpm-workspace.yaml`; CI uses the same through `pnpm/action-setup`. CI `check` on `b5fe263` passed (Linux runner, a plain checkout): domain 858 of 858 tests, `paths.test.ts` included, desktop 1022, db 1471, api 1737.
+
+**Open questions / blockers:** the 22 left wait for upstream major versions (undici 6 for 16 undici 5 alerts and `@fastify/busboy` in Vercel's builders, zod 3 and glob 13 in the Vercel CLI, minimatch 9/10 in electron-builder and the CLI, uuid 8 in exceljs). Whether to dismiss them on GitHub as tolerable risk or leave them open is the user's choice.
+
+**Next action:** after the merge, Dependabot rescans `main` and closes the fixed alerts; check that 22 stay open.
+
+**Commit or PR / uncommitted work:** branch `fix/dependabot-upgrades`, PR #119; its review fixes are follow-up commits on the same branch.
