@@ -3958,7 +3958,7 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 
 **Next action:** task 8 (L07) once the user's picture (or the go-ahead to start from a common phone calendar's month view) is in.
 
-**Commit or PR / uncommitted work:** branch `feat/android-change-list` (continues after PR #117), commit `fix: review follow-ups of PR #117`, not pushed; it goes with the next PR. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+**Commit or PR / uncommitted work:** commit `fix: review follow-ups of PR #117`, pushed on its own branch `fix/change-list-follow-ups` with `main` merged in, for its own PR; `feat/android-change-list` continues from the same commit. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
 
 ## 2026-11-15 - Claude - Merges go through the pre-merge review
 
