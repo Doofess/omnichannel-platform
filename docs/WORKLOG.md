@@ -3895,3 +3895,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** task 7 (L06). The user approved task 6 before this build finished: "its ok. for this small change we can just move on".
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): no empty message on an empty day or tours list (D419)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 7 (L06): a tap on an empty week spot books at that time (D420)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/WeekGrid.kt`, `appointments/staff/StaffCalendarScreen.kt`, `appointments/staff/BookingViewModel.kt`, the new test `calendar/WeekGridTest.kt`, the tests `BookingViewModelTest.kt`, `StaffCalendarScreenTest.kt`, `StaffCalendarToursTest.kt`, `docs/DECISIONS.md` (D420), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan (task 7), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** found first on the emulator: with the manager signed in, the + button shows on a provider's calendar in every view (bottom-left in Hebrew), and in the Week view only a day's heading reacted to a tap. The user kept the + button and chose that a tap on an empty week spot books at that time. A Sonnet worker built steps 1 and 2 from the plan's brief; it wrote the code before the tests and then saw three tests fail against the old `BookingViewModel` and `StaffCalendarScreen` (the `WeekGridTest` cases cannot compile against the old `WeekGrid`, which has no `onSpot`). The tapping tests use the week after today's and a taller test screen, so the past-hour check never meets an hour boundary.
+
+**Decision source:** D420, the user's list item and their answers of 2026-11-15. Claude's rulings in the row. The user's `/code-review` (run while the worker was still busy) noted that the booking form's start rule now applies to the Day view too; D420 now says what changes there (only when the tapped start is taken before the form reads the times).
+
+**Verification:** worker: 3 tests red on the old code, then `WeekGridTest` 7, `BookingViewModelTest` 51, `StaffCalendarScreenTest` 8, `StaffCalendarToursTest` 14 passed; Claude's own `bash scripts/android-gate.sh`: `android: 1963 tests passed, drift, kotlin models, strings and calendar vectors ok`.
+
+**Open questions / blockers:** the other `/code-review` findings (most on earlier tasks of this branch) are to go through before the PR.
+
+**Next action:** the user checks task 7 on the emulator; then task 8 is L07 (week and month cells like Google or Outlook calendar; the user adds a picture).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): a tap on an empty week spot books at that time (D420)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

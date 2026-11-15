@@ -3,6 +3,7 @@ package dev.omni.pilot.calendar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,14 +26,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -52,6 +57,7 @@ import dev.omni.pilot.ui.glass.motionEnabled
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 
 private val HOUR_COLUMN = 32.dp
 private const val MIN_BLOCK = 32f
@@ -60,6 +66,11 @@ private const val MIN_BLOCK = 32f
  * Seven day columns, Sunday first, on the same 06:00-23:00 axis as the day view. A column's heading opens that day;
  * today's number sits on the accent. Overlapping blocks share their column's width. Appointments outside the span are
  * counted above and below the grid.
+ *
+ * With [onSpot] a tap on an empty spot of a day column calls it with the day and the tapped hour (D420); a spot whose hour
+ * has already ended does nothing, and a tap on a block still opens that block. Each column then also offers a screen
+ * reader the action [spotLabel], which calls [onSpot] with the day and no time (today and later days only). Without
+ * [onSpot] the columns do not react.
  */
 @Composable
 fun WeekGrid(
@@ -72,6 +83,8 @@ fun WeekGrid(
     viewer: ActingRole,
     tours: List<Tour> = emptyList(),
     onTour: (String) -> Unit = {},
+    onSpot: ((LocalDate, LocalTime?) -> Unit)? = null,
+    spotLabel: String? = null,
 ) {
     val c = LocalOmniColors.current
     val today = JerusalemTime.today()
@@ -89,6 +102,7 @@ fun WeekGrid(
     val animate = motionEnabled(LocalContext.current)
     val firstTop = columns.flatMap { it.second }.filter { it.item.kind != LayoutItem.Kind.Free }.minOfOrNull { it.item.top }
     val weekStart = week.firstOrNull()
+    val spot = rememberUpdatedState(onSpot)
 
     LaunchedEffect(weekStart, firstTop != null) {
         val now = Instant.now().atZone(JerusalemTime.ZONE)
@@ -150,7 +164,28 @@ fun WeekGrid(
                     }
                 }
                 for ((d, laned, _) in columns) {
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().border(0.5.dp, c.border).testTag("week-body-$d")) {
+                    BoxWithConstraints(
+                        Modifier.weight(1f).fillMaxHeight().border(0.5.dp, c.border).testTag("week-body-$d")
+                            .then(
+                                if (onSpot == null) {
+                                    Modifier
+                                } else {
+                                    Modifier
+                                        .pointerInput(d, pxPerHour) {
+                                            detectTapGestures { at ->
+                                                val hour = (START_HOUR + (at.y / density.density / pxPerHour).toInt()).coerceIn(START_HOUR, END_HOUR - 1)
+                                                val ends = d.atTime(hour, 0).plusHours(1).atZone(JerusalemTime.ZONE).toInstant()
+                                                if (ends.isAfter(Instant.now())) spot.value?.invoke(d, LocalTime.of(hour, 0))
+                                            }
+                                        }
+                                        .semantics {
+                                            if (spotLabel != null && d >= today) {
+                                                customActions = listOf(CustomAccessibilityAction(spotLabel) { spot.value?.invoke(d, null); true })
+                                            }
+                                        }
+                                },
+                            ),
+                    ) {
                         for (h in START_HOUR..END_HOUR) {
                             Box(Modifier.offset(y = ((h - START_HOUR) * pxPerHour).dp).fillMaxWidth().height(0.5.dp).background(c.border))
                         }

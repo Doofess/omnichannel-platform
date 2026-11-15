@@ -62,6 +62,7 @@ import dev.omni.pilot.ui.glass.GlassFab
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -87,6 +88,9 @@ fun firstOfferedStart(window: FreeWindow, offered: List<dev.omni.pilot.api.model
  * A role that reads tours also gets tour entries in the picker (My tours first for a receptionist). On one, the four views
  * show the tours of that giver, the plus button opens New tour ([onBookTour] gets the day and the giver, null for My
  * tours) and a tour opens through [onOpenTour].
+ *
+ * In the Week view a tap on an empty spot of a day column does what the plus button does, for that day, under the same
+ * conditions (D420): it books at the tapped hour, or opens New tour on a tour entry.
  */
 @Composable
 fun StaffCalendarScreen(
@@ -131,7 +135,7 @@ fun StaffCalendarScreen(
                 val body = Modifier.weight(1f).padding(bottom = contentBottomPadding(8.dp))
                 when (state.view) {
                     CalendarView.day -> DayBody(vm, state, scope, onOpen, onBook, body, onOpenTour)
-                    CalendarView.week -> WeekBody(vm, state, scope, onOpen, body, onOpenTour)
+                    CalendarView.week -> WeekBody(vm, state, scope, onOpen, body, onOpenTour, onBook, onBookTour)
                     CalendarView.month -> MonthBody(vm, state, scope, body)
                     CalendarView.list -> if (state.tourKey != null) TourListBody(state, onOpenTour, body) else ListBody(vm, state, scope, onOpen, body)
                 }
@@ -202,9 +206,31 @@ private fun DayBody(
 }
 
 @Composable
-private fun WeekBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, onOpen: (String) -> Unit, modifier: Modifier, onOpenTour: (String) -> Unit) {
+private fun WeekBody(
+    vm: StaffCalendarViewModel,
+    state: StaffCalendarState,
+    scope: CoroutineScope,
+    onOpen: (String) -> Unit,
+    modifier: Modifier,
+    onOpenTour: (String) -> Unit,
+    onBook: (LocalDate, String?, String) -> Unit,
+    onBookTour: (LocalDate, String?) -> Unit,
+) {
     val selected = state.selected
     val week = JerusalemTime.weekOf(selected)
+    val provider = state.provider
+    val onSpot: ((LocalDate, LocalTime?) -> Unit)? = if (state.tourKey != null) {
+        if (state.tourBookable) {
+            { d, _ -> onBookTour(d, state.tourKey.takeIf { it != MY_TOURS_KEY }) }
+        } else {
+            null
+        }
+    } else if (provider != null && state.canBook) {
+        { d, t -> onBook(d, t?.let { d.atTime(it).atZone(JerusalemTime.ZONE).toInstant().toString() }, provider.id) }
+    } else {
+        null
+    }
+    val spotLabel = if (state.tourKey != null) str(K.TOURS_NEW) else str(K.APPOINTMENTS_ADD_BOOKING)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PeriodHeader(
             title = weekTitle(week),
@@ -223,6 +249,8 @@ private fun WeekBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scop
             viewer = vm.role,
             tours = state.tours,
             onTour = onOpenTour,
+            onSpot = onSpot,
+            spotLabel = spotLabel,
         )
     }
 }

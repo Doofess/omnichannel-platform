@@ -39,7 +39,7 @@
 | L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413): built; the user approved it 2026-11-12 |
 | L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | Task 4 below (D415, D416): built; the user approved it 2026-11-14; the arrows and Today turned yellow after it (D418, approved 2026-11-15); the map buttons stay words until Google and Waze approve their icons (step 6) |
 | L05 | The Members button moves from the appointments screen to Home | Task 5 below (D417): built; the user approved it 2026-11-15 |
-| L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first); task 7 |
+| L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | Task 7 below (D420): the + was there (the user keeps it); a tap on an empty week spot books at that time; built, waits for the user's check |
 | L07 | Week and month cells become tall rectangles like Google or Outlook calendar; a manager's cell lists several appointments, one per line | open (the user adds a picture) |
 | L08 | Remove the summary text between the calendar and the previous/next buttons (week and month views) | Task 6 below (D419), taken before L06 (user, 2026-11-15): built; the user approved it 2026-11-15 |
 | L09 | Account screen shows the signed-in person's role. Staff only; members see no role (user, 2026-11-11: "later in the settings/account screen, for staff only, add their role somewhere in there") | open (with L10; where on the screen is Claude's to propose) |
@@ -203,3 +203,25 @@ Android only. No new strings, no API or contract change; Windows unchanged. A re
 - [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): no count line above the week and month calendars (D419)`.
 - [x] **Step 4: hand to the user.** Install the build and ask the user to check: the week and month views of the staff calendar, a tours entry and a member's own calendar, with and without appointments.
 - [x] **Step 5: the user's first look (2026-11-15).** "remove that and the Tours list message": a member's day view loses "No appointments on this day" (`day-empty`) and the tours list its empty message (`tour-list-empty`); `tours.empty.calendar` leaves the catalog; `calendar.empty.day` stays for the month cells' spoken labels. Tests: a member's empty day and an empty tours list show neither, red first. Commit `fix(android): no empty message on an empty day or tours list (D419)`. The user approved the task without a second look: "its ok. for this small change we can just move on".
+
+---
+
+### Task 7 (L06): a tap on an empty week spot books at that time (D420)
+
+Android only. No new strings, no API or contract change; Windows unchanged. No styling change (a gesture only), so no `frontend-design` work.
+
+**Found first (2026-11-15):** with the manager signed in, the + button (`add-booking`) shows on a provider's calendar in every view, bottom corner (bottom-left in Hebrew); the user keeps it. In the Week view only a day's heading (`week-col-<day>`) reacts, opening that day; the day columns (`week-body-<day>`) do nothing.
+
+**Files** (Android paths under `apps/android/app/src/main/kotlin/dev/omni/pilot/`):
+- Modify: `calendar/WeekGrid.kt`. New parameters `onSpot: ((LocalDate, LocalTime?) -> Unit)? = null` and `spotLabel: String? = null`. With `onSpot`, each `week-body-<day>` column takes a tap (`pointerInput` + `detectTapGestures`): the tapped hour is `START_HOUR + floor(y / pxPerHour)` (y in dp from the column's top, clamped to `START_HOUR..END_HOUR-1`), and the tap calls `onSpot(day, LocalTime.of(hour, 0))` unless that hour on that day ends at or before now (Asia/Jerusalem). Blocks keep their own click; a tap on a block must not reach `onSpot`. Each column also gets a semantics custom action labelled `spotLabel` that calls `onSpot(day, null)`, only for today and later days. Without `onSpot` nothing changes. The KDoc says so (D420).
+- Modify: `appointments/staff/StaffCalendarScreen.kt`. `WeekBody` takes `onBook` and `onBookTour` and passes `onSpot` with the + button's conditions: on a tour entry with `state.tourBookable`, `{ d, _ -> onBookTour(d, state.tourKey.takeIf { it != MY_TOURS_KEY }) }` with `spotLabel = str(K.TOURS_NEW)`; on a provider with `state.canBook`, `{ d, t -> onBook(d, t?.let { the instant of d at t in Asia/Jerusalem, ISO-8601 }, provider.id) }` with `spotLabel = str(K.APPOINTMENTS_ADD_BOOKING)`; otherwise `null`. The screen KDoc mentions it.
+- Modify: `appointments/staff/BookingViewModel.kt`. A start that came with the form (`presetStart`) selects the earliest offered start of that day in `[preset, preset + 60 min)`; a start kept from before a reload (`cur.chosen`) still needs an exact match. A preset that is itself offered selects itself, as before.
+- Test: a new `calendar/WeekGridTest.kt`; `appointments/staff/StaffCalendarScreenTest.kt` and `StaffCalendarToursTest.kt`; `appointments/staff/BookingViewModelTest.kt`.
+- Docs: `docs/FRONTEND_PLAN.md` (change-list section), `docs/STATUS.md`, `docs/WORKLOG.md`.
+
+**Interfaces:** `WeekGrid(..., onSpot: ((LocalDate, LocalTime?) -> Unit)? = null, spotLabel: String? = null)`.
+
+- [x] **Step 1: failing tests.** `WeekGridTest` (a week after today's, so no hour has passed, plus one before it): a tap at 10:30 in a day column calls `onSpot(day, 10:00)`; a tap at the top calls it with 06:00; a tap on an appointment block calls `onAppointment` and not `onSpot`; a tap in a past week calls nothing; without `onSpot` a tap calls nothing and the column has no custom action; with it the column's custom action is labelled `spotLabel` and calls `onSpot(day, null)`. `StaffCalendarScreenTest`: a manager's week, a tap on an empty spot books that day, that hour's instant and the provider; a receptionist without consultant meetings (no + button): a tap books nothing. `StaffCalendarToursTest`: a receptionist on My tours, a tap opens New tour for that day with a null giver. `BookingViewModelTest`: a preset of 10:00 with offered 10:30 and 11:00 selects 10:30; a preset that is offered selects itself; a preset with no offered start in its hour selects nothing. See them fail.
+- [x] **Step 2: the code.** The changes above. Affected test classes, then `bash scripts/android-gate.sh`: pass.
+- [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): a tap on an empty week spot books at that time (D420)`.
+- [ ] **Step 4: hand to the user.** Install the build and ask the user to check: as the manager, a tap on an empty spot in the week opens booking for that day with a time from that hour chosen (or none when the hour is full); a tap on an appointment still opens it; as the receptionist on My tours, a tap opens New tour for that day; a spot in the past does nothing.

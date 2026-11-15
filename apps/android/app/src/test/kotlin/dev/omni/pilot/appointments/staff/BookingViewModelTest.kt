@@ -190,6 +190,27 @@ class BookingViewModelTest {
         assertEquals(Instant.parse("2026-11-02T08:00:00Z"), Instant.parse(s.chosen?.starts_at))
     }
 
+    @Test fun `a preset of 10-00 with 10-30 and 11-00 offered selects 10-30`() = runBlocking {
+        program(starts = listOf(start("2026-11-02T08:30:00.000Z"), start("2026-11-02T09:00:00.000Z")))
+        val vm = vm(args = BookArgs(monday, "2026-11-02T08:00:00Z", "s1"))
+        vm.load()
+        assertEquals("2026-11-02T08:30:00.000Z", vm.state.value.chosen?.starts_at)
+    }
+
+    @Test fun `a preset that is offered selects itself`() = runBlocking {
+        program(starts = listOf(start("2026-11-02T08:00:00.000Z"), start("2026-11-02T08:30:00.000Z")))
+        val vm = vm(args = BookArgs(monday, "2026-11-02T08:00:00Z", "s1"))
+        vm.load()
+        assertEquals("2026-11-02T08:00:00.000Z", vm.state.value.chosen?.starts_at)
+    }
+
+    @Test fun `a preset with no offered start in its hour selects nothing`() = runBlocking {
+        program(starts = listOf(start(mon9), start("2026-11-02T09:00:00.000Z")))
+        val vm = vm(args = BookArgs(monday, "2026-11-02T08:00:00Z", "s1"))
+        vm.load()
+        assertNull(vm.state.value.chosen)
+    }
+
     @Test fun `overlap asks and resends with the token`() = runBlocking {
         program()
         fake.on("POST", book, Answer.problem(409, "MEMBER_OVERLAP_CONFIRMATION_REQUIRED", overlapExtra), Answer.ok(MemberFixtures.appointment("a9", mon9)))

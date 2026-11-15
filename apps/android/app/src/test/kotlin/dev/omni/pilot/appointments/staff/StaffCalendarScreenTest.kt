@@ -1,11 +1,15 @@
 package dev.omni.pilot.appointments.staff
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
@@ -32,6 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.calendar.JerusalemTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,9 +68,18 @@ class StaffCalendarScreenTest {
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
+    private var density = 1f
+
     private class Booked(val day: LocalDate, val start: String?, val provider: String)
 
-    private fun show(role: ActingRole, providerRows: List<String>, typeRows: List<String>, booked: MutableList<Booked>): StaffCalendarViewModel {
+    private fun show(
+        role: ActingRole,
+        providerRows: List<String>,
+        typeRows: List<String>,
+        booked: MutableList<Booked>,
+        day: LocalDate = monday,
+        view: CalendarView? = null,
+    ): StaffCalendarViewModel {
         fake.on("GET", "/branches/b1/providers", page(providerRows))
         fake.on("GET", "/branches/b1/appointment-types", page(typeRows))
         fake.on("GET", "/branches/b1/calendar", page(emptyList()))
@@ -86,10 +100,12 @@ class StaffCalendarScreenTest {
         val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meStaff(role)), prefs)
         runBlocking {
             vm.start()
-            vm.select(monday)
+            vm.select(day)
+            if (view != null) vm.setView(view)
         }
         rule.setOmni {
-            StaffCalendarScreen(vm, onOpen = {}, onBook = { day, start, provider -> booked += Booked(day, start, provider) })
+            density = LocalDensity.current.density
+            StaffCalendarScreen(vm, onOpen = {}, onBook = { d, start, provider -> booked += Booked(d, start, provider) })
         }
         return vm
     }
@@ -114,6 +130,31 @@ class StaffCalendarScreenTest {
         assertEquals(monday, b.day)
         assertEquals("s1", b.provider)
         assertEquals(null, b.start)
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+    fun `a tap on an empty spot in a manager's week books that day, that hour and the provider`() {
+        val booked = mutableListOf<Booked>()
+        val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
+        show(ActingRole.manager, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), booked, day = day, view = CalendarView.week)
+        rule.waitUntil(5_000) { exists("week-body-$day") }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 48f * density)) }
+        val b = booked.single()
+        assertEquals(day, b.day)
+        assertEquals("s1", b.provider)
+        assertEquals(day.atTime(10, 0).atZone(JerusalemTime.ZONE).toInstant(), Instant.parse(b.start))
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+    fun `a tap on an empty spot books nothing for a receptionist without consultant meetings`() {
+        val booked = mutableListOf<Booked>()
+        val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
+        show(ActingRole.receptionist, listOf(providerJson("c1", "consultant")), listOf(typeJson("t1", "trainer_session")), booked, day = day, view = CalendarView.week)
+        rule.waitUntil(5_000) { exists("week-body-$day") }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 48f * density)) }
+        rule.waitForIdle()
+        assertTrue(!exists("add-booking"))
+        assertTrue(booked.isEmpty())
     }
 
     @Test fun `the plus button stays above a success note`() {

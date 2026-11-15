@@ -1,12 +1,16 @@
 package dev.omni.pilot.appointments.staff
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
@@ -14,6 +18,7 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.appointments.staff.StaffFixtures.providerJson
 import dev.omni.pilot.appointments.staff.StaffFixtures.typeJson
 import dev.omni.pilot.appointments.staff.ToursFixtures.BASE
@@ -201,6 +206,23 @@ class StaffCalendarToursTest {
         assertFalse("tour mode has no appointment booking", exists("add-booking"))
         rule.onNodeWithTag("add-tour").performClick()
         assertEquals(listOf(monday to null), booked)
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+    fun `a tap on an empty week spot on My tours opens New tour for that day with no giver`() {
+        program()
+        val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
+        val booked = mutableListOf<Pair<LocalDate, String?>>()
+        val rec = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        runBlocking { rec.start(); rec.select(day); rec.setView(CalendarView.week) }
+        var density = 1f
+        rule.setOmni {
+            density = LocalDensity.current.density
+            StaffCalendarScreen(rec, onOpen = {}, onBook = { _, _, _ -> }, onBookTour = { d, g -> booked += d to g })
+        }
+        rule.waitUntil(5_000) { exists("week-body-$day") }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 48f * density)) }
+        assertEquals(listOf(day to null), booked)
     }
 
     @Test fun `a manager on a giver entry books for that giver`() {
