@@ -3943,3 +3943,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** push the branch, open the PR and merge it with `gh pr merge --auto --merge` after the CI `check`; then task 8 (L07) once the user's picture is in.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commits `test(android): answers reach Compose on the main thread in tests; no 30 s wait in MonthlyModelTest`, `fix: no role literals in the local seed; an import-approval test date that expired` and `docs: verification before the first change-list PR`. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Merges go through the pre-merge review
+
+**Changed files:** `.claude/rules/environment.md` (the `main` line: merge only after the user-level `pre-merge-review` skill, then `gh pr merge <PR url> --auto --merge --match-head-commit <full headRefOid>`), `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**What happened:** at the user's request, claude-setup now installs a user-level skill, `pre-merge-review`, with a `PreToolUse` gate hook (claude-setup PRs #65 and #67, installed on this PC, `/setup-check`: all 4 shells match). The gate refuses a `gh pr merge` until a `/code-review high` of the PR's current head has been triaged and recorded (`gate.py record`, which also posts the triage as a PR comment), and the merge must name that head with `--match-head-commit`. It also refuses a `git push` while the branch's PR has auto-merge on. The old line here, "merged with `gh pr merge --auto --merge`", is the form the gate now refuses; it was written for the habit that caused the user's request (auto-merge turned on at PR creation, GitHub merging while the user's own review still ran). The gate counts any mention of a merge in a command's text, so a grep or a commit message that quotes the command is refused too: write such text with the file-writing tool or `git commit -F <file>`.
+
+**Decision source:** the user's 2026-11-15 choices for the skill (user level, a blocking hook, the built-in `/code-review high`, Claude triages and fixes). A working rule for Claude, not a product decision; no ledger entry.
+
+**Verification:** the rule text only; the gate itself was tested in claude-setup (`Ran 473 tests`, `OK (skipped=6)`) and refused a test merge on this PC.
+
+**Open questions / blockers:** none. Dated plans under `docs/superpowers/plans/` still show the old merge command; they record past work and stay as written.
+
+**Next action:** the next PR here (the Android change list's follow-ups) goes through the skill before its merge.
+
+**Commit or PR / uncommitted work:** branch `docs/pre-merge-review-rule`, one commit.
