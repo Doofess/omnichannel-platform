@@ -12,6 +12,7 @@ overrides:
   # electron-updater (Windows app) and electron-builder pull js-yaml 4.1.1; 4.3.2 fixes the quadratic-CPU advisories.
   "js-yaml@>=4.0.0 <4.3.2": 4.3.2
   # The Vercel CLI (apps/api devDependency, used only to deploy staging) pins these; each moves within its own major.
+  # They apply to the whole install. Drop each one once `pnpm why <name>` shows no version left in its range.
   "tar@>=7.0.0 <7.5.21": 7.5.22
   "minimatch@>=10.0.0 <10.2.3": 10.2.6
   "path-to-regexp@>=6.0.0 <6.3.0": 6.3.0
