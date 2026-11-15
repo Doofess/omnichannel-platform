@@ -203,18 +203,6 @@ private fun DayBody(
 }
 
 @Composable
-private fun CountLine(count: Int, emptyKey: String) {
-    MutedText(
-        when (count) {
-            0 -> str(emptyKey)
-            1 -> str(K.CALENDAR_COUNT_ONE)
-            else -> str(K.CALENDAR_COUNT, "n" to count)
-        },
-        Modifier.testTag("view-count"),
-    )
-}
-
-@Composable
 private fun WeekBody(
     vm: MemberAppointmentsViewModel,
     state: MemberAppointmentsState,
@@ -237,7 +225,6 @@ private fun WeekBody(
             testTag = "week-header",
         )
         RangeError(state)
-        if (state.rangeLoaded) CountLine(state.range.size, K.CALENDAR_EMPTY_WEEK)
         WeekGrid(week, state.range, onDay = drill, onAppointment = onOpen, modifier = Modifier.weight(1f), viewer = ROLE)
     }
 }
@@ -267,7 +254,6 @@ private fun MonthBody(
             testTag = "month-header",
         )
         RangeError(state)
-        if (state.rangeLoaded) CountLine(state.range.size, K.CALENDAR_EMPTY_MONTH)
         MonthGrid(first.year, first.monthValue, counts, selected, onDay = drill)
     }
 }

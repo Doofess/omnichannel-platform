@@ -39,9 +39,9 @@
 | L03 | Gallery is not its own screen when viewing a branch, only when a manager adds to it from the edit screen | Task 3 below (D413): built; the user approved it 2026-11-12 |
 | L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | Task 4 below (D415, D416): built; the user approved it 2026-11-14; the arrows and Today turned yellow after it (D418, approved 2026-11-15); the map buttons stay words until Google and Waze approve their icons (step 6) |
 | L05 | The Members button moves from the appointments screen to Home | Task 5 below (D417): built; the user approved it 2026-11-15 |
-| L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first) |
+| L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | open (find out first); next after task 6 |
 | L07 | Week and month cells become tall rectangles like Google or Outlook calendar; a manager's cell lists several appointments, one per line | open (the user adds a picture) |
-| L08 | Remove the summary text between the calendar and the previous/next buttons (week and month views) | open |
+| L08 | Remove the summary text between the calendar and the previous/next buttons (week and month views) | Task 6 below (D419), taken before L06 (user, 2026-11-15): built; waits for the user's check |
 | L09 | Account screen shows the signed-in person's role. Staff only; members see no role (user, 2026-11-11: "later in the settings/account screen, for staff only, add their role somewhere in there") | open (with L10; where on the screen is Claude's to propose) |
 | L10 | Account becomes Settings, with the account inside it; appointment colours on the same screen, not a sub-screen | open |
 | L11 | Switching tabs in the bottom bar forgets the sub-screens that were open | open |
@@ -184,3 +184,21 @@ Android only. No new strings, no API or contract change; Windows unchanged. The 
 - [x] **Step 2: the code.** The changes above. The navigation tests that used `members-open` keep what they test, moved to the Home card (a stack kept across a tab switch and popped by a tap on the active tab, a page mid-save, a double tap, Back during the opening). Affected test classes, then `bash scripts/android-gate.sh`: pass.
 - [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): the Members card on Home, not on the calendar (D417)`.
 - [x] **Step 4: hand to the user.** Install the build and ask the user to check: the card on Home for a manager and a trainer, the list and a member page opened from it, Back to Home, the calendar without the button.
+
+---
+
+### Task 6 (L08): no count line above the calendars (D419)
+
+Android only. No new strings, no API or contract change; Windows unchanged. A removal, so no styling work: the grid moves up to sit 8 dp under the stepper, as the column's spacing already gives.
+
+**Files** (Android paths under `apps/android/app/src/main/kotlin/dev/omni/pilot/`):
+- Modify: `appointments/staff/StaffCalendarScreen.kt`: `WeekBody` and `MonthBody` lose their `CountLine` call; the private `CountLine` goes.
+- Modify: `appointments/member/MemberAppointmentsScreen.kt`: the same in its `WeekBody` and `MonthBody`; its private `CountLine` goes. `RangeError` stays.
+- Modify: `packages/strings/src/catalog.he.ts` and `catalog.en.ts`: `calendar.empty.week` and `calendar.empty.month` go (used nowhere else, Windows included); then `npx -y pnpm@12.4.1 strings:kotlin`. `calendar.count`, `calendar.countOne` and `calendar.empty.day` stay (the month cells' spoken labels and the day view).
+- Test: `appointments/staff/StaffCalendarScreenTest.kt`, `appointments/staff/StaffCalendarToursTest.kt`, `appointments/member/MemberAppointmentsScreenTest.kt`.
+- Docs: `docs/FRONTEND_PLAN.md` (change-list section), `docs/STATUS.md`, `docs/WORKLOG.md`.
+
+- [x] **Step 1: failing tests.** Staff calendar (manager): the week and the month with one appointment, and an empty month, show no `view-count` node and no "1 appointment" text, and the grid is there. Tours entry (receptionist, My tours): the week and the month with no tours show no `view-count` and no "No tours in this range". Member: after the week's and the month's appointments are read, no `view-count`. See them fail.
+- [x] **Step 2: the code.** The changes above. Affected test classes, the strings tests, then `bash scripts/android-gate.sh`: pass.
+- [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): no count line above the week and month calendars (D419)`.
+- [ ] **Step 4: hand to the user.** Install the build and ask the user to check: the week and month views of the staff calendar, a tours entry and a member's own calendar, with and without appointments.

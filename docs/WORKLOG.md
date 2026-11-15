@@ -3863,3 +3863,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** task 6 (L06, the manager's add button on the appointments screen and the week cells that do nothing on tap; find out first).
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 5 and D418 approved`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 6 (L08): no count line above the calendars (D419)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/appointments/staff/StaffCalendarScreen.kt`, `appointments/member/MemberAppointmentsScreen.kt`, `packages/strings/src/catalog.he.ts`, `catalog.en.ts`, the regenerated `strings/Generated.kt`, the tests `StaffCalendarScreenTest.kt`, `StaffCalendarToursTest.kt`, `MemberAppointmentsScreenTest.kt`, `docs/DECISIONS.md` (D419), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan (task 6), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** while checking task 5 the user wrote "The sum of appointments in the appointment screen isn't needed", which is list item L08. Asked through `AskUserQuestion`, they chose to take it now, before L06; to drop the empty message too; and to change every calendar. The week and month views lose the line between the stepper and the grid ("12 appointments", "1 appointment", "No appointments this week/month", "No tours in this range"). The strings `calendar.empty.week` and `calendar.empty.month` were used nowhere else (Windows included) and left the catalog; the generated Kotlin moved its chunk boundaries with them.
+
+**Decision source:** D419, the user's list item and their answers of 2026-11-15. Claude's rulings in the row: the month cells keep the count in their spoken label; the day view's "No appointments on this day" and the tours list's empty message stay; Windows unchanged.
+
+**Verification:** the three new tests (staff week and month with one appointment and an empty month; a receptionist's My tours week and month with no tours; a member's week and month after the period's appointments are read) failed first on the count line and pass now; the four affected classes, 27 tests, passed; `vitest` in `packages/strings`: 38 passed; `bash scripts/android-gate.sh`: `android: 1948 tests passed, drift, kotlin models, strings and calendar vectors ok`.
+
+**Open questions / blockers:** none for this task. The member's day view still says "No appointments on this day" under the week strip; it can go too if the user wants.
+
+**Next action:** the user checks task 6 on the emulator; then task 7 is L06 (the manager's add button and the week cells).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): no count line above the week and month calendars (D419)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

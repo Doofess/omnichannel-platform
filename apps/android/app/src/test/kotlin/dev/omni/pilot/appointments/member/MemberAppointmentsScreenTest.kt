@@ -3,12 +3,14 @@ package dev.omni.pilot.appointments.member
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.page
+import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.shell.Prefs
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
@@ -16,6 +18,9 @@ import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.io.File
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,5 +93,25 @@ class MemberAppointmentsScreenTest {
         // A member's week asks for confirmed appointments in range, never for free time.
         assertTrue(fake.requestsTo("GET", "/branches/b1/availability").isEmpty())
         assertTrue(fake.requestsTo("GET", "/branches/b1/appointments").any { it.query.contains("status=confirmed") })
+    }
+
+    @Test fun `the week and month show no count line`() {
+        // One appointment today, so the week's block and the month's dot say the period's appointments have been read.
+        val today = JerusalemTime.today()
+        val at = ZonedDateTime.of(today, LocalTime.of(10, 0), ZoneId.of("Asia/Jerusalem")).toInstant()
+        val row = MemberFixtures.appointment("a2", startsAt = at.toString(), endsAt = at.plusSeconds(3600).toString())
+        fake.on("GET", "/branches/b1/appointments") { _ -> page(listOf(row)) }
+        show()
+        rule.waitUntil(5_000) { exists("appt-row-a2") }
+        rule.onNodeWithTag("calendar-view-week").performClick()
+        rule.waitUntil(5_000) { exists("week-grid") && exists("appt-block-a2") }
+        rule.waitForIdle()
+        assertTrue("no count line in the week", !exists("view-count"))
+        assertTrue(rule.onAllNodesWithText(hebrew(K.CALENDAR_COUNT_ONE)).fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("calendar-view-month").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("month-dot-$today"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+        assertTrue("no count line in the month", !exists("view-count"))
+        assertTrue(rule.onAllNodesWithText(hebrew(K.CALENDAR_COUNT_ONE)).fetchSemanticsNodes().isEmpty())
     }
 }

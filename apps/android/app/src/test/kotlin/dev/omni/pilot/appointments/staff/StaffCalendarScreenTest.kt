@@ -2,6 +2,7 @@ package dev.omni.pilot.appointments.staff
 
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -15,8 +16,10 @@ import dev.omni.pilot.appointments.staff.StaffFixtures.freeJson
 import dev.omni.pilot.appointments.staff.StaffFixtures.providerJson
 import dev.omni.pilot.appointments.staff.StaffFixtures.typeJson
 import dev.omni.pilot.shell.Prefs
+import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import dev.omni.pilot.ui.Feedback
 import java.io.File
@@ -26,6 +29,7 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.query
 import kotlinx.coroutines.CoroutineScope
@@ -169,5 +173,36 @@ class StaffCalendarScreenTest {
         rule.waitForIdle()
         release.countDown()
         rule.waitUntil(5_000) { exists("appt-block-a1") }
+    }
+
+    /** D419: nothing between the stepper and the grid, neither a count nor an empty message. */
+    private fun noCountLine() {
+        rule.waitForIdle()
+        assertTrue("no count line", !exists("view-count"))
+        assertTrue("no count text", rule.onAllNodesWithText(hebrew(K.CALENDAR_COUNT_ONE)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `the week and month show no count line, with an appointment or without`() {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(availabilityJson(emptyList(), emptyList())))
+        val rows = AtomicReference(listOf(MemberFixtures.appointment("a1")))
+        fake.on("GET", "/branches/b1/calendar") { _ -> page(rows.get()) }
+        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), prefs)
+        runBlocking {
+            vm.start()
+            vm.select(monday)
+            vm.setView(CalendarView.week)
+        }
+        rule.setOmni { StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> }) }
+        rule.waitUntil(5_000) { exists("week-grid") && exists("appt-block-a1") }
+        noCountLine()
+        runBlocking { vm.setView(CalendarView.month) }
+        rule.waitUntil(5_000) { exists("month-grid") && rule.onAllNodes(hasTestTag("month-dot-$monday"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        noCountLine()
+        rows.set(emptyList())
+        runBlocking { vm.next() }
+        rule.waitUntil(5_000) { exists("month-day-2026-12-01") }
+        noCountLine()
     }
 }

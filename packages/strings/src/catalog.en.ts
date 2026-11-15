@@ -200,8 +200,6 @@ export const en = {
   'calendar.count': '{n} appointments',
   'calendar.countOne': '1 appointment',
   'calendar.empty.day': 'No appointments on this day',
-  'calendar.empty.week': 'No appointments this week',
-  'calendar.empty.month': 'No appointments this month',
   'booking.jumped': 'This week has no free times, so the first week with free times is shown.',
   'booking.noneSoon': 'No free times in the coming month.',
   'booking.chooseConsultant': 'Choose a consultant',

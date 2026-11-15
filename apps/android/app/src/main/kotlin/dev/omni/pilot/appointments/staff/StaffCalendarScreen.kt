@@ -159,18 +159,6 @@ fun StaffCalendarScreen(
 }
 
 @Composable
-private fun CountLine(count: Int, emptyKey: String) {
-    MutedText(
-        when (count) {
-            0 -> str(emptyKey)
-            1 -> str(K.CALENDAR_COUNT_ONE)
-            else -> str(K.CALENDAR_COUNT, "n" to count)
-        },
-        Modifier.testTag("view-count"),
-    )
-}
-
-@Composable
 private fun DayBody(
     vm: StaffCalendarViewModel,
     state: StaffCalendarState,
@@ -227,7 +215,6 @@ private fun WeekBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scop
             onToday = if (JerusalemTime.today() in week) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
             testTag = "week-header",
         )
-        if (!state.loading) CountLine(if (state.tourKey != null) state.tours.size else state.appts.size, if (state.tourKey != null) K.TOURS_EMPTY_CALENDAR else K.CALENDAR_EMPTY_WEEK)
         WeekGrid(
             week, state.appts,
             onDay = { d -> scope.launch { vm.openDay(d) } },
@@ -257,7 +244,6 @@ private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, sco
             onToday = if (JerusalemTime.today().withDayOfMonth(1) == first) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
             testTag = "month-header",
         )
-        if (!state.loading) CountLine(state.appts.size + state.tours.size, if (state.tourKey != null) K.TOURS_EMPTY_CALENDAR else K.CALENDAR_EMPTY_MONTH)
         MonthGrid(first.year, first.monthValue, counts, selected, onDay = { d -> scope.launch { vm.openDay(d) } })
     }
 }
