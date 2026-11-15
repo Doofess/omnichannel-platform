@@ -258,7 +258,7 @@ export async function seedNotices(
               select ${apptId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${memberId}::uuid, ${sid(trainer.key)}::uuid,
                      ${trainerProfile.id}::uuid, t.id, t.kind, ${startsAt.toString()}::timestamptz,
                      ${startsAt.add({ minutes: 60 }).toString()}::timestamptz, ${win.period_id}::uuid, ${win.id}::uuid,
-                     t.name_he, t.name_en, t.color, 60, ${seedAccountId}::uuid, ${sid(trainer.key)}::uuid, 'trainer',
+                     t.name_he, t.name_en, t.color, 60, ${seedAccountId}::uuid, ${sid(trainer.key)}::uuid, ${ROLE.trainer}::text,
                      'cancelled', ${startsAt.subtract({ hours: 3 }).toString()}::timestamptz, 'המתאמן חולה', false
                 from app.appointment_types t where t.id = ${sessionType.id}::uuid`;
             // an approved request's session is already back to its package, so the package is not touched for it
@@ -271,7 +271,7 @@ export async function seedNotices(
                 (id, organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta, reason, actor_user_id,
                  actor_staff_id, actor_role, actor_session_id, operation_id)
               values (${sid(`nc-session:${r.key}:consume`)}, ${orgId}, ${branchId}, ${memberId}, ${packageId}, ${apptId}, 'consume', -1,
-                      'booking', ${seedAccountId}, ${sid(trainer.key)}, 'trainer', null, ${await operation()})`;
+                      'booking', ${seedAccountId}, ${sid(trainer.key)}, ${ROLE.trainer}, null, ${await operation()})`;
           }
           // the request: an earlier run pointed it at a confirmed session; an open one is re-pointed, a closed one (immutable) is replaced
           if (old !== undefined && old.appointment_id !== apptId) {

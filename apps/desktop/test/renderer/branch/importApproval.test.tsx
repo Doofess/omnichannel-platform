@@ -192,7 +192,7 @@ describe('import approval window', () => {
   });
 
   it('an_approved_batch_shows_approved_and_no_button', async () => {
-    const { host } = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: '2026-11-05T10:00:00.000Z' })] });
+    const { host } = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString() })] });
     await flush();
     expect(host.textContent).toContain('הייבוא אושר.');
     expect(buttonByText(host, 'אישור הייבוא')).toBeNull();
