@@ -3958,4 +3958,4 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 
 **Next action:** the next PR here (the Android change list's follow-ups) goes through the skill before its merge.
 
-**Commit or PR / uncommitted work:** branch `docs/pre-merge-review-rule`, one commit.
+**Commit or PR / uncommitted work:** branch `docs/pre-merge-review-rule`, PR #118; its review fixes are follow-up commits on the same branch.
