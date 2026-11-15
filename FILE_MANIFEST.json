@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 293639,
-      "sha256": "b6395c2fa211c276f83ae563c7d3f9e0717c95dd7cec7628f34e6946b53cc47d"
+      "bytes": 296486,
+      "sha256": "382b5e908e2d0242251ba4818c080154c2b8b24c31479a1d9d975860e0642481"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 39949,
-      "sha256": "eebf30efe9ef49e330eb49650d11e57e27c3889c92afbea89c06bf790301be78"
+      "bytes": 44561,
+      "sha256": "7aa2fd670b5b95defed352ea2e2c0b2d899027101990f57cd1e2a26c08f62431"
     }
   ]
 }

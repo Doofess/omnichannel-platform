@@ -29,6 +29,7 @@
 - Task 2: Android's back (button or gesture) while a save is running on an edit screen must stay blocked; back on the code screen while a code check is running must do nothing; the branch page opened before sign-in must return to sign-in, not leave the app; a double back tap must not pop two screens.
 - Task 3: after the gallery or location editor saves and returns to the edit screen, a Save there must not fail on a stale version, and text typed before opening the editor must still be there; the popup over the branch page before sign-in; right-to-left swipe order in the popup and scroll order in the row; a branch with no pictures (no row) and with one picture (no swipe); a picture whose signed link has expired.
 - Task 4: an arrow-only stepper must still say its word to a screen reader and point the reading direction's way in Hebrew and English; a stepper with one side missing keeps the title centred; an icon beside text must not make a narrow button's Hebrew text wrap badly (the price and staff rows have two buttons side by side); no brand file for Google Maps or Waze may be in the repository before its approval (D416).
+- Task 8: a day with more items than fit ("+N" plus the chips shown equals the day's items); February 2026 (four weeks) and a six-week month; a large font; the + button over the last week's corner cell; a cancelled appointment and a tour in a month cell; dark mode under Gold's theme (today's circle stays yellow with dark digits).
 
 ## The list
 
@@ -40,7 +41,7 @@
 | L04 | Icons instead of text on buttons where intuitive (map location, previous and next week as arrows) | Task 4 below (D415, D416): built; the user approved it 2026-11-14; the arrows and Today turned yellow after it (D418, approved 2026-11-15); the map buttons stay words until Google and Waze approve their icons (step 6) |
 | L05 | The Members button moves from the appointments screen to Home | Task 5 below (D417): built; the user approved it 2026-11-15 |
 | L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | Task 7 below (D420): the + was there (the user keeps it); a tap on an empty week spot books at that time; built; the user approved it 2026-11-15 |
-| L07 | Week and month cells become tall rectangles like Google or Outlook calendar; a manager's cell lists several appointments, one per line | open (the user adds a picture) |
+| L07 | Week and month cells become tall rectangles like Google or Outlook calendar; a manager's cell lists several appointments, one per line | Task 8 below (D421), from the user's Outlook picture (2026-11-15): an Outlook-like month with one chip per appointment and taller week hours |
 | L08 | Remove the summary text between the calendar and the previous/next buttons (week and month views) | Task 6 below (D419), taken before L06 (user, 2026-11-15): built; the user approved it 2026-11-15 |
 | L09 | Account screen shows the signed-in person's role. Staff only; members see no role (user, 2026-11-11: "later in the settings/account screen, for staff only, add their role somewhere in there") | open (with L10; where on the screen is Claude's to propose) |
 | L10 | Account becomes Settings, with the account inside it; appointment colours on the same screen, not a sub-screen | open |
@@ -225,3 +226,24 @@ Android only. No new strings, no API or contract change; Windows unchanged. No s
 - [x] **Step 2: the code.** The changes above. Affected test classes, then `bash scripts/android-gate.sh`: pass.
 - [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): a tap on an empty week spot books at that time (D420)`.
 - [x] **Step 4: hand to the user.** Install the build and ask the user to check: as the manager, a tap on an empty spot in the week opens booking for that day with a time from that hour chosen (or none when the hour is full); a tap on an appointment still opens it; as the receptionist on My tours, a tap opens New tour for that day; a spot in the past does nothing.
+
+---
+
+### Task 8 (L07): tall month cells, one line per appointment, taller week hours (D421)
+
+Android only. No new strings ("+N" is digits), no API or contract change; Windows unchanged. Styling change: `frontend-design` loaded; the look follows the user's Outlook picture within D143/D144 (today on the accent circle with `onAccent` digits, never yellow text on white).
+
+**Files** (Android paths under `apps/android/app/src/main/kotlin/dev/omni/pilot/`):
+- Modify: `calendar/MonthGrid.kt`. `MonthGrid` takes the appointments and tours instead of a count map. Each day of the month gets its items (appointments and tours by their Asia/Jerusalem start date, in start order, ties by id). One continuous grid: the weekday letters (24 dp), then the weeks, all the same height, (height - letters) / weeks and at least 64 dp; when that does not fit, the grid scrolls. A cell has 0.5 dp lines (as the week grid), the `surface` fill for the selected day of the month, else `bg`; at the top centre the day's number in a 22 dp circle, on `accent` with `onAccent` digits for today (tag `month-today`), else plain; then the chips, 16 dp tall (more under a larger font), 2 dp apart, the cell's width less 2 dp a side: a 4 dp-rounded `blockLook` tint with a 3 dp bar on the leading edge and the start time (`JerusalemTime.formatTime`, 11 sp bold, LTR, one line, clipped); cancelled: `surface`, muted bar, struck time; a tour chip uses `tourSwatch` and "◆" before the time. Tags `month-chip-<id>`. When the day has more items than lines fit, the last line is "+N" (muted, LTR, centred, tag `month-more-<date>`), where N plus the chips shown is the day's item count. The neighbouring months' days keep a muted number, no chips, 0.4 alpha and no tap. The spoken label (the day and its count) and the tags `month-grid`, `month-week-<w>`, `month-day-<date>` stay; `month-dot-<date>` goes. The KDoc says so (D421).
+- Modify: `calendar/WeekGrid.kt`: the `pxPerHour` default becomes 72 (D421 in the KDoc).
+- Modify: `appointments/staff/StaffCalendarScreen.kt`, `MonthBody`: the column no longer scrolls; `MonthGrid` gets `state.appts`, `state.tours` and `Modifier.weight(1f)`; the count map goes.
+- Modify: `appointments/member/MemberAppointmentsScreen.kt`, `MonthBody`: the same with `state.range` and no tours.
+- Test: `calendar/MonthGridTest.kt`, `calendar/WeekGridTest.kt`, `appointments/staff/StaffCalendarScreenTest.kt`, `appointments/staff/StaffCalendarToursTest.kt`, `appointments/member/MemberAppointmentsScreenTest.kt`.
+- Docs: `docs/DECISIONS.md` (D421), `docs/FRONTEND_PLAN.md` (change-list section), `docs/STATUS.md`, `docs/WORKLOG.md`.
+
+**Interfaces:** `MonthGrid(year: Int, month: Int, appts: List<Appointment>, selected: LocalDate, onDay: (LocalDate) -> Unit, modifier: Modifier = Modifier, tours: List<Tour> = emptyList())`.
+
+- [ ] **Step 1: failing tests.** `MonthGridTest`: the existing four on the new signature; a day with two appointments shows two chips with their start times in start order and keeps its count label, a day without has none; a tour chip shows the diamond and its time; ten items on a day in 80 dp rows show fewer than ten chips and a "+N" line whose N plus the chips is ten; in a 600 dp box the five weeks of October 2026 share the height ((600 - 24) / 5 dp each); in a 200 dp box each week is 64 dp and the last week still exists; today's number has `month-today` in the current month; a neighbouring day's appointment gets no chip. `WeekGridTest`: the tap test at the new hour height, and a day column is 17 x 72 dp tall. Screen tests: the month waits on a chip, not a dot. See them fail.
+- [ ] **Step 2: the code.** The changes above. Affected test classes, then `bash scripts/android-gate.sh`: pass.
+- [ ] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): tall month cells with one line per appointment, taller week hours (D421)`.
+- [ ] **Step 4: hand to the user.** Install the build and ask the user to check: as the manager, a month with several appointments on a day (chips, "+N", a tap opens the day), today and the selected day, a tours entry's month, a member's own month, the week's taller hours, and dark mode.
