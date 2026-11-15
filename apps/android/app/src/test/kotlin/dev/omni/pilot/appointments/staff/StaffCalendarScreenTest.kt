@@ -2,7 +2,12 @@ package dev.omni.pilot.appointments.staff
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -67,6 +72,9 @@ class StaffCalendarScreenTest {
     }
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    /** On screen, not just composed: a neighbour page may stay composed beside the one on show, clipped to nothing. */
+    private fun shown(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().any { it.boundsInRoot.width > 100f && it.boundsInRoot.height > 100f }
 
     private var density = 1f
 
@@ -245,5 +253,110 @@ class StaffCalendarScreenTest {
         runBlocking { vm.next() }
         rule.waitUntil(5_000) { exists("month-day-2026-12-01") }
         noCountLine()
+    }
+
+    // ---- D422, D423: the top row and the swipes
+
+    private fun monthName(m: Int, year: Int) =
+        hebrew("calendar.month.$m") + if (year == JerusalemTime.today().year) "" else " " + dev.omni.pilot.ui.isolate(year.toString())
+
+    /** A manager on one trainer, with one appointment (a1, Monday 2 November 2026) returned for every range asked. */
+    private fun showCalendar(view: CalendarView, day: LocalDate = monday): StaffCalendarViewModel {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(availabilityJson(emptyList(), emptyList())))
+        fake.on("GET", "/branches/b1/calendar", page(listOf(MemberFixtures.appointment("a1"))))
+        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), prefs)
+        runBlocking {
+            vm.start()
+            vm.select(day)
+            vm.setView(view)
+        }
+        rule.setOmni { StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> }) }
+        return vm
+    }
+
+    @Test fun `no view has the Appointments heading, a switch or a period header`() {
+        val vm = showCalendar(CalendarView.day)
+        for (view in listOf(CalendarView.day, CalendarView.week, CalendarView.month, CalendarView.list)) {
+            runBlocking { vm.setView(view) }
+            rule.waitUntil(5_000) { exists("calendar-title") }
+            rule.waitForIdle()
+            assertTrue("no heading in $view", rule.onAllNodesWithText(hebrew(K.TABS_APPOINTMENTS)).fetchSemanticsNodes().isEmpty())
+            assertTrue("no switch in $view", !exists("calendar-view-day"))
+            for (tag in listOf("day-header", "week-header", "month-header")) assertTrue("no $tag in $view", !exists(tag))
+        }
+    }
+
+    @Test fun `the title follows the view`() {
+        val vm = showCalendar(CalendarView.month)
+        rule.waitUntil(5_000) { exists("month-grid") }
+        rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026))
+        runBlocking { vm.select(LocalDate.of(2026, 11, 30)); vm.setView(CalendarView.week) }
+        rule.waitUntil(5_000) { exists("week-grid") }
+        rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026) + "–" + monthName(12, 2026))
+    }
+
+    @Test fun `a swipe on the week grid moves the selected day seven days on and reads that week`() {
+        val vm = showCalendar(CalendarView.week)
+        rule.waitUntil(5_000) { exists("week-pager-page-2026-11-01") && exists("appt-block-a1") }
+        rule.onNodeWithTag("week-pager").performTouchInput { swipeRight() }
+        rule.waitUntil(5_000) { vm.state.value.selected == monday.plusDays(7) }
+        rule.waitUntil(5_000) { shown("week-pager-page-2026-11-08") && !shown("week-pager-page-2026-11-01") }
+    }
+
+    @Test fun `a swipe up on the month moves to the next month, carrying the day`() {
+        val vm = showCalendar(CalendarView.month)
+        rule.waitUntil(5_000) { exists("month-pager-page-2026-11-01") }
+        rule.onNodeWithTag("month-pager").performTouchInput { swipeUp() }
+        rule.waitUntil(5_000) { vm.state.value.selected == LocalDate.of(2026, 12, 2) }
+        rule.waitUntil(5_000) { exists("month-pager-page-2026-12-01") }
+    }
+
+    @Test fun `a swipe on the day moves a day`() {
+        val vm = showCalendar(CalendarView.day)
+        rule.waitUntil(5_000) { exists("day-pager-page-2026-11-02") }
+        rule.onNodeWithTag("day-pager").performTouchInput { swipeRight() }
+        rule.waitUntil(5_000) { vm.state.value.selected == monday.plusDays(1) }
+    }
+
+    @Test fun `a swipe on the strip moves a week keeping the weekday`() {
+        val vm = showCalendar(CalendarView.day)
+        rule.waitUntil(5_000) { exists("strip-pager-page-2026-11-01") }
+        rule.onNodeWithTag("strip-pager").performTouchInput { swipeRight() }
+        rule.waitUntil(5_000) { vm.state.value.selected == monday.plusDays(7) }
+        rule.waitUntil(5_000) { exists("strip-day-2026-11-09") }
+    }
+
+    @Test fun `Today returns to today and then hides`() {
+        val vm = showCalendar(CalendarView.week, day = monday.minusDays(30))
+        rule.waitUntil(5_000) { exists("calendar-today") }
+        rule.onNodeWithTag("calendar-today").performClick()
+        rule.waitUntil(5_000) { vm.state.value.selected == JerusalemTime.today() }
+        rule.waitUntil(5_000) { !exists("calendar-today") }
+    }
+
+    @Test fun `the view menu changes the view`() {
+        val vm = showCalendar(CalendarView.day)
+        rule.waitUntil(5_000) { exists("calendar-view-menu") }
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.onNodeWithTag("calendar-view-month").performClick()
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.month }
+    }
+
+    @Test fun `a neighbour week page drawn with the current state has no appointment block`() {
+        showCalendar(CalendarView.week)
+        rule.waitUntil(5_000) { exists("appt-block-a1") }
+        rule.onNodeWithTag("week-pager").performTouchInput {
+            down(center)
+            moveBy(Offset(40f, 0f))
+            moveBy(Offset(120f, 0f))
+        }
+        rule.waitUntil(5_000) { exists("week-pager-page-2026-11-08") }
+        val onNext = hasTestTag("appt-block-a1") and hasAnyAncestor(hasTestTag("week-pager-page-2026-11-08"))
+        val onCurrent = hasTestTag("appt-block-a1") and hasAnyAncestor(hasTestTag("week-pager-page-2026-11-01"))
+        rule.onAllNodes(onNext).assertCountEquals(0)
+        rule.onAllNodes(onCurrent).assertCountEquals(1)
+        rule.onNodeWithTag("week-pager").performTouchInput { up() }
     }
 }

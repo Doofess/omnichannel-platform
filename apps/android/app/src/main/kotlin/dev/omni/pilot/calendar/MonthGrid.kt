@@ -12,10 +12,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -61,6 +60,38 @@ internal fun dayLabel(d: LocalDate): String = str(
     "month" to str("calendar.month.${d.monthValue}"),
 )
 
+/**
+ * The number at the top of a day cell (D423): the day of the month, or on the 1st (in the month or a neighbour) the day
+ * with its short month name ("1 בנוב׳", "1 Nov"). It is muted on a neighbour's day and sits on the accent (a circle, or a
+ * 22 dp pill for the 1st) with `onAccent` text when it is today, tag `month-today`.
+ */
+@Composable
+internal fun MonthDayNumber(d: LocalDate, isToday: Boolean, inMonth: Boolean) {
+    val c = LocalOmniColors.current
+    val first = d.dayOfMonth == 1
+    val text = if (first) {
+        str(K.CALENDAR_MONTH_FIRST_DAY, "day" to d.dayOfMonth, "month" to str("calendar.monthShort.${d.monthValue}"))
+    } else {
+        d.dayOfMonth.toString()
+    }
+    Box(
+        Modifier.height(NUMBER_SIZE).widthIn(min = NUMBER_SIZE).clip(RoundedCornerShape(NUMBER_SIZE / 2))
+            .background(if (isToday) c.accent else Color.Transparent)
+            .then(if (isToday) Modifier.testTag("month-today") else Modifier)
+            .padding(horizontal = if (first) 4.dp else 0.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (isToday) c.onAccent else if (inMonth) c.text else c.muted,
+            fontSize = 12.sp, lineHeight = 12.sp,
+            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1, softWrap = false,
+            style = if (first) TextStyle.Default else LtrStyle,
+        )
+    }
+}
+
 /** One appointment or tour of a month cell, reduced to what its chip draws. */
 private class MonthItem(val id: String, val startsAt: String, val appt: Appointment?, val tour: Tour?)
 
@@ -72,10 +103,10 @@ private val NUMBER_SIZE = 22.dp
 private val CHIP_GAP = 2.dp
 
 /**
- * A month as one continuous grid, Sunday first, in the manner of Outlook's month (D421): the weekday letters (24 dp), then
+ * A month as one continuous grid, Sunday first, in the manner of Outlook's month (D421, D423): the weekday letters (24 dp, cells of the grid with the same 0.5 dp lines, tags `month-weekday-<i>`), then
  * the weeks, all the same height, `(height - 24 dp) / weeks` and at least 64 dp, so a taller box gives taller cells and a
  * shorter one scrolls. A cell has 0.5 dp lines like the week grid and the `surface` fill when it is the selected day of
- * the month; its number sits at the top centre, on the accent circle for today. Below it one 16 dp chip per
+ * the month; its number sits at the top centre, ([MonthDayNumber]: the 1st reads with its short month name, today is on the accent). Below it one 16 dp chip per
  * appointment or tour of that Jerusalem day, in start order (ties by id): a tint of the item's colour with a bar on the
  * leading edge and its start time (a cancelled one on `surface` with a muted bar and a struck time; a tour with "◆" before
  * the time). When the chips do not all fit the last line reads "+N", N being the items left out plus the one line that
@@ -110,7 +141,10 @@ fun MonthGrid(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().height(LETTERS_HEIGHT)) {
                 for (i in 0..6) {
-                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().border(0.5.dp, c.border).testTag("month-weekday-$i"),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text(str("appointments.weekdayLetter.$i"), color = c.muted, fontSize = 13.sp)
                     }
                 }
@@ -139,19 +173,7 @@ fun MonthGrid(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(CHIP_GAP),
                         ) {
-                            Box(
-                                Modifier.size(NUMBER_SIZE).clip(CircleShape).background(if (isToday) c.accent else Color.Transparent)
-                                    .then(if (isToday) Modifier.testTag("month-today") else Modifier),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    d.dayOfMonth.toString(),
-                                    color = if (isToday) c.onAccent else if (inMonth) c.text else c.muted,
-                                    fontSize = 12.sp, lineHeight = 12.sp,
-                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                                    style = LtrStyle,
-                                )
-                            }
+                            MonthDayNumber(d, isToday, inMonth)
                             if (items.isNotEmpty()) {
                                 val overflow = items.size > lines
                                 val shown = if (overflow) (lines - 1).coerceAtLeast(0) else items.size

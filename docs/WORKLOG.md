@@ -4007,3 +4007,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks task 8 on the emulator (as the manager a month with several appointments on a day, "+N", a tap opening the day, today and the selected day, a tours entry's month, a member's own month, the week's taller hours, dark mode); then L09 and L10 (role on Account, Account becomes Settings).
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): tall month cells with one line per appointment, taller week hours (D421)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 9 (L07 follow-ups): a swipe moves the period, an Outlook-like top and month grid (D422, D423)
+
+**Changed files:** new `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/PeriodPager.kt` and `calendar/CalendarTopBar.kt`; `calendar/MonthGrid.kt` (weekday row in the grid, `MonthDayNumber`); `appointments/staff/StaffCalendarScreen.kt` and `appointments/member/MemberAppointmentsScreen.kt` (top row, pagers, no period headers); `calendar/ViewSwitch.kt` removed; `packages/strings/src/catalog.he.ts` and `catalog.en.ts` (`calendar.monthShort.1`-`12`, `calendar.monthFirstDay`) and the generated Kotlin strings; tests: new `calendar/PeriodPagerTest.kt` and `calendar/CalendarTopBarTest.kt`, `calendar/MonthGridTest.kt`, `appointments/staff/StaffCalendarScreenTest.kt`, `StaffCalendarToursTest.kt`, `appointments/member/MemberAppointmentsScreenTest.kt`; `docs/DECISIONS.md` (a D422 ruling), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan, this entry.
+
+**What happened:** after approving task 8 the user asked to drop the calendar arrows and move between periods by scrolling as in Outlook for iOS, then sent a picture of Outlook's top row and month grid; their answers are D422 and D423 (all recommended options). A `worker` wrote the tests and the code. Claude's review found that the calendar, which reads one period at a time, could answer two quick swipes late and pull the view back a period before moving it on, and that a swipe there and back before it answered could leave it on the wrong period; `PeriodPager` now tracks the report still on its way, with two tests.
+
+**Decision source:** D422 and D423, the user's statements and answers of 2026-11-15. Claude's rulings in the rows, plus: Today does not jump while a finger is dragging; on a member's screen the top row sits above the workouts-left line; the Hebrew "1 בנוב׳" keeps the text's own direction while plain day numbers stay left to right.
+
+**Verification:** worker: 40 of 81 tests red against stubs, then 81 green, the full `testDebugUnitTest` 2013 passed, strings tests 38 passed, `typecheck` exit 0; Claude's first gate run on the worker's code: 2013 passed, all checks ok. The two new pager tests failed on the worker's pager (the view pulled back; the way back not reported) and pass with the fix; pager, calendar and screen classes green; `bash scripts/android-gate.sh` on the final code: `2015 tests passed, lint, APK, drift, kotlin models, strings and calendar vectors ok (after a rerun: the first run failed once on an unrelated members test, fixed in its own commit)`.
+
+**Open questions / blockers:** the user's approval of the new Hebrew (ינו׳ פבר׳ מרץ אפר׳ מאי יוני יולי אוג׳ ספט׳ אוק׳ נוב׳ דצמ׳ and "1 בנוב׳"). Not covered by a test: whether TalkBack reaches the pagers' previous/next actions on a device, and a swipe in a month short enough to scroll inside the pager.
+
+**Next action:** the user checks task 9 on the emulator and approves the Hebrew; then L09 and L10.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): swipe between periods and an Outlook-like calendar top (D422, D423)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

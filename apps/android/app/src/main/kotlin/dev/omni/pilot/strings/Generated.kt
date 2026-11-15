@@ -178,6 +178,19 @@ object K {
     const val CALENDAR_MONTH_10 = "calendar.month.10"
     const val CALENDAR_MONTH_11 = "calendar.month.11"
     const val CALENDAR_MONTH_12 = "calendar.month.12"
+    const val CALENDAR_MONTH_SHORT_1 = "calendar.monthShort.1"
+    const val CALENDAR_MONTH_SHORT_2 = "calendar.monthShort.2"
+    const val CALENDAR_MONTH_SHORT_3 = "calendar.monthShort.3"
+    const val CALENDAR_MONTH_SHORT_4 = "calendar.monthShort.4"
+    const val CALENDAR_MONTH_SHORT_5 = "calendar.monthShort.5"
+    const val CALENDAR_MONTH_SHORT_6 = "calendar.monthShort.6"
+    const val CALENDAR_MONTH_SHORT_7 = "calendar.monthShort.7"
+    const val CALENDAR_MONTH_SHORT_8 = "calendar.monthShort.8"
+    const val CALENDAR_MONTH_SHORT_9 = "calendar.monthShort.9"
+    const val CALENDAR_MONTH_SHORT_10 = "calendar.monthShort.10"
+    const val CALENDAR_MONTH_SHORT_11 = "calendar.monthShort.11"
+    const val CALENDAR_MONTH_SHORT_12 = "calendar.monthShort.12"
+    const val CALENDAR_MONTH_FIRST_DAY = "calendar.monthFirstDay"
     const val CALENDAR_DAY_HEADING = "calendar.dayHeading"
     const val CALENDAR_LONG_DATE = "calendar.longDate"
     const val CALENDAR_VIEW_DAY = "calendar.view.day"
@@ -1022,6 +1035,19 @@ internal object CatalogEn {
         "calendar.month.10" to "October",
         "calendar.month.11" to "November",
         "calendar.month.12" to "December",
+        "calendar.monthShort.1" to "Jan",
+        "calendar.monthShort.2" to "Feb",
+        "calendar.monthShort.3" to "Mar",
+        "calendar.monthShort.4" to "Apr",
+        "calendar.monthShort.5" to "May",
+        "calendar.monthShort.6" to "Jun",
+        "calendar.monthShort.7" to "Jul",
+        "calendar.monthShort.8" to "Aug",
+        "calendar.monthShort.9" to "Sep",
+        "calendar.monthShort.10" to "Oct",
+        "calendar.monthShort.11" to "Nov",
+        "calendar.monthShort.12" to "Dec",
+        "calendar.monthFirstDay" to "{day} {month}",
         "calendar.dayHeading" to "{weekday}, {day} {month}",
         "calendar.longDate" to "{day} {month} {year}",
         "calendar.view.day" to "Day",
@@ -1078,6 +1104,9 @@ internal object CatalogEn {
         "appointments.reminderWho" to "Choose who gets the reminder.",
         "appointments.cancelAction" to "Cancel appointment",
         "appointments.cancelConfirm" to "Confirm cancellation",
+    )
+
+    private fun part3(): Map<String, String> = mapOf(
         "appointments.reason" to "Reason",
         "appointments.reasonLine" to "Reason: {reason}",
         "appointments.returnCredit" to "Return the workout",
@@ -1091,9 +1120,6 @@ internal object CatalogEn {
         "appointments.outsideHours" to "Outside branch hours",
         "appointments.openFromInbox" to "Open appointment",
         "appointments.bookTitle" to "Book an appointment",
-    )
-
-    private fun part3(): Map<String, String> = mapOf(
         "appointments.chooseType" to "Choose a session type.",
         "appointments.chooseDay" to "Choose a day.",
         "appointments.chooseTime" to "Choose a time.",
@@ -1161,6 +1187,9 @@ internal object CatalogEn {
         "memberAdmin.openMember" to "Open member page",
         "memberAdmin.activatedOnRegister" to "Activated at registration",
         "memberAdmin.section" to "Membership",
+    )
+
+    private fun part4(): Map<String, String> = mapOf(
         "memberAdmin.clientNumberLine" to "Client number {number}",
         "memberAdmin.activate" to "Activate membership",
         "memberAdmin.deactivate" to "Deactivate membership",
@@ -1174,9 +1203,6 @@ internal object CatalogEn {
         "memberAdmin.expiryPast" to "Choose today or a later date.",
         "memberAdmin.fixClientNumber" to "Correct client number",
         "memberAdmin.fixClientNumberTitle" to "Correct the client number of {name}",
-    )
-
-    private fun part4(): Map<String, String> = mapOf(
         "memberAdmin.newClientNumber" to "New client number",
         "memberAdmin.sameClientNumber" to "This is the current number.",
         "feedback.memberRegistered" to "Registration saved",
@@ -1244,6 +1270,9 @@ internal object CatalogEn {
         "reassign.choose" to "Choose a trainer.",
         "reassign.pickRequired" to "Please choose a trainer",
         "reassign.none" to "There are no other trainers to choose.",
+    )
+
+    private fun part5(): Map<String, String> = mapOf(
         "reassign.noteOld" to "Sessions already booked with the previous trainer stay.",
         "reassign.noteStanding" to "Standing weekly times with the previous trainer stop.",
         "reassign.noteCouple" to "The partner moves to this trainer too.",
@@ -1257,9 +1286,6 @@ internal object CatalogEn {
         "partner.self" to "This member",
         "partner.linked" to "Already linked",
         "partner.summary" to "Link as a couple: {a} + {b}",
-    )
-
-    private fun part5(): Map<String, String> = mapOf(
         "partner.confirm" to "Link",
         "inbox.openHome" to "Go to Home",
         "inbox.openMember" to "Open the member",
@@ -1327,6 +1353,9 @@ internal object CatalogEn {
         "certificate.loading" to "Loading the certificate…",
         "cardEdit.title" to "Edit card",
         "cardEdit.photo" to "Photo",
+    )
+
+    private fun part6(): Map<String, String> = mapOf(
         "cardEdit.background" to "Background picture",
         "cardEdit.bio" to "Short bio",
         "cardEdit.showPhone" to "Show the phone number on the card",
@@ -1340,9 +1369,6 @@ internal object CatalogEn {
         "visibility.title" to "Manage visibility",
         "visibility.card" to "The card",
         "visibility.photo" to "Photo",
-    )
-
-    private fun part6(): Map<String, String> = mapOf(
         "visibility.background" to "Background",
         "visibility.certificate" to "Certificate",
         "visibility.reason" to "Reason for the change",
@@ -1410,6 +1436,9 @@ internal object CatalogEn {
         "colour.defaultNamed" to "Default ({name})",
         "colour.typeSheetTitle" to "Colour for this appointment type",
         "colours.title" to "Appointment colours",
+    )
+
+    private fun part7(): Map<String, String> = mapOf(
         "colours.hint" to "Only you see these colours.",
         "observance.rosh_hashana_eve" to "Erev Rosh Hashana",
         "observance.rosh_hashana" to "Rosh Hashana",
@@ -1423,9 +1452,6 @@ internal object CatalogEn {
         "observance.chanukah" to "Chanukah",
         "observance.asara_betevet" to "Asara BeTevet",
         "observance.tu_bishvat" to "Tu BiShvat",
-    )
-
-    private fun part7(): Map<String, String> = mapOf(
         "observance.taanit_esther" to "Fast of Esther",
         "observance.purim" to "Purim",
         "observance.shushan_purim" to "Shushan Purim",
@@ -1493,6 +1519,9 @@ internal object CatalogEn {
         "calendar.detail.partner" to "Couples partner",
         "calendar.detail.type" to "Type",
         "calendar.detail.time" to "Time",
+    )
+
+    private fun part8(): Map<String, String> = mapOf(
         "calendar.detail.status" to "Status",
         "calendar.status.confirmed" to "Confirmed",
         "inbox.newSummary" to "{count} new notifications",
@@ -1506,9 +1535,6 @@ internal object CatalogEn {
         "tabs.comingSoon" to "This screen arrives in a later update.",
         "inbox.notificationsOff" to "Notifications are off for this app. Turn them on in the phone's settings to get reminders; the inbox still shows everything.",
         "requests.title" to "Requests",
-    )
-
-    private fun part8(): Map<String, String> = mapOf(
         "requests.openCount" to "{n} open",
         "requests.empty" to "No open requests.",
         "requests.recent" to "Recent decisions",
@@ -1576,6 +1602,9 @@ internal object CatalogEn {
         "prices.item" to "{kind}, pack of {size}, level {level}",
         "prices.empty" to "The price list is empty.",
         "prices.add" to "Add entry",
+    )
+
+    private fun part9(): Map<String, String> = mapOf(
         "prices.change" to "Change price",
         "prices.retire" to "Remove",
         "prices.addTitle" to "New price list entry",
@@ -1589,9 +1618,6 @@ internal object CatalogEn {
         "prices.reasonRequired" to "A reason is required.",
         "prices.priceInvalid" to "Enter a price above 0, up to 1,000,000 ₪",
         "prices.takenHint" to "Already on the list.",
-    )
-
-    private fun part9(): Map<String, String> = mapOf(
         "prices.next" to "Continue",
         "prices.back" to "Back",
         "prices.confirm" to "Confirm",
@@ -1659,6 +1685,9 @@ internal object CatalogEn {
         "update.requiredBody" to "This version is no longer supported. Update the app to keep working.",
         "update.requiredNone" to "No update was found. Check the internet connection and try again.",
         "update.retry" to "Try again",
+    )
+
+    private fun part10(): Map<String, String> = mapOf(
         "tours.label" to "Tour",
         "tours.filter" to "Tours",
         "tours.new" to "New tour",
@@ -1672,9 +1701,6 @@ internal object CatalogEn {
         "tours.giver" to "Giver",
         "tours.giverBusy" to "Busy",
         "tours.erased" to "Contact details erased",
-    )
-
-    private fun part10(): Map<String, String> = mapOf(
         "tours.move" to "Move tour",
         "tours.cancel" to "Cancel tour",
         "tours.reason.guest_cancelled" to "Guest cancelled",
@@ -1893,6 +1919,19 @@ internal object CatalogHe {
         "calendar.month.10" to HeEntry.Plain("אוקטובר"),
         "calendar.month.11" to HeEntry.Plain("נובמבר"),
         "calendar.month.12" to HeEntry.Plain("דצמבר"),
+        "calendar.monthShort.1" to HeEntry.Plain("ינו׳"),
+        "calendar.monthShort.2" to HeEntry.Plain("פבר׳"),
+        "calendar.monthShort.3" to HeEntry.Plain("מרץ"),
+        "calendar.monthShort.4" to HeEntry.Plain("אפר׳"),
+        "calendar.monthShort.5" to HeEntry.Plain("מאי"),
+        "calendar.monthShort.6" to HeEntry.Plain("יוני"),
+        "calendar.monthShort.7" to HeEntry.Plain("יולי"),
+        "calendar.monthShort.8" to HeEntry.Plain("אוג׳"),
+        "calendar.monthShort.9" to HeEntry.Plain("ספט׳"),
+        "calendar.monthShort.10" to HeEntry.Plain("אוק׳"),
+        "calendar.monthShort.11" to HeEntry.Plain("נוב׳"),
+        "calendar.monthShort.12" to HeEntry.Plain("דצמ׳"),
+        "calendar.monthFirstDay" to HeEntry.Plain("{day} ב{month}"),
         "calendar.dayHeading" to HeEntry.Plain("יום {weekday}, {day} ב{month}"),
         "calendar.longDate" to HeEntry.Plain("{day} ב{month} {year}"),
         "calendar.monthYear" to HeEntry.Plain("{month} {year}"),
@@ -1949,6 +1988,9 @@ internal object CatalogHe {
         "appointments.reminderWho" to HeEntry.Plain("ניתן לבחור למי לשלוח את התזכורת."),
         "appointments.cancelAction" to HeEntry.Plain("ביטול התור"),
         "appointments.cancelConfirm" to HeEntry.Plain("אישור הביטול"),
+    )
+
+    private fun part3(): Map<String, HeEntry> = mapOf(
         "appointments.reason" to HeEntry.Plain("סיבה"),
         "appointments.reasonLine" to HeEntry.Plain("סיבה: {reason}"),
         "appointments.returnCredit" to HeEntry.Plain("להחזיר את האימון"),
@@ -1962,9 +2004,6 @@ internal object CatalogHe {
         "appointments.outsideHours" to HeEntry.Plain("מחוץ לשעות הסניף"),
         "appointments.openFromInbox" to HeEntry.Plain("פתיחת התור"),
         "appointments.bookTitle" to HeEntry.Plain("קביעת תור"),
-    )
-
-    private fun part3(): Map<String, HeEntry> = mapOf(
         "appointments.chooseType" to HeEntry.Plain("ניתן לבחור סוג אימון."),
         "appointments.chooseDay" to HeEntry.Plain("ניתן לבחור יום."),
         "appointments.chooseTime" to HeEntry.Plain("ניתן לבחור שעה."),
@@ -2032,6 +2071,9 @@ internal object CatalogHe {
         "memberAdmin.openMember" to HeEntry.Plain("פתיחת דף המתאמן"),
         "memberAdmin.activatedOnRegister" to HeEntry.Plain("הופעל בעת הרישום"),
         "memberAdmin.section" to HeEntry.Plain("מנוי"),
+    )
+
+    private fun part4(): Map<String, HeEntry> = mapOf(
         "memberAdmin.clientNumberLine" to HeEntry.Plain("מספר לקוח {number}"),
         "memberAdmin.activate" to HeEntry.Plain("הפעלת המנוי"),
         "memberAdmin.deactivate" to HeEntry.Plain("השבתת המנוי"),
@@ -2045,9 +2087,6 @@ internal object CatalogHe {
         "memberAdmin.expiryPast" to HeEntry.Plain("צריך לבחור את היום או תאריך מאוחר יותר."),
         "memberAdmin.fixClientNumber" to HeEntry.Plain("תיקון מספר לקוח"),
         "memberAdmin.fixClientNumberTitle" to HeEntry.Plain("תיקון מספר הלקוח של {name}"),
-    )
-
-    private fun part4(): Map<String, HeEntry> = mapOf(
         "memberAdmin.newClientNumber" to HeEntry.Plain("מספר לקוח חדש"),
         "memberAdmin.sameClientNumber" to HeEntry.Plain("זה המספר הנוכחי."),
         "feedback.memberRegistered" to HeEntry.Plain("הרישום נשמר"),
@@ -2115,6 +2154,9 @@ internal object CatalogHe {
         "reassign.choose" to HeEntry.Plain("ניתן לבחור מאמן."),
         "reassign.pickRequired" to HeEntry.Plain("צריך לבחור מאמן"),
         "reassign.none" to HeEntry.Plain("אין מאמנים אחרים לבחירה."),
+    )
+
+    private fun part5(): Map<String, HeEntry> = mapOf(
         "reassign.noteOld" to HeEntry.Plain("תורים שכבר נקבעו עם המאמן הקודם יישארו."),
         "reassign.noteStanding" to HeEntry.Plain("תורים קבועים עם המאמן הקודם ייעצרו."),
         "reassign.noteCouple" to HeEntry.Plain("ההעברה תחול גם על בן/בת הזוג."),
@@ -2128,9 +2170,6 @@ internal object CatalogHe {
         "partner.self" to HeEntry.Forms("המתאמן עצמו", "המתאמנת עצמה", "המתאמן/ת עצמו/ה"),
         "partner.linked" to HeEntry.Forms("כבר מקושר לזוג", "כבר מקושרת לזוג", "כבר מקושר/ת לזוג"),
         "partner.summary" to HeEntry.Plain("קישור כזוג: {a} + {b}"),
-    )
-
-    private fun part5(): Map<String, HeEntry> = mapOf(
         "partner.confirm" to HeEntry.Plain("קישור"),
         "inbox.openHome" to HeEntry.Plain("מעבר לדף הבית"),
         "inbox.openMember" to HeEntry.Plain("מעבר לפרטי המתאמן"),
@@ -2198,6 +2237,9 @@ internal object CatalogHe {
         "certificate.loading" to HeEntry.Plain("טוען את התעודה…"),
         "cardEdit.title" to HeEntry.Plain("עריכת הכרטיס"),
         "cardEdit.photo" to HeEntry.Plain("תמונה"),
+    )
+
+    private fun part6(): Map<String, HeEntry> = mapOf(
         "cardEdit.background" to HeEntry.Plain("תמונת רקע"),
         "cardEdit.bio" to HeEntry.Plain("תיאור קצר"),
         "cardEdit.showPhone" to HeEntry.Plain("הצגת מספר הטלפון בכרטיס"),
@@ -2211,9 +2253,6 @@ internal object CatalogHe {
         "visibility.title" to HeEntry.Plain("ניהול נראות"),
         "visibility.card" to HeEntry.Plain("הכרטיס"),
         "visibility.photo" to HeEntry.Plain("תמונת פרופיל"),
-    )
-
-    private fun part6(): Map<String, HeEntry> = mapOf(
         "visibility.background" to HeEntry.Plain("תמונת רקע"),
         "visibility.certificate" to HeEntry.Plain("תעודה"),
         "visibility.reason" to HeEntry.Plain("סיבת השינוי"),
@@ -2281,6 +2320,9 @@ internal object CatalogHe {
         "colour.defaultNamed" to HeEntry.Plain("ברירת מחדל ({name})"),
         "colour.typeSheetTitle" to HeEntry.Plain("צבע לסוג התור"),
         "colours.title" to HeEntry.Plain("צבעי תורים"),
+    )
+
+    private fun part7(): Map<String, HeEntry> = mapOf(
         "colours.hint" to HeEntry.Plain("הצבעים נראים רק לך."),
         "observance.rosh_hashana_eve" to HeEntry.Plain("ערב ראש השנה"),
         "observance.rosh_hashana" to HeEntry.Plain("ראש השנה"),
@@ -2294,9 +2336,6 @@ internal object CatalogHe {
         "observance.chanukah" to HeEntry.Plain("חנוכה"),
         "observance.asara_betevet" to HeEntry.Plain("עשרה בטבת"),
         "observance.tu_bishvat" to HeEntry.Plain("ט״ו בשבט"),
-    )
-
-    private fun part7(): Map<String, HeEntry> = mapOf(
         "observance.taanit_esther" to HeEntry.Plain("תענית אסתר"),
         "observance.purim" to HeEntry.Plain("פורים"),
         "observance.shushan_purim" to HeEntry.Plain("שושן פורים"),
@@ -2364,6 +2403,9 @@ internal object CatalogHe {
         "calendar.detail.partner" to HeEntry.Plain("בן/בת זוג"),
         "calendar.detail.type" to HeEntry.Plain("סוג"),
         "calendar.detail.time" to HeEntry.Plain("מועד"),
+    )
+
+    private fun part8(): Map<String, HeEntry> = mapOf(
         "calendar.detail.status" to HeEntry.Plain("סטטוס"),
         "calendar.status.confirmed" to HeEntry.Plain("מאושר"),
         "inbox.newSummary" to HeEntry.Plain("{count} הודעות חדשות"),
@@ -2377,9 +2419,6 @@ internal object CatalogHe {
         "tabs.comingSoon" to HeEntry.Plain("המסך הזה יגיע בעדכון הבא."),
         "inbox.notificationsOff" to HeEntry.Plain("ההתראות של האפליקציה כבויות. ניתן להפעיל אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה."),
         "requests.title" to HeEntry.Plain("בקשות"),
-    )
-
-    private fun part8(): Map<String, HeEntry> = mapOf(
         "requests.openCount" to HeEntry.Plain("{n} פתוחות"),
         "requests.empty" to HeEntry.Plain("אין בקשות פתוחות."),
         "requests.recent" to HeEntry.Plain("החלטות אחרונות"),
@@ -2447,6 +2486,9 @@ internal object CatalogHe {
         "prices.item" to HeEntry.Plain("{kind}, חבילת {size}, רמה {level}"),
         "prices.empty" to HeEntry.Plain("המחירון ריק."),
         "prices.add" to HeEntry.Plain("הוספת פריט"),
+    )
+
+    private fun part9(): Map<String, HeEntry> = mapOf(
         "prices.change" to HeEntry.Plain("שינוי מחיר"),
         "prices.retire" to HeEntry.Plain("הסרה"),
         "prices.addTitle" to HeEntry.Plain("פריט חדש במחירון"),
@@ -2460,9 +2502,6 @@ internal object CatalogHe {
         "prices.reasonRequired" to HeEntry.Plain("צריך לכתוב סיבה."),
         "prices.priceInvalid" to HeEntry.Plain("צריך להזין מחיר גדול מ-0 ועד 1,000,000 ₪"),
         "prices.takenHint" to HeEntry.Plain("כבר קיים במחירון."),
-    )
-
-    private fun part9(): Map<String, HeEntry> = mapOf(
         "prices.next" to HeEntry.Plain("המשך"),
         "prices.back" to HeEntry.Plain("חזרה"),
         "prices.confirm" to HeEntry.Plain("אישור"),
@@ -2530,6 +2569,9 @@ internal object CatalogHe {
         "update.requiredBody" to HeEntry.Plain("הגרסה הזו כבר לא נתמכת. צריך לעדכן את האפליקציה כדי להמשיך לעבוד."),
         "update.requiredNone" to HeEntry.Plain("לא נמצא עדכון. צריך לבדוק את החיבור לאינטרנט ולנסות שוב."),
         "update.retry" to HeEntry.Plain("ניסיון נוסף"),
+    )
+
+    private fun part10(): Map<String, HeEntry> = mapOf(
         "tours.label" to HeEntry.Plain("סיור"),
         "tours.filter" to HeEntry.Plain("סיורים"),
         "tours.new" to HeEntry.Plain("סיור חדש"),
@@ -2543,9 +2585,6 @@ internal object CatalogHe {
         "tours.giver" to HeEntry.Plain("הסיור עם"),
         "tours.giverBusy" to HeEntry.Plain("אין זמן פנוי"),
         "tours.erased" to HeEntry.Plain("פרטי הקשר נמחקו"),
-    )
-
-    private fun part10(): Map<String, HeEntry> = mapOf(
         "tours.move" to HeEntry.Plain("הזזת הסיור"),
         "tours.cancel" to HeEntry.Plain("ביטול הסיור"),
         "tours.reason.guest_cancelled" to HeEntry.Plain("ביטול לפי בקשה"),

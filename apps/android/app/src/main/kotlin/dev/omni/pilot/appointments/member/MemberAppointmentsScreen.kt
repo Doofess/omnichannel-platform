@@ -38,16 +38,15 @@ import dev.omni.pilot.appointments.AppointmentRow
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.WeekStrip
 import dev.omni.pilot.appointments.defaultView
+import dev.omni.pilot.calendar.CalendarTopBar
 import dev.omni.pilot.calendar.DayTimeline
+import dev.omni.pilot.calendar.PeriodPager
+import dev.omni.pilot.calendar.carryInto
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.MonthGrid
-import dev.omni.pilot.calendar.PeriodHeader
-import dev.omni.pilot.calendar.ViewSwitch
 import dev.omni.pilot.calendar.WeekGrid
 import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.calendar.groupByDay
-import dev.omni.pilot.calendar.monthTitle
-import dev.omni.pilot.calendar.weekTitle
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.shell.Prefs
 import dev.omni.pilot.strings.K
@@ -63,6 +62,7 @@ import dev.omni.pilot.ui.Segmented
 import dev.omni.pilot.ui.contentBottomPadding
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -108,20 +108,24 @@ fun MemberAppointmentsScreen(
     val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("member-appointments")) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                str(K.TABS_APPOINTMENTS),
-                style = MaterialTheme.typography.headlineSmall,
-                color = c.text,
-                modifier = Modifier.padding(top = 24.dp).semantics { heading() },
-            )
-            MemberTop(state, onBookSelf)
-            ViewSwitch(
-                selected = view,
-                onSelect = { v ->
+            val today = JerusalemTime.today()
+            val away = when (view) {
+                CalendarView.day -> today != selected
+                CalendarView.week -> today !in JerusalemTime.weekOf(selected)
+                CalendarView.month -> today.withDayOfMonth(1) != selected.withDayOfMonth(1)
+                CalendarView.list -> false
+            }
+            CalendarTopBar(
+                view = view,
+                selected = selected,
+                onView = { v ->
                     drilled = null
                     scope.launch { prefs.setCalendarView(ROLE, v) }
                 },
+                onToday = if (away) ({ select(today) }) else null,
+                modifier = Modifier.padding(top = 24.dp),
             )
+            MemberTop(state, onBookSelf)
             if (stored is Stored.Value) {
                 val body = Modifier.weight(1f).padding(bottom = contentBottomPadding(8.dp))
                 when (view) {
@@ -177,26 +181,29 @@ private fun DayBody(
     val week = JerusalemTime.weekOf(selected)
     LaunchedEffect(week.first()) { vm.range(week.first(), week.last()) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PeriodHeader(
-            title = weekTitle(week),
-            prevLabel = str(K.APPOINTMENTS_PREV_WEEK),
-            nextLabel = str(K.APPOINTMENTS_NEXT_WEEK),
-            onPrev = { select(selected.minusDays(7)) },
-            onNext = { select(selected.plusDays(7)) },
-            onToday = if (JerusalemTime.today() in week) null else ({ select(JerusalemTime.today()) }),
-            testTag = "week-header",
-        )
-        WeekStrip(week, selected, onSelect = select)
+        PeriodPager(
+            period = week.first(), unit = ChronoUnit.WEEKS, vertical = false,
+            prevLabel = str(K.APPOINTMENTS_PREV_WEEK), nextLabel = str(K.APPOINTMENTS_NEXT_WEEK),
+            onShow = { start -> select(carryInto(selected, start, ChronoUnit.WEEKS)) },
+            testTag = "strip-pager",
+        ) { start -> WeekStrip(JerusalemTime.weekOf(start), selected, onSelect = select) }
         RangeError(state)
-        DayTimeline(
-            day = selected,
-            appts = state.range,
-            free = emptyList(),
-            onAppointment = onOpen,
-            onFree = null,
-            modifier = Modifier.weight(1f),
-            viewer = ROLE,
-        )
+        PeriodPager(
+            period = selected, unit = ChronoUnit.DAYS, vertical = false,
+            prevLabel = str(K.CALENDAR_PREV_DAY), nextLabel = str(K.CALENDAR_NEXT_DAY),
+            onShow = select,
+            testTag = "day-pager", modifier = Modifier.weight(1f),
+        ) { day ->
+            DayTimeline(
+                day = day,
+                appts = state.range,
+                free = emptyList(),
+                onAppointment = onOpen,
+                onFree = null,
+                modifier = Modifier.fillMaxSize(),
+                viewer = ROLE,
+            )
+        }
     }
 }
 
@@ -213,17 +220,13 @@ private fun WeekBody(
     val week = JerusalemTime.weekOf(selected)
     LaunchedEffect(week.first()) { vm.range(week.first(), week.last()) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PeriodHeader(
-            title = weekTitle(week),
-            prevLabel = str(K.APPOINTMENTS_PREV_WEEK),
-            nextLabel = str(K.APPOINTMENTS_NEXT_WEEK),
-            onPrev = { select(selected.minusDays(7)) },
-            onNext = { select(selected.plusDays(7)) },
-            onToday = if (JerusalemTime.today() in week) null else ({ select(JerusalemTime.today()) }),
-            testTag = "week-header",
-        )
         RangeError(state)
-        WeekGrid(week, state.range, onDay = drill, onAppointment = onOpen, modifier = Modifier.weight(1f), viewer = ROLE)
+        PeriodPager(
+            period = week.first(), unit = ChronoUnit.WEEKS, vertical = false,
+            prevLabel = str(K.APPOINTMENTS_PREV_WEEK), nextLabel = str(K.APPOINTMENTS_NEXT_WEEK),
+            onShow = { start -> select(carryInto(selected, start, ChronoUnit.WEEKS)) },
+            testTag = "week-pager", modifier = Modifier.weight(1f),
+        ) { start -> WeekGrid(JerusalemTime.weekOf(start), state.range, onDay = drill, onAppointment = onOpen, modifier = Modifier.fillMaxSize(), viewer = ROLE) }
     }
 }
 
@@ -241,17 +244,13 @@ private fun MonthBody(
     // Only the month's own days are asked for, so the neighbouring days in the grid show no count.
     LaunchedEffect(first) { vm.range(first, last) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PeriodHeader(
-            title = monthTitle(first.year, first.monthValue),
-            prevLabel = str(K.CALENDAR_PREV_MONTH),
-            nextLabel = str(K.CALENDAR_NEXT_MONTH),
-            onPrev = { select(first.minusMonths(1)) },
-            onNext = { select(first.plusMonths(1)) },
-            onToday = if (JerusalemTime.today().withDayOfMonth(1) == first) null else ({ select(JerusalemTime.today()) }),
-            testTag = "month-header",
-        )
         RangeError(state)
-        MonthGrid(first.year, first.monthValue, state.range, selected, onDay = drill, modifier = Modifier.weight(1f))
+        PeriodPager(
+            period = first, unit = ChronoUnit.MONTHS, vertical = true,
+            prevLabel = str(K.CALENDAR_PREV_MONTH), nextLabel = str(K.CALENDAR_NEXT_MONTH),
+            onShow = { start -> select(carryInto(selected, start, ChronoUnit.MONTHS)) },
+            testTag = "month-pager", modifier = Modifier.weight(1f),
+        ) { month -> MonthGrid(month.year, month.monthValue, state.range, selected, onDay = drill, modifier = Modifier.fillMaxSize()) }
     }
 }
 

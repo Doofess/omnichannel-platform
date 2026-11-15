@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -19,6 +20,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import dev.omni.pilot.api.OmniJson
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.Tour
@@ -182,5 +185,36 @@ class MonthGridTest {
     @Test fun `an appointment on a neighbouring month's day gets no chip`() {
         show(listOf(appt("n", "2026-09-28", 7)))
         rule.onNodeWithTag("month-chip-n", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    // ---- D423
+
+    @Test fun `the weekday letters are a row of the grid with cells as wide as the day cells`() {
+        show()
+        for (i in 0..6) rule.onNodeWithTag("month-weekday-$i", useUnmergedTree = true).assertExists()
+        val letter = rule.onNodeWithTag("month-weekday-0", useUnmergedTree = true).getBoundsInRoot()
+        val cell = rule.onNodeWithTag("month-day-2026-09-27").getBoundsInRoot()
+        assertEquals(cell.width.value, letter.width.value, 0.5f)
+        assertEquals(24f, letter.height.value, 0.5f)
+        assertEquals("the same column", cell.left.value, letter.left.value, 0.5f)
+        assertTrue("the letters sit above the first week", letter.bottom <= cell.top + 0.5.dp)
+    }
+
+    @Test fun `the 1st of the month and of the neighbouring month read with their short month name`() {
+        show(year = 2026, month = 9)
+        rule.onNode(hasText("1 בספט׳") and hasAnyAncestor(hasTestTag("month-day-2026-09-01")), useUnmergedTree = true).assertExists()
+        rule.onNode(hasText("1 באוק׳") and hasAnyAncestor(hasTestTag("month-day-2026-10-01")), useUnmergedTree = true).assertExists()
+        rule.onNode(hasText("2") and hasAnyAncestor(hasTestTag("month-day-2026-09-02")), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun `in English the 1st reads day and month`() {
+        rule.setOmni(dev.omni.pilot.strings.Lang.en) { MonthGrid(2026, 9, emptyList(), selected, onDay = {}) }
+        rule.onNode(hasText("1 Oct") and hasAnyAncestor(hasTestTag("month-day-2026-10-01")), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun `a 1st that is today sits on a 22 dp accent pill`() {
+        rule.setOmni { MonthDayNumber(LocalDate.of(2026, 11, 1), isToday = true, inMonth = true) }
+        rule.onNode(hasTestTag("month-today") and hasAnyDescendant(hasText("1 בנוב׳")), useUnmergedTree = true).assertExists()
+        assertEquals(22f, rule.onNodeWithTag("month-today", useUnmergedTree = true).getBoundsInRoot().height.value, 0.5f)
     }
 }

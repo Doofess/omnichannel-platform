@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
@@ -290,6 +291,17 @@ class StaffCalendarToursTest {
         rule.waitForIdle()
         assertTrue("no empty message", !exists("tour-list-empty"))
         assertTrue(rule.onAllNodesWithText(NO_TOURS_HE).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `a tours entry month swipes to the next month`() {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        runBlocking { vm.start(); vm.select(monday); vm.setView(CalendarView.month) }
+        show(vm)
+        rule.waitUntil(5_000) { exists("month-pager-page-2026-11-01") }
+        rule.onNodeWithTag("month-pager").performTouchInput { swipeUp() }
+        rule.waitUntil(5_000) { vm.state.value.selected == LocalDate.of(2026, 12, 2) }
+        rule.waitUntil(5_000) { exists("month-pager-page-2026-12-01") }
     }
 
     private companion object {
