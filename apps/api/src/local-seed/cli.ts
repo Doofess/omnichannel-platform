@@ -72,14 +72,16 @@ export async function localSeedMain(
       return 2;
     }
     await owner.unsafe(`alter role app_worker_authenticator password 'local-only-worker'`);
-    const today = (deps.now ?? Temporal.Now.instant()).toZonedDateTimeISO('Asia/Jerusalem').toPlainDate();
+    // One reading of the clock: the notices' days must be the same days as the roster's and the appointments'.
+    const now = deps.now ?? Temporal.Now.instant();
+    const today = now.toZonedDateTimeISO('Asia/Jerusalem').toPlainDate();
     const roster = buildRoster({ today, phones: LOCAL_PHONES });
     const plan = planAppointments(roster, today);
     const target = { orgId: LANDMARK.orgId, branchId: LANDMARK.branchId };
     const report = await seedPeopleAndAvailability(owner, worker, target, roster, today);
     await seedAppointments(owner, target, roster, plan, report);
     await seedTours(owner, target, planTours(roster, today), report);
-    await seedNotices(owner, target, roster, deps.now ?? Temporal.Now.instant(), report);
+    await seedNotices(owner, target, roster, now, report);
     await seedBranchLocation(owner, target, roster, report);
     const deactivated = await deactivateSeededInactive(owner, target, roster);
 

@@ -3975,3 +3975,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** after the merge, Dependabot rescans `main` and closes the fixed alerts; check that 22 stay open.
 
 **Commit or PR / uncommitted work:** branch `fix/dependabot-upgrades`, PR #119; its review fixes are follow-up commits on the same branch.
+
+## 2026-11-15 - Claude - PR #117 merged; the user's /code-review of it
+
+**Changed files:** `apps/api/src/local-seed/cli.ts` (the clock is read once), `apps/android/app/src/main/kotlin/dev/omni/pilot/members/SeriesFormScreen.kt` (KDoc), `docs/DECISIONS.md` (D413), this entry.
+
+**What happened:** PR #117 (tasks 1 to 7, D411-D420, and the test fixes) merged after the CI `check` passed (13 min 48 s). The user's `/code-review` of the branch, which finished after the merge, raised eleven findings; Claude checked each against the code. Fixed: the seed CLI read the clock twice (roster and appointments from one reading, notices from another, so a run across Jerusalem midnight split their days); the SeriesForm KDoc still named the removed `series-gone-back` button; D413 still said "not built yet" and promised seeded gallery pictures that the seed cannot write. Not changed, with the reason: the bare `Instant.parse` of offered starts in the booking form (`startsByDay` already parses every offered start the same way before it, as do six other places); `LastMove` keeping `under` when the top does not change (every navigation in the app changes the top, and after a multi-page pop that the user did not start, a Back during the transition leaves the new top as it would once settled); the acting-role change popping only appointment and branch pages (the role changes only on the Account tab's root, so pages opened from Home or a notice are in a saved stack that `clearBackStack` drops); the strict branch-info body and the unused `reception_phone_e164` column (already the PR's review focus; the first migration for L16 or L27 drops it); the uncommitted `CLAUDE.md` (the user's own trim, for their review); same-time seeded notices when the seed runs early in the morning (cosmetic: their inbox order among themselves is arbitrary); and two duplication cleanups (`RoundButton` and `OmniButton` styles, the seed's two `apptsOf` queries), left as they are.
+
+**Decision source:** the user's `/code-review`; Claude's triage. No rule changes.
+
+**Verification:** `npx -y pnpm@12.4.1 typecheck`: exit 0; `vitest run --project api apps/api/test/local-seed/`: 5 files, 62 passed. The Android change is a KDoc line only.
+
+**Open questions / blockers:** none.
+
+**Next action:** task 8 (L07) once the user's picture (or the go-ahead to start from a common phone calendar's month view) is in.
+
+**Commit or PR / uncommitted work:** commit `fix: review follow-ups of PR #117`, pushed on its own branch `fix/change-list-follow-ups` with `main` merged in, for its own PR; `feat/android-change-list` continues from the same commit. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
