@@ -3991,3 +3991,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** task 8 (L07) once the user's picture (or the go-ahead to start from a common phone calendar's month view) is in.
 
 **Commit or PR / uncommitted work:** commit `fix: review follow-ups of PR #117`, pushed on its own branch `fix/change-list-follow-ups` with `main` merged in, for its own PR; `feat/android-change-list` continues from the same commit. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 8 (L07): tall month cells, one line per appointment, taller week hours (D421)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/MonthGrid.kt` (rewritten: appointments and tours in, one chip per item), `calendar/WeekGrid.kt` (72 dp an hour), `appointments/staff/StaffCalendarScreen.kt` and `appointments/member/MemberAppointmentsScreen.kt` (their `MonthBody`), the tests `calendar/MonthGridTest.kt`, `calendar/WeekGridTest.kt`, `appointments/staff/StaffCalendarScreenTest.kt`, `appointments/staff/StaffCalendarToursTest.kt` and `appointments/member/MemberAppointmentsScreenTest.kt`; `docs/DECISIONS.md` (D421 rulings), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan, this entry.
+
+**What happened:** built to the plan's task 8 section from the user's Outlook picture and answers. A `worker` wrote the tests and the code; Claude checked the diff and made the chips and the "+N" line part of their day for a screen reader (the worker had made each chip a stop of its own that read a bare time), with a test.
+
+**Decision source:** D421, the user's list item and their answers of 2026-11-15. Claude's rulings, added to the row: a day cell is one screen-reader stop; today's circle shows only in the shown month. Also ruled: a height the screen does not bound gives 64 dp weeks (both screens bound it).
+
+**Verification:** worker: the new tests did not compile against the old `MonthGrid` (its signature changed), then the affected classes and the full `testDebugUnitTest` (1974) passed. Claude: the screen-reader test failed with the chips' own semantics (two chip nodes in the merged tree) and passes without; `bash scripts/android-gate.sh`: `1975 tests passed, lint, APK, drift, kotlin models, strings and calendar vectors ok`.
+
+**Open questions / blockers:** none.
+
+**Next action:** the user checks task 8 on the emulator (as the manager a month with several appointments on a day, "+N", a tap opening the day, today and the selected day, a tours entry's month, a member's own month, the week's taller hours, dark mode); then L09 and L10 (role on Account, Account becomes Settings).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): tall month cells with one line per appointment, taller week hours (D421)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

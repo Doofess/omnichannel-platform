@@ -178,7 +178,7 @@ class StaffCalendarToursTest {
         runBlocking { vm.setView(CalendarView.week) }
         rule.waitUntil(5_000) { exists("tour-block-t1") && exists("week-grid") }
         runBlocking { vm.setView(CalendarView.month) }
-        rule.waitUntil(5_000) { exists("month-dot-$monday", unmerged = true) }
+        rule.waitUntil(5_000) { exists("month-chip-t1", unmerged = true) }
         runBlocking { vm.setView(CalendarView.list) }
         rule.waitUntil(5_000) { exists("tour-row-t1") }
         rule.onNodeWithTag("tour-row-t1").performScrollTo().performClick()
@@ -221,7 +221,7 @@ class StaffCalendarToursTest {
             StaffCalendarScreen(rec, onOpen = {}, onBook = { _, _, _ -> }, onBookTour = { d, g -> booked += d to g })
         }
         rule.waitUntil(5_000) { exists("week-body-$day") }
-        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 48f * density)) }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 72f * density)) }
         assertEquals(listOf(day to null), booked)
     }
 

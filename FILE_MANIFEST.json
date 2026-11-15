@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 296486,
-      "sha256": "382b5e908e2d0242251ba4818c080154c2b8b24c31479a1d9d975860e0642481"
+      "bytes": 296668,
+      "sha256": "42a6b13e8a0fd7b5842b8411bf9a5983ef98471234cd8b355d17344608b0a0be"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 70984,
-      "sha256": "5792d0f32c3469bb1bdaef94c2a01936306044fdc9bfcf86ddbec87106d90358"
+      "bytes": 72094,
+      "sha256": "eb08bf63eebf213ac106882137f26fea5d1436c6c27134b6dfe2c5c2d956ca73"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 81021,
-      "sha256": "901392fa149857279c02e96f52ea2dc9fcadec8b55c1f850e02e4a64f260dad9"
+      "bytes": 81376,
+      "sha256": "35a34518c2c2895bb5bf9a34545cf3a8337e192a4293110806b2127a69141756"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 591700,
-      "sha256": "19190ef3a816a31f037c74e068445e2524f246b4eb26832b77e0718c66d9a084"
+      "bytes": 594093,
+      "sha256": "5c60f8131146fef7e22311b16c8be21146d663ca07c317d8553facda1e0f842d"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 44561,
-      "sha256": "7aa2fd670b5b95defed352ea2e2c0b2d899027101990f57cd1e2a26c08f62431"
+      "bytes": 44596,
+      "sha256": "91ae26f404e2db72bd44e47f069eb93132ced377e7185badc4e78d5df7ae10cc"
     }
   ]
 }

@@ -240,8 +240,7 @@ private fun MonthBody(
     val last = first.plusMonths(1).minusDays(1)
     // Only the month's own days are asked for, so the neighbouring days in the grid show no count.
     LaunchedEffect(first) { vm.range(first, last) }
-    val counts = remember(state.range) { state.range.groupingBy { JerusalemTime.localDate(it.starts_at) }.eachCount() }
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PeriodHeader(
             title = monthTitle(first.year, first.monthValue),
             prevLabel = str(K.CALENDAR_PREV_MONTH),
@@ -252,7 +251,7 @@ private fun MonthBody(
             testTag = "month-header",
         )
         RangeError(state)
-        MonthGrid(first.year, first.monthValue, counts, selected, onDay = drill)
+        MonthGrid(first.year, first.monthValue, state.range, selected, onDay = drill, modifier = Modifier.weight(1f))
     }
 }
 

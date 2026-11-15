@@ -70,13 +70,13 @@ private const val MIN_BLOCK = 32f
  * With [onSpot] a tap on an empty spot of a day column calls it with the day and the tapped hour (D420); a spot whose hour
  * has already ended does nothing, and a tap on a block still opens that block. Each column then also offers a screen
  * reader the action [spotLabel], which calls [onSpot] with the day and no time (today and later days only). Without
- * [onSpot] the columns do not react.
+ * [onSpot] the columns do not react. An hour is 72 dp by default, so a one-hour block has room for two lines (D421).
  */
 @Composable
 fun WeekGrid(
     week: List<LocalDate>,
     appts: List<Appointment>,
-    pxPerHour: Float = 48f,
+    pxPerHour: Float = 72f,
     onDay: (LocalDate) -> Unit,
     onAppointment: (String) -> Unit,
     modifier: Modifier = Modifier,

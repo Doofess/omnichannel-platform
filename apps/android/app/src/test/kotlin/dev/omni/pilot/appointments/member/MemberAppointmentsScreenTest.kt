@@ -110,7 +110,7 @@ class MemberAppointmentsScreenTest {
         assertTrue("no count line in the week", !exists("view-count"))
         assertTrue(rule.onAllNodesWithText(hebrew(K.CALENDAR_COUNT_ONE)).fetchSemanticsNodes().isEmpty())
         rule.onNodeWithTag("calendar-view-month").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("month-dot-$today"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("month-chip-a2"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         assertTrue("no count line in the month", !exists("view-count"))
         assertTrue(rule.onAllNodesWithText(hebrew(K.CALENDAR_COUNT_ONE)).fetchSemanticsNodes().isEmpty())

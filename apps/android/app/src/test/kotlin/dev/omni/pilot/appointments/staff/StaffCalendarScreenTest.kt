@@ -138,7 +138,7 @@ class StaffCalendarScreenTest {
         val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
         show(ActingRole.manager, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), booked, day = day, view = CalendarView.week)
         rule.waitUntil(5_000) { exists("week-body-$day") }
-        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 48f * density)) }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 72f * density)) }
         val b = booked.single()
         assertEquals(day, b.day)
         assertEquals("s1", b.provider)
@@ -151,7 +151,7 @@ class StaffCalendarScreenTest {
         val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
         show(ActingRole.receptionist, listOf(providerJson("c1", "consultant")), listOf(typeJson("t1", "trainer_session")), booked, day = day, view = CalendarView.week)
         rule.waitUntil(5_000) { exists("week-body-$day") }
-        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 48f * density)) }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 72f * density)) }
         rule.waitForIdle()
         assertTrue(!exists("add-booking"))
         assertTrue(booked.isEmpty())
@@ -239,7 +239,7 @@ class StaffCalendarScreenTest {
         rule.waitUntil(5_000) { exists("week-grid") && exists("appt-block-a1") }
         noCountLine()
         runBlocking { vm.setView(CalendarView.month) }
-        rule.waitUntil(5_000) { exists("month-grid") && rule.onAllNodes(hasTestTag("month-dot-$monday"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { exists("month-grid") && rule.onAllNodes(hasTestTag("month-chip-a1"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         noCountLine()
         rows.set(emptyList())
         runBlocking { vm.next() }

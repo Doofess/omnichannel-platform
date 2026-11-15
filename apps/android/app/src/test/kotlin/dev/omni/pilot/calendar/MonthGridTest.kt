@@ -1,16 +1,36 @@
 package dev.omni.pilot.calendar
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.OmniJson
+import dev.omni.pilot.api.model.Appointment
+import dev.omni.pilot.api.model.Tour
+import dev.omni.pilot.appointments.staff.ToursFixtures
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.testing.AppointmentFixtures.appointment
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,8 +44,39 @@ class MonthGridTest {
 
     private val selected = LocalDate.of(2026, 10, 14)
 
+    private fun at(day: String, utcHour: Int, minute: Int = 0) = "${day}T%02d:%02d:00.000Z".format(utcHour, minute)
+    private fun appt(id: String, day: String, utcHour: Int, status: String = "confirmed") =
+        appointment(id, startsAt = at(day, utcHour), endsAt = at(day, utcHour + 1), status = status)
+    private fun tour(id: String, day: String, utcHour: Int): Tour =
+        OmniJson.json.decodeFromString(Tour.serializer(), ToursFixtures.tour(id = id, startsAt = at(day, utcHour), endsAt = at(day, utcHour, 10)))
+
+    private fun chips() = rule.onAllNodes(
+        SemanticsMatcher("a month chip") { n -> n.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("month-chip-") == true },
+        useUnmergedTree = true,
+    )
+
+    private fun chipText(id: String, text: String) =
+        rule.onNode(hasTestTag("month-chip-$id") and hasAnyDescendant(hasText(text, substring = true)), useUnmergedTree = true).assertExists()
+
+    private fun show(
+        appts: List<Appointment> = emptyList(),
+        tours: List<Tour> = emptyList(),
+        height: Int? = null,
+        year: Int = 2026,
+        month: Int = 10,
+        onDay: (LocalDate) -> Unit = {},
+    ) {
+        rule.setOmni {
+            if (height == null) {
+                MonthGrid(year, month, appts, selected, onDay = onDay, tours = tours)
+            } else {
+                Box(Modifier.height(height.dp)) { MonthGrid(year, month, appts, selected, onDay = onDay, modifier = Modifier.fillMaxSize(), tours = tours) }
+            }
+        }
+    }
+
     @Test fun `October 2026 shows five weeks starting Sunday 27 September`() {
-        rule.setOmni { MonthGrid(2026, 10, emptyMap(), selected, onDay = {}) }
+        show()
         for (w in 0..4) rule.onNodeWithTag("month-week-$w").assertExists()
         rule.onNodeWithTag("month-week-5").assertDoesNotExist()
         rule.onNodeWithTag("month-day-2026-09-27").assertExists()
@@ -35,24 +86,101 @@ class MonthGridTest {
 
     @Test fun `tapping a day calls onDay with that date`() {
         var tapped: LocalDate? = null
-        rule.setOmni { MonthGrid(2026, 10, emptyMap(), selected, onDay = { tapped = it }) }
+        show(onDay = { tapped = it })
         rule.onNodeWithTag("month-day-2026-10-21").performClick()
         assertEquals(LocalDate.of(2026, 10, 21), tapped)
     }
 
     @Test fun `a day of the neighbouring month cannot be tapped`() {
         var tapped: LocalDate? = null
-        rule.setOmni { MonthGrid(2026, 10, emptyMap(), selected, onDay = { tapped = it }) }
+        show(onDay = { tapped = it })
         rule.onNodeWithTag("month-day-2026-09-28").assertIsNotEnabled()
         assertNull(tapped)
     }
 
-    @Test fun `a day with appointments has a dot and a count description`() {
-        val counts = mapOf(LocalDate.of(2026, 10, 14) to 2, LocalDate.of(2026, 10, 15) to 1)
-        rule.setOmni { MonthGrid(2026, 10, counts, selected, onDay = {}) }
-        rule.onNodeWithTag("month-dot-2026-10-14", useUnmergedTree = true).assertExists()
+    @Test fun `a day with two appointments shows two chips in start order and keeps its count description`() {
+        // 05:00Z is 08:00 and 07:00Z is 10:00 in Jerusalem (summer time on 14 October); the later one is listed first.
+        show(listOf(appt("late", "2026-10-14", 7), appt("early", "2026-10-14", 5), appt("one", "2026-10-15", 7)))
+        chips().assertCountEquals(3)
+        chipText("early", "08:00")
+        chipText("late", "10:00")
+        val early = rule.onNodeWithTag("month-chip-early", useUnmergedTree = true).getBoundsInRoot()
+        val late = rule.onNodeWithTag("month-chip-late", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(early.top < late.top)
         rule.onNodeWithTag("month-day-2026-10-14").assertContentDescriptionContains(hebrew(K.CALENDAR_COUNT, "n" to 2), substring = true)
         rule.onNodeWithTag("month-day-2026-10-15").assertContentDescriptionContains(hebrew(K.CALENDAR_COUNT_ONE), substring = true)
-        rule.onNodeWithTag("month-dot-2026-10-16", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("month-dot-2026-10-14", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun `a day cell is one screen-reader stop, its chips and +N line are not nodes of their own`() {
+        val items = (1..10).map { appt("a$it", "2026-10-14", 4 + it % 10) }
+        show(items, height = 24 + 5 * 80)
+        rule.onNodeWithTag("month-more-2026-10-14", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("month-day-2026-10-14").assertExists()
+        // In the merged tree (what a screen reader walks) the chips fold into their day.
+        rule.onAllNodes(SemanticsMatcher("a month chip") { n -> n.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("month-chip-") == true })
+            .assertCountEquals(0)
+        rule.onNodeWithTag("month-more-2026-10-14").assertDoesNotExist()
+    }
+
+    @Test fun `a day without items has no chips`() {
+        show(listOf(appt("a", "2026-10-14", 7)))
+        chips().assertCountEquals(1)
+        rule.onNodeWithTag("month-more-2026-10-16", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun `a tour chip shows the diamond and its time`() {
+        show(tours = listOf(tour("t9", "2026-10-14", 8)))
+        chipText("t9", "◆")
+        chipText("t9", "11:00")
+        rule.onNodeWithTag("month-day-2026-10-14").assertContentDescriptionContains(hebrew(K.CALENDAR_COUNT_ONE), substring = true)
+    }
+
+    @Test fun `a cancelled appointment still has its chip`() {
+        show(listOf(appt("x", "2026-10-14", 7, status = "cancelled")))
+        chipText("x", "10:00")
+    }
+
+    @Test fun `ten items in 80 dp rows show fewer chips and a +N line that adds up to ten`() {
+        val items = (1..10).map { appt("a$it", "2026-10-14", 4 + it % 10) }
+        show(items, height = 24 + 5 * 80)
+        val shown = chips().fetchSemanticsNodes().size
+        assertTrue("fewer than ten chips, was $shown", shown in 1..9)
+        val more = rule.onNode(hasText("+", substring = true) and hasAnyAncestor(hasTestTag("month-more-2026-10-14")), useUnmergedTree = true)
+        val text = more.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)!!.joinToString("") { it.text }
+        assertEquals(10, text.trim().removePrefix("+").toInt() + shown)
+    }
+
+    @Test fun `a day with few items shows no more line`() {
+        show(listOf(appt("a", "2026-10-14", 7)), height = 24 + 5 * 80)
+        rule.onNodeWithTag("month-more-2026-10-14", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun `in a 600 dp box the five weeks share the height`() {
+        show(height = 600)
+        for (w in 0..4) assertEquals((600 - 24) / 5f, rule.onNodeWithTag("month-week-$w").getBoundsInRoot().let { it.bottom.value - it.top.value }, 0.6f)
+    }
+
+    @Test fun `in a 200 dp box each week is 64 dp and the last week still exists`() {
+        show(height = 200)
+        for (w in 0..1) assertEquals(64f, rule.onNodeWithTag("month-week-$w").getBoundsInRoot().let { it.bottom.value - it.top.value }, 0.6f)
+        rule.onNodeWithTag("month-week-4").assertExists()
+    }
+
+    @Test fun `today's number carries month-today in the current month`() {
+        val today = JerusalemTime.today()
+        show(year = today.year, month = today.monthValue)
+        rule.onNodeWithTag("month-today", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun `a month without today has no month-today`() {
+        val other = JerusalemTime.today().plusMonths(2)
+        show(year = other.year, month = other.monthValue)
+        rule.onNodeWithTag("month-today", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun `an appointment on a neighbouring month's day gets no chip`() {
+        show(listOf(appt("n", "2026-09-28", 7)))
+        rule.onNodeWithTag("month-chip-n", useUnmergedTree = true).assertDoesNotExist()
     }
 }

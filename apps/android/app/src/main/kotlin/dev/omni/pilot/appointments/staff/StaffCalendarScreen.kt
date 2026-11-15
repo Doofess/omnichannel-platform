@@ -259,10 +259,7 @@ private fun WeekBody(
 private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, modifier: Modifier) {
     val selected = state.selected
     val first = selected.withDayOfMonth(1)
-    val counts = remember(state.appts, state.tours) {
-        (state.appts.map { JerusalemTime.localDate(it.starts_at) } + state.tours.map { JerusalemTime.localDate(it.starts_at) }).groupingBy { it }.eachCount()
-    }
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PeriodHeader(
             title = monthTitle(first.year, first.monthValue),
             prevLabel = str(K.CALENDAR_PREV_MONTH),
@@ -272,7 +269,12 @@ private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, sco
             onToday = if (JerusalemTime.today().withDayOfMonth(1) == first) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
             testTag = "month-header",
         )
-        MonthGrid(first.year, first.monthValue, counts, selected, onDay = { d -> scope.launch { vm.openDay(d) } })
+        MonthGrid(
+            first.year, first.monthValue, state.appts, selected,
+            onDay = { d -> scope.launch { vm.openDay(d) } },
+            modifier = Modifier.weight(1f),
+            tours = state.tours,
+        )
     }
 }
 
