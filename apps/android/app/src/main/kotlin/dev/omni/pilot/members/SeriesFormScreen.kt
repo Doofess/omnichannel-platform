@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
  * no-access line in the member's form and nothing else; an edit shows `common.loading` until the stored series is read.
  * After a save it shows the summary; [onDone] leaves the screen.
  * A failed read keeps what was loaded and shows `series-load-error` with Retry (`series-retry`); a series that is no longer listed
- * shows `series-gone`; a trainer without an enabled profile shows `series-no-profile` (Android's back leaves either, D412).
+ * shows `series-gone`; a trainer without an enabled profile shows `series-no-profile` (Android's back leaves either: D412 removed the gone state's Back, and the no-profile state never had one).
  * Tags: `series-form`, `series-loading`, `series-load-error`, `series-noaccess`, `series-error`, `series-type-fixed`,
  * `series-type-<id>`, `slot-<i>`, `slot-<i>-day-<d>`, `slot-<i>-time` (see [TimeField]), `slot-<i>-minus`, `slot-<i>-plus`,
  * `slot-<i>-minutes`, `slot-<i>-remove`, `slot-add`, `series-rows-error`, `series-booked-keep`, `series-booked-cancel`,
