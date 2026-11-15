@@ -40,8 +40,8 @@
     },
     {
       "path": "apps/api/package.json",
-      "bytes": 616,
-      "sha256": "2752bb893db83c2dbe8a9f720a717d1ffe4e47a53370d1e3d2991e692c282dac"
+      "bytes": 657,
+      "sha256": "521902c02c489667cd4941941f79d7ff47dfa27208f9faa5201027d9f36150a2"
     },
     {
       "path": "apps/api/src/app.ts",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 80235,
-      "sha256": "ce22c4ae680dd0dcaf070325c795a82cd03ad2f0cf9b792bff9401a19bdff85d"
+      "bytes": 80873,
+      "sha256": "6bd1af2ebefbc497709cbf275355350bc0c45cd85fee32efab75ee70e1bd87e5"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 584920,
-      "sha256": "26a39f0d981502f65715b9b3c3ae55d123f4981030166eac035b6e0fd9300e25"
+      "bytes": 588127,
+      "sha256": "389ce3868012aa2b10a107102a208424c3668a897a3c7f15057bdc810f56a2ba"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -990,13 +990,13 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 311730,
-      "sha256": "efd52905e7d6aaa302288d49a06eba821b5ac047736032c3799b908e755407a4"
+      "bytes": 310731,
+      "sha256": "7c1991bb526fb162c9bb771bc41437edef7c5d26b567c07045c839901b81b0a8"
     },
     {
       "path": "pnpm-workspace.yaml",
-      "bytes": 189,
-      "sha256": "088d3812006239c84bd44e1b4adb641ece572d76514ddb01bf2c9a693be57a0d"
+      "bytes": 748,
+      "sha256": "c72c70ded24e615fa0411bbe35c7041c52f0124762b24bb06b57e5a6140133a3"
     },
     {
       "path": "README.md",
