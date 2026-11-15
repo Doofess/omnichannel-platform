@@ -1,5 +1,6 @@
 package dev.omni.pilot.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,7 +32,8 @@ private const val CODE_LENGTH = 6
 /**
  * S-02, the signed-out screen. Enter a phone number, receive a six-digit WhatsApp code and verify it. [sessionEnded]
  * shows the "you were signed out" notice until a code is sent ([onNoticeSeen]). The branch WhatsApp button is the
- * information for a number that has no account (D093); [onOpenBranch] opens the public branch page.
+ * information for a number that has no account (D093); [onOpenBranch] opens the public branch page. On the code step
+ * Android's back returns to the number step (waiting while the code is checked); the number step leaves back to the system.
  */
 @Composable
 fun PhoneScreen(
@@ -51,6 +53,14 @@ fun PhoneScreen(
     var input by rememberSaveable { mutableStateOf(desk.lastPhone ?: "+972") }
     var code by rememberSaveable { mutableStateOf("") }
     val countdownRunning = state.countdownSeconds > 0
+    // On the code step Android's back returns to the number step (there is no change-number button); it waits while the code is checked.
+    // On the number step nothing is intercepted, so back leaves the app.
+    BackHandler(enabled = state.step != PhoneStep.Enter) {
+        if (!state.busy) {
+            code = ""
+            vm.changeNumber()
+        }
+    }
 
     Screen(title = str(K.SIGN_IN_TITLE), modifier = modifier) {
         if (sessionEnded) {
@@ -121,16 +131,6 @@ fun PhoneScreen(
                     modifier = Modifier.testTag("desk-instead"),
                 )
             }
-            OmniButton(
-                text = str(K.PHONE_CHANGE_NUMBER),
-                onClick = {
-                    code = ""
-                    vm.changeNumber()
-                },
-                variant = ButtonVariant.Secondary,
-                enabled = !state.busy,
-                modifier = Modifier.testTag("change-number"),
-            )
         }
         // Only a web link to the branch is offered (the view model keeps https links only).
         state.whatsappUrl?.let { url ->

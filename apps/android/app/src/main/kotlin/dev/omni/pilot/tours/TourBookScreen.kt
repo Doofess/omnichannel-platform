@@ -20,7 +20,6 @@ import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
-import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
@@ -32,10 +31,10 @@ import kotlinx.coroutines.launch
  * time with the booked range in large type and a Now button, then the giver for a role that books any tour. A taken slot
  * offers "Book at hh:mm" for the giver's next free start in one press, or says that no time is free that day.
  * Tags: `tour-book-screen`, `tour-name`, `tour-phone`, `tour-day`, `tour-range`, `tour-earlier`, `tour-later`, `tour-now`,
- * `tour-giver-<id>`, `tour-error`, `tour-next-free`, `tour-no-free`, `tour-book`, `tour-back`. [onDone] gets the booked tour.
+ * `tour-giver-<id>`, `tour-error`, `tour-next-free`, `tour-no-free`, `tour-book`. [onDone] gets the booked tour.
  */
 @Composable
-fun TourBookScreen(vm: TourBookViewModel, onDone: (Tour) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun TourBookScreen(vm: TourBookViewModel, onDone: (Tour) -> Unit, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
     val c = LocalOmniColors.current
@@ -44,7 +43,6 @@ fun TourBookScreen(vm: TourBookViewModel, onDone: (Tour) -> Unit, onBack: () -> 
     LaunchedEffect(state.created) { state.created?.let(onDone) }
 
     Screen(title = null, modifier = modifier.testTag("tour-book-screen")) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("tour-back"))
         Text(str(K.TOURS_NEW), style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
         val error = state.error
         val noFree = error == "SLOT_UNAVAILABLE" && state.nextFree == null

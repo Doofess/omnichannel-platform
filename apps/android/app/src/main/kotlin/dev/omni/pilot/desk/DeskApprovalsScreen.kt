@@ -47,13 +47,13 @@ private data class Picked(val item: DeskRequestItem, val choice: DeskChoice)
 /**
  * The people waiting for a desk approval (D201, D378), opened from the Home card. The list is read again each time the screen
  * resumes and after every decision. A row never shows the reference: the approver types it from the person's screen
- * in the window. [onBack] is the Back button.
- * Tags: `desk`, `desk-back`, `desk-error`, `desk-empty`, and per request `desk-row-ID`, `desk-client-ID`,
+ * in the window.
+ * Tags: `desk`, `desk-error`, `desk-empty`, and per request `desk-row-ID`, `desk-client-ID`,
  * `desk-staff-badge-ID`, `desk-approve-ID`, `desk-decline-ID`.
  */
 @Composable
 fun DeskApprovalsScreen(
-    model: DeskApprovalsModel, onBack: () -> Unit, modifier: Modifier = Modifier, allowed: Boolean = true, onLost: () -> Unit = {},
+    model: DeskApprovalsModel, modifier: Modifier = Modifier, allowed: Boolean = true, onLost: () -> Unit = {},
 ) {
     LaunchedEffect(allowed) { if (!allowed) onLost() }
     if (!allowed) return
@@ -66,7 +66,6 @@ fun DeskApprovalsScreen(
         onPauseOrDispose { read.cancel() }
     }
     Screen(title = str(K.DESK_TITLE), modifier = modifier.testTag("desk")) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("desk-back"))
         s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("desk-error")) }
         if (s.loaded && s.error == null && s.items.isEmpty()) MutedText(str(K.DESK_EMPTY), Modifier.testTag("desk-empty"))
         for (item in s.items) DeskRow(item, onPick = { choice -> picked = Picked(item, choice) })

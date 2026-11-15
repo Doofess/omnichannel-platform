@@ -242,7 +242,7 @@ class TourBookTest {
         program()
         val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
         var done: String? = null
-        rule.setOmni { TourBookScreen(vm, onDone = { done = it.id }, onBack = {}) }
+        rule.setOmni { TourBookScreen(vm, onDone = { done = it.id }) }
         rule.waitUntil(5_000) { exists("tour-range") }
         rule.onNodeWithTag("tour-range").assertIsDisplayed()
         rule.onNodeWithTag("tour-name").performTextInput("Guy")
@@ -256,9 +256,17 @@ class TourBookTest {
     @Test fun `a manager sees the giver chips and busy is marked`() {
         program()
         val vm = vm(ActingRole.manager, ToursFixtures.manager())
-        rule.setOmni { TourBookScreen(vm, onDone = {}, onBack = {}) }
+        rule.setOmni { TourBookScreen(vm, onDone = {}) }
         rule.waitUntil(5_000) { exists("tour-giver-g1") && exists("tour-giver-g2") }
         assertTrue(exists("tour-giver-busy-g1", unmerged = true))
         assertFalse(exists("tour-giver-busy-g2", unmerged = true))
+    }
+
+    @Test fun `there is no Back button, Android back is left to the host`() {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        rule.setOmni { TourBookScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("tour-range") }
+        rule.onNodeWithTag("tour-back").assertDoesNotExist()
     }
 }

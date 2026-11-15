@@ -27,14 +27,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/** The three branch phones, in the order the form lists them. */
-enum class BranchPhone { Reception, Service, Whatsapp }
+/** The branch's two phones: customer service and the reception's WhatsApp number (D411). */
+enum class BranchPhone { Service, Whatsapp }
 
 /** What the form holds. The phones are the text typed (an E.164 number to start with); [background] is what Save will do. */
 data class BranchDraft(
     val addressHe: String,
     val addressEn: String,
-    val reception: String,
     val service: String,
     val whatsapp: String,
     val background: PictureSlot = PictureSlot.Keep,
@@ -43,7 +42,7 @@ data class BranchDraft(
 data class BranchInfoEditState(
     /** The branch as last read; null until [BranchInfoEditModel.load] has an answer. */
     val info: BranchInfo? = null,
-    val draft: BranchDraft = BranchDraft("", "", "", "", ""),
+    val draft: BranchDraft = BranchDraft("", "", "", ""),
     /** The server says pictures cannot be changed right now (`media_complete: false`); text still saves. */
     val mediaLocked: Boolean = false,
     /** A Save is out. */
@@ -59,13 +58,11 @@ data class BranchInfoEditState(
 const val ADDRESS_MAX = 300
 
 private fun BranchDraft.phone(which: BranchPhone) = when (which) {
-    BranchPhone.Reception -> reception
     BranchPhone.Service -> service
     BranchPhone.Whatsapp -> whatsapp
 }
 
 private fun BranchInfo.phone(which: BranchPhone): String? = when (which) {
-    BranchPhone.Reception -> phones.reception?.e164
     BranchPhone.Service -> phones.customer_service?.e164
     BranchPhone.Whatsapp -> phones.whatsapp?.e164
 }
@@ -106,7 +103,6 @@ private class BranchSnapshot(
     val expectedVersion: Int,
     val addressHe: String,
     val addressEn: String,
-    val reception: String?,
     val service: String?,
     val whatsapp: String?,
     val background: PreparedFile?,
@@ -182,7 +178,6 @@ class BranchInfoEditModel(
     private fun draftOf(info: BranchInfo, background: PictureSlot = PictureSlot.Keep) = BranchDraft(
         addressHe = info.address_he,
         addressEn = info.address_en,
-        reception = info.phone(BranchPhone.Reception).orEmpty(),
         service = info.phone(BranchPhone.Service).orEmpty(),
         whatsapp = info.phone(BranchPhone.Whatsapp).orEmpty(),
         background = background,
@@ -212,11 +207,25 @@ class BranchInfoEditModel(
             draft = d.copy(
                 addressHe = if (d.addressHe.trim() != old.address_he.trim()) d.addressHe else fresher.addressHe,
                 addressEn = if (d.addressEn.trim() != old.address_en.trim()) d.addressEn else fresher.addressEn,
-                reception = phone(BranchPhone.Reception),
                 service = phone(BranchPhone.Service),
                 whatsapp = phone(BranchPhone.Whatsapp),
             ),
         )
+    }
+
+    /**
+     * The branch was saved by another editor on top of this one (the gallery or location editor, D413) and answered [saved]. It
+     * replaces the branch this editor started from, so the next Save here sends the version that save made instead of failing on
+     * a stale one; the draft keeps the fields typed so far and takes the rest from [saved] (the same rule as a conflict). A
+     * branch that is not newer than the one held, or one called before the first read, changes nothing.
+     */
+    fun adopt(saved: BranchInfo) {
+        synchronized(picker.lock) {
+            _state.update { s ->
+                val held = s.info
+                if (held == null || saved.version <= held.version) s else rebase(s, saved)
+            }
+        }
     }
 
     fun setAddressHe(text: String) = edit { it.copy(draft = it.draft.copy(addressHe = text)) }
@@ -228,7 +237,6 @@ class BranchInfoEditModel(
         val d = it.draft
         it.copy(
             draft = when (which) {
-                BranchPhone.Reception -> d.copy(reception = text)
                 BranchPhone.Service -> d.copy(service = text)
                 BranchPhone.Whatsapp -> d.copy(whatsapp = text)
             },
@@ -316,7 +324,6 @@ class BranchInfoEditModel(
             expectedVersion = info.version,
             addressHe = s.draft.addressHe.trim(),
             addressEn = s.draft.addressEn.trim(),
-            reception = e164(BranchPhone.Reception),
             service = e164(BranchPhone.Service),
             whatsapp = e164(BranchPhone.Whatsapp),
             background = (background as? PictureSlot.New)?.file,
@@ -329,7 +336,6 @@ class BranchInfoEditModel(
         val body = BranchInfoBody(
             address_he = snapshot.addressHe,
             address_en = snapshot.addressEn,
-            reception_phone_e164 = snapshot.reception,
             customer_service_phone_e164 = snapshot.service,
             whatsapp_phone_e164 = snapshot.whatsapp,
             background_media_id = ids.firstOrNull(),

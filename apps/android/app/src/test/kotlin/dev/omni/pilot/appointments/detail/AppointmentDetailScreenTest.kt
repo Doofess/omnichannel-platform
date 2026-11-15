@@ -44,7 +44,7 @@ class AppointmentDetailScreenTest {
             external = { url -> opened += url; canOpen },
             scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
         )
-        rule.setOmni { AppointmentDetailScreen(vm, onMove = { moved = it }, onBack = {}, onHandoff = {}) }
+        rule.setOmni { AppointmentDetailScreen(vm, onMove = { moved = it }, onHandoff = {}) }
         rule.waitUntil(5_000) { exists("appt-title") || exists("appt-gone") }
     }
 
@@ -199,7 +199,7 @@ class AppointmentDetailScreenTest {
     @Test fun `staff names open the member page`() {
         fake.on("GET", PATH, Answer.ok(appt(actions = "[]", partnerId = "m2", partner = "Gal")))
         val vm = AppointmentDetailViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1", external = { false }, scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
-        rule.setOmni { AppointmentDetailScreen(vm, onMove = {}, onBack = {}, onHandoff = {}, onOpenMember = { opened += it }) }
+        rule.setOmni { AppointmentDetailScreen(vm, onMove = {}, onHandoff = {}, onOpenMember = { opened += it }) }
         rule.waitUntil(5_000) { exists("appt-member-link") }
         rule.onNodeWithTag("appt-member-link").performClick()
         rule.onNodeWithTag("appt-partner-link").performClick()
@@ -211,5 +211,13 @@ class AppointmentDetailScreenTest {
         show(ActingRole.manager)
         rule.onNodeWithTag("appt-member-link").assertHeightIsAtLeast(48.dp)
         rule.onNodeWithTag("appt-partner-link").assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test fun `there is no Back button, Android back is left to the host`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["contact"]""")))
+        fake.on("GET", "$PATH/contact", DetailFixtures.contact("trainer"))
+        show(ActingRole.member)
+        rule.waitUntil(5_000) { exists("contact-open") }
+        rule.onNodeWithTag("appt-back").assertDoesNotExist()
     }
 }

@@ -387,7 +387,7 @@ describe('api client', () => {
       address_en: 'x',
       location: null,
       map_links: null,
-      phones: { reception: null, customer_service: null, whatsapp: null },
+      phones: { customer_service: null, whatsapp: null },
       whatsapp_url: null,
       background: null,
       gallery: [],
@@ -514,7 +514,6 @@ describe('api client', () => {
       const body = {
         address_he: 'x',
         address_en: 'x',
-        reception_phone_e164: null,
         customer_service_phone_e164: null,
         whatsapp_phone_e164: '+972500000009',
         expected_version: 3,

@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.Lang
@@ -49,11 +51,16 @@ class BranchPageTest {
         onRetry: () -> Unit = {},
         onExpired: () -> Unit = {},
         onGallery: (Int) -> Unit = {},
-    ) = rule.setOmni(Lang.he) {
+        edit: BranchEditActions? = null,
+        lang: Lang = Lang.he,
+    ) = rule.setOmni(lang) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            BranchPage(state, Lang.he, today, images, links, onRetry, onExpired, onGallery)
+            BranchPage(state, lang, today, images, links, onRetry, onExpired, onGallery, edit = edit)
         }
     }
+
+    private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
+    private fun left(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.x
 
     @Test fun `hours rows show today, closed and special texts and the windows as isolates`() {
         show(BranchState.Ready(BranchFixtures.info()))
@@ -67,9 +74,19 @@ class BranchPageTest {
     @Test fun `the branch name follows the language and the phone buttons dial their tel link`() {
         show(BranchState.Ready(BranchFixtures.info()))
         assertTrue(shown("סניף בדיקה"))
-        rule.onNodeWithTag("branch-call-reception").performScrollTo().performClick()
         rule.onNodeWithTag("branch-call-customer-service").performScrollTo().performClick()
-        assertEquals(listOf("tel:+97231234567", "tel:+97239876543"), dialled)
+        assertEquals(listOf("tel:+97239876543"), dialled)
+    }
+
+    @Test fun `the branch has a WhatsApp button first, then customer service, and no reception call button (D411)`() {
+        show(BranchState.Ready(BranchFixtures.info()))
+        assertTrue(exists("branch-whatsapp"))
+        assertTrue(exists("branch-call-customer-service"))
+        assertFalse(exists("branch-call-reception"))
+        val tags = listOf("branch-whatsapp", "branch-call-customer-service", "branch-map-google", "branch-map-waze")
+        val tops = tags.map { rule.onNodeWithTag(it).fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted(), tops)
+        assertEquals(tops.distinct(), tops)
     }
 
     @Test fun `map buttons exist only with map links`() {
@@ -113,5 +130,67 @@ class BranchPageTest {
         show(BranchState.Ready(BranchFixtures.info(gallery = 3)), onGallery = { tapped = it })
         rule.onNodeWithTag("gallery-1").performScrollTo().performClick()
         assertEquals(1, tapped)
+    }
+
+    // The gallery slider (D413) ---------------------------------------------------------------------------------------
+
+    @Test fun `the gallery row sits between the edit button and the hours card, with no heading`() {
+        show(BranchState.Ready(BranchFixtures.info(gallery = 3)), edit = BranchEditActions(info = {}))
+        assertTrue(exists("branch-edit-open-info"))
+        assertTrue(top("branch-edit-open-info") < top("branch-gallery"))
+        assertTrue(top("branch-gallery") < top("branch-hours"))
+        assertEquals("the row has no heading", 0, count(hebrew("branch.gallery")))
+    }
+
+    @Test fun `the gallery cells are square, about a third of the width, with the next one peeking in`() {
+        show(BranchState.Ready(BranchFixtures.info(gallery = 8)))
+        val cell = rule.onNodeWithTag("gallery-0").fetchSemanticsNode().boundsInRoot
+        assertEquals(cell.width, cell.height, 1f)
+        val row = rule.onNodeWithTag("branch-gallery").fetchSemanticsNode().boundsInRoot
+        assertTrue("a cell is ${cell.width} px of a ${row.width} px row", cell.width in row.width * 0.25f..row.width * 0.4f)
+        assertTrue("the fourth cell starts inside the row", exists("gallery-3"))
+    }
+
+    @Test fun `with eight pictures the row scrolls sideways to the last one`() {
+        show(BranchState.Ready(BranchFixtures.info(gallery = 8)))
+        assertFalse("the last cell is off screen", exists("gallery-7"))
+        rule.onNodeWithTag("branch-gallery").performScrollToIndex(7)
+        rule.waitUntil(5_000) { exists("gallery-7") }
+    }
+
+    @Test fun `in Hebrew the first picture is at the right`() {
+        show(BranchState.Ready(BranchFixtures.info(gallery = 3)))
+        assertTrue("Hebrew reads right to left", left("gallery-0") > left("gallery-1"))
+    }
+
+    @Test fun `in English the first picture is at the left`() {
+        show(BranchState.Ready(BranchFixtures.info(gallery = 3)), lang = Lang.en)
+        assertTrue(left("gallery-0") < left("gallery-1"))
+    }
+
+    @Test fun `a branch with no pictures has no row`() {
+        show(BranchState.Ready(BranchFixtures.info(gallery = 0)))
+        assertFalse(exists("branch-gallery"))
+        assertTrue(exists("branch-hours"))
+    }
+
+    @Test fun `one picture is one cell`() {
+        show(BranchState.Ready(BranchFixtures.info(gallery = 1)))
+        assertTrue(exists("gallery-0"))
+        assertFalse(exists("gallery-1"))
+    }
+
+    @Test fun `the page has the one edit button and neither the gallery nor the location button`() {
+        val calls = mutableListOf<String>()
+        show(BranchState.Ready(BranchFixtures.info()), edit = BranchEditActions(info = { calls += "info" }))
+        rule.onNodeWithTag("branch-edit-open-info").performScrollTo().performClick()
+        assertEquals(listOf("info"), calls)
+        assertFalse(exists("branch-edit-open-gallery"))
+        assertFalse(exists("branch-edit-open-location"))
+    }
+
+    @Test fun `the page has no edit button without edit rights`() {
+        show(BranchState.Ready(BranchFixtures.info()))
+        assertFalse(exists("branch-edit-open-info"))
     }
 }

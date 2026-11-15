@@ -33,7 +33,7 @@ const baseInfo = {
   address_en: 'Address',
   location: null,
   map_links: null,
-  phones: { reception: null, customer_service: null, whatsapp: { e164: '+97235550101' } },
+  phones: { customer_service: null, whatsapp: { e164: '+97235550101' } },
   whatsapp_url: 'https://wa.me/97235550101',
   background: null,
   gallery: [],
@@ -434,7 +434,6 @@ describe('branch info dialog', () => {
       {
         address_he: 'כתובת',
         address_en: 'Address',
-        reception_phone_e164: null,
         customer_service_phone_e164: null,
         whatsapp_phone_e164: '+97235550101',
         background_media_id: 'media-9',
@@ -448,16 +447,26 @@ describe('branch info dialog', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it('shows two phone fields, WhatsApp first, and no reception field (D411)', async () => {
+    const { host } = mount({ kind: 'editInfo' }, baseInfo, { saveBranchInfo: () => baseInfo });
+    await flush();
+    const labels = [...host.querySelectorAll('input[type="tel"]')].map(
+      (el) => [...host.querySelectorAll('label')].find((l) => l.htmlFor === el.id)?.textContent,
+    );
+    expect(labels).toEqual(['WhatsApp number (required)', 'Customer service phone']);
+  });
+
   it('without a new background the field is left out, and typed phones become E.164', async () => {
     const { host, call, media } = mount({ kind: 'editInfo' }, baseInfo, { saveBranchInfo: () => baseInfo });
     await flush();
-    await typeInto(input(host, 'Reception phone'), '03-555-0102');
+    await typeInto(input(host, 'WhatsApp number (required)'), '03-555-0102');
     await click(saveButton(host));
     await flush();
     expect(media.upload).not.toHaveBeenCalled();
     const body = callsOf(call, 'saveBranchInfo')[0]![2] as Record<string, unknown>;
     expect(body).not.toHaveProperty('background_media_id');
-    expect(body.reception_phone_e164).toBe('+97235550102');
+    expect(body.whatsapp_phone_e164).toBe('+97235550102');
+    expect(body).not.toHaveProperty('reception_phone_e164');
   });
 
   it('a failed upload sends no save and can be retried', async () => {
@@ -482,7 +491,7 @@ describe('branch info dialog', () => {
     await typeInto(input(host, 'Address in Hebrew'), '  ');
     expect(saveButton(host).disabled).toBe(true);
     await typeInto(input(host, 'Address in Hebrew'), 'x');
-    await typeInto(input(host, 'Reception phone'), '12');
+    await typeInto(input(host, 'Customer service phone'), '12');
     expect(saveButton(host).disabled).toBe(true);
   });
 });

@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
  * `tour-move-dialog`, `tour-correct-dialog` with `tour-reason-<wire>`, `tour-cancel-note`.
  */
 @Composable
-fun TourDetailScreen(vm: TourDetailViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun TourDetailScreen(vm: TourDetailViewModel, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
     val extras by vm.extras.collectAsState()
     val ctx = LocalStrings.current
@@ -69,7 +69,6 @@ fun TourDetailScreen(vm: TourDetailViewModel, onBack: () -> Unit, modifier: Modi
     LaunchedEffect(vm) { vm.watch() }
 
     Screen(title = null, modifier = modifier.testTag("tour-detail")) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("tour-back"))
         when (val s = state) {
             TourDetailState.Loading -> MutedText(str(K.COMMON_LOADING))
             TourDetailState.Gone -> Banner(resolveError("NOT_FOUND", ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-gone"))

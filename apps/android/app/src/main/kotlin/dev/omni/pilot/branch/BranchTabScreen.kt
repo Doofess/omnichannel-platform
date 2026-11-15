@@ -14,9 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import dev.omni.pilot.appointments.detail.ExternalLinks
-import dev.omni.pilot.media.ImageViewer
 import dev.omni.pilot.media.RemoteImages
-import dev.omni.pilot.media.ViewerImage
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.str
@@ -24,33 +22,8 @@ import dev.omni.pilot.ui.Screen
 import kotlinx.coroutines.launch
 
 /**
- * The picture viewer over a branch page, opened at [index] of the page's gallery. It keeps only the index (plan 37 ruling 7):
- * the pictures come from [state] on every composition, so a re-read page reaches a viewer that is already open.
- */
-@Composable
-internal fun GalleryViewer(
-    state: BranchState,
-    index: Int,
-    images: RemoteImages,
-    onClose: () -> Unit,
-    onExpired: () -> Unit,
-) {
-    val ready = state as? BranchState.Ready ?: return
-    val pictures = ready.info.gallery.take(GALLERY_MAX)
-    ImageViewer(
-        images = pictures.mapIndexed { i, pic ->
-            ViewerImage(pic.media_id, pic.url, str(K.VIEWER_PICTURE_OF, "n" to (i + 1), "total" to pictures.size))
-        },
-        start = index,
-        imagesLoader = images,
-        onClose = onClose,
-        onExpired = onExpired,
-    )
-}
-
-/**
  * The signed-in Branch tab (plan 37 Task 7), read-only: the branch page with the team list in its slot; a team row calls
- * [onOpenCard] with the staff id. It reads [branch] and [team] when it opens. A gallery tap opens the picture viewer over the
+ * [onOpenCard] with the staff id. It reads [branch] and [team] when it opens. A gallery tap opens the picture popup over the
  * tab, from local state. Tag `branch-tab`.
  */
 @Composable
@@ -71,7 +44,7 @@ fun BranchTabScreen(
     LaunchedEffect(branch) { branch.load() }
     LaunchedEffect(team) { team.load() }
     Box(Modifier.fillMaxSize().testTag("branch-tab")) {
-        // While a viewer is open the page behind it is out of the accessibility tree, so TalkBack lands on the viewer.
+        // While the popup is open the page behind it is out of the accessibility tree, so TalkBack lands on the popup.
         Screen(title = str(K.BRANCH_TITLE), modifier = if (gallery != null) Modifier.clearAndSetSemantics {} else Modifier) {
             BranchPage(
                 state = state,
@@ -96,7 +69,7 @@ fun BranchTabScreen(
             )
         }
         gallery?.let { i ->
-            GalleryViewer(state, i, images, onClose = { gallery = null }, onExpired = { branch.onMediaExpired() })
+            GalleryPopup(state, i, images, onClose = { gallery = null }, onExpired = { branch.onMediaExpired() })
         }
     }
 }

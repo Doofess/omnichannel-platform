@@ -3537,3 +3537,409 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** merge the PR; build the D410 greying with the Android change list once the user hands it over.
 
 **Commit or PR / uncommitted work:** branch `docs/couples-d410`, PR with auto-merge.
+
+## 2026-11-11 - Claude - Android change list: plan and D411
+
+**Changed files:** `docs/superpowers/plans/2026-11-11-android-change-list.md` (new), `docs/DECISIONS.md` (D411), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user named their Android change list (30 items) and asked for the items to be done one by one. The plan lists all 30 (L01-L30) and details task 1. Sizing task 1 showed the branch stores three numbers (`branches.whatsapp_phone_e164`, and reception and customer service on `branch_profiles`); locally only the WhatsApp one is set. The code-sender number appears nowhere in the code. No code changed yet.
+
+**Decision source:** the user's list and answers of 2026-11-11: "One branch, PR every few tasks (Recommended)", "Yes, I check each one (Recommended)", and for task 1 "One number everywhere (Recommended)" and "WhatsApp only because the chain works with out any incoming calls to branches, only to the customer service" (D411). Claude's rulings in D411: keep the stored column and label, defer dropping the unused column.
+
+**Verification:** docs only.
+
+**Open questions / blockers:** per item, asked when its turn comes (the plan table marks the known ones: L06, L07, L24, L28).
+
+**Next action:** build task 1 from the plan (a `worker` for the code, then the gates), then hand it to the user on the emulator.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list` (worktree `.claude/worktrees/android-change-list`), not pushed.
+
+## 2026-11-11 - Claude - Android change list task 1: one branch number, WhatsApp only (D411)
+
+**Changed files:** contract `packages/api-contract/src/profiles.ts`, `openapi.json`; API `apps/api/src/branch-info/load.ts`, `save.ts`; Android `api/Endpoints.kt`, `branch/ContactButtons.kt`, `branch/edit/BranchInfoEditModel.kt`, `BranchInfoEditScreen.kt`, the generated `api/model/BranchInfo*.kt` (`BranchInfoPhonesReception.kt` removed) and `strings/Generated.kt`; Windows `apps/desktop/src/renderer/branch/BranchInfoDialog.tsx`, `ContactActions.tsx`; strings `catalog.he.ts`, `catalog.en.ts` (`branch.reception` and `branchEdit.receptionPhone` removed, nothing new); tests in `apps/api/test/branch-info.test.ts`, `packages/api-contract/test/contract.test.ts`, `packages/api-client/test/client.test.ts`, `apps/desktop/test/renderer/branch/`, and the Android branch and endpoint tests; docs `docs/pilot/DATA_MODEL_AND_API.md`, `docs/BRANCH_INFORMATION.md`, `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the reception phone left the API contract and both apps. `GET` branch info answers `phones: {customer_service, whatsapp}`; the strict `PUT B/branch-info` body no longer has `reception_phone_e164` and refuses it with `INVALID_REQUEST`. The API neither reads nor writes `branch_profiles.reception_phone_e164`: a number stored before D411 is left as it is and never shown, and the audit snapshot no longer carries the field. Android's branch page lists WhatsApp (now the main button), customer service, Google Maps and Waze; both editors have two phone fields, WhatsApp first. No migration. A Sonnet worker wrote the code test-first; Claude checked the diff and ran the checks below.
+
+**Decision source:** D411 (the user's list item 1 and answers of 2026-11-11). Not decided by the user, left as built: the Windows branch card keeps its order (map links, customer service, WhatsApp).
+
+**Verification:** `pnpm typecheck` passed. `vitest --project api apps/api/test/branch-info.test.ts` 21 of 21 (including: the removed key is refused; a stored old reception number is not read and survives a save; a null WhatsApp number is still refused). `vitest --project domain` 857 of 858; the one failure is `packages/member-import/test/paths.test.ts`, noted as failing on `main` before this change, which does not touch `packages/member-import`. `pnpm test:desktop` 1022 of 1022. `pnpm test:hooks` 227 of 227. `bash scripts/android-gate.sh`: 1856 tests passed, lint and debug APK built, OpenAPI drift, Kotlin models, strings and calendar vectors ok. Not run: the full API and database suites (the local database holds the user's hand-testing data; the reset-and-gate run happens before the PR). The user's check on the emulator is still to come.
+
+**Open questions / blockers:** an app build from before this change would send `reception_phone_e164` and get `INVALID_REQUEST` on saving the branch page; no such build is released. `app.public_branch_info()` still returns the unused column until the next migration re-makes it.
+
+**Next action:** the user checks task 1 on the emulator; then L02 (in-app back buttons), after its questions.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(branch): one branch number, WhatsApp only (D411)`, not pushed; the PR comes after about five tasks.
+
+## 2026-11-11 - Claude - Android change list: D412 and the plan for task 2 (back buttons)
+
+**Changed files:** `docs/DECISIONS.md` (D412; D411 marked built), `docs/superpowers/plans/2026-11-11-android-change-list.md` (task 2 section, table rows L02 and L21, review focus), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** a read-only inventory of the Android app found about 25 `K.COMMON_BACK` buttons, each drawn by its own screen, and no shared top bar. On about 20 of them Android's back does the same thing (a `NavHost` pop, or the screen's own `BackHandler`). Five are something else: the Back step inside three confirmation dialogs and the booking screen's "another consultant" confirmation (Android's back closes the dialog or the screen there), and the month stepper. The code screen has no back handling, so Android's back on the code step leaves the app today; removing "change number" needs a handler there. The user answered four questions and the plan section was written from them. No code changed.
+
+**Decision source:** the user's list items 2 and 21 and answers of 2026-11-11 ("Remove from all", "Keep them", "Keep Close", "Together now"), recorded as D412. Claude's rulings are named in the D412 row (the booking confirmation keeps its Back; busy screens keep blocking back; no discard prompt is added; Windows unchanged).
+
+**Verification:** docs only.
+
+**Open questions / blockers:** the user's check of task 1 on the emulator comes first.
+
+**Next action:** after the user's go-ahead on task 1, build task 2 from the plan.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, docs commit, not pushed.
+
+## 2026-11-11 - Claude - Android change list task 2: no in-app Back where Android's back does the job (D412)
+
+**Changed files:** Android only, under `apps/android/app/src/main/kotlin/dev/omni/pilot/`: the Back button left `account/AppointmentColoursScreen.kt`, `branch/StaffCardScreen.kt`, `branch/PublicBranchScreen.kt`, `appointments/detail/AppointmentDetailScreen.kt`, `appointments/detail/MoveScreen.kt`, `branch/edit/` (`CertificateAddScreen.kt`, `CardEditScreen.kt`, `BranchInfoEditScreen.kt`, `LocationEditScreen.kt`, `VisibilityScreen.kt`, `GalleryEditScreen.kt`), `desk/DeskApprovalsScreen.kt`, `tours/TourDetailScreen.kt`, `tours/TourBookScreen.kt`, `inbox/InboxDetailScreen.kt`, `members/PurchaseHistoryScreen.kt`, `members/SeriesFormScreen.kt`, `requests/RequestScreen.kt`, `sales/SalesScreen.kt`, `staff/StaffScreen.kt`; `onboarding/PhoneScreen.kt` (no "change number", a back handler on the code step); `shell/Tabs.kt` (call sites); about 25 test files and a `systemBack()` helper in the tests' `testing/ComposeHelpers.kt`. Docs: `docs/FRONTEND_PLAN.md` (new section), `docs/DECISIONS.md` (D412 marked built), the plan, `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user said task 1 looks right, so task 2 was built. Twenty screens lost their Back button, and seventeen of them lost the `onBack` parameter with it; the certificate upload and the branch page before sign-in keep `onBack` because their own back handlers use it. The code screen lost "change number": Android's back on the code step clears the code and returns to the number step, does nothing while the code is being checked, and is not intercepted on the number step. Kept as decided: the Back step in the three confirmation dialogs, the booking screen's "another consultant" confirmation, the month stepper, the viewer's Close. No string changed. A Sonnet worker wrote the tests first (36 of 286 failed against the old code, all on assertions) and then the code; Claude checked the diff and ran the gate.
+
+**Decision source:** D412 (the user's list items 2 and 21 and answers of 2026-11-11); the user's "task 1 looks right" of 2026-11-11 for starting it.
+
+**Verification:** `bash scripts/android-gate.sh` passed on the second run: 1869 tests, lint and the debug APK, OpenAPI drift, Kotlin models, strings and calendar vectors ok. The first run had one failure, `CardEditModelTest` "an unreadable pick shows media unreadable and leaves nothing", in code this task does not touch: the test checks for leftover files as soon as the error shows, while `CardEditModel.stageAndCrop` deletes the staged file just after setting the error (a race in the test; fixed in the next commit). No TypeScript package changed, so no TypeScript suite was run. The user's check on the emulator is still to come.
+
+**Open questions / blockers:** none from this task. Noticed, not changed: leaving an edit screen still drops unsaved changes without asking.
+
+**Next action:** the user checks task 2 on the emulator; then L03 (the gallery), after its questions.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): no in-app Back where Android's back does the job (D412)`, not pushed.
+
+## 2026-11-11 - Claude - Android change list: D413 and the plan for task 3 (gallery slider)
+
+**Changed files:** `docs/DECISIONS.md` (D413), `docs/superpowers/plans/2026-11-11-android-change-list.md` (task 3 section, table row L03, review focus), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`. Also since the last entry: `apps/android/app/src/test/kotlin/dev/omni/pilot/branch/edit/CardEditModelTest.kt` (the unreadable-pick test waits for the staged copy to be deleted; it raced once in the gate) and `scripts/android-device.sh` (a generated key never starts with "/": Git Bash rewrote such a value into a Windows path and the API refused `PUSH_TOKEN_KEY`, about one run in 64).
+
+**What happened:** task 2's build was installed on the emulator for the user's check. A read-only look at the branch page found that viewers already see the gallery inside the page as a 4-column grid, and that a manager sees three buttons there: "Edit branch page", "Gallery" (the editor) and "Map location". Asked what item 3 meant, the user described a different page: a sliding row of rounded square pictures between the buttons and the hours, a popup on tap that closes on a tap outside, the gallery editor as a separate screen reached from the edit screen, and the location editor under "Edit branch location" in the edit screen. Four follow-up answers settled the popup's swipe, the Hebrew label, the reorder controls and a test location. The local fake data has neither gallery pictures nor a location, which is why the user had not seen the Google Maps and Waze buttons. No code for task 3 yet.
+
+**Decision source:** the user's answers of 2026-11-11, quoted in D413. Claude's rulings are named in the D413 row (no heading on the row; certificates keep the full-screen viewer; Windows unchanged; generated pictures in the local fake data).
+
+**Verification:** docs only for D413. The test fix: `CardEditModelTest` 28 of 28, three runs in a row. The script fix: `bash -n` passed, the generator still gives 44 characters for 32 bytes, and the API started with it.
+
+**Open questions / blockers:** the user's check of task 2 comes first.
+
+**Next action:** after the user's go-ahead on task 2, build task 3 from the plan.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, docs commit, not pushed.
+
+## 2026-11-11 - Claude - Android: back works while a page is still opening
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt` (the back guard under the NavHost, a small `LastMove` class), `apps/android/app/src/test/kotlin/dev/omni/pilot/shell/TabStackNavigationTest.kt` (three tests), new `apps/android/app/src/test/kotlin/dev/omni/pilot/shell/LastMoveTest.kt`, `docs/FRONTEND_PLAN.md` (one sentence in the D412 item), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** checking task 2 on the emulator, the user reported that Android's back did not return from the Staff page to Home. Later presses worked, so the first tries did not reproduce it; pressing back at set delays after the tap did: up to about 0.7 s after a page opens, back did nothing. The cause is the guard added on 2026-10-31 (`dd7ba24d`), which swallows back whenever the top entry is not RESUMED, to stop a second back during a page's exit transition from popping the page below as well. An entry is also not RESUMED during its own enter transition, so back was swallowed there too. Before task 2 this went unnoticed because the in-app Back button was the usual way out; with the buttons gone (D412), Android's back is the only way. The guard now knows the last change of the top page: after a return to the page right under it, back still does nothing until the page settles; after a page or tab was opened, back leaves it. The controller's destination listener reports each change with the entry on top and the one under it, so nothing depends on timing or on remembered history, and it is right again after the activity is recreated.
+
+**Decision source:** the user's bug report of 2026-11-11 during the check of task 2 (D412). No requirement changed; the rule that two quick backs go back one page (2026-10-31) is kept.
+
+**Verification:** the three new navigation tests failed before the fix (the opening page stayed) and pass after; `TabStackNavigationTest` 20 of 20, `LastMoveTest` 7 of 7. On the emulator with the fixed build: back sent 0, 0.2, 0.4, 0.6 and 1 s after tapping Staff on Home returned to Home each time (before the fix: 0, 0.3 and 0.6 s stayed on Staff); back from the settled Staff page returned to Home; back 0.2 s after switching from the Appointments tab to the Account tab went Home. Android gate (`bash scripts/android-gate.sh`): 1879 tests passed, lint, debug APK and the three drift checks ok. Whether this is exactly what the user hit is not proven: their press was not recorded.
+
+**Open questions / blockers:** the user repeats the check of task 2.
+
+**Next action:** after the user's go-ahead on task 2, build task 3 from the plan.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): Android's back works while a page is still opening`, not pushed.
+
+## 2026-11-11 - Claude - The emulator's Back button did nothing: the AVD had no keyboard device
+
+**Changed files:** `apps/android/README.md` (one sentence on `hw.keyboard=yes`), this entry, `FILE_MANIFEST.json`. Outside the repository: `hw.keyboard=no` became `hw.keyboard=yes` in the AVD `omni_pixel`'s `config.ini` on this PC (a copy of the old file is beside it, `config.ini.bak-2026-11-11`), and the emulator was restarted with a cold boot.
+
+**What happened:** after the fix in the entry above the user reported that back still did not work, and that they press the Back button of the emulator's own toolbar. A back key sent with `adb shell input keyevent` worked at every delay and with the key held from 40 ms to 1.5 s, so the app was not the cause. A real mouse click on the toolbar's Home button left the app in front, and one on Back left the Staff page showing: the toolbar's keys reached nothing. The guest had no keyboard device for them (`getevent` listed only the PS/2 keyboard, the power button and the touch devices), because the AVD's `config.ini` said `hw.keyboard=no`. With `hw.keyboard=yes` the device `qwerty2` appears, and the same real clicks work: Home leaves the app, Back returns from the Staff page to Home. So the user's report was an emulator setting and not the app; until task 2 nobody needed that button, because every screen had its own Back. The fix of the entry above stays: back pressed within about 0.7 s of opening a page was really swallowed, reproduced with timed `adb` presses.
+
+**Decision source:** the user's report of 2026-11-11 ("didn't work, im using the emulator back button"). No requirement changed.
+
+**Verification:** before the setting change, real clicks (Windows mouse events at the buttons' own positions, checked to be over the button first): toolbar Home, the app stayed in front; toolbar Back on the settled Staff page, the Staff page stayed. After it: toolbar Home, the launcher in front; toolbar Back on the settled Staff page, Home page of the app. An earlier attempt at the same click from Windows PowerShell 5.1 was invalid: that shell ignores the 150% display scaling, so its one click landed at the wrong place on the screen; the test script now refuses to run there. No app code changed in this entry, so no gate run.
+
+**Open questions / blockers:** the user repeats the check of task 2.
+
+**Next action:** after the user's go-ahead on task 2, build task 3 from the plan.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): the emulator's toolbar keys need hw.keyboard=yes`, not pushed.
+
+## 2026-11-11 - Claude - D414: Android's back returns to the screen a page was opened from; plain fade on back
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt`, `apps/android/app/src/test/kotlin/dev/omni/pilot/shell/TabStackNavigationTest.kt`, `apps/android/app/src/test/kotlin/dev/omni/pilot/testing/ComposeHelpers.kt`, `docs/DECISIONS.md` (D414), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, `docs/superpowers/plans/2026-11-11-android-change-list.md`, this entry, `FILE_MANIFEST.json`.
+
+**What changed:** the openers in `Tabs.kt` (`openAppointment`, `openTour`, `newTour`, `openMember`, `openRequest`) no longer switch tab first; the page is pushed on the current screen. The highlighted tab and the active-tab tap come from the back stack (`shownTab()`: the tab whose first screen is in the stack, else Home) and no longer from the route's prefix. A tour booked from outside the Appointments tab switches to that tab and opens the booked tour's page. A new acting role clears every tab's saved pages and pops appointment and branch pages on show to the shown tab's first screen. The `NavHost` gets `predictivePopEnterTransition` and `predictivePopExitTransition` equal to its normal 0.7 s fades: navigation-compose 2.10.2's defaults shrink the leaving page to 70%, and they play whenever back arrives as a started and completed gesture, which is what a held key (the emulator's toolbar button) or a swipe sends; an instant `adb` key press never showed it.
+
+**Decision source:** D414, explicit user statements and answers of 2026-11-11 (quoted in the row). Claude's rulings are listed in the row: tab first screens go Home, the highlighted-tab tap, the notification tap, two quick backs, and the role-change cleanup in every tab. The question put to the user described today's result of saving a tour imprecisely (the booked tour's page opens with the calendar beneath; the question said the calendar); recorded in the row and told to the user.
+
+**Verification:** `bash scripts/android-gate.sh`: `android: 1888 tests passed` (1879 before), lint and the debug build passed, `android: drift ok`, kotlin models, strings and calendar vectors ok. `TabStackNavigationTest` has 29 tests, ten of them new or changed. Six failed before the code change and pass after it: the existing Home-detail test with its new ending and the New-tour-from-Home test (`tab-home` not selected), the notice test (`tab-inbox` not selected), Home keeping its open page across a tab visit, and the two role-change tests written with the change (timeouts waiting for `home` and `inbox-list`). Three passed before and after and guard the result only: a tour booked from Home, a tour booked from the calendar, and the highlighted Home tab tap. The tenth, a new acting role while a Home-opened page sits in Home's saved stack (the role is changed in the Account tab), was written after the change and checked against a weakened cleanup (only Appointments and Branch cleared): it and the notice role test failed, and both pass with the real code. On the emulator (this build, the manager of the local synthetic data): Home, New tour, a held back key: Home, with the Home tab highlighted on the form; a tour for a synthetic guest booked from Home: the tour's page with the Appointments tab highlighted, back: the calendar, back: Home; slowed frames of a held back from the Staff page show a full-size cross-fade and no shrink. Not covered by a unit test: the back motion itself (Robolectric plays no predictive back), so the frames are its only check. A synthetic tour (TestGuest, 2026-11-11 15:55) stays in the local database from that check.
+
+**Open questions / blockers:** none. The user repeats the check of task 2 with this build.
+
+**Next action:** after the user's go-ahead on task 2, build task 3 from the plan.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): back returns to the screen a page was opened from (D414)`, not pushed.
+
+## 2026-11-11 - Claude - Sample inbox notices in the local fake data
+
+**Changed files:** `apps/api/src/local-seed/notices.ts` (new), `apps/api/src/local-seed/cli.ts` (runs it after the tours), `apps/api/test/local-seed/notices.test.ts` (new), `apps/android/README.md` (one bullet under Fake data), this entry, `FILE_MANIFEST.json`.
+
+**What changed:** `seed:local` now writes in-app notices for the five sign-in accounts, one or more of every notice kind the code still produces, each for an account whose role really receives it: the manager (050-970-0001) seven credit requests to decide (free workout and no charge), the trainer (0002) twelve, the consultant (0003) five, the receptionist (0004) five and the member (0005) thirteen, read and unread, created over the last six days. The rows have the shape the worker writes (category, template key, arguments, target), and each has an outbox event already marked processed, so no sender picks them up. For targets that open, the seed also writes nine credit requests and one couple (the member 0005 and another active member of the same trainer). The no-charge requests sit on their own cancelled sessions in the state the cancel flow leaves (credit kept, one consume entry, the package still used), so approving and rejecting them works; the first version pointed them at confirmed sessions and approving returned 500, found by the test added for it. Not seeded: `couple_link_request` and `couple_link_declined`, which are in the catalog but have no producer any more. Two notices are approximations: the two couples-session notices open an ordinary seeded appointment (no couples session is seeded), and the standing-times notices carry a placeholder target (the app has no screen for it).
+
+**Decision source:** explicit user request, 2026-11-11: "can you include fake notifications ? i want to look at how they look in the app". Local synthetic data only; no requirement changed. Claude's rulings: which accounts get which kinds (by role), the couple and the credit requests as supporting rows.
+
+**Verification:** `npx -y pnpm@12.4.1 exec vitest run --project api apps/api/test/local-seed`: 5 files, 49 tests passed (they check that every seeded notice renders, that every target exists, that a second run adds nothing, and that the seeded manager approves and rejects one open request of each kind through the real routes with 200). `npx -y pnpm@12.4.1 --filter @omni/api exec tsc --noEmit`: clean. `npx -y pnpm@12.4.1 seed:local` ran against the local stack (by the worker), the second run adding nothing. Not checked by me on the emulator yet: how each notice looks; that is the user's own look.
+
+**Open questions / blockers:** none. If the emulator registers a push device later, re-run the seed so the notices' events stay processed for it.
+
+**Next action:** the user looks at the notices; the Staff and Sales opening lag fix is next in this branch.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(local-seed): sample inbox notices for every role`, not pushed.
+
+## 2026-11-11 - Claude - Android: Staff and Sales build only the rows on screen
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/Screen.kt` (new `LazyScreen`, with a private `ScreenFrame` it shares with `Screen`), `staff/StaffScreen.kt`, `staff/StaffViews.kt` (`staffItems`, `StaffWindows`, `StaffWindowsHost` in place of `StaffList`), `sales/SalesScreen.kt`, `sales/MonthlyView.kt` (`monthlyState`, `monthlyItems`), the tests `staff/StaffScreenTest.kt` and `sales/SalesScreenTest.kt`, `docs/FRONTEND_PLAN.md` (one bullet), this entry, `FILE_MANIFEST.json`.
+
+**What changed:** the user reported that going into the staff list or Sales "lags and not smooth", and that it was not so before the back change (D414). Measured on the emulator with `dumpsys gfxinfo`, the build before D414 and the D414 build open both pages the same way: Staff had one frame of about 300 ms (about 85 ms composing and 155 ms measuring and drawing) and Sales one of 150 to 200 ms, while Desk had none. So D414 did not add it; back became smoother with D414, which makes the opening stand out. Cause: `Screen` is one scrolling column, and Staff put all 16 staff cards, and Sales every month's card, into it, so the first frame composed, measured and drew every card, on screen or not. Fix: `LazyScreen`, the same frame around a lazy column, used by Staff and Sales; the staff windows (invite, edit, leave) moved out of the list into `StaffWindowsHost`, and the price list stays one item (it is short and holds its own dialog state). Nothing in the look or the wording changed.
+
+**Decision source:** explicit user report, 2026-11-11: "going back using the android back button is smooth and with the currect motion in place. but, going *in* either, staff list or sales lags and not smooth" and "wasn't like that before the last change i should mention". No requirement changed; no decision number.
+
+**Verification:** `bash scripts/android-gate.sh`: `android: 1890 tests passed`, drift, Kotlin models, strings and calendar vectors ok (run after the import sort, 2026-11-11 22:32). Two new tests check that a list longer than the window does not compose its last rows until scrolled to. On the emulator (the fixed build, second pass): opening Staff, the first frame is about 60 ms (25 to 35 ms of it the app's own work) and Sales about 67 ms, with no frame near the earlier 300 ms and 150 to 200 ms; the frames of 60 to 120 ms that remain are the emulator's render thread and are the same on Desk. Returning to Home still shows frames of 150 to 200 ms. The emulator draws in software (`-gpu swiftshader_indirect`) and runs a debug build, so its absolute numbers are several times a phone's; the comparison between pages and builds is what counts. Not measured on a real phone.
+
+**Open questions / blockers:** Home is still one scrolling column, and with the seven sample requests the manager now has (the notices seed) returning to Home builds all of its cards at once; making Home lazy is offered to the user, not done. The price list as lazy items likewise.
+
+**Next action:** the user's word on task 2 of the change list, then task 3 (D413).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `perf(android): Staff and Sales build only the rows on screen`, not pushed. The trimmed `CLAUDE.md` from the setup health check is left uncommitted for the user's review.
+
+## 2026-11-12 - Claude - Android change list task 3: gallery row and popup on the branch page, editors open from the edit screen (D413)
+
+**Changed files:** under `apps/android/app/src/main/kotlin/dev/omni/pilot/`: `branch/BranchPage.kt` (the gallery row, one edit button), new `branch/GalleryPopup.kt`, `branch/BranchTabScreen.kt` and `branch/PublicBranchScreen.kt` (the popup in place of `GalleryViewer`, which is gone), `branch/BranchEdit.kt`, `branch/BranchModel.kt` (`saved`), `branch/edit/BranchInfoEditModel.kt` (`adopt`), `branch/edit/BranchInfoEditScreen.kt` (the two open buttons), `shell/Tabs.kt`, the regenerated `strings/Generated.kt`; the tests `branch/BranchPageTest.kt`, new `branch/GalleryPopupTest.kt`, `branch/BranchTabScreenTest.kt`, `branch/PublicBranchScreenTest.kt`, `branch/edit/BranchEditScreensTest.kt`, `branch/edit/BranchInfoEditModelTest.kt`, `shell/AppRootTest.kt`, `testing/ComposeHelpers.kt` (`dialogBack`); `packages/strings/src/catalog.en.ts` and `catalog.he.ts` (`branchEdit.openLocation`); `apps/api/src/local-seed/write.ts` and `cli.ts` (`seedBranchLocation`), `apps/api/test/local-seed/write.test.ts`; `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan (table row and checkboxes), this entry, `FILE_MANIFEST.json`.
+
+**What changed:** the branch page shows the gallery as one sideways-scrolling row of square pictures between the buttons and the hours card, in place of the 4-column grid under the hours. A tap pops the picture out over the page; swiping moves between pictures in reading order; a tap outside or Android's back closes it. The page has one edit button; the gallery and map-pin editors open from two buttons under Save inside the edit screen. A save in one of those editors is adopted by the edit screen under it (`BranchModel.saved`, `BranchInfoEditModel.adopt`), which keeps the typed text and sends the new version on its own Save. The worker built steps 1 to 3; after looking at the build on the emulator I made the popup a window of its own (the same `Dialog` set-up as `OmniDialog`), because inside the tab its scrim left the status bar and the tab bar undimmed, and gave the popped-out picture the 12 dp corners. The local fake data sets a verified test pin on the Landmark page (32.0707, 34.7867, no place id), only where the pin is empty, so the Google Maps and Waze buttons show.
+
+**Decision source:** D413 (explicit user answers, 2026-11-11). The Hebrew of `branchEdit.openLocation`, "עריכת מיקום הסניף", was approved by the user on 2026-11-11. Claude's choices, open to the user's check: the two open buttons sit under Save, not above it; the popup has no zoom; a tap inside the picture's square does not close it.
+
+**Verification:** `bash scripts/android-gate.sh` on the final code: `android: 1915 tests passed`, drift, Kotlin models, strings and calendar vectors ok (the third run). The two runs before it each failed one test outside this task, inside Compose itself: `InboxScreenTest` "the last inbox item can scroll fully above the bottom bar" (`IndexOutOfBoundsException: Index 1, size 1` in the lazy list's measure; the worker saw the same once) and `SelfBookingScreenTest` "the type step appears when a failed own-member read is made good by a reload" (`NullPointerException` in `RecomposeScopeImpl.invalidateForResult` at `setContent`). Each passes alone (the inbox test 3 of 3), and the second ran before any branch test, so this task's tests did not cause it. The run on the worker's code, before the popup became a window, passed with the same 1915. `npx -y pnpm@12.4.1 typecheck`: exit 0. `packages/strings` tests: 38 passed. Local-seed tests (run by the worker, `vitest run --project api apps/api/test/local-seed/`): 50 of 51 passed; the two new `seedBranchLocation` tests pass. The failing one, `seedAppointments > appointments: creates some, skips only for credit, windows and funding match`, is in code this task did not touch: the plan counts a session today as "on or after today" while the test asks for one after `now()`, so it can fail in the afternoon; not checked on `main`. `seed:local` run against the local stack without a reset: the Landmark page has the pin. On the emulator (manager, English): the row shows between the edit button and the hours with the page's two pictures, the popup opens on the tapped picture and dims the whole screen, and back and a tap outside both close it. The edit screen's two buttons, swiping between pictures and the page before sign-in were not checked by hand; the tests cover them.
+
+**Open questions / blockers:** gallery pictures are not seeded: they need the object store and attached `media_objects` rows that only the upload path writes. Six synthetic sample pictures are in the emulator's photo library (`Pictures/omni-samples`) to add through the gallery editor. The time-dependent seed test above should be fixed before the next PR's reset-and-gate run. The Android unit tests are flaky on this PC since its restart on 2026-11-12 (three of six full runs failed, the worker's included, on two different screen tests, with errors inside Compose): not investigated yet, and CI could meet the same, so it needs a look before the PR. The Home lazy list offered on 2026-11-11 was written and measured on 2026-11-12 and gave no gain (about 45 ms of app work per return with or without it; the 80 to 115 ms of 2026-11-11 did not reproduce after a PC restart), so it is not on the branch. The user asked about tabs remembering their open page (Home showing Sales) and decided to keep it as it is: D283 stands.
+
+**Next action:** the user checks task 3 on the emulator; then task 4 (L04).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): gallery slider on the branch page, editors open from the edit screen (D413)`, not pushed. The trimmed `CLAUDE.md` from the setup health check is left uncommitted for the user's review.
+
+## 2026-11-12 - Claude - Android change list: fixes after the code review of the branch
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt`, `apps/android/app/src/main/kotlin/dev/omni/pilot/staff/StaffViews.kt`; the tests `apps/android/app/src/test/kotlin/dev/omni/pilot/shell/TabStackNavigationTest.kt` and `SingleTopTest.kt`; this entry, `FILE_MANIFEST.json`.
+
+**What changed:** the user ran `/code-review` on the branch; it gave eight findings, and each was checked against the code. Fixed: (1) a tour booked from Home opened over a page left open in the Appointments tab (the tab comes back with its pages, D283), so Back showed that page; the pages are now popped once the tab is back, so the calendar is right under the tour, as D414 says. (2) `openAppointment`, `openTour`, `openRequest` and `newTour` pushed a second page when called twice for the page already on top (a double tap while the page is opening); they now do nothing then, like `pushMember`, through one shared check (`onTop`). The review called this a regression of D414; it is not: on `main` these helpers have no such check and no `launchSingleTop` either. (3) Two unused imports removed (`ui.Screen` in `Tabs.kt`, `kotlinx.coroutines.launch` in `StaffViews.kt`). Not changed, with the reason: the reception-phone column staying in the database is D411's own ruling (dropped by the first migration this list needs); the uncommitted `CLAUDE.md` is the setup health check's trim, left for the user's review and never committed with other work; the popup not closing on a tap inside the picture's square is already listed for the user's check of task 3; the role-change clean-up that pops only from appointment and branch pages cannot meet the case the review describes, because the role is changed only on the Account tab (`AccountViewModel.setRole`), where every other tab's pages are in a saved stack that is cleared, and the colours screen must survive the change (`AppointmentsNavigationTest`); `shownTab()` runs once per page change and its `remember(entry)` cannot go stale, since the tab root under an unchanged top entry does not change.
+
+**Decision source:** D414 (the calendar beneath a tour booked from outside the Appointments tab), D283 (the tab keeps its pages otherwise). The double-tap guard is Claude's fix of a defect; no product rule changes.
+
+**Verification:** the two new tests failed before the fix (`SingleTopTest` "an appointment, a tour, a request or the new-tour form opened twice leaves one page": expected 1 but was 2; `TabStackNavigationTest` "a tour booked from Home has the calendar beneath it, not a page left open in the Appointments tab": timed out waiting for the calendar) and pass after it (`SingleTopTest` 7 of 7, `TabStackNavigationTest` 30 of 30). `bash scripts/android-gate.sh`: android: 1918 tests passed (1915 before, plus the three new ones), drift, kotlin models, strings and calendar vectors ok, on the first run.
+
+**Open questions / blockers:** as in the entry above: the flaky Android unit tests and the time-dependent seed test need a look before the PR. The build on the emulator is still the one of task 3 (commit 95ccbac6), so the user's check is not disturbed; these fixes reach the emulator with the next install.
+
+**Next action:** the user checks task 3 on the emulator; then task 4 (L04).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): review follow-ups, the calendar under a tour booked from Home, no double pages`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-12 - Claude - Task 3 approved; the sign-in code boxes opened no number pad on the emulator (an emulator setting)
+
+**Changed files:** `docs/STATUS.md` and the plan (task 3 approved), `apps/android/README.md` (the emulator keyboard note), this entry, `FILE_MANIFEST.json`. Outside the repository: Gboard's switch "Show keyboard" (its settings, Physical keyboard) is on in the AVD `omni_pixel` on this PC, and `settings put secure show_ime_with_hard_keyboard 1`.
+
+**What happened:** the user checked task 3 on the emulator: "everything passed". They then reported that the sign-in code step would not open the number pad. It is not the app: `ui/CodeField.kt` is unchanged on this branch and the only change to the sign-in screen (`onboarding/PhoneScreen.kt`) is task 2's back handling, the code field was focused and connected to the keyboard service (`dumpsys input_method`: `inputType=0x12`, `mInputShown=true`), and the keyboard's panel had no height (`contentTopInsets=2264`, the full window). The cause is the AVD's `hw.keyboard=yes`, set on 2026-11-11 so that the emulator toolbar's Back button works: Android then reports a physical keyboard (`qwerty/v/v` in the configuration) and Gboard goes into its physical-keyboard mode, in every app. Android's own Settings search box showed the same: a floating toolbar and no keys. In that mode a text field gets the toolbar and a number-password field gets nothing, which is why the code boxes looked dead. Typing on the PC's keyboard worked throughout.
+
+**What was changed on the emulator:** Gboard's "Show keyboard" switch turned on. With it the code boxes open the number pad (seen by screenshot, `contentTopInsets=1497`). Text and phone fields still show only the floating toolbar (checked on the app's phone field and on Settings search, by touch only); the toolbar's bottom button offers "Show keyboard" for one time. Tried without effect: `show_ime_with_hard_keyboard=1` alone, restarting Gboard, and a closed keyboard lid sent through the emulator console (`event send EV_SW:0:1`), which did not change Android's configuration.
+
+**Decision source:** the user's report of 2026-11-12. No product rule changes; no app code changes.
+
+**Verification:** as above, on the emulator. The build of commit 11fc33b9 (the review fixes) is installed.
+
+**Open questions / blockers:** the full on-screen keyboard in every field comes back only with `hw.keyboard=no`, which takes away the emulator toolbar's Back and Home buttons (entry of 2026-11-11). The user chooses; until then the AVD stays as it is. The flaky Android unit tests and the time-dependent seed test still need a look before the PR.
+
+**Next action:** task 4 (L04, icons on buttons): its open design questions go to the user first.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 3 approved; the emulator keyboard with a hardware keyboard device`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-12 - Claude - Android change list task 4: arrows on the steppers, icons on call, add and edit buttons; the map buttons ready for the brands' icons (D415, D416)
+
+**Changed files:** Android (`apps/android/app/src/main/kotlin/dev/omni/pilot/`): `ui/Button.kt` (`OmniButton` takes an icon; new `OmniIconButton` and `OmniMarkButton`), `calendar/PeriodHeader.kt` (arrow steppers), `branch/ContactButtons.kt` (phone icon; `MapMarks`), `branch/BranchPage.kt`, `branch/StaffCardScreen.kt`, `branch/edit/BranchInfoEditScreen.kt`, `branch/edit/CertificateList.kt`, `members/MembersScreen.kt`, `members/PackagesSection.kt`, `members/SeriesFormScreen.kt`, `members/StandingSection.kt`, `sales/PriceViews.kt`, `staff/StaffViews.kt`. New tests: `ui/ButtonIconTest.kt`, `calendar/PeriodHeaderTest.kt`, `branch/ContactButtonsTest.kt`. Docs: `docs/DECISIONS.md` (D415, D416), the plan (task 4), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`. No strings, API, contract or Windows change.
+
+**What was built:** the previous and next buttons of every day, week and month stepper are round arrow buttons that follow the reading direction, with their words as screen-reader labels; Today keeps its word. The customer-service call button has a phone icon; the add buttons (certificate, price, staff member, member, package, standing session, time slot) a plus; the edit buttons (branch page, staff card, gallery, location, standing session, price "Change", staff "Change roles") a pencil. Left as words on purpose: the picture buttons ("Choose a picture", "Take a photo"), the buttons that open a picker or a reassignment window (duration, member, trainer, consultant, phone number, recovery), Save, Cancel, Delete, Book, WhatsApp. The map buttons are unchanged on screen; the code can now show a round button with a brand's own mark once that mark is named in `MapMarks.Approved`.
+
+**Decision source:** the user's change list (item 4) and the user's answers of 2026-11-12, quoted in D415 and D416. The web search on brand icons (a helper agent, pages not re-read by me): no official round icon-only button from Google Maps or Waze for apps that link to them; Google asks for a permission request, Waze has a brand request form (https://support.google.com/waze/contact/waze_brand_requests); WhatsApp offers only a "Chat on WhatsApp" text button to be used unchanged. Claude's rulings are listed in the two rows.
+
+**Verification:** `bash scripts/android-gate.sh` on the final tree: `android: 1933 tests passed`, drift, kotlin models, strings and calendar vectors ok. The new tests failed first for want of the new code (the icon parameter, `OmniIconButton`, `MapMarks`). No existing test found a stepper button by its text, so none changed. Not yet seen on the emulator by the user.
+
+**Open questions / blockers:** the user sends the approval requests to Google and Waze; on an approval, plan step 6. Two buttons side by side with an icon (price and staff rows) may wrap their Hebrew text on a narrow phone: on the user's check list. The flaky Android unit tests and the time-dependent seed test still need a look before the PR.
+
+**Next action:** the user checks task 4 on the emulator; then task 5 (L05).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): arrows on the steppers, icons on call, add and edit buttons (D415)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-14 - Claude - Task 4 approved
+
+**Changed files:** `docs/STATUS.md` and the plan (task 4 approved, step 4 ticked), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user checked task 4 (D415, D416) on the emulator: "all is checked you can move on". That covers the arrows on the steppers, Today, the phone, plus and pencil icons, the price "Change" and staff "Change roles" pencils, and the side-by-side rows.
+
+**Decision source:** the user's message of 2026-11-14. No rule changes.
+
+**Verification:** the user's check on the emulator of commit 181a4355.
+
+**Open questions / blockers:** the approval requests to Google and Waze are the user's to send (D416, plan step 6). The sign-in step accepted a malformed number on the emulator (`+9705097000012`, typed into a field that already held `+972`); the earlier offer of an Android check for such numbers is still open. The flaky Android unit tests and the time-dependent seed test still need a look before the PR.
+
+**Next action:** task 5 (L05, the Members button moves from the appointments screen to Home).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 4 approved`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-14 - Claude - The local seed always books an upcoming session for the sign-in member
+
+**Changed files:** `apps/api/src/local-seed/roster.ts`, `apps/api/src/local-seed/schedule.ts`, `apps/api/test/local-seed/schedule.test.ts`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** `apps/api/test/local-seed/write.test.ts` ("appointments: creates some, skips only for credit, windows and funding match") failed on some days: it wants the sign-in member to have a confirmed session with their trainer both before and after the moment the test runs. Two causes, both in the synthetic data, neither in the product: (1) the plan counted a session today as the upcoming one, and late in the day that session is already over (a 120-day sweep found 2027-02-04 with nothing after today); (2) the seed books in date order and skips a session without credit, and the sign-in member's randomly drawn package (12 workouts in the write test's 24-member roster) was used up by the past sessions, so every later one was skipped (seen on 2026-11-14: 18 planned, 12 workouts).
+
+**Fix:** the sign-in pair's forced sessions are one before today and one after today (today counts as neither); the sign-in member's personal package is always 48 workouts at level 2 with an expiry 180 days after purchase (D294's list). The random draws still happen for that member, so every other member's data is as before. An existing local database is not changed; a fresh `seed:local` gives the new package.
+
+**Decision source:** Claude's fix of the synthetic seed; no product rule.
+
+**Verification:** the new schedule test (every day for 120 days from 2026-11-01, default and 24-member rosters: a past session, a session after today, all sessions within the package and before its expiry) failed first on each cause and passes now; `vitest run test/local-seed/` (with the local database): 5 files, 53 tests passed; `tsc -p apps/api` clean.
+
+**Open questions / blockers:** the flaky Android unit tests still need a look before the PR.
+
+**Next action:** task 5 (D417) and the yellow steppers (D418), then the PR preparation.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(api): the local seed always books an upcoming session for the sign-in member`, not pushed. Task 5 work is uncommitted in the tree (a worker is on it); the trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-14 - Claude - Task 5: the Members card on Home (D417)
+
+**Changed files:** under `apps/android/app/src/main/kotlin/dev/omni/pilot/`: `home/HomeViewModel.kt` (`seesMembers`, every staff role), `home/HomeScreen.kt` (`onMembers`, the Members card `home-members` after the next-appointment card or line and the New tour card; the five Home cards that open a page are one `LinkCard` now, same tags, texts and look), `appointments/staff/StaffCalendarScreen.kt` (no Members button, no `onMembers`), `shell/Tabs.kt` (Home opens the members list; a role switch rebuilds the back stack when clearing Home's saved pages emptied it, see below); tests `home/HomeScreenTest.kt`, `shell/AppointmentsNavigationTest.kt`, `shell/TabStackNavigationTest.kt`; `docs/DECISIONS.md` (D417), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan (task 5, L05 row), this entry, `FILE_MANIFEST.json`.
+
+**Decision source:** the user's change list item 5 and their answer of 2026-11-14 ("Near the top (Recommended)"), quoted in D417.
+
+**Found on the way:** a role switch on the Account tab while Home had pages saved above it (the members list now, an appointment opened from Home before) left a blank screen: `clearBackStack` for Home restores those pages and pops through Home's root, emptying the whole back stack. A `worker` agent (Sonnet) built steps 1 and 2 and reopened the tab on show; Claude's review found that left Back on Account closing the app, added the test "after a role switch that cleared Home's saved pages, Back on Account still goes to Home" (failed first: Home never came), and rebuilt the usual shape, Home with the tab on show above it.
+
+**Verification:** the new Home tests failed first (9 of 27 waiting for `home-members`); `AppointmentsNavigationTest` 21 and `TabStackNavigationTest` 32 tests pass; `bash scripts/android-gate.sh`: `android: 1945 tests passed`, drift, kotlin models, strings and calendar vectors ok.
+
+**Open questions / blockers:** none; the user checks it on the emulator.
+
+**Next action:** the user checks task 5 (with D418); then task 6, and the PR preparation (the flaky Android unit tests, the full reset-and-gate run).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): the Members card on Home, not on the calendar (D417)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-14 - Claude - Yellow arrows and Today on the steppers (D418)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/Button.kt` (`OmniIconButton` takes a variant; Primary is the round accent-filled button with the primary buttons' elevation, border and disabled colours), `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/PeriodHeader.kt` (arrows and Today primary), new `apps/android/app/src/test/kotlin/dev/omni/pilot/calendar/PeriodHeaderPixelTest.kt`; `docs/DECISIONS.md` (D418), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan's L04 row, this entry, `FILE_MANIFEST.json`.
+
+**Decision source:** the user's message of 2026-11-14, quoted in D418. Claude's rulings (all steppers, yellow only as a fill) are in the row.
+
+**Verification:** the pixel test (the arrows and Today are mostly the theme's accent colour) failed first with 0% accent and passes now; `bash scripts/android-gate.sh`: `android: 1945 tests passed`, drift, kotlin models, strings and calendar vectors ok.
+
+**Open questions / blockers:** none; the user checks the look on the emulator.
+
+**Next action:** the user checks D418 with task 5.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): yellow arrows and Today on the steppers (D418)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-14 - Claude - Code review follow-ups on the branch: the notice seed
+
+**Changed files:** `apps/api/src/local-seed/notices.ts`, `apps/api/test/local-seed/notices.test.ts`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user ran `/code-review` on the branch. Two findings were real in the local notice seed: `pick()` strode by 2, which skips every odd index of an even-length list (a list of 2 gave one item every time, so several notices named one appointment); and the header comment said seeded notices are never pushed, while a device registered after the seed has no `suppressed` attempt, so the push worker, if someone runs it (it is not part of the dev API), would push that recipient's notices of the last week.
+
+**Fix:** the stride is 1 for an even length and stays 2 for an odd one, so the default data is unchanged; the comment says to run `seed:local` again after signing in on a device, which adds the attempts for every seeded row.
+
+**Not changed, with the reason:** the trimmed `CLAUDE.md` is the user's to review; D418's row and the manifest come with their commits; the map buttons' unused mark row is the user's choice (D416, "make it ready to just add the icon when its ready"); `reception_phone_e164` leaving the branch save body needs no grace period, since no client was released before D411 (dropping the column is a later migration if wanted); the seeded map pin does bump the page version (the `branch_profiles_touch_version` trigger); the shell's Back while a page is still opening can pass a busy page's guard only if a save starts and Back comes within the opening animation, left as it is.
+
+**Decision source:** Claude's review fixes of synthetic seed data; no product rule.
+
+**Verification:** the new `pick` test (every item of lists of 1 to 8 reached, neighbours differ) failed first on lengths 2, 4, 6 and 8 and passes now; `vitest run test/local-seed/` (with the local database): 5 files, 62 tests passed; `tsc -p apps/api` clean.
+
+**Open questions / blockers:** none.
+
+**Next action:** the user checks task 5 and D418 on the emulator.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(local-seed): seeded notices spread over even-length lists too`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 5 and D418 approved
+
+**Changed files:** `docs/STATUS.md` and the plan (task 5 and D418 approved, task 5 step 4 ticked), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the PC had restarted, so Docker, the local stack, the emulator and the dev API (`scripts/android-device.sh`, port 8790) were started again; the local data from `seed:local` survived. The user checked task 5 (D417: the Members card on Home for the manager and the trainer, the list and a member page from it, Back to Home, the calendar without the button, Home again after a role switch) and D418 (yellow arrows and Today on the steppers) on the emulator: "ok we can continue now".
+
+**Decision source:** the user's message of 2026-11-15. No rule changes.
+
+**Verification:** the user's check on the emulator of commits 2a4d518d and d620d264.
+
+**Open questions / blockers:** before the PR, the flaky Android tests `InboxScreenTest` (lazy-list IndexOutOfBounds) and `SelfBookingScreenTest` (NPE in RecomposeScopeImpl) need a fix, then the full reset-and-gate run. Still unanswered offers: a check for a `+972` number that is too short, a "discard changes?" prompt, and dropping `reception_phone_e164`.
+
+**Next action:** task 6 (L06, the manager's add button on the appointments screen and the week cells that do nothing on tap; find out first).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 5 and D418 approved`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 6 (L08): no count line above the calendars (D419)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/appointments/staff/StaffCalendarScreen.kt`, `appointments/member/MemberAppointmentsScreen.kt`, `packages/strings/src/catalog.he.ts`, `catalog.en.ts`, the regenerated `strings/Generated.kt`, the tests `StaffCalendarScreenTest.kt`, `StaffCalendarToursTest.kt`, `MemberAppointmentsScreenTest.kt`, `docs/DECISIONS.md` (D419), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan (task 6), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** while checking task 5 the user wrote "The sum of appointments in the appointment screen isn't needed", which is list item L08. Asked through `AskUserQuestion`, they chose to take it now, before L06; to drop the empty message too; and to change every calendar. The week and month views lose the line between the stepper and the grid ("12 appointments", "1 appointment", "No appointments this week/month", "No tours in this range"). The strings `calendar.empty.week` and `calendar.empty.month` were used nowhere else (Windows included) and left the catalog; the generated Kotlin moved its chunk boundaries with them.
+
+**Decision source:** D419, the user's list item and their answers of 2026-11-15. Claude's rulings in the row: the month cells keep the count in their spoken label; the day view's "No appointments on this day" and the tours list's empty message stay; Windows unchanged.
+
+**Verification:** the three new tests (staff week and month with one appointment and an empty month; a receptionist's My tours week and month with no tours; a member's week and month after the period's appointments are read) failed first on the count line and pass now; the four affected classes, 27 tests, passed; `vitest` in `packages/strings`: 38 passed; `bash scripts/android-gate.sh`: `android: 1948 tests passed, drift, kotlin models, strings and calendar vectors ok`.
+
+**Open questions / blockers:** none for this task. The member's day view still says "No appointments on this day" under the week strip; it can go too if the user wants.
+
+**Next action:** the user checks task 6 on the emulator; then task 7 is L06 (the manager's add button and the week cells).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): no count line above the week and month calendars (D419)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 6 follow-up: no empty message on an empty day or tours list (D419)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/appointments/member/MemberAppointmentsScreen.kt`, `appointments/staff/StaffCalendarScreen.kt`, `packages/strings/src/catalog.he.ts`, `catalog.en.ts`, the regenerated `strings/Generated.kt`, the tests `MemberAppointmentsScreenTest.kt` and `StaffCalendarToursTest.kt`, `docs/DECISIONS.md` (D419 widened), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan (task 6 step 5), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** after task 6's first build, Claude said it had kept two texts that were not the count line. The user: "remove that and the Tours list message". A member's day view no longer says "No appointments on this day" under the week strip (the staff day view never did), and an empty tours list shows nothing. `tours.empty.calendar` was used nowhere else and left the catalog; `calendar.empty.day` stays, since each month cell still speaks it for a day without appointments.
+
+**Decision source:** the user's message of 2026-11-15, added to D419. Claude's ruling: the appointment list's "There are no upcoming appointments." was not asked about and stays.
+
+**Verification:** the two new tests (a member's empty day; a receptionist's empty My tours list) failed first and pass now; the earlier tours test now checks the removed Hebrew text directly; the three affected classes passed; `vitest` in `packages/strings`: 38 passed; `bash scripts/android-gate.sh`: `android: 1950 tests passed, drift, kotlin models, strings and calendar vectors ok`.
+
+**Open questions / blockers:** none.
+
+**Next action:** task 7 (L06). The user approved task 6 before this build finished: "its ok. for this small change we can just move on".
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `fix(android): no empty message on an empty day or tours list (D419)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 7 (L06): a tap on an empty week spot books at that time (D420)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/WeekGrid.kt`, `appointments/staff/StaffCalendarScreen.kt`, `appointments/staff/BookingViewModel.kt`, the new test `calendar/WeekGridTest.kt`, the tests `BookingViewModelTest.kt`, `StaffCalendarScreenTest.kt`, `StaffCalendarToursTest.kt`, `docs/DECISIONS.md` (D420), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan (task 7), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** found first on the emulator: with the manager signed in, the + button shows on a provider's calendar in every view (bottom-left in Hebrew), and in the Week view only a day's heading reacted to a tap. The user kept the + button and chose that a tap on an empty week spot books at that time. A Sonnet worker built steps 1 and 2 from the plan's brief; it wrote the code before the tests and then saw three tests fail against the old `BookingViewModel` and `StaffCalendarScreen` (the `WeekGridTest` cases cannot compile against the old `WeekGrid`, which has no `onSpot`). The tapping tests use the week after today's and a taller test screen, so the past-hour check never meets an hour boundary.
+
+**Decision source:** D420, the user's list item and their answers of 2026-11-15. Claude's rulings in the row. The user's `/code-review` (run while the worker was still busy) noted that the booking form's start rule now applies to the Day view too; D420 now says what changes there (only when the tapped start is taken before the form reads the times).
+
+**Verification:** worker: 3 tests red on the old code, then `WeekGridTest` 7, `BookingViewModelTest` 51, `StaffCalendarScreenTest` 8, `StaffCalendarToursTest` 14 passed; Claude's own `bash scripts/android-gate.sh`: `android: 1963 tests passed, drift, kotlin models, strings and calendar vectors ok`.
+
+**Open questions / blockers:** the other `/code-review` findings (most on earlier tasks of this branch) are to go through before the PR.
+
+**Next action:** the user checks task 7 on the emulator; then task 8 is L07 (week and month cells like Google or Outlook calendar; the user adds a picture).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): a tap on an empty week spot books at that time (D420)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 7 approved
+
+**Changed files:** `docs/STATUS.md` and the plan (task 7 approved, step 4 ticked), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user checked task 7 (D420) on the emulator: "i can't find any problems with this. lets go on". Earlier the same morning the Kotlin language server had stopped working (JetBrains build 263.7084.0 expired); the pin moved to 271.2085.0 in the user's setup repository (`claude-setup`, branch `fix/kotlin-lsp-271`), outside this repository.
+
+**Decision source:** the user's message of 2026-11-15. No rule changes.
+
+**Verification:** the user's check on the emulator of commit 97d3a510.
+
+**Open questions / blockers:** a PR is due (seven tasks on the branch); before it, the flaky `InboxScreenTest` and `SelfBookingScreenTest` and the full reset-and-gate run. Task 8 (L07) waits for the user's picture.
+
+**Next action:** PR preparation, then task 8 (L07) once the picture is in.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 7 approved`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Before the first change-list PR: steady tests and the reset-and-gate run
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/api/ApiClient.kt` (the dispatcher for the blocking exchange is a constructor parameter, default `Dispatchers.IO`), the test helper `testing/FakeApi.kt`, the tests `MoveScreenTest.kt`, `BookingScreenTest.kt`, `HomeScreenTest.kt` and `sales/MonthlyModelTest.kt`; `apps/api/src/local-seed/notices.ts`; `apps/desktop/test/renderer/branch/importApproval.test.tsx`; `docs/STATUS.md`, this entry.
+
+**What happened:** a Sonnet worker traced the two intermittent Compose tests to one cause in the test harness. Under the Compose test's unconfined dispatcher, a screen's call resumed on the worker thread that finished it, so view-model state and the snapshot state `collectAsState` writes changed off the main thread while the test thread composed and measured. A snapshot write observer showed writes from `DefaultDispatcher` workers. The `InboxScreenTest` IndexOutOfBoundsException reproduced only in loaded full runs (about 8 in 750 in a stress copy); the `SelfBookingScreenTest` NullPointerException did not reproduce, and its link is by mechanism (3 off-main snapshot writes in that test before the fix, 0 after). `FakeApi` now hands `ApiClient` a dispatcher that brings a call started from a composition back on the next frame, on the main thread; the app keeps `Dispatchers.IO`. Two tests now wait by polling instead of blocking the main thread, and `HomeScreenTest` compares unclipped bounds (the requests row now loads in time and pushes Sales off the page). The worker also found `MonthlyModelTest` "a slow answer for an old range cannot overwrite the new one" blocking inside a handler, which runs under the fake's lock, so the newer request waited for a 30 s timeout (30.007 s in the report; it failed 3 of 6 loaded full runs); `FakeApi.hold(once = true)` now holds only the first request (0.016 s), and other holds behave as before. The reset-and-gate run found two more: the seeded cancelled session and its credit row (9d6fbb04) wrote the role `'trainer'` in SQL text, which `role-literals.test.ts` refuses; and `importApproval.test.tsx` approved its batch at a fixed 2026-11-05, which the seven-day expiry shows as expired from 2026-11-12, so `test:desktop` fails on `main` too until this branch is merged. Not fixed: `CardEditModelTest` "closing in the middle of a copy leaves nothing behind" hit its 15 s timeout once under heavy load (12 spinner processes); `packages/member-import/test/paths.test.ts` "a_sibling_folder_with_the_same_prefix_is_outside" fails in a worktree inside the main checkout (the sibling of `.claude/worktrees/<name>` lies inside `C:\dev\omnichannel-platform`) and passes in CI's plain checkout.
+
+**Decision source:** the plan's PR step (the flaky tests and a full reset-and-gate run before the PR). No rule changes.
+
+**Verification:** Claude's own runs: `typecheck` exit 0; `test:hooks` 227 passed; `test` 857 of 858 (the nested-worktree path test above); `test:desktop` 1022 passed (1021 of 1022 before the date fix); `db:reset`, then `test:db` 80 files, 1471 passed; `db:reset` again, then `test:api` 94 files, 1737 passed (1736 of 1737 before the seed fix); then `android-device.sh` and `seed:local` on the fresh database; the six affected Android test classes, 71 passed; `bash scripts/android-gate.sh`: `android: 1963 tests passed`, drift, kotlin models, strings and calendar vectors ok.
+
+**Open questions / blockers:** none for the PR.
+
+**Next action:** push the branch, open the PR and merge it with `gh pr merge --auto --merge` after the CI `check`; then task 8 (L07) once the user's picture is in.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commits `test(android): answers reach Compose on the main thread in tests; no 30 s wait in MonthlyModelTest`, `fix: no role literals in the local seed; an import-approval test date that expired` and `docs: verification before the first change-list PR`. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

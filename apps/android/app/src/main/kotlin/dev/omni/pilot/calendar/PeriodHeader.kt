@@ -2,10 +2,13 @@ package dev.omni.pilot.calendar
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,11 +24,14 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.OmniIconButton
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 /**
- * [previous][title][next] with a word on each button (D237), the title wrapping rather than cut. A button shows only
- * with its handler (the first week cannot go back before today); "today" shows below when [onToday] is given.
+ * [previous][title][next]: an arrow on each stepper, mirrored in Hebrew, with the words as their labels (D415, revising D237
+ * for the steppers); the title wraps rather than cut. A button shows only with its handler (the first week cannot go back
+ * before today) and an empty 48 dp space keeps the title centred; "today" stays a word button below when [onToday] is given.
+ * The arrows and Today wear the accent fill, Gold's yellow (D418).
  * Tags: `testTag`, `testTag-title`, `-prev`, `-next`, `-today`.
  */
 @Composable
@@ -43,7 +49,9 @@ fun PeriodHeader(
     Column(modifier.fillMaxWidth().testTag(testTag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onPrev != null) {
-                OmniButton(prevLabel, onClick = onPrev, variant = ButtonVariant.Secondary, modifier = Modifier.width(IntrinsicSize.Max).testTag("$testTag-prev"))
+                OmniIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, prevLabel, onClick = onPrev, modifier = Modifier.testTag("$testTag-prev"), variant = ButtonVariant.Primary)
+            } else {
+                Spacer(Modifier.size(48.dp))
             }
             Text(
                 title,
@@ -54,11 +62,13 @@ fun PeriodHeader(
                 modifier = Modifier.weight(1f).semantics { heading() }.testTag("$testTag-title"),
             )
             if (onNext != null) {
-                OmniButton(nextLabel, onClick = onNext, variant = ButtonVariant.Secondary, modifier = Modifier.width(IntrinsicSize.Max).testTag("$testTag-next"))
+                OmniIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, nextLabel, onClick = onNext, modifier = Modifier.testTag("$testTag-next"), variant = ButtonVariant.Primary)
+            } else {
+                Spacer(Modifier.size(48.dp))
             }
         }
         if (onToday != null) {
-            OmniButton(str(K.APPOINTMENTS_TODAY), onClick = onToday, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("$testTag-today"))
+            OmniButton(str(K.APPOINTMENTS_TODAY), onClick = onToday, variant = ButtonVariant.Primary, modifier = Modifier.testTag("$testTag-today"))
         }
     }
 }

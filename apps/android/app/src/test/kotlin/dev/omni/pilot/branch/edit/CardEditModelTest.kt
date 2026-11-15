@@ -475,6 +475,7 @@ class CardEditModelTest {
         assertEquals(K.MEDIA_UNREADABLE, m.state.value.error)
         assertFalse(m.state.value.preparing)
         assertNull(m.state.value.cropping)
-        assertTrue(h.leftovers().isEmpty())
+        // the model sets the error first and deletes the staged copy just after it
+        waitFor(what = "the copy to be deleted") { h.leftovers().isEmpty() }
     }
 }

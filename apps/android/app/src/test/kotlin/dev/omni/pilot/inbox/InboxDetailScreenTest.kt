@@ -41,7 +41,7 @@ class InboxDetailScreenTest {
         fake.on("POST", "$path/read", Answer.ok("""{"id":"n1","read_at":"2026-10-29T10:05:00Z"}"""))
         val vm = vm()
         val visible = mutableStateOf(true)
-        rule.setOmni { if (visible.value) InboxDetailScreen(vm, onBack = {}, onOpenHome = {}, onOpenMember = {}) }
+        rule.setOmni { if (visible.value) InboxDetailScreen(vm, onOpenHome = {}, onOpenMember = {}) }
         rule.waitUntil(5_000) { shown("Moved") }
         rule.onNodeWithText("Now at ten").assertExists()
         rule.waitUntil(5_000) { fake.requestsTo("POST", "$path/read").isNotEmpty() }
@@ -68,7 +68,7 @@ class InboxDetailScreenTest {
                     """"created_at":"2026-10-29T10:00:00Z","read_at":"2026-10-29T10:01:00Z"}""",
             ),
         )
-        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = {}, onOpenMember = {}) }
+        rule.setOmni { InboxDetailScreen(vm(), onOpenHome = {}, onOpenMember = {}) }
         rule.waitUntil(5_000) { shown("Old") }
         rule.waitForIdle()
         assertTrue(fake.requestsTo("POST", "$path/read").isEmpty())
@@ -77,7 +77,7 @@ class InboxDetailScreenTest {
     // Review Focus name: "a tap for a notification the account cannot read shows inbox.gone" (a dot is illegal in a JVM method name).
     @Test fun `a tap for a notification the account cannot read shows inbox_gone`() {
         fake.on("GET", path, Answer.problem(404, "NOT_FOUND"))
-        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = {}, onOpenMember = {}) }
+        rule.setOmni { InboxDetailScreen(vm(), onOpenHome = {}, onOpenMember = {}) }
         rule.waitUntil(5_000) { shown(hebrew(K.INBOX_GONE)) }
         assertTrue(fake.requestsTo("POST", "$path/read").isEmpty())
         assertTrue(!shown("Moved"))
@@ -92,7 +92,7 @@ class InboxDetailScreenTest {
     @Test fun `an appointment target shows the open button and opens it`() {
         fake.on("GET", path, item("appointment", "a1"))
         var opened: String? = null
-        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = {}, onOpenMember = {}, onOpenAppointment = { opened = it }) }
+        rule.setOmni { InboxDetailScreen(vm(), onOpenHome = {}, onOpenMember = {}, onOpenAppointment = { opened = it }) }
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("inbox-open")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(hebrew(K.APPOINTMENTS_OPEN_FROM_INBOX)).assertExists()
         rule.onNodeWithTag("inbox-open").performClick()
@@ -102,7 +102,7 @@ class InboxDetailScreenTest {
     @Test fun `a tour target shows the open-tour button for staff and opens it`() {
         fake.on("GET", path, item("tour", "t1"))
         var opened: String? = null
-        rule.setOmni { InboxDetailScreen(InboxDetailViewModel(fake.api, "b1", ActingRole.receptionist, "n1"), onBack = {}, onOpenHome = {}, onOpenMember = {}, onOpenTour = { opened = it }) }
+        rule.setOmni { InboxDetailScreen(InboxDetailViewModel(fake.api, "b1", ActingRole.receptionist, "n1"), onOpenHome = {}, onOpenMember = {}, onOpenTour = { opened = it }) }
         rule.waitUntil(5_000) { shownTag("inbox-open-tour") }
         rule.onNodeWithText(hebrew(K.TOURS_OPEN)).assertExists()
         assertTrue("a tour is no appointment", !shownTag("inbox-open"))
@@ -112,7 +112,7 @@ class InboxDetailScreenTest {
 
     @Test fun `a member target shows no button`() {
         fake.on("GET", path, item("member", "m1"))
-        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = {}, onOpenMember = {}, onOpenAppointment = {}) }
+        rule.setOmni { InboxDetailScreen(vm(), onOpenHome = {}, onOpenMember = {}, onOpenAppointment = {}) }
         rule.waitUntil(5_000) { shown("Moved") }
         rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasTestTag("inbox-open")).fetchSemanticsNodes().isEmpty())
@@ -123,7 +123,7 @@ class InboxDetailScreenTest {
 
     @Test fun `an old couple request notice shows no Home button for a member`() {
         fake.on("GET", path, item("couple_request", "r1"))
-        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = {}, onOpenMember = {}) }
+        rule.setOmni { InboxDetailScreen(vm(), onOpenHome = {}, onOpenMember = {}) }
         rule.waitUntil(5_000) { shown("Moved") }
         rule.waitForIdle()
         assertTrue(!shownTag("inbox-open-home"))
@@ -134,7 +134,7 @@ class InboxDetailScreenTest {
         fake.on("GET", path, item("member", "m1"))
         var opened: String? = null
         val staff = InboxDetailViewModel(fake.api, "b1", ActingRole.manager, "n1")
-        rule.setOmni { InboxDetailScreen(staff, onBack = {}, onOpenHome = {}, onOpenMember = { opened = it }) }
+        rule.setOmni { InboxDetailScreen(staff, onOpenHome = {}, onOpenMember = { opened = it }) }
         rule.waitUntil(5_000) { shownTag("inbox-open-member") }
         assertTrue(!shownTag("inbox-open-home"))
         rule.onNodeWithTag("inbox-open-member").performClick()
@@ -153,7 +153,7 @@ class InboxDetailScreenTest {
         )
         var opened: String? = null
         val staff = InboxDetailViewModel(fake.api, "b1", ActingRole.receptionist, "n1")
-        rule.setOmni { InboxDetailScreen(staff, onBack = {}, onOpenHome = {}, onOpenMember = { opened = it }) }
+        rule.setOmni { InboxDetailScreen(staff, onOpenHome = {}, onOpenMember = { opened = it }) }
         rule.waitUntil(5_000) { shownTag("inbox-open-member") }
         rule.onNodeWithTag("inbox-open-member").performClick()
         rule.waitUntil(5_000) { opened != null }
@@ -165,7 +165,7 @@ class InboxDetailScreenTest {
         fake.on("GET", path, item("credit_request", "r1"))
         var opened: String? = null
         val staff = InboxDetailViewModel(fake.api, "b1", ActingRole.manager, "n1")
-        rule.setOmni { InboxDetailScreen(staff, onBack = {}, onOpenHome = {}, onOpenMember = {}, onOpenRequest = { opened = it }) }
+        rule.setOmni { InboxDetailScreen(staff, onOpenHome = {}, onOpenMember = {}, onOpenRequest = { opened = it }) }
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("inbox-open-request")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(hebrew(K.REQUESTS_OPEN)).assertExists()
         rule.onNodeWithTag("inbox-open-request").performClick()
@@ -174,9 +174,24 @@ class InboxDetailScreenTest {
 
     @Test fun `a member never sees the open request button`() {
         fake.on("GET", path, item("credit_request", "r1"))
-        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = {}, onOpenMember = {}, onOpenRequest = {}) }
+        rule.setOmni { InboxDetailScreen(vm(), onOpenHome = {}, onOpenMember = {}, onOpenRequest = {}) }
         rule.waitUntil(5_000) { shown("Moved") }
         rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasTestTag("inbox-open-request")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `there is no Back button, Android back is left to the host`() {
+        fake.on(
+            "GET", path,
+            Answer.ok(
+                """{"id":"n1","kind":"appointment","title":"Moved","body":"Now at ten","target":{"kind":"appointment","id":"a1"},""" +
+                    """"created_at":"2026-10-29T10:00:00Z","read_at":null}""",
+            ),
+        )
+        fake.on("POST", "$path/read", Answer.ok("""{"id":"n1","read_at":"2026-10-29T10:05:00Z"}"""))
+        val vm = vm()
+        rule.setOmni { InboxDetailScreen(vm, onOpenHome = {}, onOpenMember = {}) }
+        rule.waitUntil(5_000) { shown("Moved") }
+        rule.onNodeWithTag("inbox-back").assertDoesNotExist()
     }
 }

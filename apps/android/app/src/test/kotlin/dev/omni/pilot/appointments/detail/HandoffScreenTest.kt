@@ -77,7 +77,7 @@ class HandoffScreenTest {
     @Test fun `trainer first, then published times only, then the confirm window names both`() {
         program()
         var done = 0
-        rule.setOmni { MoveScreen(vm(), onDone = { done++ }, onBack = {}) }
+        rule.setOmni { MoveScreen(vm(), onDone = { done++ }) }
         rule.waitUntil(5_000) { exists("trainer-s2") }
         assertTrue(exists("handoff"))
         assertFalse("the current trainer is not offered", exists("trainer-s1"))
@@ -112,7 +112,7 @@ class HandoffScreenTest {
         program()
         val extra = """"overlap_confirmation":"tok-1","conflicts":[{"appointment_id":"x1","starts_at":"2026-11-02T07:00:00Z","ends_at":"2026-11-02T08:00:00Z"}]"""
         fake.on("POST", "$PATH/move", Answer.problem(409, "MEMBER_OVERLAP_CONFIRMATION_REQUIRED", extra), Answer.ok(appt(version = 4)))
-        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.setOmni { MoveScreen(vm(), onDone = {}) }
         rule.waitUntil(5_000) { exists("trainer-s2") }
         rule.onNodeWithTag("trainer-s2").performClick()
         rule.waitUntil(5_000) { exists("time-$mon10") }
@@ -143,10 +143,10 @@ class HandoffScreenTest {
                 Box(Modifier.padding(pad)) {
                     NavHost(nav, "detail") {
                         composable("detail") {
-                            AppointmentDetailScreen(detail, onMove = {}, onBack = {}, onHandoff = { nav.navigate("handoff") })
+                            AppointmentDetailScreen(detail, onMove = {}, onHandoff = { nav.navigate("handoff") })
                         }
                         composable("handoff") { entry ->
-                            MoveScreen(vm(), onDone = { nav.popEntry(entry) }, onBack = { nav.popEntry(entry) })
+                            MoveScreen(vm(), onDone = { nav.popEntry(entry) })
                         }
                     }
                 }
@@ -178,14 +178,14 @@ class HandoffScreenTest {
 
     @Test fun `says so when there is no other trainer`() {
         program(listOf(prov("s1", "Noa")))
-        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.setOmni { MoveScreen(vm(), onDone = {}) }
         rule.waitUntil(5_000) { exists("handoff-none") }
     }
 
     @Test fun `says so when nothing is free in the coming month`() {
         program()
         fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9, "draft")))))
-        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.setOmni { MoveScreen(vm(), onDone = {}) }
         rule.waitUntil(5_000) { exists("trainer-s2") }
         rule.onNodeWithTag("trainer-s2").performClick()
         rule.waitUntil(5_000) { exists("week-none-soon") }
@@ -196,7 +196,7 @@ class HandoffScreenTest {
         program()
         val tue10Nov = "2026-11-10T07:00:00.000Z"
         fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(tue10Nov)))))
-        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.setOmni { MoveScreen(vm(), onDone = {}) }
         rule.waitUntil(5_000) { exists("trainer-s2") }
         rule.onNodeWithTag("trainer-s2").performClick()
         rule.waitUntil(5_000) { exists("week-jumped") }
@@ -207,7 +207,7 @@ class HandoffScreenTest {
     @Test fun `a failed trainers read shows an error and retry reloads`() {
         program()
         fake.on("GET", "/branches/b1/providers", Answer.NetworkFailure, page(listOf(prov("s1", "Noa"), prov("s2", "Eli"))))
-        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.setOmni { MoveScreen(vm(), onDone = {}) }
         rule.waitUntil(5_000) { exists("handoff-error") }
         assertTrue(exists("handoff-retry"))
         assertFalse("a failed read is not 'no other trainer'", exists("handoff-none"))
@@ -222,7 +222,7 @@ class HandoffScreenTest {
         program()
         fake.on("POST", "$PATH/move", Answer.problem(409, "SLOT_GONE"))
         val hold = fake.hold("POST", "$PATH/move")
-        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.setOmni { MoveScreen(vm(), onDone = {}) }
         rule.waitUntil(5_000) { exists("trainer-s2") }
         rule.onNodeWithTag("trainer-s2").performClick()
         rule.waitUntil(5_000) { exists("time-$mon10") }

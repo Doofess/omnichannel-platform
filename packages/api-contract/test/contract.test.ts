@@ -221,7 +221,7 @@ describe('media_complete (plan 17, ruling 2)', () => {
       address_en: 'x',
       location: null,
       map_links: null,
-      phones: { reception: null, customer_service: null, whatsapp: null },
+      phones: { customer_service: null, whatsapp: null },
       whatsapp_url: null,
       background: null,
       gallery: [],
@@ -236,7 +236,6 @@ describe('media_complete (plan 17, ruling 2)', () => {
     const body = {
       address_he: 'x',
       address_en: 'x',
-      reception_phone_e164: null,
       customer_service_phone_e164: null,
       whatsapp_phone_e164: '+972500000009',
       expected_version: 1,
@@ -244,6 +243,7 @@ describe('media_complete (plan 17, ruling 2)', () => {
     expect(BranchInfoBody.safeParse(body).success).toBe(true);
     expect(BranchInfoBody.safeParse({ ...body, background_media_id: null }).success).toBe(true);
     expect(BranchInfoBody.safeParse({ ...body, background_media_id: 'nope' }).success).toBe(false);
+    expect(BranchInfoBody.safeParse({ ...body, reception_phone_e164: null }).success).toBe(false);
   });
 });
 

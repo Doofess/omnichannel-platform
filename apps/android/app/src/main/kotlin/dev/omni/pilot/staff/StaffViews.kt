@@ -7,14 +7,19 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +38,7 @@ import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
@@ -46,13 +52,12 @@ import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 /** The row a window is open for (null for add), and in which mode. */
-private data class Opened(val mode: StaffMode, val row: StaffRow?)
+internal data class Opened(val mode: StaffMode, val row: StaffRow?)
 
 /** The sign-out or number-change window open over a staff row, with the model that holds its input. */
-private sealed interface AccountWindow {
+internal sealed interface AccountWindow {
     data class Revoke(val model: SessionsRevokeModel) : AccountWindow
 
     data class Recover(val model: RecoveryModel) : AccountWindow
@@ -66,48 +71,64 @@ private fun roleLabel(role: String): String =
 @Composable
 private fun rolesText(roles: List<String>): String = sortRoles(roles).map { roleLabel(it) }.joinToString(" · ")
 
-/**
- * The staff list (D332-D334): `#{number}` and the name (with `staff.you` on the actor's own row), the role labels joined with
- * ` · `, `staff.invited` for a person not yet signed in and the phone. Add sits above the list; Change roles and Remove from
- * branch sit on each row the model allows (so do the account actions, `staff-recover` and `staff-revoke-sessions`). [scope] is the app scope, so a write is announced even if the window has gone.
- * Tags: `staff-list`, `staff-error`, `staff-retry`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-roles`, `staff-remove`.
- */
+/** The windows open over the list. They are held by the screen, outside the lazy list, so a row scrolling away never closes one. */
+@Stable
+class StaffWindows {
+    internal var opened by mutableStateOf<Opened?>(null)
+    internal var account by mutableStateOf<AccountWindow?>(null)
+}
+
 @Composable
-fun StaffList(model: StaffListModel, scope: CoroutineScope, modifier: Modifier = Modifier) {
-    val s by model.state.collectAsState()
-    val ctx = LocalStrings.current
-    val uiScope = rememberCoroutineScope()
-    var opened by remember { mutableStateOf<Opened?>(null) }
-    var account by remember { mutableStateOf<AccountWindow?>(null) }
-    LaunchedEffect(model) { model.load() }
-    Column(modifier.fillMaxWidth().testTag("staff-list"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (s.loaded && s.error == null) {
-            OmniButton(str(K.STAFF_ADD), onClick = { opened = Opened(StaffMode.Add, null) }, modifier = Modifier.testTag("staff-add"))
+fun rememberStaffWindows(): StaffWindows = remember { StaffWindows() }
+
+/**
+ * The staff list's items (D332-D334), for a [dev.omni.pilot.ui.LazyScreen]: Add, the error with Retry, the empty text, then one
+ * item per row keyed by its staff id: `#{number}` and the name (with `staff.you` on the actor's own row), the role labels joined
+ * with ` · `, `staff.invited` for a person not yet signed in and the phone. Change roles and Remove from branch sit on each row
+ * the model allows (so do the account actions, `staff-recover` and `staff-revoke-sessions`). The caller loads the model and
+ * shows [StaffWindowsHost].
+ * Tags: `staff-error`, `staff-retry`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-roles`, `staff-remove` (the list's own `staff-list` is the screen's).
+ */
+fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: StaffWindows, ctx: StringContext, retry: () -> Unit) {
+    if (s.loaded && s.error == null) {
+        item(key = "add", contentType = "button") {
+            OmniButton(str(K.STAFF_ADD), onClick = { windows.opened = Opened(StaffMode.Add, null) }, modifier = Modifier.testTag("staff-add"), icon = Icons.Filled.Add)
         }
-        s.error?.let { ref ->
+    }
+    s.error?.let { ref ->
+        item(key = "error", contentType = "banner") {
             Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("staff-error"))
-            OmniButton(str(K.COMMON_RETRY), onClick = { uiScope.launch { model.load() } }, modifier = Modifier.testTag("staff-retry"))
         }
-        if (s.loaded && s.error == null && s.rows.isEmpty()) MutedText(str(K.STAFF_EMPTY), Modifier.testTag("staff-empty"))
-        for (row in s.rows) {
-            StaffRowCard(
-                row, own = row.staff_id == model.ownStaffId,
-                canChange = model.mayChange(row), canRemove = model.mayRemove(row),
-                onChange = { opened = Opened(StaffMode.Roles, row) }, onRemove = { opened = Opened(StaffMode.Remove, row) },
-                canRevoke = model.mayRevokeSessions(row), canRecover = model.mayRecover(row),
-                onRevoke = { account = AccountWindow.Revoke(model.revokeWindow(row)) },
-                onRecover = { account = AccountWindow.Recover(model.recoveryWindow(row)) },
-            )
+        item(key = "retry", contentType = "button") {
+            OmniButton(str(K.COMMON_RETRY), onClick = retry, modifier = Modifier.testTag("staff-retry"))
         }
     }
-    opened?.let { o ->
+    if (s.loaded && s.error == null && s.rows.isEmpty()) {
+        item(key = "empty", contentType = "text") { MutedText(str(K.STAFF_EMPTY), Modifier.testTag("staff-empty")) }
+    }
+    items(s.rows, key = { it.staff_id }, contentType = { "row" }) { row ->
+        StaffRowCard(
+            row, own = row.staff_id == model.ownStaffId,
+            canChange = model.mayChange(row), canRemove = model.mayRemove(row),
+            onChange = { windows.opened = Opened(StaffMode.Roles, row) }, onRemove = { windows.opened = Opened(StaffMode.Remove, row) },
+            canRevoke = model.mayRevokeSessions(row), canRecover = model.mayRecover(row),
+            onRevoke = { windows.account = AccountWindow.Revoke(model.revokeWindow(row)) },
+            onRecover = { windows.account = AccountWindow.Recover(model.recoveryWindow(row)) },
+        )
+    }
+}
+
+/** The open window, if any. [scope] is the app scope, so a write is announced even if the screen has gone. */
+@Composable
+fun StaffWindowsHost(model: StaffListModel, windows: StaffWindows, scope: CoroutineScope) {
+    windows.opened?.let { o ->
         val window = remember(o) { model.window(o.mode, o.row, scope) }
-        StaffDialog(window, onDone = { opened = null }, onDismiss = { opened = null })
+        StaffDialog(window, onDone = { windows.opened = null }, onDismiss = { windows.opened = null })
     }
-    when (val w = account) {
+    when (val w = windows.account) {
         // The write runs in the app scope, so the list read after it outlives the window (live check 2026-11-08).
-        is AccountWindow.Revoke -> SessionsRevokeDialog(w.model, work = scope, onDone = { account = null }, onDismiss = { account = null })
-        is AccountWindow.Recover -> RecoveryDialog(w.model, work = scope, onDone = { account = null }, onDismiss = { account = null })
+        is AccountWindow.Revoke -> SessionsRevokeDialog(w.model, work = scope, onDone = { windows.account = null }, onDismiss = { windows.account = null })
+        is AccountWindow.Recover -> RecoveryDialog(w.model, work = scope, onDone = { windows.account = null }, onDismiss = { windows.account = null })
         null -> {}
     }
 }
@@ -137,7 +158,7 @@ private fun StaffRowCard(
             row.phone_e164?.let { MutedText(isolate(it)) }
             if (canChange || canRemove) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (canChange) OmniButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-roles"))
+                    if (canChange) OmniButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-roles"), icon = Icons.Filled.Edit)
                     if (canRemove) OmniButton(str(K.STAFF_REMOVE), onClick = onRemove, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("staff-remove"))
                 }
             }

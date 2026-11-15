@@ -199,7 +199,7 @@ class TourDetailTest {
     private fun show(t: String, me: Me = ToursFixtures.receptionist(), role: ActingRole = ActingRole.receptionist) {
         serve(t)
         val vm = vm(me, role)
-        rule.setOmni { TourDetailScreen(vm, onBack = {}) }
+        rule.setOmni { TourDetailScreen(vm) }
         rule.waitUntil(5_000) { exists("tour-detail-time") || exists("tour-gone") }
     }
 
@@ -235,5 +235,10 @@ class TourDetailTest {
         assertFalse(exists("tour-cancel-note"))
         rule.onNodeWithTag("tour-reason-other").performClick()
         rule.waitUntil(5_000) { exists("tour-cancel-note") }
+    }
+
+    @Test fun `there is no Back button, Android back is left to the host`() {
+        show(tour(actions = listOf("cancel")))
+        rule.onNodeWithTag("tour-back").assertDoesNotExist()
     }
 }

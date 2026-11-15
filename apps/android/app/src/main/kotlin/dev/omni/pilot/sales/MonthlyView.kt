@@ -5,12 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -21,7 +22,7 @@ import dev.omni.pilot.api.model.MonthTotals
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
-import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
@@ -30,45 +31,49 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.theme.LocalOmniColors
-import kotlinx.coroutines.launch
 
 /**
- * The Monthly totals tab (D330): From and To month steppers, the total card first, then one card per month, newest first.
- * A range that is backwards or longer than 24 months explains itself and shows no rows. The range is read again whenever it
- * changes. Tags: `sales-monthly`, `sales-from-*` and `sales-to-*` (`-value`, `-back`, `-fwd`), `sales-problem`,
- * `sales-error`, `sales-retry`, `sales-total`, `sales-month-<YYYY-MM>`.
+ * Reads the Monthly totals state and reads the range again whenever it changes. Called while the tab is shown, outside the
+ * lazy list, so the read does not depend on which items are composed.
  */
 @Composable
-fun MonthlyView(vm: MonthlyModel, modifier: Modifier = Modifier) {
+fun monthlyState(vm: MonthlyModel): MonthlyState {
     val state by vm.state.collectAsState()
-    val ctx = LocalStrings.current
-    val uiScope = rememberCoroutineScope()
     LaunchedEffect(vm, state.from, state.to) { vm.load() }
-    Column(modifier.fillMaxWidth().testTag("sales-monthly"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        MonthStepper(str(K.SALES_FROM), state.from, "sales-from", ctx.lang) { vm.stepFrom(it) }
-        MonthStepper(str(K.SALES_TO), state.to, "sales-to", ctx.lang) { vm.stepTo(it) }
-        when (state.problem) {
-            RangeProblem.Order -> Banner(str(K.SALES_RANGE_ORDER), tone = BannerTone.Danger, modifier = Modifier.testTag("sales-problem"))
-            RangeProblem.TooLong -> Banner(str(K.SALES_RANGE_TOO_LONG), tone = BannerTone.Danger, modifier = Modifier.testTag("sales-problem"))
-            null -> Unit
+    return state
+}
+
+/**
+ * The Monthly totals tab (D330) as items of a [dev.omni.pilot.ui.LazyScreen]: From and To month steppers, the total card first,
+ * then one card per month, newest first, each keyed by its month. A range that is backwards or longer than 24 months explains
+ * itself and shows no rows. Tags: `sales-monthly` (the From stepper), `sales-from-*` and `sales-to-*` (`-value`, `-back`, `-fwd`),
+ * `sales-problem`, `sales-error`, `sales-retry`, `sales-total`, `sales-month-<YYYY-MM>`.
+ */
+fun LazyListScope.monthlyItems(vm: MonthlyModel, state: MonthlyState, ctx: StringContext, retry: () -> Unit) {
+    item(key = "from") { MonthStepper(str(K.SALES_FROM), state.from, "sales-from", ctx.lang, Modifier.testTag("sales-monthly")) { vm.stepFrom(it) } }
+    item(key = "to") { MonthStepper(str(K.SALES_TO), state.to, "sales-to", ctx.lang) { vm.stepTo(it) } }
+    state.problem?.let { problem ->
+        item(key = "problem") {
+            val text = if (problem == RangeProblem.Order) str(K.SALES_RANGE_ORDER) else str(K.SALES_RANGE_TOO_LONG)
+            Banner(text, tone = BannerTone.Danger, modifier = Modifier.testTag("sales-problem"))
         }
-        if (state.problem == null) {
-            state.error?.let { ref ->
-                Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("sales-error"))
-                OmniButton(str(K.COMMON_RETRY), onClick = { uiScope.launch { vm.load() } }, modifier = Modifier.testTag("sales-retry"))
-            }
-            if (state.loaded) {
-                TotalCard(state.months, ctx.lang)
-                for (m in state.months) MonthCard(m, ctx.lang)
-            }
+    }
+    if (state.problem == null) {
+        state.error?.let { ref ->
+            item(key = "error") { Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("sales-error")) }
+            item(key = "retry") { OmniButton(str(K.COMMON_RETRY), onClick = retry, modifier = Modifier.testTag("sales-retry")) }
+        }
+        if (state.loaded) {
+            item(key = "total") { TotalCard(state.months, ctx.lang) }
+            items(state.months, key = { it.month }) { m -> MonthCard(m, ctx.lang) }
         }
     }
 }
 
 @Composable
-private fun MonthStepper(label: String, value: String, tag: String, lang: Lang, onStep: (Int) -> Unit) {
+private fun MonthStepper(label: String, value: String, tag: String, lang: Lang, modifier: Modifier = Modifier, onStep: (Int) -> Unit) {
     val c = LocalOmniColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MutedText(label)
         Text(formatMonth(value, lang), color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("$tag-value"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

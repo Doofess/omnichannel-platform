@@ -53,13 +53,13 @@ import kotlinx.coroutines.launch
  * with its counter, the phone switch, one address per network, a manager's reason, and Save. A role that may not upload
  * sees `cardEdit.mediaNeedsRole` instead of the picture controls; `media_complete: false` hides them with
  * `branch.mediaUnavailable`. While a pick waits for its crop, [CropScreen] covers the form. [onDone] runs once after a
- * save; [onBack] leaves without saving.
- * Tags: `card-editor`, `card-edit-back`, `card-edit-loading`, `card-edit-error`, `card-edit-retry`, `card-edit-photo`,
+ * save. Android's back leaves without saving and is swallowed while a Save is out.
+ * Tags: `card-editor`, `card-edit-loading`, `card-edit-error`, `card-edit-retry`, `card-edit-photo`,
  * `card-edit-background`, `card-edit-bio`, `card-edit-phone`, `link-{platform}`, `reason-input`, `card-save`, and the certificate
  * list's tags ([CertificateList]); [onAddCertificate] opens the add page.
  */
 @Composable
-fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Unit, onBack: () -> Unit, onAddCertificate: () -> Unit = {}) {
+fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Unit, onAddCertificate: () -> Unit = {}) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
@@ -73,7 +73,6 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
         Box(Modifier.fillMaxSize().testTag("card-editor")) {
             // While the crop screen is up the form behind it is out of the accessibility tree.
             Screen(title = title, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
-                OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, enabled = !state.working, modifier = Modifier.testTag("card-edit-back"))
                 if (card == null) {
                     val error = state.error
                     if (error == null) {

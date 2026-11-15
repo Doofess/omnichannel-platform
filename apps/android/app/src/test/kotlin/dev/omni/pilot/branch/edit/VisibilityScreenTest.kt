@@ -57,7 +57,7 @@ class VisibilityScreenTest {
     private fun show(json: String = card()): VisibilityModel {
         h.fake.on("GET", cardPath(), cardAnswer(json))
         val model = VisibilityModel(h.fake.api, h.acting(ActingRole.vice_manager, "s9", "cards.manage"), "s1", { saved += it }, h.scope)
-        rule.setOmni(Lang.he) { VisibilityScreen(model, onDone = { done++ }, onBack = { back++ }) }
+        rule.setOmni(Lang.he) { VisibilityScreen(model, onDone = { done++ }) }
         rule.waitUntil(5_000) { exists("vis-card") }
         return model
     }
@@ -118,9 +118,8 @@ class VisibilityScreenTest {
         assertEquals(1, count(hebrew("visibility.hidden")))
     }
 
-    @Test fun `Back leaves`() {
+    @Test fun `there is no Back button, Android back is left to the host`() {
         show()
-        rule.onNodeWithTag("visibility-back").performClick()
-        assertEquals(1, back)
+        rule.onNodeWithTag("visibility-back").assertDoesNotExist()
     }
 }

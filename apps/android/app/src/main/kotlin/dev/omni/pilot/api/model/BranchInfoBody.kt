@@ -7,7 +7,6 @@ import kotlinx.serialization.Serializable
 data class BranchInfoBody(
     val address_he: String,
     val address_en: String,
-    val reception_phone_e164: String?,
     val customer_service_phone_e164: String?,
     val whatsapp_phone_e164: String?,
     val background_media_id: String? = null,

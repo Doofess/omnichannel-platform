@@ -17,7 +17,6 @@ import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
-import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -29,13 +28,12 @@ import kotlinx.coroutines.launch
  * One request opened from its notice (D327): read by id, so it shows whatever state it is in. An open row acts as in the
  * list; a decided one is read-only. A request that is not in this branch, or hidden from the acting role, is `NOT_FOUND`
  * and shows only [K.REQUESTS_GONE]. [scope] is the app scope for the decision write. [now] is the instant ages count against.
- * Tags: `request-screen`, `request-back`, `request-gone`, `request-error`, `request-retry`, and the card's and window's tags.
+ * Tags: `request-screen`, `request-gone`, `request-error`, `request-retry`, and the card's and window's tags.
  */
 @Composable
 fun RequestScreen(
     vm: RequestDetailModel,
     scope: CoroutineScope,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     now: () -> Instant = { Instant.now() },
 ) {
@@ -46,7 +44,6 @@ fun RequestScreen(
     var mode by remember { mutableStateOf<DecideMode?>(null) }
     LaunchedEffect(vm) { vm.load() }
     Screen(title = str(K.REQUESTS_TITLE), modifier = modifier.testTag("request-screen")) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("request-back"))
         when (val s = state) {
             RequestDetailState.Loading -> Unit
             RequestDetailState.Gone -> Text(str(K.REQUESTS_GONE), color = c.text, modifier = Modifier.testTag("request-gone"))

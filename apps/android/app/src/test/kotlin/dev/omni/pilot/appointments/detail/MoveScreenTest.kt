@@ -49,7 +49,7 @@ class MoveScreenTest {
             today = { LocalDate.of(2026, 11, 1) },
         )
         var done = 0
-        rule.setOmni { MoveScreen(vm, onDone = { done++ }, onBack = {}) }
+        rule.setOmni { MoveScreen(vm, onDone = { done++ }) }
         rule.waitUntil(5_000) { exists("time-$mon9") }
         rule.onNodeWithTag("move-open").performClick()
         assertTrue(exists("move-time-required"))
@@ -88,14 +88,15 @@ class MoveScreenTest {
             fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1",
             today = { LocalDate.of(2026, 11, 1) },
         )
-        rule.setOmni { MoveScreen(vm, onDone = {}, onBack = {}) }
+        rule.setOmni { MoveScreen(vm, onDone = {}) }
         rule.waitUntil(5_000) { exists("time-$mon9") }
         rule.onNodeWithTag("time-$mon9").performClick()
         rule.onNodeWithTag("move-reason").performTextInput("room closed")
         rule.onNodeWithTag("move-open").performClick()
         rule.waitUntil(5_000) { exists("move-dialog") }
         rule.onNodeWithTag("move-confirm").performClick()
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        // The second read follows the refusal: the test thread drives the screen, so it waits by polling, not by blocking.
+        rule.waitUntil(5_000) { entered.count == 0L }
         rule.waitForIdle()
         release.countDown()
         rule.waitUntil(5_000) { !exists("time-$mon9") && exists("time-$mon9half") }
@@ -111,7 +112,7 @@ class MoveScreenTest {
             fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1",
             today = { LocalDate.of(2026, 11, 1) },
         )
-        rule.setOmni { MoveScreen(vm, onDone = {}, onBack = {}) }
+        rule.setOmni { MoveScreen(vm, onDone = {}) }
         rule.waitUntil(5_000) { exists("time-$mon9") }
         rule.onNodeWithTag("time-$mon9").performClick()
         rule.onNodeWithTag("move-reason").performTextInput("room closed")
@@ -125,5 +126,17 @@ class MoveScreenTest {
         assertTrue("the window stays while the write is out", exists("move-dialog"))
         hold.release()
         rule.waitUntil(5_000) { !exists("move-dialog") }
+    }
+
+    @Test fun `there is no Back button, Android back is left to the host`() {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        val vm = MoveViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1",
+            today = { LocalDate.of(2026, 11, 1) },
+        )
+        rule.setOmni { MoveScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("time-$mon9") }
+        rule.onNodeWithTag("move-back").assertDoesNotExist()
     }
 }

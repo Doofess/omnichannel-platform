@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
  * One appointment, with only the buttons the server allows this viewer (port of `AppointmentDetail.tsx`). Move leaves
  * through [onMove]; cancel and a couple's which-member question are centred pop-ups (D236). Opening WhatsApp is not
  * delivery, so the page only ever says it was opened.
- * Tags: `appointment-detail`, `appt-back`, `appt-title`, `appt-gone`, `appt-error`, `appt-cancelled`, `appt-member-link`,
+ * Tags: `appointment-detail`, `appt-title`, `appt-gone`, `appt-error`, `appt-cancelled`, `appt-member-link`,
  * `appt-partner-link` (staff only; both open the member page), `appt-credit`, `appt-credit-expired`, `appt-outside-hours`, `appt-cancel-reason`, `whatsapp-missing`,
  * `contact-open`, `reminder-open`, `reminder-dialog`, `reminder-member`, `reminder-partner`, `reminder-note`,
  * `move-open`, `handoff-open`, `duration-open`, `cancel-open`, `colour-open` (every viewer, hidden once cancelled; the window is `ColourWindow`).
@@ -68,7 +68,6 @@ import kotlinx.coroutines.launch
 fun AppointmentDetailScreen(
     vm: AppointmentDetailViewModel,
     onMove: (String) -> Unit,
-    onBack: () -> Unit,
     onHandoff: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenMember: (String) -> Unit = {},
@@ -81,7 +80,6 @@ fun AppointmentDetailScreen(
     LaunchedEffect(vm) { vm.watch() }
 
     Screen(title = str(K.APPOINTMENTS_DETAIL), modifier = modifier.testTag("appointment-detail"), clearNote = true) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("appt-back"))
         when (val s = state) {
             DetailState.Loading -> Unit
             DetailState.Gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("appt-gone"))

@@ -100,7 +100,6 @@ class LocationEditScreenTest {
                     Box(Modifier.fillMaxWidth().height(mapHeight.dp).testTag("fake-map").clickable { onMove(32.07, 34.79) }) { Text("map") }
                 },
                 onDone = { done++ },
-                onBack = { back++ },
             )
         }
         rule.waitUntil(5_000) { exists("location-save") }
@@ -253,7 +252,7 @@ class LocationEditScreenTest {
         val model = kit.locationModel()
         rule.setOmni(Lang.he) {
             dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            LocationEditScreen(model, links, false, map = { _, _ -> }, onDone = { done++ }, onBack = { back++ })
+            LocationEditScreen(model, links, false, map = { _, _ -> }, onDone = { done++ })
         }
         rule.waitUntil(5_000) { exists("location-remove") }
         rule.onNodeWithTag("location-remove").performScrollTo().performClick()
@@ -290,7 +289,7 @@ class LocationEditScreenTest {
                 dispatcher!!.addCallback(pop)
                 onDispose { pop.remove() }
             }
-            LocationEditScreen(model, links, false, map = { _, _ -> }, onDone = { done++ }, onBack = { back++ })
+            LocationEditScreen(model, links, false, map = { _, _ -> }, onDone = { done++ })
         }
         rule.waitUntil(5_000) { exists("location-save") }
         rule.onNodeWithTag("location-lat").performScrollTo().performTextInput("32.1")
@@ -298,14 +297,13 @@ class LocationEditScreenTest {
         rule.onNodeWithTag("location-save").performScrollTo().performClick()
         rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
         rule.waitForIdle()
-        rule.onNodeWithTag("location-back").assertIsNotEnabled()
+        rule.onNodeWithTag("location-back").assertDoesNotExist()
         rule.runOnUiThread { dispatcher!!.onBackPressed() }
         assertEquals("the system back is swallowed while the write is out", 0, popped)
         hold.release()
         rule.waitUntil(5_000) { !model.state.value.busy }
         rule.waitForIdle()
-        rule.onNodeWithTag("location-back").performScrollTo().assertIsEnabled().performClick()
-        assertEquals(1, back)
+        rule.onNodeWithTag("location-back").assertDoesNotExist()
         rule.runOnUiThread { dispatcher!!.onBackPressed() }
         assertEquals("the system back works again", 1, popped)
         assertEquals(0, done)
@@ -315,7 +313,7 @@ class LocationEditScreenTest {
         h.fake.on("GET", READ, Answer.NetworkFailure, answer(info(location = stored)))
         val model = kit.locationModel()
         rule.setOmni(Lang.he) {
-            LocationEditScreen(model, links, false, map = { _, _ -> }, onDone = { done++ }, onBack = { back++ })
+            LocationEditScreen(model, links, false, map = { _, _ -> }, onDone = { done++ })
         }
         rule.waitUntil(5_000) { exists("location-error") }
         rule.onNodeWithTag("location-retry").performClick()

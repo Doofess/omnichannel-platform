@@ -1,17 +1,21 @@
 package dev.omni.pilot.branch
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import dev.omni.pilot.api.ActingRole
-import dev.omni.pilot.staff.StaffFixtures
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.media.RemoteImages
+import dev.omni.pilot.staff.StaffFixtures
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.dialogBack
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
 import okhttp3.OkHttpClient
@@ -76,28 +80,29 @@ class BranchTabScreenTest {
         rule.waitUntil(5_000) { exists("team-row-s1") }
         assertEquals(1, fake.requestsTo("GET", BranchFixtures.PATH).size)
         assertEquals(1, fake.requestsTo("GET", BranchFixtures.TEAM).size)
-        assertFalse(exists("image-viewer"))
+        assertFalse(exists("gallery-popup"))
     }
 
-    @Test fun `a gallery tap opens the full-screen picture viewer at that picture and Close returns to the tab`() {
+    @Test fun `a gallery tap pops the picture out over the tab at that picture and a tap on the scrim returns to the tab`() {
         show(gallery = true)
         rule.waitUntil(5_000) { exists("gallery-1") }
         rule.onNodeWithTag("gallery-1").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("image-viewer") }
+        rule.waitUntil(5_000) { exists("gallery-popup-page-1") }
         assertTrue(exists("branch-tab"))
-        rule.onNodeWithTag("viewer-close").performClick()
-        rule.waitUntil(5_000) { !exists("image-viewer") }
+        assertFalse(exists("viewer-close"))
+        rule.onNodeWithTag("gallery-popup-scrim").performTouchInput { click(Offset(8f, 8f)) }
+        rule.waitUntil(5_000) { !exists("gallery-popup") }
         assertTrue(exists("branch-hours"))
     }
 
-    @Test fun `an open gallery viewer hides the tab behind it from accessibility services`() {
+    @Test fun `an open gallery popup hides the tab behind it from accessibility services`() {
         show(gallery = true)
         rule.waitUntil(5_000) { exists("gallery-1") && exists("team-row-s1") }
         rule.onNodeWithTag("gallery-1").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("image-viewer") }
+        rule.waitUntil(5_000) { exists("gallery-popup") }
         rule.onNodeWithTag("team-row-s1").assertDoesNotExist()
-        rule.onNodeWithTag("viewer-close").performClick()
-        rule.waitUntil(5_000) { !exists("image-viewer") }
+        rule.dialogBack()
+        rule.waitUntil(5_000) { !exists("gallery-popup") }
         assertTrue(exists("team-row-s1"))
     }
 
@@ -109,23 +114,15 @@ class BranchTabScreenTest {
             dev.omni.pilot.requests.RequestFixtures.me(role, "s9", *dev.omni.pilot.staff.rolePermissions(role).toTypedArray()),
         )
 
-    @Test fun `a manager sees the three edit buttons after the contact buttons and each opens its page`() {
+    @Test fun `a manager sees the one edit button after the contact buttons and it opens the edit page`() {
         val calls = mutableListOf<String>()
-        show(edit = BranchEditActions(info = { calls += "info" }, gallery = { calls += "gallery" }, location = { calls += "location" }))
-        rule.waitUntil(5_000) { exists("branch-hours") }
-        for (tag in listOf("branch-edit-open-info", "branch-edit-open-gallery", "branch-edit-open-location")) assertTrue(tag, exists(tag))
-        rule.onNodeWithTag("branch-edit-open-info").performScrollTo().performClick()
-        rule.onNodeWithTag("branch-edit-open-gallery").performScrollTo().performClick()
-        rule.onNodeWithTag("branch-edit-open-location").performScrollTo().performClick()
-        assertEquals(listOf("info", "gallery", "location"), calls)
-    }
-
-    @Test fun `the location button shows only when its page exists`() {
-        show(edit = BranchEditActions(info = {}, gallery = {}, location = null))
+        show(edit = BranchEditActions(info = { calls += "info" }))
         rule.waitUntil(5_000) { exists("branch-hours") }
         assertTrue(exists("branch-edit-open-info"))
-        assertTrue(exists("branch-edit-open-gallery"))
+        assertFalse(exists("branch-edit-open-gallery"))
         assertFalse(exists("branch-edit-open-location"))
+        rule.onNodeWithTag("branch-edit-open-info").performScrollTo().performClick()
+        assertEquals(listOf("info"), calls)
     }
 
     @Test fun `without edit rights the tab has no edit button`() {

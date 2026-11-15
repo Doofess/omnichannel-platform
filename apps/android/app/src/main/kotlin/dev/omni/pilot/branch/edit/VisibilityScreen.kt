@@ -41,13 +41,13 @@ import kotlinx.coroutines.launch
 /**
  * The manager's hide and show page for a card (port of `VisibilityDialog.tsx`, D207): one switch per thing that can be
  * hidden, a reason of its own, and Apply. A switch on means hidden. [onDone] runs once after every changed row was applied;
- * [onBack] leaves without applying, and is off while a send is out.
- * Tags: `visibility-screen`, `visibility-back`, `visibility-loading`, `visibility-error` (a failed read or apply),
+ * Android's back leaves without applying, and is swallowed while a send is out.
+ * Tags: `visibility-screen`, `visibility-loading`, `visibility-error` (a failed read or apply),
  * `visibility-retry`, `vis-{row}` (`card`, `photo`, `background`, `cert-{id}`) with `vis-{row}-word`, `reason-input`,
  * `visibility-unchanged`, `visibility-apply`.
  */
 @Composable
-fun VisibilityScreen(model: VisibilityModel, onDone: () -> Unit, onBack: () -> Unit) {
+fun VisibilityScreen(model: VisibilityModel, onDone: () -> Unit) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
     val c = LocalOmniColors.current
@@ -58,7 +58,6 @@ fun VisibilityScreen(model: VisibilityModel, onDone: () -> Unit, onBack: () -> U
     val card = state.card
     val title = str(K.VISIBILITY_TITLE) + if (card != null) " · " + card.display_name else ""
     Screen(title = title, modifier = Modifier.testTag("visibility-screen")) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, enabled = !state.busy, modifier = Modifier.testTag("visibility-back"))
         if (card == null) {
             val error = state.error
             if (error == null) {

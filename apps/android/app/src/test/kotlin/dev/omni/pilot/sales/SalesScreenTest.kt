@@ -7,7 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import dev.omni.pilot.sales.SalesFixtures.MONTHLY
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
@@ -23,6 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class SalesScreenTest {
@@ -33,10 +34,10 @@ class SalesScreenTest {
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun shown(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
-    private fun show(acting: dev.omni.pilot.appointments.ActingContext, onBack: () -> Unit = {}) {
+    private fun show(acting: dev.omni.pilot.appointments.ActingContext) {
         val model = MonthlyModel(fake.api, acting) { now }
         val prices = PriceListModel(fake.api, acting)
-        rule.setOmni { SalesScreen(model, prices, acting.sales, appScope(), onBack = onBack) }
+        rule.setOmni { SalesScreen(model, prices, acting.sales, appScope()) }
     }
 
     private val twoMonths = SalesFixtures.report(
@@ -44,6 +45,8 @@ class SalesScreenTest {
         SalesFixtures.month("2026-11", p = 3 to 300_050, c = 4 to 400_000, f = 0 to 5),
     )
 
+    // A tall window, so the total and both month cards are composed at once to compare their places.
+    @Config(qualifiers = "w400dp-h2000dp")
     @Test fun `the total card comes first and adds the months`() {
         fake.on("GET", MONTHLY, twoMonths)
         show(SalesFixtures.manager(fake))
@@ -63,6 +66,18 @@ class SalesScreenTest {
         rule.onNodeWithTag("sales-month-2026-10").assertTextContains("3", substring = true)
         assertEquals(1, fake.requestsTo("GET", MONTHLY).size)
         assertEquals("from=2025-12&to=2026-11", fake.requestsTo("GET", MONTHLY).single().query)
+    }
+
+    @Test fun `many months compose only the cards near the window until scrolled to`() {
+        // Oldest first as the server sends it; the page lists the newest first, so 2024-01 is the last card.
+        val months = (0 until 30).map { SalesFixtures.month("%d-%02d".format(2024 + it / 12, it % 12 + 1), p = 1 to 100_000) }
+        fake.on("GET", MONTHLY, SalesFixtures.report(*months.toTypedArray()))
+        show(SalesFixtures.manager(fake))
+        rule.waitUntil(5_000) { exists("sales-total") }
+        rule.onNodeWithTag("sales-month-2024-01").assertDoesNotExist()
+        rule.onNodeWithTag("sales-list").performScrollToNode(hasTestTag("sales-month-2024-01"))
+        rule.onNodeWithTag("sales-month-2024-01").assertExists()
+        rule.onNodeWithTag("sales-total").assertDoesNotExist()
     }
 
     @Test fun `a manager sees both tabs and opens on the totals`() {
@@ -122,18 +137,18 @@ class SalesScreenTest {
         var fail = true
         fake.on("GET", MONTHLY) { if (fail) Answer.problem(500, "INTERNAL") else twoMonths }
         show(SalesFixtures.manager(fake))
-        rule.waitUntil(5_000) { exists("sales-error") && exists("sales-retry") }
+        rule.waitUntil(5_000) { exists("sales-error") }
         fail = false
-        rule.onNodeWithTag("sales-retry").performScrollTo().performClick()
+        // The lazy list composes only what is near the window, so reach the button first.
+        rule.onNodeWithTag("sales-list").performScrollToNode(hasTestTag("sales-retry"))
+        rule.onNodeWithTag("sales-retry").performClick()
         rule.waitUntil(5_000) { exists("sales-total") }
         assertTrue(!exists("sales-error"))
     }
 
-    @Test fun `back runs onBack`() {
+    @Test fun `there is no Back button, Android back is left to the host`() {
         fake.on("GET", MONTHLY, SalesFixtures.report())
-        var backed = false
-        show(SalesFixtures.manager(fake)) { backed = true }
-        rule.onNodeWithTag("sales-back").performClick()
-        assertTrue(backed)
+        show(SalesFixtures.manager(fake))
+        rule.onNodeWithTag("sales-back").assertDoesNotExist()
     }
 }

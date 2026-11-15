@@ -43,9 +43,9 @@ private const val CERTIFICATE_SLOT = "certificate"
  * Adds one certificate (port of `CertificateEditor.tsx`) over the card editor's own [model]: choose a photo (picker or
  * camera, never cropped, D342) or a PDF, then a title (and, for a manager, the editor's one reason). The file and its
  * preview are prepared at once and uploaded only on Save, so a failed upload keeps the choice and a retry sends only what
- * did not finish. Back (and the system back) abandons the add and deletes the prepared files, except while a write is out.
+ * did not finish. Android's back abandons the add and deletes the prepared files, except while a write is out.
  * [onDone] runs once after the certificate was added.
- * Tags: `cert-add-screen`, `cert-add-back`, `cert-add-error`, `cert-add-pdf`, `cert-add-preparing`, `cert-add-preview`,
+ * Tags: `cert-add-screen`, `cert-add-error`, `cert-add-pdf`, `cert-add-preparing`, `cert-add-preview`,
  * `cert-add-title`, `cert-add-reason`, `cert-add-save`, `cert-add-uploading`.
  */
 @Composable
@@ -67,7 +67,6 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
     val prepared = draft?.prepared
     Box(Modifier.testTag("cert-add-screen")) {
         Screen(title = str(K.CERTIFICATE_ADD)) {
-            OmniButton(str(K.COMMON_BACK), onClick = leave, variant = ButtonVariant.Secondary, enabled = !state.working, modifier = Modifier.testTag("cert-add-back"))
             state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("cert-add-error")) }
 
             Text(str(K.CERTIFICATE_FROM_PHOTO), style = MaterialTheme.typography.titleMedium, color = c.text)

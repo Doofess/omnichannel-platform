@@ -5,6 +5,7 @@ import {
   randomPhone,
   seedAccount,
   seedBranch,
+  seedBranchProfile,
   seedRegularHours,
   type Branch,
 } from '../../../../tests/integration/db/support/fixtures.js';
@@ -17,6 +18,7 @@ import {
   emptyReport,
   scopedId,
   seedAppointments,
+  seedBranchLocation,
   seedTours,
   seedPeopleAndAvailability,
   type SeedReport,
@@ -345,5 +347,37 @@ describe('seedTours', () => {
     expect(rows.some((r) => r['joined'] && r['joined_source'] === 'staff')).toBe(true);
     const again = await seedTours(owner, f.b, plan, emptyReport());
     expect(again.created['tours'] ?? 0).toBe(0);
+  }, 180_000);
+});
+
+describe('seedBranchLocation', () => {
+  const pin = (id: string) => owner`
+    select latitude::float8 as lat, longitude::float8 as lng, google_place_id, location_verified_by_staff_id::text as by,
+           location_verified_at is not null as verified, version::int as version
+      from app.branch_profiles where branch_id = ${id}`;
+
+  it('gives the branch page a verified pin without a place id, once, and keeps a pin a manager set', async () => {
+    const w = await world();
+    await seedBranchProfile(w.b);
+    const report = await seedBranchLocation(owner, w.b, w.roster, emptyReport());
+    expect(report.created['branch_location']).toBe(1);
+    const [row] = await pin(w.b.branchId);
+    expect(row!['lat']).toBeCloseTo(32.0707, 4);
+    expect(row!['lng']).toBeCloseTo(34.7867, 4);
+    expect(row!['google_place_id']).toBeNull();
+    expect(row!['verified']).toBe(true);
+    expect(row!['by']).toBe(scopedId(w.b, w.roster.staff.find((s) => s.role === 'vice_manager')!.key));
+    const again = await seedBranchLocation(owner, w.b, w.roster, emptyReport());
+    expect(again.created['branch_location']).toBe(0);
+    expect((await pin(w.b.branchId))[0]!['version']).toBe(row!['version']);
+    await owner`update app.branch_profiles set latitude = 31.5, longitude = 34.5 where branch_id = ${w.b.branchId}`;
+    await seedBranchLocation(owner, w.b, w.roster, emptyReport());
+    expect((await pin(w.b.branchId))[0]!['lat']).toBeCloseTo(31.5, 4);
+  }, 180_000);
+
+  it('does nothing for a branch with no page yet', async () => {
+    const w = await world();
+    const report = await seedBranchLocation(owner, w.b, w.roster, emptyReport());
+    expect(report.created['branch_location']).toBe(0);
   }, 180_000);
 });

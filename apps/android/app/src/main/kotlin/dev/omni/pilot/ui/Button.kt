@@ -1,13 +1,19 @@
 package dev.omni.pilot.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,13 +21,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 enum class ButtonVariant { Primary, Secondary, Quiet, Danger }
 
-/** A 48 dp button; primary is the accent fill with onAccent text (yellow is never text on white); danger is the danger fill under the page colour. */
+/** A 48 dp button, with an optional [icon] (20 dp, before the text) in the text colour; primary is the accent fill with onAccent text (yellow is never text on white); danger is the danger fill under the page colour. */
 @Composable
 fun OmniButton(
     text: String,
@@ -30,6 +42,7 @@ fun OmniButton(
     variant: ButtonVariant = ButtonVariant.Primary,
     busy: Boolean = false,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
 ) {
     val c = LocalOmniColors.current
     val source = remember { MutableInteractionSource() }
@@ -47,6 +60,11 @@ fun OmniButton(
                 },
             )
         } else {
+            // The icon is decoration (no description: a screen reader reads the text) in the button's own content colour.
+            if (icon != null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+            }
             Text(text, textAlign = TextAlign.Center)
         }
     }
@@ -95,6 +113,78 @@ fun OmniButton(
             enabled = active,
             interactionSource = source,
             colors = ButtonDefaults.textButtonColors(contentColor = c.text, disabledContentColor = c.muted),
+        ) { content() }
+    }
+}
+
+/**
+ * A 48 dp round button holding one 24 dp [icon]: the [OmniButton] look of its [variant] (Secondary: outline; Primary: the
+ * accent fill with onAccent icon) with its press depth and disabled colours, at its smallest. [contentDescription] is its
+ * label for a screen reader; it never fills the width.
+ */
+@Composable
+fun OmniIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    variant: ButtonVariant = ButtonVariant.Secondary,
+) = RoundButton(contentDescription, onClick, modifier, enabled, primary = variant == ButtonVariant.Primary) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+}
+
+/**
+ * The same round button holding another app's own [mark] (28 dp) in the mark's own colours, never tinted: a brand's mark is
+ * shown as the brand supplies it (D416). [contentDescription] is the app's name.
+ */
+@Composable
+fun OmniMarkButton(
+    mark: Painter,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) = RoundButton(contentDescription, onClick, modifier, enabled = true) { Image(mark, contentDescription = null, modifier = Modifier.size(28.dp)) }
+
+@Composable
+private fun RoundButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    primary: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val c = LocalOmniColors.current
+    val source = remember { MutableInteractionSource() }
+    val sized = modifier.size(48.dp).pressDepth(source).semantics { role = Role.Button; this.contentDescription = contentDescription }
+    if (primary) {
+        Button(
+            onClick = onClick,
+            modifier = sized,
+            enabled = enabled,
+            interactionSource = source,
+            shape = CircleShape,
+            contentPadding = PaddingValues(0.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
+            border = if (enabled) BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)) else null,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = c.accent,
+                contentColor = c.onAccent,
+                disabledContainerColor = c.border,
+                disabledContentColor = c.muted,
+            ),
+        ) { content() }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = sized,
+            enabled = enabled,
+            interactionSource = source,
+            shape = CircleShape,
+            contentPadding = PaddingValues(0.dp),
+            border = BorderStroke(1.dp, if (enabled) c.text else c.border),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text, disabledContentColor = c.muted),
         ) { content() }
     }
 }

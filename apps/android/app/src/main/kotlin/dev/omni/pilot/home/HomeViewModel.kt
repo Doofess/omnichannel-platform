@@ -1,7 +1,6 @@
 package dev.omni.pilot.home
 
 import dev.omni.pilot.api.ActingRole
-import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.AppointmentQuery
 import dev.omni.pilot.api.appointments
@@ -9,6 +8,7 @@ import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.onboarding.errorRef
+import dev.omni.pilot.staff.isStaff
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +35,9 @@ class HomeViewModel(
 
     /** Whose Home this is, so the card names the other party. */
     val role: ActingRole get() = acting.role
+
+    /** Whether this role has the Members card on Home: every staff role, as the calendar's Members button was (D417). */
+    val seesMembers: Boolean get() = acting.role.isStaff()
 
     /** Whether this role has a Sales section, so Home shows its card (by permission, never by role name). */
     val seesSales: Boolean get() = acting.sales.sees

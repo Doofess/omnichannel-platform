@@ -25,7 +25,6 @@ import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
-import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
@@ -40,17 +39,16 @@ import kotlinx.coroutines.launch
  * `purchases.workouts` for an import with no level), the price only when the row carries `price_minor` and the role may read
  * amounts, who sold or gave it (`purchases.imported` when nobody did), the reason of a free workout and the partner of a
  * couples row. Nothing shows for a [Hidden][PurchasesState.Hidden] state.
- * Tags: `purchases-screen`, `purchases-back`, `purchases-failure`, `purchases-retry`, `purchases-empty`, `purchase-<id>`.
+ * Tags: `purchases-screen`, `purchases-failure`, `purchases-retry`, `purchases-empty`, `purchase-<id>`.
  */
 @Composable
-fun PurchaseHistoryScreen(model: PurchasesModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PurchaseHistoryScreen(model: PurchasesModel, modifier: Modifier = Modifier) {
     val state by model.state.collectAsState()
     val ctx = LocalStrings.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
     LaunchedEffect(model) { model.watch() }
     Screen(title = str(K.PURCHASES_OPEN), modifier = modifier.testTag("purchases-screen")) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("purchases-back"))
         when (val s = state) {
             PurchasesState.Loading, PurchasesState.Hidden -> Unit
             is PurchasesState.Failed -> {

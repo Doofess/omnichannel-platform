@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,8 +35,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.api.model.Certificate
+import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.media.ImageViewer
 import dev.omni.pilot.media.LocalRemoteImages
@@ -96,9 +98,9 @@ private fun HiddenBadge(modifier: Modifier = Modifier) {
  * `true` flag and nowhere else; no role is checked (ruling 8). A picture or file that fails asks the model to re-read
  * ([CardModel.onMediaExpired]); an open viewer follows the new links. [clipboard] copies text (the website address). [openPages] opens a
  * downloaded PDF (a test replaces it).
- * [onEdit] and [onManage] show the `card.edit` and `card.manage` buttons under Back once the card is read; the route decides
+ * [onEdit] and [onManage] show the `card.edit` and `card.manage` buttons under the title once the card is read; the route decides
  * who gets them (plan 37b ruling 18), this screen checks no role.
- * Tags: `staff-card`, `card-back`, `card-edit`, `card-manage`, `card-name`, `card-hero`, `card-photo`, `card-phone`, `card-call`, `card-whatsapp`,
+ * Tags: `staff-card`, `card-edit`, `card-manage`, `card-name`, `card-hero`, `card-photo`, `card-phone`, `card-call`, `card-whatsapp`,
  * `certificate-{id}`, `card-hidden`, `card-loading`, `card-error`, `card-retry`, `card-not-found`.
  */
 @Composable
@@ -109,7 +111,6 @@ fun StaffCardScreen(
     pdf: PdfFile,
     links: ExternalLinks,
     clipboard: (String) -> Unit,
-    onBack: () -> Unit,
     openPages: (File) -> PdfPages? = ::openPdfPages,
     onEdit: (() -> Unit)? = null,
     onManage: (() -> Unit)? = null,
@@ -124,7 +125,6 @@ fun StaffCardScreen(
             val viewerOpen = open != null && state is CardState.Ready
             // While a viewer is open the page behind it is out of the accessibility tree, so TalkBack lands on the viewer.
             Screen(title = str(K.BRANCH_TITLE), modifier = if (viewerOpen) Modifier.clearAndSetSemantics {} else Modifier) {
-                OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-back"))
                 when (val s = state) {
                     CardState.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.testTag("card-loading"))
@@ -138,7 +138,7 @@ fun StaffCardScreen(
                     }
 
                     is CardState.Ready -> {
-                        if (onEdit != null) OmniButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"))
+                        if (onEdit != null) OmniButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"), icon = Icons.Filled.Edit)
                         if (onManage != null) OmniButton(str(K.CARD_MANAGE), onClick = onManage, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-manage"))
                         CardBody(s.card, links, clipboard, expired) { open = it }
                     }

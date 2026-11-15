@@ -190,7 +190,6 @@ export const BranchInfo = z.object({
   location: z.object({ lat: z.number(), lng: z.number(), google_place_id: z.string().nullable() }).nullable(),
   map_links: z.object({ google: z.string(), waze: z.string(), apple: z.string() }).nullable(),
   phones: z.object({
-    reception: BranchPhone.nullable(),
     customer_service: BranchPhone.nullable(),
     whatsapp: BranchPhone.nullable(),
   }),
@@ -205,13 +204,12 @@ export const BranchInfo = z.object({
 export type BranchInfo = z.output<typeof BranchInfo>;
 
 /**
- * A manager saves address, the three numbers and the background; `expected_version: 0` creates the page. Leaving
+ * A manager saves address, the two numbers and the background; `expected_version: 0` creates the page. Leaving
  * `background_media_id` out keeps the stored background; `null` removes it.
  */
 export const BranchInfoBody = z.strictObject({
   address_he: z.string().trim().min(1).max(300),
   address_en: z.string().trim().min(1).max(300),
-  reception_phone_e164: PHONE.nullable(),
   customer_service_phone_e164: PHONE.nullable(),
   whatsapp_phone_e164: PHONE.nullable(),
   background_media_id: z.guid().nullable().optional(),

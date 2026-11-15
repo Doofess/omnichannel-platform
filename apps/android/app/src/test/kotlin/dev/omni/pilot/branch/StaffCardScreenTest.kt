@@ -93,7 +93,7 @@ class StaffCardScreenTest {
     private fun show(answer: Answer, lang: Lang = Lang.he) {
         fake.on("GET", cardPath("s1"), answer)
         val model = model()
-        rule.setOmni(lang) { StaffCardScreen(model, lang, images, pdf, links, { copied += it }, {}, { null }) }
+        rule.setOmni(lang) { StaffCardScreen(model, lang, images, pdf, links, { copied += it }, { null }) }
     }
 
     private fun showCard(json: String, lang: Lang = Lang.he) {
@@ -229,7 +229,7 @@ class StaffCardScreenTest {
         )
         fake.on("GET", cardPath("s1"), card("https://files.test/u1"), card("https://files.test/u2"))
         val model = model()
-        rule.setOmni(Lang.he) { StaffCardScreen(model, Lang.he, images, pdf, links, {}, {}, { null }) }
+        rule.setOmni(Lang.he) { StaffCardScreen(model, Lang.he, images, pdf, links, {}, { null }) }
         rule.waitUntil(5_000) { exists("certificate-c1") }
         tap("certificate-c1")
         rule.waitUntil(10_000) { pdfRequests.contains("https://files.test/u2") }
@@ -247,7 +247,7 @@ class StaffCardScreenTest {
         val model = model()
         rule.setOmni(Lang.he) {
             StaffCardScreen(
-                model, Lang.he, images, pdf, links, { copied += it }, {}, { null },
+                model, Lang.he, images, pdf, links, { copied += it }, { null },
                 onEdit = if (edit) ({ edits++ }) else null,
                 onManage = if (manage) ({ manages++ }) else null,
             )
@@ -278,5 +278,10 @@ class StaffCardScreenTest {
         assertFalse(shown(hebrew("card.manage")))
         assertFalse(exists("card-edit"))
         assertFalse(exists("card-manage"))
+    }
+
+    @Test fun `there is no Back button, Android back is left to the host`() {
+        showCard(BranchFixtures.cardJson())
+        rule.onNodeWithTag("card-back").assertDoesNotExist()
     }
 }

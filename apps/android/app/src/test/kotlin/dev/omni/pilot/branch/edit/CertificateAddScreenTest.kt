@@ -132,7 +132,7 @@ class CertificateAddScreenTest {
         assertEquals(LayoutDirection.Rtl, node.layoutInfo.layoutDirection)
     }
 
-    @Test fun `Back cancels the add and deletes the prepared files, the system back too`() {
+    @Test fun `Android back cancels the add and deletes the prepared files, and there is no Back button`() {
         var dispatcher: OnBackPressedDispatcher? = null
         h.fake.on("GET", cardPath(), cardAnswer(cardJson()))
         val model = h.model(h.acting(ActingRole.trainer, "s1"))
@@ -143,7 +143,9 @@ class CertificateAddScreenTest {
         }
         pickPdf(model)
         assertTrue(h.leftovers().isNotEmpty())
-        rule.onNodeWithTag("cert-add-back").performClick()
+        rule.onNodeWithTag("cert-add-back").assertDoesNotExist()
+        rule.runOnUiThread { dispatcher!!.onBackPressed() }
+        rule.waitForIdle()
         assertEquals(1, back)
         assertNull(model.state.value.certificateDraft)
         assertTrue(h.leftovers().isEmpty())

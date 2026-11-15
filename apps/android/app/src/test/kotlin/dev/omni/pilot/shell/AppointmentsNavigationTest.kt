@@ -7,7 +7,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.detail.DetailFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
@@ -20,21 +22,20 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.meJson
+import dev.omni.pilot.testing.systemBack
+import dev.omni.pilot.testing.testDeskTickets
+import dev.omni.pilot.testing.testInstallationId
+import dev.omni.pilot.ui.Feedback
 import java.io.File
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
-import androidx.compose.ui.test.performTextInput
-import dev.omni.pilot.api.ActingRole
 import kotlinx.coroutines.runBlocking
-import dev.omni.pilot.testing.testDeskTickets
-import dev.omni.pilot.testing.testInstallationId
-import dev.omni.pilot.ui.Feedback
 import org.junit.After
-import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -253,7 +254,8 @@ class AppointmentsNavigationTest {
         rule.onNodeWithTag("cancel-confirm").performClick()
         rule.waitUntil(5_000) { fake.requestsTo("POST", "/branches/b1/appointments/a1/cancel").isNotEmpty() }
         rule.waitUntil(5_000) { !exists("cancel-dialog") }
-        rule.onNodeWithTag("appt-back").performClick()
+        rule.onNodeWithTag("appt-back").assertDoesNotExist()
+        rule.systemBack()
         rule.waitUntil(5_000) { exists("staff-calendar") }
         rule.waitUntil(5_000) { !exists("appt-block-a1") }
     }
@@ -310,30 +312,26 @@ class AppointmentsNavigationTest {
         return e to services(e)
     }
 
-    @Test fun `the members button opens the list`() {
+    @Test fun `the Members card on Home opens the list`() {
         val (_, s) = staffEnv("manager")
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { exists("tab-appointments") }
-        rule.onNodeWithTag("tab-appointments").performClick()
-        rule.waitUntil(5_000) { exists("members-open") }
-        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
         rule.waitUntil(5_000) { exists("members") }
     }
 
-    private fun membersButtonOpensList(role: String, acting: ActingRole) {
+    private fun membersCardOpensList(role: String, acting: ActingRole) {
         val (_, s) = staffEnv(role)
         runBlocking { s.prefs.setActingRole(acting) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { exists("tab-appointments") }
-        rule.onNodeWithTag("tab-appointments").performClick()
-        rule.waitUntil(5_000) { exists("members-open") }
-        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
         rule.waitUntil(5_000) { exists("members") }
     }
 
-    @Test fun `the members button opens the list for a trainer`() = membersButtonOpensList("trainer", ActingRole.trainer)
+    @Test fun `the Members card on Home opens the list for a trainer`() = membersCardOpensList("trainer", ActingRole.trainer)
 
-    @Test fun `the members button opens the list for a receptionist`() = membersButtonOpensList("receptionist", ActingRole.receptionist)
+    @Test fun `the Members card on Home opens the list for a receptionist`() = membersCardOpensList("receptionist", ActingRole.receptionist)
 
     @Test fun `Account opens the colours screen and the Account tab stays selected`() {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
@@ -353,7 +351,8 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("appointment-colours") }
         rule.waitUntil(5_000) { exists("type-colour-t1") }
         rule.onNodeWithTag("tab-account").assertIsSelected()
-        rule.onNodeWithTag("colours-back").performClick()
+        rule.onNodeWithTag("colours-back").assertDoesNotExist()
+        rule.systemBack()
         rule.waitUntil(5_000) { exists("colours-link") }
     }
 
@@ -382,7 +381,7 @@ class AppointmentsNavigationTest {
         assertTrue("the colours page is still open", exists("appointment-colours"))
     }
 
-    @Test fun `a member has no members button`() {
+    @Test fun `a member has no Members card on Home`() {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = "m1")))
         e.fake.on("GET", "/branches/b1/appointments", page(emptyList()))
@@ -390,6 +389,8 @@ class AppointmentsNavigationTest {
         val s = services(e)
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.waitUntil(5_000) { exists("next-appointment") || exists("home-empty") }
+        assertTrue(!exists("home-members"))
         rule.onNodeWithTag("tab-appointments").performClick()
         rule.waitUntil(5_000) { exists("book-self") }
         assertTrue(!exists("members-open"))
@@ -398,10 +399,8 @@ class AppointmentsNavigationTest {
     @Test fun `members opens the list, not an appointment`() {
         val (e, s) = staffEnv("manager")
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { exists("tab-appointments") }
-        rule.onNodeWithTag("tab-appointments").performClick()
-        rule.waitUntil(5_000) { exists("members-open") }
-        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
         rule.waitUntil(5_000) { exists("members") }
         assertTrue(!exists("placeholder"))
         assertTrue(e.fake.requestsTo("GET", "/branches/b1/appointments/members").isEmpty())
@@ -409,10 +408,8 @@ class AppointmentsNavigationTest {
 
     private fun openMemberPage(s: AppServices) {
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { exists("tab-appointments") }
-        rule.onNodeWithTag("tab-appointments").performClick()
-        rule.waitUntil(5_000) { exists("members-open") }
-        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
         rule.waitUntil(5_000) { exists("member-m1") }
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("member-page") }
@@ -443,11 +440,11 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
         rule.waitForIdle()
-        rule.onNodeWithTag("tab-appointments").performClick()
-        rule.waitUntil(5_000) { exists("staff-calendar") || exists("member-page") }
+        rule.onNodeWithTag("tab-home").performClick()
+        rule.waitUntil(5_000) { exists("home") || exists("member-page") }
         rule.waitForIdle()
         assertTrue(!exists("member-page"))
-        assertTrue(exists("staff-calendar"))
+        assertTrue(exists("home"))
     }
 
     private fun openHandoff(e: TestEnv, s: AppServices) {
@@ -492,7 +489,7 @@ class AppointmentsNavigationTest {
 
     private fun memberModels(s: AppServices) = s.retainedKeys().filter { ":memberPage:" in it }
 
-    @Test fun `a role switch releases the member page model of the saved Appointments stack at the switch`() {
+    @Test fun `a role switch releases the member page model of the saved Home stack at the switch`() {
         val (_, s) = staffEnv("manager", "trainer")
         runBlocking { s.prefs.setActingRole(ActingRole.manager) }
         openMemberPage(s)
@@ -505,8 +502,24 @@ class AppointmentsNavigationTest {
         // The saved stack is cleared for good, and its models go at the switch, while the Account tab is still on show.
         rule.waitUntil(5_000) { memberModels(s).isEmpty() }
         assertTrue("the Account tab stays on show", exists("sign-out"))
-        rule.onNodeWithTag("tab-appointments").performClick()
-        rule.waitUntil(5_000) { exists("staff-calendar") && !exists("member-page") }
+        rule.onNodeWithTag("tab-home").performClick()
+        rule.waitUntil(5_000) { exists("home") && !exists("member-page") }
+    }
+
+    @Test fun `after a role switch that cleared Home's saved pages, Back on Account still goes to Home`() {
+        val (_, s) = staffEnv("manager", "trainer")
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        openMemberPage(s)
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { exists("sign-out") }
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        rule.waitUntil(5_000) { memberModels(s).isEmpty() }
+        rule.waitForIdle()
+        assertTrue("the Account tab stays on show", exists("sign-out"))
+        // Home is still under the tab on show, as before the switch, so Back leaves Account for Home, not the app.
+        rule.systemBack()
+        rule.waitUntil(5_000) { exists("home") && !exists("member-page") }
+        rule.onNodeWithTag("tab-home").assertIsSelected()
     }
 
     @Test fun `a role switch released while the member page is on show drops its model too`() {
@@ -515,7 +528,7 @@ class AppointmentsNavigationTest {
         openMemberPage(s)
         assertEquals(memberModels(s).toString(), 1, memberModels(s).size)
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
-        rule.waitUntil(5_000) { exists("staff-calendar") && !exists("member-page") }
+        rule.waitUntil(5_000) { exists("home") && !exists("member-page") }
         rule.waitUntil(5_000) { memberModels(s).isEmpty() }
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import dev.omni.pilot.api.ActingRole
@@ -63,9 +64,9 @@ class StaffScreenTest {
         StaffFixtures.row("s9", 15, "Boss Man", listOf("manager", "trainer")),
     )
 
-    private fun show(role: ActingRole, allowed: Boolean = true, onBack: () -> Unit = {}): StaffListModel {
+    private fun show(role: ActingRole, allowed: Boolean = true): StaffListModel {
         val model = StaffListModel(fake.api, StaffFixtures.acting(fake, role))
-        rule.setOmni { StaffScreen(model, appScope(), allowed, onBack, {}) }
+        rule.setOmni { StaffScreen(model, appScope(), allowed, {}) }
         return model
     }
 
@@ -88,6 +89,16 @@ class StaffScreenTest {
         inRow("s2", "staff-remove").assertExists()
     }
 
+    @Test fun `a long list composes only the rows near the window until scrolled to`() {
+        fake.on("GET", STAFF, StaffFixtures.list(*Array(40) { StaffFixtures.row("x${it + 1}", it + 1, "Person ${it + 1}", listOf("trainer")) }))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-x1") }
+        rule.onNodeWithTag("staff-row-x40").assertDoesNotExist()
+        rule.onNodeWithTag("staff-list").performScrollToNode(hasTestTag("staff-row-x40"))
+        rule.onNodeWithTag("staff-row-x40").assertExists()
+        rule.onNodeWithTag("staff-row-x1").assertDoesNotExist()
+    }
+
     @Test fun `a branch manager sees Change roles but no Remove on a row holding manager`() {
         fake.on("GET", STAFF, list)
         show(ActingRole.manager)
@@ -100,7 +111,7 @@ class StaffScreenTest {
     @Test fun `role labels about another person are neutral even for a feminine viewer`() {
         fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"))))
         val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))
-        rule.setOmni(form = Form.feminine) { StaffScreen(model, appScope(), true, {}, {}) }
+        rule.setOmni(form = Form.feminine) { StaffScreen(model, appScope(), true, {}) }
         rule.waitUntil(5_000) { exists("staff-row-s2") }
         assertTrue(within("staff-row-s2", role("trainer")))
         assertTrue(role("trainer").contains("/"))
@@ -115,9 +126,8 @@ class StaffScreenTest {
         fake.on("GET", STAFF, list)
         val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))
         val allowed = mutableStateOf(true)
-        var backed = 0
         var lost = 0
-        rule.setOmni { StaffScreen(model, appScope(), allowed.value, { backed++ }, { lost++ }) }
+        rule.setOmni { StaffScreen(model, appScope(), allowed.value, { lost++ }) }
         rule.waitUntil(5_000) { exists("staff-row-s2") }
         assertEquals(0, lost)
         rule.runOnIdle { allowed.value = false }
@@ -125,7 +135,6 @@ class StaffScreenTest {
         assertEquals("recomposed but no pop", 1, lost)
         rule.waitForIdle()
         assertEquals(1, lost)
-        assertEquals("the lost-access pop is not the Back button", 0, backed)
         assertFalse(exists("staff"))
     }
 
@@ -219,7 +228,7 @@ class StaffScreenTest {
 
     private fun showWith(role: ActingRole, vararg permissions: String): StaffListModel {
         val model = StaffListModel(fake.api, ActingContext(fake.api, "b1", role, RequestFixtures.me(role, "s1", *permissions)))
-        rule.setOmni { StaffScreen(model, appScope(), true, {}, {}) }
+        rule.setOmni { StaffScreen(model, appScope(), true, {}) }
         return model
     }
 
@@ -302,5 +311,12 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { !exists("recovery-dialog") }
         reload.release()
         rule.waitUntil(5_000) { within("staff-row-s2", "509700002") }
+    }
+
+    @Test fun `there is no Back button, Android back is left to the host`() {
+        fake.on("GET", STAFF, list)
+        show(ActingRole.vice_manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        rule.onNodeWithTag("staff-back-screen").assertDoesNotExist()
     }
 }

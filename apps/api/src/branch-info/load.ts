@@ -44,7 +44,6 @@ type InfoRow = {
   latitude: string | number | null;
   longitude: string | number | null;
   google_place_id: string | null;
-  reception_phone_e164: string | null;
   customer_service_phone_e164: string | null;
   whatsapp_phone_e164: string | null;
   background_media_id: string | null;
@@ -108,6 +107,7 @@ export function sundayOf(now: Date): Temporal.PlainDate {
 
 /** Null for an unknown branch, an inactive one or one without a profile. */
 export async function readBranchInfo(tx: Tx, branchId: string, now: Date): Promise<BranchInfoData | null> {
+  // The function still returns reception_phone_e164; the column is unused since D411 and is not read here.
   const rows = await tx.execute<InfoRow>(sql`select * from app.public_branch_info(${branchId}::uuid)`);
   const info = rows[0];
   if (info === undefined) return null;
@@ -201,7 +201,6 @@ export async function renderBranchInfo(store: ObjectStore, data: BranchInfoData,
     location: hasPin ? { lat, lng, google_place_id: r.google_place_id } : null,
     map_links: hasPin ? mapLinks({ lat, lng, placeId: r.google_place_id, label: r.name_he }) : null,
     phones: {
-      reception: phone(r.reception_phone_e164),
       customer_service: phone(r.customer_service_phone_e164),
       whatsapp: phone(r.whatsapp_phone_e164),
     },

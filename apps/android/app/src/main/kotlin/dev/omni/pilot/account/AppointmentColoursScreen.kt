@@ -40,10 +40,10 @@ import kotlinx.coroutines.launch
 
 /**
  * One row per appointment type with the viewer's colour; a tap opens the colour window. Tags: `appointment-colours`,
- * `colours-back`, `colours-error`, `colours-retry`, `colours-loading`, `type-colour-<typeId>`, `type-colour-dot-<typeId>`.
+ * `colours-error`, `colours-retry`, `colours-loading`, `type-colour-<typeId>`, `type-colour-dot-<typeId>`.
  */
 @Composable
-fun AppointmentColoursScreen(vm: AppointmentColoursViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun AppointmentColoursScreen(vm: AppointmentColoursViewModel, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
     val c = LocalOmniColors.current
@@ -51,7 +51,6 @@ fun AppointmentColoursScreen(vm: AppointmentColoursViewModel, onBack: () -> Unit
     LaunchedEffect(vm) { vm.load() }
 
     Screen(title = str(K.COLOURS_TITLE), modifier = modifier.testTag("appointment-colours")) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("colours-back"))
         MutedText(str(K.COLOURS_HINT))
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("colours-error")) }
         if (state.readFailed) {

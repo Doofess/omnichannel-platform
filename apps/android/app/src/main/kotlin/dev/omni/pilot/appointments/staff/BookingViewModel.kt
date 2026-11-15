@@ -443,8 +443,21 @@ class BookingViewModel(
             _state.update { cur ->
                 val day = cur.day ?: byDay.keys.minOrNull()
                 // A time that is not offered (any more) is not selected, whether it came from the tap or from before a reload.
-                val want = preset ?: cur.chosen?.starts_at
-                val chosen = want?.let { w -> byDay[day].orEmpty().firstOrNull { sameInstant(it.starts_at, w) } }
+                // A start that came with the form means the first offered start within the hour from it (a tap in the week, D420).
+                val offeredOn = byDay[day].orEmpty()
+                val chosen = if (preset != null) {
+                    val from = runCatching { Instant.parse(preset) }.getOrNull()
+                    if (from == null) {
+                        offeredOn.firstOrNull { sameInstant(it.starts_at, preset) }
+                    } else {
+                        val to = from.plusSeconds(3600)
+                        offeredOn.map { it to Instant.parse(it.starts_at) }
+                            .filter { (_, at) -> !at.isBefore(from) && at.isBefore(to) }
+                            .minByOrNull { it.second }?.first
+                    }
+                } else {
+                    cur.chosen?.starts_at?.let { w -> offeredOn.firstOrNull { sameInstant(it.starts_at, w) } }
+                }
                 cur.copy(starts = byDay, day = day, chosen = chosen, reasons = reasons, timesLoaded = true)
             }
             return true

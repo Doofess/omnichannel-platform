@@ -148,6 +148,7 @@ const PERSONAL_PAIRS: { size: number; level: 1 | 2 | 3 }[] = [
   { size: 48, level: 2 },
   { size: 48, level: 3 },
 ];
+const SIGN_IN_PAIR = PERSONAL_PAIRS.find((p) => p.size === 48 && p.level === 2)!;
 
 export function buildRoster(opts: { today: Temporal.PlainDate; phones: RosterPhones; memberCount?: number }): Roster {
   const { today, phones } = opts;
@@ -190,11 +191,21 @@ export function buildRoster(opts: { today: Temporal.PlainDate; phones: RosterPho
     const roll = rng();
     const active = i === 1 ? false : i === 0 ? true : roll >= 0.04;
     const consultant = rng() < 0.4 ? consultants[consultantCounter++ % consultants.length]! : null;
-    const pair = PERSONAL_PAIRS[Math.floor(rng() * PERSONAL_PAIRS.length)]!;
+    // The draws happen for every member, so the sign-in member's fixed package leaves everyone else's as it was.
+    const drawn = PERSONAL_PAIRS[Math.floor(rng() * PERSONAL_PAIRS.length)]!;
     const purchasedOn = today.subtract({ days: 15 + Math.floor(rng() * 76) });
     const expiryRoll = rng();
+    // The sign-in member pays for every seeded session with one large package that outlasts the seeded weeks, so an
+    // upcoming session is always booked for them (the seed books in date order and skips a session without credit).
+    const pair = i === 0 ? SIGN_IN_PAIR : drawn;
     const expiresOn =
-      expiryRoll < 0.1 ? today.subtract({ days: 3 }) : expiryRoll < 0.6 ? purchasedOn.add({ days: 180 }) : null;
+      i === 0
+        ? purchasedOn.add({ days: 180 })
+        : expiryRoll < 0.1
+          ? today.subtract({ days: 3 })
+          : expiryRoll < 0.6
+            ? purchasedOn.add({ days: 180 })
+            : null;
     const key = `member:${i}`;
     const packages: SeedPackage[] = [
       { key: `${key}:personal`, kind: 'personal', size: pair.size, level: pair.level, purchasedOn, expiresOn },

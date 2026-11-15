@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,7 +64,7 @@ fun StandingSection(
         }
         for (s in ordered) SeriesCard(member, s, onEdit, onStop)
         if (member.bookable) {
-            OmniButton(str(K.STANDING_ADD), onClick = { onEdit(null) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("standing-add"))
+            OmniButton(str(K.STANDING_ADD), onClick = { onEdit(null) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("standing-add"), icon = Icons.Filled.Add)
         }
     }
 }
@@ -83,7 +86,7 @@ private fun SeriesCard(member: Member, s: StandingSeries, onEdit: (String?) -> U
                 MutedText(Standing.skippedLine(o, member.form_of_address, ctx), Modifier.testTag("series-${s.id}-skip-${o.local_date}-${o.local_time}"))
             }
             if (active) {
-                OmniButton(str(K.STANDING_EDIT), onClick = { onEdit(s.id) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("series-edit-${s.id}"))
+                OmniButton(str(K.STANDING_EDIT), onClick = { onEdit(s.id) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("series-edit-${s.id}"), icon = Icons.Filled.Edit)
                 OmniButton(str(K.STANDING_STOP), onClick = { onStop(s.id) }, variant = ButtonVariant.Danger, modifier = Modifier.testTag("series-stop-${s.id}"))
             }
         }

@@ -1,11 +1,16 @@
 package dev.omni.pilot.appointments.staff
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
@@ -13,6 +18,7 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.appointments.staff.StaffFixtures.providerJson
 import dev.omni.pilot.appointments.staff.StaffFixtures.typeJson
 import dev.omni.pilot.appointments.staff.ToursFixtures.BASE
@@ -202,6 +208,23 @@ class StaffCalendarToursTest {
         assertEquals(listOf(monday to null), booked)
     }
 
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+    fun `a tap on an empty week spot on My tours opens New tour for that day with no giver`() {
+        program()
+        val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
+        val booked = mutableListOf<Pair<LocalDate, String?>>()
+        val rec = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        runBlocking { rec.start(); rec.select(day); rec.setView(CalendarView.week) }
+        var density = 1f
+        rule.setOmni {
+            density = LocalDensity.current.density
+            StaffCalendarScreen(rec, onOpen = {}, onBook = { _, _, _ -> }, onBookTour = { d, g -> booked += d to g })
+        }
+        rule.waitUntil(5_000) { exists("week-body-$day") }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 48f * density)) }
+        assertEquals(listOf(day to null), booked)
+    }
+
     @Test fun `a manager on a giver entry books for that giver`() {
         program()
         val booked = mutableListOf<Pair<LocalDate, String?>>()
@@ -232,5 +255,45 @@ class StaffCalendarToursTest {
         assertFalse("the receptionist's own giver entry is My tours", exists("tours-g1"))
         rule.onNodeWithTag("tours-g2").performClick()
         rule.waitUntil(5_000) { vm.state.value.tourKey == "g2" }
+    }
+
+    @Test fun `a tours entry shows no count line or empty message above the week and month`() {
+        program(tours = emptyList())
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        runBlocking {
+            vm.start()
+            vm.select(monday)
+            vm.setView(CalendarView.week)
+        }
+        show(vm)
+        rule.waitUntil(5_000) { exists("week-grid") }
+        rule.waitForIdle()
+        assertTrue("no count line in the week", !exists("view-count"))
+        assertTrue(rule.onAllNodesWithText(NO_TOURS_HE).fetchSemanticsNodes().isEmpty())
+        runBlocking { vm.setView(CalendarView.month) }
+        rule.waitUntil(5_000) { exists("month-grid") }
+        rule.waitForIdle()
+        assertTrue("no count line in the month", !exists("view-count"))
+        assertTrue(rule.onAllNodesWithText(NO_TOURS_HE).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `an empty tours list says nothing`() {
+        program(tours = emptyList())
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        runBlocking {
+            vm.start()
+            vm.select(monday)
+            vm.setView(CalendarView.list)
+        }
+        show(vm)
+        rule.waitUntil(5_000) { exists("tour-list") }
+        rule.waitForIdle()
+        assertTrue("no empty message", !exists("tour-list-empty"))
+        assertTrue(rule.onAllNodesWithText(NO_TOURS_HE).fetchSemanticsNodes().isEmpty())
+    }
+
+    private companion object {
+        /** The empty message the calendar and the tours list no longer show (D419), once `tours.empty.calendar`. */
+        const val NO_TOURS_HE = "אין סיורים בטווח הזה"
     }
 }

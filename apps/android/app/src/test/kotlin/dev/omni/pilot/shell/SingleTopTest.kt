@@ -29,6 +29,10 @@ class SingleTopTest {
                 composable(Tab.Appointments.key) { Text("appointments") }
                 composable(MEMBERS) { Text("members") }
                 composable(MEMBER) { Text("member") }
+                composable(APPOINTMENT) { Text("appointment") }
+                composable(TOUR) { Text("tour") }
+                composable(TOUR_NEW) { Text("new tour") }
+                composable(REQUEST_DETAIL) { Text("request") }
             }
         }
         rule.waitForIdle()
@@ -49,6 +53,30 @@ class SingleTopTest {
         rule.runOnUiThread { nav.navigate(Tab.Appointments.key); nav.openMembers(); nav.openMembers() }
         rule.waitForIdle()
         assertEquals(1, nav.count(MEMBERS))
+    }
+
+    @Test fun `an appointment, a tour, a request or the new-tour form opened twice leaves one page`() {
+        val nav = host()
+        rule.runOnUiThread { nav.openAppointment("a1"); nav.openAppointment("a1") }
+        rule.waitForIdle()
+        assertEquals(1, nav.count(APPOINTMENT))
+        rule.runOnUiThread { nav.openTour("t1"); nav.openTour("t1") }
+        rule.waitForIdle()
+        assertEquals(1, nav.count(TOUR))
+        rule.runOnUiThread { nav.openRequest("r1"); nav.openRequest("r1") }
+        rule.waitForIdle()
+        assertEquals(1, nav.count(REQUEST_DETAIL))
+        rule.runOnUiThread { nav.newTour(); nav.newTour() }
+        rule.waitForIdle()
+        assertEquals(1, nav.count(TOUR_NEW))
+    }
+
+    @Test fun `another appointment still opens on top of the first`() {
+        val nav = host()
+        rule.runOnUiThread { nav.openAppointment("a1"); nav.openAppointment("a2") }
+        rule.waitForIdle()
+        assertEquals(2, nav.count(APPOINTMENT))
+        assertEquals("a2", nav.currentBackStackEntry!!.arguments?.getString("id"))
     }
 
     @Test fun `opening another member gives that member its own entry`() {

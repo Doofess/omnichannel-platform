@@ -114,17 +114,16 @@ export function planAppointments(roster: Roster, today: Temporal.PlainDate): Pla
     }
   }
 
-  // The sign-in member needs a session before today and one on or after it.
+  // The sign-in member needs a session before today and one after it. Today counts as neither: a session today may
+  // already be over when the seed runs, and then nothing would be upcoming.
   if (signInTrainer && signInMember) {
+    const side = (d: Temporal.PlainDate, future: boolean) => Temporal.PlainDate.compare(d, today) === (future ? 1 : -1);
     for (const future of [false, true]) {
       const has = plans.some(
-        (p) =>
-          p.memberKey === signInMember.key &&
-          p.providerKey === signInTrainer.key &&
-          (Temporal.PlainDate.compare(p.localDate, today) >= 0) === future,
+        (p) => p.memberKey === signInMember.key && p.providerKey === signInTrainer.key && side(p.localDate, future),
       );
       if (has) continue;
-      const half = dates.filter((d) => (Temporal.PlainDate.compare(d, today) >= 0) === future);
+      const half = dates.filter((d) => side(d, future));
       forcing: for (const date of half) {
         const dayOffset = date.since(sundayOf(date), { largestUnit: 'days' }).days;
         const hours = templateHours(signInTrainer, dayOffset);

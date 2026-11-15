@@ -12,7 +12,7 @@ October 11, 2026. Explicit user-supplied facts and feature request. Pilot buildi
 | Normalized international number | +972547109495 | Formatting normalization, not verification of number ownership |
 | Click-to-chat | https://wa.me/972547109495 | Number-formatted link; not opened/tested or a sent message |
 
-D208 (October 23, 2026) makes this a first-pilot branch information page, reachable before sign-in from the phone login screen and after sign-in. Managers maintain the photos, address and map location, reception, customer service and WhatsApp numbers; the page also shows this week's opening hours and, after sign-in only, the trainer and consultant list. See [DECISIONS.md](DECISIONS.md) D208.
+D208 (October 23, 2026) makes this a first-pilot branch information page, reachable before sign-in from the phone login screen and after sign-in. Managers maintain the photos, address and map location, and two numbers: the branch's own reception WhatsApp number and customer service (D411 removed the separate reception phone and its call button); the page also shows this week's opening hours and, after sign-in only, the trainer and consultant list. See [DECISIONS.md](DECISIONS.md) D208.
 
 ## Membership plans — user-supplied, October 23, 2026
 

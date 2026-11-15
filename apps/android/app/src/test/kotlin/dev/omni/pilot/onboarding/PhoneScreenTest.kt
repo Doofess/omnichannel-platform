@@ -22,6 +22,7 @@ import dev.omni.pilot.testing.editableText
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.testing.systemBack
 import dev.omni.pilot.testing.testDeskTickets
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,7 @@ class PhoneScreenTest {
     private val sessionEnded = mutableStateOf(false)
     private var noticeSeen = 0
     private var branchOpened = 0
+    private var outerBacks = 0
 
     @Before fun setUp() {
         env = TestEnv(SessionStatus.NotAuthenticated)
@@ -83,6 +85,15 @@ class PhoneScreenTest {
             runBlocking { vm.loadBranchLink() }
         }
         rule.setOmni {
+            // What the host does with a back nobody above has taken; the screen's own handler is added after it and wins while enabled.
+            val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                val outer = object : androidx.activity.OnBackPressedCallback(true) {
+                    override fun handleOnBackPressed() { outerBacks++ }
+                }
+                dispatcher.addCallback(outer)
+                onDispose { outer.remove() }
+            }
             PhoneScreen(vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, onOpenBranch = { branchOpened++ })
         }
     }
@@ -190,19 +201,43 @@ class PhoneScreenTest {
         assertEquals(false, exists("error"))
     }
 
-    @Test fun `change_number_is_disabled_while_busy`() {
+    @Test fun `the code step has no change-number button, Android back returns to the number step with the code cleared`() {
+        screen()
+        sendCode()
+        assertEquals(false, exists("change-number"))
+        rule.onNodeWithTag("code-input").performTextInput("123456")
+        rule.systemBack()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        assertEquals(false, exists("code-input"))
+        assertEquals("the system back was taken by the screen", 0, outerBacks)
+        sendCode()
+        assertEquals("", rule.onNodeWithTag("code-input").editableText())
+        assertEquals(false, exists("change-number"))
+    }
+
+    @Test fun `while the code check runs Android back does nothing and is still swallowed`() {
         screen()
         sendCode()
         env.fake.on("POST", "/auth/sign-in/codes/c1/verify", Answer.problem(400, "CHALLENGE_INVALID"))
         val held = env.fake.hold("POST", "/auth/sign-in/codes/c1/verify")
         rule.onNodeWithTag("code-input").performTextInput("123456")
-        rule.onNodeWithTag("change-number").assertIsEnabled()
         rule.onNodeWithTag("verify").performClick()
         rule.waitUntil(5_000) { held.isReached }
-        rule.onNodeWithTag("change-number").assertIsNotEnabled()
+        rule.systemBack()
+        assertTrue("still on the code step", exists("code-input"))
+        assertEquals("swallowed, not passed on", 0, outerBacks)
         held.release()
         rule.waitUntil(5_000) { exists("error") }
-        rule.onNodeWithTag("change-number").assertIsEnabled()
+        rule.systemBack()
+        rule.waitUntil(5_000) { exists("phone-input") }
+    }
+
+    @Test fun `on the number step Android back is not intercepted`() {
+        screen()
+        assertTrue(exists("phone-input"))
+        rule.systemBack()
+        assertEquals("left to the app", 1, outerBacks)
+        assertTrue(exists("phone-input"))
     }
 
     @Test fun `the number is pre-filled from the last desk phone`() {

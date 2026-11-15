@@ -475,8 +475,8 @@
     },
     {
       "path": "docs/BRANCH_INFORMATION.md",
-      "bytes": 9809,
-      "sha256": "c115083c146e405dd0549f36fe54089d94f49326439630451a7a1263dd4ddd3d"
+      "bytes": 9905,
+      "sha256": "e8d54363753e916351ac929cc701f00a5b66ec164d1ed013e73e51ab402cac55"
     },
     {
       "path": "docs/CLASSES_AND_NOTIFICATIONS.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 275812,
-      "sha256": "f0f11d90ac18a821a2d5618cd2df2ff47db4d5794d9b6351333782c613b9ee8a"
+      "bytes": 293343,
+      "sha256": "1fd8209cb402e3b3b65bdb17ccfee386ac3c517afbd478f8a08a8d80c2049957"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 64355,
-      "sha256": "bb0102c3622db6681f1b09caaf97d9d39e1e6e6f7304b0a4895dd7312182f0c1"
+      "bytes": 70984,
+      "sha256": "5792d0f32c3469bb1bdaef94c2a01936306044fdc9bfcf86ddbec87106d90358"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 246671,
-      "sha256": "5ba8d2f567924e7ce7739bd4350d52dedc855a5fa8e5f1f63b5b9b8fe95f4849"
+      "bytes": 246896,
+      "sha256": "ec2e06bae1b597e22f5e1e82483247ee75c170100de8fa9d8eab82be5d113171"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 76668,
-      "sha256": "40e1f8e9f932eb5638adbaa0e01994882bbb9ae9af06206b9460a8750620a9fc"
+      "bytes": 79849,
+      "sha256": "5bd5887566352b7e65df6f9d01b3537e0a39d77622d40a30903df7b4dbae21d7"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 514988,
-      "sha256": "185d0d322a4d2b000848a8d2741487ca6d8a30df05b30789b3abdebbf36ecb9b"
+      "bytes": 582344,
+      "sha256": "643ab0a3707bffc92c59d4912496073df315be21bc7b3d66569e753459140f1d"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1505,8 +1505,8 @@
     },
     {
       "path": "packages/api-client/test/client.test.ts",
-      "bytes": 53504,
-      "sha256": "d2a224823c723cfc23e9922b297e5bf30e670f826b34710364e475022e06c8b5"
+      "bytes": 53472,
+      "sha256": "7ee15a2f7649ad8686c8743f87e173f54587a4099f73b0f9292437f3992220f7"
     },
     {
       "path": "packages/api-client/tsconfig.json",
@@ -1540,8 +1540,8 @@
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
-      "bytes": 15028,
-      "sha256": "9320f629ead946a80ac86382f03c916a3100ffff2fa79b52599f1f252347a8e5"
+      "bytes": 15557,
+      "sha256": "a8503296e8e5010963312938487f4d60470de3a417a66ee99bf5f63c3480238c"
     },
     {
       "path": "packages/api-contract/tsconfig.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 41601,
-      "sha256": "0c0ba39fe78bb44759328030a55c0d4348060741178d7e896f622f912c931138"
+      "bytes": 42003,
+      "sha256": "b3339d238774ad011f4ef04839e28063ee60555d30d69927e77acdaa77ffee44"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 54828,
-      "sha256": "54e2079e7536d7f6f5c8b46737caa706e052f5eb2533087aaa1219734342ead4"
+      "bytes": 54675,
+      "sha256": "88d6c7dd00564464355166bad6e0ffdf91ecdd9e4951691e9e240ed46d1a419e"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3182,6 +3182,11 @@
       "path": "docs/superpowers/plans/2026-11-10-tours-review-fixes.md",
       "bytes": 10467,
       "sha256": "fa899afaec229473969dd366a03eb29ab7091fa0a7f396cd4f403dcd0fab2ec9"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
+      "bytes": 39949,
+      "sha256": "eebf30efe9ef49e330eb49650d11e57e27c3889c92afbea89c06bf790301be78"
     }
   ]
 }

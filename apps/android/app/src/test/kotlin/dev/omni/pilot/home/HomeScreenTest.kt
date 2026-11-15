@@ -1,5 +1,6 @@
 package dev.omni.pilot.home
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,16 +17,16 @@ import dev.omni.pilot.requests.RequestFixtures
 import dev.omni.pilot.requests.RequestsModel
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
-import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Instant
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
@@ -196,7 +197,7 @@ class HomeScreenTest {
         rule.setOmni { HomeScreen(HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.fitness_manager, me)), onOpen = {}) }
         rule.waitForIdle()
         assertTrue(!exists("home-desk"))
-        assertTrue(shown(hebrew(K.TABS_COMING_SOON)))
+        assertTrue("every staff role has the Members card, so no coming-soon line (D417)", !shown(hebrew(K.TABS_COMING_SOON)))
     }
 
     @Test fun `a trainer's Home has no Sales card`() {
@@ -219,8 +220,62 @@ class HomeScreenTest {
     @Test fun `a role with no request permission keeps today's Home and reads no requests`() {
         homeWith(ActingRole.manager, MemberFixtures.me)
         rule.waitForIdle()
-        assertTrue(shown(hebrew(K.TABS_COMING_SOON)))
+        assertTrue(exists("home-members"))
+        assertTrue(!shown(hebrew(K.TABS_COMING_SOON)))
         assertTrue(!exists("requests-section"))
         assertEquals(0, fake.requests.size)
+    }
+
+    // Members card (D417): every staff role, never a member; after the next/New tour cards, before requests and Sales.
+    // Unclipped: a card the cards above push out of the page still has its place in the order.
+    private fun top(tag: String) = rule.onNodeWithTag(tag).getUnclippedBoundsInRoot().top
+
+    private fun showsMembersFor(role: ActingRole) {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        fake.on("GET", "/branches/b1/me/card", card)
+        rule.setOmni { HomeScreen(HomeViewModel(fake.api, ActingContext(fake.api, "b1", role, RequestFixtures.me(role, "s1"))), onOpen = {}) }
+        rule.waitUntil(5_000) { exists("home-members") }
+        assertTrue(shown(hebrew(K.MEMBERS_TITLE)))
+    }
+
+    @Test fun `home-members shows for a trainer`() = showsMembersFor(ActingRole.trainer)
+    @Test fun `home-members shows for a consultant`() = showsMembersFor(ActingRole.consultant)
+    @Test fun `home-members shows for a receptionist`() = showsMembersFor(ActingRole.receptionist)
+    @Test fun `home-members shows for a manager`() = showsMembersFor(ActingRole.manager)
+
+    @Test fun `home-members runs onMembers`() {
+        var opened = 0
+        rule.setOmni { HomeScreen(HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.receptionist, RequestFixtures.me(ActingRole.receptionist, "s2"))), onOpen = {}, onMembers = { opened++ }) }
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun `a member's Home has no Members card`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        rule.setOmni { HomeScreen(vm(ActingRole.member), onOpen = {}) }
+        rule.waitUntil(5_000) { shown(hebrew(K.APPOINTMENTS_EMPTY_UPCOMING)) }
+        assertTrue(!exists("home-members"))
+    }
+
+    @Test fun `on a manager's Home the Members card is below New tour and above the requests and Sales`() {
+        val me = RequestFixtures.me(
+            ActingRole.manager, "s1", "appointments.manage_workouts", "tours.read", "tours.manage",
+            "requests.decide_free_workout", "reports.branch_totals", "price_list.read", "history.read_counts",
+        )
+        fake.on("GET", requestsPath) { r -> if (r.query == "state=open") RequestFixtures.list(RequestFixtures.json(id = "r1")) else RequestFixtures.list() }
+        homeWith(ActingRole.manager, me)
+        rule.waitUntil(5_000) { exists("home-new-tour") && exists("requests-section") && exists("home-sales") && exists("home-members") }
+        assertTrue(top("home-members") > top("home-new-tour"))
+        assertTrue(top("home-members") < top("requests-section"))
+        assertTrue(top("home-members") < top("home-sales"))
+    }
+
+    @Test fun `on a trainer's Home the Members card is below the next appointment`() {
+        fake.on("GET", "/branches/b1/me/card", card)
+        fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
+        homeWith(ActingRole.trainer, trainerMe)
+        rule.waitUntil(5_000) { exists("next-appointment") && exists("home-members") }
+        assertTrue(top("home-members") > top("next-appointment"))
     }
 }

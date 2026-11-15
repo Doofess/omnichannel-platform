@@ -1,6 +1,9 @@
 package dev.omni.pilot.shell
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -16,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,13 +51,11 @@ import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.account.AppointmentColoursScreen
 import dev.omni.pilot.api.ActingRole
-import dev.omni.pilot.appointments.ActingContext
-import dev.omni.pilot.staff.isStaff
-import dev.omni.pilot.staff.mayHandoff
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.markNotificationRead
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.newIdempotencyKey
+import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.detail.AppointmentDetailScreen
 import dev.omni.pilot.appointments.detail.MoveScreen
 import dev.omni.pilot.appointments.member.MemberAppointmentsScreen
@@ -63,23 +65,22 @@ import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.branch.BranchEditActions
 import dev.omni.pilot.branch.BranchTabScreen
-import dev.omni.pilot.branch.branchEditOffered
 import dev.omni.pilot.branch.StaffCardScreen
+import dev.omni.pilot.branch.branchEditOffered
 import dev.omni.pilot.branch.edit.BranchInfoEditScreen
 import dev.omni.pilot.branch.edit.CardEditModel
 import dev.omni.pilot.branch.edit.CardEditScreen
-import dev.omni.pilot.branch.edit.CertificateAddScreen
-import dev.omni.pilot.branch.edit.cardButtons
 import dev.omni.pilot.branch.edit.CardViewer
-import dev.omni.pilot.branch.edit.cardViewer
+import dev.omni.pilot.branch.edit.CertificateAddScreen
 import dev.omni.pilot.branch.edit.GalleryEditScreen
 import dev.omni.pilot.branch.edit.LocationEditScreen
 import dev.omni.pilot.branch.edit.PinMap
 import dev.omni.pilot.branch.edit.VisibilityModel
 import dev.omni.pilot.branch.edit.VisibilityScreen
+import dev.omni.pilot.branch.edit.cardButtons
+import dev.omni.pilot.branch.edit.cardViewer
 import dev.omni.pilot.branch.edit.mapsAvailable
 import dev.omni.pilot.branch.edit.mayUploadCardFiles
-import dev.omni.pilot.upload.discardCapture
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.desk.DeskApprovalsScreen
 import dev.omni.pilot.gate.resolveActingRole
@@ -89,12 +90,14 @@ import dev.omni.pilot.inbox.InboxScreen
 import dev.omni.pilot.inbox.routeTap
 import dev.omni.pilot.members.LinkPartnerScreen
 import dev.omni.pilot.members.MemberPageScreen
-import dev.omni.pilot.members.PurchaseHistoryScreen
 import dev.omni.pilot.members.MembersScreen
+import dev.omni.pilot.members.PurchaseHistoryScreen
 import dev.omni.pilot.members.SeriesFormScreen
 import dev.omni.pilot.requests.RequestScreen
 import dev.omni.pilot.sales.SalesScreen
 import dev.omni.pilot.staff.StaffScreen
+import dev.omni.pilot.staff.isStaff
+import dev.omni.pilot.staff.mayHandoff
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
@@ -104,10 +107,10 @@ import dev.omni.pilot.tours.TourDetailScreen
 import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.LeaveGuard
 import dev.omni.pilot.ui.LocalBottomInset
-import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.upload.discardCapture
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -157,11 +160,9 @@ const val BRANCH_CARD_CERTIFICATE = "branch/card/{staffId}/certificate"
 // A manager hides or shows a card, its pictures or a certificate, a full screen over the card page (plan 37b ruling 11).
 const val BRANCH_CARD_VISIBILITY = "branch/card/{staffId}/visibility"
 
-// The branch information editor and the gallery editor, full screens over the Branch tab (plan 37b rulings 13 and 14).
+// The branch information editor is a full screen over the Branch tab; the gallery editor and the map-pin editor open over it (plan 37b rulings 13, 14 and 16; D413).
 const val BRANCH_EDIT = "branch/edit"
 const val BRANCH_GALLERY = "branch/gallery"
-
-// The map-pin editor, a full screen over the Branch tab (plan 37b ruling 16).
 const val BRANCH_LOCATION = "branch/location"
 
 // The Account tab's page.
@@ -259,6 +260,25 @@ private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys
 }
 
 /**
+ * Whether the last change of the top page was a return to the page right under it (a Back, a finished form) or the
+ * opening of another one (a page pushed, a tab switched). The controller reports every change with the entry now on top
+ * and the one under it; it is a return when the entry now on top is the one that was under the previous top.
+ */
+internal class LastMove {
+    private var top: String? = null
+    private var under: String? = null
+    var returned = false
+        private set
+
+    fun topIs(id: String?, under: String?) {
+        if (id == null || id == top) return
+        returned = id == this.under
+        top = id
+        this.under = under
+    }
+}
+
+/**
  * Goes back one page, but only from an entry that has settled. A second Back (or tap) during the exit transition would
  * find the entry below already on top and pop that one too, landing two pages back (on Home from the booking form).
  */
@@ -294,9 +314,18 @@ private fun NavController.openTab(tab: Tab) = navigate(tab.key) {
     restoreState = true
 }
 
-/** Switches to the Home tab and opens one credit request on top of it. */
+/**
+ * Whether the page on top is already [route] for [id]. A second tap can land while the page is still opening; pushing it
+ * again would leave two pages for one item, and Back would seem to do nothing. Not `launchSingleTop`: see [openMember].
+ */
+private fun NavController.onTop(route: String, id: String): Boolean {
+    val top = currentBackStackEntry
+    return top?.destination?.route == route && top.arguments?.getString("id") == id
+}
+
+/** Opens one credit request on top of the screen it was opened from (D414); a second call for the one on top does nothing. */
 fun NavController.openRequest(id: String) {
-    openTab(Tab.Home)
+    if (onTop(REQUEST_DETAIL, id)) return
     navigate("request/${android.net.Uri.encode(id)}")
 }
 
@@ -309,15 +338,18 @@ fun NavController.openStaff() = navigate(STAFF) { launchSingleTop = true }
 /** Opens the desk-approval list on top of Home; a second tap while it is open does not push another. */
 fun NavController.openDesk() = navigate(DESK) { launchSingleTop = true }
 
-/** Switches to the Appointments tab and opens one tour on top of it. */
+/** Opens one tour on top of the screen it was opened from (D414); a second call for the one on top does nothing. */
 fun NavController.openTour(id: String) {
-    openTab(Tab.Appointments)
+    if (onTop(TOUR, id)) return
     navigate("appointments/tours/${android.net.Uri.encode(id)}")
 }
 
-/** Switches to the Appointments tab and opens New tour on top of it (the day and giver are optional). */
+/**
+ * Opens New tour on top of the screen it was opened from (the day and giver are optional). A second call while the form
+ * is on top does nothing.
+ */
 fun NavController.newTour(day: LocalDate? = null, giver: String? = null) {
-    openTab(Tab.Appointments)
+    if (currentBackStackEntry?.destination?.route == TOUR_NEW) return
     navigate(tourNewRoute(day, giver))
 }
 
@@ -329,29 +361,28 @@ fun tourNewRoute(day: LocalDate?, giver: String?): String =
         if (giver != null) append("giver=").append(android.net.Uri.encode(giver))
     }.trimEnd('&', '?')
 
-/** Switches to the Appointments tab and opens one appointment on top of it. */
+/**
+ * Opens one appointment on top of the screen it was opened from (D414): Back returns to that screen. A second call for
+ * the one on top does nothing.
+ */
 fun NavController.openAppointment(id: String) {
-    openTab(Tab.Appointments)
+    if (onTop(APPOINTMENT, id)) return
     navigate("appointments/${android.net.Uri.encode(id)}")
 }
 
 /**
- * Switches to the Appointments tab and opens one member's page on top of it. A second call for the page already on top
+ * Opens one member's page on top of the screen it was opened from (D414). A second call for the page already on top
  * (a double tap) does nothing. It is not `launchSingleTop`: for another member that reuses the top entry, and with it the
  * retained page model keyed by the entry id, so the new member would show the old member's page.
  */
-fun NavController.openMember(id: String) {
-    openTab(Tab.Appointments)
-    pushMember(id)
-}
+fun NavController.openMember(id: String) = pushMember(id)
 
 /**
  * Pushes one member's page on top of the stack. A second call for the page already on top (a double tap on the partner
  * link) does nothing.
  */
 fun NavController.pushMember(id: String) {
-    val top = currentBackStackEntry
-    if (top?.destination?.route == MEMBER && top.arguments?.getString("id") == id) return
+    if (onTop(MEMBER, id)) return
     navigate("appointments/member/${android.net.Uri.encode(id)}")
 }
 
@@ -360,6 +391,10 @@ fun NavController.openMembers() = navigate(MEMBERS) { launchSingleTop = true }
 
 /** The booking page with [memberId] already chosen. */
 fun bookForMember(memberId: String): String = "appointments/book?member=${android.net.Uri.encode(memberId)}"
+
+/** The tab whose stack is on show: the one whose root is in the back stack, or Home (the start) when none is. */
+private fun NavController.shownTab(): Tab =
+    Tab.entries.firstOrNull { it != Tab.Home && runCatching { getBackStackEntry(it.key) }.isSuccess } ?: Tab.Home
 
 /** The Appointments tab: a member's calendar and self-booking, or the staff calendar. */
 @Composable
@@ -379,7 +414,6 @@ fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavCon
             vm,
             onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
             onBook = { day, start, provider -> nav.navigate(bookRoute(day, start, provider)) },
-            onMembers = { nav.openMembers() },
             onOpenTour = { id -> nav.navigate("appointments/tours/${android.net.Uri.encode(id)}") },
             onBookTour = { day, giver -> nav.navigate(tourNewRoute(day, giver)) },
         )
@@ -399,8 +433,9 @@ fun bookRoute(day: LocalDate, start: String?, provider: String): String =
 fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: AppServices, modifier: Modifier = Modifier) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
-    // The inbox detail belongs to the Inbox tab; a request page belongs to Home.
-    val current = entry?.destination?.route?.substringBefore('/')?.let { if (it == "request" || it == SALES || it == STAFF || it == DESK) Tab.Home.key else it }
+    // The stack is always [home, (one other tab root)?, pages...] (openTab pops up to Home), so the tab on show is the one
+    // whose root is in it, whatever the route of the page on top: a page belongs to the screen it was opened from (D414).
+    val current = remember(entry) { if (entry == null) null else nav.shownTab().key }
     val storedRole by account.role.collectAsState(null)
     val role = resolveActingRole(roles, storedRole)
     val tap by services.pendingTap.collectAsState()
@@ -410,8 +445,9 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     // One scope for the shell's own follow-up work (a tap, the calendar's day after a booking): a route that leaves must
     // not cancel what it started.
     val shellScope = rememberCoroutineScope()
-    // A new acting role starts the Appointments tab from its root: a booking or move page built for the old role must
-    // not come back under the new one (a member must never see a move form, D104). The first role is not a change; the
+    // A new acting role drops the pages above every tab's root: a booking or move page built for the old role must
+    // not come back under the new one (a member must never see a move form, D104), and a page opened from a notice or
+    // from Home can be one. The first role is not a change; the
     // flow's first value is the stored role itself, so the default shown before DataStore answers does not count either.
     val currentRoles by rememberUpdatedState(roles)
     LaunchedEffect(account) {
@@ -419,15 +455,20 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
         account.role.map { resolveActingRole(currentRoles, it) }.distinctUntilChanged().collect { next ->
             val old = previous
             if (old != null && next != old) {
-                // The saved stack of the tab, and, should the tab be on show, its pages above the root.
-                nav.clearBackStack(Tab.Appointments.key)
-                if (nav.currentDestination?.route?.startsWith("appointments") == true) {
-                    nav.popBackStack(Tab.Appointments.key, inclusive = false)
+                // The saved stack of every tab (a notice in Inbox, or Home itself, can carry appointment pages) and, should
+                // such a page be on show (an appointment, or a Branch card page, which reads as the old role too), the
+                // pages above the root of the tab on show.
+                val shownBefore = nav.shownTab()
+                for (tab in Tab.entries) nav.clearBackStack(tab.key)
+                // Clearing Home's saved pages while another tab is on show takes the whole back stack, Home's root with it
+                // (clearBackStack restores them and pops through Home). Rebuild the usual shape: Home, the tab on show above it.
+                if (nav.currentDestination == null) {
+                    nav.navigate(Tab.Home.key)
+                    if (shownBefore != Tab.Home) nav.openTab(shownBefore)
                 }
-                // The Branch tab's card pages read as the old role too.
-                nav.clearBackStack(Tab.Branch.key)
-                if (nav.currentDestination?.route?.startsWith("branch/") == true) {
-                    nav.popBackStack(Tab.Branch.key, inclusive = false)
+                val route = nav.currentDestination?.route
+                if (route?.startsWith("appointments") == true || route?.startsWith("branch/") == true) {
+                    nav.popBackStack(nav.shownTab().key, inclusive = false)
                 }
                 // The cleared entries never clear their own stores (their tab is not on show), so release their models now,
                 // not when the tab is next shown.
@@ -488,7 +529,12 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     ) { padding ->
         // The content runs under the glass bar so it blurs; screens pad their scrolling content by the bar's height.
         CompositionLocalProvider(LocalBottomInset provides padding.calculateBottomPadding()) {
-        NavHost(nav, startDestination = Tab.Home.key, modifier = Modifier.hazeSource(haze).padding(top = padding.calculateTopPadding())) {
+        NavHost(
+            nav, startDestination = Tab.Home.key, modifier = Modifier.hazeSource(haze).padding(top = padding.calculateTopPadding()),
+            // Back by key or swipe uses the same cross-fade as every other page change, not the library's shrink to 70%.
+            predictivePopEnterTransition = { fadeIn(animationSpec = tween(700)) },
+            predictivePopExitTransition = { fadeOut(animationSpec = tween(700)) },
+        ) {
             for (tab in Tab.entries) {
                 composable(tab.key) {
                     when {
@@ -497,7 +543,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
                             val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, requests = requests, scope = services.scope)
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, requests = requests, scope = services.scope)
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
@@ -516,7 +562,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                                 links = services.external,
                                 onOpenCard = { staffId -> nav.navigate("branch/card/${android.net.Uri.encode(staffId)}") },
                                 edit = if (branchEditOffered(acting)) {
-                                    BranchEditActions(info = { nav.navigate(BRANCH_EDIT) }, gallery = { nav.navigate(BRANCH_GALLERY) }, location = { nav.navigate(BRANCH_LOCATION) })
+                                    BranchEditActions(info = { nav.navigate(BRANCH_EDIT) })
                                 } else {
                                     null
                                 },
@@ -535,7 +581,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     AppointmentDetailScreen(
                         vm,
                         onMove = { moveId -> nav.navigate("appointments/${android.net.Uri.encode(moveId)}/move") },
-                        onBack = { nav.popResumed() },
                         onOpenMember = { memberId -> nav.openMember(memberId) },
                         onHandoff = { handId -> nav.navigate("appointments/${android.net.Uri.encode(handId)}/handoff") },
                     )
@@ -556,9 +601,18 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     )
                     // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                     val vm = backStack.retainedModel(services, "Home:tourBook:${role.wire}:${backStack.id}") { services.tourBook(acting, args) }
-                    TourBookScreen(vm, onBack = { nav.popResumed() }, onDone = { tour ->
-                        // The booked tour opens in place of the form.
-                        if (nav.popEntry(backStack)) nav.navigate("appointments/tours/${android.net.Uri.encode(tour.id)}")
+                    TourBookScreen(vm, onDone = { tour ->
+                        // The booked tour opens in place of the form, in the Appointments tab: from Home, Back then goes to
+                        // the calendar and on to Home (D414). The tab comes back with the pages left open in it (D283);
+                        // they are popped, so the calendar is right under the tour and their models close with them.
+                        val inAppointments = nav.shownTab() == Tab.Appointments
+                        if (nav.popEntry(backStack)) {
+                            if (!inAppointments) {
+                                nav.openTab(Tab.Appointments)
+                                nav.popBackStack(Tab.Appointments.key, inclusive = false)
+                            }
+                            nav.navigate("appointments/tours/${android.net.Uri.encode(tour.id)}")
+                        }
                     })
                 }
             }
@@ -567,7 +621,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     val vm = backStack.retainedModel(services, "Home:tourDetail:${role.wire}:$id") { services.tourDetail(acting, id) }
-                    TourDetailScreen(vm, onBack = { nav.popResumed() })
+                    TourDetailScreen(vm)
                 }
             }
             composable(MEMBERS) { backStack ->
@@ -604,7 +658,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     val vm = backStack.retainedModel(services, "Home:purchases:${role.wire}:${backStack.id}") { services.purchases(acting, id) }
-                    PurchaseHistoryScreen(vm, onBack = { nav.popResumed() })
+                    PurchaseHistoryScreen(vm)
                 }
             }
             composable(
@@ -676,7 +730,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                             manager?.setPrimaryClip(android.content.ClipData.newPlainText("", text))
                         },
-                        onBack = { nav.popResumed() },
                         // The owner and a manager (cards.manage) edit (`cardButtons`); Manage goes to a manager on someone else's card.
                         onEdit = if (cardButtons(acting, id).edit) {
                             { nav.navigate("branch/card/${android.net.Uri.encode(id)}/edit") }
@@ -701,7 +754,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             vm,
                             services.images,
                             onDone = { nav.popEntry(backStack) },
-                            onBack = { nav.popResumed() },
                             onAddCertificate = { nav.navigate("branch/card/${android.net.Uri.encode(id)}/certificate") },
                         )
                     }
@@ -716,7 +768,17 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         val vm = backStack.retainedModel(services, "Home:branchEdit:${role.wire}:${backStack.id}") {
                             services.branchEdit(acting, branch) { discardCapture(app, it) }
                         }
-                        BranchInfoEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                        // The gallery and location editors open over this screen and save into the Branch tab's model; this editor
+                        // adopts what they saved, so its next Save is not a stale version and the typed text stays (D413).
+                        val saved by branch.saved.collectAsState()
+                        LaunchedEffect(vm, saved) { saved?.let(vm::adopt) }
+                        BranchInfoEditScreen(
+                            vm,
+                            services.images,
+                            onDone = { nav.popEntry(backStack) },
+                            onOpenGallery = { nav.navigate(BRANCH_GALLERY) },
+                            onOpenLocation = { nav.navigate(BRANCH_LOCATION) },
+                        )
                     }
                 }
             }
@@ -729,7 +791,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         val vm = backStack.retainedModel(services, "Home:galleryEdit:${role.wire}:${backStack.id}") {
                             services.galleryEdit(acting, branch) { discardCapture(app, it) }
                         }
-                        GalleryEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                        GalleryEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) })
                     }
                 }
             }
@@ -750,7 +812,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             mapAvailable = mapAvailable,
                             map = { pin, onMove -> PinMap(pin, onMove) },
                             onDone = { nav.popEntry(backStack) },
-                            onBack = { nav.popResumed() },
                         )
                     }
                 }
@@ -778,14 +839,14 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     // Only a manager (cards.manage) on someone else's card: the owner edits, and nobody else hides anything.
                     if (cardViewer(acting, id) == CardViewer.Manager) {
                         val vm = cardVisibility(services, nav, role, acting, id, backStack)
-                        VisibilityScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                        VisibilityScreen(vm, onDone = { nav.popEntry(backStack) })
                     }
                 }
             }
             composable(COLOURS) { backStack ->
                 // Colours belong to the account, not to a role: the page survives a role switch.
                 val vm = backStack.retainedModel(services, "Home:colours") { services.appointmentColours() }
-                AppointmentColoursScreen(vm, onBack = { nav.popResumed() })
+                AppointmentColoursScreen(vm)
             }
             composable(BOOK_SELF) { backStack ->
                 // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
@@ -800,7 +861,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old reason or time.
                     val vm = backStack.retainedModel(services, "Home:move:${role.wire}:${backStack.id}") { services.move(acting, id) }
-                    MoveScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                    MoveScreen(vm, onDone = { nav.popEntry(backStack) })
                 }
             }
             composable(HANDOFF, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
@@ -811,7 +872,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     if (mayHandoff(role, acting.staff)) {
                         // One model per visit (keyed by the back stack entry), like the move page.
                         val vm = backStack.retainedModel(services, "Home:handoff:${role.wire}:${backStack.id}") { services.handoff(acting, id) }
-                        MoveScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                        MoveScreen(vm, onDone = { nav.popEntry(backStack) })
                     }
                 }
             }
@@ -822,7 +883,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old row.
                     val vm = backStack.retainedModel(services, "Home:requestDetail:${role.wire}:${backStack.id}") { services.requestDetail(acting, id) }
-                    RequestScreen(vm, services.scope, onBack = { nav.popResumed() }, now = { java.time.Instant.ofEpochMilli(services.clock()) })
+                    RequestScreen(vm, services.scope, now = { java.time.Instant.ofEpochMilli(services.clock()) })
                 }
             }
             composable(SALES) { backStack ->
@@ -832,7 +893,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     if (acting.sales.sees) {
                         val vm = backStack.retainedModel(services, "Home:monthly:${role.wire}:${backStack.id}") { services.monthly(acting) }
                         val prices = backStack.retainedModel(services, "Home:prices:${role.wire}:${backStack.id}") { services.priceList(acting) }
-                        SalesScreen(vm, prices, acting.sales, services.scope, onBack = { nav.popResumed() })
+                        SalesScreen(vm, prices, acting.sales, services.scope)
                     }
                 }
             }
@@ -841,7 +902,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // The gate is the permission, not the role; the screen pops itself when the acting role loses it. One model per visit.
                     val vm = backStack.retainedModel(services, "Home:staff:${role.wire}:${backStack.id}") { services.staffList(acting) }
-                    StaffScreen(vm, services.scope, allowed = acting.staff.staffAdmin, onBack = { nav.popResumed() }, onLost = { nav.popLost(STAFF) })
+                    StaffScreen(vm, services.scope, allowed = acting.staff.staffAdmin, onLost = { nav.popLost(STAFF) })
                 }
             }
             composable(DESK) { backStack ->
@@ -849,7 +910,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // The gate is the permission, not the role; the screen pops itself when the acting role loses it. One model per visit.
                     val vm = backStack.retainedModel(services, "Home:desk:${role.wire}:${backStack.id}") { services.deskApprovals(acting) }
-                    DeskApprovalsScreen(vm, onBack = { nav.popResumed() }, allowed = acting.staff.deskVerify, onLost = { nav.popLost(DESK) })
+                    DeskApprovalsScreen(vm, allowed = acting.staff.deskVerify, onLost = { nav.popLost(DESK) })
                 }
             }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
@@ -862,7 +923,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val vm = backStack.retainedModel(services, "Home:inboxDetail:${role.wire}:$id:$lang") {
                         services.inboxDetail(role, id, onRead = list::markRead)
                     }
-                    InboxDetailScreen(vm, onBack = { nav.popResumed() }, onOpenAppointment = { appt -> nav.openAppointment(appt) },
+                    InboxDetailScreen(vm, onOpenAppointment = { appt -> nav.openAppointment(appt) },
                         onOpenHome = { nav.openTab(Tab.Home) },
                         onOpenMember = { m -> nav.openMember(m) },
                         onOpenRequest = { r -> nav.openRequest(r) },
@@ -871,9 +932,21 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 }
             }
         }
-        // A Back during the exit transition of the page being left would pop the page below it as well.
+        // While pages change, the top entry is not RESUMED and a Back does not reach the NavHost. After a return to the
+        // page below (its exit transition still runs) a Back would pop that page as well, so it does nothing. After a
+        // page or a tab was opened (its enter transition still runs) a Back leaves it, as it does once it has settled.
         val top by (entry?.lifecycle?.currentStateFlow ?: MutableStateFlow(Lifecycle.State.RESUMED)).collectAsState()
-        BackHandler(enabled = top != Lifecycle.State.RESUMED && nav.previousBackStackEntry != null) {}
+        val lastMove = remember { LastMove() }
+        DisposableEffect(nav) {
+            val listener = NavController.OnDestinationChangedListener { c, _, _ ->
+                lastMove.topIs(c.currentBackStackEntry?.id, under = c.previousBackStackEntry?.id)
+            }
+            nav.addOnDestinationChangedListener(listener)
+            onDispose { nav.removeOnDestinationChangedListener(listener) }
+        }
+        BackHandler(enabled = top != Lifecycle.State.RESUMED && nav.previousBackStackEntry != null) {
+            if (!lastMove.returned) nav.popBackStack()
+        }
         }
     }
     }

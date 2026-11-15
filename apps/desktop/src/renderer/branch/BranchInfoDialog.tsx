@@ -17,9 +17,9 @@ import { useHeldTokens } from './useHeldTokens';
 import './branchEdit.css';
 
 const ADDRESS_MAX = 300;
-type PhoneName = 'reception' | 'service' | 'whatsapp';
-const PHONES: PhoneName[] = ['reception', 'service', 'whatsapp'];
-const PHONE_LABEL = { reception: 'branchEdit.receptionPhone', service: 'branchEdit.servicePhone', whatsapp: 'branchEdit.whatsappPhone' } as const;
+type PhoneName = 'whatsapp' | 'service';
+const PHONES: PhoneName[] = ['whatsapp', 'service'];
+const PHONE_LABEL = { whatsapp: 'branchEdit.whatsappPhone', service: 'branchEdit.servicePhone' } as const;
 
 // What the manager did to the background: nothing, chose a new file (uploaded on Save), or removed the stored one.
 type Background = { status: 'keep' } | { status: 'new'; chosen: Chosen; mediaId: string | null } | { status: 'removed' };
@@ -50,11 +50,10 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
   const [addressHe, setAddressHe] = useState(info.address_he);
   const [addressEn, setAddressEn] = useState(info.address_en);
   const [phones, setPhones] = useState<Record<PhoneName, string>>({
-    reception: info.phones.reception?.e164 ?? '',
-    service: info.phones.customer_service?.e164 ?? '',
     whatsapp: info.phones.whatsapp?.e164 ?? '',
+    service: info.phones.customer_service?.e164 ?? '',
   });
-  const [blurred, setBlurred] = useState<Record<PhoneName, boolean>>({ reception: false, service: false, whatsapp: false });
+  const [blurred, setBlurred] = useState<Record<PhoneName, boolean>>({ whatsapp: false, service: false });
   const [background, setBackground] = useState<Background>({ status: 'keep' });
   const [uploading, setUploading] = useState(false);
   const [uploadFailure, setUploadFailure] = useState<Failure | null>(null);
@@ -97,7 +96,6 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
       const body: BranchInfoBody = {
         address_he: addressHe.trim(),
         address_en: addressEn.trim(),
-        reception_phone_e164: e164('reception'),
         customer_service_phone_e164: e164('service'),
         whatsapp_phone_e164: e164('whatsapp'),
         expected_version: info.version,

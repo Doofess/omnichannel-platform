@@ -154,7 +154,7 @@ class RequestViewsTest {
     // The request opened from its notice.
     private fun screen(me: Me = managerMe, role: ActingRole = ActingRole.manager): RequestDetailModel {
         val vm = RequestDetailModel(fake.api, ActingContext(fake.api, "b1", role, me), "r1")
-        rule.setOmni { RequestScreen(vm, appScope(), onBack = {}) }
+        rule.setOmni { RequestScreen(vm, appScope()) }
         return vm
     }
 
@@ -182,5 +182,12 @@ class RequestViewsTest {
         screen()
         rule.waitUntil(5_000) { shown(hebrew(K.REQUESTS_GONE)) }
         assertFalse(exists("request-card"))
+    }
+
+    @Test fun `there is no Back button, Android back is left to the host`() {
+        fake.on("GET", "$BASE/r1", Answer.ok(json(state = "approved", decidedBy = "Maya", note = "fine", decidedAt = "2026-11-02T08:00:00Z")))
+        screen()
+        rule.waitUntil(5_000) { shown(hebrew(K.REQUESTS_STATE_APPROVED)) }
+        rule.onNodeWithTag("request-back").assertDoesNotExist()
     }
 }

@@ -604,6 +604,28 @@ export async function seedTours(
   return report;
 }
 
+/** The synthetic pin of the local Landmark page: HaArba'a St 13, Tel Aviv (about; made up for the emulator, no place id). */
+export const LOCAL_PIN = { lat: 32.0707, lng: 34.7867 };
+
+/**
+ * Gives the branch page a verified map pin, so the Google Maps and Waze buttons show on the emulator (D413). It only fills
+ * an empty pin: one a manager set is left alone, and a branch with no page yet gets nothing. The verifier is the seeded
+ * vice manager (a pin always names a staff member). The gallery pictures are not seeded: they need the object store and
+ * the media tables, which only the API's upload path fills.
+ */
+export async function seedBranchLocation(owner: postgres.Sql, target: SeedTarget, roster: Roster, report: SeedReport): Promise<SeedReport> {
+  touch(report, 'branch_location');
+  const verifier = roster.staff.find((s) => s.role === ROLE.vice_manager);
+  if (!verifier) throw new Error('SEED_ROSTER_INCOMPLETE');
+  const result = await owner`
+    update app.branch_profiles
+       set latitude = ${LOCAL_PIN.lat}, longitude = ${LOCAL_PIN.lng}, google_place_id = null,
+           location_verified_by_staff_id = ${scopedId(target, verifier.key)}::uuid, location_verified_at = pg_catalog.now()
+     where organization_id = ${target.orgId} and branch_id = ${target.branchId} and latitude is null`;
+  bump(report.created, 'branch_location', result.count);
+  return report;
+}
+
 /**
  * Deactivates every roster-inactive seeded member that is still active and has no activity-change row in
  * app.admission_events (D098). The API writes one on every switch, so a member the user reactivated, or switched off

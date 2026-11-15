@@ -40,7 +40,7 @@ class BranchWriteEndpointsTest {
         |"social_links":[],"phone":null,"version":4,"media_complete":true}""".trimMargin().replace("\n", "")
     private val branchJson =
         """{"branch_id":"b1","name_he":"x","name_en":"y","address_he":"a","address_en":"b","location":null,"map_links":null,
-        |"phones":{"reception":null,"customer_service":null,"whatsapp":null},"whatsapp_url":null,"background":null,"gallery":[],
+        |"phones":{"customer_service":null,"whatsapp":null},"whatsapp_url":null,"background":null,"gallery":[],
         |"hours":{"timezone":"Asia/Jerusalem","days":[]},"version":2}""".trimMargin().replace("\n", "")
 
     private fun last(method: String, path: String) = fake.requestsTo(method, path).single()
@@ -118,13 +118,13 @@ class BranchWriteEndpointsTest {
         assertFalse(b.body, b.body.contains("certificate_id"))
     }
 
-    @Test fun `saveBranchInfo always sends the three phones and omits the background by default`() = runBlocking {
+    @Test fun `saveBranchInfo always sends the two phones and omits the background by default`() = runBlocking {
         fake.on("PUT", "/branches/$branch/branch-info", Answer.ok("""{"branch":$branchJson}"""))
-        val out = fake.api.saveBranchInfo(branch, ActingRole.manager, BranchInfoBody("a", "b", null, "+972501234567", null, null, 1), false, key)
+        val out = fake.api.saveBranchInfo(branch, ActingRole.manager, BranchInfoBody("a", "b", "+972501234567", null, null, 1), false, key)
         assertEquals(2, out.version)
         val r = last("PUT", "/branches/$branch/branch-info")
         assertHeaders(r, "manager")
-        assertTrue(r.body, r.body.contains("\"reception_phone_e164\":null"))
+        assertFalse(r.body, r.body.contains("reception_phone_e164"))
         assertTrue(r.body, r.body.contains("\"customer_service_phone_e164\":\"+972501234567\""))
         assertTrue(r.body, r.body.contains("\"whatsapp_phone_e164\":null"))
         assertFalse(r.body, r.body.contains("background_media_id"))
@@ -132,7 +132,7 @@ class BranchWriteEndpointsTest {
 
     @Test fun `saveBranchInfo with clearBackground sends a null background`() = runBlocking {
         fake.on("PUT", "/branches/$branch/branch-info", Answer.ok("""{"branch":$branchJson}"""))
-        fake.api.saveBranchInfo(branch, ActingRole.manager, BranchInfoBody("a", "b", null, null, "+972501234567", null, 1), true, key)
+        fake.api.saveBranchInfo(branch, ActingRole.manager, BranchInfoBody("a", "b", null, "+972501234567", null, 1), true, key)
         val body = last("PUT", "/branches/$branch/branch-info").body
         assertTrue(body, body.contains("\"background_media_id\":null"))
     }

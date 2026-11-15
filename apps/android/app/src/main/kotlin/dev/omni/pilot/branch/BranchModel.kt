@@ -36,6 +36,14 @@ class BranchModel(
     val state: StateFlow<BranchState> = _state.asStateFlow()
     private val throttle = ExpiryThrottle(clock)
 
+    private val _saved = MutableStateFlow<BranchInfo?>(null)
+
+    /**
+     * The branch as the last save of this device answered it (a [replace]); a plain read never sets it. An editor that stays open
+     * under another editor adopts it, so its next Save carries the version that save made (D413).
+     */
+    val saved: StateFlow<BranchInfo?> = _saved.asStateFlow()
+
     /** Guards [generation] and the publishing of a read's answer, so the check and the assignment cannot be split by [replace]. */
     private val lock = Any()
     private var generation = 0
@@ -60,6 +68,7 @@ class BranchModel(
         synchronized(lock) {
             generation++
             _state.value = BranchState.Ready(info)
+            _saved.value = info
         }
     }
 

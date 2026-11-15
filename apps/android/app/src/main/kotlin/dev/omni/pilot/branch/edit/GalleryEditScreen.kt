@@ -52,13 +52,13 @@ import kotlinx.coroutines.launch
  * The gallery editor as a full screen (plan 37b ruling 14): up to eight pictures in a list, each with earlier, later and remove
  * (no confirmation), the add buttons below (or `gallery.full` at eight), then Save. Earlier and later act on list order, whatever
  * the screen direction. `media_complete: false` locks everything with `branch.mediaUnavailable`. While a pick waits for its crop,
- * [CropScreen] covers the list. [onDone] runs once after a save; [onBack] leaves without saving.
- * Tags: `gallery-edit-screen`, `gallery-edit-back`, `gallery-edit-loading`, `gallery-edit-error`, `gallery-edit-retry`,
+ * [CropScreen] covers the list. [onDone] runs once after a save. Android's back leaves without saving and is swallowed while a Save is out.
+ * Tags: `gallery-edit-screen`, `gallery-edit-loading`, `gallery-edit-error`, `gallery-edit-retry`,
  * `gallery-item-{key}`, `gallery-earlier-{key}`, `gallery-later-{key}`, `gallery-remove-{key}`, `gallery-add`, `gallery-full`,
  * `gallery-edit-media-locked`, `gallery-edit-uploading`, `gallery-save`.
  */
 @Composable
-fun GalleryEditScreen(model: GalleryEditModel, images: RemoteImages, onDone: () -> Unit, onBack: () -> Unit) {
+fun GalleryEditScreen(model: GalleryEditModel, images: RemoteImages, onDone: () -> Unit) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
@@ -68,7 +68,6 @@ fun GalleryEditScreen(model: GalleryEditModel, images: RemoteImages, onDone: () 
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Box(Modifier.fillMaxSize().testTag("gallery-edit-screen")) {
             Screen(title = str(K.BRANCH_EDIT_GALLERY), modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
-                OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, enabled = !state.busy, modifier = Modifier.testTag("gallery-edit-back"))
                 if (state.info == null) {
                     val error = state.error
                     if (error == null) {

@@ -21,7 +21,7 @@ function PhoneRow({ label, phone }: { label: string; phone: BranchPhone }) {
  */
 export function ContactActions({ info }: { info: BranchInfo }) {
   const t = useT();
-  const { reception, customer_service } = info.phones;
+  const { customer_service } = info.phones;
   return (
     <div className="ca">
       {info.map_links ? (
@@ -34,7 +34,6 @@ export function ContactActions({ info }: { info: BranchInfo }) {
           </a>
         </div>
       ) : null}
-      {reception ? <PhoneRow label={t('branch.reception')} phone={reception} /> : null}
       {customer_service ? <PhoneRow label={t('branch.customerService')} phone={customer_service} /> : null}
       {info.whatsapp_url ? (
         <div className="ca-row">

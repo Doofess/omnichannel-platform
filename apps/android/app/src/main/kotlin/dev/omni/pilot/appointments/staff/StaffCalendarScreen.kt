@@ -26,10 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.FreeWindow
 import dev.omni.pilot.appointments.AppointmentRow
@@ -62,6 +62,7 @@ import dev.omni.pilot.ui.glass.GlassFab
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -87,6 +88,9 @@ fun firstOfferedStart(window: FreeWindow, offered: List<dev.omni.pilot.api.model
  * A role that reads tours also gets tour entries in the picker (My tours first for a receptionist). On one, the four views
  * show the tours of that giver, the plus button opens New tour ([onBookTour] gets the day and the giver, null for My
  * tours) and a tour opens through [onOpenTour].
+ *
+ * In the Week view a tap on an empty spot of a day column does what the plus button does, for that day, under the same
+ * conditions (D420): it books at the tapped hour, or opens New tour on a tour entry.
  */
 @Composable
 fun StaffCalendarScreen(
@@ -94,7 +98,6 @@ fun StaffCalendarScreen(
     onOpen: (String) -> Unit,
     onBook: (day: LocalDate, start: String?, provider: String) -> Unit,
     modifier: Modifier = Modifier,
-    onMembers: () -> Unit = {},
     onOpenTour: (String) -> Unit = {},
     onBookTour: (day: LocalDate, giver: String?) -> Unit = { _, _ -> },
 ) {
@@ -115,10 +118,6 @@ fun StaffCalendarScreen(
                 color = c.text,
                 modifier = Modifier.padding(top = 24.dp).semantics { heading() },
             )
-            OmniButton(
-                str(K.MEMBERS_TITLE), onClick = onMembers, variant = ButtonVariant.Secondary,
-                modifier = Modifier.testTag("members-open"),
-            )
             ProviderPicker(
                 providers = state.providers,
                 providerId = state.provider?.id,
@@ -136,7 +135,7 @@ fun StaffCalendarScreen(
                 val body = Modifier.weight(1f).padding(bottom = contentBottomPadding(8.dp))
                 when (state.view) {
                     CalendarView.day -> DayBody(vm, state, scope, onOpen, onBook, body, onOpenTour)
-                    CalendarView.week -> WeekBody(vm, state, scope, onOpen, body, onOpenTour)
+                    CalendarView.week -> WeekBody(vm, state, scope, onOpen, body, onOpenTour, onBook, onBookTour)
                     CalendarView.month -> MonthBody(vm, state, scope, body)
                     CalendarView.list -> if (state.tourKey != null) TourListBody(state, onOpenTour, body) else ListBody(vm, state, scope, onOpen, body)
                 }
@@ -161,18 +160,6 @@ fun StaffCalendarScreen(
             )
         }
     }
-}
-
-@Composable
-private fun CountLine(count: Int, emptyKey: String) {
-    MutedText(
-        when (count) {
-            0 -> str(emptyKey)
-            1 -> str(K.CALENDAR_COUNT_ONE)
-            else -> str(K.CALENDAR_COUNT, "n" to count)
-        },
-        Modifier.testTag("view-count"),
-    )
 }
 
 @Composable
@@ -219,9 +206,31 @@ private fun DayBody(
 }
 
 @Composable
-private fun WeekBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, onOpen: (String) -> Unit, modifier: Modifier, onOpenTour: (String) -> Unit) {
+private fun WeekBody(
+    vm: StaffCalendarViewModel,
+    state: StaffCalendarState,
+    scope: CoroutineScope,
+    onOpen: (String) -> Unit,
+    modifier: Modifier,
+    onOpenTour: (String) -> Unit,
+    onBook: (LocalDate, String?, String) -> Unit,
+    onBookTour: (LocalDate, String?) -> Unit,
+) {
     val selected = state.selected
     val week = JerusalemTime.weekOf(selected)
+    val provider = state.provider
+    val onSpot: ((LocalDate, LocalTime?) -> Unit)? = if (state.tourKey != null) {
+        if (state.tourBookable) {
+            { d, _ -> onBookTour(d, state.tourKey.takeIf { it != MY_TOURS_KEY }) }
+        } else {
+            null
+        }
+    } else if (provider != null && state.canBook) {
+        { d, t -> onBook(d, t?.let { d.atTime(it).atZone(JerusalemTime.ZONE).toInstant().toString() }, provider.id) }
+    } else {
+        null
+    }
+    val spotLabel = if (state.tourKey != null) str(K.TOURS_NEW) else str(K.APPOINTMENTS_ADD_BOOKING)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PeriodHeader(
             title = weekTitle(week),
@@ -232,7 +241,6 @@ private fun WeekBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scop
             onToday = if (JerusalemTime.today() in week) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
             testTag = "week-header",
         )
-        if (!state.loading) CountLine(if (state.tourKey != null) state.tours.size else state.appts.size, if (state.tourKey != null) K.TOURS_EMPTY_CALENDAR else K.CALENDAR_EMPTY_WEEK)
         WeekGrid(
             week, state.appts,
             onDay = { d -> scope.launch { vm.openDay(d) } },
@@ -241,6 +249,8 @@ private fun WeekBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scop
             viewer = vm.role,
             tours = state.tours,
             onTour = onOpenTour,
+            onSpot = onSpot,
+            spotLabel = spotLabel,
         )
     }
 }
@@ -262,12 +272,11 @@ private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, sco
             onToday = if (JerusalemTime.today().withDayOfMonth(1) == first) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
             testTag = "month-header",
         )
-        if (!state.loading) CountLine(state.appts.size + state.tours.size, if (state.tourKey != null) K.TOURS_EMPTY_CALENDAR else K.CALENDAR_EMPTY_MONTH)
         MonthGrid(first.year, first.monthValue, counts, selected, onDay = { d -> scope.launch { vm.openDay(d) } })
     }
 }
 
-/** The tours of the next two weeks of the giver on show, by day (tour entries have no appointment list). Tags: `tour-list`, `tour-list-empty`, `tour-row-<id>`. */
+/** The tours of the next two weeks of the giver on show, by day (tour entries have no appointment list). An empty list shows nothing (D419). Tags: `tour-list`, `tour-row-<id>`. */
 @Composable
 private fun TourListBody(state: StaffCalendarState, onOpenTour: (String) -> Unit, modifier: Modifier) {
     val c = LocalOmniColors.current
@@ -276,9 +285,6 @@ private fun TourListBody(state: StaffCalendarState, onOpenTour: (String) -> Unit
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 8.dp),
     ) {
-        if (!state.loading && state.tours.isEmpty()) {
-            item(key = "empty") { MutedText(str(K.TOURS_EMPTY_CALENDAR), Modifier.testTag("tour-list-empty")) }
-        }
         val byDay = state.tours.groupBy { JerusalemTime.localDate(it.starts_at) }.toSortedMap()
         for ((day, rows) in byDay) {
             item(key = "day-$day") {
