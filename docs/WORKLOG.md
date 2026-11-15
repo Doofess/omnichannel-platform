@@ -3911,3 +3911,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks task 7 on the emulator; then task 8 is L07 (week and month cells like Google or Outlook calendar; the user adds a picture).
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): a tap on an empty week spot books at that time (D420)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 7 approved
+
+**Changed files:** `docs/STATUS.md` and the plan (task 7 approved, step 4 ticked), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user checked task 7 (D420) on the emulator: "i can't find any problems with this. lets go on". Earlier the same morning the Kotlin language server had stopped working (JetBrains build 263.7084.0 expired); the pin moved to 271.2085.0 in the user's setup repository (`claude-setup`, branch `fix/kotlin-lsp-271`), outside this repository.
+
+**Decision source:** the user's message of 2026-11-15. No rule changes.
+
+**Verification:** the user's check on the emulator of commit 97d3a510.
+
+**Open questions / blockers:** a PR is due (seven tasks on the branch); before it, the flaky `InboxScreenTest` and `SelfBookingScreenTest` and the full reset-and-gate run. Task 8 (L07) waits for the user's picture.
+
+**Next action:** PR preparation, then task 8 (L07) once the picture is in.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `docs(android): task 7 approved`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
