@@ -610,8 +610,8 @@ export const LOCAL_PIN = { lat: 32.0707, lng: 34.7867 };
 /**
  * Gives the branch page a verified map pin, so the Google Maps and Waze buttons show on the emulator (D413). It only fills
  * an empty pin: one a manager set is left alone, and a branch with no page yet gets nothing. The verifier is the seeded
- * vice manager (a pin always names a staff member). The gallery pictures are not seeded: they need the object store and
- * the media tables, which only the API's upload path fills.
+ * vice manager (a pin always names a staff member). The pictures are seeded apart, by seedBranchPictures in pictures.ts: they
+ * need the object store.
  */
 export async function seedBranchLocation(owner: postgres.Sql, target: SeedTarget, roster: Roster, report: SeedReport): Promise<SeedReport> {
   touch(report, 'branch_location');

@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROLE } from '@omni/booking-domain';
@@ -5,7 +6,9 @@ import postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
 import { LANDMARK } from '../../../../packages/branch-setup/src/spec.js';
 import { createDb } from '../db/client.js';
-import { buildRoster, LOCAL_PHONES } from './roster.js';
+import { supabaseObjectStore, type ObjectStore } from '../media/store.js';
+import { seedBranchPictures, type PutObject } from './pictures.js';
+import { buildRoster, LOCAL_PHONES, type RosterPhones } from './roster.js';
 import { seedNotices } from './notices.js';
 import { planAppointments, planTours } from './schedule.js';
 import {
@@ -18,6 +21,10 @@ import {
 
 const OWNER_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const WORKER_URL = 'postgresql://app_worker_authenticator:local-only-worker@127.0.0.1:54322/postgres';
+// The local stack's Storage (the CLI's published local port). A constant, like the database URLs: never a cloud project.
+const STORAGE_URL = 'http://127.0.0.1:54321';
+const STORAGE_BUCKET = 'media';
+const REPO_ROOT = resolve(fileURLToPath(import.meta.url), '../../../../..');
 const USAGE = 'Usage: npx -y pnpm@12.4.1 seed:local (no arguments; it only ever targets the local stack)';
 const NOT_RUNNING = 'The local stack is not running. Start it with: npx -y pnpm@12.4.1 db:start';
 const NO_BRANCH = 'Run bash scripts/android-device.sh first (it creates the local Landmark branch).';
@@ -34,6 +41,27 @@ const phoneLabel = (e164: string): string => {
   return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
 };
 
+/**
+ * The local stack's secret key, read at run time from `supabase status -o env` (as scripts/android-device.sh does); never
+ * printed or stored. Null when the CLI fails or prints no SECRET_KEY line.
+ */
+async function readLocalSecretKey(): Promise<string | null> {
+  return new Promise((done) => {
+    // Fixed arguments only; `npx` is a .cmd shim on Windows, which needs the shell.
+    execFile(
+      'npx',
+      ['supabase', 'status', '-o', 'env', '--workdir', REPO_ROOT],
+      { timeout: 60_000, windowsHide: true, shell: process.platform === 'win32', maxBuffer: 1 << 20 },
+      (err, stdout) => {
+        if (err) return done(null);
+        const line = stdout.split('\n').find((l) => l.startsWith('SECRET_KEY='));
+        const key = line?.slice('SECRET_KEY='.length).replace(/["\r]/g, '').trim();
+        done(key ? key : null);
+      },
+    );
+  });
+}
+
 const errorCode = (e: unknown): string =>
   typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
 
@@ -47,7 +75,16 @@ const isConnectionFailure = (e: unknown): boolean =>
  */
 export async function localSeedMain(
   out: (line: string) => void,
-  deps: { ownerUrl?: string; now?: Temporal.Instant } = {},
+  deps: {
+    ownerUrl?: string;
+    now?: Temporal.Instant;
+    /** Tests only: the branch to seed (default the local Landmark branch) and the sign-in phones. */
+    target?: { orgId: string; branchId: string };
+    phones?: RosterPhones;
+    /** The object store for the branch pictures; by default the local stack's, built from its key at run time. */
+    store?: ObjectStore;
+    putObject?: PutObject;
+  } = {},
   argv: string[] = [],
 ): Promise<number> {
   if (argv.length !== 0) {
@@ -59,7 +96,7 @@ export async function localSeedMain(
   try {
     let exists: boolean;
     try {
-      exists = await landmarkExists(owner, LANDMARK.branchId);
+      exists = await landmarkExists(owner, deps.target?.branchId ?? LANDMARK.branchId);
     } catch (e) {
       if (isConnectionFailure(e)) {
         out(NOT_RUNNING);
@@ -75,14 +112,30 @@ export async function localSeedMain(
     // One reading of the clock: the notices' days must be the same days as the roster's and the appointments'.
     const now = deps.now ?? Temporal.Now.instant();
     const today = now.toZonedDateTimeISO('Asia/Jerusalem').toPlainDate();
-    const roster = buildRoster({ today, phones: LOCAL_PHONES });
+    const roster = buildRoster({ today, phones: deps.phones ?? LOCAL_PHONES });
     const plan = planAppointments(roster, today);
-    const target = { orgId: LANDMARK.orgId, branchId: LANDMARK.branchId };
+    const target = deps.target ?? { orgId: LANDMARK.orgId, branchId: LANDMARK.branchId };
     const report = await seedPeopleAndAvailability(owner, worker, target, roster, today);
     await seedAppointments(owner, target, roster, plan, report);
     await seedTours(owner, target, planTours(roster, today), report);
     await seedNotices(owner, target, roster, now, report);
     await seedBranchLocation(owner, target, roster, report);
+    let store = deps.store ?? null;
+    if (store === null) {
+      const secretKey = await readLocalSecretKey();
+      if (secretKey === null) {
+        out('Branch pictures were skipped: the local stack key could not be read (is the stack running?).');
+      } else {
+        store = supabaseObjectStore({ url: STORAGE_URL, secretKey, bucket: STORAGE_BUCKET, timeoutMs: 15_000 });
+      }
+    }
+    if (store !== null) {
+      await seedBranchPictures(owner, target, roster, report, store, deps.putObject);
+      if (report.skipped['branch_pictures_storage']) {
+        out('Branch pictures were skipped: local Storage did not answer.');
+        delete report.skipped['branch_pictures_storage'];
+      }
+    }
     const deactivated = await deactivateSeededInactive(owner, target, roster);
 
     out(`Seeded Landmark TLV as of ${today.toString()}.`);
