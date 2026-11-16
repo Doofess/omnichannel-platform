@@ -24,6 +24,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 private const val PAGES = 20_000
 private const val MID = PAGES / 2
 
+/** What a [PeriodPager] is waiting for from its screen. */
+private class Waiting {
+    val reports = ArrayDeque<LocalDate>()
+    var seen: LocalDate? = null
+}
+
 /** The first day of the period holding [day]: the day itself, its week's Sunday, or the 1st of its month (D422). */
 fun periodStart(day: LocalDate, unit: ChronoUnit): LocalDate = when (unit) {
     ChronoUnit.WEEKS -> JerusalemTime.weekOf(day).first()
@@ -71,33 +77,42 @@ fun PeriodPager(
     val latestOnShow by rememberUpdatedState(onShow)
     val dragged by state.interactionSource.collectIsDraggedAsState()
     // The screen may answer a swipe late (its calendar works one request at a time), so [period] can trail the pager.
-    // `sync[0]` is the last period reported through onShow that [period] has not reached yet; `sync[1]` the period the
-    // effect below last saw. Plain holders: neither is drawn.
-    val sync = remember { arrayOfNulls<LocalDate>(2) }
+    // `waiting.reports` are the periods reported through onShow that [period] has not reached yet, oldest first;
+    // `waiting.seen` is the period the effect below last saw. A plain holder: neither is drawn.
+    val waiting = remember { Waiting() }
 
     LaunchedEffect(state) {
         snapshotFlow { state.settledPage }.distinctUntilChanged().collect { page ->
             val shown = origin.plus((page - MID).toLong(), unit)
             // Compared with the last report still on its way, so a swipe there and back reports the way back too.
-            if (shown != (sync[0] ?: latestPeriod)) {
-                sync[0] = shown
+            if (shown != (waiting.reports.lastOrNull() ?: latestPeriod)) {
+                waiting.reports.addLast(shown)
                 latestOnShow(shown)
             }
         }
     }
     LaunchedEffect(period) {
-        val pending = sync[0]
-        val before = sync[1]
-        sync[1] = period
-        if (pending != null) {
-            if (period == pending) {
-                sync[0] = null
+        val before = waiting.seen
+        waiting.seen = period
+        val reports = waiting.reports
+        if (reports.isNotEmpty()) {
+            val last = reports.last()
+            if (period == last) {
+                reports.clear()
                 return@LaunchedEffect
             }
-            // An earlier swipe's late answer while the newest is still on its way: the pager already shows the newest.
-            // A report equal to the period seen before is stale (its answers came in one frame), and no longer holds.
-            if (pending != before) return@LaunchedEffect
-            sync[0] = null
+            // Reports whose last one equals the period seen before were all answered in one frame (a swipe there and
+            // back): nothing is on its way. Otherwise an earlier report's period is that swipe's late answer while the
+            // newest is still on its way, and the pager already shows the newest.
+            val answered = last == before
+            val at = if (answered) -1 else reports.indexOf(period)
+            if (at >= 0) {
+                repeat(at + 1) { reports.removeFirst() }
+                return@LaunchedEffect
+            }
+            // Any other period came from outside (Today, the strip), even one that overtook a swipe's answer within a
+            // frame: the pager follows it, and a report still on its way moves the pager again when it is answered.
+            reports.clear()
         }
         val target = (MID + unit.between(origin, period).toInt()).coerceIn(0, PAGES - 1)
         if (target != state.currentPage && !dragged) state.scrollToPage(target)

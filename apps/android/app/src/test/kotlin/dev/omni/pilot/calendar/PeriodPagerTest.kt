@@ -140,6 +140,20 @@ class PeriodPagerTest {
         rule.waitUntil(5_000) { onScreen(far) }
     }
 
+    @Test fun `an outside change that overtakes a swipe's answer in the same frame still moves the pager`() {
+        show(ChronoUnit.WEEKS, vertical = false, slow = true)
+        rule.onNodeWithTag("pg").performTouchInput { swipeLeft() }
+        rule.waitUntil(5_000) { shown.size == 1 }
+        // The screen applied the swipe and then Today within one frame: the pager never sees the swiped-to week as the period.
+        val far = sunday.plusWeeks(3)
+        rule.runOnIdle { period = far }
+        rule.waitUntil(5_000) { onScreen(far) }
+        // Nothing is left waiting: the next swipe is reported from where the pager now is.
+        rule.onNodeWithTag("pg").performTouchInput { swipeLeft() }
+        rule.waitUntil(5_000) { shown.size == 2 }
+        assertEquals(far.plusWeeks(1), shown.last())
+    }
+
     @Test fun `the two custom actions carry the labels and move the period`() {
         show(ChronoUnit.WEEKS, vertical = false)
         val actions = rule.onNodeWithTag("pg").fetchSemanticsNode().config[SemanticsActions.CustomActions]

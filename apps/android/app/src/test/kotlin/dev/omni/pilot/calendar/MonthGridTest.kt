@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -216,5 +219,16 @@ class MonthGridTest {
         rule.setOmni { MonthDayNumber(LocalDate.of(2026, 11, 1), isToday = true, inMonth = true) }
         rule.onNode(hasTestTag("month-today") and hasAnyDescendant(hasText("1 בנוב׳")), useUnmergedTree = true).assertExists()
         assertEquals(22f, rule.onNodeWithTag("month-today", useUnmergedTree = true).getBoundsInRoot().height.value, 0.5f)
+    }
+
+    @Test fun `at twice the font size the day number's pill grows with the text`() {
+        rule.setOmni {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
+                MonthDayNumber(LocalDate.of(2026, 11, 1), isToday = true, inMonth = true)
+            }
+        }
+        val h = rule.onNodeWithTag("month-today", useUnmergedTree = true).getBoundsInRoot().height.value
+        assertTrue("the pill is $h dp, it must grow past 22 with the text (sp scales nonlinearly at 2.0, 12 sp is about 20.7 dp)", h >= 28f)
     }
 }

@@ -96,7 +96,7 @@ fun MemberAppointmentsScreen(
     val stored by remember(prefs) { prefs.calendarView(ROLE).map<CalendarView?, Stored> { Stored.Value(it) } }
         .collectAsState(Stored.Loading)
     // Opening a day from the week or month shows the day without changing the remembered view.
-    var drilled by remember { mutableStateOf<CalendarView?>(null) }
+    var drilled by rememberSaveable { mutableStateOf<CalendarView?>(null) }
     val remembered = (stored as? Stored.Value)?.view ?: defaultView(ROLE)
     val view = drilled ?: remembered
     var selectedIso by rememberSaveable { mutableStateOf(JerusalemTime.today().toString()) }

@@ -2,6 +2,7 @@ package dev.omni.pilot.appointments.member
 
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,6 +20,14 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.ui.theme.OmniTheme
+import dev.omni.pilot.ui.theme.ThemePreference
+import dev.omni.pilot.strings.StringContext
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.strings.Form
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.LayoutDirection
 import dev.omni.pilot.testing.setOmni
 import java.io.File
 import java.time.DayOfWeek
@@ -189,5 +198,33 @@ class MemberAppointmentsScreenTest {
         rule.waitUntil(5_000) { exists("day-pager-page-${today.plusDays(1)}") }
         rule.onNodeWithTag("strip-pager").performTouchInput { swipeRight() }
         rule.waitUntil(5_000) { exists("strip-pager-page-${sunday.plusWeeks(1)}") }
+    }
+
+    @Test fun `a day opened from the month stays open after the screen is recreated`() {
+        fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(trainer = true)))
+        fake.on("GET", "/public/branches/b1", Answer.ok(MemberFixtures.branch(null)))
+        val vm = MemberAppointmentsViewModel(fake.api, MemberFixtures.acting(fake))
+        val tester = StateRestorationTester(rule)
+        tester.setContent {
+            OmniTheme(ThemePreference.light, LayoutDirection.Rtl) {
+                CompositionLocalProvider(LocalStrings provides StringContext(Lang.he, Form.slash)) {
+                    MemberAppointmentsScreen(vm, prefs, onOpen = {}, onBookSelf = {})
+                }
+            }
+        }
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        pick("month")
+        val today = JerusalemTime.today()
+        val day = today.withDayOfMonth(if (today.dayOfMonth == 1) 2 else 1)
+        rule.waitUntil(5_000) { exists("month-day-$day") }
+        rule.onNodeWithTag("month-day-$day").performClick()
+        rule.waitUntil(5_000) { exists("day-pager-page-$day") }
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        rule.waitForIdle()
+        assertTrue("the Day view is still on show", exists("day-pager"))
+        assertTrue("the same day is selected", exists("day-pager-page-$day"))
+        assertTrue("not back on the month", !exists("month-grid"))
     }
 }

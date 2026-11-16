@@ -186,7 +186,6 @@ private fun DayBody(
     onOpenTour: (String) -> Unit,
 ) {
     val selected = state.selected
-    val week = JerusalemTime.weekOf(selected)
     val provider = state.provider
     val onFree: ((FreeWindow) -> Unit)? = if (state.tourKey == null && provider != null && state.canBook) {
         { window -> onBook(selected, firstOfferedStart(window, state.offered), provider.id) }

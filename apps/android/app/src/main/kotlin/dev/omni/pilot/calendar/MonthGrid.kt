@@ -74,8 +74,9 @@ internal fun MonthDayNumber(d: LocalDate, isToday: Boolean, inMonth: Boolean) {
     } else {
         d.dayOfMonth.toString()
     }
+    val size = numberSize()
     Box(
-        Modifier.height(NUMBER_SIZE).widthIn(min = NUMBER_SIZE).clip(RoundedCornerShape(NUMBER_SIZE / 2))
+        Modifier.height(size).widthIn(min = size).clip(RoundedCornerShape(size / 2))
             .background(if (isToday) c.accent else Color.Transparent)
             .then(if (isToday) Modifier.testTag("month-today") else Modifier)
             .padding(horizontal = if (first) 4.dp else 0.dp),
@@ -100,6 +101,10 @@ private val LtrStyle = TextStyle(textDirection = TextDirection.Ltr)
 private val LETTERS_HEIGHT = 24.dp
 private val MIN_WEEK = 64.dp
 private val NUMBER_SIZE = 22.dp
+
+/** The number's pill is 22 dp, and taller once the reader's font is larger than the default (12 sp text at 1.4 line height). */
+@Composable
+private fun numberSize() = with(LocalDensity.current) { maxOf(NUMBER_SIZE, (12.sp * 1.4f).toDp()) }
 private val CHIP_GAP = 2.dp
 
 /**
@@ -137,7 +142,7 @@ fun MonthGrid(
     BoxWithConstraints(modifier.fillMaxWidth().testTag("month-grid")) {
         val weekHeight = if (constraints.hasBoundedHeight) maxOf(MIN_WEEK, (maxHeight - LETTERS_HEIGHT) / weeks.size) else MIN_WEEK
         // The room for chips: under the number, less the cell's padding.
-        val lines = (((weekHeight - NUMBER_SIZE - 6.dp + CHIP_GAP) / (chipHeight + CHIP_GAP)).toInt()).coerceAtLeast(0)
+        val lines = (((weekHeight - numberSize() - 6.dp + CHIP_GAP) / (chipHeight + CHIP_GAP)).toInt()).coerceAtLeast(0)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().height(LETTERS_HEIGHT)) {
                 for (i in 0..6) {
