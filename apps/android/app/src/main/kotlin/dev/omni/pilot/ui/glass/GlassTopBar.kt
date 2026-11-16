@@ -6,14 +6,18 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,6 +31,7 @@ val TopBarHeight = 56.dp
 fun GlassTopBar(
     title: String,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -37,6 +42,10 @@ fun GlassTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         navigationIcon?.invoke()
+        if (icon != null) {
+            // Decoration (D437): the title says it. Fixed 24 dp, so a long title's ellipsis never squeezes it.
+            Icon(icon, contentDescription = null, tint = c.text, modifier = Modifier.padding(start = 8.dp).size(24.dp).testTag("title-icon"))
+        }
         Text(
             title,
             style = MaterialTheme.typography.titleLarge,

@@ -41,6 +41,11 @@ class HomeScreenTest {
 
     private fun tourVm(role: ActingRole, me: Me) = HomeViewModel(fake.api, ActingContext(fake.api, "b1", role, me))
 
+    @Test fun `the title bar shows the Home icon`() {
+        rule.setOmni { HomeScreen(tourVm(ActingRole.receptionist, dev.omni.pilot.appointments.staff.ToursFixtures.receptionist()), onOpen = {}) }
+        rule.onNodeWithTag("title-icon").assertExists()
+    }
+
     @Test fun `New tour shows for a role that books tours and runs its callback`() {
         var started = 0
         rule.setOmni { HomeScreen(tourVm(ActingRole.receptionist, dev.omni.pilot.appointments.staff.ToursFixtures.receptionist()), onOpen = {}, onNewTour = { started++ }) }

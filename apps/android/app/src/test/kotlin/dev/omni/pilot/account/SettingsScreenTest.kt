@@ -76,6 +76,11 @@ class SettingsScreenTest {
 
     private fun roleLine() = rule.onNodeWithTag("account-role")
 
+    @Test fun `the title bar shows the Settings icon`() {
+        show(emptyList())
+        rule.onNodeWithTag("title-icon").assertExists()
+    }
+
     @Test fun `shows the verified phone LTR, the theme chips, the language chips, the form chips and sign out`() {
         show(emptyList())
         val phone = rule.onNodeWithTag("phone").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }

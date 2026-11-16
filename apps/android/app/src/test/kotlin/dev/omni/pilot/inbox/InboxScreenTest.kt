@@ -51,6 +51,16 @@ class InboxScreenTest {
         assertTrue("last item bottom ${last.bottom} must be above ${root.bottom - bar}", last.bottom <= root.bottom - bar + 0.5.dp)
     }
 
+    @Test fun `the Notices title has the Notices icon beside it`() {
+        fake.on(
+            "GET", "/branches/b1/me/notifications",
+            Answer.Reply(200, """{"data":[],"page":{"next_cursor":null,"has_more":false,"as_of":"2026-10-29T10:00:00Z"},"request_id":"r"}"""),
+        )
+        rule.setOmni { InboxScreen(InboxViewModel(fake.api, "b1", ActingRole.member), onOpen = {}) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("title-icon", useUnmergedTree = true).assertExists()
+    }
+
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagExists(tag: String) =
         onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 }

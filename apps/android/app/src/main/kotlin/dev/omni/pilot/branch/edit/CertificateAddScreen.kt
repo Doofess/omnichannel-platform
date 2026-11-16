@@ -32,6 +32,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.upload.PictureButtons
 import dev.omni.pilot.upload.rememberPdfSource
@@ -66,7 +67,7 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
     val draft = state.certificateDraft
     val prepared = draft?.prepared
     Box(Modifier.testTag("cert-add-screen")) {
-        Screen(title = str(K.CERTIFICATE_ADD)) {
+        Screen(title = str(K.CERTIFICATE_ADD), icon = TitleIcons.WorkspacePremium) {
             state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("cert-add-error")) }
 
             Text(str(K.CERTIFICATE_FROM_PHOTO), style = MaterialTheme.typography.titleMedium, color = c.text)

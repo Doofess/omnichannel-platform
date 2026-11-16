@@ -57,6 +57,11 @@ class MembersScreenTest {
     private fun type(tag: String, text: String) = rule.onNodeWithTag(tag).performScrollTo().performTextInput(text)
     private fun tap(tag: String) = rule.onNodeWithTag(tag).performScrollTo().performClick()
 
+    @Test fun `the title bar shows the Members icon`() {
+        show(MemberFixtures.member())
+        rule.onNodeWithTag("title-icon").assertExists()
+    }
+
     @Test fun `an inactive member opens from the Members list`() {
         show(MemberFixtures.member(bookable = false))
         rule.onNodeWithTag("member-m1").assertIsEnabled().performClick()

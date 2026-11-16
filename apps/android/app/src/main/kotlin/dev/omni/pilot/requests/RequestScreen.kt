@@ -19,6 +19,7 @@ import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -43,7 +44,7 @@ fun RequestScreen(
     val uiScope = rememberCoroutineScope()
     var mode by remember { mutableStateOf<DecideMode?>(null) }
     LaunchedEffect(vm) { vm.load() }
-    Screen(title = str(K.REQUESTS_TITLE), modifier = modifier.testTag("request-screen")) {
+    Screen(title = str(K.REQUESTS_TITLE), icon = TitleIcons.TaskAlt, modifier = modifier.testTag("request-screen")) {
         when (val s = state) {
             RequestDetailState.Loading -> Unit
             RequestDetailState.Gone -> Text(str(K.REQUESTS_GONE), color = c.text, modifier = Modifier.testTag("request-gone"))

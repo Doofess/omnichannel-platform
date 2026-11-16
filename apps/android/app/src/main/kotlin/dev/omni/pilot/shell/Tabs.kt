@@ -107,6 +107,7 @@ import dev.omni.pilot.tours.TourDetailScreen
 import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.LeaveGuard
 import dev.omni.pilot.ui.LocalBottomInset
+import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -132,6 +133,15 @@ private fun Tab.icon(): ImageVector = when (this) {
     Tab.Branch -> Icons.Outlined.Place
     Tab.Inbox -> Icons.Outlined.Notifications
     Tab.Settings -> Icons.Outlined.Settings
+}
+
+/** The icon beside the tab's title in the title bar (D437), the same shapes as [icon] built from [TitleIcons]. */
+private fun Tab.titleIcon(): ImageVector = when (this) {
+    Tab.Home -> TitleIcons.Home
+    Tab.Appointments -> TitleIcons.DateRange
+    Tab.Branch -> TitleIcons.Place
+    Tab.Inbox -> TitleIcons.Notifications
+    Tab.Settings -> TitleIcons.Settings
 }
 
 private const val INBOX_DETAIL = "inbox/{id}"
@@ -569,7 +579,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                                 },
                             )
                         }
-                        else -> PlaceholderScreen(tab.titleKey)
+                        else -> PlaceholderScreen(tab.titleKey, icon = tab.titleIcon())
                     }
                 }
             }

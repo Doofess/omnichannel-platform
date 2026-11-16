@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
@@ -74,7 +75,8 @@ fun calendarTitle(view: CalendarView, selected: LocalDate): String {
 }
 
 /**
- * The top row of the staff calendar and a member's appointments (D423, with the swipes of D422): the month on show as a
+ * The top row of the staff calendar and a member's appointments (D423, with the swipes of D422): the Appointments icon
+ * (D437, decoration, tag `title-icon`) and the month on show as a
  * big bold title on the leading side (a heading for a screen reader, tag `calendar-title`), then, 8 dp apart at the other
  * end, the round 48 dp Today button when [onToday] is given (the accent fill with `onAccent` content, D418: a calendar mark
  * holding today's day of the month; tag `calendar-today`) and the round neutral view-menu button (a mark of six dots in a
@@ -94,6 +96,7 @@ fun CalendarTopBar(
     val todayWord = str(K.APPOINTMENTS_TODAY)
     val menuWord = str(K.CALENDAR_VIEW_LABEL)
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(TitleIcons.DateRange, contentDescription = null, tint = c.text, modifier = Modifier.size(28.dp).testTag("title-icon"))
         Text(
             calendarTitle(view, selected),
             color = c.text,

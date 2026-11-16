@@ -46,6 +46,11 @@ class CalendarTopBarTest {
 
     private fun title() = rule.onNodeWithTag("calendar-title")
 
+    @Test fun `the month title has the Appointments icon beside it`() {
+        show()
+        rule.onNodeWithTag("title-icon", useUnmergedTree = true).assertExists()
+    }
+
     @Test fun `the title of a month of this year is the month alone`() {
         show(selected = LocalDate.of(today.year, 3, 15))
         title().assertTextEquals(hebrew("calendar.month.3"))

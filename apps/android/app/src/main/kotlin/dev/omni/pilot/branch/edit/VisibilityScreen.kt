@@ -35,6 +35,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
 
@@ -57,7 +58,7 @@ fun VisibilityScreen(model: VisibilityModel, onDone: () -> Unit) {
     BackHandler(enabled = state.busy) {}
     val card = state.card
     val title = str(K.VISIBILITY_TITLE) + if (card != null) " · " + card.display_name else ""
-    Screen(title = title, modifier = Modifier.testTag("visibility-screen")) {
+    Screen(title = title, icon = TitleIcons.Visibility, modifier = Modifier.testTag("visibility-screen")) {
         if (card == null) {
             val error = state.error
             if (error == null) {
