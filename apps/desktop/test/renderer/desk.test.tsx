@@ -93,6 +93,19 @@ describe('title', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(31_000); });
     expect(title(host)).toBe('Good afternoon, Dana Levi');
   });
+
+  it('catches up within a minute when the clock jumped (the PC slept, or the clocks changed)', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date('2026-10-28T07:00:00Z')); // 09:00 in Israel: the next change is three hours away
+    const { host } = mount({}, 'receptionist', en, 'Dana Levi');
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(title(host)).toBe('Good morning, Dana Levi');
+    // The wall clock moves to 18:00 in Israel without the timers running, as after a sleep.
+    vi.setSystemTime(new Date('2026-10-28T16:00:00Z'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(title(host)).toBe('Good evening, Dana Levi');
+  });
 });
 
 describe("today's list", () => {

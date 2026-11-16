@@ -22,9 +22,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
-import dev.omni.pilot.home.displayNameFor
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.gate.resolveActingRole
+import dev.omni.pilot.home.displayNameFor
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.strings.Form

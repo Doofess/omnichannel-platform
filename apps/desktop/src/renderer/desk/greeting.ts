@@ -13,7 +13,8 @@ const parts = new Intl.DateTimeFormat('en-GB', {
 });
 
 function jerusalemClock(now: Date): { h: number; m: number; s: number; ms: number } {
-  const get = (type: string) => Number(parts.formatToParts(now).find((p) => p.type === type)?.value ?? 0);
+  const all = parts.formatToParts(now);
+  const get = (type: string) => Number(all.find((p) => p.type === type)?.value ?? 0);
   return { h: get('hour') % 24, m: get('minute'), s: get('second'), ms: ((now.getTime() % 1000) + 1000) % 1000 };
 }
 
@@ -26,7 +27,7 @@ export function greetingKey(now: Date): GreetingKey {
   return 'greeting.night';
 }
 
-/** Milliseconds until the next 05:00, 12:00, 17:00 or 22:00 in Israel, always above zero. May be an hour off on a daylight-saving night; the caller re-checks when it fires. */
+/** Milliseconds until the next 05:00, 12:00, 17:00 or 22:00 in Israel, always above zero. Counted on the wall clock, so it is an hour off on a night the clocks change: the caller also re-checks every minute. */
 export function msToNextGreeting(now: Date): number {
   const { h, m, s, ms } = jerusalemClock(now);
   const sinceMidnight = h * HOUR_MS + m * 60_000 + s * 1000 + ms;

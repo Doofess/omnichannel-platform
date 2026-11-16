@@ -13,6 +13,8 @@ import { DeskToday } from './DeskToday';
 import { greetingKey, msToNextGreeting, type GreetingKey } from './greeting';
 import './desk.css';
 
+const RECHECK_MS = 60_000;
+
 /** Desk Home (D238) for a receptionist or a manager: today at the branch, a booking shortcut, and the people waiting for approval. */
 export function DeskPage({
   branchId,
@@ -40,13 +42,15 @@ export function DeskPage({
   const [newTour, setNewTour] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [key, setKey] = useState<GreetingKey>(() => greetingKey(new Date()));
+  // Wakes at the next change of greeting, and at least once a minute: a timer does not follow a PC that slept or a
+  // night on which the clocks change, so the hour is read again soon after either.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const arm = () => {
       timer = setTimeout(() => {
         setKey(greetingKey(new Date()));
         arm();
-      }, msToNextGreeting(new Date()));
+      }, Math.min(msToNextGreeting(new Date()), RECHECK_MS));
     };
     arm();
     return () => clearTimeout(timer);

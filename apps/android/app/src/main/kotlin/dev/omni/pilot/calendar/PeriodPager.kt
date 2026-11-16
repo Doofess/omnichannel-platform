@@ -100,6 +100,8 @@ fun PeriodPager(
     LaunchedEffect(period) {
         val before = waiting.seen
         waiting.seen = period
+        // Any new period, the answer to a swipe included, replaces a change that was skipped under a finger.
+        waiting.skipped = null
         val reports = waiting.reports
         if (reports.isNotEmpty()) {
             val last = reports.last()
@@ -121,7 +123,6 @@ fun PeriodPager(
             reports.clear()
         }
         val target = (MID + unit.between(origin, period).toInt()).coerceIn(0, PAGES - 1)
-        waiting.skipped = null
         if (target == state.currentPage) return@LaunchedEffect
         if (dragged) {
             waiting.skipped = period
