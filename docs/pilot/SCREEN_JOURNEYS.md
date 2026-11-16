@@ -20,22 +20,22 @@ A person with several staff roles (D137) sees the union of their tabs. The heade
 
 ## 2. Visual direction (D143, D144) — token proposal
 
-Mostly white with black and yellow accents. Dark mode swaps white and black, and yellow stays the accent. The theme follows the device by default. Account offers a בהיר / כהה / לפי המכשיר switch (light / dark / match device).
+Mostly white with black and yellow accents. Dark mode swaps white for a dark charcoal grey, not black (D424), and yellow stays the accent. The theme follows the device by default. Account offers a בהיר / כהה / לפי המכשיר switch (light / dark / match device).
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--bg` | `#FFFFFF` | `#0B0B0B` | Page background |
-| `--surface` | `#F5F5F3` | `#171717` | Cards, sheets, calendar cells |
+| `--bg` | `#FFFFFF` | `#1F1F1F` | Page background |
+| `--surface` | `#F5F5F3` | `#2A2A2A` | Cards, sheets, calendar cells |
 | `--text` | `#111111` | `#F5F5F5` | Body and headings |
 | `--muted` | `#595959` | `#A6A6A6` | Secondary text (≥ 4.5:1 on `--bg` and `--surface`) |
-| `--border` | `#E3E3E0` | `#2C2C2C` | Dividers and input borders |
+| `--border` | `#E3E3E0` | `#3D3D3D` | Dividers and input borders |
 | `--accent` | `#FFC800` | `#FFC800` | Primary button fill, active tab marker, selected slot |
 | `--on-accent` | `#111111` | `#111111` | Text and icons on yellow |
 | `--danger` | `#B42318` | `#FF7A8A` | Delete, blocked states |
 | `--success` | `#067647` | `#47CD89` | Published, confirmed |
 
 Rules:
-- Yellow is never text on white. In light mode it appears only as a fill under black text, or as a thick marker. In dark mode yellow text on near-black is allowed.
+- Yellow is never text on white. In light mode it appears only as a fill under black text, or as a thick marker. In dark mode yellow text on the dark grey is allowed.
 - Appointment types keep their catalog color (D099) as a side stripe and always carry a text label, because color never carries meaning alone.
 - Hebrew RTL throughout. Phone numbers (E.164), times, dates and counts sit in LTR isolates (`<bdi>`, `dir="ltr"`). Dates use the branch day: `ראשון 25.10`, `09:00–10:00`.
 - Focus rings are 2px `--text` plus a 2px `--accent` offset in both themes. Touch targets are at least 44×44.

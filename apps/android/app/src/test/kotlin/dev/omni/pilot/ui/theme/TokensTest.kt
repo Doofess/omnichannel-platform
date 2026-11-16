@@ -37,9 +37,9 @@ class TokensTest {
         assertEquals(Color(0xFFE3E3E0), Tokens.light.border); assertEquals(Color(0xFFFFC800), Tokens.light.accent)
         assertEquals(Color(0xFF111111), Tokens.light.onAccent); assertEquals(Color(0xFFB42318), Tokens.light.danger)
         assertEquals(Color(0xFF067647), Tokens.light.success)
-        assertEquals(Color(0xFF0B0B0B), Tokens.dark.bg); assertEquals(Color(0xFF171717), Tokens.dark.surface)
+        assertEquals(Color(0xFF1F1F1F), Tokens.dark.bg); assertEquals(Color(0xFF2A2A2A), Tokens.dark.surface)
         assertEquals(Color(0xFFF5F5F5), Tokens.dark.text); assertEquals(Color(0xFFA6A6A6), Tokens.dark.muted)
-        assertEquals(Color(0xFF2C2C2C), Tokens.dark.border); assertEquals(Color(0xFFFFC800), Tokens.dark.accent)
+        assertEquals(Color(0xFF3D3D3D), Tokens.dark.border); assertEquals(Color(0xFFFFC800), Tokens.dark.accent)
         assertEquals(Color(0xFF111111), Tokens.dark.onAccent); assertEquals(Color(0xFFFF7A8A), Tokens.dark.danger)
         assertEquals(Color(0xFF47CD89), Tokens.dark.success)
     }

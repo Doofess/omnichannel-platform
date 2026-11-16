@@ -4023,3 +4023,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user checks task 9 on the emulator and approves the Hebrew; then L09 and L10.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): swipe between periods and an Outlook-like calendar top (D422, D423)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-16 - Claude - Task 9 approved; task 10: dark mode is a dark grey (D424)
+
+**Changed files:** `packages/client-core/src/theme.ts` (dark `bg`, `surface`, `border`, `glassTint`, `glassSolid`); `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/theme/Tokens.kt` (dark `bg`, `surface`, `border`, `raised`); `apps/android/app/src/test/kotlin/dev/omni/pilot/ui/theme/TokensTest.kt`; `docs/DECISIONS.md` (D424), `AGENTS.md`, `docs/pilot/README.md`, `docs/pilot/SCREEN_JOURNEYS.md`, `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, `docs/superpowers/plans/2026-11-11-android-change-list.md` (task 9 approved, L31 and task 10), `FILE_MANIFEST.json`.
+
+**What happened:** after the PC restart the emulator, the local stack and the dev API were started again. The user approved task 9 (D422, D423) and its Hebrew (the short month names and "1 + month"). They then asked for dark mode's black to become a dark grey; they chose charcoal `#1F1F1F` and both apps. The dark colours live once in `packages/client-core` and are mirrored in the Android tokens, so both changed together; the Windows app shows them from its next published version (none was published here).
+
+**Decision source:** D424, the user's statement and answers of 2026-11-16. Claude's proposal within it: the steps above the page (cards `#2A2A2A`, Android windows `#303030`, borders `#3D3D3D`). Left as it was: the dark text on the Material error colour (`onError`, `#0B0B0B`), which is text on pink and not a page colour.
+
+**Verification:** `TokensTest` with the new values first: 4 tests completed, 1 failed; after the change the theme tests and the two pixel test classes pass; `typecheck` exit 0; the Windows app's tests: 84 files, 1022 tests passed; `bash scripts/android-gate.sh`: exit 0, `2015 tests passed`, tests, APK, drift, kotlin models, strings and calendar vectors ok. Installed on the emulator in dark mode and looked at Home in a screenshot: grey page, lighter cards, yellow buttons and the bottom bar read well. Not looked at: the Windows app on screen.
+
+**Open questions / blockers:** the user's check of the grey on the emulator (task 10 step 4).
+
+**Next action:** the user checks task 10; then L09 and L10 (role on Account, Account becomes Settings), questions first, next free decision D425.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(theme): dark mode is a dark grey, not black (D424)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
