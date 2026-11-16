@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -325,6 +325,25 @@ describe('picture age limit (D434)', () => {
     t = T + 8 * DAY;
     await cache.get(ORG_A, id(9));
     expect(pictures(dir)).toEqual([id(2)]);
+  });
+
+  it('a sweep that cannot delete an entry still serves and stores pictures, and deletes the other expired ones', async () => {
+    const cache = at();
+    await cache.get(ORG_A, id(1));
+    await cache.put(ORG_A, id(1), picture(1));
+    // An expired entry that `rm` refuses: a folder with a picture's name (a locked file fails the same way).
+    mkdirSync(join(dir, id(0)));
+    const old = new Date(T - 8 * DAY);
+    utimesSync(join(dir, id(0)), old, old);
+    t = T + 2 * DAY;
+    await cache.put(ORG_A, id(2), picture(2)); // the sweep after a store meets the folder
+    expect(await bytesOf(cache, 2)).toEqual(Array.from(picture(2)));
+    t = T + 8 * DAY;
+    // The sweep at this read meets the folder first (its name sorts first) and still deletes the expired picture 1.
+    expect(await bytesOf(cache, 2)).toEqual(Array.from(picture(2)));
+    expect(pictures(dir)).toEqual([id(0), id(2)]);
+    const restarted = at();
+    expect(await bytesOf(restarted, 2)).toEqual(Array.from(picture(2)));
   });
 
   it('a file kept by the previous version expires by its modified time', async () => {

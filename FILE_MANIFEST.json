@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 321104,
-      "sha256": "fd9774d97ccfa441c81ed50d003b006f0da7c126ec003386d323607ed468d737"
+      "bytes": 321633,
+      "sha256": "d60ac92467ca2d3f3eb261e0b8560050f02310801cc3a47c5025dcefa5627091"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 627512,
-      "sha256": "78ad757eadde10eefd2cbcad3fee2229655f6141e07290f8efa53e2ceb99f95e"
+      "bytes": 631813,
+      "sha256": "713bed291cb41a0f6c6ef48e6f4a79e6198a14ace6e331f05d31f6fcd9b2046e"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 42555,
-      "sha256": "fe4d1e7a2283bd3c71755409784c4d8ea18e18601e147dc00548239709a1138e"
+      "bytes": 42497,
+      "sha256": "f0bfb81d7e6accb0c95103ad315a545fd5d8d8e8754819c39e5bbfa3f7332733"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 55296,
-      "sha256": "8b5d74792d87b1a7f3b59e3ed7c0a4ae00a9588d953137eb6ba88f411dc18332"
+      "bytes": 55196,
+      "sha256": "8f6e80eaa36ce500c730e5f389ff0342e948993a8134799110e9fe77ca698032"
     },
     {
       "path": "packages/strings/src/errors.ts",

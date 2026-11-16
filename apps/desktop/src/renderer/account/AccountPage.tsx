@@ -37,7 +37,7 @@ export interface AccountPageProps {
 
 const failureOfResult = (r: BridgeResult<unknown>): Failure => failureOf(r) ?? { kind: 'other' };
 
-/** Name, acting role, phone, form of address, role switch, Display (appearance, language), appointment colours, PIN, idle time, sign-out. */
+/** Name, acting role, phone, form of address, role switch, PIN, idle time; then Display (appearance, language), the appointment colours and sign-out. */
 export function AccountPage({ me, branchId: _branchId, displayName, acting, themePreference, onThemePreferenceChange, onMeChanged }: AccountPageProps) {
   const { t } = useLocale();
   const bridge = useBridge();
@@ -215,52 +215,6 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
         </div>
       ) : null}
 
-      <h2 className="account-heading">{t('settings.display')}</h2>
-      <div className="account-group" role="group" aria-labelledby="account-theme">
-        <span id="account-theme" className="account-label">
-          {t('account.theme.label')}
-        </span>
-        <div className="account-chips">
-          {themes.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className="account-chip"
-              data-theme-choice={value}
-              aria-pressed={themePreference === value}
-              onClick={() => chooseTheme(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="account-group" role="group" aria-labelledby="account-language">
-        <span id="account-language" className="account-label">
-          {t('account.language.label')}
-        </span>
-        <div className="account-chips">
-          {languages.map((value) => (
-            <button
-              key={value}
-              type="button"
-              className="account-chip"
-              data-language={value}
-              aria-pressed={me.language === value}
-              disabled={saving}
-              onClick={() => {
-                if (me.language !== value) void save({ language: value });
-              }}
-            >
-              {t(`account.language.${value}`)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <AppointmentColours />
-
       {me.pin_set === true ? <ChangePin /> : null}
 
       <div className="account-group">
@@ -298,6 +252,57 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
           </>
         )}
       </div>
+
+      {/* Display is a section of its own, so the heading covers the appearance and the language and nothing after. */}
+      <section className="account-section" aria-labelledby="account-display">
+        <h2 id="account-display" className="account-heading">
+          {t('settings.display')}
+        </h2>
+        <div className="account-group" role="group" aria-labelledby="account-theme">
+          <span id="account-theme" className="account-label">
+            {t('account.theme.label')}
+          </span>
+          <div className="account-chips">
+            {themes.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className="account-chip"
+                data-theme-choice={value}
+                aria-pressed={themePreference === value}
+                onClick={() => chooseTheme(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="account-group" role="group" aria-labelledby="account-language">
+          <span id="account-language" className="account-label">
+            {t('account.language.label')}
+          </span>
+          <div className="account-chips">
+            {languages.map((value) => (
+              <button
+                key={value}
+                type="button"
+                className="account-chip"
+                data-language={value}
+                aria-pressed={me.language === value}
+                disabled={saving}
+                onClick={() => {
+                  if (me.language !== value) void save({ language: value });
+                }}
+              >
+                {t(`account.language.${value}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <AppointmentColours />
 
       <div>
         <Button busy={signingOut} data-sign-out onClick={() => void signOut()}>

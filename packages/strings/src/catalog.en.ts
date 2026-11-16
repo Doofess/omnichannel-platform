@@ -13,7 +13,7 @@ export const en = {
 
   'formOfAddress.title': 'How should we address you?',
   'formOfAddress.subtitle':
-    'This only sets the Hebrew wording. You can change it any time in Account.',
+    'This only sets the Hebrew wording. You can change it any time in Settings.',
   'formOfAddress.masculine': 'Masculine',
   'formOfAddress.feminine': 'Feminine',
   'formOfAddress.preferNotToSay': 'Prefer not to say',
@@ -71,7 +71,6 @@ export const en = {
   'team.role.consultant': 'Consulting',
   'account.myCard': 'My card',
   'branch.edit': 'Edit branch page',
-  'tabs.account': 'Account',
   'tabs.settings': 'Settings',
   'settings.title': 'Settings',
   'settings.display': 'Display',
@@ -83,7 +82,6 @@ export const en = {
   'inbox.gone': 'This item no longer exists.',
   'inbox.loadMore': 'Load more',
 
-  'account.title': 'Account',
   'account.phone': 'Verified phone',
   'account.theme.label': 'Appearance',
   'account.theme.light': 'Light',

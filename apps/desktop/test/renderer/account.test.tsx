@@ -146,12 +146,12 @@ describe('settings page (D425, D426)', () => {
       ['phone', host.querySelector('.account-phone')],
       ['form', host.querySelector('[data-form]')],
       ['switch', host.querySelector('[data-acting-role]')],
+      ['pin', host.querySelector('#account-pin')],
+      ['idle', host.querySelector('[data-idle-value]')],
       ['display', display],
       ['theme', host.querySelector('[data-theme-choice]')],
       ['language', host.querySelector('[data-language]')],
       ['colours', host.querySelector('#account-colours')],
-      ['pin', host.querySelector('#account-pin')],
-      ['idle', host.querySelector('[data-idle-value]')],
       ['signout', host.querySelector('[data-sign-out]')],
     ];
     for (const [name, el] of sels) expect(el, name).toBeTruthy();
@@ -159,6 +159,42 @@ describe('settings page (D425, D426)', () => {
       const prev = sels[i - 1]!;
       expect(!!(prev[1]!.compareDocumentPosition(sels[i]![1]!) & Node.DOCUMENT_POSITION_FOLLOWING), `${prev[0]} before ${sels[i]![0]}`).toBe(true);
     }
+  });
+
+  it('each_heading_owns_only_its_part', async () => {
+    install();
+    const host = render(
+      <Providers me={{ language: 'en', form_of_address: 'feminine' }}>
+        <AccountPage
+          me={me('trainer', { pin_set: true })}
+          branchId="b1"
+          displayName="Dana Levi"
+          themePreference="system"
+          onThemePreferenceChange={() => {}}
+          onMeChanged={() => {}}
+          acting={{ role: 'trainer', staffRoles: ['trainer'], setRole: () => {} }}
+        />
+      </Providers>,
+    );
+    await flush();
+    // Display is a section of its own: appearance and language, and nothing else of the page.
+    const display = [...host.querySelectorAll('h2')].find((h) => h.textContent === 'Display')!;
+    const section = display.closest('section[aria-labelledby]')!;
+    expect(section.getAttribute('aria-labelledby')).toBe(display.id);
+    expect(display.id).not.toBe('');
+    expect(section.querySelector('[data-theme-choice]')).toBeTruthy();
+    expect(section.querySelector('[data-language]')).toBeTruthy();
+    for (const other of ['#account-colours', '#account-pin', '[data-idle-value]', '[data-sign-out]', '[data-form]']) {
+      expect(section.querySelector(other), other).toBeNull();
+    }
+    // The PIN and the idle time belong to the account part, so they come before the Display heading.
+    const follows = (el: Element | null) => !!(display.compareDocumentPosition(el!) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(host.querySelector('#account-pin'))).toBe(false);
+    expect(follows(host.querySelector('[data-idle-value]'))).toBe(false);
+    // The appointment colours are headed like Display, not labelled like one of its settings.
+    const colours = host.querySelector('#account-colours')!;
+    expect(colours.tagName).toBe('H2');
+    expect(colours.textContent).toBe('Appointment colours');
   });
 });
 

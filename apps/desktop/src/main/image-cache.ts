@@ -140,26 +140,36 @@ export function createDiskImageCache(
   /**
    * A file's modified time is when the picture was stored and its access time is when it was last read: `put` sets
    * both, a read moves only the access time. Expired pictures go first (D434), then the least recently read until the
-   * stored files fit; stale temp files go too.
+   * stored files fit; stale temp files go too. An entry that cannot be read or deleted now (another program holds it)
+   * is left for the next sweep and never fails the read or the store that ran the sweep; an expired picture is not
+   * served meanwhile, because `get` checks the age of the picture it reads.
    */
   async function evict(at: number): Promise<void> {
     sweptAt = at;
     const files: { name: string; size: number; at: number }[] = [];
     for (const name of await readdir(dir)) {
-      if (name.endsWith('.tmp')) {
-        await rm(join(dir, name), { force: true });
-      } else if (UUID.test(name)) {
-        const info = await stat(join(dir, name));
-        if (expired(info.mtimeMs, at)) await rm(join(dir, name), { force: true });
-        else files.push({ name, size: info.size, at: info.atimeMs });
+      try {
+        if (name.endsWith('.tmp')) {
+          await rm(join(dir, name), { force: true });
+        } else if (UUID.test(name)) {
+          const info = await stat(join(dir, name));
+          if (expired(info.mtimeMs, at)) await rm(join(dir, name), { force: true });
+          else files.push({ name, size: info.size, at: info.atimeMs });
+        }
+      } catch {
+        // Left for the next sweep.
       }
     }
     files.sort((a, b) => a.at - b.at || (a.name < b.name ? -1 : 1));
     let total = files.reduce((sum, f) => sum + f.size, 0);
     for (const f of files) {
       if (total <= maxBytes) break;
-      await rm(join(dir, f.name), { force: true });
-      total -= f.size;
+      try {
+        await rm(join(dir, f.name), { force: true });
+        total -= f.size;
+      } catch {
+        // Still counted: the next one in line goes instead.
+      }
     }
   }
 
@@ -170,7 +180,7 @@ export function createDiskImageCache(
         const current = await claim(org);
         const at = now();
         // Pictures nobody opens again still leave the PC: the first read, and then one an hour, checks the folder.
-        if (sweptAt === null || at - sweptAt >= SWEEP_EVERY_MS || at < sweptAt) await evict(at);
+        if (sweptAt === null || at - sweptAt >= SWEEP_EVERY_MS || at < sweptAt) await evict(at).catch(() => {});
         const path = join(dir, objectId);
         let file: Buffer;
         let storedAt: Date;
