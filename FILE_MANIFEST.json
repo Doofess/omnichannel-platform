@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 75666,
-      "sha256": "8185310b0cd29efe59eda3e160b782cab6c27cf75e1cbf39f56d126a8d85243f"
+      "bytes": 75899,
+      "sha256": "a49a9a689d6bf117b4809a8449ae04f377ca0a2c54989f8dc0a6fcc21674c039"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 631813,
-      "sha256": "713bed291cb41a0f6c6ef48e6f4a79e6198a14ace6e331f05d31f6fcd9b2046e"
+      "bytes": 634973,
+      "sha256": "b225f33ae1fb5a408cea23924e34e84451117e7156d3109a053253f58a782427"
     },
     {
       "path": "FILE_MANIFEST.json",

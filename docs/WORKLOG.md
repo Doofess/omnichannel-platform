@@ -4162,3 +4162,21 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the review of the new head, the record, the merge of PR #124.
 
 **Commit or PR / uncommitted work:** branch `feat/desktop-d431-catchup`, PR #124, commit `fix(desktop): review round 1 of PR #124`. Nothing uncommitted.
+
+## 2026-11-16 - Claude - Second review round of PR #124 (Windows catch-up)
+
+**Changed files:** `docs/FRONTEND_PLAN.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`. No code.
+
+**What happened:** `/code-review high` of head `a9bf0f66` reported seven points. Changed, one: (4) `docs/FRONTEND_PLAN.md` still said that Windows keeps its Account screen and the two strings; it now describes the Windows Settings page, and the older sign-up line says the form of address is editable in Settings. Not changed, with the reason from the code: (1) in a read, deleting an expired or unreadable picture can fail and reject the read (`image-cache.ts:195`, a line that was there before this branch), but the only caller wraps every cache call (`guarded`, `media-fetch.ts:92-99`) and takes a rejection as "not kept" plus a warning, and the next line of the read answers "not kept" anyway, so the person gets the same picture from the server and the warning is the only sign of a stuck file; (2) a store runs the folder check without a catch (`image-cache.ts:223`, also as before), and after the per-file guards of round 1 only listing the folder can fail there, when the picture is already stored and `media-fetch.ts:176-179` returns the downloaded picture whatever the store did, while in a read the same failure would lose a kept picture, which is why only the read swallows it; (3) the folder check before the first read and then one read an hour lists and reads the times of every kept file, which every store has always done on the same queue (`evict` in `put` on `main`), so the read adds one such pass at start and one an hour; (5) the plus and pencil live in `ui/ButtonIcon.tsx` while three older single shapes are drawn inline in `CalendarPage.tsx`, `FeedbackDialog.tsx` and `UpdateButton.tsx`, none of them inside a `Button`, and joining them is a change to files this branch does not otherwise touch; (6) the role under the name and the pressed role button is D425 as in round 1, both print the same string `account.role.<role>` (`AccountPage.tsx:168`, `:211`), and without a name the role line sits 8 px under the heading (the page gap of 20 less the 12 it pulls up, `client-core/src/theme.ts:23`), not over it; (7) the 50 MB limit now orders by the access time, which a read sets itself, and a read whose time could not be set left the old time before this branch as well (`utimes(...).catch` on `main`), at the cost of one earlier deletion and a new download.
+
+**Paired with the Android app (D431):** not applicable: a document and no code.
+
+**Decision source:** the review's findings; no product decision.
+
+**Verification:** no code changed since the checks of the first round (`pnpm test:desktop` 88 files, 1100 tests; `pnpm typecheck` exit 0; end-to-end 8 passed; Android gate 2070 tests). The two swapped sentences were checked by the patch script (each matched once, no line ending changed).
+
+**Open questions / blockers:** none new.
+
+**Next action:** the review of the new head, the record, the merge of PR #124.
+
+**Commit or PR / uncommitted work:** branch `feat/desktop-d431-catchup`, PR #124, commit `docs: review round 2 of PR #124`. Nothing uncommitted.
