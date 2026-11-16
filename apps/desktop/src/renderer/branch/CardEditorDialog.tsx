@@ -179,7 +179,7 @@ export function CardEditorDialog({
     } else if (slot.status === 'idle' && stored) {
       current = (
         <span className={`ce-pic ce-pic-${name}`}>
-          <RemoteImage media={stored} alt={label} fallback={null} onExpired={imageExpired} />
+          <RemoteImage media={stored} variant={name === 'photo' ? 'small' : 'full'} alt={label} fallback={null} onExpired={imageExpired} />
         </span>
       );
     }

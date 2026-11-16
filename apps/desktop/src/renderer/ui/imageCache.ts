@@ -5,12 +5,17 @@ const MAX_ENTRIES = 100;
 const cache = new Map<string, string>();
 let generation = 0;
 
-export const cachedImage = (mediaId: string): string | undefined => cache.get(mediaId);
+export type ImageVariant = 'small' | 'full';
+// D429: the 480 px small and the full picture of one `media_id` are different pictures, so they never share an entry.
+const keyOf = (mediaId: string, variant: ImageVariant): string => `${mediaId}:${variant}`;
+
+export const cachedImage = (mediaId: string, variant: ImageVariant): string | undefined => cache.get(keyOf(mediaId, variant));
 
 /** Keeps at most 100 pictures; the oldest goes first. */
-export function rememberImage(mediaId: string, dataUrl: string): void {
-  cache.delete(mediaId);
-  cache.set(mediaId, dataUrl);
+export function rememberImage(mediaId: string, variant: ImageVariant, dataUrl: string): void {
+  const key = keyOf(mediaId, variant);
+  cache.delete(key);
+  cache.set(key, dataUrl);
   while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value as string);
 }
 

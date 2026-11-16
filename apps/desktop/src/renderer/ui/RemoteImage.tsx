@@ -1,7 +1,7 @@
 import type { MediaRef } from '@omni/api-contract';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useBridge } from '../app/Providers';
-import { cachedImage, imageCacheGeneration, rememberImage } from './imageCache';
+import { cachedImage, imageCacheGeneration, rememberImage, type ImageVariant } from './imageCache';
 
 /**
  * A stored picture (the phone's MediaImage). The renderer has no network access, so main fetches the signed link
@@ -15,8 +15,11 @@ export function RemoteImage({
   fallback,
   onExpired,
   className,
+  variant = 'full',
 }: {
   media: MediaRef | null;
+  /** `small` (the 480 px version, `small_url ?? url`) only where the picture is drawn at 360 CSS px or less (D429). */
+  variant?: ImageVariant | undefined;
   alt: string;
   /** Shown when there is no picture, while it loads, and when it cannot be shown (initials, a placeholder). */
   fallback: ReactNode;
@@ -24,22 +27,23 @@ export function RemoteImage({
   className?: string | undefined;
 }) {
   const bridge = useBridge();
-  const key = media ? `${media.media_id}\n${media.url}` : null;
+  const link = media ? (variant === 'small' ? (media.small_url ?? media.url) : media.url) : null;
+  const key = media ? `${media.media_id}:${variant}\n${link}` : null;
   const [outcome, setOutcome] = useState<{ key: string; dataUrl: string } | null>(null);
   const reported = useRef<string | null>(null);
   const expiredRef = useRef(onExpired);
   expiredRef.current = onExpired;
 
   useEffect(() => {
-    if (!media || key === null || cachedImage(media.media_id) !== undefined) return;
+    if (!media || key === null || link === null || cachedImage(media.media_id, variant) !== undefined) return;
     let live = true;
     const generation = imageCacheGeneration();
-    void bridge.media.image(media.url).then(
+    void bridge.media.image(link).then(
       (result) => {
         // The session ended while this was on its way: drop it instead of showing it to the next account.
         if (!live || generation !== imageCacheGeneration()) return;
         if (result.ok) {
-          rememberImage(media.media_id, result.data);
+          rememberImage(media.media_id, variant, result.data);
           setOutcome({ key, dataUrl: result.data });
         } else if ('problem' in result && result.problem.code === 'MEDIA_EXPIRED' && reported.current !== key) {
           reported.current = key;
@@ -51,9 +55,9 @@ export function RemoteImage({
     return () => {
       live = false;
     };
-  }, [bridge, key]); // eslint-disable-line react-hooks/exhaustive-deps -- `key` is media_id plus url
+  }, [bridge, key]); // eslint-disable-line react-hooks/exhaustive-deps -- `key` is media_id, variant and the link
 
-  const src = media ? (cachedImage(media.media_id) ?? (outcome?.key === key ? outcome.dataUrl : undefined)) : undefined;
+  const src = media ? (cachedImage(media.media_id, variant) ?? (outcome?.key === key ? outcome.dataUrl : undefined)) : undefined;
   if (!src) return <>{fallback}</>;
   return <img src={src} alt={alt} className={className} draggable={false} />;
 }

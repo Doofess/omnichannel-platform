@@ -142,7 +142,7 @@ export function StaffCard({
       {privileged && card.background_hidden ? <HiddenBadge /> : null}
       <div className="sc-identity">
         <span className="sc-photo" data-testid="card-photo">
-          <RemoteImage media={card.photo} alt={card.display_name} fallback={<Avatar name={card.display_name} size={96} />} onExpired={onImageExpired} />
+          <RemoteImage media={card.photo} variant="small" alt={card.display_name} fallback={<Avatar name={card.display_name} size={96} />} onExpired={onImageExpired} />
         </span>
         <h2 className="sc-name">{card.display_name}</h2>
         {roles ? <p className="sc-roles">{roles}</p> : null}

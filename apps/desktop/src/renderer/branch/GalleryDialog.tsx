@@ -145,7 +145,7 @@ export function GalleryDialog({ branchId, role, info, onConflict, onImageExpired
                 {item.chosen ? (
                   item.chosen.file.thumbDataUrl ? <img src={item.chosen.file.thumbDataUrl} alt={`${label} ${i + 1}`} /> : null
                 ) : (
-                  <RemoteImage media={item.media} alt={`${label} ${i + 1}`} fallback={null} onExpired={onImageExpired} />
+                  <RemoteImage media={item.media} variant="small" alt={`${label} ${i + 1}`} fallback={null} onExpired={onImageExpired} />
                 )}
               </div>
               <div className="be-item-actions">

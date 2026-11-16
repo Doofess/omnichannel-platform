@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 84496,
-      "sha256": "a50368fdf6137282f01cf3984c8cc779439e2c9bc5c7b8c98c4a3e1e15e7c850"
+      "bytes": 84716,
+      "sha256": "62e1268ad14a4f17ee878899eafc56d0638a5d797c1b04e18ea09ec45150b63c"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",

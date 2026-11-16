@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
 import { scanImage } from '@omni/booking-domain/profile';
 
-// D428: what the app's two encode paths (toJpeg in src/main/index.ts) write must pass the server's metadata scan.
+// D428, D429: what the app's two encode paths (toJpeg in src/main/index.ts) write, at 2000 px, 800 px and the 480 px
+// small, must pass the server's metadata scan.
 // toJpeg is not exported (index.ts starts the app when imported), so the evaluate below repeats its two encode
 // paths with the same calls and qualities: resize then toJPEG(80), and (turned pictures) toBitmap, createFromBitmap, toJPEG(80).
 
@@ -67,7 +68,7 @@ test('JPEGs written by both encode paths carry no metadata, from a source that d
       outputs.push({ name, bytes: Array.from(out), decodes: !nativeImage.createFromBuffer(out).isEmpty() });
     const decoded = nativeImage.createFromBuffer(input);
     const size = decoded.getSize();
-    for (const maxEdge of [2000, 800]) {
+    for (const maxEdge of [2000, 800, 480]) {
       const fitted = decoded.resize(size.width >= size.height ? { width: maxEdge, quality: 'best' } : { height: maxEdge, quality: 'best' });
       record(`resize ${maxEdge}`, fitted.toJPEG(80));
       const s = fitted.getSize();
@@ -91,7 +92,7 @@ test('JPEGs written by both encode paths carry no metadata, from a source that d
 
   const input = Uint8Array.from(result.input);
   expect(scanImage(input, 'image/jpeg').ok, `the source must carry metadata: [${markers(input)}]`).toBe(false);
-  expect(result.outputs).toHaveLength(4);
+  expect(result.outputs).toHaveLength(6);
   for (const out of result.outputs) {
     const bytes = Uint8Array.from(out.bytes);
     const scan = scanImage(bytes, 'image/jpeg');

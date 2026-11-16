@@ -4,6 +4,7 @@ import { createMediaUpload, MAX_INPUT_BYTES, MAX_TOKENS, TOKEN_TTL_MS } from '..
 
 const ORIGIN = 'https://abc.supabase.co';
 const UPLOAD_URL = `${ORIGIN}/storage/v1/object/upload/sign/profile-media/staff/1/photo.jpg?token=t0k3n`;
+const SMALL_URL = `${ORIGIN}/storage/v1/object/upload/sign/profile-media/staff/1/photo-small.jpg?token=sm4ll`;
 const BRANCH = '00000000-0000-4000-8000-000000000001';
 const MIB = 1_048_576;
 
@@ -42,13 +43,22 @@ function setup(over: {
   fileSize?: number;
   reserve?: (...a: unknown[]) => Promise<unknown>;
   upload_url?: string;
+  small_url?: string;
   signedIn?: boolean;
 } = {}) {
   let now = 1_000_000;
   const images: ReturnType<typeof codec> = over.images ? { toJpeg: over.images.toJpeg, calls: [] } : codec(over.size);
   const fetch = vi.fn(over.fetch ?? (async () => new Response(null, { status: 200 })));
   const reserveUpload = vi.fn(
-    over.reserve ?? (async () => ({ media_id: 'media-1', upload_url: over.upload_url ?? UPLOAD_URL, expires_at: '2026-10-28T12:00:00.000Z' })),
+    over.reserve ??
+      (async (_branch: unknown, body: unknown) => ({
+        media_id: 'media-1',
+        upload_url: over.upload_url ?? UPLOAD_URL,
+        expires_at: '2026-10-28T12:00:00.000Z',
+        ...((body as { small?: unknown }).small
+          ? { small: { media_id: 'small-1', upload_url: over.small_url ?? SMALL_URL, expires_at: '2026-10-28T12:00:00.000Z' } }
+          : {}),
+      })),
   );
   let signedIn = over.signedIn ?? true;
   const read = vi.fn(async () => over.file ?? bytesOf(JPEG, 100));
@@ -162,12 +172,12 @@ describe('media upload: size', () => {
   });
 
   it('a photo that fits at 0.6 is accepted, with a 400 px thumb', async () => {
-    const { media, images } = setup({ size: (_edge, q) => (q === 0.8 ? 6 * MIB : 2 * MIB) });
+    const { media, images } = setup({ size: (edge, q) => (edge === 480 ? 5000 : q === 0.8 ? 6 * MIB : 2 * MIB) });
     const c = await chosen(media.fromBytes('photo', bytesOf(PNG, 3 * MIB)));
     expect(c.file.contentType).toBe('image/jpeg');
     expect(c.file.byteSize).toBe(2 * MIB);
     expect(c.file.thumbDataUrl).toMatch(/^data:image\/jpeg;base64,/);
-    expect(images.calls.map((x) => x.edge)).toEqual([2000, 2000, 400]);
+    expect(images.calls.map((x) => x.edge)).toEqual([2000, 2000, 480, 400]);
   });
 
   it('an image certificate is 3000 px at 0.85 with an 800 px preview token', async () => {
@@ -235,9 +245,13 @@ describe('media upload: uploading', () => {
     const c = await chosen(s.media.fromBytes('photo', bytesOf(PNG, 9000)));
     const res = await s.media.upload(c.file.token, 'staff_photo', 'trainer');
     expect(res).toEqual({ ok: true, data: { media_id: 'media-1' } });
-    expect(s.reserveUpload).toHaveBeenCalledWith(BRANCH, { purpose: 'staff_photo', content_type: 'image/jpeg', byte_size: 4321 }, 'trainer');
-    expect(s.fetch).toHaveBeenCalledTimes(1);
-    const [url, init] = s.fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(s.reserveUpload).toHaveBeenCalledWith(
+      BRANCH,
+      { purpose: 'staff_photo', content_type: 'image/jpeg', byte_size: 4321, small: { content_type: 'image/jpeg', byte_size: 4321 } },
+      'trainer',
+    );
+    expect(s.fetch).toHaveBeenCalledTimes(2);
+    const [url, init] = s.fetch.mock.calls[1] as unknown as [string, RequestInit];
     expect(url).toBe(UPLOAD_URL);
     expect(init.method).toBe('PUT');
     expect(init.redirect).toBe('error');
@@ -255,13 +269,79 @@ describe('media upload: uploading', () => {
     expect(s.reserveUpload.mock.calls[0]![1]).toEqual({ purpose: 'certificate_file', content_type: 'application/pdf', byte_size: 700 });
   });
 
+  it('a certificate reserves without small', async () => {
+    const s = setup();
+    const c = await chosen(s.media.fromBytes('certificate', bytesOf(JPEG, 80)));
+    await s.media.upload(c.file.token, 'certificate_file', 'manager');
+    await s.media.upload(c.preview!.token, 'certificate_preview', 'manager');
+    for (const call of s.reserveUpload.mock.calls) expect(call[1]).not.toHaveProperty('small');
+    expect(s.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('a photo carries a 480 px small within 262,144 bytes', async () => {
+    const s = setup({ size: (edge, quality) => (edge === 480 && quality === 0.8 ? 300_000 : 4000) });
+    const c = await chosen(s.media.fromBytes('photo', bytesOf(PNG, 9000)));
+    expect(c.file.byteSize).toBe(4000);
+    expect(s.images.calls.filter((k) => k.edge === 480)).toEqual([
+      { edge: 480, quality: 0.8 },
+      { edge: 480, quality: 0.6 },
+    ]);
+    await s.media.upload(c.file.token, 'staff_photo', 'trainer');
+    expect((s.reserveUpload.mock.calls[0]![1] as { small: unknown }).small).toEqual({ content_type: 'image/jpeg', byte_size: 4000 });
+    expect(((s.fetch.mock.calls[0]![1] as RequestInit).body as Uint8Array).byteLength).toBeLessThanOrEqual(262_144);
+    // A small that cannot be made within the cap fails the whole photo.
+    const big = setup({ size: (edge) => (edge === 480 ? 300_000 : 4000) });
+    expect(await big.media.fromBytes('photo', bytesOf(PNG, 9000))).toEqual(tooLarge);
+  });
+
+  it('upload reserves with small and PUTs the small, then the photo', async () => {
+    const s = setup({ size: (edge) => (edge === 480 ? 700 : 4321) });
+    const c = await chosen(s.media.fromBytes('photo', bytesOf(PNG, 9000)));
+    const res = await s.media.upload(c.file.token, 'staff_photo', 'trainer');
+    expect(res).toEqual({ ok: true, data: { media_id: 'media-1' } });
+    expect(s.fetch.mock.calls.map((k) => k[0])).toEqual([SMALL_URL, UPLOAD_URL]);
+    const sizes = s.fetch.mock.calls.map((k) => ((k[1] as RequestInit).body as Uint8Array).byteLength);
+    expect(sizes).toEqual([700, 4321]);
+    for (const k of s.fetch.mock.calls) expect(new Headers((k[1] as RequestInit).headers).get('content-type')).toBe('image/jpeg');
+  });
+
+  it('a failed small PUT stops before the photo PUT', async () => {
+    let n = 0;
+    const s = setup({ fetch: (async () => new Response(null, { status: n++ === 0 ? 500 : 200 })) as unknown as typeof fetch });
+    const c = await chosen(s.media.fromBytes('photo', bytesOf(JPEG, 50)));
+    expect(await s.media.upload(c.file.token, 'staff_photo', 'trainer')).toEqual(problem(502, 'UPLOAD_FAILED'));
+    expect(s.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a reserve without the small that was asked for fails and PUTs nothing', async () => {
+    const s = setup({ reserve: async () => ({ media_id: 'media-1', upload_url: UPLOAD_URL, expires_at: 'x' }) });
+    const c = await chosen(s.media.fromBytes('photo', bytesOf(JPEG, 50)));
+    expect(await s.media.upload(c.file.token, 'staff_photo', 'trainer')).toEqual(problem(502, 'UPLOAD_FAILED'));
+    expect(s.fetch).not.toHaveBeenCalled();
+  });
+
+  it('a small upload_url on another origin is refused and nothing is PUT', async () => {
+    for (const bad of [
+      'https://evil.example/storage/v1/object/upload/sign/a/b.jpg?token=t',
+      'http://abc.supabase.co/storage/v1/object/upload/sign/a/b.jpg',
+      `${ORIGIN}/storage/v1/object/sign/a/b.jpg`,
+      'not a url',
+      '',
+    ]) {
+      const s = setup({ small_url: bad });
+      const c = await chosen(s.media.fromBytes('photo', bytesOf(JPEG, 50)));
+      expect(await s.media.upload(c.file.token, 'staff_photo', 'trainer')).toEqual(problem(502, 'UPLOAD_FAILED'));
+      expect(s.fetch).not.toHaveBeenCalled();
+    }
+  });
+
   it('reserves fresh on every call', async () => {
     const s = setup();
     const c = await chosen(s.media.fromBytes('photo', bytesOf(JPEG, 50)));
     await s.media.upload(c.file.token, 'staff_photo', 'trainer');
     await s.media.upload(c.file.token, 'staff_background', 'trainer');
     expect(s.reserveUpload).toHaveBeenCalledTimes(2);
-    expect(s.fetch).toHaveBeenCalledTimes(2);
+    expect(s.fetch).toHaveBeenCalledTimes(4);
   });
 
   it('an upload_url on another origin is refused and nothing is PUT', async () => {
@@ -490,7 +570,8 @@ describe('media upload: EXIF orientation', () => {
   const stored = async (s: ReturnType<typeof setup>, bytes: Uint8Array) => {
     const c = await chosen(s.media.fromBytes('photo', bytes));
     await s.media.upload(c.file.token, 'staff_photo', 'trainer');
-    const body = (s.fetch.mock.calls[0]?.[1] as { body: Uint8Array }).body;
+    // The small goes first; the photo is the second PUT.
+    const body = (s.fetch.mock.calls[1]?.[1] as { body: Uint8Array }).body;
     const at = JPEG.length;
     return { width: body[at], height: body[at + 1], ids: Array.from({ length: 6 }, (_, i) => body[at + 2 + i * 4]) };
   };

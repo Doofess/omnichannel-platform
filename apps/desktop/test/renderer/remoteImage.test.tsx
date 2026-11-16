@@ -62,6 +62,36 @@ describe('RemoteImage', () => {
     expect(host.querySelector('[data-testid="fb"]')).toBeNull();
   });
 
+  it('variant small loads small_url, caches under media_id:small and falls back to url', async () => {
+    const withSmall: MediaRef = { ...ref('m1', 'https://s/full'), small_url: 'https://s/small' };
+    const host = render(<RemoteImage media={withSmall} variant="small" alt="" fallback={null} />);
+    await flush();
+    expect(image).toHaveBeenCalledWith('https://s/small');
+    expect(img(host)?.getAttribute('src')).toBe(dataUrl(1));
+    cleanup();
+    // A full-size request for the same media_id does not get the small picture.
+    image.mockResolvedValueOnce({ ok: true, data: dataUrl(2) });
+    const full = render(<RemoteImage media={withSmall} alt="" fallback={null} />);
+    await flush();
+    expect(image).toHaveBeenLastCalledWith('https://s/full');
+    expect(img(full)?.getAttribute('src')).toBe(dataUrl(2));
+    cleanup();
+    // The small one is cached under its own key.
+    render(<RemoteImage media={withSmall} variant="small" alt="" fallback={null} />);
+    await flush();
+    expect(image).toHaveBeenCalledTimes(2);
+    cleanup();
+    // No small_url (or null): the full link.
+    for (const small_url of [undefined, null]) {
+      image.mockClear();
+      const m: MediaRef = { ...ref(`n${String(small_url)}`, 'https://s/only'), ...(small_url === null ? { small_url } : {}) };
+      render(<RemoteImage media={m} variant="small" alt="" fallback={null} />);
+      await flush();
+      expect(image).toHaveBeenCalledWith('https://s/only');
+      cleanup();
+    }
+  });
+
   it('shows the fallback when there is no picture, without calling main', async () => {
     const host = render(<RemoteImage media={null} alt="Dana" fallback={<span data-testid="fb">DL</span>} />);
     await flush();
