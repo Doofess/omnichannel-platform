@@ -114,6 +114,19 @@ Method (script: `scratchpad/tools/col.py`, `final.py`; output `final_out.txt`):
 
 (Light variants are meant for light backgrounds, dark variants for dark; the `#000000` column is dark variants only.) Blue is the tightest at 3.24 on the surface colour.
 
+Recomputed on 2026-11-16 for the dark greys of D424 (background `#1F1F1F`, surface `#2A2A2A`, raised `#303030`), same WCAG 2.x formula; the dark variants did not change:
+
+| Key | Dark vs `#1F1F1F` | vs `#2A2A2A` | vs `#303030` |
+|---|---|---|---|
+| blue | 9.82 | 8.55 | 7.86 |
+| teal | 7.84 | 6.82 | 6.27 |
+| violet | 7.01 | 6.10 | 5.61 |
+| orange | 6.63 | 5.77 | 5.31 |
+| berry | 6.50 | 5.66 | 5.20 |
+| graphite | 7.29 | 6.35 | 5.84 |
+
+Every dark variant stays above 3:1 on all three; the tightest is berry at 5.20 on the raised grey. The dark text `#111111` on a dark-variant fill is unchanged (7.4 or more).
+
 **Tinted fill (text colour fixed per mode, so it never depends on the swatch):**
 
 | Key | Light fill | `#111111` text on fill | muted `#595959` on fill | bar vs fill | Dark fill | `#F5F5F5` text | muted `#A6A6A6` | bar vs fill |

@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 82449,
-      "sha256": "5b6ea8b45279f2810d2adeb8c48fe8f67fc003ef94c32f7df6a80c90efc9e4d0"
+      "bytes": 82987,
+      "sha256": "df95a8ffc1ee27d16a9d639c9ba1fcb8ea4ba5aec14f927c5ebb5a8c768abfd6"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 603487,
-      "sha256": "e31216459e1522e41260014a43d3631b25b2ba852c5e77cbfeca6c7d0419990b"
+      "bytes": 608842,
+      "sha256": "42d4c807f2d5cc26f969ce5e647d1e5a562edf2cf84e2f345f9d1561bb52c9bd"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1695,8 +1695,8 @@
     },
     {
       "path": "docs/research/APPOINTMENT_COLOURS.md",
-      "bytes": 24197,
-      "sha256": "f7d9488080f5ab224d7110b3ee3cef815e24f874ad89e192098198e96971b6fd"
+      "bytes": 24809,
+      "sha256": "3fd411543016bce923197b9a61ffdf9f8aad3fec86a891b1048c1d5a2f71aae4"
     },
     {
       "path": "docs/research/ISRAELI_HOLIDAYS.md",
