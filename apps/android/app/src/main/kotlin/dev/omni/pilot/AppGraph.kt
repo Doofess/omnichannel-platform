@@ -8,13 +8,16 @@ import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.appointments.detail.AndroidExternalLinks
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.KeystoreSecretBox
+import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.auth.SessionStore
 import dev.omni.pilot.auth.SupabaseAuthGateway
 import dev.omni.pilot.auth.createSupabase
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.inbox.NotificationTap
+import dev.omni.pilot.media.DiskImageCache
 import dev.omni.pilot.media.PdfFile
 import dev.omni.pilot.media.RemoteImages
+import dev.omni.pilot.media.clearPicturesOnSessionEnd
 import dev.omni.pilot.onboarding.DeskTicketStore
 import dev.omni.pilot.push.FcmTokenSource
 import dev.omni.pilot.push.InstallationId
@@ -59,8 +62,17 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
     /** One HTTP client for the API and for picture downloads. */
     private val http by lazy { okhttp3.OkHttpClient() }
 
-    /** Stored pictures, in memory only (plan 37 ruling 1); the signed links need no bearer. */
-    val images: RemoteImages by lazy { RemoteImages(http) }
+    /**
+     * Stored pictures: decoded in memory, and the downloaded bytes also in `cacheDir/images/`, at most 50 MB, for the
+     * signed-in user only (D430). The signed links need no bearer.
+     */
+    val images: RemoteImages by lazy {
+        RemoteImages(
+            http,
+            disk = DiskImageCache(File(app.cacheDir, "images")),
+            owner = { (authRepository.session.value as? SessionStatus.Authenticated)?.userId },
+        )
+    }
 
     /** PDF certificates stream into `cacheDir/pdf-view/` and are deleted by the viewer; leftovers go at app start. */
     val pdf: PdfFile by lazy { PdfFile(http, File(app.cacheDir, "pdf-view")) }
@@ -105,6 +117,8 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             repo.addOnSignedOut { push.onSignedOut() }
             // Pictures of the account that just left must not show for the next one.
             repo.addOnSignedOut { images.clear() }
+            // A session the auth kit ends by itself never runs the hooks above, but it raises this flag.
+            clearPicturesOnSessionEnd(repo.sessionEnded, images, scope)
         }
     }
 

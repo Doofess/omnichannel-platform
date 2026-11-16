@@ -203,7 +203,7 @@ class RemoteImagesTest {
         val bytes = png(64, 64)
         lateinit var loader: RemoteImages
         val server = Server { request ->
-            loader.clear()
+            runBlocking { loader.clear() }
             request.reply(200, bytes.toResponseBody("image/png".toMediaType()))
         }
         loader = RemoteImages(server.client)

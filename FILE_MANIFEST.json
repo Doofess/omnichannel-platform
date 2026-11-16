@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 75493,
-      "sha256": "47b85fedb3bc73fb94a3a8aa3fee385bf522159769185d0abda8c940d5913515"
+      "bytes": 75666,
+      "sha256": "8185310b0cd29efe59eda3e160b782cab6c27cf75e1cbf39f56d126a8d85243f"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 84973,
-      "sha256": "a896e82029a9b69adeb21d482d01821302aa0883ef0dfd29d31ccd4e78d256bb"
+      "bytes": 85123,
+      "sha256": "041eeea67c69d251cd9d2c7e18320a68d2b4381007931bbfccd54856e3e9e76c"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
