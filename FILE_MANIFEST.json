@@ -860,8 +860,8 @@
     },
     {
       "path": "packages/booking-domain/src/index.ts",
-      "bytes": 600,
-      "sha256": "14869dafd03673b93477617dced4470b4efb7dd1e465dce7c8695e2c7f7b0e66"
+      "bytes": 689,
+      "sha256": "5b17075a5bb7356f74762e8dab2e903100d738622e8687bf2f01723022008ce9"
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
@@ -3190,8 +3190,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
-      "bytes": 39491,
-      "sha256": "aca5bf0186cd9704006e72a54cd005b979e485212156d426aba658dacabd6d2a"
+      "bytes": 40221,
+      "sha256": "21672d3f88102a38b64cad4d5f767d85c97d0c825cba2c433c301c2d1fe9cc94"
     }
   ]
 }

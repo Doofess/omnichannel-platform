@@ -106,6 +106,10 @@ The algorithm, written out where the signature does not settle it:
   - A type not on the allowlist gives a metadata result named after the chunk (`tEXt`, `eXIf`, a private chunk's own name).
   - IEND ends the picture: bytes after it give a metadata result with found `TRAILING`. Running out of bytes before IEND is malformed.
 - Every index read is bounds-checked, and the scanner never throws.
+- Tightened while building (Claude, 2026-11-16), same allowlist idea:
+  - JPEG: the JFIF segment must be the plain 14-byte header with no thumbnail and the Adobe segment its fixed 12 bytes, else they are found as `APP0` / `APP14`; the only other segments allowed are the frame header (one per file, with a non-zero size), DHT, DAC, DQT, DRI and SOS, and any other marker (JPGn, DNL, DHP, EXP, reserved ones) is malformed.
+  - PNG: IHDR appears once, IEND is empty, a zero width or height is malformed, and the fixed-size chunks may not exceed their format size (PLTE 768, tRNS 256, gAMA 4, cHRM 32, sRGB 1, sBIT 4, bKGD 6, pHYs 9, cICP 4).
+  - Not looked into: the contents of tables, of the colour profile and of the pixel data.
 
 **Steps**
 - [ ] Failing tests:

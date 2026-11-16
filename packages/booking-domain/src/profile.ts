@@ -1,6 +1,8 @@
 // Pure rules for staff profile cards and the branch information page (plan 16; D207, D208, D229-D231):
 // media limits, file sniffing, social link checks, map links and the WhatsApp link.
 
+export { scanImage } from './image-scan.js';
+
 export type MediaPurpose =
   | 'staff_photo'
   | 'staff_background'
