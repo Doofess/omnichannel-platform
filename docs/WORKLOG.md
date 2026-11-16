@@ -4216,3 +4216,21 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the review of the new head, the record, the merge of PR #125.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-2`, PR #125, commit `fix: review round 1 of PR #125`. Nothing uncommitted.
+
+## 2026-11-16 - Claude - Second review round of PR #125 (Android change list, part 2)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/media/DiskImageCache.kt`, `docs/STATUS.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**What happened:** `/code-review high` of head `98a658a4` reported seven points. Changed, two: (1) the size-limit pass of the phone's picture cache left out a file whose times could not be read, so that file was neither counted nor ever deleted; it now stays a candidate and goes first, as the one read longest ago, which is what the code did before D436 (its old `lastModified()` gave 0 for such a file) and what D436 means by the 50 MB limit being unchanged. No test was written for it: the pass only looks at entries that just answered as regular files, so the read of their times fails only on a fault of the file system, which the tests cannot produce without a seam added for that alone; the 29 cache tests pass. (5) `docs/STATUS.md` still listed the Android seven days as an open question in the Windows catch-up paragraph; it now points to D436. Not changed, with the reason from the code: (2) and (3) are about `apps/desktop/src/main/image-cache.ts`, which this pull request does not touch (PR #124): a read loads the file before it finds the picture expired, which happens once per picture, because the read then deletes it; the check of the whole folder at the first read and hourly is D434's rule, and the phone's same check is D436's. (4) A store walks the folder for expiry and again for the size limit: answered in the first round (the store listed and stat'ed the folder before this change too, the folder is bounded by 50 MB, and sweeping at every store is D436's rule). (6) The role line's negative margin on the Windows Settings page when a staff member has no display name is PR #124's code and one of its listed minors, not part of this change. (7) A change skipped under a finger is replayed when the scroll comes to rest; the reviewer asked what happens if the drag never reaches the scroll. The drag signal read here is `PagerState.interactionSource`, which the pager's own scroll gesture feeds, so the drag it reports is one the pager is scrolling with (the library's sources are not on this PC, so this rests on the tests, not on a reading of the library): the test `an outside change during a drag that does not turn the page is shown when the finger lifts` drags without turning the page, holds, changes the period, lifts the finger and sees the new period. If a change were ever left waiting, the next change of period clears it (the first-round change).
+
+**Paired with the Windows app (D431):** not paired: the Windows cache leaves an entry it cannot read for its next pass on purpose, because another program can hold a file there (the comment above `evict` in `apps/desktop/src/main/image-cache.ts`, PR #124); the phone's folder is the app's private cache, and its earlier code counted every file. The rest is a document.
+
+**Decision source:** the review's findings; no product decision.
+
+**Verification:** `bash scripts/android-gate.sh`: 2101 tests passed, drift, Kotlin models, strings and calendar vectors ok, exit 0. No Windows, server, contract or string change since the first round's runs.
+
+**Open questions / blockers:** as before: where the user still sees a tab forget its page (L11), and the user's check on the emulator and of the Windows Home title.
+
+**Next action:** the review of the new head, the record, the merge of PR #125.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-2`, PR #125, commit `fix: review round 2 of PR #125`. Nothing uncommitted.

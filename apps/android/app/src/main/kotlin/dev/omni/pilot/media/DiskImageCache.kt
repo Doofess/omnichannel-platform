@@ -209,12 +209,14 @@ class DiskImageCache(
 
     private fun evict() {
         val files = dir.listFiles()?.filter { it.isFile && FILE_NAME.matches(it.name) } ?: return
-        val read = files.mapNotNull { file ->
-            try {
-                file to Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).lastAccessTime().toMillis()
+        // A file whose times cannot be read still counts and goes first, as the one read longest ago.
+        val read = files.map { file ->
+            val accessed = try {
+                Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).lastAccessTime().toMillis()
             } catch (_: Exception) {
-                null
+                Long.MIN_VALUE
             }
+            file to accessed
         }
         var total = read.sumOf { it.first.length() }
         for ((file, _) in read.sortedWith(compareBy<Pair<File, Long>> { it.second }.thenBy { it.first.name })) {
