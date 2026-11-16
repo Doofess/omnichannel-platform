@@ -21,6 +21,8 @@ const IDLE_OPTIONS = Array.from({ length: 24 }, (_, i) => (i + 1) * 5); // 5..12
 export interface AccountPageProps {
   me: Me;
   branchId: string;
+  /** The acting branch's staff_display_name from /me; null when the server sent none. */
+  displayName: string | null;
   /** The staff roles held at this branch and the one acting now; the chips show with two or more. */
   acting: { role: StaffRole | null; staffRoles: readonly StaffRole[]; setRole: (r: StaffRole) => void };
   themePreference: ThemePreference;
@@ -35,8 +37,8 @@ export interface AccountPageProps {
 
 const failureOfResult = (r: BridgeResult<unknown>): Failure => failureOf(r) ?? { kind: 'other' };
 
-/** Phone, appearance, language, form of address, the idle sign-out setting (managers only) and sign-out. */
-export function AccountPage({ me, branchId: _branchId, acting, themePreference, onThemePreferenceChange, onMeChanged }: AccountPageProps) {
+/** Name, acting role, phone, form of address, role switch, Display (appearance, language), appointment colours, PIN, idle time, sign-out. */
+export function AccountPage({ me, branchId: _branchId, displayName, acting, themePreference, onThemePreferenceChange, onMeChanged }: AccountPageProps) {
   const { t } = useLocale();
   const bridge = useBridge();
   const failureText = useFailureText();
@@ -152,10 +154,20 @@ export function AccountPage({ me, branchId: _branchId, acting, themePreference, 
   return (
     <section className="account" aria-labelledby="account-title">
       <h1 id="account-title" className="account-title">
-        {t('account.title')}
+        {t('settings.title')}
       </h1>
       {error ? <Banner tone="danger" onDismiss={() => setError(null)}>{failureText(error)}</Banner> : null}
 
+      {displayName ? (
+        <p className="account-name" data-testid="account-name">
+          {displayName}
+        </p>
+      ) : null}
+      {acting.role ? (
+        <p className="account-role" data-testid="account-role">
+          {t(`account.role.${acting.role}`)}
+        </p>
+      ) : null}
       {phone ? (
         <div className="account-group">
           <span className="account-label">{t('account.phone')}</span>
@@ -165,19 +177,22 @@ export function AccountPage({ me, branchId: _branchId, acting, themePreference, 
         </div>
       ) : null}
 
-      <div className="account-group" role="group" aria-labelledby="account-theme">
-        <span id="account-theme" className="account-label">
-          {t('account.theme.label')}
+      <div className="account-group" role="group" aria-labelledby="account-form">
+        <span id="account-form" className="account-label">
+          {t('account.form.label')}
         </span>
         <div className="account-chips">
-          {themes.map(([value, label]) => (
+          {forms.map(([value, label]) => (
             <button
               key={value}
               type="button"
               className="account-chip"
-              data-theme-choice={value}
-              aria-pressed={themePreference === value}
-              onClick={() => chooseTheme(value)}
+              data-form={value}
+              aria-pressed={me.form_of_address === value}
+              disabled={saving}
+              onClick={() => {
+                if (me.form_of_address !== value) void save({ form_of_address: value });
+              }}
             >
               {label}
             </button>
@@ -200,6 +215,27 @@ export function AccountPage({ me, branchId: _branchId, acting, themePreference, 
         </div>
       ) : null}
 
+      <h2 className="account-heading">{t('settings.display')}</h2>
+      <div className="account-group" role="group" aria-labelledby="account-theme">
+        <span id="account-theme" className="account-label">
+          {t('account.theme.label')}
+        </span>
+        <div className="account-chips">
+          {themes.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className="account-chip"
+              data-theme-choice={value}
+              aria-pressed={themePreference === value}
+              onClick={() => chooseTheme(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="account-group" role="group" aria-labelledby="account-language">
         <span id="account-language" className="account-label">
           {t('account.language.label')}
@@ -218,29 +254,6 @@ export function AccountPage({ me, branchId: _branchId, acting, themePreference, 
               }}
             >
               {t(`account.language.${value}`)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="account-group" role="group" aria-labelledby="account-form">
-        <span id="account-form" className="account-label">
-          {t('account.form.label')}
-        </span>
-        <div className="account-chips">
-          {forms.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className="account-chip"
-              data-form={value}
-              aria-pressed={me.form_of_address === value}
-              disabled={saving}
-              onClick={() => {
-                if (me.form_of_address !== value) void save({ form_of_address: value });
-              }}
-            >
-              {label}
             </button>
           ))}
         </div>

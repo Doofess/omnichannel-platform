@@ -13,7 +13,7 @@ export const SECTION_LABEL: Record<Section, StringKey> = {
   staff: 'staff.title',
   branch: 'tabs.branch',
   inbox: 'tabs.inbox',
-  account: 'tabs.account',
+  account: 'tabs.settings',
 };
 
 /** The sections the acting role sees, in sidebar order. `requests` shows only for a role with a request permission, `sales` only for one that may see sales (D328), `desk` for members.desk_verify and `staff` for staff.admin (D335). */
