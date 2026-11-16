@@ -100,6 +100,32 @@ class MediaPrepTest {
     }
 
     @Test
+    fun `a photo has a small JPEG of at most 480 px and 262,144 bytes with no APP1, APP13 or COM`() = runBlocking {
+        val bytes = jpegWithExif(4000, 3000, ExifInterface.ORIENTATION_ROTATE_90)
+        val out = prep().photo(source(bytes), PhotoPurpose.StaffPhoto).ok()
+        val small = out.small
+        assertNotNull("the photo needs a small version", small)
+        small!!
+        assertEquals("image/jpeg", small.contentType)
+        assertEquals(small.file.length(), small.byteSize)
+        assertTrue(small.byteSize <= 262_144)
+        val (w, h) = size(small.file)
+        assertTrue("small was ${w}x$h", maxOf(w, h) <= 480 && maxOf(w, h) > 0)
+        assertEquals(1500 to 2000, size(out.file))
+        assertClean("small", small.file.readBytes())
+    }
+
+    @Test
+    fun `discard deletes the small version too`() = runBlocking {
+        val out = prep().photo(source(jpegWithExif(1200, 800, 1)), PhotoPurpose.Gallery).ok()
+        val small = out.small!!
+        assertTrue(small.file.exists())
+        prep().discard(out)
+        assertFalse(out.file.exists())
+        assertFalse(small.file.exists())
+    }
+
+    @Test
     fun `an image certificate file and its preview have no APP1, APP13 or COM`() = runBlocking {
         val bytes = jpegWithExif(4000, 3000, ExifInterface.ORIENTATION_ROTATE_90)
         assertNotEquals("the source must carry metadata", "ok", scanJpeg(bytes))
@@ -152,8 +178,8 @@ class MediaPrepTest {
         assertNull(exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE))
         assertNull(exif.getAttribute(ExifInterface.TAG_GPS_LONGITUDE))
         assertNull(exif.latLong)
-        // Only the prepared file stays; the bounded copy is gone.
-        assertEquals(listOf(out.file.name), leftovers())
+        // Only the prepared file and its small version stay; the bounded copy is gone.
+        assertEquals(setOf(out.file.name, out.small!!.file.name), leftovers().toSet())
     }
 
     /**

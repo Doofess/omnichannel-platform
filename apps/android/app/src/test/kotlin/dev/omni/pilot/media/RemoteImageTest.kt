@@ -66,6 +66,30 @@ class RemoteImageTest {
         assertEquals(2, expired.get())
     }
 
+    @Test
+    fun `a 132 px avatar loads small_url, an 800 px background loads url, no small_url falls back to url`() {
+        val seen = java.util.Collections.synchronizedList(ArrayList<String>())
+        val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            seen.add(chain.request().url.toString())
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(403).message("m")
+                .body("".toResponseBody("text/plain".toMediaType())).build()
+        }).build()
+        rule.setContent {
+            CompositionLocalProvider(LocalRemoteImages provides RemoteImages(client)) {
+                RemoteImage("a", "https://x/a-full", null, Modifier, 132, smallUrl = "https://x/a-small")
+                RemoteImage("b", "https://x/b-full", null, Modifier, 800, smallUrl = "https://x/b-small")
+                RemoteImage("c", "https://x/c-full", null, Modifier, 132)
+                RemoteImage("d", "https://x/d-full", null, Modifier, 360, smallUrl = "https://x/d-small")
+                RemoteImage("e", "https://x/e-full", null, Modifier, 361, smallUrl = "https://x/e-small")
+            }
+        }
+        rule.waitUntil(5_000) { seen.size == 5 }
+        assertEquals(
+            setOf("https://x/a-small", "https://x/b-full", "https://x/c-full", "https://x/d-small", "https://x/e-full"),
+            seen.toSet(),
+        )
+    }
+
     private fun serving(codeFor: (String) -> Int) = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
         val code = codeFor(chain.request().url.toString())
         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("m")

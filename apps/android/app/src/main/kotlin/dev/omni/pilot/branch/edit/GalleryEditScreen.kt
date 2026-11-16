@@ -115,6 +115,7 @@ private fun Editor(model: GalleryEditModel, state: GalleryEditState, reread: () 
                     is GalleryItem.Existing -> RemoteImage(
                         mediaId = item.ref.media_id,
                         url = item.ref.url,
+                        smallUrl = item.ref.small_url,
                         contentDescription = null,
                         modifier = Modifier.matchParentSize(),
                         targetPx = 288,

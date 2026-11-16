@@ -118,6 +118,7 @@ private fun TeamRow(member: TeamMember, onOpen: (String) -> Unit, onExpired: () 
             RemoteImage(
                 mediaId = photo?.media_id,
                 url = photo?.url,
+                smallUrl = photo?.small_url,
                 contentDescription = null,
                 modifier = Modifier.size(44.dp).clip(CircleShape),
                 targetPx = 132,

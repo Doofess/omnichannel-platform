@@ -117,6 +117,7 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
             slot = state.draft.photo,
             storedId = card.photo?.media_id,
             storedUrl = card.photo?.url,
+            storedSmallUrl = card.photo?.small_url,
             wide = false,
             controls = controls,
             enabled = idle,

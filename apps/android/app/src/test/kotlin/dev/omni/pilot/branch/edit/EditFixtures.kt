@@ -31,6 +31,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import mockwebserver3.MockResponse
+import mockwebserver3.QueueDispatcher
+import mockwebserver3.RecordedRequest
 import mockwebserver3.MockWebServer
 
 /** A card's wire JSON with the owner-and-manager fields the shared fixture leaves out. */
@@ -82,7 +84,14 @@ object EditFixtures {
 class EditHarness : AutoCloseable {
     val context: Context = ApplicationProvider.getApplicationContext()
     val fake = FakeApi()
-    val server = MockWebServer().also { it.start() }
+    /** Small-version PUTs always succeed; every other request takes the next queued answer, so a test queues one per main file. */
+    val server = MockWebServer().also {
+        it.dispatcher = object : QueueDispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.target.contains("-small?")) MockResponse.Builder().code(200).build() else super.dispatch(request)
+        }
+        it.start()
+    }
     val prepDir = File(context.cacheDir, "media-prep")
     val capturesDir = File(context.cacheDir, "captures")
     val reserved = AtomicInteger()
@@ -99,10 +108,15 @@ class EditHarness : AutoCloseable {
         prepDir.deleteRecursively()
         capturesDir.deleteRecursively()
         capturesDir.mkdirs()
-        fake.on("POST", "/branches/b1/media-uploads") {
+        fake.on("POST", "/branches/b1/media-uploads") { request ->
             val n = reserved.incrementAndGet()
             val url = server.url("/storage/v1/object/upload/sign/media/f$n?token=t")
-            Answer.ok("""{"media_id":"m$n","upload_url":"$url","expires_at":"2026-11-04T10:15:00.000Z"}""")
+            // A picture asks for a small version too (D429); its link is served by the same fake storage.
+            val small = if (request.body.contains("\"small\"")) {
+                val smallUrl = server.url("/storage/v1/object/upload/sign/media/f$n-small?token=t")
+                ""","small":{"media_id":"s$n","upload_url":"$smallUrl","expires_at":"2026-11-04T10:15:00.000Z"}"""
+            } else ""
+            Answer.ok("""{"media_id":"m$n","upload_url":"$url","expires_at":"2026-11-04T10:15:00.000Z"$small}""")
         }
     }
 

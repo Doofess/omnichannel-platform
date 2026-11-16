@@ -25,6 +25,7 @@ class MediaUploaderTest {
     private lateinit var dir: File
     private val reserved = AtomicInteger()
     private var uploadUrl = ""
+    private var smallUrl: String? = null
     private var reservation: Answer? = null
     private val role = ActingRole.trainer
 
@@ -34,7 +35,8 @@ class MediaUploaderTest {
         uploadUrl = server.url("/storage/v1/object/upload/sign/media/a?token=t").toString()
         fake.on("POST", "/branches/b1/media-uploads") {
             val n = reserved.incrementAndGet()
-            reservation ?: Answer.ok("{\"media_id\":\"m$n\",\"upload_url\":\"$uploadUrl\",\"expires_at\":\"2026-11-04T10:15:00.000Z\"}")
+            val small = smallUrl?.let { ",\"small\":{\"media_id\":\"s$n\",\"upload_url\":\"$it\",\"expires_at\":\"2026-11-04T10:15:00.000Z\"}" } ?: ""
+            reservation ?: Answer.ok("{\"media_id\":\"m$n\",\"upload_url\":\"$uploadUrl\",\"expires_at\":\"2026-11-04T10:15:00.000Z\"$small}")
         }
     }
 
@@ -70,6 +72,58 @@ class MediaUploaderTest {
         assertEquals("image/jpeg", put.headers["content-type"])
         assertArrayEquals(bytes, put.body!!.toByteArray())
         assertEquals("/storage/v1/object/upload/sign/media/a?token=t", put.target)
+    }
+
+    private fun withSmall(name: String, main: ByteArray = ByteArray(3000) { (it * 7).toByte() }, small: ByteArray = ByteArray(700) { (it * 3).toByte() }): PreparedFile {
+        val s = File(dir, "small-$name").also { it.writeBytes(small) }
+        return file(name, main).copy(small = PreparedFile(s, "image/jpeg", s.length(), "staff_photo"))
+    }
+
+    @Test
+    fun `a photo with a small reserves once and PUTs the small, then the photo`() = runBlocking {
+        smallUrl = server.url("/storage/v1/object/upload/sign/media/s?token=t").toString()
+        server.enqueue(ok())
+        server.enqueue(ok())
+        val main = ByteArray(5000) { (it % 251).toByte() }
+        val small = ByteArray(900) { (it % 13).toByte() }
+        val id = uploader().upload(role, withSmall("a.jpg", main, small))
+        assertEquals("m1", id)
+        val reserve = fake.requestsTo("POST", "/branches/b1/media-uploads").single()
+        assertTrue(reserve.body, reserve.body.contains("\"small\":{"))
+        assertTrue(reserve.body, reserve.body.contains("\"byte_size\":900"))
+        val first = server.takeRequest()
+        val second = server.takeRequest()
+        assertEquals("/storage/v1/object/upload/sign/media/s?token=t", first.target)
+        assertArrayEquals(small, first.body!!.toByteArray())
+        assertEquals("/storage/v1/object/upload/sign/media/a?token=t", second.target)
+        assertArrayEquals(main, second.body!!.toByteArray())
+    }
+
+    @Test
+    fun `a refused small URL makes no PUT at all`() = runBlocking {
+        // A link on the server that answers, but not a signed-upload path: only the link check can keep the count at 0.
+        smallUrl = server.url("/storage/v1/object/public/media/s?token=t").toString()
+        server.enqueue(ok())
+        server.enqueue(ok())
+        try {
+            uploader().upload(role, withSmall("a.jpg"))
+            fail("expected UploadFailed")
+        } catch (_: UploadFailed) {
+        }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `a failed small PUT is UploadFailed and the photo is not sent`() = runBlocking {
+        smallUrl = server.url("/storage/v1/object/upload/sign/media/s?token=t").toString()
+        server.enqueue(MockResponse.Builder().code(500).build())
+        server.enqueue(ok())
+        try {
+            uploader().upload(role, withSmall("a.jpg"))
+            fail("expected UploadFailed")
+        } catch (_: UploadFailed) {
+        }
+        assertEquals(1, server.requestCount)
     }
 
     @Test

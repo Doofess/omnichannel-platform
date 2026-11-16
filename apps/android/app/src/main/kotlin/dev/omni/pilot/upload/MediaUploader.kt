@@ -7,6 +7,8 @@ import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.model.UploadBodyContentType
 import dev.omni.pilot.api.model.Purpose
 import dev.omni.pilot.api.model.UploadBody
+import dev.omni.pilot.api.model.UploadBodySmall
+import dev.omni.pilot.api.model.UploadBodySmallContentType
 import dev.omni.pilot.api.reserveUpload
 import java.io.IOException
 import kotlin.coroutines.resume
@@ -35,13 +37,27 @@ class MediaUploader(
 ) {
     /** The `media_id` of the stored file. */
     suspend fun upload(role: ActingRole, file: PreparedFile): String {
-        val body = UploadBody(purpose = purposeOf(file.purpose), content_type = contentTypeOf(file.contentType), byte_size = file.byteSize.toInt())
+        val body = UploadBody(purpose = purposeOf(file.purpose), content_type = contentTypeOf(file.contentType), byte_size = file.byteSize.toInt(),
+            small = file.small?.let { UploadBodySmall(content_type = UploadBodySmallContentType.IMAGE_JPEG, byte_size = it.byteSize.toInt()) },
+        )
         // Fresh on every call: a retry never reuses an upload link.
         val reserved = api.reserveUpload(branchId, role, body, Mutation(newIdempotencyKey()))
+        val smallFile = file.small
+        val smallReserved = reserved.small
+        // A small that was asked for but not reserved, or any refused link, stops everything before the first PUT.
+        if (smallFile != null && smallReserved == null) throw UploadFailed()
         if (!isUploadUrl(reserved.upload_url)) throw UploadFailed()
+        if (smallFile != null && !isUploadUrl(smallReserved!!.upload_url)) throw UploadFailed()
+        // The small goes first: a failed small PUT leaves the photo unsent.
+        if (smallFile != null) putFile(smallReserved!!.upload_url, smallFile)
+        putFile(reserved.upload_url, file)
+        return reserved.media_id
+    }
+
+    private suspend fun putFile(url: String, file: PreparedFile) {
         val request = try {
             Request.Builder()
-                .url(reserved.upload_url)
+                .url(url)
                 .put(file.file.asRequestBody(file.contentType.toMediaType()))
                 .build()
         } catch (_: IllegalArgumentException) {
@@ -53,7 +69,6 @@ class MediaUploader(
             throw UploadFailed()
         }
         if (status !in 200..299) throw UploadFailed()
-        return reserved.media_id
     }
 
     /** Runs the call without blocking a thread; cancelling the coroutine cancels the call. The answer is not read. */

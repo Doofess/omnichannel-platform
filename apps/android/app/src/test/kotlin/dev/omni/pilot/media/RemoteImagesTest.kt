@@ -74,6 +74,23 @@ class RemoteImagesTest {
     }
 
     @Test
+    fun `small and full of one media id are cached apart`() = runBlocking {
+        val server = Server { request ->
+            val bytes = if (request.url.encodedPath.endsWith("small")) png(480, 240) else png(1600, 800)
+            request.reply(200, bytes.toResponseBody("image/png".toMediaType()))
+        }
+        val images = images(server)
+        val small = images.load("m1", ImageVariant.Small, "https://x/small", 132)
+        assertEquals(480, small!!.width)
+        assertNull(images.cached("m1", ImageVariant.Full, 800))
+        val full = images.load("m1", ImageVariant.Full, "https://x/full", 800)
+        assertEquals(1600, full!!.width)
+        assertEquals(480, images.cached("m1", ImageVariant.Small, 132)!!.width)
+        assertEquals(1600, images.cached("m1", ImageVariant.Full, 800)!!.width)
+        assertEquals(2, server.requests.get())
+    }
+
+    @Test
     fun `corrupt bytes give null`() = runBlocking {
         val server = serving(ByteArray(2_000) { (it * 31).toByte() })
         assertNull(images(server).load("m1", "https://x/1", 512))

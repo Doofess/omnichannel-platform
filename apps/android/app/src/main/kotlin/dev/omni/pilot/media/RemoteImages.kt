@@ -36,6 +36,9 @@ internal fun sampleSize(width: Int, height: Int, targetPx: Int): Int {
     return sample
 }
 
+/** Which stored version of a picture: the small one (at most 480 px) or the full one. They are cached apart. */
+enum class ImageVariant { Small, Full }
+
 /**
  * Stored pictures without a library (plan 37 ruling 1). The signed link is fetched on the app's own HTTP client and
  * decoded down to the size asked for; pictures are kept in memory only, keyed by `media_id` (never by the link, which
@@ -57,16 +60,20 @@ class RemoteImages(
     private fun Entry.answers(targetPx: Int) = fullSize || minOf(bitmap.width, bitmap.height) >= targetPx
 
     /** What the cache already holds for this size, without a request. */
-    fun cached(mediaId: String, targetPx: Int): ImageBitmap? =
-        synchronized(cache) { cache.get(mediaId) }?.takeIf { it.answers(targetPx) }?.bitmap?.asImageBitmap()
+    fun cached(mediaId: String, variant: ImageVariant, targetPx: Int): ImageBitmap? =
+        synchronized(cache) { cache.get("$mediaId/$variant") }?.takeIf { it.answers(targetPx) }?.bitmap?.asImageBitmap()
+
+    fun cached(mediaId: String, targetPx: Int): ImageBitmap? = cached(mediaId, ImageVariant.Full, targetPx)
+
+    suspend fun load(mediaId: String, url: String, targetPx: Int): ImageBitmap? = load(mediaId, ImageVariant.Full, url, targetPx)
 
     /** Null on any failure: a refused answer, a body over the limit, bytes that are not a picture. */
-    suspend fun load(mediaId: String, url: String, targetPx: Int): ImageBitmap? {
-        cached(mediaId, targetPx)?.let { return it }
+    suspend fun load(mediaId: String, variant: ImageVariant, url: String, targetPx: Int): ImageBitmap? {
+        cached(mediaId, variant, targetPx)?.let { return it }
         val started = generation.get()
         val entry = fetch(url, targetPx) ?: return null
         // The session ended while this was on its way: the picture is returned but never kept for the next account.
-        if (started == generation.get()) synchronized(cache) { if (started == generation.get()) cache.put(mediaId, entry) }
+        if (started == generation.get()) synchronized(cache) { if (started == generation.get()) cache.put("$mediaId/$variant", entry) }
         return entry.bitmap.asImageBitmap()
     }
 
