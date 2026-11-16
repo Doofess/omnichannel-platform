@@ -351,6 +351,7 @@ export function CardEditorDialog({
               <Button
                 variant="secondary"
                 disabled={mediaLocked || certBusy}
+                icon="add"
                 data-testid="cert-add"
                 onClick={() => {
                   if (!needsReason()) setAdding(true);

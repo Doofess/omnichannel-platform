@@ -98,11 +98,11 @@ export function BranchPage({ branchId, role, staff }: { branchId: string; role: 
           </div>
           {canEditInfo ? (
             <div className="bp-edit">
-              <Button variant="primary" onClick={() => setAction({ kind: 'editInfo' })}>
+              <Button variant="primary" icon="edit" onClick={() => setAction({ kind: 'editInfo' })}>
                 {t('branch.edit')}
               </Button>
-              <Button onClick={() => setAction({ kind: 'editGallery' })}>{t('branchEdit.gallery')}</Button>
-              <Button onClick={() => setAction({ kind: 'editLocation' })}>{t('branchEdit.location')}</Button>
+              <Button icon="edit" onClick={() => setAction({ kind: 'editGallery' })}>{t('branchEdit.gallery')}</Button>
+              <Button icon="edit" onClick={() => setAction({ kind: 'editLocation' })}>{t('branchEdit.location')}</Button>
             </div>
           ) : null}
         </header>

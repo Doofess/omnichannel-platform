@@ -77,7 +77,7 @@ export function StandingSection({
             ))}
             {active ? (
               <div className="mp-row">
-                <Button onClick={() => onAsk({ kind: 'editSeries', series: s })}>{t('standing.edit')}</Button>
+                <Button icon="edit" onClick={() => onAsk({ kind: 'editSeries', series: s })}>{t('standing.edit')}</Button>
                 <Button variant="danger" onClick={() => onAsk({ kind: 'stopSeries', series: s })}>
                   {t('standing.stop')}
                 </Button>
@@ -86,7 +86,7 @@ export function StandingSection({
           </div>
         );
       })}
-      {member.bookable ? <Button onClick={() => onAsk({ kind: 'addStanding' })}>{t('standing.add')}</Button> : null}
+      {member.bookable ? <Button icon="add" onClick={() => onAsk({ kind: 'addStanding' })}>{t('standing.add')}</Button> : null}
     </section>
   );
 }

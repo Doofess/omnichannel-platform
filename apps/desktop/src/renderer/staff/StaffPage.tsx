@@ -43,7 +43,7 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
           {t('staff.title')}
         </h1>
         {q.data !== undefined ? (
-          <Button variant="primary" data-testid="staff-add" onClick={() => setActing({ mode: 'add' })}>
+          <Button variant="primary" icon="add" data-testid="staff-add" onClick={() => setActing({ mode: 'add' })}>
             {t('staff.add')}
           </Button>
         ) : null}
@@ -86,7 +86,7 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                 </div>
                 {editable ? (
                   <span className="st-actions">
-                    <Button variant="secondary" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
+                    <Button variant="secondary" icon="edit" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
                       {t('staff.changeRoles')}
                     </Button>
                     {own || !mayRemove(s.roles, role) ? null : (

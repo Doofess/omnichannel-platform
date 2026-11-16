@@ -64,7 +64,7 @@ export function MembersPage({
           {t('members.title')}
         </h1>
         {role ? (
-          <Button variant="primary" data-testid="members-register" onClick={() => setRegistering(true)}>
+          <Button variant="primary" icon="add" data-testid="members-register" onClick={() => setRegistering(true)}>
             {t('memberAdmin.register')}
           </Button>
         ) : null}

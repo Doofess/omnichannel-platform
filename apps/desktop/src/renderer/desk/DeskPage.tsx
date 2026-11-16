@@ -40,11 +40,11 @@ export function DeskPage({
       <div className="desk-col">
         <DeskToday branchId={branchId} role={role} refresh={refresh} onOpen={onOpenAppointment} seesTours={staff.seesTours} onOpenTour={onOpenTour} />
         <div className="desk-shortcuts">
-          <Button variant="primary" onClick={() => setBooking(true)}>
+          <Button variant="primary" icon="add" onClick={() => setBooking(true)}>
             {t('appointments.bookTitle')}
           </Button>
           {staff.booksOwnTours || staff.booksAnyTour ? (
-            <Button variant="primary" onClick={() => setNewTour(true)}>
+            <Button variant="primary" icon="add" onClick={() => setNewTour(true)}>
               {t('tours.new')}
             </Button>
           ) : null}
