@@ -333,12 +333,27 @@ describe('toMediaRefs', () => {
   });
 });
 
+describe('memoryObjectStore.read', () => {
+  it('honours maxBytes and fail()', async () => {
+    const s = memoryObjectStore();
+    s.put('a/b/staff_photo/1', new Uint8Array([1, 2, 3, 4]), 'image/png');
+    expect(await s.read('a/b/staff_photo/none', 10)).toBeNull();
+    const whole = await s.read('a/b/staff_photo/1', 4);
+    expect(whole).toMatchObject({ contentType: 'image/png' });
+    expect([...(whole as { bytes: Uint8Array }).bytes]).toEqual([1, 2, 3, 4]);
+    expect(await s.read('a/b/staff_photo/1', 3)).toBe('tooLarge');
+    s.fail(true);
+    await expect(s.read('a/b/staff_photo/1', 10)).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+  });
+});
+
 describe('disabledObjectStore (STORAGE_MODE unset or disabled)', () => {
   it('every method rejects with STORAGE_UNAVAILABLE', async () => {
     const s = disabledObjectStore();
     const calls = [
       () => s.signUpload('a/b'),
       () => s.stat('a/b'),
+      () => s.read('a/b', 1000),
       () => s.signReads(['a/b'], 900),
       () => s.remove(['a/b']),
     ];
