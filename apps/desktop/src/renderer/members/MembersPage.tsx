@@ -10,6 +10,7 @@ import { MemberList } from './MemberList';
 import { MemberPane } from './MemberPane';
 import { RegisterMemberDialog } from './RegisterMemberDialog';
 import './members.css';
+import { TitleIcon } from '../ui/TitleIcon';
 
 /**
  * Members (D261): the list on one side, the member page beside it. `selectedId` is the member opened from elsewhere
@@ -60,7 +61,8 @@ export function MembersPage({
   return (
     <section className="members" aria-labelledby="members-title">
       <div className="members-head">
-        <h1 id="members-title" className="members-title">
+        <h1 id="members-title" className="members-title page-title">
+          <TitleIcon name="group" />
           {t('members.title')}
         </h1>
         {role ? (

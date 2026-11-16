@@ -63,6 +63,13 @@ afterEach(() => {
 describe('title', () => {
   const title = (host: HTMLElement) => host.querySelector('[data-testid="desk-title"]')?.textContent;
 
+  it('the_title_carries_the_home_icon_and_keeps_the_greeting_D437', async () => {
+    const { host } = mount({}, 'receptionist', en, 'Dana Levi');
+    await flush();
+    expect(host.querySelector('h1 > svg[data-icon="home"]')).not.toBeNull();
+    expect(title(host)).toBe('Good morning, Dana Levi');
+  });
+
   it('greets the staff member by name', async () => {
     const { host } = mount({}, 'receptionist', en, 'Dana Levi');
     await flush();

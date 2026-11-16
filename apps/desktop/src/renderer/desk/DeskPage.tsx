@@ -12,6 +12,7 @@ import { DeskApprovals } from './DeskApprovals';
 import { DeskToday } from './DeskToday';
 import { greetingKey, msToNextGreeting, type GreetingKey } from './greeting';
 import './desk.css';
+import { TitleIcon } from '../ui/TitleIcon';
 
 const RECHECK_MS = 60_000;
 
@@ -58,7 +59,8 @@ export function DeskPage({
   const name = displayName?.trim() ?? '';
   return (
     <div className="desk">
-      <h1 id="desk-title" className="desk-title" data-testid="desk-title">
+      <h1 id="desk-title" className="desk-title page-title" data-testid="desk-title">
+        <TitleIcon name="home" />
         {name ? t('greeting.named', { greeting: t(key), name }) : t(key)}
       </h1>
       <div className="desk-col">

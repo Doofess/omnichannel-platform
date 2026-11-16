@@ -16,6 +16,7 @@ import { StaffCard, type CardViewer } from './StaffCard';
 import { TeamList } from './TeamList';
 import { useBranch, useCard, useExpiryReload, useOwnCard, useTeam } from './useBranch';
 import './branch.css';
+import { TitleIcon } from '../ui/TitleIcon';
 
 /**
  * Branch (D261, as Members): the team list on one side and, beside it, the branch page, or the card of the person
@@ -127,7 +128,8 @@ export function BranchPage({ branchId, role, staff }: { branchId: string; role: 
 
   return (
     <section className="branch" aria-labelledby="branch-title">
-      <h1 id="branch-title" className="branch-title">
+      <h1 id="branch-title" className="branch-title page-title">
+        <TitleIcon name="place" />
         {t('tabs.branch')}
       </h1>
       <div className="branch-body">

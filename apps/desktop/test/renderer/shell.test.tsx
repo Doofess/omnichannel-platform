@@ -3,6 +3,7 @@ import { powersOf } from './powers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../src/renderer/app/Providers';
 import { Shell } from '../../src/renderer/app/Shell';
+import { SECTION_ICON, sectionsFor } from '../../src/renderer/app/routes';
 import { useOpenMember } from '../../src/renderer/app/openMember';
 import { cleanup, installBridge, render, setNavigatorLanguage, stubMatchMedia } from './helpers';
 
@@ -87,6 +88,24 @@ describe('desk section', () => {
     cleanup();
     return labels;
   };
+
+  it('every_menu_item_has_its_section_icon_before_the_label_D437', () => {
+    const host = render(
+      <Providers me={en}>
+        <Shell section="calendar" onSection={() => {}} role="manager" desk requests sales staff>
+          <p>content</p>
+        </Shell>
+      </Providers>,
+    );
+    const items = [...host.querySelectorAll('nav button')];
+    const wanted = sectionsFor("manager", { requests: true, sales: true, desk: true, staff: true });
+    expect(items).toHaveLength(wanted.length);
+    items.forEach((b, i) => {
+      expect(b.firstElementChild?.getAttribute('data-icon')).toBe(SECTION_ICON[wanted[i]!]);
+      expect(b.firstElementChild?.nextElementSibling?.className).toBe('nav-label');
+    });
+    cleanup();
+  });
 
   it('shows for a receptionist and a manager, not for a trainer, a consultant or no role', () => {
     expect(navLabels('receptionist')).toContain('Home');

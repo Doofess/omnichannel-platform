@@ -108,6 +108,12 @@ const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.call
 const row = (host: ParentNode, id: string) => host.querySelector<HTMLElement>(`[data-testid="team-row-${id}"]`);
 
 describe('branch section', () => {
+  it('the_title_carries_the_place_icon_D437', async () => {
+    const { host } = mount('receptionist');
+    await flush();
+    expect(host.querySelector('h1 > svg[data-icon="place"]')).not.toBeNull();
+  });
+
   it("the team list shows each person's role and photo fallback initials", async () => {
     const { host } = mount('receptionist');
     await flush();

@@ -40,6 +40,12 @@ const option = (host: ParentNode, name: string) =>
   must([...host.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes(name)), `option ${name}`);
 
 describe('members section', () => {
+  it('the_title_carries_the_group_icon_D437', async () => {
+    const { host } = mount('manager');
+    await flush();
+    expect(host.querySelector('h1 > svg[data-icon="group"]')).not.toBeNull();
+  });
+
   it('a trainer sees only their trainees until All is on', async () => {
     const { host, call } = mount('trainer');
     await flush();

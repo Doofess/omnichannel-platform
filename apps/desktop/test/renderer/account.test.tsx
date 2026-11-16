@@ -60,6 +60,13 @@ beforeEach(() => stubMatchMedia(() => false));
 afterEach(cleanup);
 
 describe('settings page (D425, D426)', () => {
+  it('the_title_carries_the_settings_icon_D437', async () => {
+    install();
+    const host = mount('trainer');
+    await flush();
+    expect(host.querySelector('h1 > svg[data-icon="settings"]')).not.toBeNull();
+  });
+
   it('the_page_is_called_settings', async () => {
     install();
     const host = mount('trainer');
