@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
@@ -178,7 +179,7 @@ class StaffCalendarToursTest {
         runBlocking { vm.setView(CalendarView.week) }
         rule.waitUntil(5_000) { exists("tour-block-t1") && exists("week-grid") }
         runBlocking { vm.setView(CalendarView.month) }
-        rule.waitUntil(5_000) { exists("month-dot-$monday", unmerged = true) }
+        rule.waitUntil(5_000) { exists("month-chip-t1", unmerged = true) }
         runBlocking { vm.setView(CalendarView.list) }
         rule.waitUntil(5_000) { exists("tour-row-t1") }
         rule.onNodeWithTag("tour-row-t1").performScrollTo().performClick()
@@ -221,7 +222,7 @@ class StaffCalendarToursTest {
             StaffCalendarScreen(rec, onOpen = {}, onBook = { _, _, _ -> }, onBookTour = { d, g -> booked += d to g })
         }
         rule.waitUntil(5_000) { exists("week-body-$day") }
-        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 48f * density)) }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 72f * density)) }
         assertEquals(listOf(day to null), booked)
     }
 
@@ -290,6 +291,17 @@ class StaffCalendarToursTest {
         rule.waitForIdle()
         assertTrue("no empty message", !exists("tour-list-empty"))
         assertTrue(rule.onAllNodesWithText(NO_TOURS_HE).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `a tours entry month swipes to the next month`() {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        runBlocking { vm.start(); vm.select(monday); vm.setView(CalendarView.month) }
+        show(vm)
+        rule.waitUntil(5_000) { exists("month-pager-page-2026-11-01") }
+        rule.onNodeWithTag("month-pager").performTouchInput { swipeUp() }
+        rule.waitUntil(5_000) { vm.state.value.selected == LocalDate.of(2026, 12, 2) }
+        rule.waitUntil(5_000) { exists("month-pager-page-2026-12-01") }
     }
 
     private companion object {

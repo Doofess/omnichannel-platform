@@ -117,7 +117,8 @@ class Plan28FollowUpsTest {
         rule.waitUntil(5_000) { exists("unlink-load-error") }
         rule.onNodeWithTag("unlink-confirm").assertIsNotEnabled()
         rule.onNodeWithTag("unlink-retry").performScrollTo().performClick()
-        rule.waitUntil(5_000) { !exists("unlink-load-error") }
+        // The retry clears the error before its request goes out, so wait for the request, not only for the error to go.
+        rule.waitUntil(5_000) { fake.requestsTo("GET", couplePath).size == 2 && !exists("unlink-load-error") }
         assertEquals(2, fake.requestsTo("GET", couplePath).size)
     }
 

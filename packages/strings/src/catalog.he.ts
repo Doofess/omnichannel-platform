@@ -103,6 +103,9 @@ export const he: Record<StringKey, HeEntry> = {
   'account.myCard': 'הכרטיס שלי',
   'branch.edit': 'עריכת דף הסניף',
   'tabs.account': 'חשבון', // verbatim (S-06 title)
+  'tabs.settings': 'הגדרות',
+  'settings.title': 'הגדרות',
+  'settings.display': 'תצוגה',
 
 
   'inbox.title': 'התראות', // verbatim
@@ -215,6 +218,19 @@ export const he: Record<StringKey, HeEntry> = {
   'calendar.month.10': 'אוקטובר',
   'calendar.month.11': 'נובמבר',
   'calendar.month.12': 'דצמבר',
+  'calendar.monthShort.1': 'ינו׳',
+  'calendar.monthShort.2': 'פבר׳',
+  'calendar.monthShort.3': 'מרץ',
+  'calendar.monthShort.4': 'אפר׳',
+  'calendar.monthShort.5': 'מאי',
+  'calendar.monthShort.6': 'יוני',
+  'calendar.monthShort.7': 'יולי',
+  'calendar.monthShort.8': 'אוג׳',
+  'calendar.monthShort.9': 'ספט׳',
+  'calendar.monthShort.10': 'אוק׳',
+  'calendar.monthShort.11': 'נוב׳',
+  'calendar.monthShort.12': 'דצמ׳',
+  'calendar.monthFirstDay': '{day} ב{month}',
   'calendar.dayHeading': 'יום {weekday}, {day} ב{month}',
   'calendar.longDate': '{day} ב{month} {year}',
   'calendar.monthYear': '{month} {year}',

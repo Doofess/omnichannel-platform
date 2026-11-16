@@ -18,11 +18,6 @@ fun dateText(d: LocalDate): String = dayLabel(d)
 fun longDate(d: LocalDate): String =
     str(K.CALENDAR_LONG_DATE, "day" to ltr(d.dayOfMonth), "month" to str("calendar.month.${d.monthValue}"), "year" to ltr(d.year))
 
-/** "November 2026", the title of a month. */
-@Composable
-fun monthTitle(year: Int, month: Int): String =
-    str(K.CALENDAR_MONTH_YEAR, "month" to str("calendar.month.$month"), "year" to ltr(year))
-
 /** The title of a week of [days]: "1–7 November 2026", across months or years when it does. */
 @Composable
 fun weekTitle(days: List<LocalDate>): String {

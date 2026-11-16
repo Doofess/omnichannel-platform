@@ -174,24 +174,6 @@ class StaffCalendarViewModel(
         reload(force = false)
     }
 
-    /** One day, week or month back, by the view on show; the list has no period. */
-    suspend fun prev() = step(-1)
-
-    /** One day, week or month forward, by the view on show; the list has no period. */
-    suspend fun next() = step(1)
-
-    private suspend fun step(sign: Int) = mutex.withLock {
-        val s = _state.value
-        val moved = when (s.view) {
-            CalendarView.day -> s.selected.plusDays(sign.toLong())
-            CalendarView.week -> s.selected.plusDays(7L * sign)
-            CalendarView.month -> s.selected.plusMonths(sign.toLong())
-            CalendarView.list -> return@withLock
-        }
-        _state.update { it.copy(selected = moved) }
-        reload(force = false)
-    }
-
     /** Shows [id]'s calendar and remembers the choice for this role. A locked role, or a provider not offered, is ignored. */
     suspend fun setProvider(id: String) = mutex.withLock {
         val s = _state.value

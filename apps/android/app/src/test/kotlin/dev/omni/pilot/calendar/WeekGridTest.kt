@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import dev.omni.pilot.api.ActingRole
@@ -56,10 +57,15 @@ class WeekGridTest {
     private fun instant(day: LocalDate, hour: Int) = day.atTime(hour, 0).atZone(JerusalemTime.ZONE).toInstant().toString()
 
     private fun tapAt(day: LocalDate, hours: Float) {
-        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, hours * 48f * density)) }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, hours * 72f * density)) }
     }
 
     private fun actions(day: LocalDate) = rule.onNodeWithTag("week-body-$day").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions)
+
+    @Test fun `a day column is 17 hours of 72 dp`() {
+        show(ahead)
+        assertEquals(17 * 72f, rule.onNodeWithTag("week-body-${ahead[3]}").getBoundsInRoot().let { it.bottom.value - it.top.value }, 1f)
+    }
 
     @Test fun `a tap at 10-30 in a day column calls onSpot with 10-00`() {
         show(ahead)

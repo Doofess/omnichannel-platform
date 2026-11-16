@@ -2,10 +2,14 @@ package dev.omni.pilot.appointments.member
 
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.CalendarView
@@ -16,6 +20,14 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.ui.theme.OmniTheme
+import dev.omni.pilot.ui.theme.ThemePreference
+import dev.omni.pilot.strings.StringContext
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.strings.Form
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.LayoutDirection
 import dev.omni.pilot.testing.setOmni
 import java.io.File
 import java.time.DayOfWeek
@@ -54,6 +66,14 @@ class MemberAppointmentsScreenTest {
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
+    /** On screen, not just composed: a neighbour page may stay composed beside the one on show, clipped to nothing. */
+    private fun shown(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().any { it.boundsInRoot.width > 100f && it.boundsInRoot.height > 100f }
+
+    private fun pick(view: String) {
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.onNodeWithTag("calendar-view-$view").performClick()
+    }
+
     private fun show(trainer: Boolean = true, whatsapp: String? = null, opened: MutableList<String> = mutableListOf()) {
         fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
         fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(trainer = trainer)))
@@ -88,7 +108,7 @@ class MemberAppointmentsScreenTest {
     @Test fun `picking Week shows the week and remembers the choice`() {
         show()
         rule.waitUntil(5_000) { exists("appt-row-a1") }
-        rule.onNodeWithTag("calendar-view-week").performClick()
+        pick("week")
         rule.waitUntil(5_000) { exists("week-grid") }
         rule.waitUntil(5_000) { runBlocking { prefs.calendarView(ActingRole.member).first() } == CalendarView.week }
         // A member's week asks for confirmed appointments in range, never for free time.
@@ -104,13 +124,13 @@ class MemberAppointmentsScreenTest {
         fake.on("GET", "/branches/b1/appointments") { _ -> page(listOf(row)) }
         show()
         rule.waitUntil(5_000) { exists("appt-row-a2") }
-        rule.onNodeWithTag("calendar-view-week").performClick()
+        pick("week")
         rule.waitUntil(5_000) { exists("week-grid") && exists("appt-block-a2") }
         rule.waitForIdle()
         assertTrue("no count line in the week", !exists("view-count"))
         assertTrue(rule.onAllNodesWithText(hebrew(K.CALENDAR_COUNT_ONE)).fetchSemanticsNodes().isEmpty())
-        rule.onNodeWithTag("calendar-view-month").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("month-dot-$today"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        pick("month")
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("month-chip-a2"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         assertTrue("no count line in the month", !exists("view-count"))
         assertTrue(rule.onAllNodesWithText(hebrew(K.CALENDAR_COUNT_ONE)).fetchSemanticsNodes().isEmpty())
@@ -125,12 +145,86 @@ class MemberAppointmentsScreenTest {
         fake.on("GET", "/branches/b1/appointments") { _ -> page(listOf(row)) }
         show()
         rule.waitUntil(5_000) { exists("appt-row-a2") }
-        rule.onNodeWithTag("calendar-view-day").performClick()
+        pick("day")
         rule.waitUntil(5_000) { exists("appt-block-a2") }
         rule.onNodeWithTag("strip-day-$other").performClick()
         rule.waitUntil(5_000) { !exists("appt-block-a2") }
         rule.waitForIdle()
         assertTrue("no empty-day line", !exists("day-empty"))
         assertTrue(rule.onAllNodesWithText(hebrew(K.CALENDAR_EMPTY_DAY)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `a member has the top row, no heading and no switch`() {
+        show()
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        assertTrue(exists("calendar-title"))
+        assertTrue(exists("calendar-view-menu"))
+        assertTrue(!exists("calendar-view-day"))
+        assertTrue(rule.onAllNodesWithText(hebrew(K.TABS_APPOINTMENTS)).fetchSemanticsNodes().isEmpty())
+        pick("week")
+        rule.waitUntil(5_000) { exists("week-grid") }
+        assertTrue(!exists("week-header"))
+    }
+
+    @Test fun `a sideways swipe on the member's week moves a week`() {
+        show()
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        pick("week")
+        val sunday = JerusalemTime.weekOf(JerusalemTime.today()).first()
+        rule.waitUntil(5_000) { exists("week-pager-page-$sunday") }
+        rule.onNodeWithTag("week-pager").performTouchInput { swipeRight() }
+        rule.waitUntil(5_000) { shown("week-pager-page-${sunday.plusWeeks(1)}") && !shown("week-pager-page-$sunday") }
+        assertTrue("Today comes back", exists("calendar-today"))
+    }
+
+    @Test fun `a swipe up on the member's month moves a month`() {
+        show()
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        pick("month")
+        val first = JerusalemTime.today().withDayOfMonth(1)
+        rule.waitUntil(5_000) { exists("month-pager-page-$first") }
+        rule.onNodeWithTag("month-pager").performTouchInput { swipeUp() }
+        rule.waitUntil(5_000) { shown("month-pager-page-${first.plusMonths(1)}") && !shown("month-pager-page-$first") }
+    }
+
+    @Test fun `the member's day view swipes the strip a week and the timeline a day`() {
+        show()
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        pick("day")
+        val today = JerusalemTime.today()
+        val sunday = JerusalemTime.weekOf(today).first()
+        rule.waitUntil(5_000) { exists("strip-pager-page-$sunday") && exists("day-pager-page-$today") }
+        rule.onNodeWithTag("day-pager").performTouchInput { swipeRight() }
+        rule.waitUntil(5_000) { exists("day-pager-page-${today.plusDays(1)}") }
+        rule.onNodeWithTag("strip-pager").performTouchInput { swipeRight() }
+        rule.waitUntil(5_000) { exists("strip-pager-page-${sunday.plusWeeks(1)}") }
+    }
+
+    @Test fun `a day opened from the month stays open after the screen is recreated`() {
+        fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(trainer = true)))
+        fake.on("GET", "/public/branches/b1", Answer.ok(MemberFixtures.branch(null)))
+        val vm = MemberAppointmentsViewModel(fake.api, MemberFixtures.acting(fake))
+        val tester = StateRestorationTester(rule)
+        tester.setContent {
+            OmniTheme(ThemePreference.light, LayoutDirection.Rtl) {
+                CompositionLocalProvider(LocalStrings provides StringContext(Lang.he, Form.slash)) {
+                    MemberAppointmentsScreen(vm, prefs, onOpen = {}, onBookSelf = {})
+                }
+            }
+        }
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        pick("month")
+        val today = JerusalemTime.today()
+        val day = today.withDayOfMonth(if (today.dayOfMonth == 1) 2 else 1)
+        rule.waitUntil(5_000) { exists("month-day-$day") }
+        rule.onNodeWithTag("month-day-$day").performClick()
+        rule.waitUntil(5_000) { exists("day-pager-page-$day") }
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        rule.waitForIdle()
+        assertTrue("the Day view is still on show", exists("day-pager"))
+        assertTrue("the same day is selected", exists("day-pager-page-$day"))
+        assertTrue("not back on the month", !exists("month-grid"))
     }
 }

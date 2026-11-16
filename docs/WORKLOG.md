@@ -3991,3 +3991,102 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** task 8 (L07) once the user's picture (or the go-ahead to start from a common phone calendar's month view) is in.
 
 **Commit or PR / uncommitted work:** commit `fix: review follow-ups of PR #117`, pushed on its own branch `fix/change-list-follow-ups` with `main` merged in, for its own PR; `feat/android-change-list` continues from the same commit. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 8 (L07): tall month cells, one line per appointment, taller week hours (D421)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/MonthGrid.kt` (rewritten: appointments and tours in, one chip per item), `calendar/WeekGrid.kt` (72 dp an hour), `appointments/staff/StaffCalendarScreen.kt` and `appointments/member/MemberAppointmentsScreen.kt` (their `MonthBody`), the tests `calendar/MonthGridTest.kt`, `calendar/WeekGridTest.kt`, `appointments/staff/StaffCalendarScreenTest.kt`, `appointments/staff/StaffCalendarToursTest.kt` and `appointments/member/MemberAppointmentsScreenTest.kt`; `docs/DECISIONS.md` (D421 rulings), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan, this entry.
+
+**What happened:** built to the plan's task 8 section from the user's Outlook picture and answers. A `worker` wrote the tests and the code; Claude checked the diff and made the chips and the "+N" line part of their day for a screen reader (the worker had made each chip a stop of its own that read a bare time), with a test.
+
+**Decision source:** D421, the user's list item and their answers of 2026-11-15. Claude's rulings, added to the row: a day cell is one screen-reader stop; today's circle shows only in the shown month. Also ruled: a height the screen does not bound gives 64 dp weeks (both screens bound it).
+
+**Verification:** worker: the new tests did not compile against the old `MonthGrid` (its signature changed), then the affected classes and the full `testDebugUnitTest` (1974) passed. Claude: the screen-reader test failed with the chips' own semantics (two chip nodes in the merged tree) and passes without; `bash scripts/android-gate.sh`: `1975 tests passed, lint, APK, drift, kotlin models, strings and calendar vectors ok`.
+
+**Open questions / blockers:** none.
+
+**Next action:** the user checks task 8 on the emulator (as the manager a month with several appointments on a day, "+N", a tap opening the day, today and the selected day, a tours entry's month, a member's own month, the week's taller hours, dark mode); then L09 and L10 (role on Account, Account becomes Settings).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): tall month cells with one line per appointment, taller week hours (D421)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-15 - Claude - Task 9 (L07 follow-ups): a swipe moves the period, an Outlook-like top and month grid (D422, D423)
+
+**Changed files:** new `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/PeriodPager.kt` and `calendar/CalendarTopBar.kt`; `calendar/MonthGrid.kt` (weekday row in the grid, `MonthDayNumber`); `appointments/staff/StaffCalendarScreen.kt` and `appointments/member/MemberAppointmentsScreen.kt` (top row, pagers, no period headers); `calendar/ViewSwitch.kt` removed; `packages/strings/src/catalog.he.ts` and `catalog.en.ts` (`calendar.monthShort.1`-`12`, `calendar.monthFirstDay`) and the generated Kotlin strings; tests: new `calendar/PeriodPagerTest.kt` and `calendar/CalendarTopBarTest.kt`, `calendar/MonthGridTest.kt`, `appointments/staff/StaffCalendarScreenTest.kt`, `StaffCalendarToursTest.kt`, `appointments/member/MemberAppointmentsScreenTest.kt`; `docs/DECISIONS.md` (a D422 ruling), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan, this entry.
+
+**What happened:** after approving task 8 the user asked to drop the calendar arrows and move between periods by scrolling as in Outlook for iOS, then sent a picture of Outlook's top row and month grid; their answers are D422 and D423 (all recommended options). A `worker` wrote the tests and the code. Claude's review found that the calendar, which reads one period at a time, could answer two quick swipes late and pull the view back a period before moving it on, and that a swipe there and back before it answered could leave it on the wrong period; `PeriodPager` now tracks the report still on its way, with two tests.
+
+**Decision source:** D422 and D423, the user's statements and answers of 2026-11-15. Claude's rulings in the rows, plus: Today does not jump while a finger is dragging; on a member's screen the top row sits above the workouts-left line; the Hebrew "1 בנוב׳" keeps the text's own direction while plain day numbers stay left to right.
+
+**Verification:** worker: 40 of 81 tests red against stubs, then 81 green, the full `testDebugUnitTest` 2013 passed, strings tests 38 passed, `typecheck` exit 0; Claude's first gate run on the worker's code: 2013 passed, all checks ok. The two new pager tests failed on the worker's pager (the view pulled back; the way back not reported) and pass with the fix; pager, calendar and screen classes green; `bash scripts/android-gate.sh` on the final code: `2015 tests passed, lint, APK, drift, kotlin models, strings and calendar vectors ok (after a rerun: the first run failed once on an unrelated members test, fixed in its own commit)`.
+
+**Open questions / blockers:** the user's approval of the new Hebrew (ינו׳ פבר׳ מרץ אפר׳ מאי יוני יולי אוג׳ ספט׳ אוק׳ נוב׳ דצמ׳ and "1 בנוב׳"). Not covered by a test: whether TalkBack reaches the pagers' previous/next actions on a device, and a swipe in a month short enough to scroll inside the pager.
+
+**Next action:** the user checks task 9 on the emulator and approves the Hebrew; then L09 and L10.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): swipe between periods and an Outlook-like calendar top (D422, D423)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-16 - Claude - Task 9 approved; task 10: dark mode is a dark grey (D424)
+
+**Changed files:** `packages/client-core/src/theme.ts` (dark `bg`, `surface`, `border`, `glassTint`, `glassSolid`); `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/theme/Tokens.kt` (dark `bg`, `surface`, `border`, `raised`); `apps/android/app/src/test/kotlin/dev/omni/pilot/ui/theme/TokensTest.kt`; `docs/DECISIONS.md` (D424), `AGENTS.md`, `docs/pilot/README.md`, `docs/pilot/SCREEN_JOURNEYS.md`, `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, `docs/superpowers/plans/2026-11-11-android-change-list.md` (task 9 approved, L31 and task 10), `FILE_MANIFEST.json`.
+
+**What happened:** after the PC restart the emulator, the local stack and the dev API were started again. The user approved task 9 (D422, D423) and its Hebrew (the short month names and "1 + month"). They then asked for dark mode's black to become a dark grey; they chose charcoal `#1F1F1F` and both apps. The dark colours live once in `packages/client-core` and are mirrored in the Android tokens, so both changed together; the Windows app shows them from its next published version (none was published here).
+
+**Decision source:** D424, the user's statement and answers of 2026-11-16. Claude's proposal within it: the steps above the page (cards `#2A2A2A`, Android windows `#303030`, borders `#3D3D3D`). Left as it was: the dark text on the Material error colour (`onError`, `#0B0B0B`), which is text on pink and not a page colour.
+
+**Verification:** `TokensTest` with the new values first: 4 tests completed, 1 failed; after the change the theme tests and the two pixel test classes pass; `typecheck` exit 0; the Windows app's tests: 84 files, 1022 tests passed; `bash scripts/android-gate.sh`: exit 0, `2015 tests passed`, tests, APK, drift, kotlin models, strings and calendar vectors ok. Installed on the emulator in dark mode and looked at Home in a screenshot: grey page, lighter cards, yellow buttons and the bottom bar read well. Not looked at: the Windows app on screen.
+
+**Open questions / blockers:** the user's check of the grey on the emulator (task 10 step 4).
+
+**Next action:** the user checks task 10; then L09 and L10 (role on Account, Account becomes Settings), questions first, next free decision D425.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(theme): dark mode is a dark grey, not black (D424)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-16 - Claude - Task 10 approved; task 11 (L09, L10): the Account tab becomes Settings (D425, D426)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/account/SettingsScreen.kt` (was `AccountScreen.kt`) and `account/AppointmentColoursSection.kt` (was `AppointmentColoursScreen.kt`); `shell/Tabs.kt` (`Tab.Settings`, the gear, no `account/colours` route, the colours model kept under `Home:colours`); `packages/strings/src/catalog.he.ts` and `catalog.en.ts` (`tabs.settings`, `settings.title`, `settings.display`) and the generated Kotlin strings; tests: `account/SettingsScreenTest.kt` (was `AccountScreenTest.kt`), `account/AppointmentColoursSectionTest.kt` (was `AppointmentColoursScreenTest.kt`), `shell/TabStackNavigationTest.kt`, `shell/AppointmentsNavigationTest.kt`, `shell/AppRootTest.kt`, `RoleNamesTest.kt`, `testing/ComposeHelpers.kt` (`meJson` takes a staff name); `docs/DECISIONS.md` (D425, D426), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the plan, `FILE_MANIFEST.json`.
+
+**What happened:** the user approved task 10 (the dark grey) and answered the questions for items 9 and 10: one Settings screen with sections, and the acting role under the name. A `worker` wrote the tests and the code to the plan's task 11; Claude read the code and ran the gate. In the navigation tests one case about the colours page itself was removed (`Account opens the colours screen and the Account tab stays selected`); the case that used the colours page as "a tab with a page open" now opens a notice on the Inbox tab; the role-switch case now checks that the colours on Settings stay one model; the others only follow the new tab key and wait for `sign-out` in place of `colours-link`. No case about the bottom bar's behaviour was dropped.
+
+**Decision source:** D425 and D426, the user's statements of 2026-11-11 and answers of 2026-11-16. Claude's rulings in the rows, plus the worker's: the colours are read again each time the Settings tab is shown, as the old page did on opening (a failed re-read keeps the list on show with a retry); the name shows whenever the branch entry carries a display name; the role line is the role's name alone in muted text; the order test runs in a tall window because a node scrolled out of the window has no bounds. `tabs.account` and `account.title` stay: the Windows app reads both.
+
+**Verification:** worker: the five changed test classes did not compile before the code (two unresolved references), then 103 tests in the six touched classes passed, strings tests 38 passed, `typecheck` exit 0, its gate run 2024 passed. Claude's own run of `bash scripts/android-gate.sh` on the same code: exit 0, `2024 tests passed`, tests, APK, drift, kotlin models, strings and calendar vectors ok (it finished within a minute: Gradle took the test results of the worker's run, the code being the same). Installed on the emulator. Not covered by a test: the look of the card and the headings on a device, and TalkBack reading the two headings.
+
+**Open questions / blockers:** the user's check of task 11 and their approval of the new Hebrew (הגדרות, תצוגה). A member has no name on Settings until the app receives one (item 12 needs it too).
+
+**Next action:** the user checks task 11; then a PR for tasks 8 to 11 through `pre-merge-review`, and L11 (the bottom bar forgets open sub-screens).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, commit `feat(android): the Account tab becomes Settings with the role and the colours on it (D425, D426)`, not pushed. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-16 - Claude - Review fixes for PR #121; the local seed gives the branch page pictures
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/PeriodPager.kt`, `calendar/MonthGrid.kt`, `appointments/member/MemberAppointmentsScreen.kt`, `appointments/staff/StaffCalendarScreen.kt`; tests `calendar/PeriodPagerTest.kt`, `calendar/MonthGridTest.kt`, `appointments/member/MemberAppointmentsScreenTest.kt`; `apps/api/src/local-seed/pictures.ts` (new), `local-seed/cli.ts`, `local-seed/write.ts` (a comment), `apps/api/test/local-seed/pictures.test.ts` (new); `docs/research/APPOINTMENT_COLOURS.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**What happened:** two things on the branch of PR #121.
+
+1. The code review of PR #121 (`/code-review high`, head `80e1fb1c`) reported ten points; each was checked against the code. Fixed: the member screen kept the tapped day but lost the opened Day view when the screen was recreated (`drilled` is now saved); the day number's pill in a month cell had a fixed 22 dp height and cut the text at a large font (it now grows like the chips, and the line count uses the same height); `PeriodPager` kept one waiting report and ignored any period that was not it, so an outside change that overtook a swipe's answer within one frame left the pager on the swiped page until the next swipe (it now keeps the waiting reports in order: an earlier report's period is a late answer, any other period is an outside change the pager follows); an unused `val week` in the staff `DayBody`. The dark appointment colours were recomputed against the dark greys of D424 and added to the research doc (all 5.20:1 or more; no colour changed). Not changed, with the reason recorded on the PR: the neighbouring page's appointments during a swipe, today's date across midnight, the Month grid's own scroll inside the pager, the four pager call sites, the `tabs.account` string, the colour window's state in the retained model.
+2. The user reported that the pictures were gone from the Branch tab. Cause: the local database was reset on 2026-11-15 before the checks of PR #117, which removed the pictures uploaded by hand (`storage.objects` empty, the page's picture slots empty); no code change removed them. `seed:local` did not seed pictures. It now does: `seedBranchPictures` writes one 1600 x 900 background and six 800 x 800 gallery pictures (PNG, colour blocks generated in code, no file in the repo) through the API's object store to local Storage, then the `app.media_objects` rows (`attached`) and the page's slots in one transaction. It fills only what is empty and uploads nothing on a second run. If the local stack's key cannot be read or Storage does not answer, the seed says so in one line and the rest runs as before.
+
+**Decision source:** the user's report of 2026-11-16 ("the pictures are gone from the branch tab") and the review's findings. Claude's rulings: synthetic pictures generated in code in place of sample photos; the uploader of the seeded pictures is the seed account; in the pager, a swipe there and back whose two answers arrive apart still moves the pager there and back once (it ends on the right page; the pager cannot tell this from two answers in one frame followed by an outside change).
+
+**Verification:** Claude ran: `PeriodPagerTest` red on the new case (`an outside change that overtakes a swipe's answer in the same frame still moves the pager`, timeout), then 13 of 13; `MemberAppointmentsScreenTest` 11, `MonthGridTest` 20, `StaffCalendarScreenTest` 17 passed; `bash scripts/android-gate.sh`: exit 0, 2027 tests passed, on the second run; the first run failed on one test this branch does not touch (`BranchTabScreenTest`, `a gallery tap pops the picture out over the tab at that picture and a tap on the scrim returns to the tab`, `LayoutNode should be attached to an owner`) while a typecheck ran beside it; `vitest run --project api test/local-seed`: 6 files, 71 tests passed; `typecheck` exit 0. The worker saw its two new tests red before the fixes (the Day view not on show after the restore; a 22 dp pill where the text needs more). `seed:local` run on the local stack: `branch_pictures: 7`; 7 objects in the `media` bucket with the size and type of their rows; the Branch tab on the emulator shows the background and the gallery. One run of the gate by the worker failed on `Plan28FollowUpsTest` (`back pressed in the same frame as the confirm does not close the window`, `CalledFromWrongThreadException` after 60 s), a test this branch does not touch; it passed alone and in Claude's run.
+
+**Open questions / blockers:** none for this PR. The user chose three changes to media storage on 2026-11-16 (keep replaced files 8 days; the server refuses pictures that carry metadata; small versions made by the app at upload, with a picture cache on the Android device): they get their own plan and branch.
+
+**Next action:** a second review of the new head, the record, then the merge of PR #121; then the media storage plan for the user to read, and L11.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, PR #121, commits `fix(android): review follow-ups for the calendar pager, month grid and member day view` and `feat(seed): seed:local gives the branch page pictures`. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-16 - Claude - Second review round of PR #121
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/CalendarTopBar.kt` (`todayIsAway`), `calendar/DateText.kt`, `appointments/staff/StaffCalendarScreen.kt`, `appointments/staff/StaffCalendarViewModel.kt`, `appointments/member/MemberAppointmentsScreen.kt`; tests `calendar/CalendarTopBarTest.kt`, `appointments/staff/StaffCalendarViewModelTest.kt`, `appointments/staff/StaffCalendarScreenTest.kt`; `apps/api/src/local-seed/cli.ts`; `FILE_MANIFEST.json`.
+
+**What happened:** the second `/code-review high` (head `f29e6331`) reported nine points. Changed: the seed's key read passed the repo root as an argument through the Windows shell, which joins arguments unquoted, so a checkout path with a space would have broken it; the root is now the working directory and the arguments are fixed words. The "is today off screen" check, copied in the staff and member screens, is one function, `todayIsAway`. Code with no caller left after the swipe pagers is removed: `monthTitle`, and the staff model's `prev()`, `next()` and `step` (their tests now use `select`; one test that only checked the selected date after `next()` is removed, `next moves a day in day view and a week in week view`). Not changed, with the reason recorded on the PR: each day or week page positions its own scroll; the Month grid's own scroll inside the pager; the "+N" line at a very large font (measured: it stays inside its cell); a report the screen never applies (neither screen drops one); today's date across midnight; the dark error text colour.
+
+**Decision source:** the review's findings; no product decision.
+
+**Verification:** Claude ran `bash scripts/android-gate.sh`: exit 0, 2027 tests passed; `vitest run --project api test/local-seed`: 6 files, 71 tests passed; `tsc -p apps/api/tsconfig.json` exit 0; `seed:local` a second time on the local stack: the key was read, `branch_pictures: 0` (nothing added). The worker tried to make a test fail for the "+N" line at three times the font size and could not: the line is 8 dp tall there and inside its cell, so that code is unchanged.
+
+**Open questions / blockers:** none.
+
+**Next action:** the third review of the new head, the record, the merge of PR #121.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, PR #121, commit `fix: second review round for PR #121`. The trimmed `CLAUDE.md` is left uncommitted for the user's review.

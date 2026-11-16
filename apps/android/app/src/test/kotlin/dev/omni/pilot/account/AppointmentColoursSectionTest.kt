@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h800dp")
-class AppointmentColoursScreenTest {
+class AppointmentColoursSectionTest {
     @get:Rule val rule = createComposeRule()
     private val fake = FakeApi()
 
@@ -42,7 +42,7 @@ class AppointmentColoursScreenTest {
     private fun show(vararg reads: Answer) {
         fake.on("GET", "/me/colours", *reads)
         val vm = AppointmentColoursViewModel(fake.api, CoroutineScope(Dispatchers.Unconfined))
-        rule.setOmni { AppointmentColoursScreen(vm) }
+        rule.setOmni { AppointmentColoursSection(vm) }
     }
 
     @Test fun `lists each type with its colour`() {

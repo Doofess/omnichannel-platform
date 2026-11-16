@@ -35,16 +35,17 @@ import dev.omni.pilot.api.model.FreeWindow
 import dev.omni.pilot.appointments.AppointmentRow
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.WeekStrip
+import dev.omni.pilot.calendar.CalendarTopBar
 import dev.omni.pilot.calendar.DayTimeline
+import dev.omni.pilot.calendar.PeriodPager
+import dev.omni.pilot.calendar.carryInto
+import dev.omni.pilot.calendar.periodStart
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.MonthGrid
-import dev.omni.pilot.calendar.PeriodHeader
-import dev.omni.pilot.calendar.ViewSwitch
 import dev.omni.pilot.calendar.WeekGrid
 import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.todayIsAway
 import dev.omni.pilot.calendar.groupByDay
-import dev.omni.pilot.calendar.monthTitle
-import dev.omni.pilot.calendar.weekTitle
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
@@ -63,6 +64,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -89,6 +91,11 @@ fun firstOfferedStart(window: FreeWindow, offered: List<dev.omni.pilot.api.model
  * show the tours of that giver, the plus button opens New tour ([onBookTour] gets the day and the giver, null for My
  * tours) and a tour opens through [onOpenTour].
  *
+ * The top row is [CalendarTopBar] (D423: the month title, Today only while today is not on show, the view menu); no body
+ * has arrows or a period header. A swipe moves the period (D422): the Day timeline by day, the Week grid and the Day's
+ * week strip by week (sideways, in reading order), the Month grid by month (up and down), each through a [PeriodPager]
+ * that gives a screen reader the previous and next words as actions.
+ *
  * In the Week view a tap on an empty spot of a day column does what the plus button does, for that day, under the same
  * conditions (D420): it books at the tapped hour, or opens New tour on a tour entry.
  */
@@ -112,11 +119,14 @@ fun StaffCalendarScreen(
     val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("staff-calendar")) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                str(K.TABS_APPOINTMENTS),
-                style = MaterialTheme.typography.headlineSmall,
-                color = c.text,
-                modifier = Modifier.padding(top = 24.dp).semantics { heading() },
+            val today = JerusalemTime.today()
+            val away = todayIsAway(state.view, state.selected, today)
+            CalendarTopBar(
+                view = state.view,
+                selected = state.selected,
+                onView = { v -> scope.launch { vm.setView(v) } },
+                onToday = if (away) ({ scope.launch { vm.select(today) } }) else null,
+                modifier = Modifier.padding(top = 24.dp),
             )
             ProviderPicker(
                 providers = state.providers,
@@ -127,7 +137,6 @@ fun StaffCalendarScreen(
                 tourKey = state.tourKey,
                 onTours = { key -> scope.launch { vm.setTours(key) } },
             )
-            ViewSwitch(selected = state.view, onSelect = { v -> scope.launch { vm.setView(v) } })
             state.error?.let { ref ->
                 Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("calendar-error"))
             }
@@ -173,7 +182,6 @@ private fun DayBody(
     onOpenTour: (String) -> Unit,
 ) {
     val selected = state.selected
-    val week = JerusalemTime.weekOf(selected)
     val provider = state.provider
     val onFree: ((FreeWindow) -> Unit)? = if (state.tourKey == null && provider != null && state.canBook) {
         { window -> onBook(selected, firstOfferedStart(window, state.offered), provider.id) }
@@ -181,27 +189,31 @@ private fun DayBody(
         null
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PeriodHeader(
-            title = dateText(selected),
-            prevLabel = str(K.CALENDAR_PREV_DAY),
-            nextLabel = str(K.CALENDAR_NEXT_DAY),
-            onPrev = { scope.launch { vm.prev() } },
-            onNext = { scope.launch { vm.next() } },
-            onToday = if (JerusalemTime.today() == selected) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
-            testTag = "day-header",
-        )
-        WeekStrip(week, selected, onSelect = { d -> scope.launch { vm.select(d) } })
-        DayTimeline(
-            day = selected,
-            appts = state.appts,
-            free = state.free,
-            onAppointment = onOpen,
-            onFree = onFree,
-            modifier = Modifier.weight(1f),
-            viewer = vm.role,
-            tours = state.tours,
-            onTour = onOpenTour,
-        )
+        PeriodPager(
+            period = periodStart(selected, ChronoUnit.WEEKS), unit = ChronoUnit.WEEKS, vertical = false,
+            prevLabel = str(K.APPOINTMENTS_PREV_WEEK), nextLabel = str(K.APPOINTMENTS_NEXT_WEEK),
+            onShow = { start -> scope.launch { vm.select(carryInto(selected, start, ChronoUnit.WEEKS)) } },
+            testTag = "strip-pager",
+        ) { start -> WeekStrip(JerusalemTime.weekOf(start), selected, onSelect = { d -> scope.launch { vm.select(d) } }) }
+        PeriodPager(
+            period = selected, unit = ChronoUnit.DAYS, vertical = false,
+            prevLabel = str(K.CALENDAR_PREV_DAY), nextLabel = str(K.CALENDAR_NEXT_DAY),
+            onShow = { d -> scope.launch { vm.select(d) } },
+            testTag = "day-pager", modifier = Modifier.weight(1f),
+        ) { day ->
+            val current = day == selected
+            DayTimeline(
+                day = day,
+                appts = state.appts,
+                free = if (current) state.free else emptyList(),
+                onAppointment = onOpen,
+                onFree = if (current) onFree else null,
+                modifier = Modifier.fillMaxSize(),
+                viewer = vm.role,
+                tours = state.tours,
+                onTour = onOpenTour,
+            )
+        }
     }
 }
 
@@ -231,21 +243,17 @@ private fun WeekBody(
         null
     }
     val spotLabel = if (state.tourKey != null) str(K.TOURS_NEW) else str(K.APPOINTMENTS_ADD_BOOKING)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PeriodHeader(
-            title = weekTitle(week),
-            prevLabel = str(K.APPOINTMENTS_PREV_WEEK),
-            nextLabel = str(K.APPOINTMENTS_NEXT_WEEK),
-            onPrev = { scope.launch { vm.prev() } },
-            onNext = { scope.launch { vm.next() } },
-            onToday = if (JerusalemTime.today() in week) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
-            testTag = "week-header",
-        )
+    PeriodPager(
+        period = week.first(), unit = ChronoUnit.WEEKS, vertical = false,
+        prevLabel = str(K.APPOINTMENTS_PREV_WEEK), nextLabel = str(K.APPOINTMENTS_NEXT_WEEK),
+        onShow = { start -> scope.launch { vm.select(carryInto(selected, start, ChronoUnit.WEEKS)) } },
+        testTag = "week-pager", modifier = modifier,
+    ) { start ->
         WeekGrid(
-            week, state.appts,
+            JerusalemTime.weekOf(start), state.appts,
             onDay = { d -> scope.launch { vm.openDay(d) } },
             onAppointment = onOpen,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxSize(),
             viewer = vm.role,
             tours = state.tours,
             onTour = onOpenTour,
@@ -259,20 +267,18 @@ private fun WeekBody(
 private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, modifier: Modifier) {
     val selected = state.selected
     val first = selected.withDayOfMonth(1)
-    val counts = remember(state.appts, state.tours) {
-        (state.appts.map { JerusalemTime.localDate(it.starts_at) } + state.tours.map { JerusalemTime.localDate(it.starts_at) }).groupingBy { it }.eachCount()
-    }
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PeriodHeader(
-            title = monthTitle(first.year, first.monthValue),
-            prevLabel = str(K.CALENDAR_PREV_MONTH),
-            nextLabel = str(K.CALENDAR_NEXT_MONTH),
-            onPrev = { scope.launch { vm.prev() } },
-            onNext = { scope.launch { vm.next() } },
-            onToday = if (JerusalemTime.today().withDayOfMonth(1) == first) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
-            testTag = "month-header",
+    PeriodPager(
+        period = first, unit = ChronoUnit.MONTHS, vertical = true,
+        prevLabel = str(K.CALENDAR_PREV_MONTH), nextLabel = str(K.CALENDAR_NEXT_MONTH),
+        onShow = { start -> scope.launch { vm.select(carryInto(selected, start, ChronoUnit.MONTHS)) } },
+        testTag = "month-pager", modifier = modifier,
+    ) { month ->
+        MonthGrid(
+            month.year, month.monthValue, state.appts, selected,
+            onDay = { d -> scope.launch { vm.openDay(d) } },
+            modifier = Modifier.fillMaxSize(),
+            tours = state.tours,
         )
-        MonthGrid(first.year, first.monthValue, counts, selected, onDay = { d -> scope.launch { vm.openDay(d) } })
     }
 }
 

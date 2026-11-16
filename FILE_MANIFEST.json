@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 23846,
-      "sha256": "15b4e7431082ba3c8331d0611139158022e81b5122a3b37f783b7127ca6b1ec6"
+      "bytes": 23879,
+      "sha256": "e1c2b9e3e137519486c7b9cd6b80a69d0286192a2e75b9450ad37cc16d49d5b7"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 293639,
-      "sha256": "b6395c2fa211c276f83ae563c7d3f9e0717c95dd7cec7628f34e6946b53cc47d"
+      "bytes": 306635,
+      "sha256": "cc5672085599097a951ba1c835ee6c35d853fa8fc6cda19088026b919c56e7e7"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 70984,
-      "sha256": "5792d0f32c3469bb1bdaef94c2a01936306044fdc9bfcf86ddbec87106d90358"
+      "bytes": 74907,
+      "sha256": "25d4b2586a3eecf9c7e3610f563f6d6c933920f9dba7bb84d08b262d210e3a75"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 30060,
-      "sha256": "38e684033a60214ee8bab9c50dda90f27c5ef69ee8f7d02c5f07de14ebb45156"
+      "bytes": 30093,
+      "sha256": "f0e7684df836a94c166f7e8e1a690a8cdacd2254818b684e311955251513334f"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -685,8 +685,8 @@
     },
     {
       "path": "docs/pilot/SCREEN_JOURNEYS.md",
-      "bytes": 23606,
-      "sha256": "9bd0aeb7f1fbedc6b48f99348e2476ecd0a765062d61dbbf56a946e233e23c4d"
+      "bytes": 23674,
+      "sha256": "4a18b7036c09c0b49a9eaccac309cd447afcd81e27845782fb501998b3591940"
     },
     {
       "path": "docs/pilot/SMS_AND_SIGNIN_RESEARCH.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 81021,
-      "sha256": "901392fa149857279c02e96f52ea2dc9fcadec8b55c1f850e02e4a64f260dad9"
+      "bytes": 82987,
+      "sha256": "df95a8ffc1ee27d16a9d639c9ba1fcb8ea4ba5aec14f927c5ebb5a8c768abfd6"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 591700,
-      "sha256": "19190ef3a816a31f037c74e068445e2524f246b4eb26832b77e0718c66d9a084"
+      "bytes": 611310,
+      "sha256": "1d0e6ba15ada76401eb30e2de45d4b32b4938027fcabd28d6f914252381014c7"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 42003,
-      "sha256": "b3339d238774ad011f4ef04839e28063ee60555d30d69927e77acdaa77ffee44"
+      "bytes": 42555,
+      "sha256": "fe4d1e7a2283bd3c71755409784c4d8ea18e18601e147dc00548239709a1138e"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 54675,
-      "sha256": "88d6c7dd00564464355166bad6e0ffdf91ecdd9e4951691e9e240ed46d1a419e"
+      "bytes": 55296,
+      "sha256": "8b5d74792d87b1a7f3b59e3ed7c0a4ae00a9588d953137eb6ba88f411dc18332"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1695,8 +1695,8 @@
     },
     {
       "path": "docs/research/APPOINTMENT_COLOURS.md",
-      "bytes": 24197,
-      "sha256": "f7d9488080f5ab224d7110b3ee3cef815e24f874ad89e192098198e96971b6fd"
+      "bytes": 24809,
+      "sha256": "3fd411543016bce923197b9a61ffdf9f8aad3fec86a891b1048c1d5a2f71aae4"
     },
     {
       "path": "docs/research/ISRAELI_HOLIDAYS.md",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 39949,
-      "sha256": "eebf30efe9ef49e330eb49650d11e57e27c3889c92afbea89c06bf790301be78"
+      "bytes": 64499,
+      "sha256": "c2782ae0d9aa5fd12267eff84d9f1cf8fbe36167a45e993f7da1dccb40fdbe50"
     }
   ]
 }
