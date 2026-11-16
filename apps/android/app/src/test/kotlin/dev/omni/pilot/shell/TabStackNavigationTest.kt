@@ -441,6 +441,69 @@ class TabStackNavigationTest {
         assertTrue("not Home", !exists("home"))
     }
 
+    private fun openNotice() {
+        val item = notice("Moved", "2026-10-29T10:01:00Z")
+        env!!.fake.on("GET", "/branches/b1/me/notifications", list(item))
+        env!!.fake.on("GET", "/branches/b1/me/notifications/n1", Answer.ok(item))
+        tab("inbox")
+        rule.waitUntil(5_000) { exists("inbox-item-n1") }
+        rule.onNodeWithTag("inbox-item-n1").performClick()
+        rule.waitUntil(5_000) { exists("inbox-detail") }
+    }
+
+    @Test fun `Home opens on its own first screen while another tab has a page open (L11)`() {
+        staff("manager")
+        openNotice()
+        tab("home")
+        rule.waitUntil(5_000) { exists("home") }
+        rule.onNodeWithTag("tab-home").assertIsSelected()
+        assertTrue("Home shows the notice", !exists("inbox-detail"))
+        tab("inbox")
+        rule.waitUntil(5_000) { exists("inbox-detail") }
+        rule.onNodeWithTag("tab-inbox").assertIsSelected()
+    }
+
+    @Test fun `a tab keeps its open page across visits to two other tabs and Home (L11)`() {
+        staff("manager")
+        openNotice()
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        tab("home")
+        rule.waitUntil(5_000) { exists("home") }
+        rule.onNodeWithTag("tab-home").assertIsSelected()
+        assertTrue("Home shows the notice", !exists("inbox-detail"))
+        tab("settings")
+        rule.waitUntil(5_000) { exists("sign-out") }
+        tab("inbox")
+        rule.waitUntil(5_000) { exists("inbox-detail") }
+        rule.onNodeWithTag("tab-inbox").assertIsSelected()
+    }
+
+    @Test fun `two tabs and Home each keep their own open page (L11)`() {
+        staff("manager")
+        // Home: the members list. Inbox: a notice.
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.onNodeWithTag("home-members").performClick()
+        rule.waitUntil(5_000) { exists("members") }
+        openNotice()
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        tab("settings")
+        rule.waitUntil(5_000) { exists("sign-out") }
+        tab("inbox")
+        rule.waitUntil(5_000) { exists("inbox-detail") }
+        tab("home")
+        rule.waitUntil(5_000) { exists("members") }
+        rule.onNodeWithTag("tab-home").assertIsSelected()
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        rule.onNodeWithTag("tab-appointments").assertIsSelected()
+        tab("inbox")
+        rule.waitUntil(5_000) { exists("inbox-detail") }
+        tab("home")
+        rule.waitUntil(5_000) { exists("members") }
+    }
+
     private fun openNextFromHome() {
         rule.waitUntil(5_000) { exists("next-appointment") }
         rule.onNodeWithTag("next-appointment").performClick()
