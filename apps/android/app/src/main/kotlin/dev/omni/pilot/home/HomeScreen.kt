@@ -14,7 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -24,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.appointments.ColourBar
 import dev.omni.pilot.appointments.appointmentBarColor
@@ -44,10 +48,14 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 
 /**
- * Home: the next appointment as a card that runs [onOpen] with its id, or a line saying there is none. A role that decides or
+ * Home, titled with a greeting by the hour in Israel and the person's [name] ("Good morning, Dana Levi"; the greeting alone with
+ * no name). The greeting is re-read from [now] at each boundary (05:00, 12:00, 17:00, 22:00), so an open Home changes by itself.
+ * The tab label stays "Home". The next appointment as a card that runs [onOpen] with its id, or a line saying there is none. A role that decides or
  * files credit requests also gets the requests section from [requests] (D327), whether or not it has a next card; [scope] is
  * the app scope its decisions are written on. A role with a Sales section gets its card, which runs [onSales] (D328). A role
  * with none of these keeps the "coming soon" line.
@@ -67,6 +75,8 @@ fun HomeScreen(
     onMembers: () -> Unit = {},
     requests: RequestsModel? = null,
     scope: CoroutineScope = rememberCoroutineScope(),
+    name: String? = null,
+    now: () -> Instant = Instant::now,
 ) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
@@ -75,7 +85,23 @@ fun HomeScreen(
     LaunchedEffect(vm) { vm.watch() }
     LaunchedEffect(requests) { requests?.refresh() }
     LaunchedEffect(requests) { requests?.watch() }
-    Screen(title = str(K.TABS_HOME), modifier = modifier.testTag("home")) {
+    // The greeting follows the hour in Israel and is read again at each boundary, so a Home left open changes by itself.
+    var shownAt by remember { mutableStateOf(now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val wait = nextGreetingChange(now()).toEpochMilli() - now().toEpochMilli()
+            delay(wait.coerceAtLeast(1L))
+            shownAt = now()
+        }
+    }
+    // A wait does not run while the phone sleeps: coming back to the front reads the hour again.
+    LifecycleResumeEffect(Unit) {
+        shownAt = now()
+        onPauseOrDispose {}
+    }
+    val greeting = str(greetingKey(shownAt))
+    val title = if (name.isNullOrBlank()) greeting else str(K.GREETING_NAMED, "greeting" to greeting, "name" to name)
+    Screen(title = title, modifier = modifier.testTag("home")) {
         if (!vm.showsNext && !showsRequests && !vm.seesSales && !vm.seesStaff && !vm.seesDesk && !vm.booksTours && !vm.seesMembers) {
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen
