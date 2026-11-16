@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 306635,
-      "sha256": "cc5672085599097a951ba1c835ee6c35d853fa8fc6cda19088026b919c56e7e7"
+      "bytes": 312130,
+      "sha256": "9d53491f0551f863e58d061b1915810cb5bd8dfcd63bf1faebd0fada656f7f14"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3187,6 +3187,11 @@
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
       "bytes": 64499,
       "sha256": "c2782ae0d9aa5fd12267eff84d9f1cf8fbe36167a45e993f7da1dccb40fdbe50"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
+      "bytes": 39491,
+      "sha256": "aca5bf0186cd9704006e72a54cd005b979e485212156d426aba658dacabd6d2a"
     }
   ]
 }
