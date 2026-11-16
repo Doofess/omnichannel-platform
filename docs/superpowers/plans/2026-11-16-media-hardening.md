@@ -165,6 +165,11 @@ Expected output, from reading the code:
 
 None of this can be proved from source alone, hence these steps.
 
+Results (Claude, 2026-11-16), markers in file order, every output scanned `ok`:
+- Android, unit tests with native graphics (photo, certificate file, certificate preview, PDF preview): `E0 E2 DB DB C0 C4 C4 C4 C4 DA`. The encoder does write a colour profile (APP2 `ICC_PROFILE`), unlike the reading above; the allowlist passes it. A certificate picture always goes out as a JPEG.
+- Android, the installed app on the emulator `omni_pixel` (Android 16): a gallery picture saved from a 3000x2000 source carrying EXIF with GPS, XMP and a comment reached storage as 2000x1333, 196,752 bytes, `E0 E2 DB DB C0 C4 C4 C4 C4 DA`, read back by `scripts/media-scan.mts`. One real save was made, not five: every Android purpose goes through the same encoder call and gave the same list in the unit tests.
+- Windows, the real Electron binary in the e2e test (both encode paths, at 2000 and 800 px): `E0 DB DB C0 C4 C4 C4 C4 DA`. `toJpeg` is not exported, so the test repeats its calls; the rotation step (`orientBitmap`) is not exercised, the encoder call after it is. No save was made by hand from the Windows app: the e2e test runs the same encoder in the same binary.
+
 The rule the clients must meet is Task 2's allowlist, not only the three markers named in the test titles below: each Android test also asserts that every APPn marker before the first scan is APP0 `JFIF`, APP2 `ICC_PROFILE` or APP14 `Adobe` and that nothing follows EOI; the Windows e2e test and `media-scan.mts` use `scanImage` itself.
 
 **Files**

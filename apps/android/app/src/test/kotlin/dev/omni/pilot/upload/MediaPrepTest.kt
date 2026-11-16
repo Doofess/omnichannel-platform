@@ -13,6 +13,7 @@ import kotlin.math.floor
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -62,12 +63,57 @@ class MediaPrepTest {
         ExifInterface(file.absolutePath).apply {
             setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
             setLatLong(32.0853, 34.7818)
+            setAttribute(ExifInterface.TAG_XMP, "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><note>synthetic</note></x:xmpmeta>")
             saveAttributes()
         }
         val fixture = ExifInterface(file.absolutePath)
         assertNotNull("the fixture must carry a GPS position", fixture.latLong)
         assertEquals(orientation, fixture.getAttributeInt(ExifInterface.TAG_ORIENTATION, 0))
-        return file.readBytes()
+        // A COM segment right after SOI.
+        val saved = file.readBytes()
+        val text = "synthetic comment".toByteArray()
+        val com = byteArrayOf(0xff.toByte(), 0xfe.toByte(), 0, (text.size + 2).toByte()) + text
+        return saved.copyOfRange(0, 2) + com + saved.copyOfRange(2, saved.size)
+    }
+
+    /** Fails with the marker list when [bytes] does not pass the server's scanner or holds APP1, APP13 or COM before the scan. */
+    private fun assertClean(what: String, bytes: ByteArray) {
+        val markers = jpegMarkersBeforeScan(bytes).joinToString(" ") { Integer.toHexString(it) }
+        assertEquals("$what: markers before scan [$markers]", "ok", scanJpeg(bytes))
+        val before = jpegMarkersBeforeScan(bytes)
+        for (bad in listOf(0xe1, 0xed, 0xfe)) {
+            assertFalse("$what: marker ${Integer.toHexString(bad)} in [$markers]", bad in before)
+        }
+        println("MARKERS $what: [$markers]")
+    }
+
+    @Test
+    fun `a photo from a JPEG with EXIF GPS, XMP and a comment has no APP1, APP13 or COM before SOS`() = runBlocking {
+        val bytes = jpegWithExif(4000, 3000, ExifInterface.ORIENTATION_ROTATE_90)
+        assertNotEquals("the source must carry metadata", "ok", scanJpeg(bytes))
+        val before = jpegMarkersBeforeScan(bytes)
+        assertTrue("source needs APP1 and COM, was $before", 0xe1 in before && 0xfe in before)
+        for (purpose in listOf(PhotoPurpose.StaffPhoto, PhotoPurpose.Gallery)) {
+            val out = prep().photo(source(bytes), purpose).ok()
+            assertClean("photo $purpose", out.file.readBytes())
+        }
+    }
+
+    @Test
+    fun `an image certificate file and its preview have no APP1, APP13 or COM`() = runBlocking {
+        val bytes = jpegWithExif(4000, 3000, ExifInterface.ORIENTATION_ROTATE_90)
+        assertNotEquals("the source must carry metadata", "ok", scanJpeg(bytes))
+        val cert = prep().certificateImage(source(bytes)).ok()
+        assertEquals("image/jpeg", cert.file.contentType)
+        assertClean("certificate file", cert.file.file.readBytes())
+        assertClean("certificate preview", cert.preview.file.readBytes())
+    }
+
+    @Test
+    fun `a PDF certificate preview has no APP1, APP13 or COM`() = runBlocking {
+        val page = Bitmap.createBitmap(800, 1131, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE) }
+        val cert = prep(renderFirstPage = { _, _ -> page }).certificatePdf(source("%PDF-1.4 fixture".toByteArray())).ok()
+        assertClean("pdf preview", cert.preview.file.readBytes())
     }
 
     private fun size(file: File): Pair<Int, Int> {
