@@ -304,6 +304,183 @@ describe('attach guard', () => {
   });
 });
 
+describe('small versions (D429)', () => {
+  const run = async (q: PromiseLike<unknown>): Promise<void> => {
+    await q;
+  };
+  const link = (mainId: string, smallId: string) =>
+    run(owner`update app.media_objects set small_media_id = ${smallId} where id = ${mainId}`);
+  const smallOf = async (id: string) => {
+    const [row] = await owner`select small_media_id, small_purpose from app.media_objects where id = ${id}`;
+    return row as { small_media_id: string | null; small_purpose: string | null };
+  };
+  // refused either by a foreign key (23503) or by the slot trigger (MEDIA_INVALID)
+  const expectSlotRefusal = async (p: Promise<unknown>) => {
+    await expect(p).rejects.toSatisfy(
+      (e: { code?: string; message?: string }) => e.code === '23503' || e.message === 'MEDIA_INVALID',
+    );
+  };
+
+  it('a main row may point at a pending small row of its purpose and branch', async () => {
+    const b = await seedBranch();
+    for (const purpose of ['staff_photo', 'staff_background', 'branch_background', 'branch_gallery'] as const) {
+      const m = await seedMedia(b, purpose, { small: { state: 'pending' } });
+      expect(m.smallId).toBeDefined();
+      expect(await smallOf(m.id)).toEqual({ small_media_id: m.smallId, small_purpose: `${purpose}_small` });
+      const [small] = await owner`select purpose, state from app.media_objects where id = ${m.smallId as string}`;
+      expect(small).toMatchObject({ purpose: `${purpose}_small`, state: 'pending' });
+    }
+    const plain = await seedMedia(b, 'staff_photo');
+    expect(await smallOf(plain.id)).toEqual({ small_media_id: null, small_purpose: 'staff_photo_small' });
+  });
+
+  it('a small of another purpose, of another branch, for a certificate, or the row itself is refused', async () => {
+    const b = await seedBranch();
+    const main = await seedMedia(b, 'staff_photo');
+    // another purpose
+    const wrongPurpose = await seedMedia(b, 'staff_background_small', { contentType: 'image/jpeg' });
+    await expectSqlState(link(main.id, wrongPurpose.id), '23503', 'media_objects_small_fk');
+    // another branch of the same organization, and another organization
+    const b2 = await seedBranchIn(b.orgId);
+    const otherBranch = await seedMedia(b2, 'staff_photo_small', { contentType: 'image/jpeg' });
+    await expectSqlState(link(main.id, otherBranch.id), '23503', 'media_objects_small_fk');
+    const b3 = await seedBranch();
+    const otherOrg = await seedMedia(b3, 'staff_photo_small', { contentType: 'image/jpeg' });
+    await expectSqlState(link(main.id, otherOrg.id), '23503', 'media_objects_small_fk');
+    // a main row of a purpose that is not a picture: certificates have no small version
+    const goodSmall = await seedMedia(b, 'staff_photo_small', { contentType: 'image/jpeg' });
+    const cert = await seedMedia(b, 'certificate_file');
+    await expectSqlState(link(cert.id, goodSmall.id), '23503', 'media_objects_small_fk');
+    const preview = await seedMedia(b, 'certificate_preview');
+    await expectSqlState(link(preview.id, goodSmall.id), '23503', 'media_objects_small_fk');
+    // a small row cannot have a small of its own
+    const smallToo = await seedMedia(b, 'staff_photo_small', { contentType: 'image/jpeg' });
+    await expectSqlState(link(goodSmall.id, smallToo.id), '23503', 'media_objects_small_fk');
+    // the row itself
+    await expectSqlState(link(main.id, main.id), '23514');
+    // none of the refusals left a link behind
+    expect((await smallOf(main.id)).small_media_id).toBeNull();
+    expect((await smallOf(cert.id)).small_media_id).toBeNull();
+    // and a good link still works
+    await link(main.id, goodSmall.id);
+    expect((await smallOf(main.id)).small_media_id).toBe(goodSmall.id);
+  });
+
+  it('two main rows cannot share a small', async () => {
+    const b = await seedBranch();
+    const first = await seedMedia(b, 'staff_photo', { small: { state: 'pending' } });
+    const second = await seedMedia(b, 'staff_photo');
+    await expectSqlState(link(second.id, first.smallId as string), '23505');
+    expect((await smallOf(second.id)).small_media_id).toBeNull();
+  });
+
+  it('app_api cannot change small_media_id', async () => {
+    const w = await world();
+    const m = await seedMedia(w.b, 'staff_photo', { state: 'pending', uploadedBy: w.trainer.accountId });
+    const s = await seedMedia(w.b, 'staff_photo_small', {
+      state: 'pending',
+      uploadedBy: w.trainer.accountId,
+      contentType: 'image/jpeg',
+    });
+    await expectRule(
+      asApi(
+        ctxOf(w.b, w.trainer),
+        (tx) => tx`update app.media_objects set small_media_id = ${s.id} where id = ${m.id}`,
+      ),
+      'FORBIDDEN',
+    );
+    const linked = await seedMedia(w.b, 'staff_photo', {
+      state: 'pending',
+      uploadedBy: w.trainer.accountId,
+      small: { state: 'pending' },
+    });
+    await expectRule(
+      asApi(
+        ctxOf(w.b, w.trainer),
+        (tx) => tx`update app.media_objects set small_media_id = null where id = ${linked.id}`,
+      ),
+      'FORBIDDEN',
+    );
+    expect((await smallOf(m.id)).small_media_id).toBeNull();
+    expect((await smallOf(linked.id)).small_media_id).toBe(linked.smallId);
+    // other columns of a linked row still update as before (attaching it)
+    await asApi(
+      ctxOf(w.b, w.trainer),
+      (tx) =>
+        tx`update app.media_objects set state = 'attached', attached_at = now(), byte_size = 500 where id = ${linked.id}`,
+    );
+  });
+
+  it('a small row cannot sit in a card slot or in the gallery', async () => {
+    const w = await world();
+    const cardId = await seedCard(w.b, w.trainer.staffId as string);
+    const photoSmall = await seedMedia(w.b, 'staff_photo_small', { contentType: 'image/jpeg' });
+    const backgroundSmall = await seedMedia(w.b, 'staff_background_small', { contentType: 'image/jpeg' });
+    await expectSlotRefusal(
+      asApi(
+        ctxOf(w.b, w.trainer),
+        (tx) => tx`update app.staff_cards set photo_media_id = ${photoSmall.id} where id = ${cardId}`,
+      ),
+    );
+    await expectSlotRefusal(
+      asApi(
+        ctxOf(w.b, w.trainer),
+        (tx) => tx`update app.staff_cards set background_media_id = ${backgroundSmall.id} where id = ${cardId}`,
+      ),
+    );
+    const profile = await seedBranchProfile(w.b);
+    const bgSmall = await seedMedia(w.b, 'branch_background_small', { contentType: 'image/jpeg' });
+    const gallerySmall = await seedMedia(w.b, 'branch_gallery_small', { contentType: 'image/jpeg' });
+    await expectSlotRefusal(
+      asApi(
+        ctxOf(w.b, w.manager),
+        (tx) => tx`update app.branch_profiles set background_media_id = ${bgSmall.id} where id = ${profile}`,
+      ),
+    );
+    await expectSlotRefusal(
+      asApi(
+        ctxOf(w.b, w.manager),
+        (tx) =>
+          tx`update app.branch_profiles set gallery_media_ids = ${[gallerySmall.id]}::uuid[] where id = ${profile}`,
+      ),
+    );
+    const [card] = await owner`select photo_media_id, background_media_id from app.staff_cards where id = ${cardId}`;
+    expect(card).toMatchObject({ photo_media_id: null, background_media_id: null });
+  });
+
+  it('public_branch_info returns small paths, null when none or not attached', async () => {
+    const a = await seedBranch();
+    const profileA = await seedBranchProfile(a);
+    const bg = await seedMedia(a, 'branch_background', { contentType: 'image/jpeg', small: { state: 'attached' } });
+    const g1 = await seedMedia(a, 'branch_gallery', { small: { state: 'attached' } });
+    const g2 = await seedMedia(a, 'branch_gallery');
+    const g3 = await seedMedia(a, 'branch_gallery', { small: { state: 'pending' } });
+    await owner`
+      update app.branch_profiles set background_media_id = ${bg.id},
+        gallery_media_ids = ${[g1.id, g2.id, g3.id]}::uuid[]
+      where id = ${profileA}`;
+    const [rowA] = await asApiRaw((tx) => tx`select * from app.public_branch_info(${a.branchId})`);
+    const ra = rowA as Record<string, unknown>;
+    expect(ra['background_small_object_path']).toBe(bg.smallObjectPath);
+    expect(ra['gallery']).toEqual([
+      { id: g1.id, object_path: g1.objectPath, content_type: 'image/png', byte_size: 1000, small_object_path: g1.smallObjectPath },
+      { id: g2.id, object_path: g2.objectPath, content_type: 'image/png', byte_size: 1000, small_object_path: null },
+      { id: g3.id, object_path: g3.objectPath, content_type: 'image/png', byte_size: 1000, small_object_path: null },
+    ]);
+    // a background whose small is not attached, and a branch without a background
+    const b = await seedBranch();
+    const profileB = await seedBranchProfile(b);
+    const bgB = await seedMedia(b, 'branch_background', { small: { state: 'pending' } });
+    await owner`update app.branch_profiles set background_media_id = ${bgB.id} where id = ${profileB}`;
+    const [rowB] = await asApiRaw((tx) => tx`select * from app.public_branch_info(${b.branchId})`);
+    expect(rowB).toMatchObject({ background_media_id: bgB.id, background_small_object_path: null });
+    const c = await seedBranch();
+    await seedBranchProfile(c);
+    const [rowC] = await asApiRaw((tx) => tx`select * from app.public_branch_info(${c.branchId})`);
+    expect(rowC).toMatchObject({ background_media_id: null, background_small_object_path: null });
+  });
+});
+
 describe('staff cards', () => {
   it('the owner saves their card; another trainer cannot; a manager can', async () => {
     const w = await world();
@@ -666,6 +843,7 @@ describe('public definer reads', () => {
         'background_content_type',
         'background_media_id',
         'background_object_path',
+        'background_small_object_path',
         'branch_id',
         'customer_service_phone_e164',
         'gallery',
@@ -690,8 +868,8 @@ describe('public definer reads', () => {
     expect(r['background_content_type']).toBe('image/jpeg');
     expect(Number(r['background_byte_size'])).toBe(4321);
     expect(r['gallery']).toEqual([
-      { id: g2.id, object_path: g2.objectPath, content_type: 'image/png', byte_size: 222 },
-      { id: g1.id, object_path: g1.objectPath, content_type: 'image/png', byte_size: 111 },
+      { id: g2.id, object_path: g2.objectPath, content_type: 'image/png', byte_size: 222, small_object_path: null },
+      { id: g1.id, object_path: g1.objectPath, content_type: 'image/png', byte_size: 111, small_object_path: null },
     ]);
     expect(JSON.stringify(rows)).not.toContain(hiddenPending.id);
     expect(JSON.stringify(rows)).not.toMatch(/staff-/);
@@ -876,6 +1054,19 @@ describe('media cleanup candidates (worker)', () => {
     expect(ids).toContain(old.id);
     expect(ids).toContain(pending.id);
     expect(ids).not.toContain(recent.id);
+  });
+
+  it('a retired main and its retired small both become cleanup candidates after 8 days', async () => {
+    const b = await seedBranch();
+    const old = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '9 days', small: {} });
+    const recent = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '7 days', small: {} });
+    const ids = await withWorker(async (tx) => {
+      const rows = await tx`select id from app.media_cleanup_candidates(100000)`;
+      return rows.map((r) => r['id'] as string);
+    });
+    expect(ids).toEqual(expect.arrayContaining([old.id, old.smallId as string]));
+    expect(ids).not.toContain(recent.id);
+    expect(ids).not.toContain(recent.smallId as string);
   });
 
   it('the worker changes only state and removed_at, and only to removed; the limit applies', async () => {

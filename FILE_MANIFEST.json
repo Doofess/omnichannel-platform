@@ -1375,8 +1375,8 @@
     },
     {
       "path": "tests/integration/db/support/fixtures.ts",
-      "bytes": 34381,
-      "sha256": "805227fbdec10bbb2d143f5e417d20c3f81fceccb74e5996a068f42da465d812"
+      "bytes": 35424,
+      "sha256": "ed8e3c9dbd498abc018f0940f68708adfc9043c0d8ddac30d99c6aaf75cfb6a2"
     },
     {
       "path": "tests/integration/db/support/global-setup.ts",

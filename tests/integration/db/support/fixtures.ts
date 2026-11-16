@@ -716,7 +716,11 @@ export type MediaPurposeName =
   | 'certificate_file'
   | 'certificate_preview'
   | 'branch_background'
-  | 'branch_gallery';
+  | 'branch_gallery'
+  | 'staff_photo_small'
+  | 'staff_background_small'
+  | 'branch_background_small'
+  | 'branch_gallery_small';
 
 /**
  * A media_objects row (plan 16). `state` defaults to `attached` (with a byte size); `pending` leaves it unset.
@@ -732,11 +736,26 @@ export async function seedMedia(
     bytes?: number;
     /** A Postgres interval (for example '9 days'): how long ago a retired row was retired. Default: just now. */
     retiredAgo?: string;
+    /**
+     * D429: also insert this row's small version (purpose `<purpose>_small`, JPEG, same branch and uploader) first and
+     * link the row to it. The small row's state defaults to the main row's state, and `retiredAgo` applies to it too.
+     */
+    small?: { state?: 'pending' | 'attached' | 'retired' };
   } = {},
-): Promise<{ id: string; objectPath: string; accountId: string }> {
+): Promise<{ id: string; objectPath: string; accountId: string; smallId?: string; smallObjectPath?: string }> {
   const id = randomUUID();
   const state = opts.state ?? 'attached';
   const accountId = opts.uploadedBy ?? (await seedAccount());
+  let small: { id: string; objectPath: string } | undefined;
+  if (opts.small) {
+    small = await seedMedia(b, `${purpose}_small` as MediaPurposeName, {
+      state: opts.small.state ?? state,
+      uploadedBy: accountId,
+      contentType: 'image/jpeg',
+      bytes: 100,
+      ...(opts.retiredAgo !== undefined ? { retiredAgo: opts.retiredAgo } : {}),
+    });
+  }
   const objectPath = `${b.orgId}/${b.branchId}/${purpose}/${id}`;
   const bytes = opts.bytes ?? 1000;
   const contentType = opts.contentType ?? (purpose === 'certificate_file' ? 'application/pdf' : 'image/png');
@@ -747,10 +766,18 @@ export async function seedMedia(
     values (${id}, ${b.orgId}, ${b.branchId}, ${purpose}, ${contentType}, ${bytes},
             ${state === 'pending' ? null : bytes}, ${objectPath}, ${state}, ${accountId},
             ${state === 'pending' ? null : new Date()}, ${state === 'retired' ? new Date() : null})`;
+  if (small) {
+    await owner`update app.media_objects set small_media_id = ${small.id} where id = ${id}`;
+  }
   if (state === 'retired' && opts.retiredAgo) {
     await owner`update app.media_objects set retired_at = now() - ${opts.retiredAgo}::interval where id = ${id}`;
   }
-  return { id, objectPath, accountId };
+  return {
+    id,
+    objectPath,
+    accountId,
+    ...(small ? { smallId: small.id, smallObjectPath: small.objectPath } : {}),
+  };
 }
 
 /** A branch_profiles row with both addresses, no coordinates and no media (inserted as the owner). */
