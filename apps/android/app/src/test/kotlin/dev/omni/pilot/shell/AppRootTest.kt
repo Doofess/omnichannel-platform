@@ -100,8 +100,8 @@ class AppRootTest {
         env!!.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
-        val keys = listOf(K.TABS_HOME, K.TABS_APPOINTMENTS, K.TABS_BRANCH, K.TABS_INBOX, K.TABS_ACCOUNT)
-        val tags = listOf("tab-home", "tab-appointments", "tab-branch", "tab-inbox", "tab-account")
+        val keys = listOf(K.TABS_HOME, K.TABS_APPOINTMENTS, K.TABS_BRANCH, K.TABS_INBOX, K.TABS_SETTINGS)
+        val tags = listOf("tab-home", "tab-appointments", "tab-branch", "tab-inbox", "tab-settings")
         val lefts = tags.map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.left }
         // Right to left: each next tab sits further left.
         assertEquals(lefts.sortedDescending(), lefts)
@@ -139,8 +139,8 @@ class AppRootTest {
         runBlocking { s.gate.refreshMe() }
         val shown = mutableStateOf(true)
         rule.setContent { if (shown.value) AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-account") }
-        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-settings") }
+        rule.onNodeWithTag("tab-settings").performClick()
         // The tab content runs under the glass bar, so scroll to the end of the page (clear of the bar) before tapping.
         rule.waitUntil(5_000) { rule.onAllTags("sign-out") }
         rule.onNodeWithTag("sign-out").performScrollTo()
@@ -343,7 +343,7 @@ class AppRootTest {
         val s = staffBranchTab()
         rule.onNodeWithTag("tab-branch").performClick()
         openCard()
-        rule.onNodeWithTag("tab-account").performClick()
+        rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { rule.onAllTags("sign-out") }
         assertEquals("a saved entry keeps its model", 1, cardModels(s, "trainer").size)
         runBlocking { s.prefs.setActingRole(ActingRole.consultant) }

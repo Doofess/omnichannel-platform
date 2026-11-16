@@ -140,26 +140,29 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("home-members") }
         rule.onNodeWithTag("home-members").performClick()
         rule.waitUntil(5_000) { exists("members") }
-        tab("account")
-        rule.waitUntil(5_000) { exists("colours-link") }
+        tab("settings")
+        rule.waitUntil(5_000) { exists("sign-out") }
         tab("home")
         rule.waitUntil(5_000) { exists("members") }
         assertTrue("another tab keeps the stack", !exists("home"))
         tab("home")
         rule.waitUntil(5_000) { exists("home") }
         assertTrue("the active tab's tap pops to its root", !exists("members"))
-        // Account: root -> colours.
-        tab("account")
-        rule.waitUntil(5_000) { exists("colours-link") }
-        rule.onNodeWithTag("colours-link").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("appointment-colours") }
+        // Inbox: root -> a notice (Settings has no page of its own any more).
+        val item = notice("Moved", "2026-10-29T10:01:00Z")
+        env!!.fake.on("GET", "/branches/b1/me/notifications", list(item))
+        env!!.fake.on("GET", "/branches/b1/me/notifications/n1", Answer.ok(item))
+        tab("inbox")
+        rule.waitUntil(5_000) { exists("inbox-item-n1") }
+        rule.onNodeWithTag("inbox-item-n1").performClick()
+        rule.waitUntil(5_000) { exists("inbox-detail") }
         tab("appointments")
         rule.waitUntil(5_000) { exists("staff-calendar") }
-        tab("account")
-        rule.waitUntil(5_000) { exists("appointment-colours") }
-        tab("account")
-        rule.waitUntil(5_000) { exists("colours-link") }
-        assertTrue(!exists("appointment-colours"))
+        tab("inbox")
+        rule.waitUntil(5_000) { exists("inbox-detail") }
+        tab("inbox")
+        rule.waitUntil(5_000) { exists("inbox-list") }
+        assertTrue(!exists("inbox-detail"))
     }
 
     @Test fun `tapping the active tab does not leave a page that is mid-save`() {
@@ -297,7 +300,7 @@ class TabStackNavigationTest {
         staff("manager")
         tab("appointments")
         rule.waitUntil(5_000) { exists("staff-calendar") }
-        openAndBackAtOnce("tab-account", backs = 1)
+        openAndBackAtOnce("tab-settings", backs = 1)
         rule.waitUntil(5_000) { exists("home") }
     }
 
@@ -318,8 +321,8 @@ class TabStackNavigationTest {
         openMemberPage()
         assertTrue(memberModels().toString(), memberModels().size == 1)
         // Only saved by a tab switch: the model stays.
-        tab("account")
-        rule.waitUntil(5_000) { exists("colours-link") }
+        tab("settings")
+        rule.waitUntil(5_000) { exists("sign-out") }
         rule.waitForIdle()
         assertTrue("a saved entry keeps its model", memberModels().size == 1)
         tab("home")
@@ -333,8 +336,8 @@ class TabStackNavigationTest {
     @Test fun `back targets survive a visit to another tab`() {
         staff("manager")
         openMemberPage()
-        tab("account")
-        rule.waitUntil(5_000) { exists("colours-link") }
+        tab("settings")
+        rule.waitUntil(5_000) { exists("sign-out") }
         tab("home")
         rule.waitUntil(5_000) { exists("member-book") }
         tap("member-book")
@@ -456,9 +459,9 @@ class TabStackNavigationTest {
     @Test fun `Home keeps the page that was open there while another tab is shown`() {
         staff("manager", "trainer", acting = ActingRole.trainer)
         openNextFromHome()
-        tab("account")
-        rule.waitUntil(5_000) { exists("colours-link") }
-        rule.onNodeWithTag("tab-account").assertIsSelected()
+        tab("settings")
+        rule.waitUntil(5_000) { exists("sign-out") }
+        rule.onNodeWithTag("tab-settings").assertIsSelected()
         tab("home")
         rule.waitUntil(5_000) { exists("appointment-detail") }
         rule.onNodeWithTag("tab-home").assertIsSelected()
@@ -497,12 +500,12 @@ class TabStackNavigationTest {
         assertTrue(!exists("appointment-detail"))
     }
 
-    // The role is changed in the Account tab, so the page opened from Home is in Home's saved stack at that moment.
+    // The role is changed in the Settings tab, so the page opened from Home is in Home's saved stack at that moment.
     @Test fun `a new acting role drops an appointment left open on Home while another tab is shown`() {
         val s = staff("manager", "trainer", acting = ActingRole.trainer)
         openNextFromHome()
-        tab("account")
-        rule.waitUntil(5_000) { exists("colours-link") }
+        tab("settings")
+        rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole(ActingRole.manager) }
         rule.waitForIdle()
         tab("home")
@@ -513,8 +516,8 @@ class TabStackNavigationTest {
     @Test fun `a new acting role drops an appointment opened from a notice`() {
         val s = staff("manager", "trainer", acting = ActingRole.manager)
         openNoticeAppointment()
-        tab("account")
-        rule.waitUntil(5_000) { exists("colours-link") }
+        tab("settings")
+        rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
         rule.waitForIdle()
         tab("inbox")
@@ -627,7 +630,7 @@ class TabStackNavigationTest {
 
     @Test fun `a fresh install's appearance is the device setting`() {
         staff("manager")
-        tab("account")
+        tab("settings")
         rule.waitUntil(5_000) { exists("theme-system") }
         rule.onNodeWithTag("theme-system").assertIsSelected()
         rule.onNodeWithTag("theme-light").assertIsNotSelected()

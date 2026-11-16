@@ -287,7 +287,7 @@ class AppointmentsNavigationTest {
         rule.onNodeWithTag("free-w1:0").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("booking") }
         // The manager's booking page stays on the Appointments tab's stack while the account switches to the trainer.
-        rule.onNodeWithTag("tab-account").performClick()
+        rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
         rule.waitForIdle()
@@ -333,30 +333,7 @@ class AppointmentsNavigationTest {
 
     @Test fun `the Members card on Home opens the list for a receptionist`() = membersCardOpensList("receptionist", ActingRole.receptionist)
 
-    @Test fun `Account opens the colours screen and the Account tab stays selected`() {
-        val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
-        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = "m1")))
-        e.fake.on("GET", "/branches/b1/appointments", page(emptyList()))
-        e.fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()))
-        e.fake.on(
-            "GET", "/me/colours",
-            Answer.ok("""{"types":[{"appointment_type_id":"t1","kind":"trainer_session","name_he":"x","name_en":"Session","colour":{"key":"blue","source":"default"}}]}"""),
-        )
-        val s = services(e)
-        rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { exists("tab-account") }
-        rule.onNodeWithTag("tab-account").performClick()
-        rule.waitUntil(5_000) { exists("colours-link") }
-        rule.onNodeWithTag("colours-link").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("appointment-colours") }
-        rule.waitUntil(5_000) { exists("type-colour-t1") }
-        rule.onNodeWithTag("tab-account").assertIsSelected()
-        rule.onNodeWithTag("colours-back").assertDoesNotExist()
-        rule.systemBack()
-        rule.waitUntil(5_000) { exists("colours-link") }
-    }
-
-    @Test fun `the colours screen survives a switch of the acting role`() {
+    @Test fun `the colours on Settings survive a switch of the acting role as one model`() {
         val (e, s) = staffEnv("manager", "trainer")
         e.fake.on(
             "GET", "/me/colours",
@@ -364,21 +341,20 @@ class AppointmentsNavigationTest {
         )
         runBlocking { s.prefs.setActingRole(ActingRole.manager) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { exists("tab-account") }
-        rule.onNodeWithTag("tab-account").performClick()
-        rule.waitUntil(5_000) { exists("colours-link") }
-        rule.onNodeWithTag("colours-link").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("appointment-colours") }
+        rule.waitUntil(5_000) { exists("tab-settings") }
+        rule.onNodeWithTag("tab-settings").performClick()
+        rule.waitUntil(5_000) { exists("sign-out") }
+        rule.waitUntil(5_000) { exists("type-colour-t1") }
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
         // Wait until the shell acts as the trainer (the Appointments tab asks for the calendar as one), then come back:
-        // the colours page must have outlived that change, not merely be there before it took effect.
+        // the colours model must have outlived that change (one model, not one per role), not merely be there before it took effect.
         rule.onNodeWithTag("tab-appointments").performClick()
         rule.waitUntil(5_000) {
             e.fake.requests.any { it.path == "/branches/b1/calendar" && it.headers["x-acting-role"] == "trainer" }
         }
-        rule.onNodeWithTag("tab-account").performClick()
-        rule.waitUntil(5_000) { exists("appointment-colours") }
-        assertTrue("the colours page is still open", exists("appointment-colours"))
+        rule.onNodeWithTag("tab-settings").performClick()
+        rule.waitUntil(5_000) { exists("type-colour-t1") }
+        assertEquals("one colours model", listOf("Home:colours"), s.retainedKeys().filter { "colours" in it })
     }
 
     @Test fun `a member has no Members card on Home`() {
@@ -436,7 +412,7 @@ class AppointmentsNavigationTest {
         val (_, s) = staffEnv("manager", "trainer")
         runBlocking { s.prefs.setActingRole(ActingRole.manager) }
         openMemberPage(s)
-        rule.onNodeWithTag("tab-account").performClick()
+        rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
         rule.waitForIdle()
@@ -476,7 +452,7 @@ class AppointmentsNavigationTest {
     @Test fun `a role switch leaves the hand-off screen`() {
         val (e, s) = staffEnv("manager", "trainer")
         openHandoff(e, s)
-        rule.onNodeWithTag("tab-account").performClick()
+        rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
         rule.waitForIdle()
@@ -494,7 +470,7 @@ class AppointmentsNavigationTest {
         runBlocking { s.prefs.setActingRole(ActingRole.manager) }
         openMemberPage(s)
         assertEquals(memberModels(s).toString(), 1, memberModels(s).size)
-        rule.onNodeWithTag("tab-account").performClick()
+        rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
         // The page is only saved now, so it keeps its model.
         assertEquals("a saved entry keeps its model", 1, memberModels(s).size)
@@ -510,7 +486,7 @@ class AppointmentsNavigationTest {
         val (_, s) = staffEnv("manager", "trainer")
         runBlocking { s.prefs.setActingRole(ActingRole.manager) }
         openMemberPage(s)
-        rule.onNodeWithTag("tab-account").performClick()
+        rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
         rule.waitUntil(5_000) { memberModels(s).isEmpty() }

@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 74202,
-      "sha256": "359c792cef59a256976b311b6bd458218a1aaf91132e5f9a3df49e8f6add5433"
+      "bytes": 74907,
+      "sha256": "25d4b2586a3eecf9c7e3610f563f6d6c933920f9dba7bb84d08b262d210e3a75"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 82071,
-      "sha256": "0c71b0fd9d18f0e77806c6448e6c8007e253721368e23cf2808c88ca9d33d98c"
+      "bytes": 82392,
+      "sha256": "1275ebe34edc497f71323ba8d6e12415e4c809b5dc717e9a1f48f836f7703a1d"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 599871,
-      "sha256": "2e2bf1b7373555513a07871f10c0e3fed77c87298a132e33b3f6d6a80c00a9b7"
+      "bytes": 603487,
+      "sha256": "e31216459e1522e41260014a43d3631b25b2ba852c5e77cbfeca6c7d0419990b"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 42459,
-      "sha256": "067475c5b8a3473e4a5bc25d8472299ee814eebcc39af6e98822faa7f1cac87d"
+      "bytes": 42555,
+      "sha256": "fe4d1e7a2283bd3c71755409784c4d8ea18e18601e147dc00548239709a1138e"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 55189,
-      "sha256": "a1e8dc3f35d6cf6b2fe7a296f6384221f08628fa17c931f647b7820e4a38306e"
+      "bytes": 55296,
+      "sha256": "8b5d74792d87b1a7f3b59e3ed7c0a4ae00a9588d953137eb6ba88f411dc18332"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 64167,
-      "sha256": "ca836f482b740cd9221c84e0e496cc98804afdd5a605e5316f1f2b2944acc68f"
+      "bytes": 64256,
+      "sha256": "44c8d5ce6b0a1af7cc9a813d659196a2fd5ff2a714c0587260312d93886dfff6"
     }
   ]
 }

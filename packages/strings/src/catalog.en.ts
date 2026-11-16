@@ -72,6 +72,9 @@ export const en = {
   'account.myCard': 'My card',
   'branch.edit': 'Edit branch page',
   'tabs.account': 'Account',
+  'tabs.settings': 'Settings',
+  'settings.title': 'Settings',
+  'settings.display': 'Display',
 
 
   'inbox.title': 'Notifications',

@@ -10,7 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBarItem
@@ -47,9 +47,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import dev.omni.pilot.account.AccountScreen
+import dev.omni.pilot.account.SettingsScreen
 import dev.omni.pilot.account.AccountViewModel
-import dev.omni.pilot.account.AppointmentColoursScreen
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.markNotificationRead
@@ -123,7 +122,7 @@ enum class Tab(val key: String, val titleKey: String) {
     Appointments("appointments", K.TABS_APPOINTMENTS),
     Branch("branch", K.TABS_BRANCH),
     Inbox("inbox", K.TABS_INBOX),
-    Account("account", K.TABS_ACCOUNT),
+    Settings("settings", K.TABS_SETTINGS),
 }
 
 private fun Tab.icon(): ImageVector = when (this) {
@@ -131,7 +130,7 @@ private fun Tab.icon(): ImageVector = when (this) {
     Tab.Appointments -> Icons.Outlined.DateRange
     Tab.Branch -> Icons.Outlined.Place
     Tab.Inbox -> Icons.Outlined.Notifications
-    Tab.Account -> Icons.Outlined.Person
+    Tab.Settings -> Icons.Outlined.Settings
 }
 
 private const val INBOX_DETAIL = "inbox/{id}"
@@ -164,9 +163,6 @@ const val BRANCH_CARD_VISIBILITY = "branch/card/{staffId}/visibility"
 const val BRANCH_EDIT = "branch/edit"
 const val BRANCH_GALLERY = "branch/gallery"
 const val BRANCH_LOCATION = "branch/location"
-
-// The Account tab's page.
-const val COLOURS = "account/colours"
 
 // The Appointments tab's pages. All belong to the tab (their route starts with `appointments`).
 const val APPOINTMENTS = "appointments"
@@ -538,7 +534,11 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             for (tab in Tab.entries) {
                 composable(tab.key) {
                     when {
-                        tab == Tab.Account -> AccountScreen(account, me, roles, onColours = { nav.navigate(COLOURS) { launchSingleTop = true } })
+                        tab == Tab.Settings -> {
+                            // Colours belong to the account, not to a role: one model, kept across a role switch.
+                            val colours = services.retained("Home:colours") { services.appointmentColours() }
+                            SettingsScreen(account, colours, me, roles, services.pilotBranchId)
+                        }
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
@@ -842,11 +842,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         VisibilityScreen(vm, onDone = { nav.popEntry(backStack) })
                     }
                 }
-            }
-            composable(COLOURS) { backStack ->
-                // Colours belong to the account, not to a role: the page survives a role switch.
-                val vm = backStack.retainedModel(services, "Home:colours") { services.appointmentColours() }
-                AppointmentColoursScreen(vm)
             }
             composable(BOOK_SELF) { backStack ->
                 // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.

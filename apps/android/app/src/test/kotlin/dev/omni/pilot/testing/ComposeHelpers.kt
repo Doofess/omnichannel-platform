@@ -95,8 +95,11 @@ fun meJson(
     tourGrants: Boolean = false,
     /** `staff_id` of the branch entry (the acting staff member's own id); null leaves it out. */
     staffId: String? = null,
+    /** `staff_display_name` of the branch entry; null leaves it out. */
+    staffName: String? = null,
 ): String {
-    val staffIdJson = if (staffId == null) "" else ""","staff_id":"$staffId""""
+    val staffIdJson = (if (staffId == null) "" else ""","staff_id":"$staffId"""") +
+        (if (staffName == null) "" else ""","staff_display_name":"$staffName"""")
     val formJson = if (form == null) "" else ""","form_of_address":"$form""""
     val admissionJson = if (admission == null) "" else ""","admission":"$admission""""
     val memberJson = if (memberId == null) "" else ""","member_id":"$memberId""""

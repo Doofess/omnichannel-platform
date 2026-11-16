@@ -103,6 +103,9 @@ export const he: Record<StringKey, HeEntry> = {
   'account.myCard': 'הכרטיס שלי',
   'branch.edit': 'עריכת דף הסניף',
   'tabs.account': 'חשבון', // verbatim (S-06 title)
+  'tabs.settings': 'הגדרות',
+  'settings.title': 'הגדרות',
+  'settings.display': 'תצוגה',
 
 
   'inbox.title': 'התראות', // verbatim

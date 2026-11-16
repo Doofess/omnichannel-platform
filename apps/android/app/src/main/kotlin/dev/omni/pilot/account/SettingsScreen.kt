@@ -1,0 +1,183 @@
+package dev.omni.pilot.account
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.gate.resolveActingRole
+import dev.omni.pilot.onboarding.resolveError
+import dev.omni.pilot.staff.isStaff
+import dev.omni.pilot.strings.Form
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.formFor
+import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.Banner
+import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.OmniCard
+import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.isolate
+import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.ui.theme.ThemePreference
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> ChipRow(label: String, options: List<Triple<String, String, T>>, selected: T?, onPick: (T) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MutedText(label)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val c = LocalOmniColors.current
+            for ((tag, text, value) in options) {
+                FilterChip(
+                    selected = value == selected,
+                    onClick = { onPick(value) },
+                    label = { Text(text, style = MaterialTheme.typography.bodyLarge) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag(tag),
+                    colors = FilterChipDefaults.filterChipColors(
+                        labelColor = c.text,
+                        selectedContainerColor = c.accent,
+                        selectedLabelColor = c.onAccent,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/** A section's heading, a heading for TalkBack. */
+@Composable
+private fun SectionHeading(text: String, tag: String) {
+    Text(
+        text,
+        color = LocalOmniColors.current.text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.testTag(tag).semantics { heading() },
+    )
+}
+
+/**
+ * The last tab: the account card (staff name and acting role for a staff member, phone, form of address, role switch),
+ * the display choices, the appointment colours and sign out, on one scrolling screen (D425, D426). [roles] is what the
+ * account holds at [branchId], the pilot branch.
+ */
+@Composable
+fun SettingsScreen(
+    vm: AccountViewModel,
+    colours: AppointmentColoursViewModel,
+    me: Me,
+    roles: List<ActingRole>,
+    branchId: String,
+    modifier: Modifier = Modifier,
+) {
+    val state by vm.state.collectAsState()
+    val theme by vm.theme.collectAsState(ThemePreference.system)
+    val storedRole by vm.role.collectAsState(null)
+    val ctx = LocalStrings.current
+    val c = LocalOmniColors.current
+    val scope = rememberCoroutineScope()
+    val acting = resolveActingRole(roles, storedRole)
+    val name = me.branches.firstOrNull { it.branch_id == branchId }?.staff_display_name?.takeIf { it.isNotBlank() }
+
+    Screen(title = str(K.SETTINGS_TITLE), modifier = modifier) {
+        state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
+        OmniCard(onClick = null, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (name != null) {
+                    Text(name, color = c.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("account-name"))
+                }
+                if (acting != null && roles.any { it.isStaff() }) {
+                    MutedText(str(roleKey(acting)), Modifier.testTag("account-role"))
+                }
+                me.verified_phone_e164?.let { phone ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MutedText(str(K.ACCOUNT_PHONE))
+                        Text(isolate(phone), color = c.text, modifier = Modifier.testTag("phone"))
+                    }
+                }
+                ChipRow(
+                    str(K.ACCOUNT_FORM_LABEL),
+                    listOf(
+                        Triple("form-masculine", str(K.ACCOUNT_FORM_MASCULINE), Form.masculine),
+                        Triple("form-feminine", str(K.ACCOUNT_FORM_FEMININE), Form.feminine),
+                        Triple("form-neutral", str(K.ACCOUNT_FORM_PREFER_NOT_TO_SAY), Form.slash),
+                    ),
+                    formFor(me.form_of_address?.name),
+                ) { scope.launch { vm.setForm(it) } }
+                if (roles.size > 1) {
+                    ChipRow(
+                        str(K.ACCOUNT_ROLES_LABEL),
+                        roles.map { Triple("role-${it.wire}", str(roleKey(it)), it) },
+                        acting,
+                    ) { scope.launch { vm.setRole(it) } }
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionHeading(str(K.SETTINGS_DISPLAY), "settings-display")
+            ChipRow(
+                str(K.ACCOUNT_THEME_LABEL),
+                listOf(
+                    Triple("theme-light", str(K.ACCOUNT_THEME_LIGHT), ThemePreference.light),
+                    Triple("theme-dark", str(K.ACCOUNT_THEME_DARK), ThemePreference.dark),
+                    Triple("theme-system", str(K.ACCOUNT_THEME_SYSTEM), ThemePreference.system),
+                ),
+                theme,
+            ) { scope.launch { vm.setTheme(it) } }
+            ChipRow(
+                str(K.ACCOUNT_LANGUAGE_LABEL),
+                listOf(
+                    Triple("lang-he", str(K.ACCOUNT_LANGUAGE_HE), Lang.he),
+                    Triple("lang-en", str(K.ACCOUNT_LANGUAGE_EN), Lang.en),
+                ),
+                if (me.language == dev.omni.pilot.api.model.Language.he) Lang.he else Lang.en,
+            ) { scope.launch { vm.setLanguage(it) } }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionHeading(str(K.COLOURS_TITLE), "settings-colours")
+            AppointmentColoursSection(colours)
+        }
+        OmniButton(
+            str(K.ACCOUNT_SIGN_OUT),
+            onClick = { vm.signOut() },
+            variant = ButtonVariant.Secondary,
+            modifier = Modifier.testTag("sign-out"),
+        )
+    }
+}
+
+private fun roleKey(role: ActingRole): String = when (role) {
+    ActingRole.member -> K.ACCOUNT_ROLE_MEMBER
+    ActingRole.trainer -> K.ACCOUNT_ROLE_TRAINER
+    ActingRole.consultant -> K.ACCOUNT_ROLE_CONSULTANT
+    ActingRole.receptionist -> K.ACCOUNT_ROLE_RECEPTIONIST
+    ActingRole.manager -> K.ACCOUNT_ROLE_MANAGER
+    ActingRole.vice_manager -> K.ACCOUNT_ROLE_VICE_MANAGER
+    ActingRole.fitness_manager -> K.ACCOUNT_ROLE_FITNESS_MANAGER
+    ActingRole.area_manager -> K.ACCOUNT_ROLE_AREA_MANAGER
+    ActingRole.chain_admin -> K.ACCOUNT_ROLE_CHAIN_ADMIN
+}

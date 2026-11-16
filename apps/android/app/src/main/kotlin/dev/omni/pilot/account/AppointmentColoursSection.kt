@@ -34,7 +34,6 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
-import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
 
@@ -43,14 +42,14 @@ import kotlinx.coroutines.launch
  * `colours-error`, `colours-retry`, `colours-loading`, `type-colour-<typeId>`, `type-colour-dot-<typeId>`.
  */
 @Composable
-fun AppointmentColoursScreen(vm: AppointmentColoursViewModel, modifier: Modifier = Modifier) {
+fun AppointmentColoursSection(vm: AppointmentColoursViewModel, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
     val c = LocalOmniColors.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(vm) { vm.load() }
 
-    Screen(title = str(K.COLOURS_TITLE), modifier = modifier.testTag("appointment-colours")) {
+    Column(modifier.testTag("appointment-colours"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         MutedText(str(K.COLOURS_HINT))
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("colours-error")) }
         if (state.readFailed) {
