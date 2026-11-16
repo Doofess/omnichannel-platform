@@ -1,0 +1,35 @@
+export type GreetingKey = 'greeting.morning' | 'greeting.afternoon' | 'greeting.evening' | 'greeting.night';
+
+const HOUR_MS = 3_600_000;
+/** Hours (Israel wall time) at which the greeting changes. */
+const CHANGES = [5, 12, 17, 22];
+
+const parts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jerusalem',
+  hourCycle: 'h23',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+function jerusalemClock(now: Date): { h: number; m: number; s: number; ms: number } {
+  const get = (type: string) => Number(parts.formatToParts(now).find((p) => p.type === type)?.value ?? 0);
+  return { h: get('hour') % 24, m: get('minute'), s: get('second'), ms: ((now.getTime() % 1000) + 1000) % 1000 };
+}
+
+/** The greeting for the hour in Israel: morning 05-11, afternoon 12-16, evening 17-21, night 22-04. */
+export function greetingKey(now: Date): GreetingKey {
+  const { h } = jerusalemClock(now);
+  if (h >= 5 && h < 12) return 'greeting.morning';
+  if (h >= 12 && h < 17) return 'greeting.afternoon';
+  if (h >= 17 && h < 22) return 'greeting.evening';
+  return 'greeting.night';
+}
+
+/** Milliseconds until the next 05:00, 12:00, 17:00 or 22:00 in Israel, always above zero. May be an hour off on a daylight-saving night; the caller re-checks when it fires. */
+export function msToNextGreeting(now: Date): number {
+  const { h, m, s, ms } = jerusalemClock(now);
+  const sinceMidnight = h * HOUR_MS + m * 60_000 + s * 1000 + ms;
+  const next = CHANGES.map((c) => c * HOUR_MS).find((c) => c > sinceMidnight) ?? (24 + CHANGES[0]!) * HOUR_MS;
+  return next - sinceMidnight;
+}

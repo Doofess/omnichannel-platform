@@ -192,7 +192,7 @@ describe('the summary window after an action', () => {
     installBookApi({ book: () => booked('A77') });
     const host = render(
       <Providers me={en}>
-        <DeskPage branchId="b1" role="manager" staff={powersOf('manager')} onOpenAppointment={() => {}} />
+        <DeskPage branchId="b1" role="manager" staff={powersOf('manager')} displayName={null} onOpenAppointment={() => {}} />
       </Providers>,
     );
     await flush();

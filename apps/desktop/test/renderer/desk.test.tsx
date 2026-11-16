@@ -5,6 +5,7 @@ import { dayRange, todayLocal } from '@omni/client-core';
 import type { StaffRole } from '../../src/renderer/app/actingRole';
 import { Providers } from '../../src/renderer/app/Providers';
 import { DeskPage } from '../../src/renderer/desk/DeskPage';
+import { act } from 'react';
 import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from './helpers';
 import { powersOf } from './powers';
 import { appt, flush, installApi, type Handler } from './calendar/fakeApi';
@@ -24,12 +25,12 @@ const item = (over: Partial<DeskRequestItem> = {}): DeskRequestItem => ({
   ...over,
 });
 
-function mount(handlers: Record<string, Handler>, role: StaffRole = 'receptionist', me: typeof en | typeof he = en) {
+function mount(handlers: Record<string, Handler>, role: StaffRole = 'receptionist', me: typeof en | typeof he = en, displayName: string | null = 'Yael Manager') {
   const call = installApi({ calendar: () => [], listDeskRequests: () => ({ items: [] }), ...handlers });
   const onOpen = vi.fn();
   const host = render(
     <Providers me={me}>
-      <DeskPage branchId="b1" role={role} staff={powersOf(role)} onOpenAppointment={onOpen} />
+      <DeskPage branchId="b1" role={role} staff={powersOf(role)} displayName={displayName} onOpenAppointment={onOpen} />
     </Providers>,
   );
   return { host, call, onOpen };
@@ -57,6 +58,41 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+describe('title', () => {
+  const title = (host: HTMLElement) => host.querySelector('[data-testid="desk-title"]')?.textContent;
+
+  it('greets the staff member by name', async () => {
+    const { host } = mount({}, 'receptionist', en, 'Dana Levi');
+    await flush();
+    expect(title(host)).toBe('Good morning, Dana Levi');
+    expect(host.querySelector('.desk')?.firstElementChild?.tagName).toBe('H1');
+  });
+
+  it('is the greeting alone without a name', async () => {
+    const { host } = mount({}, 'receptionist', en, null);
+    await flush();
+    expect(title(host)).toBe('Good morning');
+  });
+
+  it('speaks Hebrew', async () => {
+    const { host } = mount({}, 'receptionist', he, 'דנה לוי');
+    await flush();
+    expect(title(host)).toBe('בוקר טוב, דנה לוי');
+  });
+
+  it('changes to the afternoon greeting when the clock passes 12:00 in Israel', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date('2026-10-28T09:59:30Z')); // 11:59:30 in Israel
+    const { host } = mount({}, 'receptionist', en, 'Dana Levi');
+    // flush() waits on setTimeout, which is faked here: advance the clock instead.
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(title(host)).toBe('Good morning, Dana Levi');
+    await act(async () => { await vi.advanceTimersByTimeAsync(31_000); });
+    expect(title(host)).toBe('Good afternoon, Dana Levi');
+  });
 });
 
 describe("today's list", () => {

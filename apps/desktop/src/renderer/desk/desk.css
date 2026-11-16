@@ -3,8 +3,15 @@
 .desk {
   display: grid;
   grid-template-columns: minmax(320px, 3fr) minmax(300px, 2fr);
-  gap: var(--space-xxl);
+  /* The title sits as close to its page as on the other pages; the two columns keep their wide gutter. */
+  gap: var(--space-m) var(--space-xxl);
   align-items: start;
+}
+.desk-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--step-1);
+  overflow-wrap: anywhere;
 }
 .desk-col,
 .desk-approvals,
