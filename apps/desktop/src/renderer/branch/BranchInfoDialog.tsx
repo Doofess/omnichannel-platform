@@ -181,7 +181,7 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
             background.status === 'new' ? (
               background.chosen.file.thumbDataUrl ? <img className="be-thumb" src={background.chosen.file.thumbDataUrl} alt={thumb} /> : null
             ) : background.status === 'keep' && info.background ? (
-              <RemoteImage className="be-thumb" media={info.background} alt={thumb} fallback={null} onExpired={onImageExpired} />
+              <RemoteImage className="be-thumb" media={info.background} keep alt={thumb} fallback={null} onExpired={onImageExpired} />
             ) : null
           }
         />

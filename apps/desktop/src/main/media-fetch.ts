@@ -1,6 +1,7 @@
 import { sniffContentType, type MediaContentType } from '@omni/booking-domain/profile';
 import type { BridgeResult } from '../shared/bridge';
 import { problemResult } from './api-bridge';
+import { isUuid, warnCacheError, type DiskImageCache } from './image-cache';
 
 /** A signed link is fetched for at most this long, headers and body together. */
 export const MEDIA_FETCH_CAP_MS = 15_000;
@@ -16,11 +17,16 @@ export interface MediaFetchDeps {
   fetch: typeof fetch;
   /** True while a staff session is signed in. */
   signedIn(): boolean;
+  /** The pictures kept on this PC across sessions (D432); without it every picture is downloaded. */
+  images?: DiskImageCache;
 }
 
 export interface MediaFetch {
-  /** A JPEG or PNG as a `data:` URL. */
-  image(url: string): Promise<BridgeResult<string>>;
+  /**
+   * A JPEG or PNG as a `data:` URL. With `keep === true` a stored copy is served without a request and a download is
+   * stored; any other value downloads as before, stores nothing and deletes a stored copy of that object.
+   */
+  image(url: string, keep?: boolean): Promise<BridgeResult<string>>;
   /** A JPEG, PNG or PDF as bytes. The type comes from the bytes. */
   file(url: string): Promise<BridgeResult<{ contentType: MediaContentType; bytes: Uint8Array }>>;
 }
@@ -50,6 +56,26 @@ export function allowedStorageLink(trusted: string | null, raw: unknown, pathPre
   return url.href;
 }
 
+const STORED_BUCKET = 'media';
+const PURPOSE = /^[a-z]+(_[a-z]+)*$/;
+
+/**
+ * The organization and object id of a signed link whose path is `media/<org>/<branch>/<purpose>/<id>` after the
+ * storage prefix, only for a link `allowedStorageLink` accepts. Organization, branch and id must be lowercase UUIDs,
+ * so the values can name a file safely. A small version and its full picture are separate objects with separate ids.
+ */
+export function storedObject(trusted: string | null, url: string): { org: string; objectId: string } | null {
+  const href = allowedStorageLink(trusted, url, SIGNED_PATH);
+  if (href === null) return null;
+  const parts = new URL(href).pathname.slice(SIGNED_PATH.length).split('/');
+  if (parts.length !== 5 || parts[0] !== STORED_BUCKET) return null;
+  const [, org = '', branch = '', purpose = '', objectId = ''] = parts;
+  if (!isUuid(org) || !isUuid(branch) || !isUuid(objectId) || !PURPOSE.test(purpose)) return null;
+  return { org, objectId };
+}
+
+const toDataUrl = (type: MediaContentType, bytes: Uint8Array): string => `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
+
 const unreadable = () => problemResult(422, 'MEDIA_UNREADABLE');
 const expired = () => problemResult(410, 'MEDIA_EXPIRED');
 
@@ -57,9 +83,20 @@ type Fetched = { ok: true; bytes: Uint8Array } | { ok: false; result: BridgeResu
 
 export function createMediaFetch(deps: MediaFetchDeps): MediaFetch {
   const trusted = trustedStorageOrigin(deps.storageOrigin);
+  const { images } = deps;
 
   /** The normalised link when it is a signed Storage link on the configured origin, else null. */
   const allowed = (raw: string): string | null => allowedStorageLink(trusted, raw, SIGNED_PATH);
+
+  /** A cache step that fails is logged (no link, token or path) and reads as "nothing": a picture still loads. */
+  async function guarded<T>(step: string, run: () => Promise<T>): Promise<T | null> {
+    try {
+      return await run();
+    } catch (error) {
+      warnCacheError(step, error);
+      return null;
+    }
+  }
 
   async function fetchBytes(raw: string): Promise<Fetched> {
     if (!deps.signedIn()) return { ok: false, result: problemResult(401, 'UNAUTHENTICATED') };
@@ -115,12 +152,31 @@ export function createMediaFetch(deps: MediaFetchDeps): MediaFetch {
   }
 
   return {
-    async image(url) {
+    async image(url, keep) {
+      const kept = keep === true;
+      // Only a link `allowedStorageLink` accepts has an object; the cache is never touched for any other.
+      const object = images ? storedObject(trusted, url) : null;
+      if (images && object !== null) {
+        if (!kept) {
+          // A picture that is no longer kept (it became hidden) must not stay on disk.
+          await guarded('delete', () => images.drop(object.objectId));
+        } else if (deps.signedIn()) {
+          const onDisk = await guarded('read', () => images.get(object.org, object.objectId));
+          if (onDisk) {
+            const stored = sniffContentType(onDisk);
+            if (stored !== null && IMAGE_TYPES.includes(stored)) return { ok: true, data: toDataUrl(stored, onDisk) };
+            await guarded('delete', () => images.drop(object.objectId));
+          }
+        }
+      }
       const got = await fetchBytes(url);
       if (!got.ok) return got.result;
       const type = sniffContentType(got.bytes);
       if (type === null || !IMAGE_TYPES.includes(type)) return unreadable();
-      return { ok: true, data: `data:${type};base64,${Buffer.from(got.bytes).toString('base64')}` };
+      if (images && object !== null && kept && deps.signedIn()) {
+        await guarded('write', () => images.put(object.org, object.objectId, got.bytes));
+      }
+      return { ok: true, data: toDataUrl(type, got.bytes) };
     },
     async file(url) {
       const got = await fetchBytes(url);

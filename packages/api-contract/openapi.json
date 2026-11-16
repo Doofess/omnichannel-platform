@@ -12236,6 +12236,12 @@
                 "type": "null"
               }
             ]
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "photo_hidden": {
+            "type": "boolean"
           }
         },
         "required": [

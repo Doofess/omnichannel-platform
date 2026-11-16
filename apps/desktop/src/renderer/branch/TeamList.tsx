@@ -41,7 +41,8 @@ export function TeamList({
               onClick={() => onOpen(m.staff_id)}
             >
               <span className="tl-photo">
-                <RemoteImage media={m.photo} variant="small" alt="" fallback={<Avatar name={m.display_name} size={44} />} onExpired={onImageExpired} />
+                {/* D432: kept on the PC unless the owner/manager marks say the card or the photo is hidden. */}
+                <RemoteImage media={m.photo} variant="small" keep={m.hidden !== true && m.photo_hidden !== true} alt="" fallback={<Avatar name={m.display_name} size={44} />} onExpired={onImageExpired} />
               </span>
               <span className="tl-name">{m.display_name}</span>
               <span className="tl-role">{roleWords(m)}</span>

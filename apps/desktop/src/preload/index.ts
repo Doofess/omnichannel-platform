@@ -68,7 +68,7 @@ const bridge: DesktopBridge = {
     unreadCount: () => invoke(CHANNELS.inboxUnreadCount),
   },
   media: {
-    image: (url) => invoke(CHANNELS.mediaImage, url),
+    image: (url, keep) => invoke(CHANNELS.mediaImage, url, keep === true),
     file: (url) => invoke(CHANNELS.mediaFile, url),
     choose: (kind) => invoke(CHANNELS.mediaChoose, kind),
     fromBytes: (kind, bytes) => invoke(CHANNELS.mediaFromBytes, kind, bytes),

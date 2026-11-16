@@ -8,6 +8,7 @@ import { CHANNELS, type BridgeResult } from '../shared/bridge';
 import { createApiBridge } from './api-bridge';
 import { createAuthService, type AuthService } from './auth';
 import { loadConfig } from './config';
+import { createDiskImageCache, rememberedWipingImages, wipeWhenNobodyRemembered } from './image-cache';
 import { createMediaFetch } from './media-fetch';
 import { registerBridgeIpc } from './ipc';
 import { orientBitmap } from './exif';
@@ -117,9 +118,14 @@ if (!app.requestSingleInstanceLock()) {
     let inbox: ReturnType<typeof createInboxService> | null = null;
     let upload: MediaUpload | null = null;
     let updates: UpdateService | null = null;
+    // Downloaded pictures stay on this PC, encrypted, across sessions and people (D432). They are erased when no one is
+    // remembered here any more: at start, and after a removal that leaves the list empty.
+    const images = createDiskImageCache(join(userData, 'images'), deviceCrypto);
+    const remembered = rememberedWipingImages(createRememberedStore(userData, deviceCrypto), images);
+    void wipeWhenNobodyRemembered(remembered, images);
     const service = createAuthService({
       config,
-      remembered: createRememberedStore(userData, deviceCrypto),
+      remembered,
       // Every API client the service builds sends the app version; the Supabase client keeps its own fetch (no header).
       // A 426 reaches the update service created below, so the callback is late-bound.
       fetch: withDesktopVersion((...a) => globalThis.fetch(...a), {
@@ -197,6 +203,7 @@ if (!app.requestSingleInstanceLock()) {
       storageOrigin: new URL(config.supabaseUrl).origin,
       fetch: (...a) => globalThis.fetch(...a),
       signedIn: () => service.client() !== null,
+      images,
     });
     upload = createMediaUpload({
       storageOrigin: new URL(config.supabaseUrl).origin,

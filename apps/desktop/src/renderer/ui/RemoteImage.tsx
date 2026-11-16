@@ -16,10 +16,17 @@ export function RemoteImage({
   onExpired,
   className,
   variant = 'full',
+  keep = false,
 }: {
   media: MediaRef | null;
   /** `small` (the 480 px version, `small_url ?? url`) only where the picture is drawn at 360 CSS px or less (D429). */
   variant?: ImageVariant | undefined;
+  /**
+   * D432: main also keeps the picture on this PC, encrypted, across sessions. Opt-in: pass it for staff photos, card
+   * backgrounds, certificate previews, the branch background and gallery pictures, and never when the card or the
+   * picture itself is marked hidden (then main also deletes any stored copy). Default false.
+   */
+  keep?: boolean | undefined;
   alt: string;
   /** Shown when there is no picture, while it loads, and when it cannot be shown (initials, a placeholder). */
   fallback: ReactNode;
@@ -38,7 +45,7 @@ export function RemoteImage({
     if (!media || key === null || link === null || cachedImage(media.media_id, variant) !== undefined) return;
     let live = true;
     const generation = imageCacheGeneration();
-    void bridge.media.image(link).then(
+    void bridge.media.image(link, keep === true).then(
       (result) => {
         // The session ended while this was on its way: drop it instead of showing it to the next account.
         if (!live || generation !== imageCacheGeneration()) return;

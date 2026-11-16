@@ -172,6 +172,9 @@ export const TeamMember = z.object({
   display_name: z.string(),
   roles: z.array(open(CARD_ROLES)),
   photo: MediaRef.nullable(),
+  /** As on the card: these two appear only to the card's owner and to managers (D432: the Windows app keeps no hidden picture). */
+  hidden: z.boolean().optional(),
+  photo_hidden: z.boolean().optional(),
 });
 export type TeamMember = z.output<typeof TeamMember>;
 

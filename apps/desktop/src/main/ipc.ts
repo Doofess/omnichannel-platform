@@ -85,7 +85,8 @@ export function registerBridgeIpc({ auth, api, settings, inbox, media, tiles, up
 
   handle(CHANNELS.inboxUnreadCount, () => inbox.unreadCount());
 
-  handle(CHANNELS.mediaImage, (url) => (link(url) ? media.image(url) : invalidRequest()));
+  // `keep` is opt-in (D432): anything but `true` is not kept. The cache key comes from the link inside main.
+  handle(CHANNELS.mediaImage, (url, keep) => (link(url) ? media.image(url, keep === true) : invalidRequest()));
   handle(CHANNELS.mediaFile, (url) => (link(url) ? media.file(url) : invalidRequest()));
 
   handle(CHANNELS.mediaChoose, (kind) => (kind === 'photo' || kind === 'certificate' ? media.choose(kind) : invalidRequest()));

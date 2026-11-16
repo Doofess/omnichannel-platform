@@ -233,7 +233,8 @@ export async function loadCard(
 }
 
 interface TeamData {
-  rows: { staff_id: string; display_name: string; roles: string[]; photo: MediaReadRow | null }[];
+  /** `hidden` and `photo_hidden` only for a privileged reader; optional because stored operation results predate them. */
+  rows: { staff_id: string; display_name: string; roles: string[]; photo: MediaReadRow | null; hidden?: boolean; photo_hidden?: boolean }[];
 }
 
 /** The team list for this reader: cards hidden from them are left out, and so are hidden photos. */
@@ -281,6 +282,8 @@ export async function readTeam(tx: Tx, actor: ActorContext): Promise<TeamData> {
             small_object_path: r.small_object_path,
           }
         : null,
+      // As on the card: the marks go only to the owner and managers (a missing card is not hidden).
+      ...(privileged ? { hidden: r.hidden === true, photo_hidden: r.photo_hidden === true } : {}),
     });
   }
   return { rows: out };
@@ -297,5 +300,7 @@ export async function renderTeam(store: ObjectStore, data: TeamData, now: Date =
     display_name: r.display_name,
     roles: r.roles,
     photo: r.photo === null ? null : (refs.get(r.photo.id) ?? null),
+    ...(r.hidden === undefined ? {} : { hidden: r.hidden }),
+    ...(r.photo_hidden === undefined ? {} : { photo_hidden: r.photo_hidden }),
   }));
 }

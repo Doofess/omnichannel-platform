@@ -731,6 +731,48 @@ describe('hiding (Review Focus 1)', () => {
     expect(await owner`select 1 from app.audit_log where action = 'staff_card.unhide' and reason = 'ok now' and subject_id = ${(await owner`select id from app.staff_cards where staff_id = ${t.staffId}`)[0]!['id'] as string}`).toHaveLength(1);
   });
 
+  it('the team list marks hidden cards and hidden photos for a manager and for the owner only', async () => {
+    const a = await trainer();
+    const b = await trainer();
+    const c = await trainer();
+    const d = await trainer(); // another trainer, with no card of their own
+    const photoA = await upload(a, 'staff_photo');
+    const photoC = await upload(c, 'staff_photo');
+    await patchCard(a, 'trainer', a.staffId, { bio: 'a', photo_media_id: photoA.id, expected_version: 0 });
+    await patchCard(b, 'trainer', b.staffId, { bio: 'b', expected_version: 0 });
+    await patchCard(c, 'trainer', c.staffId, { bio: 'c', photo_media_id: photoC.id, expected_version: 0 });
+    expect((await hide(manager, 'manager', a.staffId, { target: 'photo', hidden: true, reason: 'r', expected_version: 1 })).status).toBe(200);
+    expect((await hide(manager, 'manager', b.staffId, { target: 'card', hidden: true, reason: 'r', expected_version: 1 })).status).toBe(200);
+
+    const row = (res: Res, id: string): Json | undefined => (res.body['data'] as Json[]).find((m) => m.staff_id === id);
+    const marks = (m: Json | undefined) => (m === undefined ? undefined : { hidden: m.hidden, photo_hidden: m.photo_hidden });
+
+    const asManager = await team(manager, 'manager');
+    expect(marks(row(asManager, a.staffId))).toEqual({ hidden: false, photo_hidden: true });
+    expect(marks(row(asManager, b.staffId))).toEqual({ hidden: true, photo_hidden: false });
+    expect(marks(row(asManager, c.staffId))).toEqual({ hidden: false, photo_hidden: false });
+
+    // The owner sees the marks on their own row only; the hidden card of another trainer is not in the list at all.
+    const asOwner = await team(a, 'trainer');
+    expect(marks(row(asOwner, a.staffId))).toEqual({ hidden: false, photo_hidden: true });
+    expect(row(asOwner, b.staffId)).toBeUndefined();
+    expect(Object.keys(row(asOwner, c.staffId)!)).not.toContain('hidden');
+    expect(Object.keys(row(asOwner, c.staffId)!)).not.toContain('photo_hidden');
+
+    // Everyone else gets rows without either key, no hidden card and no hidden photo.
+    for (const [viewer, role] of [[member, 'member'], [d, 'trainer'], [receptionist, 'receptionist']] as const) {
+      const res = await team(viewer, role);
+      expect(row(res, b.staffId), `${role} sees no hidden card`).toBeUndefined();
+      for (const m of res.body['data'] as Json[]) {
+        if (m.staff_id === viewer.staffId) continue; // a person's own row is theirs to see marked
+        expect(Object.keys(m), `${role} ${m.staff_id}`).not.toContain('hidden');
+        expect(Object.keys(m), `${role} ${m.staff_id}`).not.toContain('photo_hidden');
+      }
+      expect(row(res, a.staffId)!.photo, `${role} sees no hidden photo`).toBeNull();
+      expect(JSON.stringify(res.body)).not.toContain(photoA.id);
+    }
+  });
+
   it('a hidden background and a hidden certificate are left out for a member', async () => {
     const t = await trainer();
     const bg = await upload(t, 'staff_background');
