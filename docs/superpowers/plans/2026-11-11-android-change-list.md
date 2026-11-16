@@ -44,8 +44,8 @@
 | L06 | Manager on the appointments screen: where is the add button? Tapping week cells does nothing | Task 7 below (D420): the + was there (the user keeps it); a tap on an empty week spot books at that time; built; the user approved it 2026-11-15 |
 | L07 | Week and month cells become tall rectangles like Google or Outlook calendar; a manager's cell lists several appointments, one per line | Task 8 below (D421), from the user's Outlook picture (2026-11-15): an Outlook-like month with one chip per appointment and taller week hours; built; the user approved it 2026-11-15. Then task 9 (D422, D423, the user's follow-ups of 2026-11-15): a swipe moves the period, an Outlook-like top row and month grid; built; the user approved it and the new Hebrew 2026-11-16 |
 | L08 | Remove the summary text between the calendar and the previous/next buttons (week and month views) | Task 6 below (D419), taken before L06 (user, 2026-11-15): built; the user approved it 2026-11-15 |
-| L09 | Account screen shows the signed-in person's role. Staff only; members see no role (user, 2026-11-11: "later in the settings/account screen, for staff only, add their role somewhere in there") | open (with L10; where on the screen is Claude's to propose) |
-| L10 | Account becomes Settings, with the account inside it; appointment colours on the same screen, not a sub-screen | open |
+| L09 | Account screen shows the signed-in person's role. Staff only; members see no role (user, 2026-11-11: "later in the settings/account screen, for staff only, add their role somewhere in there") | Task 11 below (D425): the acting role on one line under the name; in work |
+| L10 | Account becomes Settings, with the account inside it; appointment colours on the same screen, not a sub-screen | Task 11 below (D426): one Settings screen with sections, the colours on it; in work |
 | L11 | Switching tabs in the bottom bar forgets the sub-screens that were open | open |
 | L12 | Home title: "good morning/afternoon/evening/night, + full name" by time of day | open |
 | L13 | Icons beside screen titles | open |
@@ -66,7 +66,7 @@
 | L28 | A trainer's trainee list takes 8-10 s locally; at most 3-4 s on real Supabase | open (measure first) |
 | L29 | Member list cards: personal and couples counts in short words, round picture on the other side, active badge, gender icon, age | open (the user's screenshot 104220) |
 | L30 | Trainer booking: pick the member first (only members with any workouts, or linked to one who has couples workouts), then the type only when both are possible; same on the trainee side | open (with D410) |
-| L31 | Dark mode's black becomes a dark grey (user, 2026-11-16: "can you turn the black in dark mode to be a dark grey instead ?"; not one of the 30) | Task 10 below (D424): charcoal `#1F1F1F`, Android and Windows; built, waits for the user's check |
+| L31 | Dark mode's black becomes a dark grey (user, 2026-11-16: "can you turn the black in dark mode to be a dark grey instead ?"; not one of the 30) | Task 10 below (D424): charcoal `#1F1F1F`, Android and Windows; built; the user approved it 2026-11-16 |
 
 Also waiting, not from the list: D410's greyed-out couples type (fold into L30), and a possible check that refuses a `+972` number that is too short (offered to the user 2026-11-11, not answered).
 
@@ -285,4 +285,45 @@ Android and Windows through the shared colours; no API, contract or string chang
 - [x] **Step 1: failing test.** The mirror test with the new dark values: 1 of 4 failed.
 - [x] **Step 2: the code.** The two files above. `TokensTest` and the pixel tests, `typecheck`, the Windows app's tests, then `bash scripts/android-gate.sh`: pass.
 - [x] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(theme): dark mode is a dark grey, not black (D424)`.
-- [ ] **Step 4: hand to the user.** Install the build with the emulator in dark mode and ask the user to check the grey on Home, the calendar (appointment colours on the grey), a window over the scrim, the bottom bar and the sign-in screen, and whether the shade is right.
+- [x] **Step 4: hand to the user.** (Approved 2026-11-16.) Install the build with the emulator in dark mode and ask the user to check the grey on Home, the calendar (appointment colours on the grey), a window over the scrim, the bottom bar and the sign-in screen, and whether the shade is right.
+
+### Task 11 (L09, L10): the Account tab becomes Settings, with the staff role and the colours on it (D425, D426)
+
+Android only; no API or contract change; Windows unchanged. New strings: `tabs.settings`, `settings.title` (הגדרות / Settings) and `settings.display` (תצוגה / Display), for the user's approval at step 4. A layout change: `frontend-design` loaded before the screen.
+
+The screen, top to bottom, in one `Screen` (the scrolling one):
+
+```
+הגדרות
+[error banner, when the account model has one]
++ account card (surface, the radius and padding of the Home cards) ------+
+| staff display name        account-name   (only when the app has one)   |
+| acting role, muted        account-role   (only for a holder of a staff role)
+| verified phone            phone                                        |
+| פנייה            [form-masculine] [form-feminine] [form-neutral]       |
+| תפקיד פעיל       [role-<wire>] ...       (only with more than one role) |
++------------------------------------------------------------------------+
+תצוגה                        settings-display (a section heading)
+  מראה   [theme-light] [theme-dark] [theme-system]
+  שפה    [lang-he] [lang-en]
+צבעי תורים                   settings-colours (a section heading)
+  the colours section: hint, error, retry, loading, one row per type
+[ התנתקות ]                  sign-out
+```
+
+**Files:**
+- Rename and modify: `account/AccountScreen.kt` to `account/SettingsScreen.kt`. `SettingsScreen(vm: AccountViewModel, colours: AppointmentColoursViewModel, me: Me, roles: List<ActingRole>, branchId: String, modifier: Modifier = Modifier)`; no `onColours`. Title `K.SETTINGS_TITLE`. The name is `me.branches.firstOrNull { it.branch_id == branchId }?.staff_display_name`, shown only when not blank. The role line shows when `roles.any { it.isStaff() }` and reads `str(roleKey(resolveActingRole(roles, storedRole)))`, the member role's name included when such a person acts as a member. The two section headings use one private `SectionHeading(text, tag)` (a heading for TalkBack: `semantics { heading() }`). Every existing tag keeps its name; `colours-link` goes.
+- Rename and modify: `account/AppointmentColoursScreen.kt` to `account/AppointmentColoursSection.kt`. `AppointmentColoursSection(vm: AppointmentColoursViewModel, modifier: Modifier = Modifier)`: the same content in a `Column` (tag `appointment-colours`) without the `Screen` frame or a title; it still calls `vm.load()` once per model and shows the `ColourWindow`. Its tags keep their names.
+- Modify: `shell/Tabs.kt`. `Tab.Account` becomes `Tab.Settings("settings", K.TABS_SETTINGS)` with `Icons.Outlined.Settings`; the `COLOURS` route and its constant go; the tab shows `SettingsScreen(account, colours, me, roles, services.pilotBranchId)` where `colours` is `services.retained("Home:colours") { services.appointmentColours() }` (not keyed by role: the colours belong to the account and survive a role switch). Anything that stores or compares the tab key `"account"` (saved tab, tests) follows the new key.
+- Modify: `packages/strings/src/catalog.he.ts` and `catalog.en.ts`: add `tabs.settings` and `settings.title` (he `הגדרות`, en `Settings`) and `settings.display` (he `תצוגה`, en `Display`); remove `tabs.account` and `account.title` only if nothing else in the repo (the Windows app included) reads them. Regenerate the Kotlin lookup with `npx -y pnpm@12.4.1 strings:kotlin`; never edit `strings/Generated.kt` by hand.
+- Test: `account/AccountScreenTest.kt` becomes `account/SettingsScreenTest.kt`; `account/AppointmentColoursScreenTest.kt` becomes `account/AppointmentColoursSectionTest.kt` (the same ten cases against the section); `shell/TabStackNavigationTest.kt` and `shell/AppointmentsNavigationTest.kt` (every case that opened the colours page through `colours-link`); `shell/AppRootTest.kt` (the tab titles).
+- Docs: `docs/FRONTEND_PLAN.md` (change-list section), `docs/STATUS.md`, `docs/WORKLOG.md`.
+
+**Interfaces:** `SettingsScreen(...)` and `AppointmentColoursSection(...)` as above; `Tab.Settings`; `K.TABS_SETTINGS`, `K.SETTINGS_TITLE`, `K.SETTINGS_DISPLAY`. `AccountViewModel` and `AppointmentColoursViewModel` do not change.
+
+- [ ] **Step 1: failing tests.** `SettingsScreenTest` (the six existing cases adapted, plus): the title reads the Settings string in Hebrew and in English; a manager with one role and a display name sees `account-name` with that name and `account-role` reading `account.role.manager`, and no `role-*` buttons; a holder of trainer and consultant sees `account-role` with the acting role, and after a tap on the other role's button the line reads that role; a holder of trainer and member acting as the member sees `account-role` reading `account.role.member`; a person who is only a member sees neither `account-name` nor `account-role`, and `phone` is there; a staff member whose display name is null or blank has no `account-name` node and still has `account-role`; the colour rows (`type-colour-<id>`) are on the screen with no navigation and `colours-link` does not exist; top to bottom the order is `phone`, `settings-display`, `theme-light`, `lang-he`, `settings-colours`, the first `type-colour-<id>`, `sign-out` (compare the nodes' `boundsInRoot` tops read from the unmerged semantics tree, without scrolling); with the colours read failing, `colours-retry` shows, `sign-out` is still there and a tap on it signs out; with twelve appointment types `sign-out` is reached by `performScrollTo` and works. `AppointmentColoursSectionTest`: the ten cases against the section. `TabStackNavigationTest` and `AppointmentsNavigationTest`: a case about the colours page itself goes; a case that used the colours page only as "a tab with a page open" uses a page of another tab instead; the report lists each case with what happened to it and why, and no case about the bottom bar's behaviour is dropped. `AppRootTest`: the tab titles with `K.TABS_SETTINGS`. Run the changed classes: they fail to compile or fail on the new assertions.
+- [ ] **Step 2: the code.** The changes above. The changed classes, the strings tests (`npx -y pnpm@12.4.1 --filter @omni/strings test`), `npx -y pnpm@12.4.1 typecheck`, then `bash scripts/android-gate.sh`: pass.
+- [ ] **Step 3: docs, commit.** Docs as listed; manifest; commit `feat(android): the Account tab becomes Settings with the role and the colours on it (D425, D426)`.
+- [ ] **Step 4: hand to the user.** Ask the user to approve the new Hebrew (הגדרות, תצוגה). Install the build and ask them to check, as the manager, as a person with two roles and as a member: the last tab's name and icon, the name and role at the top, the role line after a switch, the colours on the same screen and a colour change, sign out at the bottom, Hebrew and English, light and dark.
+
+Review focus for task 11, each pinned by a test in step 1: a failed colours read must not take sign-out with it; a staff member without a display name; a person with a staff role acting as a member; many appointment types pushing sign-out off the screen; the role line after a switch.
