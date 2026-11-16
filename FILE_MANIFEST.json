@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 325668,
-      "sha256": "d397730fbd176163eb63bdbdd2449564deab061ff8fbbea8ec1e51429f602b23"
+      "bytes": 330657,
+      "sha256": "8ef84d6fead4a3588aa43e2c99f8d973c7c424264bad3a909a892b6fd8fead1a"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 76878,
-      "sha256": "019829931d6e559b789369a980b2b9b6aadb01f7d55a2c184f0d63dbc396ed5d"
+      "bytes": 77649,
+      "sha256": "71f6137d15ee3e0088cb506ccf03977b343d7d9801a709e77360380ad5a92038"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 86848,
-      "sha256": "83ba092d743067bf09cb263f7b9cb90fbabd93b37fda1af9354a22e6d7055dfa"
+      "bytes": 87472,
+      "sha256": "bb4b777eda85af11bad86ae9f0da94594fc5a53641627d897abc4624813dbb2c"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 648668,
-      "sha256": "2f75691a486547ffb48f54c7862374605a0844db76828e6cb0d6af4d05833400"
+      "bytes": 656596,
+      "sha256": "99c18e1f1dfb23be9d83445e7b54c078cd084a1753387df026f66eafa230d24d"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 65312,
-      "sha256": "d8002f721d087f8824499c8740803260c2dd08a347dc11b1373136ce5fe9031f"
+      "bytes": 65953,
+      "sha256": "5d4af7dfe6449debeca56f0dddd68ebb8215efe5298db8841f6a4fb4713b1eae"
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
@@ -3206,7 +3206,7 @@
     {
       "path": "docs/superpowers/plans/2026-11-16-android-change-list-3.md",
       "bytes": 10614,
-      "sha256": "3cc167d9f273a9817cca82f747ffab752bff06dcc45b85aac72f47b86b687ae7"
+      "sha256": "59a4ea1d89d7517d35e35c6221d06103eae7ab1c540717961e0d6a9eb1825390"
     }
   ]
 }

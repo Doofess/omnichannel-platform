@@ -1,6 +1,6 @@
 # Android change list, part 3 (L13, L14, L15) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Icons beside screen titles (L13), "you" on the own staff row in Hebrew (L14) and phone numbers shown without +972 (L15), in the Android app and the Windows app.
 
@@ -84,10 +84,10 @@ Both apps read the key through their string lookup with the viewer's form of add
 
 **Interfaces:** produces `fun formatPhone(e164: String): String` in package `dev.omni.pilot.ui`.
 
-- [ ] Test `formatPhone` with exactly these cases: `+972509700001` to `050-970-0001`; `972509700001` to `050-970-0001`; `+97231234567` to `03-123-4567`; `+972771234567` to `077-123-4567`; `+15551234567` unchanged; `15551234567` to `+15551234567`; `+9721234` unchanged; `` (empty) unchanged; `abc` unchanged. Run, see it fail.
-- [ ] Implement: strip one leading `+`; if the rest is digits only, starts with `972` and has 8 or 9 digits after it, the national number is `0` plus those digits, grouped 3-3-4 when it has ten digits and 2-3-4 when it has nine; any other digits-only value is `+` plus the digits; anything else is returned as given.
-- [ ] Every place the app shows a phone number to a person calls `formatPhone` (and keeps its `isolate(...)`; a `phone` argument of a catalog string is isolated by the lookup, so pass it `formatPhone(...)`). Not changed: the text inside typing fields, values sent to the API, `tel:` and WhatsApp links, test tags. A masked number, if one is shown, is left alone and reported.
-- [ ] Update the screen tests that pin a shown number; run the tests of each touched package; all pass.
+- [x] Test `formatPhone` with exactly these cases: `+972509700001` to `050-970-0001`; `972509700001` to `050-970-0001`; `+97231234567` to `03-123-4567`; `+972771234567` to `077-123-4567`; `+15551234567` unchanged; `15551234567` to `+15551234567`; `+9721234` unchanged; `` (empty) unchanged; `abc` unchanged. Run, see it fail.
+- [x] Implement: strip one leading `+`; if the rest is digits only, starts with `972` and has 8 or 9 digits after it, the national number is `0` plus those digits, grouped 3-3-4 when it has ten digits and 2-3-4 when it has nine; any other digits-only value is `+` plus the digits; anything else is returned as given.
+- [x] Every place the app shows a phone number to a person calls `formatPhone` (and keeps its `isolate(...)`; a `phone` argument of a catalog string is isolated by the lookup, so pass it `formatPhone(...)`). Not changed: the text inside typing fields, values sent to the API, `tel:` and WhatsApp links, test tags. A masked number, if one is shown, is left alone and reported.
+- [x] Update the screen tests that pin a shown number; run the tests of each touched package; all pass.
 
 ### Task 3 (L15, Windows and shared TypeScript): the same form (D439)
 
@@ -95,9 +95,9 @@ Both apps read the key through their string lookup with the viewer's form of add
 
 **Interfaces:** produces `export function formatPhone(e164: string): string` from `@omni/client-core`.
 
-- [ ] The same nine cases as Task 2, failing first; the same rule.
-- [ ] Every shown phone number in the renderer goes through `formatPhone` inside its `<bdi dir="ltr">`; the same exclusions as Task 2. Text composed by the API that carries a phone number is reported, not changed.
-- [ ] Update the renderer tests that pin a shown number; `pnpm --filter @omni/desktop test`, `vitest run packages/client-core` and `pnpm typecheck` pass.
+- [x] The same nine cases as Task 2, failing first; the same rule.
+- [x] Every shown phone number in the renderer goes through `formatPhone` inside its `<bdi dir="ltr">`; the same exclusions as Task 2. Text composed by the API that carries a phone number is reported, not changed.
+- [x] Update the renderer tests that pin a shown number; `pnpm --filter @omni/desktop test`, `vitest run packages/client-core` and `pnpm typecheck` pass.
 
 ### Task 4 (L13, Android): an icon beside every screen title (D437)
 
@@ -105,10 +105,10 @@ Both apps read the key through their string lookup with the viewer's form of add
 
 **Interfaces:** `GlassTopBar(title, modifier, icon: ImageVector? = null, navigationIcon, actions)`; `Screen(title, modifier, icon: ImageVector? = null, ...)` and `LazyScreen(title, modifier, icon: ImageVector? = null, ...)`; `object TitleIcons` with one lazily built `ImageVector` per name of the table in camel case (`TitleIcons.Home`, `TitleIcons.DateRange`, ...), built from the path strings with `addPathNodes`, 24 dp, viewport 24.
 
-- [ ] Tests first: every `TitleIcons` vector builds, with viewport 24 by 24; a `Screen` with a title and an icon shows a node tagged `title-icon` before the title; a `Screen` without an icon, or with a null title, shows none; Home, Members and Settings show one. See them fail.
-- [ ] The bar draws the icon at the start of the title: 24 dp, the text colour, no content description, a fixed size that the title's ellipsis never squeezes.
-- [ ] Each screen of the table passes its icon; `PlaceholderScreen` passes its tab's icon when it has one.
-- [ ] The tests of `ui`, `shell`, `home`, `members`, `account` and every other touched package pass.
+- [x] Tests first: every `TitleIcons` vector builds, with viewport 24 by 24; a `Screen` with a title and an icon shows a node tagged `title-icon` before the title; a `Screen` without an icon, or with a null title, shows none; Home, Members and Settings show one. See them fail.
+- [x] The bar draws the icon at the start of the title: 24 dp, the text colour, no content description, a fixed size that the title's ellipsis never squeezes.
+- [x] Each screen of the table passes its icon; `PlaceholderScreen` passes its tab's icon when it has one.
+- [x] The tests of `ui`, `shell`, `home`, `members`, `account` and every other touched package pass.
 
 ### Task 5 (L13, Windows): icons on page titles and the side menu (D437)
 
@@ -116,10 +116,10 @@ Both apps read the key through their string lookup with the viewer's form of add
 
 **Interfaces:** `TitleIcon({ name, size })` renders one `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" data-icon={name}>` with one `<path>` per path string; `TitleIconName` is the union of the nine names Windows uses (`home`, `task_alt`, `date_range`, `group`, `receipt_long`, `badge`, `place`, `notifications`, `settings`).
 
-- [ ] Tests first: every side-menu item holds an `svg[data-icon]` with its section's name, before its label; each of the eight page titles holds its icon; the Home title still reads the greeting. See them fail.
-- [ ] Menu items: icon, then the name, then any badge; the icon follows the item's text colour in every state. Page titles: icon at the start of the title, aligned with the first line when the title wraps.
-- [ ] `pnpm --filter @omni/desktop test`, `pnpm typecheck` and the end-to-end tests pass.
+- [x] Tests first: every side-menu item holds an `svg[data-icon]` with its section's name, before its label; each of the eight page titles holds its icon; the Home title still reads the greeting. See them fail.
+- [x] Menu items: icon, then the name, then any badge; the icon follows the item's text colour in every state. Page titles: icon at the start of the title, aligned with the first line when the title wraps.
+- [x] `pnpm --filter @omni/desktop test`, `pnpm typecheck` and the end-to-end tests pass.
 
 ### Task 6: documents
 
-- [ ] `docs/DECISIONS.md` D437, D438, D439; `docs/FRONTEND_PLAN.md`; `docs/STATUS.md`; rows L11 to L15 of the list in `2026-11-11-android-change-list.md`; `docs/WORKLOG.md`; `FILE_MANIFEST.json`.
+- [x] `docs/DECISIONS.md` D437, D438, D439; `docs/FRONTEND_PLAN.md`; `docs/STATUS.md`; rows L11 to L15 of the list in `2026-11-11-android-change-list.md`; `docs/WORKLOG.md`; `FILE_MANIFEST.json`.
