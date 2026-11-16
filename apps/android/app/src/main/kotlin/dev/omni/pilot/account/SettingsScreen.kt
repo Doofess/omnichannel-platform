@@ -40,6 +40,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.theme.ThemePreference
@@ -117,7 +118,7 @@ fun SettingsScreen(
                 me.verified_phone_e164?.let { phone ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         MutedText(str(K.ACCOUNT_PHONE))
-                        Text(isolate(phone), color = c.text, modifier = Modifier.testTag("phone"))
+                        Text(isolate(formatPhone(phone)), color = c.text, modifier = Modifier.testTag("phone"))
                     }
                 }
                 ChipRow(

@@ -32,6 +32,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -102,9 +103,9 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                 s.confirming -> {
                     val active = model.mayActivate && s.activateNow
                     val key = if (active) K.MEMBER_ADMIN_CONFIRM_REGISTER_ACTIVE else K.MEMBER_ADMIN_CONFIRM_REGISTER
-                    val phone = normalizePhone(s.phone.trim()) ?: s.phone
+                    val phone = normalizePhone(s.phone.trim())?.let(::formatPhone) ?: s.phone
                     Text(
-                        str(key, "name" to s.name.trim(), "phone" to isolate(phone), "number" to s.clientNumber),
+                        str(key, "name" to s.name.trim(), "phone" to phone, "number" to s.clientNumber),
                         color = LocalOmniColors.current.text, modifier = Modifier.testTag("register-summary"),
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

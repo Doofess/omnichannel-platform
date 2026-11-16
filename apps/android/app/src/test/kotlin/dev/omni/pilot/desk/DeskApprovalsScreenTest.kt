@@ -83,7 +83,7 @@ class DeskApprovalsScreenTest {
 
     @Test fun `the phone and time show for every row`() {
         show(DeskFixtures.json(id = "d1", phone = "+972509700001"))
-        assertTrue(shown(isolate("+972509700001")))
+        assertTrue(shown(isolate("050-970-0001")))
         assertTrue(shown(isolate("10:00")))
     }
 

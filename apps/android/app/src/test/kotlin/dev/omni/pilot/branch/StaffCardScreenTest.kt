@@ -141,7 +141,7 @@ class StaffCardScreenTest {
 
     @Test fun `with a phone Call dials the tel link and WhatsApp opens the https link`() {
         showCard(BranchFixtures.cardJson(phone = true))
-        assertTrue(shown(isolate("+972501234567")))
+        assertTrue(shown(isolate("050-123-4567")))
         tap("card-call")
         tap("card-whatsapp")
         assertEquals(listOf("tel:+972501234567"), dialled)

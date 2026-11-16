@@ -38,6 +38,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.pressable
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
@@ -122,7 +123,7 @@ private fun StateSection(member: Member) {
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            member.phone_e164, color = c.text,
+            formatPhone(member.phone_e164), color = c.text,
             style = MaterialTheme.typography.bodyMedium.merge(TextStyle(textDirection = TextDirection.Ltr)),
             modifier = Modifier.testTag("member-phone"),
         )

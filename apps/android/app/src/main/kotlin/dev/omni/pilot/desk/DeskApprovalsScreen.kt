@@ -35,6 +35,7 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -84,7 +85,7 @@ private fun DeskRow(item: DeskRequestItem, onPick: (DeskChoice) -> Unit) {
     OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("desk-row-${item.id}")) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(deskName(item, ctx), color = c.text, fontWeight = FontWeight.Bold)
-            MutedText(isolate(item.phone_e164))
+            MutedText(isolate(formatPhone(item.phone_e164)))
             MutedText(formatWhen(item.requested_at, ctx.lang))
             if (item.staff != null) {
                 Text(str(K.DESK_STAFF_BADGE), color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("desk-staff-badge-${item.id}"))

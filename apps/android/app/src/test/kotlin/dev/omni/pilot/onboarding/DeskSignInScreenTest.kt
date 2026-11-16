@@ -80,7 +80,7 @@ class DeskSignInScreenTest {
     @Test fun `it shows the reference and the phone as left to right isolates`() {
         show()
         rule.onNodeWithTag("desk-reference").assertTextEquals("⁦A1B2C3⁩")
-        rule.onNodeWithTag("desk-phone").assertTextEquals("⁦+972509700001⁩")
+        rule.onNodeWithTag("desk-phone").assertTextEquals("⁦050-970-0001⁩")
     }
 
     @Test fun `it sends a status call after it starts`() {

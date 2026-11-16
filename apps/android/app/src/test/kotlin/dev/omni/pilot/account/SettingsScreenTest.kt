@@ -79,7 +79,7 @@ class SettingsScreenTest {
     @Test fun `shows the verified phone LTR, the theme chips, the language chips, the form chips and sign out`() {
         show(emptyList())
         val phone = rule.onNodeWithTag("phone").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
-        assertTrue(phone, phone.contains(0x2066.toChar() + "+972501234567" + 0x2069.toChar()))
+        assertTrue(phone, phone.contains(0x2066.toChar() + "050-123-4567" + 0x2069.toChar()))
         for (t in listOf("theme-light", "theme-dark", "theme-system", "lang-he", "lang-en", "form-masculine", "form-feminine", "form-neutral", "sign-out")) {
             rule.onNodeWithTag(t).assertExists()
         }

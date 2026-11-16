@@ -50,6 +50,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -148,7 +149,7 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
         Row(Modifier.testTag("member-picked"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).testTag("member-picked-name"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(state.pickedName ?: member.display_name, color = c.text)
-                Text(member.phone_e164, color = c.text, style = TextStyle(textDirection = TextDirection.Ltr))
+                Text(formatPhone(member.phone_e164), color = c.text, style = TextStyle(textDirection = TextDirection.Ltr))
             }
             OmniButton(
                 str(K.APPOINTMENTS_MEMBER_CHANGE), onClick = vm::changeMember, variant = ButtonVariant.Secondary,
