@@ -10,4 +10,5 @@ data class BranchInfoBackground(
     val expires_at: String,
     val content_type: BranchInfoBackgroundContentType,
     val byte_size: Int,
+    val small_url: String? = null,
 )

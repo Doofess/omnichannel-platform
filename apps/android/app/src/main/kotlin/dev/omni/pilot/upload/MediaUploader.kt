@@ -4,7 +4,7 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.newIdempotencyKey
-import dev.omni.pilot.api.model.ContentType
+import dev.omni.pilot.api.model.UploadBodyContentType
 import dev.omni.pilot.api.model.Purpose
 import dev.omni.pilot.api.model.UploadBody
 import dev.omni.pilot.api.reserveUpload
@@ -73,10 +73,10 @@ class MediaUploader(
 
     private fun purposeOf(wire: String): Purpose = Purpose.entries.firstOrNull { it.name == wire } ?: throw UploadFailed()
 
-    private fun contentTypeOf(mime: String): ContentType = when (mime) {
-        "image/jpeg" -> ContentType.IMAGE_JPEG
-        "image/png" -> ContentType.IMAGE_PNG
-        "application/pdf" -> ContentType.APPLICATION_PDF
+    private fun contentTypeOf(mime: String): UploadBodyContentType = when (mime) {
+        "image/jpeg" -> UploadBodyContentType.IMAGE_JPEG
+        "image/png" -> UploadBodyContentType.IMAGE_PNG
+        "application/pdf" -> UploadBodyContentType.APPLICATION_PDF
         else -> throw UploadFailed()
     }
 }

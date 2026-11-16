@@ -1,5 +1,5 @@
 import type { CardBody, VisibilityBody } from '@omni/api-contract';
-import { DomainError, type MediaPurpose } from '@omni/booking-domain';
+import { DomainError, smallPurposeOf, type MediaPurpose } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { mayManageCards } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
@@ -35,15 +35,31 @@ export async function authorize(
 }
 
 export interface Prepared {
-  /** Stored size of each new file, by media id (lowercase). */
+  /** Stored size of each new file, by media id (lowercase); the small versions' sizes are in here too (D429). */
   bytes: Map<string, number>;
+  /** Main media id to its small version's id, for the new files that have one. Read from the database, never from the request. */
+  small: Map<string, string>;
 }
 
 type MediaRequest = { id: string; purpose: MediaPurpose };
 
+type PendingRow = {
+  id: string;
+  purpose: MediaPurpose;
+  content_type: string;
+  declared_byte_size: number;
+  object_path: string;
+  state: string;
+  uploader: string;
+  small_id: string | null;
+};
+
 /**
  * Looks at each new upload: the actor's own pending upload of the right purpose, and the stored object really is what it
- * claims (verifyUpload). Nothing is changed. MEDIA_INVALID, MEDIA_HAS_METADATA, MEDIA_NOT_UPLOADED, STORAGE_UNAVAILABLE.
+ * claims (verifyUpload). A picture that has a small version (D429) is looked at together with it: the small row must be
+ * the actor's own, pending and of the matching small purpose, and its object is verified like any picture, so a pair is
+ * accepted whole or not at all. Nothing is changed. MEDIA_INVALID, MEDIA_HAS_METADATA, MEDIA_NOT_UPLOADED,
+ * STORAGE_UNAVAILABLE.
  */
 export async function prepareMedia(
   tx: Tx,
@@ -52,32 +68,46 @@ export async function prepareMedia(
   requests: readonly MediaRequest[],
 ): Promise<Prepared> {
   const bytes = new Map<string, number>();
-  if (requests.length === 0) return { bytes };
+  const small = new Map<string, string>();
+  if (requests.length === 0) return { bytes, small };
+  const select = (ids: readonly string[]): Promise<PendingRow[]> =>
+    tx.execute<PendingRow>(sql`
+      select id::text as id, purpose, content_type, declared_byte_size, object_path, state,
+             uploaded_by_account_id::text as uploader, small_media_id::text as small_id
+      from app.media_objects where id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`);
   const ids = [...new Set(requests.map((r) => r.id))].sort();
-  const rows = await tx.execute<{
-    id: string;
-    purpose: MediaPurpose;
-    content_type: string;
-    declared_byte_size: number;
-    object_path: string;
-    state: string;
-    uploader: string;
-  }>(sql`
-    select id::text as id, purpose, content_type, declared_byte_size, object_path, state,
-           uploaded_by_account_id::text as uploader
-    from app.media_objects where id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`);
-  const byId = new Map(rows.map((r) => [r.id, r]));
+  const byId = new Map((await select(ids)).map((r) => [r.id, r]));
   for (const r of requests) {
     const row = byId.get(r.id);
     if (row === undefined || row.state !== 'pending' || row.purpose !== r.purpose || row.uploader !== actor.accountId) {
       throw new DomainError('MEDIA_INVALID');
     }
   }
+  const smallIds = ids.flatMap((id) => {
+    const link = byId.get(id)!.small_id;
+    return link === null ? [] : [link];
+  });
+  const smallById = new Map((smallIds.length === 0 ? [] : await select(smallIds)).map((r) => [r.id, r]));
   for (const id of ids) {
-    const row = byId.get(id)!;
-    bytes.set(id, (await verifyUpload(store, row)).byteSize);
+    const main = byId.get(id)!;
+    if (main.small_id === null) continue;
+    const row = smallById.get(main.small_id);
+    if (
+      row === undefined ||
+      row.state !== 'pending' ||
+      row.purpose !== smallPurposeOf(main.purpose) ||
+      row.uploader !== actor.accountId
+    ) {
+      throw new DomainError('MEDIA_INVALID');
+    }
+    small.set(id, main.small_id);
   }
-  return { bytes };
+  for (const id of ids) {
+    const main = byId.get(id)!;
+    bytes.set(id, (await verifyUpload(store, main)).byteSize);
+    if (main.small_id !== null) bytes.set(main.small_id, (await verifyUpload(store, smallById.get(main.small_id)!)).byteSize);
+  }
+  return { bytes, small };
 }
 
 const lower = (id: string): string => id.toLowerCase();
@@ -112,21 +142,51 @@ export async function prepareCard(
   return prepareMedia(tx, actor, store, requests);
 }
 
+/**
+ * Locks the given rows and their small versions (D429) in one statement, in id order: mains and smalls are sorted
+ * together, so two saves that need the same rows take the locks in the same order and cannot deadlock.
+ */
 export async function lockMedia(tx: Tx, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return;
+  const list = sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `);
   await tx.execute(sql`
     select id from app.media_objects
-    where id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)}) order by id for update`);
+    where id in (${list})
+       or id in (select small_media_id from app.media_objects where id in (${list}) and small_media_id is not null)
+    order by id for update`);
 }
 
-/** Attaches new files in id order; the bytes were checked by `prepareMedia`. */
+/**
+ * Attaches new files and their small versions in id order, all in one sorted sequence; the bytes were checked by
+ * `prepareMedia`. The link read here, under the lock, must be the one `prepareMedia` verified (a main row without a
+ * verified small, or the reverse, is MEDIA_INVALID), so a main row is never attached while its small is not.
+ */
 export async function attachAll(
   tx: Tx,
   actor: ActorContext,
   prepared: Prepared,
   files: readonly MediaRequest[],
 ): Promise<void> {
-  for (const f of [...files].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+  if (files.length === 0) return;
+  const links = new Map(
+    (
+      await tx.execute<{ id: string; small_id: string | null }>(sql`
+        select id::text as id, small_media_id::text as small_id from app.media_objects
+        where id in (${sql.join(files.map((f) => sql`${f.id}::uuid`), sql`, `)})`)
+    ).map((r) => [r.id, r.small_id]),
+  );
+  const all: MediaRequest[] = [];
+  for (const f of files) {
+    all.push(f);
+    const linked = links.get(f.id) ?? null;
+    if (linked !== (prepared.small.get(f.id) ?? null)) throw new DomainError('MEDIA_INVALID');
+    const smallPurpose = smallPurposeOf(f.purpose);
+    if (linked !== null) {
+      if (smallPurpose === null) throw new DomainError('MEDIA_INVALID');
+      all.push({ id: linked, purpose: smallPurpose });
+    }
+  }
+  for (const f of all.sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const size = prepared.bytes.get(f.id);
     if (size === undefined) throw new DomainError('MEDIA_INVALID');
     await attachMedia(tx, actor, f.id, f.purpose, size);

@@ -103,9 +103,13 @@ export async function cardRow(tx: Tx, actor: ActorContext, staffId: string, lock
 async function mediaRows(tx: Tx, ids: readonly string[]): Promise<Map<string, MediaReadRow>> {
   const out = new Map<string, MediaReadRow>();
   if (ids.length === 0) return out;
-  const rows = await tx.execute<{ id: string; object_path: string; content_type: string; byte_size: number }>(sql`
-    select id::text as id, object_path, content_type, coalesce(byte_size, declared_byte_size) as byte_size
-    from app.media_objects where id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`);
+  // The small version rides with its main row (D429): only when it is attached, like the main one.
+  const rows = await tx.execute<Omit<MediaReadRow, 'small_object_path'> & { small_object_path: string | null }>(sql`
+    select m.id::text as id, m.object_path, m.content_type, coalesce(m.byte_size, m.declared_byte_size) as byte_size,
+           s.object_path as small_object_path
+    from app.media_objects m
+    left join app.media_objects s on s.id = m.small_media_id and s.state = 'attached'
+    where m.id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`);
   for (const r of rows) out.set(r.id, r);
   return out;
 }
@@ -246,15 +250,18 @@ export async function readTeam(tx: Tx, actor: ActorContext): Promise<TeamData> {
       object_path: string | null;
       content_type: string | null;
       byte_size: number | null;
+      small_object_path: string | null;
     }
   >(sql`
     select t.staff_id::text as staff_id, t.display_name, t.roles,
            c.hidden_at is not null as hidden, c.photo_hidden_at is not null as photo_hidden,
-           m.id::text as media_id, m.object_path, m.content_type, coalesce(m.byte_size, m.declared_byte_size) as byte_size
+           m.id::text as media_id, m.object_path, m.content_type, coalesce(m.byte_size, m.declared_byte_size) as byte_size,
+           s.object_path as small_object_path
     from app.branch_team() t
     left join app.staff_cards c
       on c.staff_id = t.staff_id and c.organization_id = ${actor.orgId}::uuid and c.branch_id = ${actor.branchId}::uuid
     left join app.media_objects m on m.id = c.photo_media_id
+    left join app.media_objects s on s.id = m.small_media_id and s.state = 'attached'
     order by t.display_name, t.staff_id`);
   const out: TeamData['rows'] = [];
   for (const r of rows) {
@@ -266,7 +273,13 @@ export async function readTeam(tx: Tx, actor: ActorContext): Promise<TeamData> {
       display_name: r.display_name,
       roles: rolesOf(r.roles),
       photo: showPhoto
-        ? { id: r.media_id!, object_path: r.object_path!, content_type: r.content_type!, byte_size: r.byte_size! }
+        ? {
+            id: r.media_id!,
+            object_path: r.object_path!,
+            content_type: r.content_type!,
+            byte_size: r.byte_size!,
+            small_object_path: r.small_object_path,
+          }
         : null,
     });
   }

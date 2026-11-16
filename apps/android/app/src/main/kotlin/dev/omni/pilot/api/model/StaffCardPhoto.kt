@@ -10,4 +10,5 @@ data class StaffCardPhoto(
     val expires_at: String,
     val content_type: StaffCardPhotoContentType,
     val byte_size: Int,
+    val small_url: String? = null,
 )

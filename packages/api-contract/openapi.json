@@ -7932,6 +7932,12 @@
                   },
                   "byte_size": {
                     "type": "integer"
+                  },
+                  "small_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -7972,6 +7978,12 @@
                 },
                 "byte_size": {
                   "type": "integer"
+                },
+                "small_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -8373,6 +8385,12 @@
               },
               "byte_size": {
                 "type": "integer"
+              },
+              "small_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -8406,6 +8424,12 @@
               },
               "byte_size": {
                 "type": "integer"
+              },
+              "small_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -11701,6 +11725,12 @@
                   },
                   "byte_size": {
                     "type": "integer"
+                  },
+                  "small_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -11741,6 +11771,12 @@
                   },
                   "byte_size": {
                     "type": "integer"
+                  },
+                  "small_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -12180,6 +12216,12 @@
                   },
                   "byte_size": {
                     "type": "integer"
+                  },
+                  "small_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -12511,6 +12553,26 @@
           "byte_size": {
             "type": "integer",
             "minimum": 1
+          },
+          "small": {
+            "type": "object",
+            "properties": {
+              "content_type": {
+                "type": "string",
+                "enum": [
+                  "image/jpeg"
+                ]
+              },
+              "byte_size": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "content_type",
+              "byte_size"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -12531,6 +12593,25 @@
           },
           "expires_at": {
             "type": "string"
+          },
+          "small": {
+            "type": "object",
+            "properties": {
+              "media_id": {
+                "type": "string"
+              },
+              "upload_url": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "media_id",
+              "upload_url",
+              "expires_at"
+            ]
           }
         },
         "required": [

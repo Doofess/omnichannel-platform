@@ -30,6 +30,8 @@ import {
   StandingSeries,
   StandingSlot,
   STAFF_ROLES,
+  UploadBody,
+  UploadResult,
 } from '@omni/api-contract';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
@@ -406,5 +408,22 @@ describe('appointment action routes (plan 19)', () => {
     const out = await parsed(await asRole(w.trainerA, 'trainer', `appointments/${w.appts.aMine}/duration`, 'PATCH', body), 200, Ok(Appointment));
     expect(out.data).toMatchObject({ id: w.appts.aMine, duration_minutes: 90 });
     expect(DurationBody.safeParse(body).success).toBe(true);
+  });
+});
+
+describe('media upload routes (D429)', () => {
+  it('POST media-uploads answers the strict UploadResult, with and without a small block', async () => {
+    const b = await seedBranch();
+    const t = await seedStaffActor(b, 'trainer', { write: true });
+    const token = await tokenFor(t);
+    const result = UploadResult.extend({ small: UploadResult.shape.small.unwrap().strict().optional() }).strict();
+    const photo = { purpose: 'staff_photo', content_type: 'image/png', byte_size: 1000 };
+    const plain = await parsed(await send('POST', `/branches/${b.branchId}/media-uploads`, token, photo, { role: 'trainer' }), 201, Ok(result));
+    expect(plain.data.small).toBeUndefined();
+    const body = { ...photo, small: { content_type: 'image/jpeg', byte_size: 20_000 } };
+    expect(UploadBody.safeParse(body).success).toBe(true);
+    const both = await parsed(await send('POST', `/branches/${b.branchId}/media-uploads`, token, body, { role: 'trainer' }), 201, Ok(result));
+    expect(both.data.small?.media_id).toEqual(expect.any(String));
+    expect(both.data.small?.media_id).not.toBe(both.data.media_id);
   });
 });

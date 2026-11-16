@@ -9,6 +9,11 @@ export interface MediaReadRow {
   object_path: string;
   content_type: string;
   byte_size: number;
+  /**
+   * The small version's object path (D429), when the row has one that is attached. Optional: operation rows stored
+   * before D429 have no such key, and a row with none renders `small_url: null`.
+   */
+  small_object_path?: string | null;
 }
 
 /** The links by media id, and whether every row got one (plan 17, ruling 2: editors lock their file controls when not). */
@@ -19,7 +24,9 @@ export interface SignedMedia {
 
 /**
  * MediaRefs by media id. A row whose object the store does not know is left out of the map. Callers pass only rows
- * the reader may see: a hidden file never gets a link. When Storage is unavailable the map is empty (one warning, no
+ * the reader may see: a hidden file never gets a link, and neither does its small version. A row's small path is signed
+ * in the same call as the main path; `small_url` is null when there is no path or the store does not know the object,
+ * and `complete` counts main rows only. When Storage is unavailable the map is empty (one warning, no
  * paths): the page renders without images instead of failing. Any other error still throws. `complete` is false when
  * Storage was unavailable or any row got no link, so a screen can tell a missing picture from one that is not there.
  */
@@ -34,7 +41,7 @@ export async function toMediaRefs(
   let urls: Map<string, string>;
   try {
     urls = await store.signReads(
-      rows.map((r) => r.object_path),
+      rows.flatMap((r) => (r.small_object_path ? [r.object_path, r.small_object_path] : [r.object_path])),
       ttl,
     );
   } catch (err) {
@@ -48,7 +55,15 @@ export async function toMediaRefs(
   for (const r of rows) {
     const url = urls.get(r.object_path);
     if (url !== undefined) {
-      out.set(r.id, { media_id: r.id, url, expires_at: expiresAt, content_type: r.content_type, byte_size: r.byte_size });
+      const smallUrl = r.small_object_path ? urls.get(r.small_object_path) : undefined;
+      out.set(r.id, {
+        media_id: r.id,
+        url,
+        expires_at: expiresAt,
+        content_type: r.content_type,
+        byte_size: r.byte_size,
+        small_url: smallUrl ?? null,
+      });
     }
   }
   return { refs: out, complete: rows.every((r) => out.has(r.id)) };

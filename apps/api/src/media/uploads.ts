@@ -1,4 +1,12 @@
-import { DomainError, MEDIA_RULES, scanImage, sniffContentType, type MediaPurpose } from '@omni/booking-domain';
+import {
+  DomainError,
+  MEDIA_RULES,
+  SMALL_MEDIA,
+  isSmallPurpose,
+  scanImage,
+  sniffContentType,
+  type MediaPurpose,
+} from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { ActorContext, Tx } from '../db/client.js';
 import type { ObjectStore } from './store.js';
@@ -59,6 +67,12 @@ async function verifyImage(
   if (contentType !== declaredType) throw new DomainError('MEDIA_INVALID');
   const scan = scanImage(bytes, declaredType);
   if (!scan.ok) throw new DomainError(scan.reason === 'metadata' ? 'MEDIA_HAS_METADATA' : 'MEDIA_INVALID');
+  // D429: a small version is at most 480 px on its longest edge; a size the scan could not read is as bad as a big one.
+  if (isSmallPurpose(row.purpose)) {
+    if (scan.width === null || scan.height === null || Math.max(scan.width, scan.height) > SMALL_MEDIA.maxEdgePx) {
+      throw new DomainError('MEDIA_INVALID');
+    }
+  }
   return { byteSize: bytes.length };
 }
 
@@ -87,10 +101,17 @@ export async function attachMedia(
   return { objectPath: row.object_path };
 }
 
-/** Retires attached files (a slot was replaced or emptied). Other states are left as they are, so a repeat is a no-op. */
+/**
+ * Retires attached files (a slot was replaced or emptied), and with each one its small version (D429), in the same
+ * statement and so with the same `retired_at`. Other states are left as they are, so a repeat is a no-op. The small
+ * row is found through the main row's own link, never through an id the caller passes.
+ */
 export async function retireMedia(tx: Tx, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
+  const list = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
   await tx.execute(sql`
     update app.media_objects set state = 'retired', retired_at = now()
-    where state = 'attached' and id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
+    where state = 'attached'
+      and (id in (${list})
+           or id in (select small_media_id from app.media_objects where id in (${list}) and small_media_id is not null))`);
 }

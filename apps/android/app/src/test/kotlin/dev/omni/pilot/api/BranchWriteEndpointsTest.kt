@@ -8,7 +8,7 @@ import dev.omni.pilot.api.model.CardBody
 import dev.omni.pilot.api.model.CertificateBody
 import dev.omni.pilot.api.model.CertificateDeleteBody
 import dev.omni.pilot.api.model.CertificatePatchBody
-import dev.omni.pilot.api.model.ContentType
+import dev.omni.pilot.api.model.UploadBodyContentType
 import dev.omni.pilot.api.model.Purpose
 import dev.omni.pilot.api.model.Target
 import dev.omni.pilot.api.model.UploadBody
@@ -57,7 +57,7 @@ class BranchWriteEndpointsTest {
             "/branches/$branch/media-uploads",
             Answer.Reply(201, """{"data":{"media_id":"m1","upload_url":"http://127.0.0.1:54321/storage/v1/object/upload/sign/x?token=t","expires_at":"2026-11-04T10:15:00.000Z"},"request_id":"r"}"""),
         )
-        val out = fake.api.reserveUpload(branch, ActingRole.trainer, UploadBody(Purpose.staff_photo, ContentType.IMAGE_JPEG, 1234), key)
+        val out = fake.api.reserveUpload(branch, ActingRole.trainer, UploadBody(Purpose.staff_photo, UploadBodyContentType.IMAGE_JPEG, 1234), key)
         assertEquals("m1", out.media_id)
         val r = last("POST", "/branches/$branch/media-uploads")
         assertHeaders(r, "trainer")

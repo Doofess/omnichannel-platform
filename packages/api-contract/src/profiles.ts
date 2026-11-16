@@ -38,14 +38,20 @@ export const MediaRef = z.object({
   expires_at: z.string(),
   content_type: open(MEDIA_CONTENT_TYPES),
   byte_size: z.number().int(),
+  /** D429: a signed link to the small version (JPEG, longest edge at most 480 px); null when the picture has none. The server always sends it. */
+  small_url: z.string().nullable().optional(),
 });
 export type MediaRef = z.output<typeof MediaRef>;
 
-/** Asks for a signed upload URL. The device resizes and re-encodes photos and renders PDF previews (D229). */
+/**
+ * Asks for a signed upload URL. The device resizes and re-encodes photos and renders PDF previews (D229). For the four
+ * picture purposes it may also reserve a small version (D429): a JPEG of at most 262,144 bytes, sent in the same call.
+ */
 export const UploadBody = z.strictObject({
   purpose: z.enum(MEDIA_PURPOSES),
   content_type: z.enum(MEDIA_CONTENT_TYPES),
   byte_size: z.number().int().min(1),
+  small: z.strictObject({ content_type: z.enum(['image/jpeg']), byte_size: z.number().int().min(1) }).optional(),
 });
 export type UploadBody = z.output<typeof UploadBody>;
 
@@ -53,6 +59,8 @@ export const UploadResult = z.object({
   media_id: z.string(),
   upload_url: z.string(),
   expires_at: z.string(),
+  /** Present when the request had `small`: the small version's own id and upload URL. */
+  small: z.object({ media_id: z.string(), upload_url: z.string(), expires_at: z.string() }).optional(),
 });
 export type UploadResult = z.output<typeof UploadResult>;
 

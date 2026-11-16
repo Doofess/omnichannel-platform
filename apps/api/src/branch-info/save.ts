@@ -103,10 +103,10 @@ const infoFields = (p: Profile, whatsapp: string | null) => ({
 /** Looks at the new background (before the write transaction). */
 export async function prepareInfo(tx: Tx, actor: ActorContext, store: ObjectStore, body: BranchInfoBody): Promise<Prepared> {
   await requireManager(tx, actor);
-  if (body.background_media_id === undefined || body.background_media_id === null) return { bytes: new Map() };
+  if (body.background_media_id === undefined || body.background_media_id === null) return { bytes: new Map(), small: new Map() };
   const next = lower(body.background_media_id);
   const current = await profileRow(tx, actor, false);
-  if (next === (current?.background ?? null)) return { bytes: new Map() };
+  if (next === (current?.background ?? null)) return { bytes: new Map(), small: new Map() };
   return prepareMedia(tx, actor, store, [{ id: next, purpose: 'branch_background' }]);
 }
 

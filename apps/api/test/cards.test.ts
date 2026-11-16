@@ -12,7 +12,9 @@ import {
 import { ascii, concatBytes, jpegBytes, pngBytes } from '../../../tests/integration/db/support/image-bytes.js';
 import { memoryObjectStore, type MemoryObjectStore } from '../src/media/store.js';
 import { testApp, tokenFor } from './support/harness.js';
+import { rowsOf, uploadPair } from './support/pairs.js';
 import { signFailingStore } from './support/stores.js';
+import { renderCard, type CardData } from '../src/cards/load.js';
 
 // Plan 16, Task 4: staff profile cards, certificates, hiding and the team list, against the real database and the
 // in-memory object store. Review Focus 1 (hidden media never signed), 2 (a fake file never attaches), 5 (revoked grant).
@@ -347,6 +349,234 @@ describe('GET and PATCH /staff/:staff_id/card', () => {
     }
     expect((await getCard(member, 'member', t.staffId)).body['data'].card.version).toBe(0);
   });
+});
+
+describe('small versions (D429)', () => {
+  const hideTarget = (staffId: string, body: Record<string, unknown>): Promise<Res> =>
+    call(manager, 'manager', 'POST', `${cardPath(staffId)}/visibility`, body);
+  const retiredAt = async (id: string): Promise<string> =>
+    String((await owner`select retired_at::text as t from app.media_objects where id = ${id}`)[0]!['t']);
+
+  it('saving a photo attaches it and its small; card, team list and member reads carry small_url', async () => {
+    const t = await trainer();
+    const p = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
+    const saved = await patchCard(t, 'trainer', t.staffId, { photo_media_id: p.id, expected_version: 0 });
+    expect(saved.status).toBe(200);
+    expect(await stateOf(p.id)).toBe('attached');
+    expect(await stateOf(p.smallId)).toBe('attached');
+    const seenBy = (card: Json): void => {
+      expect(card.photo.url).toContain(p.objectPath);
+      expect(card.photo.small_url).toContain(p.smallObjectPath);
+      expect(card.photo.small_url).not.toBe(card.photo.url);
+      expect(card.photo).not.toHaveProperty('small_media_id');
+    };
+    seenBy(saved.body['data'].card);
+    seenBy((await getCard(member, 'member', t.staffId)).body['data'].card);
+    seenBy((await getCard(inactiveMember, 'member', t.staffId)).body['data'].card);
+    seenBy((await getCard(t, 'trainer', t.staffId)).body['data'].card);
+    const item = (await team(member, 'member')).body['data'].find((m: Json) => m.staff_id === t.staffId);
+    expect(item.photo.small_url).toContain(p.smallObjectPath);
+    expect(item.photo.url).toContain(p.objectPath);
+  });
+
+  it('a staff background carries its small too', async () => {
+    const t = await trainer();
+    const bg = await uploadPair(app, store, b, t, 'trainer', 'staff_background');
+    const saved = await patchCard(t, 'trainer', t.staffId, { background_media_id: bg.id, expected_version: 0 });
+    expect(saved.status).toBe(200);
+    expect(saved.body['data'].card.background.small_url).toContain(bg.smallObjectPath);
+    expect(await stateOf(bg.smallId)).toBe('attached');
+  });
+
+  it('an upload without small still saves and reads small_url null', async () => {
+    const t = await trainer();
+    const photo = await upload(t, 'staff_photo');
+    const saved = await patchCard(t, 'trainer', t.staffId, { photo_media_id: photo.id, expected_version: 0 });
+    expect(saved.status).toBe(200);
+    expect(saved.body['data'].card.photo.small_url).toBeNull();
+    expect((await getCard(member, 'member', t.staffId)).body['data'].card.photo.small_url).toBeNull();
+    const item = (await team(member, 'member')).body['data'].find((m: Json) => m.staff_id === t.staffId);
+    expect(item.photo.small_url).toBeNull();
+  });
+
+  it('replacing a photo retires it and its small at the same retired_at', async () => {
+    const t = await trainer();
+    const first = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
+    await patchCard(t, 'trainer', t.staffId, { photo_media_id: first.id, expected_version: 0 });
+    const second = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
+    const replaced = await patchCard(t, 'trainer', t.staffId, { photo_media_id: second.id, expected_version: 1 });
+    expect(replaced.status).toBe(200);
+    expect(replaced.body['data'].card.photo.small_url).toContain(second.smallObjectPath);
+    expect(await stateOf(first.id)).toBe('retired');
+    expect(await stateOf(first.smallId)).toBe('retired');
+    expect(await retiredAt(first.smallId)).toBe(await retiredAt(first.id));
+    expect(await stateOf(second.smallId)).toBe('attached');
+  });
+
+  it.each([
+    ['the main object', { putMain: false }],
+    ['the small object', { putSmall: false }],
+    ['both objects', { putMain: false, putSmall: false }],
+  ])('a save whose main or small object is missing is MEDIA_NOT_UPLOADED and leaves both pending: %s', async (_name, opts) => {
+    const t = await trainer();
+    const good = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
+    await patchCard(t, 'trainer', t.staffId, { photo_media_id: good.id, expected_version: 0 });
+    const half = await uploadPair(app, store, b, t, 'trainer', 'staff_photo', opts);
+    expectProblem(await patchCard(t, 'trainer', t.staffId, { photo_media_id: half.id, expected_version: 1 }), 409, 'MEDIA_NOT_UPLOADED');
+    expect(await stateOf(half.id)).toBe('pending');
+    expect(await stateOf(half.smallId)).toBe('pending');
+    // the card keeps its photo, and the pair it had stays attached
+    const card = (await getCard(member, 'member', t.staffId)).body['data'].card as Json;
+    expect(card).toMatchObject({ version: 1 });
+    expect(card.photo.media_id).toBe(good.id);
+    expect(await stateOf(good.id)).toBe('attached');
+    expect(await stateOf(good.smallId)).toBe('attached');
+  });
+
+  it('a small with metadata or an edge over 480 px refuses the save and leaves both pending', async () => {
+    const t = await trainer();
+    const dirty = await uploadPair(app, store, b, t, 'trainer', 'staff_photo', {
+      smallBytes: jpegBytes({ width: 48, height: 36, segments: [{ marker: 0xe1, payload: concatBytes([ascii('Exif\0\0'), new Uint8Array(8)]) }] }),
+    });
+    expectProblem(await patchCard(t, 'trainer', t.staffId, { photo_media_id: dirty.id, expected_version: 0 }), 400, 'MEDIA_HAS_METADATA');
+    const wide = await uploadPair(app, store, b, t, 'trainer', 'staff_photo', { smallBytes: jpegBytes({ width: 481, height: 100 }) });
+    expectProblem(await patchCard(t, 'trainer', t.staffId, { photo_media_id: wide.id, expected_version: 0 }), 400, 'MEDIA_INVALID');
+    for (const x of [dirty, wide]) {
+      expect(await stateOf(x.id)).toBe('pending');
+      expect(await stateOf(x.smallId)).toBe('pending');
+    }
+    expect((await getCard(member, 'member', t.staffId)).body['data'].card.version).toBe(0);
+  });
+
+  it('a main whose small was uploaded by another account, or is not pending, is MEDIA_INVALID and nothing attaches', async () => {
+    const t = await trainer();
+    const other = await trainer();
+    const foreign = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
+    await owner`update app.media_objects set uploaded_by_account_id = ${other.accountId} where id = ${foreign.smallId}`;
+    expectProblem(await patchCard(t, 'trainer', t.staffId, { photo_media_id: foreign.id, expected_version: 0 }), 400, 'MEDIA_INVALID');
+
+    const gone = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
+    await owner`update app.media_objects set state = 'retired', byte_size = 100, attached_at = now(), retired_at = now() where id = ${gone.smallId}`;
+    expectProblem(await patchCard(t, 'trainer', t.staffId, { photo_media_id: gone.id, expected_version: 0 }), 400, 'MEDIA_INVALID');
+
+    expect(await stateOf(foreign.id)).toBe('pending');
+    expect(await stateOf(gone.id)).toBe('pending');
+    expect(await stateOf(foreign.smallId)).toBe('pending');
+  });
+
+  it('a client cannot name the small: a small id as the photo is MEDIA_INVALID and an extra field is INVALID_REQUEST', async () => {
+    const t = await trainer();
+    const p = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
+    expectProblem(await patchCard(t, 'trainer', t.staffId, { photo_media_id: p.smallId, expected_version: 0 }), 400, 'MEDIA_INVALID');
+    const swapped = await patchCard(t, 'trainer', t.staffId, { photo_media_id: p.id, small_media_id: randomUUID(), expected_version: 0 });
+    expectProblem(swapped, 400, 'INVALID_REQUEST');
+    // a plain upload of the same purpose is not given the other pair's small
+    const plain = await upload(t, 'staff_photo');
+    const saved = await patchCard(t, 'trainer', t.staffId, { photo_media_id: plain.id, expected_version: 0 });
+    expect(saved.body['data'].card.photo.small_url).toBeNull();
+    expect(await stateOf(p.smallId)).toBe('pending');
+  });
+
+  it('a hidden photo gives a member neither url nor small_url', async () => {
+    const t = await trainer();
+    const p = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
+    await patchCard(t, 'trainer', t.staffId, { bio: 'bio', photo_media_id: p.id, expected_version: 0 });
+    expect((await hideTarget(t.staffId, { target: 'photo', hidden: true, reason: 'r', expected_version: 1 })).status).toBe(200);
+
+    const seen = await getCard(member, 'member', t.staffId);
+    expect(seen.body['data'].card.photo).toBeNull();
+    const dump = JSON.stringify(seen.body);
+    for (const secret of [p.id, p.smallId, p.objectPath, p.smallObjectPath]) expect(dump).not.toContain(secret);
+    const asTeam = (await team(member, 'member')).body['data'].find((m: Json) => m.staff_id === t.staffId);
+    expect(asTeam.photo).toBeNull();
+    expect(JSON.stringify(asTeam)).not.toContain(p.smallObjectPath);
+
+    // the owner and a manager still see both
+    const mine = (await getCard(t, 'trainer', t.staffId)).body['data'].card as Json;
+    expect(mine.photo.small_url).toContain(p.smallObjectPath);
+    expect((await getCard(manager, 'manager', t.staffId)).body['data'].card.photo.small_url).toContain(p.smallObjectPath);
+  });
+
+  it('renderCard of a stored row without small_object_path gives small_url null', async () => {
+    const path = `x/y/staff_photo/${randomUUID()}`;
+    store.put(path, new Uint8Array([1]), 'image/png');
+    const id = randomUUID();
+    const data = {
+      staffId: randomUUID(),
+      displayName: 'Stored',
+      roles: ['trainer'],
+      access: { privileged: false, isOwner: false, viewerStaffId: null },
+      row: null,
+      certificates: [],
+      // a row stored before D429: the key is absent altogether
+      photo: { id, object_path: path, content_type: 'image/png', byte_size: 1 },
+      background: null,
+      phone: null,
+    } as unknown as CardData;
+    const card = await renderCard(store, data);
+    expect(card.photo).toMatchObject({ media_id: id, small_url: null });
+    expect(card.photo!.url).toContain(path);
+  });
+
+  it('retiring a main row never leaves its small attached: photo replaced, photo cleared, background replaced and certificate paths', async () => {
+    const t = await trainer();
+    const ph1 = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
+    const bg1 = await uploadPair(app, store, b, t, 'trainer', 'staff_background');
+    expect((await patchCard(t, 'trainer', t.staffId, { photo_media_id: ph1.id, background_media_id: bg1.id, expected_version: 0 })).status).toBe(200);
+    const ph2 = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
+    const bg2 = await uploadPair(app, store, b, t, 'trainer', 'staff_background');
+    // photo replaced and background replaced in one save
+    expect((await patchCard(t, 'trainer', t.staffId, { photo_media_id: ph2.id, background_media_id: bg2.id, expected_version: 1 })).status).toBe(200);
+    for (const old of [ph1, bg1]) {
+      const rows = await rowsOf(old.id, old.smallId);
+      const m = rows.find((x) => x.id === old.id)!;
+      const s = rows.find((x) => x.id === old.smallId)!;
+      expect([m.state, s.state]).toEqual(['retired', 'retired']);
+      expect(String(s.retired_at)).toBe(String(m.retired_at));
+    }
+    for (const live of [ph2, bg2]) expect((await rowsOf(live.id, live.smallId)).map((r) => r.state)).toEqual(['attached', 'attached']);
+    // photo cleared
+    expect((await patchCard(t, 'trainer', t.staffId, { photo_media_id: null, expected_version: 2 })).body['data'].card.photo).toBeNull();
+    expect((await rowsOf(ph2.id, ph2.smallId)).map((r) => r.state)).toEqual(['retired', 'retired']);
+    // background cleared
+    expect((await patchCard(t, 'trainer', t.staffId, { background_media_id: null, expected_version: 3 })).body['data'].card.background).toBeNull();
+    expect((await rowsOf(bg2.id, bg2.smallId)).map((r) => r.state)).toEqual(['retired', 'retired']);
+
+    // certificate files have no small and retire as before
+    const c = await addCertificate(t, 'trainer', t.staffId, 'CPT');
+    const cert = c.body['data'].certificate as Json;
+    const files = await owner`select file_media_id::text as f, preview_media_id::text as p from app.staff_certificates where id = ${cert.id}`;
+    const ids = [files[0]!['f'] as string, files[0]!['p'] as string];
+    expect((await rowsOf(...ids)).map((r) => r.small_media_id)).toEqual([null, null]);
+    const removed = await call(t, 'trainer', 'POST', `${cardPath(t.staffId)}/certificates/${cert.id}/remove`, { expected_version: cert.version });
+    expect(removed.status).toBe(200);
+    expect((await rowsOf(...ids)).map((r) => r.state)).toEqual(['retired', 'retired']);
+  });
+
+  it('two saves of the same pair at once attach it once and the loser is refused cleanly', async () => {
+    // A manager's one upload offered to two trainers' cards at the same time, photo and background both, so the two
+    // saves need the same four rows. Whoever locks first attaches them; the other finds them attached and is refused
+    // MEDIA_INVALID with its card unchanged. Rows are locked in id order, so neither save can deadlock (no 500).
+    for (let round = 0; round < 3; round += 1) {
+      const a = await trainer();
+      const c = await trainer();
+      const photo = await uploadPair(app, store, b, manager, 'manager', 'staff_photo');
+      const bg = await uploadPair(app, store, b, manager, 'manager', 'staff_background');
+      const body = (version: number) => ({ photo_media_id: photo.id, background_media_id: bg.id, reason: 'race', expected_version: version });
+      const results = await Promise.all([
+        patchCard(manager, 'manager', a.staffId, body(0)),
+        patchCard(manager, 'manager', c.staffId, body(0)),
+      ]);
+      const statuses = results.map((r) => r.status).sort();
+      expect(statuses).toEqual([200, 400]);
+      const loser = results.find((r) => r.status === 400)!;
+      expect(loser.body['code']).toBe('MEDIA_INVALID');
+      expect((await rowsOf(photo.id, photo.smallId, bg.id, bg.smallId)).map((r) => r.state)).toEqual(['attached', 'attached', 'attached', 'attached']);
+      const owners = await owner`
+        select count(*)::int as n from app.staff_cards where photo_media_id = ${photo.id} or background_media_id = ${bg.id}`;
+      expect(owners[0]!['n']).toBe(1);
+    }
+  }, 60_000);
 });
 
 describe('certificates', () => {
