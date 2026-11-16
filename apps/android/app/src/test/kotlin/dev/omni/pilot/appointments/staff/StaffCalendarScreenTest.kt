@@ -250,7 +250,7 @@ class StaffCalendarScreenTest {
         rule.waitUntil(5_000) { exists("month-grid") && rule.onAllNodes(hasTestTag("month-chip-a1"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         noCountLine()
         rows.set(emptyList())
-        runBlocking { vm.next() }
+        runBlocking { vm.select(monday.plusMonths(1)) }
         rule.waitUntil(5_000) { exists("month-day-2026-12-01") }
         noCountLine()
     }

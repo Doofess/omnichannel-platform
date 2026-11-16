@@ -46,6 +46,7 @@ import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.MonthGrid
 import dev.omni.pilot.calendar.WeekGrid
 import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.todayIsAway
 import dev.omni.pilot.calendar.groupByDay
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.shell.Prefs
@@ -109,12 +110,7 @@ fun MemberAppointmentsScreen(
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("member-appointments")) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val today = JerusalemTime.today()
-            val away = when (view) {
-                CalendarView.day -> today != selected
-                CalendarView.week -> today !in JerusalemTime.weekOf(selected)
-                CalendarView.month -> today.withDayOfMonth(1) != selected.withDayOfMonth(1)
-                CalendarView.list -> false
-            }
+            val away = todayIsAway(view, selected, today)
             CalendarTopBar(
                 view = view,
                 selected = selected,

@@ -174,7 +174,7 @@ class StaffCalendarViewModelTest {
         assertEquals(wed, vm.state.value.selected)
         assertEquals(CalendarView.week, prefs.calendarView(ActingRole.manager).first())
         // Moving about while on that day does not change what is remembered either.
-        vm.next()
+        vm.select(wed.plusDays(1))
         assertEquals(CalendarView.day, vm.state.value.view)
         assertEquals(CalendarView.week, prefs.calendarView(ActingRole.manager).first())
         val again = vm()
@@ -182,32 +182,16 @@ class StaffCalendarViewModelTest {
         assertEquals(CalendarView.week, again.state.value.view)
     }
 
-    @Test fun `next in month view moves one month`() = runBlocking {
+    @Test fun `selecting a day in another month reads that month`() = runBlocking {
         serve()
         val vm = vm()
         vm.start()
         vm.setView(CalendarView.month)
         vm.select(LocalDate.of(2026, 11, 15))
-        vm.next()
-        assertEquals(LocalDate.of(2026, 12, 15), vm.state.value.selected)
+        vm.select(LocalDate.of(2026, 12, 15))
         assertEquals("2026-11-30T22:00:00Z", query(fake.requestsTo("GET", calendar).last().query)["from"])
-        vm.prev()
-        vm.prev()
-        assertEquals(LocalDate.of(2026, 10, 15), vm.state.value.selected)
-    }
-
-    @Test fun `next moves a day in day view and a week in week view`() = runBlocking {
-        serve()
-        val vm = vm()
-        vm.start()
-        vm.select(wed)
-        vm.next()
-        assertEquals(wed.plusDays(1), vm.state.value.selected)
-        vm.setView(CalendarView.week)
-        vm.next()
-        assertEquals(wed.plusDays(8), vm.state.value.selected)
-        vm.prev()
-        assertEquals(wed.plusDays(1), vm.state.value.selected)
+        vm.select(LocalDate.of(2026, 10, 15))
+        assertEquals("2026-10-15T21:00:00Z", query(fake.requestsTo("GET", calendar).last().query)["from"])
     }
 
     @Test fun `a change event refreshes`() = runBlocking {
@@ -377,7 +361,7 @@ class StaffCalendarViewModelTest {
         vm.setView(CalendarView.week)
         assertEquals(1, vm.state.value.appts.size)
         val hold = fake.hold("GET", calendar)
-        val next = async(Dispatchers.Default) { vm.next() }
+        val next = async(Dispatchers.Default) { vm.select(vm.state.value.selected.plusDays(7)) }
         awaitUntil { hold.isReached }
         assertTrue("another week does not show this week", vm.state.value.appts.isEmpty())
         hold.release()

@@ -119,4 +119,21 @@ class CalendarTopBarTest {
         assertTrue(x("calendar-title") < x("calendar-today"))
         assertTrue(x("calendar-today") < x("calendar-view-menu"))
     }
+
+    @Test fun `todayIsAway follows the view's period`() {
+        val sel = LocalDate.of(2026, 11, 4)
+        assertTrue(!todayIsAway(CalendarView.day, sel, sel))
+        assertTrue(todayIsAway(CalendarView.day, sel, sel.plusDays(1)))
+        // The week of Sunday 25 October to Saturday 31 October crosses no month end; 29 Nov to 5 Dec does.
+        val across = LocalDate.of(2026, 12, 2)
+        assertTrue(!todayIsAway(CalendarView.week, across, LocalDate.of(2026, 11, 29)))
+        assertTrue(!todayIsAway(CalendarView.week, across, LocalDate.of(2026, 12, 5)))
+        assertTrue(todayIsAway(CalendarView.week, across, LocalDate.of(2026, 11, 28)))
+        assertTrue(todayIsAway(CalendarView.week, across, LocalDate.of(2026, 12, 6)))
+        assertTrue(!todayIsAway(CalendarView.month, LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1)))
+        assertTrue(todayIsAway(CalendarView.month, LocalDate.of(2026, 12, 31), LocalDate.of(2027, 1, 1)))
+        assertTrue(todayIsAway(CalendarView.month, LocalDate.of(2027, 1, 1), LocalDate.of(2026, 1, 1)))
+        assertTrue(!todayIsAway(CalendarView.list, sel, sel))
+        assertTrue(!todayIsAway(CalendarView.list, sel, sel.plusYears(1)))
+    }
 }

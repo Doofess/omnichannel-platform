@@ -44,6 +44,7 @@ import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.MonthGrid
 import dev.omni.pilot.calendar.WeekGrid
 import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.todayIsAway
 import dev.omni.pilot.calendar.groupByDay
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
@@ -93,7 +94,7 @@ fun firstOfferedStart(window: FreeWindow, offered: List<dev.omni.pilot.api.model
  * The top row is [CalendarTopBar] (D423: the month title, Today only while today is not on show, the view menu); no body
  * has arrows or a period header. A swipe moves the period (D422): the Day timeline by day, the Week grid and the Day's
  * week strip by week (sideways, in reading order), the Month grid by month (up and down), each through a [PeriodPager]
- * that gives a screen reader the previous and next words as actions. `vm.prev()` and `vm.next()` stay for other callers.
+ * that gives a screen reader the previous and next words as actions.
  *
  * In the Week view a tap on an empty spot of a day column does what the plus button does, for that day, under the same
  * conditions (D420): it books at the tapped hour, or opens New tour on a tour entry.
@@ -119,12 +120,7 @@ fun StaffCalendarScreen(
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("staff-calendar")) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val today = JerusalemTime.today()
-            val away = when (state.view) {
-                CalendarView.day -> today != state.selected
-                CalendarView.week -> today !in JerusalemTime.weekOf(state.selected)
-                CalendarView.month -> today.withDayOfMonth(1) != state.selected.withDayOfMonth(1)
-                CalendarView.list -> false
-            }
+            val away = todayIsAway(state.view, state.selected, today)
             CalendarTopBar(
                 view = state.view,
                 selected = state.selected,

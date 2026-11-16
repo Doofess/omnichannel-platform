@@ -47,11 +47,12 @@ const phoneLabel = (e164: string): string => {
  */
 async function readLocalSecretKey(): Promise<string | null> {
   return new Promise((done) => {
-    // Fixed arguments only; `npx` is a .cmd shim on Windows, which needs the shell.
+    // `npx` is a .cmd shim on Windows, which needs the shell, and the shell joins the arguments unquoted: so the
+    // arguments are fixed words only, and the repo root (a path that may hold a space) goes in as the working directory.
     execFile(
       'npx',
-      ['supabase', 'status', '-o', 'env', '--workdir', REPO_ROOT],
-      { timeout: 60_000, windowsHide: true, shell: process.platform === 'win32', maxBuffer: 1 << 20 },
+      ['supabase', 'status', '-o', 'env'],
+      { cwd: REPO_ROOT, timeout: 60_000, windowsHide: true, shell: process.platform === 'win32', maxBuffer: 1 << 20 },
       (err, stdout) => {
         if (err) return done(null);
         const line = stdout.split('\n').find((l) => l.startsWith('SECRET_KEY='));

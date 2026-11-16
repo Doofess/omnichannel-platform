@@ -45,6 +45,14 @@ import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
 
+/** Whether [today] is outside the period [view] shows around [selected]; the list has no period. */
+fun todayIsAway(view: CalendarView, selected: LocalDate, today: LocalDate): Boolean = when (view) {
+    CalendarView.day -> today != selected
+    CalendarView.week -> today !in JerusalemTime.weekOf(selected)
+    CalendarView.month -> today.withDayOfMonth(1) != selected.withDayOfMonth(1)
+    CalendarView.list -> false
+}
+
 /** "November", with its year ("November 2027") when that is not this year in Asia/Jerusalem. */
 @Composable
 private fun monthWithYear(d: LocalDate): String {

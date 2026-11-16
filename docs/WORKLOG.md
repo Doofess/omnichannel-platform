@@ -4074,3 +4074,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** a second review of the new head, the record, then the merge of PR #121; then the media storage plan for the user to read, and L11.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list`, PR #121, commits `fix(android): review follow-ups for the calendar pager, month grid and member day view` and `feat(seed): seed:local gives the branch page pictures`. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
+
+## 2026-11-16 - Claude - Second review round of PR #121
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/calendar/CalendarTopBar.kt` (`todayIsAway`), `calendar/DateText.kt`, `appointments/staff/StaffCalendarScreen.kt`, `appointments/staff/StaffCalendarViewModel.kt`, `appointments/member/MemberAppointmentsScreen.kt`; tests `calendar/CalendarTopBarTest.kt`, `appointments/staff/StaffCalendarViewModelTest.kt`, `appointments/staff/StaffCalendarScreenTest.kt`; `apps/api/src/local-seed/cli.ts`; `FILE_MANIFEST.json`.
+
+**What happened:** the second `/code-review high` (head `f29e6331`) reported nine points. Changed: the seed's key read passed the repo root as an argument through the Windows shell, which joins arguments unquoted, so a checkout path with a space would have broken it; the root is now the working directory and the arguments are fixed words. The "is today off screen" check, copied in the staff and member screens, is one function, `todayIsAway`. Code with no caller left after the swipe pagers is removed: `monthTitle`, and the staff model's `prev()`, `next()` and `step` (their tests now use `select`; one test that only checked the selected date after `next()` is removed, `next moves a day in day view and a week in week view`). Not changed, with the reason recorded on the PR: each day or week page positions its own scroll; the Month grid's own scroll inside the pager; the "+N" line at a very large font (measured: it stays inside its cell); a report the screen never applies (neither screen drops one); today's date across midnight; the dark error text colour.
+
+**Decision source:** the review's findings; no product decision.
+
+**Verification:** Claude ran `bash scripts/android-gate.sh`: exit 0, 2027 tests passed; `vitest run --project api test/local-seed`: 6 files, 71 tests passed; `tsc -p apps/api/tsconfig.json` exit 0; `seed:local` a second time on the local stack: the key was read, `branch_pictures: 0` (nothing added). The worker tried to make a test fail for the "+N" line at three times the font size and could not: the line is 8 dp tall there and inside its cell, so that code is unchanged.
+
+**Open questions / blockers:** none.
+
+**Next action:** the third review of the new head, the record, the merge of PR #121.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list`, PR #121, commit `fix: second review round for PR #121`. The trimmed `CLAUDE.md` is left uncommitted for the user's review.
