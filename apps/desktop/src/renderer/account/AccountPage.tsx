@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { formatPhone } from '@omni/client-core';
 import type { Me } from '@omni/api-contract';
 import { holdsManagerFamily } from '@omni/client-core/staff';
 import { useBridge, useLocale, type ThemePreference } from '../app/Providers';
@@ -172,7 +173,7 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
         <div className="account-group">
           <span className="account-label">{t('account.phone')}</span>
           <bdi dir="ltr" className="account-phone">
-            {phone.startsWith('+') ? phone : `+${phone}`}
+            {formatPhone(phone)}
           </bdi>
         </div>
       ) : null}

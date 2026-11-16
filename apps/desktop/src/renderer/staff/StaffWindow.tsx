@@ -1,4 +1,5 @@
 import type { StringKey } from '@omni/strings';
+import { formatPhone } from '@omni/client-core';
 import { useRef, useState } from 'react';
 import type { CreateStaffBody, DeactivateStaffBody, StaffRolesBody, StaffRow } from '@omni/api-contract';
 import { grantableRoles, roleDiff, sortRoles } from '@omni/client-core/staff';
@@ -160,7 +161,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const title = t(mode === 'add' ? 'staff.addTitle' : mode === 'roles' ? 'staff.changeRoles' : 'staff.removeTitle');
   const summary =
     mode === 'add'
-      ? t('staff.confirmAdd', { name: trimmedName, phone: e164 ?? phone, roles: rolesText(selected) })
+      ? t('staff.confirmAdd', { name: trimmedName, phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
       : mode === 'remove'
         ? t('staff.confirmRemove', { name: person })
         : '';

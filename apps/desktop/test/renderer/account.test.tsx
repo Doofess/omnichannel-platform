@@ -76,6 +76,13 @@ describe('settings page (D425, D426)', () => {
     expect(host.querySelector('[data-acting-role]')).toBeNull();
   });
 
+  it('the_phone_shows_in_the_national_form', async () => {
+    install();
+    const host = mount('trainer');
+    await flush();
+    expect(host.querySelector('.account-phone')!.textContent).toBe('050-123-4567');
+  });
+
   it('the_role_line_follows_the_switch', async () => {
     install();
     const roles = ['trainer', 'receptionist'] as const;

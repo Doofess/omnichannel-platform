@@ -1,4 +1,5 @@
 import type { StringKey } from '@omni/strings';
+import { formatPhone } from '@omni/client-core';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { StaffRow } from '@omni/api-contract';
@@ -80,7 +81,7 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                   </p>
                   {s.phone_e164 ? (
                     <bdi dir="ltr" className="st-phone">
-                      {s.phone_e164}
+                      {formatPhone(s.phone_e164)}
                     </bdi>
                   ) : null}
                 </div>

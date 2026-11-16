@@ -161,7 +161,7 @@ describe('desk approvals', () => {
     await flush();
     expect(host.textContent).toContain('Dana Levi');
     expect(host.textContent).toContain('Phone app');
-    expect(host.textContent).toContain('+972501234567');
+    expect(host.textContent).toContain('050-123-4567');
     expect(host.querySelector('[data-testid="desk-staff-badge-R2"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="desk-staff-badge-R1"]')).toBeNull();
   });
@@ -296,7 +296,7 @@ describe('desk approvals', () => {
       const meta = must(host.querySelector('.desk-request-meta'), 'meta').textContent ?? '';
       expect(meta).not.toContain('Computer');
       expect(meta).not.toContain('Phone app');
-      expect(meta.startsWith('+972501234567 · ')).toBe(true);
+      expect(meta.startsWith('050-123-4567 · ')).toBe(true);
     });
 
     it('approving_a_sign_in_sends_the_typed_reference', async () => {

@@ -1,4 +1,5 @@
 import type { Member } from '@omni/api-contract';
+import { formatPhone } from '@omni/client-core';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useT } from '../app/Providers';
@@ -173,7 +174,7 @@ export function MemberList({
           >
             <span className="ml-name">{m.display_name}</span>
             <bdi dir="ltr" className="ml-phone">
-              {m.phone_e164}
+              {formatPhone(m.phone_e164)}
             </bdi>
             {!m.active ? <span className="ml-tag">{t('appointments.memberInactive')}</span> : null}
             {m.credit ? <span className="ml-meta">{t('appointments.workoutsLeft', { n: m.credit.available })}</span> : null}

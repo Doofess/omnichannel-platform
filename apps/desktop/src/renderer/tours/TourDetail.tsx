@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Tour } from '@omni/api-contract';
-import { formatRange, localDate } from '@omni/client-core';
+import { formatPhone, formatRange, localDate } from '@omni/client-core';
 import type { StaffPowers } from '@omni/client-core/staff';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
@@ -141,7 +141,7 @@ export function TourDetail({
           <>
             <dt>{t('tours.guestPhone')}</dt>
             <dd>
-              <bdi dir="ltr">{a.guest.phone_e164}</bdi>
+              <bdi dir="ltr">{formatPhone(a.guest.phone_e164)}</bdi>
             </dd>
           </>
         ) : null}

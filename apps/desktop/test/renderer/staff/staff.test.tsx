@@ -165,7 +165,7 @@ describe('add', () => {
     await click(chip(w, 'trainer'));
     await press(w, 'Continue');
     expect(w.textContent).toContain('New Person');
-    expect(w.textContent).toContain('+972501234567');
+    expect(w.textContent).toContain('050-123-4567');
     expect(w.textContent).toContain('Consultant · Trainer');
     expect(calls(call, 'createStaff')).toHaveLength(0);
     await press(w, 'Confirm');
