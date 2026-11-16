@@ -83,5 +83,6 @@ Read docs/FRONTEND_PLAN.md before UI planning.
 - Prepare a concise implementation plan when implementation is requested. Record assumptions and resolve consequential missing business rules.
 - Use synthetic fixtures and meaningful concurrent-booking, authorization, tenant isolation, transaction rollback, idempotency and timezone tests. Report actual verification, not assumed results.
 - Update maintained documents and `docs/DECISIONS.md` when requirements or architecture change, and update maintained requirements when the user clarifies scope.
+- Pair Android changes with the Windows app (D431): a change to `apps/android` gets its counterpart in `apps/desktop` in the same piece of work wherever the same screen or behaviour exists there, within the Windows app's existing layout; the handoff names what was not paired and why.
 - Work on short-lived task branches; no permanent pilot branch. `main` is protected (repository ruleset since October 22, 2026): changes reach it by pull request with the CI `check`.
 - Leave an append-only handoff in docs/WORKLOG.md in the docs/COLLABORATION.md format: changed files, source/status of decisions, actual verification, unresolved questions, next action, and branch/commit or uncommitted state.
