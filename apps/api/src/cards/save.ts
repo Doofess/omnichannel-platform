@@ -43,7 +43,7 @@ type MediaRequest = { id: string; purpose: MediaPurpose };
 
 /**
  * Looks at each new upload: the actor's own pending upload of the right purpose, and the stored object really is what it
- * claims (verifyUpload). Nothing is changed. MEDIA_INVALID, MEDIA_NOT_UPLOADED, STORAGE_UNAVAILABLE.
+ * claims (verifyUpload). Nothing is changed. MEDIA_INVALID, MEDIA_HAS_METADATA, MEDIA_NOT_UPLOADED, STORAGE_UNAVAILABLE.
  */
 export async function prepareMedia(
   tx: Tx,

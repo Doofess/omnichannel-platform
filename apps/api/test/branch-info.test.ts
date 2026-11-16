@@ -15,6 +15,7 @@ import {
   type Branch,
   type MediaPurposeName,
 } from '../../../tests/integration/db/support/fixtures.js';
+import { pngBytes } from '../../../tests/integration/db/support/image-bytes.js';
 import { disabledObjectStore, memoryObjectStore } from '../src/media/store.js';
 import { testApp, tokenFor } from './support/harness.js';
 import { signFailingStore } from './support/stores.js';
@@ -83,7 +84,6 @@ const expectProblem = (res: Res, status: number, code: string): void => {
   expect({ status: res.status, code: res.body['code'] }).toEqual({ status, code });
 };
 
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const bytesOf = (head: number[], size: number): Uint8Array => {
   const out = new Uint8Array(size);
   out.set(head);
@@ -98,7 +98,7 @@ async function upload(
   opts: { fake?: boolean } = {},
 ): Promise<{ id: string; objectPath: string }> {
   const m = await seedMedia(branch, purpose, { state: 'pending', uploadedBy: actor.accountId, bytes: 3000 });
-  store.put(m.objectPath, bytesOf(opts.fake === true ? [0x4d, 0x5a, 0x90, 0x00] : PNG, 3000), 'image/png');
+  store.put(m.objectPath, opts.fake === true ? bytesOf([0x4d, 0x5a, 0x90, 0x00], 3000) : pngBytes(), 'image/png');
   return { id: m.id, objectPath: m.objectPath };
 }
 

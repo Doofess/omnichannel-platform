@@ -208,8 +208,8 @@ The rule the clients must meet is Task 2's allowlist, not only the three markers
     - `'tooLarge'` is MEDIA_INVALID;
     - otherwise the existing size, sniff and content-type checks run on `bytes`, then `scanImage`: `malformed` is MEDIA_INVALID and `metadata` is MEDIA_HAS_METADATA.
 - The pending row is never touched, so the 24-hour cleanup removes it.
-- Copy, approved by the user on 2026-11-16 (AskUserQuestion: "Shorter, with what to do"):
-  - HE: `התמונה לא התקבלה כי היא כוללת מידע נסתר. אפשר לבחור תמונה אחרת.`
+- Copy, approved by the user on 2026-11-16 (AskUserQuestion: "Shorter, with what to do"), with one word changed by Claude to the impersonal form the user's wording rule of 2026-11-03 asks for:
+  - HE: `התמונה לא התקבלה כי היא כוללת מידע נסתר. ניתן לבחור תמונה אחרת.`
   - EN: `The picture was not accepted because it carries hidden information. You can choose another picture.`
 
 **Steps**

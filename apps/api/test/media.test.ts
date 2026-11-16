@@ -10,6 +10,8 @@ import {
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
 import { withActor, type ActorContext } from '../src/db/client.js';
+import { ascii, concatBytes, jpegBytes, pngBytes } from '../../../tests/integration/db/support/image-bytes.js';
+import { prepareMedia } from '../src/cards/save.js';
 import { attachMedia, retireMedia, verifyUpload, type MediaRow } from '../src/media/uploads.js';
 import { toMediaRefs } from '../src/media/sign.js';
 import { disabledObjectStore, memoryObjectStore } from '../src/media/store.js';
@@ -72,7 +74,6 @@ const ctx = (a: Actor, role: ActorContext['role']): ActorContext => ({
   branchId: b.branchId,
 });
 
-const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const bytesOf = (head: number[], size: number): Uint8Array => {
   const out = new Uint8Array(size);
   out.set(head);
@@ -173,8 +174,76 @@ describe('verifyUpload', () => {
 
   it('accepts a PNG that matches its declaration and returns its size', async () => {
     const row = rowFor();
-    store.put(row.object_path, bytesOf(PNG_HEAD, 5000), 'image/png');
+    store.put(row.object_path, pngBytes({ size: 5000 }), 'image/png');
     await expect(verifyUpload(store, row)).resolves.toEqual({ byteSize: 5000 });
+  });
+
+  const seg = (marker: number, id: string, size = 8) => ({ marker, payload: concatBytes([ascii(id), new Uint8Array(size)]) });
+  const jpegRow = (over: Partial<MediaRow> = {}): MediaRow => rowFor({ content_type: 'image/jpeg', ...over });
+
+  it('a JPEG with an APP1 Exif segment is MEDIA_HAS_METADATA and the row stays pending', async () => {
+    const m = await seedMedia(b, 'staff_photo', { state: 'pending', uploadedBy: trainer.accountId, contentType: 'image/jpeg', bytes: 5000 });
+    store.put(m.objectPath, jpegBytes({ segments: [seg(0xe1, 'Exif\0\0')] }), 'image/jpeg');
+    const c = ctx(trainer, 'trainer');
+    await expect(
+      withActor(db, c, (tx) => prepareMedia(tx, c, store, [{ id: m.id, purpose: 'staff_photo' }])),
+    ).rejects.toMatchObject({ code: 'MEDIA_HAS_METADATA' });
+    expect((await rowOf(m.id)).state).toBe('pending');
+    expect(store.has(m.objectPath)).toBe(true);
+  });
+
+  it('a PNG with tEXt after IDAT is MEDIA_HAS_METADATA', async () => {
+    const row = rowFor();
+    store.put(row.object_path, pngBytes({ chunks: [{ type: 'tEXt', data: ascii('Comment\0hello') }] }), 'image/png');
+    await expect(verifyUpload(store, row)).rejects.toMatchObject({ code: 'MEDIA_HAS_METADATA' });
+  });
+
+  it('a truncated JPEG is MEDIA_INVALID', async () => {
+    const row = jpegRow();
+    store.put(row.object_path, jpegBytes().subarray(0, 40), 'image/jpeg');
+    await expect(verifyUpload(store, row)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+  });
+
+  it('a JPEG with JFIF, ICC APP2 and Adobe APP14 is accepted', async () => {
+    const row = jpegRow();
+    const file = jpegBytes({ segments: [seg(0xe2, 'ICC_PROFILE\0'), seg(0xee, 'Adobe', 7)] });
+    store.put(row.object_path, file, 'image/jpeg');
+    await expect(verifyUpload(store, row)).resolves.toEqual({ byteSize: file.length });
+  });
+
+  it('a PDF certificate is never read whole', async () => {
+    const row = rowFor({ purpose: 'certificate_file', content_type: 'application/pdf', declared_byte_size: 10_485_760 });
+    store.put(row.object_path, bytesOf([0x25, 0x50, 0x44, 0x46, 0x2d], 5000), 'application/pdf');
+    const read = vi.spyOn(store, 'read');
+    try {
+      await expect(verifyUpload(store, row)).resolves.toEqual({ byteSize: 5000 });
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it('a 10,485,760-byte clean certificate JPEG is accepted and one with COM is refused', async () => {
+    const row = jpegRow({ purpose: 'certificate_file', declared_byte_size: 10_485_760 });
+    store.put(row.object_path, jpegBytes({ size: 10_485_760 }), 'image/jpeg');
+    await expect(verifyUpload(store, row)).resolves.toEqual({ byteSize: 10_485_760 });
+
+    const dirty = jpegRow({ purpose: 'certificate_file', declared_byte_size: 10_485_760 });
+    store.put(dirty.object_path, jpegBytes({ size: 10_485_760, segments: [{ marker: 0xfe, payload: ascii('note') }] }), 'image/jpeg');
+    await expect(verifyUpload(store, dirty)).rejects.toMatchObject({ code: 'MEDIA_HAS_METADATA' });
+  });
+
+  it('an object larger than declared stops reading at the declared size and is MEDIA_INVALID', async () => {
+    const row = rowFor({ declared_byte_size: 5000 });
+    store.put(row.object_path, pngBytes({ size: 6000 }), 'image/png');
+    const read = vi.spyOn(store, 'read');
+    try {
+      await expect(verifyUpload(store, row)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledWith(row.object_path, 5000);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it('a missing object is MEDIA_NOT_UPLOADED', async () => {
@@ -189,11 +258,11 @@ describe('verifyUpload', () => {
 
   it('6 MiB under a 1 MiB declaration is MEDIA_INVALID, and so is a size over the purpose maximum', async () => {
     const row = rowFor();
-    store.put(row.object_path, bytesOf(PNG_HEAD, 6 * 1_048_576), 'image/png');
+    store.put(row.object_path, pngBytes({ size: 6 * 1_048_576 }), 'image/png');
     await expect(verifyUpload(store, row)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
 
     const big = rowFor({ declared_byte_size: 10_485_760 });
-    store.put(big.object_path, bytesOf(PNG_HEAD, 6 * 1_048_576), 'image/png');
+    store.put(big.object_path, pngBytes({ size: 6 * 1_048_576 }), 'image/png');
     await expect(verifyUpload(store, big)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
   });
 
@@ -203,7 +272,7 @@ describe('verifyUpload', () => {
     await expect(verifyUpload(store, pdf)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
 
     const mislabelled = rowFor();
-    store.put(mislabelled.object_path, bytesOf(PNG_HEAD, 5000), 'image/jpeg');
+    store.put(mislabelled.object_path, pngBytes({ size: 5000 }), 'image/jpeg');
     await expect(verifyUpload(store, mislabelled)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
   });
 

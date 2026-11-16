@@ -9,6 +9,7 @@ import {
   type Actor,
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
+import { ascii, concatBytes, jpegBytes, pngBytes } from '../../../tests/integration/db/support/image-bytes.js';
 import { memoryObjectStore, type MemoryObjectStore } from '../src/media/store.js';
 import { testApp, tokenFor } from './support/harness.js';
 import { signFailingStore } from './support/stores.js';
@@ -77,7 +78,6 @@ const expectProblem = (res: Res, status: number, code: string): void => {
   expect({ status: res.status, code: res.body['code'] }).toEqual({ status, code });
 };
 
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d];
 const bytesOf = (head: number[], size: number): Uint8Array => {
   const out = new Uint8Array(size);
@@ -89,12 +89,21 @@ const bytesOf = (head: number[], size: number): Uint8Array => {
 async function upload(
   actor: Actor,
   purpose: 'staff_photo' | 'staff_background' | 'certificate_file' | 'certificate_preview',
-  opts: { fake?: boolean; into?: MemoryObjectStore } = {},
+  opts: { fake?: boolean; exif?: boolean; into?: MemoryObjectStore } = {},
 ): Promise<{ id: string; objectPath: string }> {
   const pdf = purpose === 'certificate_file';
-  const m = await seedMedia(b, purpose, { state: 'pending', uploadedBy: actor.accountId, bytes: 3000 });
-  const head = opts.fake === true ? [0x4d, 0x5a, 0x90, 0x00] : pdf ? PDF : PNG;
-  (opts.into ?? store).put(m.objectPath, bytesOf(head, 3000), pdf ? 'application/pdf' : 'image/png');
+  const exif = opts.exif === true;
+  const contentType = pdf ? 'application/pdf' : exif ? 'image/jpeg' : 'image/png';
+  const m = await seedMedia(b, purpose, { state: 'pending', uploadedBy: actor.accountId, bytes: 3000, contentType });
+  const bytes =
+    opts.fake === true
+      ? bytesOf([0x4d, 0x5a, 0x90, 0x00], 3000)
+      : pdf
+        ? bytesOf(PDF, 3000)
+        : exif
+          ? jpegBytes({ segments: [{ marker: 0xe1, payload: concatBytes([ascii('Exif\0\0'), new Uint8Array(20)]) }] })
+          : pngBytes();
+  (opts.into ?? store).put(m.objectPath, bytes, contentType);
   return { id: m.id, objectPath: m.objectPath };
 }
 
@@ -273,6 +282,20 @@ describe('GET and PATCH /staff/:staff_id/card', () => {
     expectProblem(stale, 409, 'VERSION_CONFLICT');
     expect(stale.body['current_version']).toBe(1);
     expect((await patchCard(t, 'trainer', t.staffId, { bio: 'two', expected_version: 1 })).body['data'].card.version).toBe(2);
+  });
+
+  it('saving a photo whose object carries EXIF answers 400 MEDIA_HAS_METADATA, leaves the card unchanged and the upload pending', async () => {
+    const t = await trainer();
+    const good = await upload(t, 'staff_photo');
+    await patchCard(t, 'trainer', t.staffId, { photo_media_id: good.id, expected_version: 0 });
+
+    const dirty = await upload(t, 'staff_photo', { exif: true });
+    expectProblem(await patchCard(t, 'trainer', t.staffId, { photo_media_id: dirty.id, expected_version: 1 }), 400, 'MEDIA_HAS_METADATA');
+    const card = (await getCard(member, 'member', t.staffId)).body['data'].card as Json;
+    expect(card.photo.media_id).toBe(good.id);
+    expect(card.version).toBe(1);
+    expect(await stateOf(good.id)).toBe('attached');
+    expect(await stateOf(dirty.id)).toBe('pending');
   });
 
   it('a fake PNG as the photo is MEDIA_INVALID and the card keeps its photo; a missing object is MEDIA_NOT_UPLOADED', async () => {

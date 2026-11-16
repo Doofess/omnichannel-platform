@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 312130,
-      "sha256": "9d53491f0551f863e58d061b1915810cb5bd8dfcd63bf1faebd0fada656f7f14"
+      "bytes": 312374,
+      "sha256": "554ada0b3110de52f83502bc03316e1f6488d62ffc5aeddebe221100c5f4cfa9"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 246896,
-      "sha256": "ec2e06bae1b597e22f5e1e82483247ee75c170100de8fa9d8eab82be5d113171"
+      "bytes": 247973,
+      "sha256": "bb09d32545d79c30311c28a7f929ef557fa99b628fd783d9692355fcf649882a"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 83863,
-      "sha256": "b53e09c00131a4d597ca6e302ce3a19553463e76cf317e304b97d691f347466c"
+      "bytes": 84309,
+      "sha256": "6a231c73708cabab4c11fcdf0e06a1162810a013878eea37938db745119d5f97"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -850,8 +850,8 @@
     },
     {
       "path": "packages/booking-domain/src/errors.ts",
-      "bytes": 3330,
-      "sha256": "7b1c75b4424d804d4acc667b3f051c8e79e48bb26bcfbeb6d8c5804a0311186e"
+      "bytes": 3497,
+      "sha256": "16f8ce6d84b6f6de2b2f7831463dfd9119c11770dfa89d365af33cda2c0076af"
     },
     {
       "path": "packages/booking-domain/src/funding.ts",
@@ -931,7 +931,7 @@
     {
       "path": "packages/booking-domain/test/errors.test.ts",
       "bytes": 2448,
-      "sha256": "4f593bb9117276166f00941466d5cd042314eedfabe150d313fe1c64731c574e"
+      "sha256": "5a3d12d3810f3268ab607a0aca9947b051ac45806cb2c4cf6cc645f1f0111696"
     },
     {
       "path": "packages/booking-domain/test/funding.test.ts",
@@ -1575,8 +1575,8 @@
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 24050,
-      "sha256": "c13da12f974310fa3db3e70bed15ac255c2536baeb9ad8c804651b6b6560d128"
+      "bytes": 23591,
+      "sha256": "adabc4c16fd952aa2eca2d810efec5b6c47b8a15350613c3278618c759978bdc"
     },
     {
       "path": "packages/strings/src/index.ts",
@@ -3190,8 +3190,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
-      "bytes": 41378,
-      "sha256": "3ad42e4bb4dd1fc4ba24e1397f9b0bc1b53ae99aff3ab073cf984b9661b08f7d"
+      "bytes": 41481,
+      "sha256": "a4913ba4c30e515d68bf661323a4d4ff849f8868ee921835825e4ef246c992a1"
     }
   ]
 }

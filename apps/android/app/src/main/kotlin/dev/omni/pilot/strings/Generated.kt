@@ -2648,6 +2648,7 @@ internal object ErrorsEn {
         "INVALID_CURSOR" to "The list could not be continued. Refresh and try again.",
         "TIME_RANGE_INVALID" to "The date range is not valid.",
         "MEDIA_INVALID" to "The file was not accepted. Use a JPEG or PNG file (a PDF is also allowed for certificates) within the size limit.",
+        "MEDIA_HAS_METADATA" to "The picture was not accepted because it carries hidden information. You can choose another picture.",
         "LINK_INVALID" to "The link is not valid for the selected network.",
         "UNAUTHENTICATED" to "Please sign in again.",
         "SESSION_REVOKED" to "Your session ended. Please sign in again.",
@@ -2714,10 +2715,10 @@ internal object ErrorsEn {
         "IMPORT_NOT_VALIDATED" to "The import has not been validated yet.",
         "IMPORT_APPROVAL_REQUIRED" to "The import is waiting for manager approval.",
         "IMPORT_COLLISION" to "The import conflicts with existing data.",
-        "IMPORT_INVALID" to "The import file is not valid.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "IMPORT_INVALID" to "The import file is not valid.",
         "IMPORT_STALE" to "The import is out of date. It needs validating again.",
         "POLICY_UNRESOLVED" to "This rule has not been defined yet.",
         "CREDIT_RETURN_POLICY_UNRESOLVED" to "The workout return policy has not been defined yet.",
@@ -2770,6 +2771,7 @@ internal object ErrorsHe {
         "INVALID_CURSOR" to HeEntry.Plain("לא הצלחנו לטעון את המשך הרשימה. ניתן לרענן ולנסות שוב."),
         "TIME_RANGE_INVALID" to HeEntry.Plain("טווח התאריכים אינו תקין."),
         "MEDIA_INVALID" to HeEntry.Plain("הקובץ לא התקבל. צריך קובץ JPEG או PNG (בתעודה גם PDF) שלא חורג מהגודל המותר."),
+        "MEDIA_HAS_METADATA" to HeEntry.Plain("התמונה לא התקבלה כי היא כוללת מידע נסתר. ניתן לבחור תמונה אחרת."),
         "LINK_INVALID" to HeEntry.Plain("הקישור אינו תקין עבור הרשת שנבחרה."),
         "UNAUTHENTICATED" to HeEntry.Forms("צריך להיכנס מחדש.", "צריך להיכנס מחדש.", "צריך להיכנס מחדש."),
         "SESSION_REVOKED" to HeEntry.Forms("נותקת מהחשבון. היכנס שוב.", "נותקת מהחשבון. היכנסי שוב.", "נותקת מהחשבון. היכנס/י שוב."),
@@ -2836,10 +2838,10 @@ internal object ErrorsHe {
         "IMPORT_NOT_VALIDATED" to HeEntry.Plain("הייבוא טרם נבדק."),
         "IMPORT_APPROVAL_REQUIRED" to HeEntry.Plain("הייבוא ממתין לאישור מנהל."),
         "IMPORT_COLLISION" to HeEntry.Plain("הייבוא מתנגש עם נתונים קיימים."),
-        "IMPORT_INVALID" to HeEntry.Plain("קובץ הייבוא אינו תקין."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "IMPORT_INVALID" to HeEntry.Plain("קובץ הייבוא אינו תקין."),
         "IMPORT_STALE" to HeEntry.Plain("הייבוא כבר לא עדכני. צריך לבדוק אותו שוב."),
         "POLICY_UNRESOLVED" to HeEntry.Plain("הכלל הזה עדיין לא הוגדר."),
         "CREDIT_RETURN_POLICY_UNRESOLVED" to HeEntry.Plain("מדיניות החזרת האימון עדיין לא הוגדרה."),

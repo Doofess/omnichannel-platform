@@ -131,6 +131,7 @@ describe('map and WhatsApp links', () => {
 describe('profile error codes', () => {
   it('map to their statuses', () => {
     expect(ERROR_HTTP_STATUS.MEDIA_INVALID).toBe(400);
+    expect(ERROR_HTTP_STATUS.MEDIA_HAS_METADATA).toBe(400);
     expect(ERROR_HTTP_STATUS.LINK_INVALID).toBe(400);
     expect(ERROR_HTTP_STATUS.MEDIA_NOT_UPLOADED).toBe(409);
     expect(ERROR_HTTP_STATUS.CERTIFICATE_LIMIT).toBe(409);
