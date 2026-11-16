@@ -730,6 +730,8 @@ export async function seedMedia(
     uploadedBy?: string;
     contentType?: 'image/jpeg' | 'image/png' | 'application/pdf';
     bytes?: number;
+    /** A Postgres interval (for example '9 days'): how long ago a retired row was retired. Default: just now. */
+    retiredAgo?: string;
   } = {},
 ): Promise<{ id: string; objectPath: string; accountId: string }> {
   const id = randomUUID();
@@ -745,6 +747,9 @@ export async function seedMedia(
     values (${id}, ${b.orgId}, ${b.branchId}, ${purpose}, ${contentType}, ${bytes},
             ${state === 'pending' ? null : bytes}, ${objectPath}, ${state}, ${accountId},
             ${state === 'pending' ? null : new Date()}, ${state === 'retired' ? new Date() : null})`;
+  if (state === 'retired' && opts.retiredAgo) {
+    await owner`update app.media_objects set retired_at = now() - ${opts.retiredAgo}::interval where id = ${id}`;
+  }
   return { id, objectPath, accountId };
 }
 

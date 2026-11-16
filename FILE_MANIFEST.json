@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 33798,
-      "sha256": "802cc23a2126385df6025c82b9f2a12e5ed71b5068586cd27855446655e6207b"
+      "bytes": 34556,
+      "sha256": "b4f8b6c5cd3ec62a37466a97d1917a6fabb7d056e6c4be413fa5f0f4313a8d06"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 82987,
-      "sha256": "df95a8ffc1ee27d16a9d639c9ba1fcb8ea4ba5aec14f927c5ebb5a8c768abfd6"
+      "bytes": 83863,
+      "sha256": "b53e09c00131a4d597ca6e302ce3a19553463e76cf317e304b97d691f347466c"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -1375,8 +1375,8 @@
     },
     {
       "path": "tests/integration/db/support/fixtures.ts",
-      "bytes": 32606,
-      "sha256": "b9b4f6336981aba3660b9953cc265f0cc28600567b764ba83909365ffc1ff01b"
+      "bytes": 34381,
+      "sha256": "805227fbdec10bbb2d143f5e417d20c3f81fceccb74e5996a068f42da465d812"
     },
     {
       "path": "tests/integration/db/support/global-setup.ts",

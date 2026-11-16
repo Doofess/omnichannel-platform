@@ -839,7 +839,7 @@ describe('team and card phone', () => {
 describe('media cleanup candidates (worker)', () => {
   it('lists retired rows and pending rows older than 24 hours, never fresh pending or attached rows', async () => {
     const b = await seedBranch();
-    const retired = await seedMedia(b, 'staff_photo', { state: 'retired' });
+    const retired = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '9 days' });
     const stale = await seedMedia(b, 'staff_photo', { state: 'pending' });
     const fresh = await seedMedia(b, 'staff_photo', { state: 'pending' });
     const attached = await seedMedia(b, 'staff_photo');
@@ -861,6 +861,21 @@ describe('media cleanup candidates (worker)', () => {
       [stale.id]: 'removed',
       [fresh.id]: 'pending',
     });
+  });
+
+  it('a retired row is kept until 8 days have passed, then removed with its object', async () => {
+    const b = await seedBranch();
+    const recent = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '7 days 23 hours' });
+    const old = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '8 days 1 minute' });
+    const pending = await seedMedia(b, 'staff_photo', { state: 'pending' });
+    await owner`update app.media_objects set created_at = now() - interval '25 hours' where id = ${pending.id}`;
+    const ids = await withWorker(async (tx) => {
+      const rows = await tx`select id from app.media_cleanup_candidates(100000)`;
+      return rows.map((r) => r['id'] as string);
+    });
+    expect(ids).toContain(old.id);
+    expect(ids).toContain(pending.id);
+    expect(ids).not.toContain(recent.id);
   });
 
   it('the worker changes only state and removed_at, and only to removed; the limit applies', async () => {
