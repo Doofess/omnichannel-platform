@@ -218,6 +218,166 @@ class DiskImageCacheTest {
         cache.wipe()
     }
 
+    // The picture age limit (D434): a file's modified time is when it was stored, its access time when it was last read.
+    private val day = 86_400_000L
+    private val week = 604_800_000L
+    private val hour = 3_600_000L
+    private val t0 = 1_800_000_000_000L
+    private val now = AtomicLong(t0)
+
+    /** A cache whose clock stands still until the test moves it. */
+    private fun cacheAt(max: Long = 52_428_800L, root: File = dir) = DiskImageCache(root, max, Dispatchers.IO) { now.get() }
+    private fun exists(name: String) = File(dir, name).exists()
+
+    @Test
+    fun `the limit is seven days`() {
+        assertEquals(week, IMAGE_CACHE_MAX_AGE_MS)
+    }
+
+    @Test
+    fun `a picture seven days old is a miss and is deleted, a millisecond younger is served`() = runBlocking {
+        val cache = cacheAt()
+        cache.put("u1", a, ImageVariant.Full, bytes(7), always)
+        now.set(t0 + week - 1)
+        assertArrayEquals(bytes(7), cache.get("u1", a, ImageVariant.Full))
+        now.set(t0 + week)
+        assertNull(cache.get("u1", a, ImageVariant.Full))
+        assertFalse(exists("$a.f"))
+    }
+
+    @Test
+    fun `reading does not extend the life of a picture`() = runBlocking {
+        val cache = cacheAt()
+        cache.put("u1", a, ImageVariant.Full, bytes(7), always)
+        for (n in 1..6) {
+            now.set(t0 + n * day)
+            assertNotNull("day $n", cache.get("u1", a, ImageVariant.Full))
+        }
+        now.set(t0 + week + 1)
+        assertNull(cache.get("u1", a, ImageVariant.Full))
+    }
+
+    @Test
+    fun `storing a picture again starts a new seven days`() = runBlocking {
+        val cache = cacheAt()
+        cache.put("u1", a, ImageVariant.Full, bytes(7, 1), always)
+        now.set(t0 + 6 * day)
+        cache.put("u1", a, ImageVariant.Full, bytes(8, 2), always)
+        now.set(t0 + 12 * day)
+        assertArrayEquals(bytes(8, 2), cache.get("u1", a, ImageVariant.Full))
+    }
+
+    @Test
+    fun `the first read after the cache is built deletes the other expired pictures too`() = runBlocking {
+        cacheAt().apply {
+            put("u1", a, ImageVariant.Full, bytes(1), always)
+            put("u1", b, ImageVariant.Small, bytes(2), always)
+        }
+        now.set(t0 + 8 * day)
+        assertNull(cacheAt().get("u1", c, ImageVariant.Full)) // another picture, not stored
+        assertEquals(listOf("owner"), names())
+    }
+
+    @Test
+    fun `an hour after a sweep the next read sweeps again, and not before`() = runBlocking {
+        cacheAt().apply {
+            put("u1", a, ImageVariant.Full, bytes(1), always)
+            put("u1", b, ImageVariant.Full, bytes(2), always)
+        }
+        now.set(t0 + week - 30 * 60_000)
+        val cache = cacheAt()
+        assertNull(cache.get("u1", c, ImageVariant.Full)) // the first read sweeps: nothing is expired yet
+        now.set(t0 + week + 10 * 60_000)
+        assertNull(cache.get("u1", c, ImageVariant.Full)) // 40 minutes on: no sweep, the expired files stay
+        assertTrue(exists("$a.f"))
+        assertTrue(exists("$b.f"))
+        assertNull("an expired picture is never served", cache.get("u1", a, ImageVariant.Full))
+        assertFalse(exists("$a.f"))
+        now.set(t0 + week - 30 * 60_000 + hour)
+        assertNull(cache.get("u1", c, ImageVariant.Full)) // an hour after the sweep: swept again
+        assertFalse(exists("$b.f"))
+    }
+
+    @Test
+    fun `a sweep runs again when the clock went backwards`() = runBlocking {
+        cacheAt().put("u1", a, ImageVariant.Full, bytes(1), always)
+        now.set(t0 + 10 * day)
+        val cache = cacheAt()
+        assertNull(cache.get("u1", c, ImageVariant.Full)) // sweeps at day 10
+        cacheAt().put("u1", b, ImageVariant.Full, bytes(2), always) // another instance, so `cache` keeps its sweep time
+        now.set(t0 + 10 * day - 2 * hour) // the clock went back past the last sweep
+        File(dir, "$b.f").setLastModified(t0 + 10 * day - 2 * hour - 8 * day)
+        assertNull(cache.get("u1", c, ImageVariant.Full))
+        assertFalse(exists("$b.f"))
+    }
+
+    @Test
+    fun `a put sweeps the expired pictures`() = runBlocking {
+        val cache = cacheAt()
+        cache.put("u1", a, ImageVariant.Full, bytes(1), always)
+        now.set(t0 + 8 * day)
+        cache.put("u1", b, ImageVariant.Full, bytes(2), always)
+        assertEquals(listOf("$b.f", "owner"), names())
+    }
+
+    @Test
+    fun `past the size limit the least recently read goes first, not the oldest stored`() = runBlocking {
+        val cache = cacheAt(max = 200)
+        cache.put("u1", a, ImageVariant.Full, bytes(100), always)
+        now.set(t0 + 60_000)
+        cache.put("u1", b, ImageVariant.Full, bytes(100), always)
+        now.set(t0 + 120_000)
+        assertNotNull(cache.get("u1", a, ImageVariant.Full))
+        now.set(t0 + 180_000)
+        cache.put("u1", c, ImageVariant.Full, bytes(100), always)
+        assertEquals(listOf("$a.f", "$c.f", "owner"), names())
+    }
+
+    @Test
+    fun `a picture kept by the previous build expires seven days after its modified time`() = runBlocking {
+        val cache = cacheAt()
+        cache.put("u1", a, ImageVariant.Full, bytes(7), always)
+        // The previous build set only the modified time, at every read: a picture last read at t0.
+        File(dir, "$a.f").setLastModified(t0)
+        now.set(t0 + week - 1)
+        assertNotNull(cache.get("u1", a, ImageVariant.Full))
+        now.set(t0 + week)
+        assertNull(cache.get("u1", a, ImageVariant.Full))
+        assertFalse(exists("$a.f"))
+    }
+
+    @Test
+    fun `a picture stamped in the future is served`() = runBlocking {
+        val cache = cacheAt()
+        cache.put("u1", a, ImageVariant.Full, bytes(7), always)
+        File(dir, "$a.f").setLastModified(t0 + 3 * day) // the device clock was set back
+        assertArrayEquals(bytes(7), cache.get("u1", a, ImageVariant.Full))
+        cache.put("u1", b, ImageVariant.Full, bytes(2), always)
+        assertTrue(exists("$a.f"))
+    }
+
+    @Test
+    fun `an entry the sweep cannot delete fails neither the read nor the store`() = runBlocking {
+        val cache = cacheAt()
+        cache.put("u1", a, ImageVariant.Full, bytes(1), always)
+        cache.put("u1", c, ImageVariant.Full, bytes(3), always)
+        // An expired entry that cannot be deleted: a non-empty folder with a picture's name, sorted first.
+        val stuck = File(dir, "00000000-0000-4000-8000-000000000000.f").also {
+            it.mkdirs()
+            File(it, "inner").writeBytes(bytes(1))
+            it.setLastModified(t0 - 8 * day)
+        }
+        now.set(t0 + 8 * day)
+        cache.put("u1", d, ImageVariant.Full, bytes(4), always)
+        assertArrayEquals(bytes(4), cache.get("u1", d, ImageVariant.Full))
+        assertTrue(stuck.isDirectory)
+        assertFalse(exists("$a.f"))
+        assertFalse(exists("$c.f"))
+        // A new instance: its first read sweeps again, meets the same entry, and still serves.
+        assertArrayEquals(bytes(4), cacheAt().get("u1", d, ImageVariant.Full))
+        assertTrue(stuck.isDirectory)
+    }
+
     @Test
     fun `all disk work runs on the injected dispatcher`() = runBlocking {
         val seen = java.util.Collections.synchronizedSet(mutableSetOf<String>())
