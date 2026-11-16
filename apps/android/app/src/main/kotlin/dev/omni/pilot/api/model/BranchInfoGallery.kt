@@ -10,4 +10,5 @@ data class BranchInfoGallery(
     val expires_at: String,
     val content_type: BranchInfoGalleryContentType,
     val byte_size: Int,
+    val small_url: String? = null,
 )

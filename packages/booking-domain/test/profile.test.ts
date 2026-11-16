@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   MEDIA_RULES,
   PROFILE_LIMITS,
+  SMALL_MEDIA,
+  checkSmallUpload,
+  smallPurposeOf,
   checkUploadRequest,
   sniffContentType,
   normalizeSocialLink,
@@ -45,6 +48,38 @@ describe('upload request rules (plan 16)', () => {
       readUrlTtlSeconds: 900,
       pendingTtlHours: 24,
     });
+  });
+});
+
+describe('small picture versions (D429)', () => {
+  const PICTURES = ['staff_photo', 'staff_background', 'branch_background', 'branch_gallery'] as const;
+
+  it('holds the small limits and a JPEG-only rule for each small purpose', () => {
+    expect(SMALL_MEDIA).toEqual({ maxEdgePx: 480, maxBytes: 262_144 });
+    for (const p of PICTURES) {
+      expect(MEDIA_RULES[`${p}_small` as const]).toEqual({ types: ['image/jpeg'], maxBytes: 262_144 });
+    }
+  });
+
+  it('smallPurposeOf names the small purpose of the four pictures and nothing else', () => {
+    for (const p of PICTURES) expect(smallPurposeOf(p)).toBe(`${p}_small`);
+    for (const p of ['certificate_file', 'certificate_preview', 'staff_photo_small', 'branch_gallery_small'] as const) {
+      expect(smallPurposeOf(p)).toBeNull();
+    }
+  });
+
+  it('checkSmallUpload accepts a JPEG of 1..262,144 bytes on a picture purpose only', () => {
+    expect(checkSmallUpload('staff_photo', 'image/jpeg', 1)).toEqual({ ok: true });
+    expect(checkSmallUpload('branch_gallery', 'image/jpeg', 262_144)).toEqual({ ok: true });
+    const refused = { ok: false, code: 'MEDIA_INVALID' };
+    expect(checkSmallUpload('staff_photo', 'image/jpeg', 262_145)).toEqual(refused);
+    expect(checkSmallUpload('staff_photo', 'image/jpeg', 0)).toEqual(refused);
+    expect(checkSmallUpload('staff_photo', 'image/jpeg', 1.5)).toEqual(refused);
+    expect(checkSmallUpload('staff_photo', 'image/png', 100)).toEqual(refused);
+    expect(checkSmallUpload('staff_photo', 'application/pdf', 100)).toEqual(refused);
+    expect(checkSmallUpload('certificate_file', 'image/jpeg', 100)).toEqual(refused);
+    expect(checkSmallUpload('certificate_preview', 'image/jpeg', 100)).toEqual(refused);
+    expect(checkSmallUpload('staff_photo_small', 'image/jpeg', 100)).toEqual(refused);
   });
 });
 
@@ -131,6 +166,7 @@ describe('map and WhatsApp links', () => {
 describe('profile error codes', () => {
   it('map to their statuses', () => {
     expect(ERROR_HTTP_STATUS.MEDIA_INVALID).toBe(400);
+    expect(ERROR_HTTP_STATUS.MEDIA_HAS_METADATA).toBe(400);
     expect(ERROR_HTTP_STATUS.LINK_INVALID).toBe(400);
     expect(ERROR_HTTP_STATUS.MEDIA_NOT_UPLOADED).toBe(409);
     expect(ERROR_HTTP_STATUS.CERTIFICATE_LIMIT).toBe(409);

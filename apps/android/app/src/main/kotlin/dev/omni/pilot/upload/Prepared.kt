@@ -10,8 +10,11 @@ enum class PhotoPurpose(val wire: String) {
     Gallery("branch_gallery"),
 }
 
-/** A file ready to upload: [byteSize] is its length on disk, [purpose] the wire purpose it is reserved under. */
-data class PreparedFile(val file: File, val contentType: String, val byteSize: Long, val purpose: String)
+/**
+ * A file ready to upload: [byteSize] is its length on disk, [purpose] the wire purpose it is reserved under. [small] is
+ * the small JPEG version of a picture (D429), uploaded with it; certificates and previews have none.
+ */
+data class PreparedFile(val file: File, val contentType: String, val byteSize: Long, val purpose: String, val small: PreparedFile? = null)
 
 /** A certificate file with the picture that previews it (for a PDF, its first page). */
 data class PreparedCertificate(val file: PreparedFile, val preview: PreparedFile)

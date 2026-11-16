@@ -5,7 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class ContentType {
+enum class UploadBodyContentType {
     @SerialName("image/jpeg") IMAGE_JPEG,
     @SerialName("image/png") IMAGE_PNG,
     @SerialName("application/pdf") APPLICATION_PDF,

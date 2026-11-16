@@ -139,7 +139,8 @@ class CardEditScreenTest {
         rule.waitUntil(5_000) { exists("crop-screen") }
         model.cropCancelled()
         rule.waitUntil(5_000) { !exists("crop-screen") }
-        assertEquals(1, h.leftovers().size)
+        // The prepared photo and its small version; the cancelled pick's copy is gone.
+        assertEquals(2, h.leftovers().size)
     }
 
     @Test fun `there is no Back button, Android back is left to the host`() {

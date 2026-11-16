@@ -89,7 +89,7 @@ export function BranchPage({ branchId, role, staff }: { branchId: string; role: 
     pane = (
       <article className="bp" data-testid="branch-page">
         <div className="bp-hero" data-testid="branch-hero">
-          <RemoteImage media={info.background} alt={he ? info.name_he : info.name_en} fallback={null} onExpired={branchExpired} />
+          <RemoteImage media={info.background} keep alt={he ? info.name_he : info.name_en} fallback={null} onExpired={branchExpired} />
         </div>
         <header className="bp-head">
           <div>

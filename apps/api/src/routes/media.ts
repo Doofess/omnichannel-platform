@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { MEDIA_CONTENT_TYPES, UploadBody } from '@omni/api-contract';
-import { DomainError, checkUploadRequest, type MediaPurpose, ROLE } from '@omni/booking-domain';
+import { DomainError, checkSmallUpload, checkUploadRequest, smallPurposeOf, type MediaPurpose, ROLE } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
@@ -27,12 +27,23 @@ export function mediaRoutes(deps: AppDeps): Hono<AppEnv> {
     if (typeof declared === 'string' && !(MEDIA_CONTENT_TYPES as readonly string[]).includes(declared)) {
       throw new DomainError('MEDIA_INVALID');
     }
+    // Same for the small version (D429): only a JPEG is a small version.
+    const rawSmall = raw['small'];
+    if (typeof rawSmall === 'object' && rawSmall !== null && !Array.isArray(rawSmall)) {
+      const smallType = (rawSmall as Record<string, unknown>)['content_type'];
+      if (typeof smallType === 'string' && smallType !== 'image/jpeg') throw new DomainError('MEDIA_INVALID');
+    }
     const body = parseBody(raw, UploadBody);
 
     // Branch page files are the manager's; card files are the trainer's or consultant's own (or a manager's).
     const allowed = BRANCH_PURPOSES.includes(body.purpose) ? hasPermission(actor.role, 'branch.hours_and_info') : mayUploadCardFile(actor.role);
     if (!allowed) throw new DomainError('FORBIDDEN');
     if (!checkUploadRequest(body.purpose, body.content_type, body.byte_size).ok) throw new DomainError('MEDIA_INVALID');
+    // A small version belongs to the four picture purposes only, and is a JPEG of 1..262,144 bytes.
+    const smallPurpose = smallPurposeOf(body.purpose);
+    if (body.small !== undefined && (smallPurpose === null || !checkSmallUpload(body.purpose, body.small.content_type, body.small.byte_size).ok)) {
+      throw new DomainError('MEDIA_INVALID');
+    }
 
     const orgId = actor.orgId;
     const branchId = actor.branchId;
@@ -42,17 +53,42 @@ export function mediaRoutes(deps: AppDeps): Hono<AppEnv> {
       const writer = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_is_staff(true) as ok`);
       if (writer[0]?.ok !== true) throw new DomainError('FORBIDDEN');
 
+      // With a small version the small row goes in first, so the main row can point at it (D429).
+      let smallId: string | null = null;
+      let smallPath: string | null = null;
+      if (body.small !== undefined && smallPurpose !== null) {
+        smallId = randomUUID();
+        smallPath = `${orgId}/${branchId}/${smallPurpose}/${smallId}`;
+        await tx.execute(sql`
+          insert into app.media_objects
+            (id, organization_id, branch_id, purpose, content_type, declared_byte_size, object_path, state,
+             uploaded_by_account_id)
+          values (${smallId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${smallPurpose}, ${body.small.content_type},
+                  ${body.small.byte_size}, ${smallPath}, 'pending', ${actor.accountId}::uuid)`);
+      }
       const mediaId = randomUUID();
       const objectPath = `${orgId}/${branchId}/${body.purpose}/${mediaId}`;
       await tx.execute(sql`
         insert into app.media_objects
           (id, organization_id, branch_id, purpose, content_type, declared_byte_size, object_path, state,
-           uploaded_by_account_id)
+           uploaded_by_account_id, small_media_id)
         values (${mediaId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${body.purpose}, ${body.content_type},
-                ${body.byte_size}, ${objectPath}, 'pending', ${actor.accountId}::uuid)`);
-      // A store failure aborts the transaction: no row without a URL. The key stays unfinished, so a retry runs again.
+                ${body.byte_size}, ${objectPath}, 'pending', ${actor.accountId}::uuid, ${smallId}::uuid)`);
+      // A store failure aborts the transaction: no row without a URL, and no main row without its small. The key stays
+      // unfinished, so a retry runs again.
       const signed = await deps.store.signUpload(objectPath);
-      return { status: 201, data: { media_id: mediaId, upload_url: signed.url, expires_at: signed.expiresAt } };
+      const signedSmall = smallPath === null ? null : await deps.store.signUpload(smallPath);
+      return {
+        status: 201,
+        data: {
+          media_id: mediaId,
+          upload_url: signed.url,
+          expires_at: signed.expiresAt,
+          ...(smallId === null || signedSmall === null
+            ? {}
+            : { small: { media_id: smallId, upload_url: signedSmall.url, expires_at: signedSmall.expiresAt } }),
+        },
+      };
     });
   });
 

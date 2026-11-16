@@ -20,7 +20,7 @@ export function Gallery({ items, onImageExpired }: { items: readonly MediaRef[];
       <div className="gallery-grid">
         {items.map((m, i) => (
           <button key={m.media_id} type="button" className="gallery-tile" data-testid={`gallery-tile-${i}`} aria-label={label(i)} onClick={() => setIndex(i)}>
-            <RemoteImage media={m} alt="" fallback={null} onExpired={onImageExpired} />
+            <RemoteImage media={m} variant="small" keep alt="" fallback={null} onExpired={onImageExpired} />
           </button>
         ))}
       </div>
@@ -42,7 +42,7 @@ export function Gallery({ items, onImageExpired }: { items: readonly MediaRef[];
           }
         >
           <div className="gallery-view">
-            <RemoteImage key={shown.media_id} media={shown} alt={label(index)} fallback={null} onExpired={onImageExpired} />
+            <RemoteImage key={shown.media_id} media={shown} keep alt={label(index)} fallback={null} onExpired={onImageExpired} />
           </div>
         </Dialog>
       ) : null}

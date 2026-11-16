@@ -10,4 +10,5 @@ data class StaffCardBackground(
     val expires_at: String,
     val content_type: StaffCardBackgroundContentType,
     val byte_size: Int,
+    val small_url: String? = null,
 )

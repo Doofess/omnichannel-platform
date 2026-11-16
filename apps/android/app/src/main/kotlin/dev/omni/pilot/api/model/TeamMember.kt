@@ -9,4 +9,6 @@ data class TeamMember(
     val display_name: String,
     val roles: List<TeamMemberRole>,
     val photo: TeamMemberPhoto?,
+    val hidden: Boolean? = null,
+    val photo_hidden: Boolean? = null,
 )

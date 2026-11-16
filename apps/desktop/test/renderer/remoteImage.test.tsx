@@ -21,7 +21,7 @@ const ref = (media_id: string, url: string): MediaRef => ({
   byte_size: 10,
 });
 
-let image: ReturnType<typeof vi.fn<(url: string) => Promise<Result>>>;
+let image: ReturnType<typeof vi.fn<(url: string, keep?: boolean) => Promise<Result>>>;
 let file: ReturnType<typeof vi.fn<(url: string) => Promise<Result>>>;
 
 beforeEach(() => {
@@ -56,10 +56,85 @@ describe('RemoteImage', () => {
   it('shows the data URL', async () => {
     const host = render(<RemoteImage media={ref('m1', 'https://s/a')} alt="Dana" fallback={<span data-testid="fb">DL</span>} />);
     await flush();
-    expect(image).toHaveBeenCalledWith('https://s/a');
+    expect(image).toHaveBeenCalledWith('https://s/a', false);
     expect(img(host)?.getAttribute('src')).toBe(dataUrl(1));
     expect(img(host)?.getAttribute('alt')).toBe('Dana');
     expect(host.querySelector('[data-testid="fb"]')).toBeNull();
+  });
+
+  it('variant small loads small_url, caches under media_id:small and falls back to url', async () => {
+    const withSmall: MediaRef = { ...ref('m1', 'https://s/full'), small_url: 'https://s/small' };
+    const host = render(<RemoteImage media={withSmall} variant="small" alt="" fallback={null} />);
+    await flush();
+    expect(image).toHaveBeenCalledWith('https://s/small', false);
+    expect(img(host)?.getAttribute('src')).toBe(dataUrl(1));
+    cleanup();
+    // A full-size request for the same media_id does not get the small picture.
+    image.mockResolvedValueOnce({ ok: true, data: dataUrl(2) });
+    const full = render(<RemoteImage media={withSmall} alt="" fallback={null} />);
+    await flush();
+    expect(image).toHaveBeenLastCalledWith('https://s/full', false);
+    expect(img(full)?.getAttribute('src')).toBe(dataUrl(2));
+    cleanup();
+    // The small one is cached under its own key.
+    render(<RemoteImage media={withSmall} variant="small" alt="" fallback={null} />);
+    await flush();
+    expect(image).toHaveBeenCalledTimes(2);
+    cleanup();
+    // No small_url (or null): the full link.
+    for (const small_url of [undefined, null]) {
+      image.mockClear();
+      const m: MediaRef = { ...ref(`n${String(small_url)}`, 'https://s/only'), ...(small_url === null ? { small_url } : {}) };
+      render(<RemoteImage media={m} variant="small" alt="" fallback={null} />);
+      await flush();
+      expect(image).toHaveBeenCalledWith('https://s/only', false);
+      cleanup();
+    }
+  });
+
+  it('asks main to keep the picture only when keep is set (D432)', async () => {
+    render(<RemoteImage media={ref('k1', 'https://s/kept')} keep alt="" fallback={null} />);
+    render(<RemoteImage media={ref('k2', 'https://s/default')} alt="" fallback={null} />);
+    render(<RemoteImage media={ref('k3', 'https://s/off')} keep={false} alt="" fallback={null} />);
+    await flush();
+    expect(image).toHaveBeenCalledWith('https://s/kept', true);
+    expect(image).toHaveBeenCalledWith('https://s/default', false);
+    expect(image).toHaveBeenCalledWith('https://s/off', false);
+  });
+
+  it('a kept picture that stops being kept goes to main once more, so its stored copy is deleted (D432)', async () => {
+    const media = ref('h1', 'https://s/photo');
+    const { host, rerender } = mount(<RemoteImage media={media} keep alt="" fallback={null} />);
+    await flush();
+    expect(image.mock.calls).toEqual([['https://s/photo', true]]);
+    // The picture became hidden: it is in the renderer's memory, but main must still hear `keep` false.
+    rerender(<RemoteImage media={media} keep={false} alt="" fallback={null} />);
+    await flush();
+    expect(image.mock.calls).toEqual([['https://s/photo', true], ['https://s/photo', false]]);
+    expect(img(host)?.getAttribute('src')).toBe(dataUrl(1));
+    // Once main was told, later renders and other screens come from memory.
+    rerender(<RemoteImage media={ref('h1', 'https://s/photo-resigned')} keep={false} alt="" fallback={null} />);
+    render(<RemoteImage media={media} keep={false} alt="" fallback={null} />);
+    await flush();
+    expect(image).toHaveBeenCalledTimes(2);
+  });
+
+  it('another screen that shows a kept picture without keep also tells main', async () => {
+    render(<RemoteImage media={ref('h2', 'https://s/a')} keep alt="" fallback={null} />);
+    await flush();
+    render(<RemoteImage media={ref('h2', 'https://s/a2')} alt="" fallback={null} />);
+    await flush();
+    expect(image.mock.calls).toEqual([['https://s/a', true], ['https://s/a2', false]]);
+  });
+
+  it('a picture loaded without keep stays in memory when keep changes', async () => {
+    const media = ref('h3', 'https://s/b');
+    const { rerender } = mount(<RemoteImage media={media} alt="" fallback={null} />);
+    await flush();
+    rerender(<RemoteImage media={media} keep alt="" fallback={null} />);
+    rerender(<RemoteImage media={media} keep={false} alt="" fallback={null} />);
+    await flush();
+    expect(image.mock.calls).toEqual([['https://s/b', false]]);
   });
 
   it('shows the fallback when there is no picture, without calling main', async () => {
@@ -89,7 +164,7 @@ describe('RemoteImage', () => {
 
     rerender(<Page url="https://s/new" />);
     await flush();
-    expect(image).toHaveBeenLastCalledWith('https://s/new');
+    expect(image).toHaveBeenLastCalledWith('https://s/new', false);
     expect(img(host)?.getAttribute('src')).toBe(dataUrl(1));
     expect(onExpired).toHaveBeenCalledTimes(1);
   });

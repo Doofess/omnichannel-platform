@@ -303,8 +303,10 @@ export interface DesktopBridge {
     /**
      * A signed Storage link (a `MediaRef.url`) as a `data:image/jpeg|png;base64,…` URL. Main refuses any other link,
      * answers `MEDIA_EXPIRED` (410) when Storage no longer honours it, and `network` after 15 s or a transport error.
+     * D432: with `keep === true` main also keeps the picture, encrypted, on this PC across sessions and serves it from
+     * there; anything else stores nothing and deletes a stored copy. The renderer passes no id: main reads it from the link.
      */
-    image(url: string): Promise<BridgeResult<string>>;
+    image(url: string, keep?: boolean): Promise<BridgeResult<string>>;
     /** The same for a JPEG, PNG or PDF; the type comes from the bytes. */
     file(url: string): Promise<BridgeResult<{ contentType: MediaContentType; bytes: Uint8Array }>>;
     /** Opens the Windows file window (JPEG/PNG for a photo, plus PDF for a certificate); `data: null` when cancelled. */

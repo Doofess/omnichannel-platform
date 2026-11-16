@@ -31,14 +31,15 @@ const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** The branch's rows only: other test files share the database, so the pass is bounded to what this test seeded. */
 async function seedSet(store: ReturnType<typeof memoryObjectStore>) {
-  const retired = await seedMedia(b, 'staff_photo', { state: 'retired' });
+  const retired = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '9 days' });
+  const retiredRecent = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '1 day' });
   const stale = await seedMedia(b, 'staff_background', { state: 'pending' });
   const fresh = await seedMedia(b, 'branch_gallery', { state: 'pending' });
   const attached = await seedMedia(b, 'staff_photo', { state: 'attached' });
   await age(stale.id, 25);
   await age(fresh.id, 1);
-  for (const m of [retired, stale, fresh, attached]) store.put(m.objectPath, png, 'image/png');
-  return { retired, stale, fresh, attached };
+  for (const m of [retired, retiredRecent, stale, fresh, attached]) store.put(m.objectPath, png, 'image/png');
+  return { retired, retiredRecent, stale, fresh, attached };
 }
 
 describe('cleanMedia', () => {
@@ -53,6 +54,8 @@ describe('cleanMedia', () => {
     expect(store.has(s.retired.objectPath)).toBe(false);
     expect(store.has(s.stale.objectPath)).toBe(false);
 
+    expect(await stateOf(s.retiredRecent.id)).toEqual({ state: 'retired', removed: false });
+    expect(store.has(s.retiredRecent.objectPath)).toBe(true);
     expect(await stateOf(s.fresh.id)).toEqual({ state: 'pending', removed: false });
     expect(await stateOf(s.attached.id)).toEqual({ state: 'attached', removed: false });
     expect(store.has(s.fresh.objectPath)).toBe(true);
@@ -81,8 +84,8 @@ describe('cleanMedia', () => {
   it('honours the limit', async () => {
     const store = memoryObjectStore();
     await owner`update app.media_objects set state = 'removed', removed_at = now() where state = 'retired'`;
-    const a = await seedMedia(b, 'staff_photo', { state: 'retired' });
-    const c = await seedMedia(b, 'staff_photo', { state: 'retired' });
+    const a = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '9 days' });
+    const c = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '9 days' });
     store.put(a.objectPath, png, 'image/png');
     store.put(c.objectPath, png, 'image/png');
     expect((await cleanMedia(wdb, store, dbWorkerClock, 1)).removed).toBe(1);
@@ -97,14 +100,14 @@ describe('runOnce media step', () => {
 
   it('runs after receipts, reports the count, and a store failure is a media step error', async () => {
     const store = memoryObjectStore();
-    const m = await seedMedia(b, 'staff_photo', { state: 'retired' });
+    const m = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '9 days' });
     store.put(m.objectPath, png, 'image/png');
     const ok = await runOnce({ ...base, store });
     expect(ok.errors['media']).toBeUndefined();
     expect(ok.media?.removed).toBeGreaterThanOrEqual(1);
     expect(await stateOf(m.id)).toEqual({ state: 'removed', removed: true });
 
-    const m2 = await seedMedia(b, 'staff_photo', { state: 'retired' });
+    const m2 = await seedMedia(b, 'staff_photo', { state: 'retired', retiredAgo: '9 days' });
     store.fail(true);
     const bad = await runOnce({ ...base, store });
     store.fail(false);

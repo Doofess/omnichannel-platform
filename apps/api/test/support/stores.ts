@@ -13,6 +13,7 @@ export function signFailingStore(
   return {
     signUpload: (p) => inner.signUpload(p),
     stat: (p) => inner.stat(p),
+    read: (p, max) => inner.read(p, max),
     remove: (p) => inner.remove(p),
     async signReads() {
       calls += 1;

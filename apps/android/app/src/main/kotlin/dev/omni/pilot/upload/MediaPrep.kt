@@ -44,6 +44,10 @@ private const val CERTIFICATE_CAP = 10_485_760L
 private const val PREVIEW_EDGE = 800
 private const val PREVIEW_CAP = 1_048_576L
 
+private const val SMALL_EDGE = 480
+private const val SMALL_CAP = 262_144L
+private val SMALL_QUALITIES = intArrayOf(80, 60)
+
 private val PHOTO_QUALITIES = intArrayOf(80, 60)
 private val CERTIFICATE_QUALITIES = intArrayOf(85)
 private val PREVIEW_QUALITIES = intArrayOf(80, 60)
@@ -75,10 +79,22 @@ class MediaPrep(
             }
             try {
                 val bitmap = render(copy, PHOTO_EDGE, crop) ?: return@withContext Prep.Failed(PrepFailure.Unreadable)
-                try {
+                val main = try {
                     encode(bitmap, PHOTO_QUALITIES, PHOTO_CAP, purpose.wire)
                 } finally {
                     bitmap.recycle()
+                }
+                if (main !is Prep.Ok) return@withContext main
+                // The small version comes from the finished file, through the same encoder; without it the photo fails.
+                val reduced = render(main.value.file, SMALL_EDGE, null)
+                val small = if (reduced == null) Prep.Failed(PrepFailure.Unreadable) else try {
+                    encode(reduced, SMALL_QUALITIES, SMALL_CAP, purpose.wire)
+                } finally {
+                    reduced.recycle()
+                }
+                when (small) {
+                    is Prep.Failed -> { main.value.file.delete(); small }
+                    is Prep.Ok -> Prep.Ok(main.value.copy(small = small.value))
                 }
             } finally {
                 copy.delete()
@@ -178,7 +194,10 @@ class MediaPrep(
     }
 
     fun discard(vararg files: PreparedFile) {
-        files.forEach { it.file.delete() }
+        files.forEach {
+            it.file.delete()
+            it.small?.file?.delete()
+        }
     }
 
     private sealed interface Copied {

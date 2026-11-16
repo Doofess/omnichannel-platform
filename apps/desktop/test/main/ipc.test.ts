@@ -266,9 +266,20 @@ describe('bridge ipc', () => {
   it('passes a link on to the media service, and nothing but the link', async () => {
     const url = 'https://abc.supabase.co/storage/v1/object/sign/a/b.jpg?token=' + 't'.repeat(1500);
     expect(await invoke(CHANNELS.mediaImage, trusted, url)).toEqual({ ok: true, data: 'data:image/png;base64,AA' });
-    expect(s.media.image).toHaveBeenCalledWith(url);
+    // Not kept unless the caller said exactly `true`; the screen never passes an id or a path to the cache.
+    expect(s.media.image).toHaveBeenCalledWith(url, false);
     await invoke(CHANNELS.mediaFile, trusted, url, 'extra');
     expect(s.media.file).toHaveBeenCalledWith(url);
+  });
+
+  it('keeps a picture only when the screen passes exactly true', async () => {
+    const url = 'https://abc.supabase.co/storage/v1/object/sign/media/a/b.jpg?token=t';
+    await invoke(CHANNELS.mediaImage, trusted, url, true, '../escape');
+    expect(s.media.image).toHaveBeenLastCalledWith(url, true);
+    for (const keep of ['true', 1, {}, null, undefined]) {
+      await invoke(CHANNELS.mediaImage, trusted, url, keep);
+      expect(s.media.image).toHaveBeenLastCalledWith(url, false);
+    }
   });
 
   it('passes a tile request on with its three numbers only', async () => {

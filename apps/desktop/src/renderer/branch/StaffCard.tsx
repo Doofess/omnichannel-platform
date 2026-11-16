@@ -59,11 +59,14 @@ function Links({ links }: { links: SocialLink[] }) {
 function Certificates({
   items,
   showHidden,
+  cardHidden,
   onOpen,
   onImageExpired,
 }: {
   items: Certificate[];
   showHidden: boolean;
+  /** The card itself is hidden (owner and managers only): none of its pictures are kept on the PC. */
+  cardHidden: boolean;
   onOpen: (c: Certificate) => void;
   onImageExpired: () => void;
 }) {
@@ -77,7 +80,7 @@ function Certificates({
           <li key={c.id}>
             <button type="button" className="sc-cert" data-testid={`certificate-${c.id}`} aria-label={c.title} onClick={() => onOpen(c)}>
               <span className="sc-cert-preview">
-                <RemoteImage media={c.preview} alt="" fallback={null} onExpired={onImageExpired} />
+                <RemoteImage media={c.preview} keep={!cardHidden && c.hidden !== true} alt="" fallback={null} onExpired={onImageExpired} />
               </span>
               <span className="sc-cert-title">{c.title}</span>
             </button>
@@ -137,12 +140,12 @@ export function StaffCard({
       </header>
       {children}
       <div className="sc-hero" data-testid="card-hero">
-        <RemoteImage media={card.background} alt="" fallback={null} onExpired={onImageExpired} />
+        <RemoteImage media={card.background} keep={card.hidden !== true && card.background_hidden !== true} alt="" fallback={null} onExpired={onImageExpired} />
       </div>
       {privileged && card.background_hidden ? <HiddenBadge /> : null}
       <div className="sc-identity">
         <span className="sc-photo" data-testid="card-photo">
-          <RemoteImage media={card.photo} alt={card.display_name} fallback={<Avatar name={card.display_name} size={96} />} onExpired={onImageExpired} />
+          <RemoteImage media={card.photo} variant="small" keep={card.hidden !== true && card.photo_hidden !== true} alt={card.display_name} fallback={<Avatar name={card.display_name} size={96} />} onExpired={onImageExpired} />
         </span>
         <h2 className="sc-name">{card.display_name}</h2>
         {roles ? <p className="sc-roles">{roles}</p> : null}
@@ -162,7 +165,7 @@ export function StaffCard({
         </div>
       ) : null}
       <Links links={card.social_links} />
-      <Certificates items={card.certificates} showHidden={privileged} onOpen={onOpenCertificate} onImageExpired={onImageExpired} />
+      <Certificates items={card.certificates} showHidden={privileged} cardHidden={card.hidden === true} onOpen={onOpenCertificate} onImageExpired={onImageExpired} />
     </article>
   );
 }

@@ -43,6 +43,7 @@ fun PictureSlotEditor(
     slot: PictureSlot,
     storedId: String?,
     storedUrl: String?,
+    storedSmallUrl: String? = null,
     wide: Boolean,
     controls: Boolean,
     enabled: Boolean,
@@ -74,6 +75,7 @@ fun PictureSlotEditor(
                 PictureSlot.Keep -> RemoteImage(
                     mediaId = storedId,
                     url = storedUrl,
+                    smallUrl = if (wide) null else storedSmallUrl,
                     contentDescription = label,
                     modifier = Modifier.matchParentSize(),
                     targetPx = if (wide) 800 else 288,

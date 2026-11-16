@@ -141,6 +141,7 @@ private fun GalleryRow(pictures: List<BranchInfoGallery>, onExpired: () -> Unit,
                 RemoteImage(
                     mediaId = pic.media_id,
                     url = pic.url,
+                    smallUrl = pic.small_url,
                     contentDescription = str(K.VIEWER_PICTURE_OF, "n" to (index + 1), "total" to pictures.size),
                     modifier = Modifier.fillMaxSize(),
                     targetPx = 360,

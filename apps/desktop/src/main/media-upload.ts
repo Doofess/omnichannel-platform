@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ActingRole } from '@omni/api-client';
-import { STAFF_ROLES } from '@omni/booking-domain';
+import { SMALL_MEDIA, STAFF_ROLES } from '@omni/booking-domain';
 import { checkUploadRequest, MEDIA_RULES, sniffContentType, type MediaContentType, type MediaPurpose } from '@omni/booking-domain/profile';
 import { MAX_INPUT_BYTES, type BridgeResult, type Chosen, type FileKind, type PreparedRef } from '../shared/bridge';
 import { problemResult, toBridgeResult, type ApiClientLike } from './api-bridge';
@@ -65,7 +65,8 @@ export interface MediaUpload {
   clear(): void;
 }
 
-type Held = { kind: FileKind; contentType: MediaContentType; bytes: Uint8Array; at: number; companion: string | null };
+/** `small` is the D429 small version of a photo (a JPEG, 480 px, within SMALL_MEDIA.maxBytes); null for everything else. */
+type Held = { kind: FileKind; contentType: MediaContentType; bytes: Uint8Array; at: number; companion: string | null; small: Uint8Array | null };
 type Sized = { jpeg: Uint8Array } | 'invalid' | 'tooLarge';
 
 export function createMediaUpload(deps: MediaUploadDeps): MediaUpload {
@@ -79,9 +80,9 @@ export function createMediaUpload(deps: MediaUploadDeps): MediaUpload {
     const cutoff = deps.now() - TOKEN_TTL_MS;
     for (const [token, entry] of held) if (entry.at < cutoff) held.delete(token);
   };
-  function remember(entry: Omit<Held, 'at' | 'companion'>, companion: string | null = null): string {
+  function remember(entry: Omit<Held, 'at' | 'companion' | 'small'> & { small?: Uint8Array }, companion: string | null = null): string {
     const token = randomUUID();
-    held.set(token, { ...entry, at: deps.now(), companion });
+    held.set(token, { ...entry, small: entry.small ?? null, at: deps.now(), companion });
     // A Map iterates in insertion order, so the first key is the oldest.
     while (held.size > MAX_TOKENS) held.delete(held.keys().next().value as string);
     return token;
@@ -132,7 +133,10 @@ export function createMediaUpload(deps: MediaUploadDeps): MediaUpload {
     if (kind === 'photo') {
       const sized = shrink(bytes, 2000, [0.8, 0.6], MEDIA_RULES.staff_photo.maxBytes);
       if (typeof sized === 'string') return refused(sized);
-      const token = remember({ kind, contentType: 'image/jpeg', bytes: sized.jpeg });
+      // D429: the small version comes from the finished picture through the same encoder; if it cannot be made, the photo fails.
+      const small = shrink(sized.jpeg, SMALL_MEDIA.maxEdgePx, [0.8, 0.6], SMALL_MEDIA.maxBytes);
+      if (typeof small === 'string') return refused(small);
+      const token = remember({ kind, contentType: 'image/jpeg', bytes: sized.jpeg, small: small.jpeg });
       return { ok: true, data: { file: refOf(token, 'image/jpeg', sized.jpeg.byteLength, thumbOf(sized.jpeg)), preview: null, pdf: null } };
     }
     if (kind === 'preview') {
@@ -156,6 +160,33 @@ export function createMediaUpload(deps: MediaUploadDeps): MediaUpload {
         pdf: null,
       },
     };
+  }
+
+  /** PUTs the bytes to a signed link that already passed `allowedStorageLink`; null when it went through. */
+  async function put(href: string, bytes: Uint8Array, contentType: string, began: number): Promise<BridgeResult<never> | null> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PUT_CAP_MS);
+    let status: number;
+    try {
+      // No credentials: the signed URL carries its own token and none of ours may ride along.
+      const res = await deps.fetch(href, {
+        method: 'PUT',
+        headers: { 'content-type': contentType },
+        body: bytes as NonNullable<RequestInit['body']>,
+        redirect: 'error',
+        credentials: 'omit',
+        signal: controller.signal,
+      });
+      status = res.status;
+      void res.body?.cancel().catch(() => {});
+    } catch {
+      return began !== epoch ? unauthenticated() : uploadFailed();
+    } finally {
+      clearTimeout(timer);
+    }
+    if (began !== epoch) return unauthenticated();
+    if (status < 200 || status > 299) return uploadFailed();
+    return null;
   }
 
   return {
@@ -197,38 +228,26 @@ export function createMediaUpload(deps: MediaUploadDeps): MediaUpload {
 
       const began = epoch;
       const reserve = client.reserveUpload as unknown as (branchId: string, body: unknown, role: ActingRole) => Promise<unknown>;
+      const body: Record<string, unknown> = { purpose, content_type: entry.contentType, byte_size: entry.bytes.byteLength };
+      if (entry.small !== null) body.small = { content_type: 'image/jpeg', byte_size: entry.small.byteLength };
       // Fresh on every call: a retry never reuses an upload URL.
-      const reserved = await toBridgeResult(() =>
-        reserve.call(client, deps.branchId, { purpose, content_type: entry.contentType, byte_size: entry.bytes.byteLength }, role),
-      );
+      const reserved = await toBridgeResult(() => reserve.call(client, deps.branchId, body, role));
       if (began !== epoch) return unauthenticated();
       if (!reserved.ok) return reserved;
-      const { media_id: mediaId, upload_url: uploadUrl } = (reserved.data ?? {}) as { media_id?: unknown; upload_url?: unknown };
-      const href = allowedStorageLink(trusted, uploadUrl, UPLOAD_PATH);
-      if (typeof mediaId !== 'string' || href === null) return uploadFailed();
+      const data = (reserved.data ?? {}) as { media_id?: unknown; upload_url?: unknown; small?: { upload_url?: unknown } | null };
+      const mediaId = data.media_id;
+      const href = allowedStorageLink(trusted, data.upload_url, UPLOAD_PATH);
+      // Both links are checked before anything is PUT. The small's media_id stays in main: the server pairs it with the photo.
+      const smallHref = entry.small === null ? null : allowedStorageLink(trusted, data.small?.upload_url, UPLOAD_PATH);
+      if (typeof mediaId !== 'string' || href === null || (entry.small !== null && smallHref === null)) return uploadFailed();
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), PUT_CAP_MS);
-      let status: number;
-      try {
-        // No credentials: the signed URL carries its own token and none of ours may ride along.
-        const res = await deps.fetch(href, {
-          method: 'PUT',
-          headers: { 'content-type': entry.contentType },
-          body: entry.bytes as NonNullable<RequestInit['body']>,
-          redirect: 'error',
-          credentials: 'omit',
-          signal: controller.signal,
-        });
-        status = res.status;
-        void res.body?.cancel().catch(() => {});
-      } catch {
-        return began !== epoch ? unauthenticated() : uploadFailed();
-      } finally {
-        clearTimeout(timer);
+      // The small first: a failed small stops here, before the photo is sent.
+      if (entry.small !== null && smallHref !== null) {
+        const failed = await put(smallHref, entry.small, 'image/jpeg', began);
+        if (failed !== null) return failed;
       }
-      if (began !== epoch) return unauthenticated();
-      if (status < 200 || status > 299) return uploadFailed();
+      const failed = await put(href, entry.bytes, entry.contentType, began);
+      if (failed !== null) return failed;
       return { ok: true, data: { media_id: mediaId } };
     },
 

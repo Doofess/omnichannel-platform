@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { DomainError } from '@omni/booking-domain';
 import { SignJWT } from 'jose';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { supabaseObjectStore, type ObjectStore } from '../src/media/store.js';
 import { SUPABASE_URL } from './support/harness.js';
 import { localStackKeys, type LocalStackKeys } from './support/storage.js';
@@ -109,6 +109,132 @@ describe('supabaseObjectStore', () => {
     }
   });
 
+  it('read returns the whole object and its stored type', async () => {
+    const path = newPath();
+    expect((await upload(path, PNG)).status).toBe(200);
+    try {
+      const got = await store.read(path, 1000);
+      expect(got).not.toBeNull();
+      expect(got).not.toBe('tooLarge');
+      const { contentType, bytes } = got as { contentType: string; bytes: Uint8Array };
+      expect(contentType).toBe('image/png');
+      expect([...bytes]).toEqual([...PNG]);
+      // exactly at the limit is still allowed
+      expect(await store.read(path, PNG.length)).toMatchObject({ contentType: 'image/png' });
+    } finally {
+      await store.remove([path]);
+    }
+  });
+
+  it('read of a missing object is null', async () => {
+    expect(await store.read(newPath(), 1000)).toBeNull();
+  });
+
+  it('read with maxBytes one under the size is tooLarge', async () => {
+    const path = newPath();
+    expect((await upload(path, PNG)).status).toBe(200);
+    try {
+      expect(await store.read(path, PNG.length - 1)).toBe('tooLarge');
+    } finally {
+      await store.remove([path]);
+    }
+  });
+
+  it('a body without Content-Length is cut at maxBytes + 1', async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const chunk = new Uint8Array(1000).fill(7);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        // An endless body with no Content-Length: a reader that never stops would buffer it all.
+        const body = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            pulled += 1;
+            if (pulled > 10_000) controller.error(new Error('read past the limit'));
+            else controller.enqueue(chunk);
+          },
+          cancel() {
+            cancelled = true;
+          },
+        });
+        return new Response(body, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+      }),
+    );
+    try {
+      const s = supabaseObjectStore({ url: 'http://storage.invalid', secretKey: 'k', bucket: 'media', timeoutMs: 10_000 });
+      expect(await s.read('a/b/staff_photo/c', 2500)).toBe('tooLarge');
+      expect(cancelled).toBe(true);
+      // 3 chunks reach 3000 > 2500; the stream may prefetch a little (highWaterMark 1) but never runs on
+      expect(pulled).toBeLessThanOrEqual(5);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a Content-Length over maxBytes is refused early and the body is cancelled', async () => {
+    let cancelled = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const body = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            controller.enqueue(new Uint8Array(10));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        });
+        return new Response(body, { status: 200, headers: { 'content-type': 'image/png', 'content-length': '5000' } });
+      }),
+    );
+    try {
+      const s = supabaseObjectStore({ url: 'http://storage.invalid', secretKey: 'k', bucket: 'media', timeoutMs: 10_000 });
+      expect(await s.read('a/b/staff_photo/c', 100)).toBe('tooLarge');
+      expect(cancelled).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a body that fails mid-stream is STORAGE_UNAVAILABLE', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(10));
+            controller.error(new Error('reset'));
+          },
+        });
+        return new Response(body, { status: 200, headers: { 'content-type': 'image/png' } });
+      }),
+    );
+    try {
+      const s = supabaseObjectStore({ url: 'http://storage.invalid', secretKey: 'k', bucket: 'media', timeoutMs: 10_000 });
+      await expect(s.read('a/b/staff_photo/c', 100)).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a second PUT to a used signed upload URL is refused', async () => {
+    // Plan 2026-11-16 Open point 7: verified bytes must not be replaceable through the same signed URL.
+    const path = newPath();
+    const signed = await store.signUpload(path);
+    const put = (bytes: Uint8Array): Promise<Response> =>
+      fetch(signed.url, { method: 'PUT', headers: { 'content-type': 'image/png' }, body: bytes });
+    try {
+      const first = await put(PNG);
+      expect(first.status).toBe(200);
+      const second = await put(new Uint8Array(PNG.length).fill(9));
+      expect(second.status).toBeGreaterThanOrEqual(400);
+      expect([...((await store.read(path, 1000)) as { bytes: Uint8Array }).bytes]).toEqual([...PNG]);
+    } finally {
+      await store.remove([path]);
+    }
+  });
+
   it('a network failure, a timeout and a refused key are STORAGE_UNAVAILABLE', async () => {
     const down = supabaseObjectStore({ url: 'http://127.0.0.1:1', secretKey: keys.secretKey, bucket: 'media', timeoutMs: 2000 });
     await expect(down.stat(newPath())).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
@@ -129,5 +255,7 @@ describe('supabaseObjectStore', () => {
     const wrong = supabaseObjectStore({ url: SUPABASE_URL, secretKey: 'not-a-key', bucket: 'media', timeoutMs: 10_000 });
     await expect(wrong.signUpload(newPath())).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
     await expect(wrong.stat(newPath())).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+    await expect(wrong.read(newPath(), 1000)).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+    await expect(down.read(newPath(), 1000)).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
   });
 });

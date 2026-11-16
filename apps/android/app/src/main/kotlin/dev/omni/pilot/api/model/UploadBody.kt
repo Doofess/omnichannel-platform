@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UploadBody(
     val purpose: Purpose,
-    val content_type: ContentType,
+    val content_type: UploadBodyContentType,
     val byte_size: Int,
+    val small: UploadBodySmall? = null,
 )

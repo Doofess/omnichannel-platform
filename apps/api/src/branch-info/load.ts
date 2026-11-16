@@ -50,8 +50,19 @@ type InfoRow = {
   background_object_path: string | null;
   background_content_type: string | null;
   background_byte_size: number | string | null;
-  gallery: { id: string; object_path: string; content_type: string; byte_size: number | string }[] | string;
+  gallery: GalleryItem[] | string;
   version: number | string;
+  /** D429: null unless the small version is attached. Absent in operation rows stored before D429. */
+  background_small_object_path?: string | null;
+};
+
+type GalleryItem = {
+  id: string;
+  object_path: string;
+  content_type: string;
+  byte_size: number | string;
+  /** D429: absent in operation rows stored before D429. */
+  small_object_path?: string | null;
 };
 
 export interface BranchInfoData {
@@ -167,17 +178,13 @@ export function hoursDays(data: Pick<BranchInfoData, 'sunday' | 'regular' | 'spe
 /** The page, with signed read links for the background and gallery. A file whose link cannot be made is left out. */
 export async function renderBranchInfo(store: ObjectStore, data: BranchInfoData, now: Date): Promise<BranchInfo> {
   const r = data.info;
-  const gallery = (typeof r.gallery === 'string' ? JSON.parse(r.gallery) : r.gallery) as {
-    id: string;
-    object_path: string;
-    content_type: string;
-    byte_size: number | string;
-  }[];
+  const gallery = (typeof r.gallery === 'string' ? JSON.parse(r.gallery) : r.gallery) as GalleryItem[];
   const files: MediaReadRow[] = gallery.map((g) => ({
     id: g.id,
     object_path: g.object_path,
     content_type: g.content_type,
     byte_size: Number(g.byte_size),
+    small_object_path: g.small_object_path ?? null,
   }));
   if (r.background_media_id !== null && r.background_object_path !== null && r.background_content_type !== null) {
     files.push({
@@ -185,6 +192,7 @@ export async function renderBranchInfo(store: ObjectStore, data: BranchInfoData,
       object_path: r.background_object_path,
       content_type: r.background_content_type,
       byte_size: Number(r.background_byte_size ?? 0),
+      small_object_path: r.background_small_object_path ?? null,
     });
   }
   const { refs, complete } = await toMediaRefs(store, files, now);

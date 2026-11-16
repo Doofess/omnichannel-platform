@@ -15,6 +15,7 @@ import {
   DeskRequestList,
   DeskApproveBody,
   InboxQuery,
+  MediaRef,
   Me,
   Notification,
   Ok,
@@ -32,6 +33,8 @@ import {
   StandingSeries,
   StandingSlotBody,
   StopSeriesBody,
+  UploadBody,
+  UploadResult,
 } from '../src/index.js';
 
 const ID = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
@@ -187,6 +190,36 @@ describe('response schemas tolerate additive server changes', () => {
       conflicts: [{ index: 0 }],
     });
     expect(p).toHaveProperty('conflicts');
+  });
+});
+
+describe('small picture versions (D429)', () => {
+  const media = { media_id: ID, url: 'https://x/y', expires_at: '2026-10-25T00:15:00Z', content_type: 'image/png', byte_size: 5 };
+  const main = { purpose: 'branch_gallery', content_type: 'image/jpeg', byte_size: 900_000 };
+
+  it('MediaRef takes small_url as a string, null, or not at all', () => {
+    expect(MediaRef.safeParse(media).success).toBe(true);
+    expect(MediaRef.safeParse({ ...media, small_url: null }).success).toBe(true);
+    const r = MediaRef.safeParse({ ...media, small_url: 'https://x/s' });
+    expect(r.success && r.data.small_url).toBe('https://x/s');
+    expect(MediaRef.safeParse({ ...media, small_url: 3 }).success).toBe(false);
+  });
+
+  it('UploadBody takes an optional strict small block that is a JPEG of at least one byte', () => {
+    expect(UploadBody.safeParse(main).success).toBe(true);
+    expect(UploadBody.safeParse({ ...main, small: { content_type: 'image/jpeg', byte_size: 20_000 } }).success).toBe(true);
+    expect(UploadBody.safeParse({ ...main, small: { content_type: 'image/png', byte_size: 20_000 } }).success).toBe(false);
+    expect(UploadBody.safeParse({ ...main, small: { content_type: 'image/jpeg', byte_size: 0 } }).success).toBe(false);
+    expect(UploadBody.safeParse({ ...main, small: { content_type: 'image/jpeg', byte_size: 5, extra: 1 } }).success).toBe(false);
+    expect(UploadBody.safeParse({ ...main, small: { content_type: 'image/jpeg' } }).success).toBe(false);
+  });
+
+  it('UploadResult takes an optional small block with its own media_id and URL', () => {
+    const base = { media_id: ID, upload_url: 'https://u/1', expires_at: 'a' };
+    expect(UploadResult.safeParse(base).success).toBe(true);
+    const r = UploadResult.safeParse({ ...base, small: { media_id: ID, upload_url: 'https://u/2', expires_at: 'a' } });
+    expect(r.success && r.data.small?.upload_url).toBe('https://u/2');
+    expect(UploadResult.safeParse({ ...base, small: { media_id: ID } }).success).toBe(false);
   });
 });
 

@@ -9,6 +9,11 @@ export interface ObjectStore {
   signUpload(path: string): Promise<{ url: string; expiresAt: string }>;
   /** Size, stored type and the first 16 bytes; null when there is no object. */
   stat(path: string): Promise<{ byteSize: number; contentType: string; head: Uint8Array } | null>;
+  /**
+   * The whole object, for an untrusted upload: never more than `maxBytes + 1` bytes are buffered, whatever the headers
+   * say. 'tooLarge' when the object is over `maxBytes`; null when there is no object.
+   */
+  read(path: string, maxBytes: number): Promise<{ contentType: string; bytes: Uint8Array } | 'tooLarge' | null>;
   /** Signed read URLs by path. A path without an object is left out of the map. */
   signReads(paths: readonly string[], ttlSeconds: number): Promise<Map<string, string>>;
   /** Deletes the objects; a path without an object is not an error. */
@@ -115,6 +120,33 @@ export function supabaseObjectStore(opts: SupabaseStoreOptions): ObjectStore {
       return { byteSize, contentType: baseType(res.headers.get('content-type')), head };
     },
 
+    async read(path, maxBytes) {
+      const res = await call(`/object/authenticated/${bucket}/${encodePath(path)}`, {});
+      // Every return or throw below leaves the body cancelled (readBounded cancels its reader; the other paths cancel here).
+      const drop = async (): Promise<void> => {
+        await res.body?.cancel().catch(() => undefined);
+      };
+      // The same missing-object rule as `stat`.
+      if (res.status === 400 || res.status === 404) {
+        const body = (await res.json().catch(() => null)) as { statusCode?: unknown } | null;
+        if (res.status === 404 || String(body?.statusCode) === '404') return null;
+        throw unavailable();
+      }
+      if (res.status !== 200) {
+        await drop();
+        throw unavailable();
+      }
+      // Early refusal only; the byte count below is what is trusted, since a header can be absent or wrong.
+      const declared = res.headers.get('content-length');
+      if (declared !== null && /^\d+$/.test(declared.trim()) && Number(declared) > maxBytes) {
+        await drop();
+        return 'tooLarge';
+      }
+      const bytes = await readBounded(res, maxBytes);
+      if (bytes === 'tooLarge') return 'tooLarge';
+      return { contentType: baseType(res.headers.get('content-type')), bytes };
+    },
+
     async signReads(paths, ttlSeconds) {
       const out = new Map<string, string>();
       if (paths.length === 0) return out;
@@ -164,12 +196,44 @@ async function readHead(res: Response): Promise<Uint8Array> {
   return all.slice(0, HEAD_BYTES);
 }
 
+/**
+ * Reads the whole body, counting the bytes actually received. A chunk that would take the total past `maxBytes` is
+ * never kept: the body is cancelled and the answer is 'tooLarge', so at most `maxBytes` bytes are held (plus the one
+ * chunk in flight) whatever the response headers claim. A read error is STORAGE_UNAVAILABLE.
+ */
+async function readBounded(res: Response, maxBytes: number): Promise<Uint8Array | 'tooLarge'> {
+  const reader = res.body?.getReader();
+  if (reader === undefined) return new Uint8Array(0);
+  const chunks: Uint8Array[] = [];
+  let have = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      have += value.length;
+      if (have > maxBytes) return 'tooLarge';
+      chunks.push(value);
+    }
+  } catch {
+    throw unavailable();
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  const all = new Uint8Array(have);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.length;
+  }
+  return all;
+}
+
 /** No Storage configured (STORAGE_MODE unset or disabled): every call fails STORAGE_UNAVAILABLE. */
 export function disabledObjectStore(): ObjectStore {
   const fail = async (): Promise<never> => {
     throw unavailable();
   };
-  return { signUpload: fail, stat: fail, signReads: fail, remove: fail };
+  return { signUpload: fail, stat: fail, read: fail, signReads: fail, remove: fail };
 }
 
 export interface MemoryObjectStore extends ObjectStore {
@@ -203,6 +267,13 @@ export function memoryObjectStore(): MemoryObjectStore {
       check();
       const o = objects.get(path);
       return o === undefined ? null : { byteSize: o.bytes.length, contentType: o.contentType, head: o.bytes.slice(0, HEAD_BYTES) };
+    },
+    async read(path, maxBytes) {
+      check();
+      const o = objects.get(path);
+      if (o === undefined) return null;
+      if (o.bytes.length > maxBytes) return 'tooLarge';
+      return { contentType: o.contentType, bytes: Uint8Array.from(o.bytes) };
     },
     async signReads(paths, ttlSeconds) {
       check();

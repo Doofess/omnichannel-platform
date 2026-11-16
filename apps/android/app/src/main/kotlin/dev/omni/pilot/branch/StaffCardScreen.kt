@@ -205,6 +205,7 @@ private fun CardBody(
             RemoteImage(
                 mediaId = photo?.media_id,
                 url = photo?.url,
+                smallUrl = photo?.small_url,
                 contentDescription = card.display_name,
                 modifier = Modifier.size(96.dp).clip(CircleShape).testTag("card-photo"),
                 targetPx = 288,

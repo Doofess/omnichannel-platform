@@ -10,4 +10,5 @@ data class TeamMemberPhoto(
     val expires_at: String,
     val content_type: TeamMemberPhotoContentType,
     val byte_size: Int,
+    val small_url: String? = null,
 )

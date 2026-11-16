@@ -228,8 +228,8 @@ describe('branch section', () => {
     });
     for (let i = 0; i < 4; i += 1) await flush();
     expect(reads).toBe(2);
-    expect(image).toHaveBeenCalledWith('https://s/old');
-    expect(image).toHaveBeenCalledWith('https://s/new');
+    expect(image).toHaveBeenCalledWith('https://s/old', true);
+    expect(image).toHaveBeenCalledWith('https://s/new', true);
     expect(host.querySelector('.gallery img')?.getAttribute('src')).toBe('data:image/jpeg;base64,NEW');
   });
 

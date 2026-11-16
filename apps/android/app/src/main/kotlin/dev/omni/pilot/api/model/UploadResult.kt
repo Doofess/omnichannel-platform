@@ -8,4 +8,5 @@ data class UploadResult(
     val media_id: String,
     val upload_url: String,
     val expires_at: String,
+    val small: UploadResultSmall? = null,
 )

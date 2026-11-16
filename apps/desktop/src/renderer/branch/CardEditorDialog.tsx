@@ -179,7 +179,7 @@ export function CardEditorDialog({
     } else if (slot.status === 'idle' && stored) {
       current = (
         <span className={`ce-pic ce-pic-${name}`}>
-          <RemoteImage media={stored} alt={label} fallback={null} onExpired={imageExpired} />
+          <RemoteImage media={stored} variant={name === 'photo' ? 'small' : 'full'} keep={card.hidden !== true && (name === 'photo' ? card.photo_hidden : card.background_hidden) !== true} alt={label} fallback={null} onExpired={imageExpired} />
         </span>
       );
     }
@@ -263,7 +263,7 @@ export function CardEditorDialog({
               {certificates.map((c, i) => (
                 <li key={c.id} className="ce-cert" data-testid={`cert-${c.id}`}>
                   <span className="ce-certthumb">
-                    <RemoteImage media={c.preview} alt="" fallback={null} onExpired={imageExpired} />
+                    <RemoteImage media={c.preview} keep={card.hidden !== true && c.hidden !== true} alt="" fallback={null} onExpired={imageExpired} />
                   </span>
                   {renaming?.id === c.id ? (
                     <div className="ce-rename">

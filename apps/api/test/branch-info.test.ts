@@ -15,8 +15,10 @@ import {
   type Branch,
   type MediaPurposeName,
 } from '../../../tests/integration/db/support/fixtures.js';
+import { pngBytes } from '../../../tests/integration/db/support/image-bytes.js';
 import { disabledObjectStore, memoryObjectStore } from '../src/media/store.js';
 import { testApp, tokenFor } from './support/harness.js';
+import { rowsOf, uploadPair, type PairPurpose } from './support/pairs.js';
 import { signFailingStore } from './support/stores.js';
 
 // Plan 16, Task 5: the branch information page (public read, manager edits) against the real database and the
@@ -83,7 +85,6 @@ const expectProblem = (res: Res, status: number, code: string): void => {
   expect({ status: res.status, code: res.body['code'] }).toEqual({ status, code });
 };
 
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const bytesOf = (head: number[], size: number): Uint8Array => {
   const out = new Uint8Array(size);
   out.set(head);
@@ -98,7 +99,7 @@ async function upload(
   opts: { fake?: boolean } = {},
 ): Promise<{ id: string; objectPath: string }> {
   const m = await seedMedia(branch, purpose, { state: 'pending', uploadedBy: actor.accountId, bytes: 3000 });
-  store.put(m.objectPath, bytesOf(opts.fake === true ? [0x4d, 0x5a, 0x90, 0x00] : PNG, 3000), 'image/png');
+  store.put(m.objectPath, opts.fake === true ? bytesOf([0x4d, 0x5a, 0x90, 0x00], 3000) : pngBytes(), 'image/png');
   return { id: m.id, objectPath: m.objectPath };
 }
 
@@ -534,6 +535,94 @@ describe('PUT /branches/:branch_id/branch-info/gallery', () => {
     expect(final).toEqual(winnerIds);
     expect(states.get(loserNew)).toBe('pending');
     expect(await auditOf(profile, 'branch_info.gallery')).toHaveLength(1);
+  });
+});
+
+describe('small versions (D429)', () => {
+  let sb: Branch;
+  let sm: Manager;
+  beforeAll(async () => {
+    sb = await seedBranch();
+    await seedRegularHours(sb);
+    sm = (await seedStaffActor(sb, 'manager', { write: true })) as Manager;
+    await seedBranchProfile(sb);
+  });
+  const version = async (): Promise<number> => (await profileOf(sb.branchId))['version'] as number;
+  const pair = (purpose: PairPurpose, opts: Parameters<typeof uploadPair>[6] = {}) => uploadPair(app, store, sb, sm, 'manager', purpose, opts);
+  const states = async (...ids: string[]): Promise<string[]> => (await rowsOf(...ids)).map((r) => r.state);
+
+  it('gallery add and remove carry smalls; the public page gives gallery small_url', async () => {
+    const a = await pair('branch_gallery');
+    const bb = await pair('branch_gallery');
+    const plain = await upload(sb, sm, 'branch_gallery');
+    const added = await put(sb, sm, 'manager', '/gallery', { media_ids: [a.id, plain.id, bb.id], expected_version: await version() });
+    expect(added.status).toBe(200);
+    for (const x of [a, bb]) expect((await states(x.id, x.smallId)).every((s) => s === 'attached')).toBe(true);
+
+    const page = (await pub(`/branches/${sb.branchId}`)).body['data'].branch as Json;
+    const gallery = page.gallery as Json[];
+    expect(gallery.map((g) => g.media_id)).toEqual([a.id, plain.id, bb.id]);
+    expect(gallery[0]!.small_url).toContain(a.smallObjectPath);
+    expect(gallery[1]!.small_url).toBeNull();
+    expect(gallery[2]!.small_url).toContain(bb.smallObjectPath);
+    expect(gallery[0]).not.toHaveProperty('small_media_id');
+    // a member reads the same page
+    const asMember = await pub(`/branches/${sb.branchId}`, { actor: await seedMemberActor(sb), role: 'member' });
+    expect((asMember.body['data'].branch.gallery as Json[])[0]!.small_url).toContain(a.smallObjectPath);
+
+    // removing a picture retires it with its small
+    const removed = await put(sb, sm, 'manager', '/gallery', { media_ids: [plain.id, bb.id], expected_version: await version() });
+    expect(removed.status).toBe(200);
+    expect(await states(a.id, a.smallId)).toEqual(['retired', 'retired']);
+    expect(await states(bb.id, bb.smallId)).toEqual(['attached', 'attached']);
+    expect(((await pub(`/branches/${sb.branchId}`)).body['data'].branch.gallery as Json[]).map((g) => g.media_id)).toEqual([plain.id, bb.id]);
+  });
+
+  it('the branch background carries its small on the manager page and the public page', async () => {
+    const bg = await pair('branch_background');
+    const saved = await put(sb, sm, 'manager', '', { ...INFO, background_media_id: bg.id, expected_version: await version() });
+    expect(saved.status).toBe(200);
+    expect(saved.body['data'].branch.background.small_url).toContain(bg.smallObjectPath);
+    const page = (await pub(`/branches/${sb.branchId}`)).body['data'].branch as Json;
+    expect(page.background.url).toContain(bg.objectPath);
+    expect(page.background.small_url).toContain(bg.smallObjectPath);
+    expect(await states(bg.id, bg.smallId)).toEqual(['attached', 'attached']);
+  });
+
+  it('a half-uploaded background or gallery pair is MEDIA_NOT_UPLOADED and both stay pending', async () => {
+    const before = await version();
+    const bg = await pair('branch_background', { putSmall: false });
+    expectProblem(await put(sb, sm, 'manager', '', { ...INFO, background_media_id: bg.id, expected_version: before }), 409, 'MEDIA_NOT_UPLOADED');
+    const g = await pair('branch_gallery', { putMain: false });
+    const current = ((await profileOf(sb.branchId))['gallery'] as string[]) ?? [];
+    expectProblem(await put(sb, sm, 'manager', '/gallery', { media_ids: [...current, g.id], expected_version: before }), 409, 'MEDIA_NOT_UPLOADED');
+    for (const x of [bg, g]) expect(await states(x.id, x.smallId)).toEqual(['pending', 'pending']);
+    expect(await version()).toBe(before);
+  });
+
+  it('retiring a main row never leaves its small attached: background replaced, background cleared, gallery removed', async () => {
+    const wb = await seedBranch();
+    await seedRegularHours(wb);
+    const wm = (await seedStaffActor(wb, 'manager', { write: true })) as Manager;
+    await seedBranchProfile(wb);
+    const wpair = (purpose: PairPurpose) => uploadPair(app, store, wb, wm, 'manager', purpose);
+    const ver = async (): Promise<number> => (await profileOf(wb.branchId))['version'] as number;
+
+    const bg1 = await wpair('branch_background');
+    expect((await put(wb, wm, 'manager', '', { ...INFO, background_media_id: bg1.id, expected_version: await ver() })).status).toBe(200);
+    const bg2 = await wpair('branch_background');
+    expect((await put(wb, wm, 'manager', '', { ...INFO, background_media_id: bg2.id, expected_version: await ver() })).status).toBe(200);
+    expect(await states(bg1.id, bg1.smallId)).toEqual(['retired', 'retired']);
+    const [m1, s1] = [(await rowsOf(bg1.id))[0]!, (await rowsOf(bg1.smallId))[0]!];
+    expect(String(s1.retired_at)).toBe(String(m1.retired_at));
+    expect(await states(bg2.id, bg2.smallId)).toEqual(['attached', 'attached']);
+    expect((await put(wb, wm, 'manager', '', { ...INFO, background_media_id: null, expected_version: await ver() })).status).toBe(200);
+    expect(await states(bg2.id, bg2.smallId)).toEqual(['retired', 'retired']);
+
+    const g = [await wpair('branch_gallery'), await wpair('branch_gallery')];
+    expect((await put(wb, wm, 'manager', '/gallery', { media_ids: g.map((x) => x.id), expected_version: await ver() })).status).toBe(200);
+    expect((await put(wb, wm, 'manager', '/gallery', { media_ids: [], expected_version: await ver() })).status).toBe(200);
+    for (const x of g) expect(await states(x.id, x.smallId)).toEqual(['retired', 'retired']);
   });
 });
 
