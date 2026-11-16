@@ -9,6 +9,7 @@ data class MeBranch(
     val admission: Admission? = null,
     val member_id: String? = null,
     val member_active: Boolean? = null,
+    val member_display_name: String? = null,
     val staff_roles: List<StaffRole>,
     val staff_id: String? = null,
     val staff_display_name: String? = null,

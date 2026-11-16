@@ -56,10 +56,11 @@ class SettingsScreenTest {
         staff: List<String>,
         admission: String? = "admitted",
         name: String? = null,
+        memberName: String? = null,
         colours: Answer = typesJson(2),
         lang: Lang = Lang.he,
     ) {
-        env.fake.on("GET", "/me", Answer.ok(meJson(admission = admission, staff = staff, staffName = name)))
+        env.fake.on("GET", "/me", Answer.ok(meJson(admission = admission, staff = staff, staffName = name, memberName = memberName)))
         env.fake.on("GET", "/me/colours", colours)
         runBlocking { env.gate.state.first { !it.loading } }
         val me = env.gate.state.value.me!!
@@ -128,6 +129,12 @@ class SettingsScreenTest {
         rule.waitUntil(5_000) { runBlocking { prefs.actingRole.first() } == ActingRole.member }
         rule.waitForIdle()
         roleLine().assertTextEquals(hebrew(K.ACCOUNT_ROLE_MEMBER))
+    }
+
+    @Test fun `a member with a member display name sees it and no role line`() {
+        show(emptyList(), memberName = "Dana Levi")
+        rule.onNodeWithTag("account-name").assertTextEquals("Dana Levi")
+        assertTrue(!has("account-role"))
     }
 
     @Test fun `a person who is only a member sees neither the name nor the role line and has the phone`() {

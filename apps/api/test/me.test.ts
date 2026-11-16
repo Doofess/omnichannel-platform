@@ -121,9 +121,38 @@ describe('GET /me', () => {
         admission: 'admitted',
         member_id: m.memberId,
         member_active: true,
+        member_display_name: expect.any(String),
         staff_roles: [],
       },
     ]);
+  });
+
+  it('a member branch entry carries the customer display name (L12)', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const [c] = await owner`
+      select c.display_name as n from app.member_records r
+        join app.customers c on c.organization_id = r.organization_id and c.id = r.customer_id
+       where r.id = ${m.memberId}`;
+    const rows = (await me(await actorToken(m)))['branches'] as Record<string, unknown>[];
+    expect(c?.['n']).toEqual(expect.any(String));
+    expect(rows[0]?.['member_display_name']).toBe(c?.['n']);
+  });
+
+  it('a staff-only account has no member_display_name (L12)', async () => {
+    const b = await seedBranch();
+    const s = await seedStaffActor(b, 'trainer');
+    const rows = (await me(await actorToken(s)))['branches'] as Record<string, unknown>[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).not.toHaveProperty('member_display_name');
+  });
+
+  it('a revoked binding has no member_display_name (L12)', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    await owner`update app.member_auth_bindings set revoked_at = now(), revocation_reason = 'test' where account_id = ${m.accountId}`;
+    const rows = (await me(await actorToken(m)))['branches'] as Record<string, unknown>[];
+    expect(rows[0]).not.toHaveProperty('member_display_name');
   });
 
   it('shows an inactive member as admitted with member_active false', async () => {

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.gate.resolveActingRole
+import dev.omni.pilot.home.displayNameFor
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.strings.Form
@@ -81,7 +82,7 @@ private fun SectionHeading(text: String, tag: String) {
 }
 
 /**
- * The last tab: the account card (staff name and acting role for a staff member, phone, form of address, role switch),
+ * The last tab: the account card (the person's name by acting role, a member's own name included, the acting role for a holder of a staff role, phone, form of address, role switch),
  * the display choices, the appointment colours and sign out, on one scrolling screen (D425, D426). [roles] is what the
  * account holds at [branchId], the pilot branch.
  */
@@ -101,7 +102,7 @@ fun SettingsScreen(
     val c = LocalOmniColors.current
     val scope = rememberCoroutineScope()
     val acting = resolveActingRole(roles, storedRole)
-    val name = me.branches.firstOrNull { it.branch_id == branchId }?.staff_display_name?.takeIf { it.isNotBlank() }
+    val name = displayNameFor(me, branchId, acting)
 
     Screen(title = str(K.SETTINGS_TITLE), modifier = modifier) {
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }

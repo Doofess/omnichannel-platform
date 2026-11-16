@@ -104,6 +104,78 @@ class HomeScreenTest {
         assertEquals(0, fake.requests.size)
     }
 
+    // The title is the greeting by the Jerusalem hour plus the person's name (L12).
+    private fun jerusalem(h: Int, m: Int = 0, s: Int = 0): Instant =
+        java.time.LocalDateTime.of(2026, 11, 3, h, m, s).atZone(dev.omni.pilot.calendar.JerusalemTime.ZONE).toInstant()
+
+    @Test fun `the title is the morning greeting and the name, for a member and for a trainer`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(dev.omni.pilot.appointments.staff.StaffFixtures.cardOk))
+        rule.setOmni(dev.omni.pilot.strings.Lang.en) { HomeScreen(vm(ActingRole.member), onOpen = {}, name = "Dana Levi", now = { jerusalem(9) }) }
+        rule.waitForIdle()
+        assertTrue(shown("Good morning, Dana Levi"))
+    }
+
+    @Test fun `a trainer's title is the greeting and the name`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(dev.omni.pilot.appointments.staff.StaffFixtures.cardOk))
+        rule.setOmni(dev.omni.pilot.strings.Lang.en) {
+            HomeScreen(tourVm(ActingRole.trainer, dev.omni.pilot.appointments.staff.ToursFixtures.trainer()), onOpen = {}, name = "Dana Levi", now = { jerusalem(9) })
+        }
+        rule.waitForIdle()
+        assertTrue(shown("Good morning, Dana Levi"))
+    }
+
+    @Test fun `with no name the title is the greeting alone`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        rule.setOmni(dev.omni.pilot.strings.Lang.en) { HomeScreen(vm(ActingRole.member), onOpen = {}, name = null, now = { jerusalem(9) }) }
+        rule.waitForIdle()
+        assertTrue(shown("Good morning"))
+    }
+
+    @Test fun `at 13 00 the title is the afternoon greeting`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        rule.setOmni(dev.omni.pilot.strings.Lang.en) { HomeScreen(vm(ActingRole.member), onOpen = {}, name = "Dana Levi", now = { jerusalem(13) }) }
+        rule.waitForIdle()
+        assertTrue(shown("Good afternoon, Dana Levi"))
+    }
+
+    @Test fun `a Home left open across 12 00 changes its greeting by itself`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        var t = jerusalem(11, 59, 30)
+        rule.setOmni(dev.omni.pilot.strings.Lang.en) { HomeScreen(vm(ActingRole.member), onOpen = {}, name = "Dana Levi", now = { t }) }
+        rule.waitForIdle()
+        assertTrue(shown("Good morning, Dana Levi"))
+        rule.mainClock.autoAdvance = false
+        t = jerusalem(12, 0, 1)
+        rule.mainClock.advanceTimeBy(31_000)
+        rule.waitForIdle()
+        assertTrue(shown("Good afternoon, Dana Levi"))
+    }
+
+    @Test fun `a Home that comes back to the front reads the hour again`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        var t = jerusalem(9)
+        val owner = object : androidx.lifecycle.LifecycleOwner {
+            val registry = androidx.lifecycle.LifecycleRegistry.createUnsafe(this)
+            override val lifecycle: androidx.lifecycle.Lifecycle get() = registry
+        }
+        owner.registry.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+        rule.setOmni(dev.omni.pilot.strings.Lang.en) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.lifecycle.compose.LocalLifecycleOwner provides owner) {
+                HomeScreen(vm(ActingRole.member), onOpen = {}, name = "Dana Levi", now = { t })
+            }
+        }
+        rule.waitForIdle()
+        assertTrue(shown("Good morning, Dana Levi"))
+        // The phone slept through 12:00 and 17:00: the wait for the next change did not run meanwhile.
+        owner.registry.currentState = androidx.lifecycle.Lifecycle.State.STARTED
+        t = jerusalem(18)
+        owner.registry.currentState = androidx.lifecycle.Lifecycle.State.RESUMED
+        rule.waitForIdle()
+        assertTrue(shown("Good evening, Dana Levi"))
+    }
+
     // Requests (plan 34): a role that decides or files credit requests sees them on Home, whether or not it has a next card.
     private val now = Instant.parse("2026-11-03T08:00:00Z")
     private val managerMe = RequestFixtures.me(ActingRole.manager, "s1", "requests.decide_free_workout", "requests.decide_no_charge")

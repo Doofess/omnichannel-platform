@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasTestTag
@@ -152,6 +153,61 @@ class PeriodPagerTest {
         rule.onNodeWithTag("pg").performTouchInput { swipeLeft() }
         rule.waitUntil(5_000) { shown.size == 2 }
         assertEquals(far.plusWeeks(1), shown.last())
+    }
+
+    /** A finger goes down and drags [dx] px, well under half a page, then rests so that lifting it flings nothing. */
+    private fun dragAndHold(dx: Float) {
+        rule.onNodeWithTag("pg").performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(dx / 4, 0f)) }
+            advanceEventTime(400)
+            move()
+        }
+    }
+
+    @Test fun `an outside change during a drag that does not turn the page is shown when the finger lifts`() {
+        show(ChronoUnit.WEEKS, vertical = false)
+        val far = sunday.plusWeeks(3)
+        dragAndHold(-60f)
+        // Today (or the strip, or a late answer) moves the period while the finger is down.
+        rule.runOnIdle { period = far }
+        rule.waitForIdle()
+        assertTrue("the pager jumped under the finger", !onScreen(far))
+        rule.onNodeWithTag("pg").performTouchInput { up() }
+        rule.waitUntil(5_000) { onScreen(far) }
+        rule.waitForIdle()
+        assertTrue("no onShow for an outside change: $shown", shown.isEmpty())
+        // Nothing is left waiting: the next swipe is reported from the new period.
+        rule.onNodeWithTag("pg").performTouchInput { swipeLeft() }
+        rule.waitUntil(5_000) { shown.size == 1 }
+        assertEquals(far.plusWeeks(1), shown.last())
+    }
+
+    @Test fun `an outside change during a drag that turns the page gives way to the swipe`() {
+        show(ChronoUnit.WEEKS, vertical = false)
+        val far = sunday.plusWeeks(3)
+        dragAndHold(-300f)
+        rule.runOnIdle { period = far }
+        rule.waitForIdle()
+        rule.onNodeWithTag("pg").performTouchInput { up() }
+        // The finger turned the page after the outside change, so the swipe is the newer wish: the screen hears it.
+        rule.waitUntil(5_000) { shown.isNotEmpty() }
+        rule.waitForIdle()
+        assertEquals(listOf(sunday.plusWeeks(1)), shown)
+        assertTrue(onScreen(sunday.plusWeeks(1)))
+    }
+
+    @Test fun `an outside change during a drag that the screen takes back is not shown when the finger lifts`() {
+        show(ChronoUnit.WEEKS, vertical = false)
+        dragAndHold(-60f)
+        rule.runOnIdle { period = sunday.plusWeeks(3) }
+        rule.waitForIdle()
+        rule.runOnIdle { period = sunday }
+        rule.waitForIdle()
+        rule.onNodeWithTag("pg").performTouchInput { up() }
+        rule.waitForIdle()
+        assertTrue(onScreen(sunday))
+        assertTrue(shown.isEmpty())
     }
 
     @Test fun `the two custom actions carry the labels and move the period`() {

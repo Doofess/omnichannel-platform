@@ -5,6 +5,9 @@ import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.BasicFileAttributeView
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -18,10 +21,21 @@ private val UUID_NAME = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[
 private val FILE_NAME = Regex(UUID_NAME.pattern + "\\.[sf]")
 private const val OWNER_FILE = "owner"
 private const val TEMP_SUFFIX = ".tmp"
+private const val SWEEP_EVERY_MS = 3_600_000L
+
+/** A kept picture is deleted this long (seven days, D434) after it was stored, however often it was read. */
+const val IMAGE_CACHE_MAX_AGE_MS = 604_800_000L
 
 /**
  * The downloaded bytes of stored pictures, in the app's private cache folder (D430): one file per picture version,
  * named `<uuid>.s` (small) or `<uuid>.f` (full), at most [maxBytes] in all, the ones read longest ago going first.
+ *
+ * A file's modified time is when the picture was stored and its access time is when it was last read: [put] sets both,
+ * [get] moves only the access time. A picture is deleted [IMAGE_CACHE_MAX_AGE_MS] after it was stored, however often it
+ * was read (D434, as on Windows); a file stamped in the future (the device clock was set back) is not expired. [get]
+ * never serves an expired picture; the folder is also swept of expired ones at the first [get] after this object is
+ * built, then at most once an hour of [get]s (or when the clock went backwards past the last sweep), and at every [put].
+ * Only after that does the size limit delete, the least recently read (access time) first.
  *
  * A file `owner` holds the SHA-256 of the signed-in user id (never the id): a read or write for any other owner wipes the
  * whole folder first, so one person's pictures are never shown to the next. Every operation takes one lock, and runs on
@@ -35,8 +49,13 @@ class DiskImageCache(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Mutex()
+    private var lastSweep: Long? = null
 
-    /** The bytes kept for this picture, or null. Reading counts as use for the least-recently-read order. */
+    /**
+     * The bytes kept for this picture, or null (also for one stored [IMAGE_CACHE_MAX_AGE_MS] ago or longer, which is
+     * deleted). Reading moves the access time, which orders the size-limit eviction; it never moves the modified time,
+     * the moment of storing, so reading does not extend the picture's seven days.
+     */
     suspend fun get(owner: String, mediaId: String, v: ImageVariant): ByteArray? {
         val name = fileName(mediaId, v) ?: return null
         return locked(null) {
@@ -45,10 +64,18 @@ class DiskImageCache(
                 wipeFiles()
                 return@locked null
             }
+            val at = clock()
+            val last = lastSweep
+            if (last == null || at < last || at - last >= SWEEP_EVERY_MS) sweepExpired(at)
             val file = File(dir, name)
             if (!file.isFile) return@locked null
+            val modified = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).lastModifiedTime()
+            if (expired(modified, at)) {
+                file.delete()
+                return@locked null
+            }
             val bytes = file.readBytes()
-            file.setLastModified(clock())
+            stamp(file, modified.toMillis(), at)
             bytes
         }
     }
@@ -69,7 +96,9 @@ class DiskImageCache(
                 writeAtomic(OWNER_FILE, ownerHash(owner).toByteArray(Charsets.UTF_8))
             }
             val file = writeAtomic(name, bytes)
-            file.setLastModified(clock())
+            val at = clock()
+            stamp(file, at, at)
+            sweepExpired(at)
             evict()
         }
     }
@@ -143,10 +172,54 @@ class DiskImageCache(
         return target
     }
 
+    /** Stored [IMAGE_CACHE_MAX_AGE_MS] ago or longer; a time in the future is not expired. */
+    private fun expired(modified: FileTime, at: Long): Boolean = at - modified.toMillis() >= IMAGE_CACHE_MAX_AGE_MS
+
+    /** Sets the modified time (when stored) and the access time (when last read) in one call; a failure is ignored. */
+    private fun stamp(file: File, modified: Long, accessed: Long) {
+        try {
+            Files.getFileAttributeView(file.toPath(), BasicFileAttributeView::class.java)
+                .setTimes(FileTime.fromMillis(modified), FileTime.fromMillis(accessed), null)
+        } catch (_: Exception) {
+            // Left as the file system has it: the picture is still served and ages by its real modified time.
+        }
+    }
+
+    /**
+     * Deletes the expired pictures. An entry that cannot be read or deleted is skipped, for the next sweep: it never
+     * fails the read or the store that ran the sweep, and [get] does not serve an expired picture meanwhile.
+     */
+    private fun sweepExpired(at: Long) {
+        lastSweep = at
+        val entries = try {
+            dir.listFiles()
+        } catch (_: Exception) {
+            null
+        } ?: return
+        for (entry in entries) {
+            if (!FILE_NAME.matches(entry.name)) continue
+            try {
+                val modified = Files.readAttributes(entry.toPath(), BasicFileAttributes::class.java).lastModifiedTime()
+                if (expired(modified, at)) entry.delete()
+            } catch (_: Exception) {
+                continue
+            }
+        }
+    }
+
     private fun evict() {
         val files = dir.listFiles()?.filter { it.isFile && FILE_NAME.matches(it.name) } ?: return
-        var total = files.sumOf { it.length() }
-        for (file in files.sortedWith(compareBy<File> { it.lastModified() }.thenBy { it.name })) {
+        // A file whose times cannot be read still counts and goes first, as the one read longest ago.
+        val read = files.map { file ->
+            val accessed = try {
+                Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).lastAccessTime().toMillis()
+            } catch (_: Exception) {
+                Long.MIN_VALUE
+            }
+            file to accessed
+        }
+        var total = read.sumOf { it.first.length() }
+        for ((file, _) in read.sortedWith(compareBy<Pair<File, Long>> { it.second }.thenBy { it.first.name })) {
             if (total <= maxBytes) break
             val size = file.length()
             if (file.delete()) total -= size

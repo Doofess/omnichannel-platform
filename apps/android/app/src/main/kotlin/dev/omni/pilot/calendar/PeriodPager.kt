@@ -28,6 +28,10 @@ private const val MID = PAGES / 2
 private class Waiting {
     val reports = ArrayDeque<LocalDate>()
     var seen: LocalDate? = null
+
+    /** An outside period that was not shown because a finger was dragging, and the page the pager was on then. */
+    var skipped: LocalDate? = null
+    var skippedOn = 0
 }
 
 /** The first day of the period holding [day]: the day itself, its week's Sunday, or the 1st of its month (D422). */
@@ -56,8 +60,10 @@ fun carryInto(selected: LocalDate, start: LocalDate, unit: ChronoUnit): LocalDat
  *
  * When the pager settles on a period other than [period] it calls [onShow] with that absolute period (so two quick swipes
  * end two periods on, not three). When [period] changes from outside (Today, the strip, the view menu) the pager jumps to
- * it without a slide, unless it is already there or a finger is dragging. The pager carries two custom accessibility
- * actions, [prevLabel] and [nextLabel], that call [onShow] with the period before and after.
+ * it without a slide, unless it is already there or a finger is dragging. A change skipped under a finger is shown when
+ * the pager comes to rest, if the finger did not turn the page and [period] is still that period (issue #122). The pager
+ * carries two custom accessibility actions, [prevLabel] and [nextLabel], that call [onShow] with the period before and
+ * after.
  */
 @Composable
 fun PeriodPager(
@@ -94,6 +100,8 @@ fun PeriodPager(
     LaunchedEffect(period) {
         val before = waiting.seen
         waiting.seen = period
+        // Any new period, the answer to a swipe included, replaces a change that was skipped under a finger.
+        waiting.skipped = null
         val reports = waiting.reports
         if (reports.isNotEmpty()) {
             val last = reports.last()
@@ -115,7 +123,23 @@ fun PeriodPager(
             reports.clear()
         }
         val target = (MID + unit.between(origin, period).toInt()).coerceIn(0, PAGES - 1)
-        if (target != state.currentPage && !dragged) state.scrollToPage(target)
+        if (target == state.currentPage) return@LaunchedEffect
+        if (dragged) {
+            waiting.skipped = period
+            waiting.skippedOn = state.settledPage
+        } else {
+            state.scrollToPage(target)
+        }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrollInProgress }.distinctUntilChanged().collect { moving ->
+            val skipped = waiting.skipped
+            if (moving || skipped == null) return@collect
+            waiting.skipped = null
+            // A finger that turned the page is the newer wish: the pager reports that page and the screen follows it.
+            if (state.currentPage != waiting.skippedOn || skipped != latestPeriod || waiting.reports.isNotEmpty()) return@collect
+            state.scrollToPage((MID + unit.between(origin, skipped).toInt()).coerceIn(0, PAGES - 1))
+        }
     }
 
     val semanticsModifier = modifier.testTag(testTag).semantics {

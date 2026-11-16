@@ -23,6 +23,8 @@ export const MeBranch = z.object({
   admission: open(ADMISSION_STATES).optional(),
   member_id: z.string().optional(),
   member_active: z.boolean().optional(),
+  // The member's own name as staff registered it (customers.display_name); present exactly when member_id is.
+  member_display_name: z.string().optional(),
   staff_roles: z.array(open(STAFF_ROLES)),
   // Present exactly when staff_roles is not empty; optional so an older server still parses.
   staff_id: z.string().optional(),

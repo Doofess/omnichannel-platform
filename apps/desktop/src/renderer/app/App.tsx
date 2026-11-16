@@ -142,6 +142,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
     };
   }, [bridge]);
 
+  const displayName = me.branches.find((b) => b.branch_id === branchId)?.staff_display_name ?? null;
   let page: ReactNode = null;
   if (shown === 'desk' && role)
     page = (
@@ -149,6 +150,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         branchId={branchId}
         role={role}
         staff={staff}
+        displayName={displayName}
         ownStaffId={ownStaffId}
         onOpenAppointment={openAppointment}
         onOpenTour={openTour}
@@ -207,7 +209,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
       <AccountPage
         me={me}
         branchId={branchId}
-        displayName={me.branches.find((b) => b.branch_id === branchId)?.staff_display_name ?? null}
+        displayName={displayName}
         acting={acting}
         themePreference={theme.preference}
         onThemePreferenceChange={theme.change}

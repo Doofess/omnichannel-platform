@@ -84,6 +84,7 @@ import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.desk.DeskApprovalsScreen
 import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.home.HomeScreen
+import dev.omni.pilot.home.displayNameFor
 import dev.omni.pilot.inbox.InboxDetailScreen
 import dev.omni.pilot.inbox.InboxScreen
 import dev.omni.pilot.inbox.routeTap
@@ -543,7 +544,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
                             val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, requests = requests, scope = services.scope)
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, requests = requests, scope = services.scope, name = displayNameFor(me, services.pilotBranchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }

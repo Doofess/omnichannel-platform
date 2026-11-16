@@ -476,7 +476,7 @@ describe('the desk page', () => {
     const call = serve({ tours: extra.tours ?? [tour({ attended: true, joined: true, joined_source: 'auto' })], ...(extra.appts ? { appts: extra.appts } : {}), handlers: { listDeskRequests: () => ({ items: [] }), bookTour: () => tour() } });
     const host = render(
       <Providers me={en}>
-        <DeskPage branchId="b1" role={role} staff={powersOf(role)} ownStaffId="R1" onOpenAppointment={vi.fn()} onOpenTour={onOpenTour} />
+        <DeskPage branchId="b1" role={role} staff={powersOf(role)} displayName={null} ownStaffId="R1" onOpenAppointment={vi.fn()} onOpenTour={onOpenTour} />
       </Providers>,
     );
     return { host, call, onOpenTour };
@@ -528,7 +528,7 @@ describe('the desk page', () => {
     });
     const host = render(
       <Providers me={en}>
-        <DeskPage branchId="b1" role="receptionist" staff={powersOf('receptionist')} ownStaffId="R1" onOpenAppointment={vi.fn()} onOpenTour={vi.fn()} />
+        <DeskPage branchId="b1" role="receptionist" staff={powersOf('receptionist')} displayName={null} ownStaffId="R1" onOpenAppointment={vi.fn()} onOpenTour={vi.fn()} />
       </Providers>,
     );
     await settle();
