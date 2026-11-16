@@ -1,12 +1,13 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PX_PER_HOUR } from '../../../src/renderer/calendar/TimeGrid';
 import { cleanup, stubMatchMedia } from '../helpers';
 import { flush } from './fakeApi';
 import { booked, dialogOf, installBookApi, mountCalendar, must } from '../appointments/bookFixtures';
 
 // A new-appointment dialog opens only for a press that began AND ended on the empty column area with the primary
 // button: not on a block, not after a drag, not for another button (the walkthrough saw it open unexpectedly).
-const NINE = 3 * 56; // y of 09:00 in a column that starts at 06:00
+const NINE = 3 * PX_PER_HOUR; // y of 09:00 in a column that starts at 06:00
 
 beforeEach(() => {
   stubMatchMedia(() => false);

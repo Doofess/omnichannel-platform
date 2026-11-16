@@ -27,6 +27,10 @@ beforeEach(() => stubMatchMedia(() => false));
 afterEach(cleanup);
 
 describe('staff calendar', () => {
+  it('the hour is 72 px tall, as on Android (D421, D433)', () => {
+    expect(PX_PER_HOUR).toBe(72);
+  });
+
   it('week of 25 October 2026 places 09:00 blocks at 09:00', async () => {
     // 24 Oct is still summer time (UTC+3), 25 Oct has 25 hours and 26 Oct is winter time (UTC+2). The week starts on
     // Sunday, so 24 Oct is the last day of the week before: both weeks are read.

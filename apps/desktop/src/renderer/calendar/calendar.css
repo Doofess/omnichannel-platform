@@ -73,6 +73,18 @@
   padding-inline: var(--space-l);
   font-weight: 600;
 }
+/* The arrows and Today have the primary look, as on Android (D418, D433): the accent is a fill under --on-accent,
+   never text on a light surface (D143). */
+.cal-iconbtn,
+.cal-today {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cal-iconbtn:focus-visible,
+.cal-today:focus-visible {
+  outline-color: var(--text);
+}
 .cal-chevron {
   display: block;
 }
@@ -169,12 +181,14 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .cal-iconbtn:hover,
-  .cal-today:hover,
   .cal-select:hover,
   .cal-type:hover,
   .cal-seg button[aria-pressed='false']:hover {
     background: color-mix(in oklch, var(--text) 8%, var(--bg));
+  }
+  .cal-iconbtn:hover,
+  .cal-today:hover {
+    background: color-mix(in oklch, var(--accent), black 10%);
   }
 }
 .cal-iconbtn:active,
