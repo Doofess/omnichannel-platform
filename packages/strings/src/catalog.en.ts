@@ -46,6 +46,11 @@ export const en = {
   'deskPending.declined': 'Reception declined your request. You can ask again at reception.',
   'deskSignIn.expired': 'Your reception request expired. You can send a new one.',
 
+  'greeting.morning': 'Good morning',
+  'greeting.afternoon': 'Good afternoon',
+  'greeting.evening': 'Good evening',
+  'greeting.night': 'Good night',
+  'greeting.named': '{greeting}, {name}',
   'home.today': 'Today at the branch',
   'home.todayEmpty': 'No appointments at the branch today',
   'desk.open': 'Waiting for approval',

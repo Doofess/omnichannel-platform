@@ -38,6 +38,7 @@ describe('app.me_branches()', () => {
         admission: 'admitted',
         member_id: m.memberId,
         member_active: true,
+        member_display_name: expect.any(String),
         staff_roles: [],
       },
     ]);

@@ -10035,6 +10035,9 @@
           "member_active": {
             "type": "boolean"
           },
+          "member_display_name": {
+            "type": "string"
+          },
           "staff_roles": {
             "type": "array",
             "items": {

@@ -77,6 +77,11 @@ export const he: Record<StringKey, HeEntry> = {
   'deskPending.useCode': 'ניסיון חוזר עם קוד בוואטסאפ',
   'deskSignIn.expired': 'הבקשה בקבלה פגה. ניתן לשלוח בקשה חדשה.',
 
+  'greeting.morning': 'בוקר טוב',
+  'greeting.afternoon': 'צהריים טובים',
+  'greeting.evening': 'ערב טוב',
+  'greeting.night': 'לילה טוב',
+  'greeting.named': '{greeting}, {name}',
   'home.today': 'היום בסניף',
   'home.todayEmpty': 'אין היום תורים בסניף',
   'desk.open': 'ממתינים לאישור',
