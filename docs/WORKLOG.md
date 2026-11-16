@@ -4108,3 +4108,21 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** `/code-review high` of the PR, the record, the merge. Then compare the merged change-list items of PR #121 with the Windows app and carry over what applies (D431); then issue #122, L11 and L12, each with its Windows counterpart.
 
 **Commit or PR / uncommitted work:** branch `feat/media-hardening`, fourteen commits from `docs: media hardening plan and decisions D427-D430` to `feat(android): keep downloaded pictures in a 50 MB private disk cache (D430)`, plus this entry's commit; the PR is opened after it. Nothing uncommitted.
+
+## 2026-11-16 - Claude - First review round of PR #123 (media hardening)
+
+**Changed files:** `apps/desktop/src/renderer/ui/RemoteImage.tsx`, `apps/desktop/src/renderer/ui/imageCache.ts` (`imageWasKept`, `rememberImage` takes `kept`), `apps/desktop/test/renderer/remoteImage.test.tsx`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**What happened:** `/code-review high` of head `7b294734` reported eight points. Changed, one: in the Windows app a picture already in the renderer's memory never reached the main process again, so a picture that was kept on the PC and then became hidden kept its stored copy until a later session of its owner or a manager loaded it. The renderer now remembers which pictures it asked main to keep; when one of them is shown without `keep`, it goes to main once more, and that load deletes the stored copy (D432). Not changed, with the reason from the code: (2) a PC whose user is not sent a hidden or replaced picture any more cannot learn of it, so that copy stays encrypted until it is evicted or the folder is wiped: a known limit, already listed for the user, and on Android the cache is the signed-in person's own private folder; (3) the scanner does not cap the number of allowed segments or look inside the colour profile: its header says so, it is there for data a camera or an editor leaves in a file, and the pixel data could carry hidden bytes anyway; (4) the server reads each new picture whole, one after the other, in the `prepare` pass: that pass ran its Storage calls there before this branch, runs before the write transaction and holds no row lock, and a save has at most eight pictures the apps already resized; (5) the small version is not compared with its picture: both rows must be the actor's own pending uploads, and the same person chooses the picture itself; (6) PDF files are not scanned: D428 covers pictures, and the PDF gap is on the open list; (7) a load without `keep` waits for the delete on the cache's queue: only certificate images and hidden pictures load that way, the wait is one turn of local disk work, and the order guarantees the copy is gone before the picture is answered; (8) the small version is uploaded first, so a failed picture upload leaves a pending small: chosen in the plan so that no picture exists without its small, and the worker removes pending rows after 24 hours.
+
+**Paired with the Android app (D431):** not applicable: the Android cache has no hidden rule, it holds what the signed-in person may see and is erased at sign-out.
+
+**Decision source:** the review's findings; no product decision.
+
+**Verification:** Claude ran the three new tests before the fix: two failed (`a kept picture that stops being kept goes to main once more, so its stored copy is deleted (D432)`, `another screen that shows a kept picture without keep also tells main`), the third is a control. After the fix: `pnpm test:desktop` 87 files, 1078 tests passed; `pnpm typecheck` exit 0.
+
+**Open questions / blockers:** none.
+
+**Next action:** the review of the new head, the record, the merge of PR #123.
+
+**Commit or PR / uncommitted work:** branch `feat/media-hardening`, PR #123, commit `fix(desktop): a kept picture that becomes hidden is deleted from the PC in the same session`. Nothing uncommitted.

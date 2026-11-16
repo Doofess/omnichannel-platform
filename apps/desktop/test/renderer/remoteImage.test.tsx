@@ -102,6 +102,41 @@ describe('RemoteImage', () => {
     expect(image).toHaveBeenCalledWith('https://s/off', false);
   });
 
+  it('a kept picture that stops being kept goes to main once more, so its stored copy is deleted (D432)', async () => {
+    const media = ref('h1', 'https://s/photo');
+    const { host, rerender } = mount(<RemoteImage media={media} keep alt="" fallback={null} />);
+    await flush();
+    expect(image.mock.calls).toEqual([['https://s/photo', true]]);
+    // The picture became hidden: it is in the renderer's memory, but main must still hear `keep` false.
+    rerender(<RemoteImage media={media} keep={false} alt="" fallback={null} />);
+    await flush();
+    expect(image.mock.calls).toEqual([['https://s/photo', true], ['https://s/photo', false]]);
+    expect(img(host)?.getAttribute('src')).toBe(dataUrl(1));
+    // Once main was told, later renders and other screens come from memory.
+    rerender(<RemoteImage media={ref('h1', 'https://s/photo-resigned')} keep={false} alt="" fallback={null} />);
+    render(<RemoteImage media={media} keep={false} alt="" fallback={null} />);
+    await flush();
+    expect(image).toHaveBeenCalledTimes(2);
+  });
+
+  it('another screen that shows a kept picture without keep also tells main', async () => {
+    render(<RemoteImage media={ref('h2', 'https://s/a')} keep alt="" fallback={null} />);
+    await flush();
+    render(<RemoteImage media={ref('h2', 'https://s/a2')} alt="" fallback={null} />);
+    await flush();
+    expect(image.mock.calls).toEqual([['https://s/a', true], ['https://s/a2', false]]);
+  });
+
+  it('a picture loaded without keep stays in memory when keep changes', async () => {
+    const media = ref('h3', 'https://s/b');
+    const { rerender } = mount(<RemoteImage media={media} alt="" fallback={null} />);
+    await flush();
+    rerender(<RemoteImage media={media} keep alt="" fallback={null} />);
+    rerender(<RemoteImage media={media} keep={false} alt="" fallback={null} />);
+    await flush();
+    expect(image.mock.calls).toEqual([['https://s/b', false]]);
+  });
+
   it('shows the fallback when there is no picture, without calling main', async () => {
     const host = render(<RemoteImage media={null} alt="Dana" fallback={<span data-testid="fb">DL</span>} />);
     await flush();
