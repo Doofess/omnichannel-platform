@@ -3202,6 +3202,11 @@
       "path": "docs/superpowers/plans/2026-11-16-android-change-list-2.md",
       "bytes": 15952,
       "sha256": "89b250199981692d2466f4bb6e35d1efd0b7d66e9fd4e59522d00f6711f803d5"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-16-android-change-list-3.md",
+      "bytes": 10614,
+      "sha256": "3cc167d9f273a9817cca82f747ffab752bff06dcc45b85aac72f47b86b687ae7"
     }
   ]
 }
