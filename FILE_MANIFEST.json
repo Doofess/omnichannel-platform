@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 24164,
-      "sha256": "f72a802c35177af346d7a8f21352bb8c15ee5f4bc02b0152dd4aa437c4005626"
+      "bytes": 24184,
+      "sha256": "0089287b1d06cf6420c9037f183b37a0c99e0d7df07f4579bd97637046625b4c"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 314892,
-      "sha256": "a49897b6d4c762cebf18a298f857f4bc5c8379a927d59d654c0f13f7e0bc2c47"
+      "bytes": 321633,
+      "sha256": "d60ac92467ca2d3f3eb261e0b8560050f02310801cc3a47c5025dcefa5627091"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 75666,
-      "sha256": "8185310b0cd29efe59eda3e160b782cab6c27cf75e1cbf39f56d126a8d85243f"
+      "bytes": 75899,
+      "sha256": "a49a9a689d6bf117b4809a8449ae04f377ca0a2c54989f8dc0a6fcc21674c039"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 85123,
-      "sha256": "041eeea67c69d251cd9d2c7e18320a68d2b4381007931bbfccd54856e3e9e76c"
+      "bytes": 86037,
+      "sha256": "5cfe3df70a0d69c09b0d42c5d498fcc2dfbd699438da66935cb1ffa613fe06be"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 622960,
-      "sha256": "249ad08b52ee208019f1119337dd81d3346eb470d0218504584b230a34a26191"
+      "bytes": 634973,
+      "sha256": "b225f33ae1fb5a408cea23924e34e84451117e7156d3109a053253f58a782427"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 42555,
-      "sha256": "fe4d1e7a2283bd3c71755409784c4d8ea18e18601e147dc00548239709a1138e"
+      "bytes": 42497,
+      "sha256": "f0bfb81d7e6accb0c95103ad315a545fd5d8d8e8754819c39e5bbfa3f7332733"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 55296,
-      "sha256": "8b5d74792d87b1a7f3b59e3ed7c0a4ae00a9588d953137eb6ba88f411dc18332"
+      "bytes": 55196,
+      "sha256": "8f6e80eaa36ce500c730e5f389ff0342e948993a8134799110e9fe77ca698032"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3192,6 +3192,11 @@
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
       "bytes": 45347,
       "sha256": "a64757044f361f9d00350010ce9ec1dc060db91b31b1b73d8b7bf7745e474e57"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-16-desktop-d431-catchup.md",
+      "bytes": 11974,
+      "sha256": "446847fa8f37a20ae626b97daba1ed89d4f0b01d5b7ca3295dde45e6d3a7bea6"
     }
   ]
 }

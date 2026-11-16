@@ -192,7 +192,7 @@ export function MemberPane({
                     ) : null}
                   </div>
                 ))}
-                {canAdd(k) ? <Button onClick={ask({ kind: 'addPackage', packageKind: k })}>{t('packages.add')}</Button> : null}
+                {canAdd(k) ? <Button icon="add" onClick={ask({ kind: 'addPackage', packageKind: k })}>{t('packages.add')}</Button> : null}
               </div>
             );
           })}

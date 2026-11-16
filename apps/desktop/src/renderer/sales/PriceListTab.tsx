@@ -38,7 +38,7 @@ export function PriceListTab({ branchId, role, powers }: { branchId: string; rol
     <div className="sl-prices">
       {powers.editsPrices && q.data !== undefined ? (
         <div className="sl-actions">
-          <Button variant="primary" data-testid="price-add" onClick={() => setActing({ mode: 'add' })}>
+          <Button variant="primary" icon="add" data-testid="price-add" onClick={() => setActing({ mode: 'add' })}>
             {t('prices.add')}
           </Button>
         </div>
@@ -63,7 +63,7 @@ export function PriceListTab({ branchId, role, powers }: { branchId: string; rol
               <span className="sl-num">{formatNis(p.price_minor, lang)}</span>
               {powers.editsPrices ? (
                 <span className="sl-row-actions">
-                  <Button variant="secondary" data-testid="price-change" onClick={() => setActing({ mode: 'change', entry: p })}>
+                  <Button variant="secondary" icon="edit" data-testid="price-change" onClick={() => setActing({ mode: 'change', entry: p })}>
                     {t('prices.change')}
                   </Button>
                   <Button variant="quiet" data-testid="price-retire" onClick={() => setActing({ mode: 'retire', entry: p })}>

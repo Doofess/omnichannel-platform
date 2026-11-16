@@ -50,6 +50,7 @@ function mount(answers: unknown[], readVersion: number | null = 5) {
       <AccountPage
         me={current}
         branchId="b1"
+        displayName={null}
         themePreference="system"
         onThemePreferenceChange={() => {}}
         onMeChanged={refetch}

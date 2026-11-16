@@ -5,6 +5,10 @@ import type { RememberedCrypto, RememberedStore } from './remembered';
 
 /** D432: the most bytes the pictures on disk may take together. */
 export const IMAGE_CACHE_MAX_BYTES = 52_428_800;
+/** D434: a stored picture is deleted seven days after it was stored, however often it was read since. */
+export const IMAGE_CACHE_MAX_AGE_MS = 604_800_000;
+/** The folder is checked for expired pictures at the first read and then at most this often. */
+const SWEEP_EVERY_MS = 3_600_000;
 
 const KEY_FILE = 'key.bin';
 const OWNER_FILE = 'owner';
@@ -46,6 +50,8 @@ export function createDiskImageCache(
   const now = options.now ?? (() => Date.now());
   let key: Buffer | null = null;
   let queue: Promise<unknown> = Promise.resolve();
+  let sweptAt: number | null = null;
+  const expired = (storedAtMs: number, at: number): boolean => at - storedAtMs >= IMAGE_CACHE_MAX_AGE_MS;
 
   /** Calls run one at a time, so the owner check, the wipe, the eviction and the rename never interleave. */
   const serial = <T>(fn: () => Promise<T>): Promise<T> => {
@@ -131,23 +137,39 @@ export function createDiskImageCache(
     }
   }
 
-  /** Least recently read first, until the stored files fit; stale temp files go too. */
-  async function evict(): Promise<void> {
+  /**
+   * A file's modified time is when the picture was stored and its access time is when it was last read: `put` sets
+   * both, a read moves only the access time. Expired pictures go first (D434), then the least recently read until the
+   * stored files fit; stale temp files go too. An entry that cannot be read or deleted now (another program holds it)
+   * is left for the next sweep and never fails the read or the store that ran the sweep; an expired picture is not
+   * served meanwhile, because `get` checks the age of the picture it reads.
+   */
+  async function evict(at: number): Promise<void> {
+    sweptAt = at;
     const files: { name: string; size: number; at: number }[] = [];
     for (const name of await readdir(dir)) {
-      if (name.endsWith('.tmp')) {
-        await rm(join(dir, name), { force: true });
-      } else if (UUID.test(name)) {
-        const info = await stat(join(dir, name));
-        files.push({ name, size: info.size, at: info.mtimeMs });
+      try {
+        if (name.endsWith('.tmp')) {
+          await rm(join(dir, name), { force: true });
+        } else if (UUID.test(name)) {
+          const info = await stat(join(dir, name));
+          if (expired(info.mtimeMs, at)) await rm(join(dir, name), { force: true });
+          else files.push({ name, size: info.size, at: info.atimeMs });
+        }
+      } catch {
+        // Left for the next sweep.
       }
     }
     files.sort((a, b) => a.at - b.at || (a.name < b.name ? -1 : 1));
     let total = files.reduce((sum, f) => sum + f.size, 0);
     for (const f of files) {
       if (total <= maxBytes) break;
-      await rm(join(dir, f.name), { force: true });
-      total -= f.size;
+      try {
+        await rm(join(dir, f.name), { force: true });
+        total -= f.size;
+      } catch {
+        // Still counted: the next one in line goes instead.
+      }
     }
   }
 
@@ -156,20 +178,25 @@ export function createDiskImageCache(
       serial(async () => {
         if (!UUID.test(org) || !UUID.test(objectId)) return null;
         const current = await claim(org);
+        const at = now();
+        // Pictures nobody opens again still leave the PC: the first read, and then one an hour, checks the folder.
+        if (sweptAt === null || at - sweptAt >= SWEEP_EVERY_MS || at < sweptAt) await evict(at).catch(() => {});
         const path = join(dir, objectId);
         let file: Buffer;
+        let storedAt: Date;
         try {
+          storedAt = (await stat(path)).mtime;
           file = await readFile(path);
         } catch {
           return null;
         }
-        const plain = open(current, objectId, file);
+        const plain = expired(storedAt.getTime(), at) ? null : open(current, objectId, file);
         if (plain === null) {
           await rm(path, { force: true });
           return null;
         }
-        const stamp = new Date(now());
-        await utimes(path, stamp, stamp).catch(() => {});
+        // A read moves the access time only: reading a picture does not extend its seven days.
+        await utimes(path, new Date(at), storedAt).catch(() => {});
         return plain;
       }),
 
@@ -183,16 +210,17 @@ export function createDiskImageCache(
         if ((await readOwner()) !== org) return;
         const path = join(dir, objectId);
         const temp = `${path}.tmp`;
+        const at = now();
         try {
           await writeFile(temp, seal(current, objectId, bytes));
-          const stamp = new Date(now());
+          const stamp = new Date(at);
           await utimes(temp, stamp, stamp);
           await rename(temp, path);
         } catch (error) {
           await rm(temp, { force: true }).catch(() => {});
           throw error;
         }
-        await evict();
+        await evict(at);
       }),
 
     drop: (objectId) =>

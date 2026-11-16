@@ -75,6 +75,13 @@ describe('signed-in window', () => {
     expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Notifications');
   });
 
+  it('the sidebar entry for the account page reads Settings', async () => {
+    const { host } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: ['trainer'], staff_id: 's1' }] });
+    const labels = [...host.querySelectorAll('nav button')].map((b) => b.textContent ?? '');
+    expect(labels.some((l) => l.includes('Settings'))).toBe(true);
+    expect(labels.some((l) => l.includes('Account'))).toBe(false);
+  });
+
   it('the calendar follows the acting role', async () => {
     const roles = ['trainer', 'receptionist'];
     const { host, call } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: roles, staff_id: 's1' }] });
@@ -88,7 +95,7 @@ describe('signed-in window', () => {
       idleMinutes: vi.fn().mockResolvedValue(okResult(15)),
       setIdleMinutes: vi.fn(),
     };
-    await navTo('Account');
+    await navTo('Settings');
     await click(host.querySelector('[data-acting-role="trainer"]'));
     await navTo('Calendar');
     await vi.waitFor(() => expect(calendarRoles().at(-1)).toBe('trainer'));
@@ -109,7 +116,7 @@ describe('signed-in window', () => {
     await navTo('Home');
     expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Home');
     expect(host.querySelector('.desk')).not.toBeNull();
-    await navTo('Account');
+    await navTo('Settings');
     await click(host.querySelector('[data-acting-role="trainer"]'));
     expect([...host.querySelectorAll('nav button')].map((b) => b.textContent)).not.toContain('Home');
     await navTo('Calendar');

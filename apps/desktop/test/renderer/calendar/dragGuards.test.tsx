@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PX_PER_HOUR } from '../../../src/renderer/calendar/TimeGrid';
 import { cleanup, stubMatchMedia } from '../helpers';
 import { flush } from './fakeApi';
 import { blockOf, clickEl, colX, drag, mountWeek, moveDialog, setup, stubGrid, yAt } from './dragFixtures';
@@ -24,7 +25,7 @@ async function ready(now: string, props: Parameters<typeof mountWeek>[0] = {}, o
   stubGrid(host);
   return host;
 }
-const dragDown = (host: HTMLElement) => drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(1), y: TOP + 2 + 56 }]);
+const dragDown = (host: HTMLElement) => drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(1), y: TOP + 2 + PX_PER_HOUR }]);
 
 describe('which blocks can be dragged', () => {
   it('a trainer cannot drag a block that has started, even when its row still says move', async () => {

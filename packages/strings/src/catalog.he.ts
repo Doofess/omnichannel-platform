@@ -30,7 +30,7 @@ export const he: Record<StringKey, HeEntry> = {
   'signIn.phoneInstead': 'כניסה עם מספר טלפון',
 
   'formOfAddress.title': 'איך לפנות אליך?', // verbatim (S-08 title)
-  'formOfAddress.subtitle': 'הבחירה קובעת רק את הניסוח בעברית. ניתן לשנות אותה בכל עת במסך "חשבון".',
+  'formOfAddress.subtitle': 'הבחירה קובעת רק את הניסוח בעברית. ניתן לשנות אותה בכל עת במסך "הגדרות".',
   'formOfAddress.masculine': 'לשון זכר', // verbatim
   'formOfAddress.feminine': 'לשון נקבה', // verbatim
   'formOfAddress.preferNotToSay': 'מעדיף/ה לא לציין', // verbatim
@@ -102,7 +102,6 @@ export const he: Record<StringKey, HeEntry> = {
   'team.role.consultant': 'ייעוץ',
   'account.myCard': 'הכרטיס שלי',
   'branch.edit': 'עריכת דף הסניף',
-  'tabs.account': 'חשבון', // verbatim (S-06 title)
   'tabs.settings': 'הגדרות',
   'settings.title': 'הגדרות',
   'settings.display': 'תצוגה',
@@ -114,7 +113,6 @@ export const he: Record<StringKey, HeEntry> = {
   'inbox.gone': 'ההתראה הזו כבר לא זמינה.',
   'inbox.loadMore': 'הצגת התראות נוספות',
 
-  'account.title': 'חשבון', // verbatim
   'account.phone': 'מספר טלפון מאומת',
   'account.theme.label': 'מראה', // verbatim (S-06 label)
   'account.theme.light': 'בהיר', // verbatim

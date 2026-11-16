@@ -1,9 +1,10 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDiskImageCache,
+  IMAGE_CACHE_MAX_AGE_MS,
   rememberedWipingImages,
   warnCacheError,
   wipeWhenNobodyRemembered,
@@ -238,6 +239,137 @@ describe('disk image cache', () => {
     expect(names(dir)).toContain(id(1));
   });
 
+});
+
+describe('picture age limit (D434)', () => {
+  const DAY = 86_400_000;
+  const WEEK = 604_800_000;
+  const T = Date.parse('2026-11-16T10:00:00Z');
+  let t: number;
+  beforeEach(() => {
+    t = T;
+  });
+  /** A cache whose clock stands still until the test moves it. */
+  const at = () => createDiskImageCache(dir, fakeCrypto(), { now: () => t });
+  const bytesOf = async (cache: ReturnType<typeof at>, n: number) => Array.from((await cache.get(ORG_A, id(n))) ?? []);
+
+  it('the limit is seven days', () => {
+    expect(IMAGE_CACHE_MAX_AGE_MS).toBe(WEEK);
+  });
+
+  it('a picture seven days old is a miss and is deleted; a millisecond younger is served', async () => {
+    const cache = at();
+    await cache.get(ORG_A, id(1));
+    await cache.put(ORG_A, id(1), picture(7));
+    t = T + WEEK - 1;
+    expect(await bytesOf(cache, 1)).toEqual(Array.from(picture(7)));
+    t = T + WEEK;
+    expect(await cache.get(ORG_A, id(1))).toBeNull();
+    expect(pictures(dir)).toEqual([]);
+  });
+
+  it('reading does not extend the life of a picture', async () => {
+    const cache = at();
+    await cache.get(ORG_A, id(1));
+    await cache.put(ORG_A, id(1), picture(7));
+    for (let day = 1; day <= 6; day++) {
+      t = T + day * DAY;
+      expect(await cache.get(ORG_A, id(1))).not.toBeNull();
+    }
+    t = T + WEEK + 1;
+    expect(await cache.get(ORG_A, id(1))).toBeNull();
+  });
+
+  it('storing a picture again starts a new seven days', async () => {
+    const cache = at();
+    await cache.get(ORG_A, id(1));
+    await cache.put(ORG_A, id(1), picture(7));
+    t = T + 6 * DAY;
+    await cache.put(ORG_A, id(1), picture(8));
+    t = T + 12 * DAY;
+    expect(await bytesOf(cache, 1)).toEqual(Array.from(picture(8)));
+  });
+
+  it('storing a picture sweeps the expired ones nobody read', async () => {
+    const cache = at();
+    await cache.get(ORG_A, id(1));
+    await cache.put(ORG_A, id(1), picture(1));
+    t = T + 8 * DAY;
+    await cache.put(ORG_A, id(2), picture(2));
+    expect(pictures(dir)).toEqual([id(2)]);
+  });
+
+  it('reading any picture sweeps the expired ones, in a running app and after a restart', async () => {
+    const cache = at();
+    await cache.get(ORG_A, id(1));
+    await cache.put(ORG_A, id(1), picture(1));
+    await cache.put(ORG_A, id(2), picture(2));
+    t = T + 8 * DAY;
+    expect(await cache.get(ORG_A, id(9))).toBeNull(); // another picture, not stored
+    expect(pictures(dir)).toEqual([]);
+
+    t = T + 9 * DAY;
+    await cache.put(ORG_A, id(3), picture(3));
+    t = T + 17 * DAY;
+    const restarted = at();
+    expect(await restarted.get(ORG_A, id(9))).toBeNull();
+    expect(pictures(dir)).toEqual([]);
+  });
+
+  it('a sweep keeps the pictures that are young enough', async () => {
+    const cache = at();
+    await cache.get(ORG_A, id(1));
+    await cache.put(ORG_A, id(1), picture(1));
+    t = T + 3 * DAY;
+    await cache.put(ORG_A, id(2), picture(2));
+    t = T + 8 * DAY;
+    await cache.get(ORG_A, id(9));
+    expect(pictures(dir)).toEqual([id(2)]);
+  });
+
+  it('a sweep that cannot delete an entry still serves and stores pictures, and deletes the other expired ones', async () => {
+    const cache = at();
+    await cache.get(ORG_A, id(1));
+    await cache.put(ORG_A, id(1), picture(1));
+    // An expired entry that `rm` refuses: a folder with a picture's name (a locked file fails the same way).
+    mkdirSync(join(dir, id(0)));
+    const old = new Date(T - 8 * DAY);
+    utimesSync(join(dir, id(0)), old, old);
+    t = T + 2 * DAY;
+    await cache.put(ORG_A, id(2), picture(2)); // the sweep after a store meets the folder
+    expect(await bytesOf(cache, 2)).toEqual(Array.from(picture(2)));
+    t = T + 8 * DAY;
+    // The sweep at this read meets the folder first (its name sorts first) and still deletes the expired picture 1.
+    expect(await bytesOf(cache, 2)).toEqual(Array.from(picture(2)));
+    expect(pictures(dir)).toEqual([id(0), id(2)]);
+    const restarted = at();
+    expect(await bytesOf(restarted, 2)).toEqual(Array.from(picture(2)));
+  });
+
+  it('a file kept by the previous version expires by its modified time', async () => {
+    const cache = at();
+    await cache.get(ORG_A, id(1));
+    await cache.put(ORG_A, id(1), picture(7));
+    // The previous version set both times at every read: a file last read eight days ago.
+    const old = new Date(T - 8 * DAY);
+    utimesSync(join(dir, id(1)), old, old);
+    expect(await cache.get(ORG_A, id(1))).toBeNull();
+    expect(pictures(dir)).toEqual([]);
+  });
+
+  it('a read picture outlasts an unread one stored after it when the folder is full', async () => {
+    // Each file is 12 + 30 + 16 = 58 bytes. The times are a minute apart, so the order does not rest on the clock's step.
+    const cache = createDiskImageCache(dir, fakeCrypto(), { maxBytes: 58 * 2 + 10, now: () => t });
+    await cache.get(ORG_A, id(1));
+    await cache.put(ORG_A, id(1), picture(1, 30));
+    t += 60_000;
+    await cache.put(ORG_A, id(2), picture(2, 30));
+    t += 60_000;
+    await cache.get(ORG_A, id(1));
+    t += 60_000;
+    await cache.put(ORG_A, id(3), picture(3, 30));
+    expect(pictures(dir)).toEqual([id(1), id(3)]);
+  });
 });
 
 describe('cache wiring', () => {

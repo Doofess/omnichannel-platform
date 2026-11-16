@@ -280,7 +280,7 @@ export function CalendarPage({
         </h2>
         {loading && failures.length === 0 ? <Spinner /> : null}
         <div className="cal-tools">
-          <Button variant="primary" onClick={() => setBooking({})}>
+          <Button variant="primary" icon="add" onClick={() => setBooking({})}>
             {t('calendar.newAppointment')}
           </Button>
           {staff.booksOwnTours || staff.booksAnyTour ? (

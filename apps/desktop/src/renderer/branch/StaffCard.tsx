@@ -132,7 +132,7 @@ export function StaffCard({
         <div className="sc-actions">
           {viewer === 'manager' ? <Button onClick={onManage}>{t('card.manage')}</Button> : null}
           {privileged ? (
-            <Button variant="primary" onClick={onEdit}>
+            <Button variant="primary" icon="edit" onClick={onEdit}>
               {t('card.edit')}
             </Button>
           ) : null}

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '@omni/api-contract';
 import { Providers } from '../../src/renderer/app/Providers';
 import { AccountPage } from '../../src/renderer/account/AccountPage';
+import type { StaffRole } from '../../src/renderer/app/actingRole';
 import { buttonByText, cleanup, pasteInto, render, stubMatchMedia } from './helpers';
 import { problem } from './auth/fakeAuth';
 import { installApi } from './calendar/fakeApi';
@@ -44,6 +45,7 @@ function mount(role: string, extra: Partial<Parameters<typeof AccountPage>[0]> =
       <AccountPage
         me={me(role)}
         branchId="b1"
+        displayName="Dana Levi"
         themePreference="system"
         onThemePreferenceChange={() => {}}
         onMeChanged={() => {}}
@@ -56,6 +58,145 @@ function mount(role: string, extra: Partial<Parameters<typeof AccountPage>[0]> =
 
 beforeEach(() => stubMatchMedia(() => false));
 afterEach(cleanup);
+
+describe('settings page (D425, D426)', () => {
+  it('the_page_is_called_settings', async () => {
+    install();
+    const host = mount('trainer');
+    await flush();
+    expect(host.querySelector('h1')!.textContent).toBe('Settings');
+  });
+
+  it('the_name_and_acting_role_show_first', async () => {
+    install();
+    const host = mount('trainer');
+    await flush();
+    expect(host.querySelector('[data-testid="account-name"]')!.textContent).toBe('Dana Levi');
+    expect(host.querySelector('[data-testid="account-role"]')!.textContent).toBe('Trainer');
+    expect(host.querySelector('[data-acting-role]')).toBeNull();
+  });
+
+  it('the_role_line_follows_the_switch', async () => {
+    install();
+    const roles = ['trainer', 'receptionist'] as const;
+    const page = (role: 'trainer' | 'receptionist', setRole: (r: StaffRole) => void) => (
+      <Providers me={{ language: 'en', form_of_address: 'feminine' }}>
+        <AccountPage
+          me={me('trainer')}
+          branchId="b1"
+          displayName="Dana Levi"
+          themePreference="system"
+          onThemePreferenceChange={() => {}}
+          onMeChanged={() => {}}
+          acting={{ role, staffRoles: roles, setRole }}
+        />
+      </Providers>
+    );
+    const setRole = vi.fn();
+    const host = render(page('trainer', setRole));
+    await flush();
+    expect(host.querySelector('[data-testid="account-role"]')!.textContent).toBe('Trainer');
+    act(() => host.querySelector<HTMLElement>('[data-acting-role="receptionist"]')!.click());
+    expect(setRole).toHaveBeenCalledWith('receptionist');
+    cleanup();
+    const after = render(page('receptionist', setRole));
+    await flush();
+    expect(after.querySelector('[data-testid="account-role"]')!.textContent).toBe('Receptionist');
+  });
+
+  it('no_name_still_shows_the_role', async () => {
+    install();
+    const host = mount('trainer', { displayName: null });
+    await flush();
+    expect(host.querySelector('[data-testid="account-name"]')).toBeNull();
+    expect(host.querySelector('[data-testid="account-role"]')!.textContent).toBe('Trainer');
+  });
+
+  it('display_heads_appearance_and_language', async () => {
+    install();
+    const host = mount('trainer');
+    await flush();
+    const heading = [...host.querySelectorAll('h2')].find((h) => h.textContent === 'Display')!;
+    expect(heading).toBeTruthy();
+    const follows = (el: Element | null) => !!(heading.compareDocumentPosition(el!) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(host.querySelector('[data-theme-choice]'))).toBe(true);
+    expect(follows(host.querySelector('[data-language]'))).toBe(true);
+  });
+
+  it('sections_are_in_order', async () => {
+    install();
+    const host = render(
+      <Providers me={{ language: 'en', form_of_address: 'feminine' }}>
+        <AccountPage
+          me={me('trainer', { pin_set: true })}
+          branchId="b1"
+          displayName="Dana Levi"
+          themePreference="system"
+          onThemePreferenceChange={() => {}}
+          onMeChanged={() => {}}
+          acting={{ role: 'trainer', staffRoles: ['trainer', 'receptionist'], setRole: () => {} }}
+        />
+      </Providers>,
+    );
+    await flush();
+    const display = [...host.querySelectorAll('h2')].find((h) => h.textContent === 'Display');
+    const sels: [string, Element | null | undefined][] = [
+      ['name', host.querySelector('[data-testid="account-name"]')],
+      ['role', host.querySelector('[data-testid="account-role"]')],
+      ['phone', host.querySelector('.account-phone')],
+      ['form', host.querySelector('[data-form]')],
+      ['switch', host.querySelector('[data-acting-role]')],
+      ['pin', host.querySelector('#account-pin')],
+      ['idle', host.querySelector('[data-idle-value]')],
+      ['display', display],
+      ['theme', host.querySelector('[data-theme-choice]')],
+      ['language', host.querySelector('[data-language]')],
+      ['colours', host.querySelector('#account-colours')],
+      ['signout', host.querySelector('[data-sign-out]')],
+    ];
+    for (const [name, el] of sels) expect(el, name).toBeTruthy();
+    for (let i = 1; i < sels.length; i += 1) {
+      const prev = sels[i - 1]!;
+      expect(!!(prev[1]!.compareDocumentPosition(sels[i]![1]!) & Node.DOCUMENT_POSITION_FOLLOWING), `${prev[0]} before ${sels[i]![0]}`).toBe(true);
+    }
+  });
+
+  it('each_heading_owns_only_its_part', async () => {
+    install();
+    const host = render(
+      <Providers me={{ language: 'en', form_of_address: 'feminine' }}>
+        <AccountPage
+          me={me('trainer', { pin_set: true })}
+          branchId="b1"
+          displayName="Dana Levi"
+          themePreference="system"
+          onThemePreferenceChange={() => {}}
+          onMeChanged={() => {}}
+          acting={{ role: 'trainer', staffRoles: ['trainer'], setRole: () => {} }}
+        />
+      </Providers>,
+    );
+    await flush();
+    // Display is a section of its own: appearance and language, and nothing else of the page.
+    const display = [...host.querySelectorAll('h2')].find((h) => h.textContent === 'Display')!;
+    const section = display.closest('section[aria-labelledby]')!;
+    expect(section.getAttribute('aria-labelledby')).toBe(display.id);
+    expect(display.id).not.toBe('');
+    expect(section.querySelector('[data-theme-choice]')).toBeTruthy();
+    expect(section.querySelector('[data-language]')).toBeTruthy();
+    for (const other of ['#account-colours', '#account-pin', '[data-idle-value]', '[data-sign-out]', '[data-form]']) {
+      expect(section.querySelector(other), other).toBeNull();
+    }
+    // The PIN and the idle time belong to the account part, so they come before the Display heading.
+    const follows = (el: Element | null) => !!(display.compareDocumentPosition(el!) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(host.querySelector('#account-pin'))).toBe(false);
+    expect(follows(host.querySelector('[data-idle-value]'))).toBe(false);
+    // The appointment colours are headed like Display, not labelled like one of its settings.
+    const colours = host.querySelector('#account-colours')!;
+    expect(colours.tagName).toBe('H2');
+    expect(colours.textContent).toBe('Appointment colours');
+  });
+});
 
 describe('account page', () => {
   it('idle selector is read-only for a trainer', async () => {

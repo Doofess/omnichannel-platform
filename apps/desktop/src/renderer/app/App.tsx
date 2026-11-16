@@ -207,6 +207,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
       <AccountPage
         me={me}
         branchId={branchId}
+        displayName={me.branches.find((b) => b.branch_id === branchId)?.staff_display_name ?? null}
         acting={acting}
         themePreference={theme.preference}
         onThemePreferenceChange={theme.change}

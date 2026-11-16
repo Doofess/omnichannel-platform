@@ -46,9 +46,9 @@ export function AppointmentColours() {
 
   return (
     <div className="account-group account-colours" role="group" aria-labelledby="account-colours">
-      <span id="account-colours" className="account-label">
+      <h2 id="account-colours" className="account-heading">
         {t('colours.title')}
-      </span>
+      </h2>
       <span className="account-hint">{t('colours.hint')}</span>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       <ul className="colour-list">

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PX_PER_HOUR } from '../../../src/renderer/calendar/TimeGrid';
 import { cleanup, stubMatchMedia } from '../helpers';
 import { flush } from './fakeApi';
 import { dialogOf } from '../appointments/bookFixtures';
@@ -30,9 +31,9 @@ async function ready(opts: Parameters<typeof setup>[0] = {}, rtl = false) {
 }
 
 describe('drag a block to move it', () => {
-  it('dragging a 09:00 block down 56 px opens MoveDialog at 10:00 the same day', async () => {
+  it('dragging a 09:00 block down one hour opens MoveDialog at 10:00 the same day', async () => {
     const { host } = await ready({ windows: [window2('2026-10-26T07:00:00Z', '2026-10-26T10:00:00Z')] });
-    await drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(1), y: TOP + 2 + 56 }]);
+    await drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(1), y: TOP + 2 + PX_PER_HOUR }]);
     expect(moveDialog(host)).not.toBeNull();
     expect(pressed(host, '.week-day[data-day="2026-10-26"]')).toBe('true');
     expect(pressed(host, '[data-time="2026-10-26T08:00:00Z"]')).toBe('true');
@@ -78,7 +79,7 @@ describe('drag a block to move it', () => {
 
   it('while dragging, the ghost shows the target day and HH:MM, left to right', async () => {
     const { host } = await ready();
-    await drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(2), y: TOP + 2 + 56 }], false);
+    await drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(2), y: TOP + 2 + PX_PER_HOUR }], false);
     const ghost = ghostOf(host)!;
     expect(ghost).not.toBeNull();
     expect(ghost.closest<HTMLElement>('[data-day]')!.dataset.day).toBe('2026-10-27');
@@ -93,7 +94,7 @@ describe('drag a block to move it', () => {
     await clickEl(blockOf(host));
     await flush();
     expect(detailPane(host)).not.toBeNull();
-    await drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(2), y: TOP + 2 + 56 }], false);
+    await drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(2), y: TOP + 2 + PX_PER_HOUR }], false);
     expect(ghostOf(host)).not.toBeNull();
     await escape();
     expect(ghostOf(host)).toBeNull();
@@ -107,7 +108,7 @@ describe('drag a block to move it', () => {
 
   it('a release outside the grid cancels', async () => {
     const { host } = await ready();
-    await drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(2), y: TOP + 2 + 56 }], false);
+    await drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(2), y: TOP + 2 + PX_PER_HOUR }], false);
     expect(ghostOf(host)).not.toBeNull();
     await pointer(blockOf(host), 'pointermove', -40, TOP + 58);
     expect(ghostOf(host)).toBeNull();
@@ -121,7 +122,7 @@ describe('drag a block to move it', () => {
 
   it('a drop on the same start opens nothing', async () => {
     const { host } = await ready();
-    await drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(1), y: TOP + 2 + 56 }, { x: colX(1), y: TOP + 2 + 10 }]);
+    await drag(blockOf(host), { x: colX(1), y: TOP + 2 }, [{ x: colX(1), y: TOP + 2 + PX_PER_HOUR }, { x: colX(1), y: TOP + 2 + 10 }]);
     expect(moveDialog(host)).toBeNull();
     expect(detailPane(host)).toBeNull();
   });

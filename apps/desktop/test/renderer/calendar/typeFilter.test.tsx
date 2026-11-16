@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Appointment } from '@omni/api-contract';
+import { PX_PER_HOUR } from '../../../src/renderer/calendar/TimeGrid';
 import { cleanup, stubMatchMedia } from '../helpers';
 import { dialogOf, installBookApi, mountCalendar, TYPES, clickColumn } from '../appointments/bookFixtures';
 import { appt, flush } from './fakeApi';
@@ -131,7 +132,7 @@ describe('the appointment-type filter (D260)', () => {
   it('a slot click still opens booking with every type available', async () => {
     const host = await mount();
     await toggle(host, 'T1');
-    await clickColumn(host, '2026-10-27', 3 * 56);
+    await clickColumn(host, '2026-10-27', 3 * PX_PER_HOUR);
     const d = dialogOf(host)!;
     expect(d).not.toBeNull();
     expect(d.textContent).toContain('Personal session');

@@ -108,7 +108,7 @@ describe('the summary window after an action', () => {
     const host = mountCalendar({}, '2026-10-25');
     await flush();
     stubGrid(host);
-    await drag(blockOf(host), { x: colX(1), y: yAt(9) + 2 }, [{ x: colX(1), y: yAt(9) + 2 + 56 }]);
+    await drag(blockOf(host), { x: colX(1), y: yAt(9) + 2 }, [{ x: colX(1), y: yAt(9) + 2 + PX_PER_HOUR }]);
     const d = dlg(host, 'Move appointment');
     await typeText(d.querySelector('textarea'), 'Because');
     await press(d, 'Move appointment');
