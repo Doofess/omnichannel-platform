@@ -387,6 +387,50 @@ The rule the clients must meet is Task 2's allowlist, not only the three markers
   3. Sign out and check that `run-as <pkg> ls cache/images` is empty.
 - [ ] Commit: `feat(android): keep downloaded pictures in a 50 MB private disk cache (D430)`.
 
+## Task 11: Windows keeps downloaded pictures on the PC (D432), effort: high
+Added on 2026-11-16 after the user's question and choice (D432). It follows Task 9.
+
+**Files**
+- Create `apps/desktop/src/main/image-cache.ts` and the test `test/main/image-cache.test.ts`.
+- Modify `src/main/media-fetch.ts` (`image`), `src/main/ipc.ts`, `src/preload/index.ts`, `src/shared/bridge.ts`, `src/main/index.ts` (wiring), `src/renderer/ui/RemoteImage.tsx` and its call sites, and their tests.
+
+**Interfaces**
+- `createDiskImageCache(dir: string, crypto: RememberedCrypto, options?: { maxBytes?: number; now?: () => number }): DiskImageCache`, default `maxBytes` 52,428,800, with:
+  - `get(org: string, objectId: string): Promise<Uint8Array | null>`
+  - `put(org: string, objectId: string, bytes: Uint8Array): Promise<void>`
+  - `drop(objectId: string): Promise<void>`
+  - `wipe(): Promise<void>`
+- The cache lives in `<userData>/images/`:
+  - `key.bin` holds a random 32-byte key, wrapped by `crypto` (safeStorage in production). A key that cannot be read wipes the folder and makes a new one.
+  - `owner` holds the organization id. `get` and `put` for another organization wipe everything first.
+  - A picture is one file named `<uuid>`: 12-byte nonce, AES-256-GCM ciphertext, 16-byte tag, with the file name as additional data. A file that does not decrypt is deleted and reads as missing.
+  - An id or organization that is not a lowercase UUID is never read or written.
+  - Writes go to a temp file and are renamed into place. All calls run one after another on one queue.
+  - Least recently read goes first once the stored bytes pass the cap; a read updates the file's time.
+- `storedObject(trusted: string | null, url: string): { org: string; objectId: string } | null` in `media-fetch.ts` reads the organization and object id from the signed link's path (`<org>/<branch>/<purpose>/<id>`), only for a link `allowedStorageLink` accepts.
+- `MediaFetch.image(url, keep?: boolean)`: with `keep === true` and a readable object, disk first (no request), else download, check as today, then `put`. With `keep` false or missing, download as today and `drop` any stored copy of that object.
+- Bridge: `media.image(url: string, keep?: boolean)`. The renderer never passes an id to the cache.
+- `RemoteImage` gets `keep?: boolean` (default `false`). Call sites pass `keep` for staff photos, card backgrounds, certificate previews, the branch background and gallery pictures, and pass `false` when the card is hidden or the picture's own hidden mark is set (`hidden`, `photo_hidden`, `background_hidden`).
+- `index.ts` wipes the cache at start and after a remembered person is removed when `remembered.list()` is empty.
+- The renderer's in-memory cache and its clearing at session end stay as they are.
+
+**Steps**
+- [ ] Failing tests:
+  - `a kept picture is served from disk by a new instance with no request`
+  - `the stored file is not the picture's bytes and does not decrypt under another name`
+  - `a link from another organization wipes the cache before reading`
+  - `past the cap the least recently read go first`
+  - `a file that fails to decrypt is deleted and downloaded again`
+  - `an unreadable key wipes the folder and starts a new one`
+  - `an object id that is not a UUID is never written`
+  - `keep false downloads, stores nothing and deletes a stored copy`
+  - `a put that was waiting when the cache is wiped for another organization writes nothing under the old one`
+  - `with no one remembered the cache is wiped at start`
+  - `a hidden photo and a picture on a hidden card are loaded with keep false`
+  - `a link outside the storage origin never reaches the cache`
+- [ ] Implement, then run `npx -y pnpm@12.4.1 --filter @omni/desktop test`, `test:e2e` and `typecheck`.
+- [ ] Commit: `feat(desktop): keep downloaded pictures in a 50 MB encrypted disk cache (D432)`.
+
 ## Rulings on the open points (Claude, 2026-11-16; folded into the tasks above)
 - Point 1: every image upload is scanned, certificates included, capped at its purpose maximum.
 - Points 2 and 3: the user chose "any embedded metadata", so Task 2 builds an allowlist, not a refuse list: APP0 `JFIF\0`, APP2 `ICC_PROFILE\0` and APP14 `Adobe` pass; every other APPn and COM is refused; the walk goes through the entropy data to EOI and bytes after EOI are refused. PNG follows the same idea: an allowlist of the chunks needed to draw the picture, and bytes after IEND are refused. Task 2 is written this way.

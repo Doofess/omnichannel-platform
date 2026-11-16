@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 313379,
-      "sha256": "1c327c1844b7bd46ff74344781acda9476f0ce13dcbee60066d16482ff6188c6"
+      "bytes": 314892,
+      "sha256": "a49897b6d4c762cebf18a298f857f4bc5c8379a927d59d654c0f13f7e0bc2c47"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3190,8 +3190,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
-      "bytes": 41481,
-      "sha256": "a4913ba4c30e515d68bf661323a4d4ff849f8868ee921835825e4ef246c992a1"
+      "bytes": 45347,
+      "sha256": "a64757044f361f9d00350010ce9ec1dc060db91b31b1b73d8b7bf7745e474e57"
     }
   ]
 }
