@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.theme.Palette
@@ -69,7 +68,7 @@ private fun ColourRow(label: String, checked: Boolean, tag: String, dot: Key?, d
         if (dot != null) ColourDot(dot, dotTag)
         Text(label, color = c.text, fontWeight = if (checked) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
         // A silent icon: the selected state is already announced by the row.
-        if (checked) Icon(Icons.Filled.Check, contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
+        if (checked) Icon(AppIcons.Check, contentDescription = null, tint = c.text, modifier = Modifier.size(20.dp))
     }
 }
 

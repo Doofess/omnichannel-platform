@@ -129,7 +129,7 @@ export function BranchPage({ branchId, role, staff }: { branchId: string; role: 
   return (
     <section className="branch" aria-labelledby="branch-title">
       <h1 id="branch-title" className="branch-title page-title">
-        <TitleIcon name="place" />
+        <TitleIcon name="map-pin" />
         {t('tabs.branch')}
       </h1>
       <div className="branch-body">

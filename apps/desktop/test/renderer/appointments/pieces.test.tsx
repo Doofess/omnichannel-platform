@@ -9,6 +9,7 @@ import { OverlapDialog } from '../../../src/renderer/appointments/OverlapDialog'
 import { TimePicker } from '../../../src/renderer/appointments/TimePicker';
 import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
 import { flush, installApi } from '../calendar/fakeApi';
+import { pointsTo } from '../ui/pointing';
 
 const en = { language: 'en', form_of_address: null } as const;
 const wrap = (ui: React.ReactNode) => render(<Providers me={en}>{ui}</Providers>);
@@ -52,6 +53,26 @@ const picker = (over: Record<string, unknown> = {}) => (
 );
 
 describe('TimePicker', () => {
+  it.each([
+    ['he', 'right', 'left'],
+    ['en', 'left', 'right'],
+  ] as const)('the week buttons in %s point %s back and %s forward', async (language, back, forward) => {
+    installApi({ availability: availability([WINDOW]) });
+    const host = render(<Providers me={{ language, form_of_address: null }}>{picker()}</Providers>);
+    await flush();
+    const [prev, next] = [...host.querySelectorAll('.week-nav svg')];
+    expect(pointsTo(prev!)).toBe(back);
+    expect(pointsTo(next!)).toBe(forward);
+  });
+
+  it('the week buttons carry the previous and next carets', async () => {
+    installApi({ availability: availability([WINDOW]) });
+    const host = wrap(picker());
+    await flush();
+    const nav = [...host.querySelectorAll('.week-nav svg')].map((s) => s.getAttribute('data-icon'));
+    expect(nav).toEqual(['caret-left', 'caret-right']);
+  });
+
   it('shows 09:00 and 09:30 for a 09:00-10:30 window and 60 min', async () => {
     installApi({ availability: availability([WINDOW]) });
     const host = wrap(picker());

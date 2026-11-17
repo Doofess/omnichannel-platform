@@ -34,17 +34,16 @@
   border-radius: var(--radius-pill);
   background: transparent;
   cursor: pointer;
-  font-size: 1.25rem;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.week-nav svg {
+  display: block;
 }
 .week-nav:active {
   transform: scale(0.95);
 }
-/* The arrows point along the reading direction, so they mirror in RTL. */
-:dir(rtl) .week-nav span {
-  display: inline-block;
-  transform: scaleX(-1);
-}
+/* The carets point along the reading direction: ui.css mirrors them in RTL. */
 .week-strip {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -298,8 +297,8 @@
   padding-inline: calc(var(--space-m) - 1px);
   font-weight: 700;
 }
-.colour-choice[aria-checked='true']::after {
-  content: '✓';
+.colour-choice[aria-checked='true'] > svg {
+  flex: none;
   margin-inline-start: auto;
 }
 .colour-dot {

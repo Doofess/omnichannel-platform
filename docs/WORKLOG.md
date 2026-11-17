@@ -4324,3 +4324,81 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the review of the new head, the record, the merge of PR #127; then the plan for L16.
 
 **Commit or PR / uncommitted work:** branch `feat/greeting-icons`, PR #127, commit `fix: review round 1 of PR #127, the part of the day is an enum`. Nothing uncommitted.
+
+## 2026-11-17 - Claude - Phosphor duotone icons in both apps (D445)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/AppIcons.kt` (replaces `TitleIcons.kt`), `apps/android/app/src/test/kotlin/dev/omni/pilot/ui/AppIconsTest.kt` (replaces `TitleIconsTest.kt`), about 50 Android call sites and tests, `apps/android/app/build.gradle.kts` and `apps/android/gradle/libs.versions.toml` (`material-icons-core` removed), `apps/desktop/src/renderer/ui/icons.ts`, `Icon.tsx`, `TitleIcon.tsx`, `ButtonIcon.tsx`, the Windows pages, `CalendarPage.tsx`, `MonthStepper.tsx`, `TimePicker.tsx`, `Remembered.tsx`, `FeedbackDialog.tsx`, `UpdateButton.tsx`, `ColourDialog.tsx`, `ui.css`, `calendar.css`, `appointments.css`, their tests, `docs/THIRD_PARTY_NOTICES.md`, `docs/DECISIONS.md` (D445; D437 and D440 point to it), `docs/STATUS.md`, `docs/superpowers/plans/2026-11-17-phosphor-icons.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** all 35 shapes of the plan are generated from `chosen.json` into both apps (a tone path at 20% then the outline, 256 grid). Mapping from the old names: Home house, DateRange calendar-dots, Place map-pin, Notifications bell, Settings gear, Group users, TaskAlt check-circle, ReceiptLong receipt, Badge identification-badge, WbTwilight sun-horizon, WbSunny sun, NightsStay cloud-moon, Bedtime moon-stars, Person user, GroupAdd user-plus, History clock-counter-clockwise, EventRepeat repeat, HowToReg user-check, EventAvailable calendar-check, Event calendar-dot, EditCalendar arrows-left-right, Storefront storefront, PhotoLibrary images, Visibility eye, ContactPage identification-card, WorkspacePremium certificate, Map map-trifold; buttons: Add plus, Edit pencil-simple, Call phone, Check check, Close x, arrows caret-left and caret-right, update arrow-circle-down. Windows text glyphs (the month and week steppers, the remove mark of remembered users) and the colour dialog's CSS tick are now `Icon` elements. The carets mirror in right-to-left by `autoMirror` on Android and by one rule in `ui.css` on Windows (the old per-control mirror rules were removed).
+
+**Paired with the Windows app (D431):** both apps changed together. Not converted: brand marks, the launcher icon layers, `ic_stat_notice`.
+
+**Decision source:** D445, the user's request and answers of 2026-11-17; which shape stands for which page or button is Claude's choice, for the user to overrule.
+
+**Verification:** run by Claude on this branch, 2026-11-17: `bash scripts/android-gate.sh` exit 0 with 2121 unit tests, 0 failures, drift, Kotlin models, strings and calendar vectors ok; `pnpm --filter @omni/desktop test` 1209 tests passed; `pnpm typecheck` exit 0; `pnpm --filter @omni/desktop test:e2e` 8 passed. Not seen on a device or in the Windows app; the drawn shapes were not looked at.
+
+**Open questions / blockers:** whether the store release needs an in-app licences page (Phosphor's MIT licence asks for the notice to travel with copies; today it is in `docs/THIRD_PARTY_NOTICES.md` only).
+
+**Next action:** push, the review and the merge by the user; look at the icons in both apps.
+
+**Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, four commits, not pushed. Nothing uncommitted.
+
+## 2026-11-17 - Claude - The icons the user chose row by row, and the calendar icon with today's date (D445)
+
+**Changed files:** both icon data files (now 34 icons: `AppIcons.kt`, `icons.ts`), the call sites of the nine changed icons, `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/TodayCalendarIcon.kt` (new), `Tabs.kt`, `CalendarTopBar.kt`, `apps/desktop/src/renderer/ui/TodayCalendarIcon.tsx` (new), `Icon.tsx` (`MIRRORS_IN_RTL`, `data-mirror`), `ui.css`, `Sidebar.tsx`, their tests (`TodayCalendarIconTest`, `todayCalendarIcon.test.tsx`, `carets.test.tsx`, `pointing.ts` and additions to the calendar, month stepper, time picker, shell, app root and title bar tests), `docs/superpowers/plans/2026-11-17-phosphor-icons.md`, `docs/DECISIONS.md` (D445), `docs/THIRD_PARTY_NOTICES.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user chose each icon on the sheet. New set of 34: gear-six (Settings), seal-check (Requests), user-circle-gear (Staff), link (Link a partner), calendar-check (also for the appointment title), swap (Move), buildings (Branch details edit), phone-call (Call), download-simple (Windows update); calendar-dots became calendar-blank; calendar-dots, gear, check-circle, identification-badge, user-plus, calendar-dot, arrows-left-right, storefront, phone and arrow-circle-down left both apps. The Appointments tab, the calendar title on the phone and the calendar entry of the Windows side menu show the calendar page with today's day of the month in Asia/Jerusalem, centred on (128, 152) of the 256 grid, font 96, bold, the icon's colour; the day changes at midnight in Israel. Carets now mirror in right-to-left by `data-mirror="rtl"` on the icon (Windows) and `autoMirror` (phone); a test compares the two.
+
+**Paired with the Windows app (D431):** both apps changed. Not paired: the Windows calendar page has no icon beside its title today, so there is nothing to show the day on there; adding one would change its layout.
+
+**Decision source:** D445; the shape of the date number (size and position) is Claude's choice.
+
+**Verification:** run by Claude on this branch, 2026-11-17, one after another: `bash scripts/android-gate.sh` exit 0 with 2127 unit tests, 0 failures, drift, Kotlin models, strings and calendar vectors ok; `pnpm --filter @omni/desktop test` 1251 passed; `pnpm typecheck` exit 0; `pnpm --filter @omni/desktop test:e2e` 8 passed. The drawn date was not seen on a device or in the Windows app (the number's vertical centring in particular).
+
+**Open questions / blockers:** whether the number looks centred on the page on both apps; the in-app licences page question of the first entry stays open.
+
+**Next action:** look at the calendar icon on the phone and in Windows; push and review.
+
+**Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, two new commits, not pushed.
+
+## November 17, 2026 — Claude — review round 1 of PR 128 (D445)
+
+**Changed:** an icon on its own filled accent disc draws its outline only: `AppIcons.outline(icon)` for the floating add button on the phone; `Icon` takes `tone={false}` for the Windows done mark and update button. `rememberTodayDay` is keyed on the clock. `TodayCalendarIcon` (Windows) is built on `Icon`, which takes `children` and `day`; `Icon` imports `ui.css`; `.week-nav` centres its caret as `.cal-iconbtn` does; the dead class `cal-iconbtn-next` is gone; the comment on `Tab.icon()` is corrected. D445 says which title shows the date and the accent-disc rule.
+
+**Decision source:** D445, review of PR 128.
+
+**Verification:** see the commit; checks run one after another on the branch head.
+
+**Open questions / blockers:** the `.week-nav` centring is a stylesheet rule that jsdom cannot measure, so no test shows the pixels.
+
+**Next action:** push and review again.
+
+**Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, one new commit, not pushed.
+
+## November 17, 2026 — Claude — review round 2 of PR 128 (D445)
+
+**Changed:** the outline rule now applies where the icon is drawn: on the phone `OmniButton` and `OmniIconButton` (primary and danger, which includes the `PeriodHeader` arrows), the selected `ChoiceChip` check and the floating add button; in Windows `Button` (primary and danger, decided in `ButtonIcon`) and the day arrows of the calendar, which sit on the accent fill. `AppIcons.outline` is keyed by the icon's name and refuses a vector that is not exactly two paths. The phone's date icon measures its number once per day, colour, size and density. The Windows date icon reads the day with `todayLocal` and a 60-second interval. `docs/pilot/LAUNCH_READINESS.md` gains an open item: the third-party notices must ship in both apps.
+
+**Decision source:** D445, review of PR 128.
+
+**Verification:** see the commit; checks run one after another on the branch head.
+
+**Open questions / blockers:** the colour pick rows (both apps) show their tick on the plain background, beside the colour dot and not on a colour fill, so they keep both tones; say if the tick should change anyway.
+
+**Next action:** push and review again.
+
+**Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, one new commit, not pushed.
+
+## November 17, 2026 — Claude — PR 128 review rounds: verification and state (D445)
+
+**Changed:** `OmniIconButton` now computes once whether its container is filled (only Primary is) and uses that for both the fill and the outline-only icon, so a Danger icon button keeps both tones. The phone's date icon measures its number without the colour and draws it in the tint at draw time, so the bottom bar's colour animation no longer measures the text again.
+
+**Decision source:** D445, review of PR 128.
+
+**Verification:** Run by Claude (the controller's own runs, not the worker's), one after another, on each pushed head. Round 1, head `9eaa8226`: `bash scripts/android-gate.sh` exit 0 with 2130 unit tests, 0 failures; `pnpm --filter @omni/desktop test` 1285 passed (92 files); `pnpm typecheck` exit 0; `pnpm --filter @omni/desktop test:e2e` 8 passed. With the tone layer put back on the three icons, `update.test.tsx`, `feedbackSession.test.tsx` and `GlassFabTest` failed, then the files were restored. The floating add button was seen on the emulator (dark, Hebrew) without the square. Round 2, head `c695051c`: gate exit 0 with 2137 unit tests, 0 failures; desktop 1291 passed (92 files); typecheck exit 0; e2e 8 passed; the build was installed and opened on the emulator. Round 3 (the worker's run): gate exit 0 with 2138 unit tests, 0 failures; desktop 1291 passed (92 files); typecheck exit 0; e2e 8 passed. Not seen: the signed-in Windows side menu, the primary buttons with an icon on a device.
+
+**Open questions / blockers:** `apps/desktop/test/main/remembered.test.ts` > `keeps four, most recent first` failed once in a worker run of round 2 and passed on the rerun and in the controller's run; not traced. The in-app licences page (LAUNCH_READINESS item 7) stays open.
+
+**Next action:** review of the new head, then merge.
+
+**Commit or PR / uncommitted work:** PR #128, branch `feat/phosphor-icons`; heads `9eaa8226` and `c695051c` are pushed; this commit is local until the controller pushes it.

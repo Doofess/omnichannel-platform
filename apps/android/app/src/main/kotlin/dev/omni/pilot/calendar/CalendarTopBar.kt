@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -45,7 +43,9 @@ import androidx.compose.ui.unit.sp
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
+import dev.omni.pilot.ui.TodayCalendarIcon
+import dev.omni.pilot.ui.rememberTodayDay
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
@@ -113,7 +113,7 @@ fun CalendarTopBar(
                 !measurer.measure(title, titleStyle, TextOverflow.Ellipsis, maxLines = 2, constraints = Constraints(maxWidth = left)).hasVisualOverflow
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (withIcon) {
-                    Icon(TitleIcons.DateRange, contentDescription = null, tint = c.text, modifier = Modifier.size(28.dp).testTag("title-icon"))
+                    TodayCalendarIcon(rememberTodayDay(), Modifier.testTag("title-icon"), tint = c.text, size = 28.dp)
                 }
                 Text(
                     title,
@@ -158,7 +158,7 @@ fun CalendarTopBar(
                     DropdownMenuItem(
                         text = { Text(word, color = c.text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) },
                         onClick = { open = false; onView(v) },
-                        trailingIcon = if (on) ({ Icon(Icons.Filled.Check, contentDescription = null, tint = c.text) }) else null,
+                        trailingIcon = if (on) ({ Icon(AppIcons.Check, contentDescription = null, tint = c.text) }) else null,
                         modifier = Modifier.semantics { this.selected = on }.testTag("calendar-view-${v.name}"),
                     )
                 }

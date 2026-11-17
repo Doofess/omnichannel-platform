@@ -38,7 +38,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.pressable
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -77,7 +77,7 @@ fun MemberPageScreen(
     LaunchedEffect(vm) { vm.purchases.watch() }
 
     val scope = rememberCoroutineScope()
-    Screen(title = str(K.MEMBERS_TITLE), icon = TitleIcons.Person, modifier = modifier.testTag("member-page"), clearNote = true) {
+    Screen(title = str(K.MEMBERS_TITLE), icon = AppIcons.User, modifier = modifier.testTag("member-page"), clearNote = true) {
         val error = state.error
         val member = state.member
         val gates = state.gates

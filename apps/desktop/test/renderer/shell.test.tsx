@@ -107,6 +107,25 @@ describe('desk section', () => {
     cleanup();
   });
 
+  it('the_calendar_entry_shows_a_calendar_page_with_todays_day_and_no_other_entry_does', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-17T23:30:00Z')); // the 18th in Israel
+    const host = render(
+      <Providers me={en}>
+        <Shell section="desk" onSection={() => {}} role="manager" desk requests sales staff>
+          <p>content</p>
+        </Shell>
+      </Providers>,
+    );
+    const marked = [...host.querySelectorAll('nav button svg[data-day]')];
+    expect(marked).toHaveLength(1);
+    expect(marked[0]!.getAttribute('data-icon')).toBe('calendar-blank');
+    expect(marked[0]!.getAttribute('data-day')).toBe('18');
+    expect(marked[0]!.closest('button')!.querySelector('.nav-label')?.textContent).toBe('Calendar');
+    vi.useRealTimers();
+    cleanup();
+  });
+
   it('shows for a receptionist and a manager, not for a trainer, a consultant or no role', () => {
     expect(navLabels('receptionist')).toContain('Home');
     expect(navLabels('manager')).toContain('Home');

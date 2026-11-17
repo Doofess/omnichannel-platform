@@ -101,7 +101,9 @@ import dev.omni.pilot.tours.TourDetailScreen
 import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.LeaveGuard
 import dev.omni.pilot.ui.LocalBottomInset
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
+import dev.omni.pilot.ui.TodayCalendarIcon
+import dev.omni.pilot.ui.rememberTodayDay
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -121,13 +123,16 @@ enum class Tab(val key: String, val titleKey: String) {
     Settings("settings", K.TABS_SETTINGS),
 }
 
-/** The tab's icon in the bottom bar: the same vector its screen shows beside its title (D437). */
+/**
+ * The tab's own icon vector (D437). The Appointments tab does not draw it in the bar or on the calendar title: both show
+ * `TodayCalendarIcon`, the same page with today's date. It is still used for that tab by the `PlaceholderScreen` branch.
+ */
 private fun Tab.icon(): ImageVector = when (this) {
-    Tab.Home -> TitleIcons.Home
-    Tab.Appointments -> TitleIcons.DateRange
-    Tab.Branch -> TitleIcons.Place
-    Tab.Inbox -> TitleIcons.Notifications
-    Tab.Settings -> TitleIcons.Settings
+    Tab.Home -> AppIcons.House
+    Tab.Appointments -> AppIcons.CalendarBlank
+    Tab.Branch -> AppIcons.MapPin
+    Tab.Inbox -> AppIcons.Bell
+    Tab.Settings -> AppIcons.GearSix
 }
 
 private const val INBOX_DETAIL = "inbox/{id}"
@@ -505,7 +510,9 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             // D283: another tab keeps its stack; the tab already shown goes back to its root.
                             if (current != tab.key) nav.openTab(tab) else if (!LeaveGuard.active) nav.popToRoot(tab)
                         },
-                        icon = { Icon(tab.icon(), contentDescription = null) },
+                        icon = {
+                            if (tab == Tab.Appointments) TodayCalendarIcon(rememberTodayDay()) else Icon(tab.icon(), contentDescription = null)
+                        },
                         label = { Text(str(tab.titleKey)) },
                         modifier = Modifier.heightIn(min = 48.dp).testTag("tab-${tab.key}"),
                         colors = NavigationBarItemDefaults.colors(

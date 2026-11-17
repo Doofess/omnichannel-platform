@@ -23,7 +23,7 @@ export function SalesPage({ branchId, role, powers }: { branchId: string; role: 
   return (
     <section className="sl" aria-labelledby="sl-title">
       <h1 id="sl-title" className="sl-title page-title">
-        <TitleIcon name="receipt_long" />
+        <TitleIcon name="receipt" />
         {t('sales.title')}
       </h1>
       <div className="sl-tabs" role="tablist" aria-label={t('sales.title')}>

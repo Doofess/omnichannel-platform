@@ -62,7 +62,7 @@ export function MembersPage({
     <section className="members" aria-labelledby="members-title">
       <div className="members-head">
         <h1 id="members-title" className="members-title page-title">
-          <TitleIcon name="group" />
+          <TitleIcon name="users" />
           {t('members.title')}
         </h1>
         {role ? (

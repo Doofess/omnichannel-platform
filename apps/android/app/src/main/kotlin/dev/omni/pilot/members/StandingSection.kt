@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +20,7 @@ import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
@@ -64,7 +62,7 @@ fun StandingSection(
         }
         for (s in ordered) SeriesCard(member, s, onEdit, onStop)
         if (member.bookable) {
-            OmniButton(str(K.STANDING_ADD), onClick = { onEdit(null) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("standing-add"), icon = Icons.Filled.Add)
+            OmniButton(str(K.STANDING_ADD), onClick = { onEdit(null) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("standing-add"), icon = AppIcons.Plus)
         }
     }
 }
@@ -86,7 +84,7 @@ private fun SeriesCard(member: Member, s: StandingSeries, onEdit: (String?) -> U
                 MutedText(Standing.skippedLine(o, member.form_of_address, ctx), Modifier.testTag("series-${s.id}-skip-${o.local_date}-${o.local_time}"))
             }
             if (active) {
-                OmniButton(str(K.STANDING_EDIT), onClick = { onEdit(s.id) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("series-edit-${s.id}"), icon = Icons.Filled.Edit)
+                OmniButton(str(K.STANDING_EDIT), onClick = { onEdit(s.id) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("series-edit-${s.id}"), icon = AppIcons.PencilSimple)
                 OmniButton(str(K.STANDING_STOP), onClick = { onStop(s.id) }, variant = ButtonVariant.Danger, modifier = Modifier.testTag("series-stop-${s.id}"))
             }
         }

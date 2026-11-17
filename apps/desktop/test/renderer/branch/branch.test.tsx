@@ -111,7 +111,7 @@ describe('branch section', () => {
   it('the_title_carries_the_place_icon_D437', async () => {
     const { host } = mount('receptionist');
     await flush();
-    expect(host.querySelector('h1 > svg[data-icon="place"]')).not.toBeNull();
+    expect(host.querySelector('h1 > svg[data-icon="map-pin"]')).not.toBeNull();
   });
 
   it("the team list shows each person's role and photo fallback initials", async () => {

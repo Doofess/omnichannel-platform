@@ -53,6 +53,7 @@ describe('sign-in', () => {
 
   it('x asks for confirmation before forgetting', async () => {
     const { host, auth } = await mount();
+    expect(host.querySelector('[data-testid="remembered-forget"] svg')?.getAttribute('data-icon')).toBe('x');
     await click(host.querySelector('[data-testid="remembered-forget"]'));
     expect(auth.forget).not.toHaveBeenCalled();
     await click(buttonByText(host, 'Remove'));

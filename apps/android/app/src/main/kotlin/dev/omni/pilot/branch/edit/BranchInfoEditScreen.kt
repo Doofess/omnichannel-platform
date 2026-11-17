@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +32,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.upload.CropScreen
 import dev.omni.pilot.upload.cropShape
@@ -70,7 +68,7 @@ fun BranchInfoEditScreen(
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Box(Modifier.fillMaxSize().testTag("branch-edit-screen")) {
             // While the crop screen is up the form behind it is out of the accessibility tree.
-            Screen(title = str(K.BRANCH_EDIT_TITLE), icon = TitleIcons.Storefront, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
+            Screen(title = str(K.BRANCH_EDIT_TITLE), icon = AppIcons.Buildings, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
                 if (state.info == null) {
                     val error = state.error
                     if (error == null) {
@@ -161,7 +159,7 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
         variant = ButtonVariant.Secondary,
         enabled = idle,
         modifier = Modifier.testTag("branch-edit-open-gallery"),
-        icon = Icons.Filled.Edit,
+        icon = AppIcons.PencilSimple,
     )
     onOpenLocation?.let {
         OmniButton(
@@ -170,7 +168,7 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
             variant = ButtonVariant.Secondary,
             enabled = idle,
             modifier = Modifier.testTag("branch-edit-open-location"),
-            icon = Icons.Filled.Edit,
+            icon = AppIcons.PencilSimple,
         )
     }
 }

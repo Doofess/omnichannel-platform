@@ -7,6 +7,7 @@ import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useT } from '../app/Providers';
 import { useDateText } from '../calendar/dates';
 import { Banner } from '../ui/Banner';
+import { Icon } from '../ui/Icon';
 import { fetchAvailability, type ActingRole } from './api';
 import './appointments.css';
 
@@ -132,13 +133,13 @@ export function TimePicker({ branchId, role, providerId, typeId, durationMinutes
     <div className="time-picker">
       <div className="week-head">
         <button type="button" className="week-nav" aria-label={t('appointments.prevWeek')} onClick={() => goWeek(-7)}>
-          <span aria-hidden="true">‹</span>
+          <Icon name="caret-left" size={20} />
         </button>
         <span className="week-title" aria-live="polite">
           {dates.week(days)}
         </span>
         <button type="button" className="week-nav" aria-label={t('appointments.nextWeek')} onClick={() => goWeek(7)}>
-          <span aria-hidden="true">›</span>
+          <Icon name="caret-right" size={20} />
         </button>
       </div>
       <div className="week-strip" role="group" aria-label={dates.week(days)}>

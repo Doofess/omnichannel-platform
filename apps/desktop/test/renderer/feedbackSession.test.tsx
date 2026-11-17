@@ -45,6 +45,10 @@ describe('the summary window belongs to the signed-in session', () => {
     show('acc-1');
     await click(host!.querySelector('[data-testid="done"]'));
     expect(summary()?.textContent).toContain('Dana Levi');
+    expect(summary()?.querySelector('.feedback-mark svg')?.getAttribute('data-icon')).toBe('check');
+    // On its own accent disc the tick draws its outline only (D445).
+    expect(summary()?.querySelectorAll('.feedback-mark svg path')).toHaveLength(1);
+    expect(summary()?.querySelector('.feedback-mark svg path[opacity]')).toBeNull();
     show('acc-1');
     expect(summary()).not.toBeNull();
   });
