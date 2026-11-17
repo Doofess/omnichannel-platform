@@ -4444,3 +4444,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** when the user restores staging and says so: apply the script as the owner (the branch-setup connection in 1Password), read `GET /api/v1/public/branches` and the branch page on the staging host, and remove any branch photos in the app.
 
 **Commit or PR / uncommitted work:** branch `docs/desktop-old-releases-removed`, this commit; not pushed when this entry was written.
+
+## November 17, 2026 — Claude — review round 1 of PR 131 (D447, D448)
+
+**Changed:** from the review of head `b2854953`: `scripts/staging/fictional-branch-details.sql` names D448 (it said D447), also unlinks the branch's background photo and gallery in the same transaction (the public branch page serves them), and says that opening hours are left and that `pnpm branch-setup plan` will report `differs` on staging. `docs/DECISIONS.md`: D446 now says the old releases were removed (D447); D448 names the photos and the hours. `docs/STATUS.md`: the D446 line says the same. `docs/pilot/DESKTOP_RELEASE.md`: what to check after deleting a release, and the expected `differs` report.
+
+**Decision source:** review findings, checked against the code. Claude's choice, for the user to overrule: staging opening hours are not changed, because booking on staging is checked against them and they hold no name, address or phone; someone who knows the branch's hours could still recognise the pattern on the staging branch page.
+
+**Verification:** by Claude: the changed script was run on the local database inside a rolled-back transaction: three rows updated, the final select showed `has_background` false and `gallery_photos` 0, and the checksum of the local rows was the same before and after.
+
+**Open questions / blockers:** as in the entry above; an update from an older version to v0.2.1 is still not seen by hand.
+
+**Next action:** review of the new head, then merge.
+
+**Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.

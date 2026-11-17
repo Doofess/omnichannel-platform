@@ -40,7 +40,7 @@ Check each release after building it (a dry run is enough) or after publishing:
 
 The build inlines every `MAIN_VITE_*` variable it is given, so `apps/desktop/.env.staging.op` lists only the values `apps/desktop/src/main/config.ts` reads. `apps/desktop/test/main/noBuiltInBranchDetails.test.ts` guards the two source files that held such values before.
 
-The installer search does not cover what the API serves. The API host is in the build and the API lists every branch without sign-in (`GET /api/v1/public/branches`), so the branch record of the environment a public build points at is public too. Staging therefore holds made-up branch details (D448, `scripts/staging/fictional-branch-details.sql`); check `GET /api/v1/public/branches` on the staging host after any staging branch setup.
+The installer search does not cover what the API serves. The API host is in the build and the API lists every branch without sign-in (`GET /api/v1/public/branches`), so the branch record of the environment a public build points at is public too. Staging therefore holds made-up branch details (D448, `scripts/staging/fictional-branch-details.sql`); check `GET /api/v1/public/branches` and the branch page on the staging host after any staging branch setup. `pnpm branch-setup plan` on staging then reports `differs` for the name, WhatsApp number and address; that is expected.
 
 ## Installing
 
@@ -54,7 +54,7 @@ After a release that every PC must have, raise `DESKTOP_MIN_VERSION` on Vercel t
 
 Publish a higher version built from the older commit. Never delete a release to roll back: PCs may have half downloaded it.
 
-The one reason to delete a release is that it holds something that must not be public (D447). Then: publish the replacement, check it as above, confirm with the user, and delete the old release with its tag (`gh release delete v<version> --repo Doofess/gymbro-desktop-releases --cleanup-tag`). Installed apps read `latest.yml` from the latest release, so they update without the old ones.
+The one reason to delete a release is that it holds something that must not be public (D447). Then: publish the replacement, check it as above, confirm with the user, and delete the old release with its tag (`gh release delete v<version> --repo Doofess/gymbro-desktop-releases --cleanup-tag`). Installed apps read `latest.yml` from the latest release, so they update without the old ones; a PC that was part of the way through downloading a deleted version fails that download and reads `latest.yml` again at its next update check. After deleting, check that `https://github.com/Doofess/gymbro-desktop-releases/releases/latest/download/latest.yml` names the replacement and that a PC on an older version updates to it.
 
 ## When signing is ready (W1 closed)
 
