@@ -97,6 +97,8 @@ export interface AuthService {
   signOut(): Promise<BridgeResult<null>>;
   /** The API client of the signed-in session, for the API bridge. Null when nobody is signed in. */
   client(): ApiClientLike | null;
+  /** A client with no session, for the few API routes that need none (see `createApiBridge`). */
+  publicClient(): ApiClientLike;
   touch(): void;
   stay(): void;
   setIdleMinutes(minutes: number): void;
@@ -684,6 +686,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
       return { ok: true, data: null };
     },
 
+    publicClient: () => anonymous as unknown as ApiClientLike,
     client: () => (current ? (current.api as unknown as ApiClientLike) : null),
     touch: () => current?.idle.touch(),
     stay: () => current?.idle.stay(),

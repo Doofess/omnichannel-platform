@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { PhoneSignIn } from '../../../src/renderer/auth/PhoneSignIn';
 import { buttonByText, click, cleanup, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
-import { installAuth, okResult, problem } from './fakeAuth';
+import { branchLink, installAuth, okResult, problem } from './fakeAuth';
 
 const PHONE = '+972509700001';
 
@@ -17,8 +17,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function mount(over: Record<string, unknown> = {}) {
+async function mount(over: Record<string, unknown> = {}, link: string | null | 'fail' = null) {
   const fake = installAuth(over);
+  const read = branchLink(link);
   const signedIn: string[] = [];
   const desk: unknown[] = [];
   const host = render(
@@ -27,7 +28,7 @@ async function mount(over: Record<string, unknown> = {}) {
     </Providers>,
   );
   await flush(3);
-  return { host, ...fake, signedIn, desk };
+  return { host, ...fake, signedIn, desk, read };
 }
 
 /** Types the number and presses the send button (the primary button, so the test does not depend on the language). */
@@ -90,5 +91,19 @@ describe('phone sign-in', () => {
     expect(host.textContent).toContain('This account is turned off. Contact reception.');
     expect(auth.signInVerify).toHaveBeenCalledTimes(1);
     expect(signedIn).toEqual([]);
+  });
+
+  it('the_branch_whatsapp_button_shows_the_link_from_the_public_branch_read', async () => {
+    const { host, read } = await mount({}, 'https://wa.me/972501234567');
+    expect(read).toHaveBeenCalledWith('publicBranch', 'b1');
+    const link = host.querySelector<HTMLAnchorElement>('.auth-actions a.btn-secondary');
+    expect(link?.getAttribute('href')).toBe('https://wa.me/972501234567');
+    expect(link?.getAttribute('target')).toBe('_blank');
+  });
+
+  it('no_whatsapp_button_and_no_error_when_the_branch_read_fails', async () => {
+    const { host } = await mount({}, 'fail');
+    expect(host.querySelector('.auth-actions a')).toBeNull();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 });

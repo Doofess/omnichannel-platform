@@ -5,7 +5,7 @@ const VERSION_ARG = '--desktop-app-version=';
 const appVersion = process.argv.find((a) => a.startsWith(VERSION_ARG))?.slice(VERSION_ARG.length) ?? '0.0.0';
 
 const arg = (prefix: string): string => process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length) ?? '';
-const branch = { pilotBranchId: arg('--desktop-pilot-branch-id='), whatsAppUrl: arg('--desktop-branch-whatsapp-url=') };
+const branch = { pilotBranchId: arg('--desktop-pilot-branch-id=') };
 
 const ACTIVITY_THROTTLE_MS = 5000;
 let lastActivityPing = 0;
