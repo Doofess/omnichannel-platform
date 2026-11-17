@@ -40,7 +40,7 @@ Check each release after building it (a dry run is enough) or after publishing:
 
 The build inlines every `MAIN_VITE_*` variable it is given, so `apps/desktop/.env.staging.op` lists only the values `apps/desktop/src/main/config.ts` reads. `apps/desktop/test/main/noBuiltInBranchDetails.test.ts` guards the two source files that held such values before.
 
-The installer search does not cover what the API serves. The API host is in the build and the API lists every branch without sign-in (`GET /api/v1/public/branches`), so the branch record of the environment a public build points at is public too. Staging therefore holds made-up branch details (D448, `scripts/staging/fictional-branch-details.sql`). Whenever the paused staging project is restored, run that script first, in the dashboard's SQL editor, before anything else uses staging: the API serves the branch record from the moment the database is back. Also check `GET /api/v1/public/branches` and the branch page on the staging host after any staging branch setup. `pnpm branch-setup plan` on staging then reports `differs` for the name, WhatsApp number and address; that is expected.
+The installer search does not cover what the API serves. The API host is in the build and the API lists every branch without sign-in (`GET /api/v1/public/branches`), so the branch record of the environment a public build points at is public too. Staging is therefore to hold made-up branch details (D448). That change is not built yet (issue #132), so the paused staging project is not restored until it is ready: the restore and the change happen in one step, on the user's go-ahead, because the API serves the branch record from the moment the database is back. After any staging branch setup, read `GET /api/v1/public/branches` and the branch page on the staging host.
 
 ## Installing
 
@@ -56,11 +56,11 @@ Publish a higher version built from the older commit. Never delete a release to 
 
 The one reason to delete a release is that it holds something that must not be public: something the search in "What a release must not hold" finds, or a secret (D447). It is never a way to roll back. In this order:
 1. Publish the replacement and run that search on it.
-2. Ask the user and wait for their answer; a deleted release cannot be brought back.
+2. Ask the user and wait for their answer; a deleted release cannot be brought back. Keep a private copy of one older installer for step 4.
 3. `gh release delete v<version> --repo Doofess/gymbro-desktop-releases --cleanup-tag`.
-4. Check that `https://github.com/Doofess/gymbro-desktop-releases/releases/latest/download/latest.yml` names the replacement, then update a PC that is on an older version and look at its update log.
+4. Check that `https://github.com/Doofess/gymbro-desktop-releases/releases/latest/download/latest.yml` names the replacement, then update a PC that is on an older version (or install the kept copy and let it update) and look at its update log.
 
-What to expect on a PC with an older version, from electron-updater's code and not yet seen by hand here (step 4 was not done after the November 17, 2026 deletion): the app reads `latest.yml` from the latest release, cannot fetch the deleted version's `.blockmap` for a partial download, logs "Cannot download differentially, fallback to full download" and downloads the whole installer. A download of a deleted version that was under way fails, and the next update check starts from `latest.yml` again.
+What to expect on a PC with an older version, from electron-updater's code and not yet seen by hand here (after the November 17, 2026 deletion only the `latest.yml` half of step 4 was done, and no older installer was set aside): the app reads `latest.yml` from the latest release, cannot fetch the deleted version's `.blockmap` for a partial download, logs "Cannot download differentially, fallback to full download" and downloads the whole installer. A download of a deleted version that was under way fails, and the next update check starts from `latest.yml` again.
 
 ## When signing is ready (W1 closed)
 

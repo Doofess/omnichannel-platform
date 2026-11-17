@@ -4472,3 +4472,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** review of the new head, then merge.
 
 **Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.
+
+## November 17, 2026 — Claude — review round 3 of PR 131: the staging script leaves it (D447, D448)
+
+**Changed:** the third review (head `d60c79b8`) still found gaps in the staging script: nothing but a comment stops it on production (the ids are the same everywhere), the photos are unlinked without being retired, and its check skips the Hebrew name and address. After three rounds Claude asked the user, who chose to split. `scripts/staging/fictional-branch-details.sql` is removed from this pull request and the work is issue #132, with the draft and the open points in it. Docs: D448 and `docs/pilot/DESKTOP_RELEASE.md` no longer name the script and state one rule (restore and change in one step, on the user's go-ahead; staging stays paused until the change is ready); `docs/STATUS.md` and `docs/INFRASTRUCTURE.md` say where they describe release 0.2.0 that it is removed and that the minimum version was not raised; the runbook says to keep one older installer before deleting and that this was not done on November 17.
+
+**Decision source:** the user, November 17, 2026, asked how to go on after the third review: "Split it (Recommended)". The earlier entries of this pull request that describe the script as part of it are superseded by this one.
+
+**Verification:** by Claude: `git status` shows the script deleted and no other file of `scripts/` changed; the docs were patched by exact replacement, each matched once. Nothing was run against staging at any point. Still not seen: a PC on an older version updating to v0.2.1; no older installer is kept in the public repository, and whether a copy remains in a local `apps/desktop/release` folder was not checked.
+
+**Open questions / blockers:** issue #132 before staging is restored. Whether to raise `DESKTOP_MIN_VERSION` to 0.2.1 so that every staging PC leaves the builds that hold the branch's WhatsApp link (a deploy, the user's call).
+
+**Next action:** review of the new head, then merge; then issue #132 when the user wants staging back.
+
+**Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.
