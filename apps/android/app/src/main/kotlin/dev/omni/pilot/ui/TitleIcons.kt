@@ -7,7 +7,8 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /**
- * The icons beside screen titles in the floating title bar (D437). Material Icons, outlined, 24 px
+ * The icons beside screen titles in the floating title bar (D437) and, for the five tabs, in the bottom bar. Material
+ * Icons, outlined, 24 px
  * (google/material-design-icons, Apache 2.0), built from path data: the icon library on the classpath
  * (`material-icons-core`) has only five of them. Each vector is built the first time it is shown. The Windows app draws
  * the same path strings (`apps/desktop/src/renderer/ui/TitleIcon.tsx`), and its test `titleIcon.test.tsx` fails when a

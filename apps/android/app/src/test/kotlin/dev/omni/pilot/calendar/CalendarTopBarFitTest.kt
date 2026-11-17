@@ -62,6 +62,13 @@ class CalendarTopBarFitTest {
         icons().assertCountEquals(0)
     }
 
+    @Test fun `a long title never has the icon beside it, not even for its first frame`() {
+        rule.mainClock.autoAdvance = false
+        show(CalendarView.week, longWeek(), Lang.en)
+        icons().assertCountEquals(0)
+        assertFalse("the title is cut", titleIsCut())
+    }
+
     @Test fun `a one-month title keeps the icon`() {
         show(CalendarView.month, LocalDate.of(JerusalemTime.today().year, 9, 15), Lang.en)
         rule.waitForIdle()

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,14 +30,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.omni.pilot.appointments.CalendarView
@@ -97,23 +100,31 @@ fun CalendarTopBar(
     val todayWord = str(K.APPOINTMENTS_TODAY)
     val menuWord = str(K.CALENDAR_VIEW_LABEL)
     val title = calendarTitle(view, selected)
-    // The icon gives way to a title that needs its room (a week across two months on a narrow phone): once the title is
-    // cut with the icon beside it, the icon stays out until the title or the screen width changes.
-    var crowded by remember(title, LocalConfiguration.current.screenWidthDp) { mutableStateOf(false) }
+    val titleStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+    val measurer = rememberTextMeasurer()
+    val iconRoom = with(LocalDensity.current) { (28.dp + 8.dp).roundToPx() }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (!crowded) {
-            Icon(TitleIcons.DateRange, contentDescription = null, tint = c.text, modifier = Modifier.size(28.dp).testTag("title-icon"))
+        // The icon gives way to a title that needs its room (a week across two months on a narrow phone). The title is
+        // measured in the room the icon would leave it before anything is drawn, so the icon never shows beside a title
+        // it would cut, and the answer follows the width, the text and the font size with nothing remembered.
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val left = constraints.maxWidth - iconRoom
+            val withIcon = left > 0 &&
+                !measurer.measure(title, titleStyle, TextOverflow.Ellipsis, maxLines = 2, constraints = Constraints(maxWidth = left)).hasVisualOverflow
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (withIcon) {
+                    Icon(TitleIcons.DateRange, contentDescription = null, tint = c.text, modifier = Modifier.size(28.dp).testTag("title-icon"))
+                }
+                Text(
+                    title,
+                    color = c.text,
+                    style = titleStyle,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).semantics { heading() }.testTag("calendar-title"),
+                )
+            }
         }
-        Text(
-            title,
-            color = c.text,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { if (it.hasVisualOverflow) crowded = true },
-            modifier = Modifier.weight(1f).semantics { heading() }.testTag("calendar-title"),
-        )
         if (onToday != null) {
             Surface(
                 onClick = onToday,
