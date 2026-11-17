@@ -46,8 +46,8 @@ describe('bearer token', () => {
     const body = (await res.json()) as {
       data: { actor: Record<string, unknown>; session: Record<string, unknown> };
     };
-    expect(body.data.actor).toEqual({ accountId: userId, sessionId, role: 'account' });
-    expect(body.data.session).toMatchObject({ accountId: userId, sessionId, accessState: 'enabled' });
+    expect(body.data.actor).toEqual({ accountId: userId, sessionId, role: 'account', viewerLang: 'he' });
+    expect(body.data.session).toMatchObject({ accountId: userId, sessionId, accessState: 'enabled', language: 'he' });
   });
 
   it('missing bearer → 401 UNAUTHENTICATED', async () => {

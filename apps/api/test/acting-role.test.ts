@@ -197,6 +197,7 @@ describe('acting-role resolution', () => {
       role: 'member',
       orgId: b.orgId,
       branchId: b.branchId,
+      viewerLang: 'he',
     });
   });
 

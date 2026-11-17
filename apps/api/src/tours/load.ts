@@ -60,7 +60,7 @@ export async function selectTours(tx: Tx, q: TourQuery): Promise<TourRow[]> {
   }
   const rows = await tx.execute<TourRow>(sql`
     select t.id::text as id, t.branch_id::text as branch_id, t.giver_staff_id::text as giver_staff_id,
-      (select sm.display_name from app.staff_members sm where sm.id = t.giver_staff_id) as giver_name,
+      (select app.shown_name(sm.name_he, sm.name_en) from app.staff_members sm where sm.id = t.giver_staff_id) as giver_name,
       to_char(t.starts_at at time zone 'UTC', ${TS}) as starts_at,
       to_char(t.ends_at at time zone 'UTC', ${TS}) as ends_at,
       t.status, e.erased as guest_erased,
@@ -68,7 +68,7 @@ export async function selectTours(tx: Tx, q: TourQuery): Promise<TourRow[]> {
       case when e.erased then null else t.guest_phone_e164 end as guest_phone_e164,
       t.attended, t.joined, t.joined_source, t.cancel_reason,
       case when e.erased then null else t.cancel_note end as cancel_note,
-      (select sm.display_name from app.staff_members sm where sm.id = t.created_by_staff_id) as created_by_name,
+      (select app.shown_name(sm.name_he, sm.name_en) from app.staff_members sm where sm.id = t.created_by_staff_id) as created_by_name,
       t.version::int as version
     from app.tours t
     cross join lateral (
@@ -131,13 +131,13 @@ export async function hoursForRows(
 /** The branch's active receptionists with a writable grant: the only people who can give a tour (D396). */
 export async function listGivers(tx: Tx, branchId: string): Promise<{ staff_id: string; display_name: string }[]> {
   const rows = await tx.execute<{ staff_id: string; display_name: string }>(sql`
-    select sm.id::text as staff_id, sm.display_name
+    select sm.id::text as staff_id, app.shown_name(sm.name_he, sm.name_en) as display_name
     from app.staff_members sm
     where sm.state = 'active'
       and exists (select 1 from app.staff_role_grants g
                    where g.staff_id = sm.id and g.branch_id = ${branchId}::uuid and g.role = ${ROLE.receptionist}
                      and g.can_write and g.revoked_at is null)
-    order by sm.display_name, sm.id`);
+    order by app.shown_name(sm.name_he, sm.name_en), sm.id`);
   return [...rows];
 }
 

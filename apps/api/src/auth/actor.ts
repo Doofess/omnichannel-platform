@@ -86,10 +86,10 @@ async function assertRole(db: Db, ctx: ActorContext & { role: BranchRole }): Pro
  */
 export function actingRoleMiddleware(deps: Pick<AppDeps, 'db'>): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const { accountId, sessionId } = c.get('session');
+    const { accountId, sessionId, language: viewerLang } = c.get('session');
     const branch = BRANCH_ROUTE.exec(c.req.path);
     if (branch?.[1] === undefined) {
-      c.set('actor', { accountId, sessionId, role: 'account' });
+      c.set('actor', { accountId, sessionId, role: 'account', viewerLang });
       return next();
     }
     const claimed = c.req.header('x-acting-role');
@@ -99,7 +99,7 @@ export function actingRoleMiddleware(deps: Pick<AppDeps, 'db'>): MiddlewareHandl
     if (!UUID.test(branchId)) throw new DomainError('NOT_FOUND');
     const orgId = await branchOrg(deps.db, accountId, branchId);
     if (orgId === null) throw new DomainError('NOT_FOUND');
-    const actor = { accountId, sessionId, role, orgId, branchId };
+    const actor = { accountId, sessionId, role, orgId, branchId, viewerLang };
     await assertRole(deps.db, actor);
     c.set('actor', actor);
     return next();

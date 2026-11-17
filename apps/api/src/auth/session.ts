@@ -7,6 +7,8 @@ export interface SessionInfo {
   accountId: string;
   sessionId: string;
   accessState: 'enabled' | 'recovery_locked';
+  /** The account's saved language; the viewer language of every read (L16). */
+  language: 'he' | 'en';
 }
 
 interface SessionRow extends Record<string, unknown> {
@@ -15,6 +17,7 @@ interface SessionRow extends Record<string, unknown> {
   account_epoch: string;
   unexpired: boolean;
   access_state: string;
+  language: string;
 }
 
 /**
@@ -42,7 +45,7 @@ export async function resolveSession(db: Db, token: VerifiedToken): Promise<Sess
 
     const rows = await tx.execute<SessionRow>(sql`
       select s.state, s.security_epoch::text as session_epoch, a.security_epoch::text as account_epoch,
-             s.expires_at > now() as unexpired, a.access_state
+             s.expires_at > now() as unexpired, a.access_state, a.preferred_language as language
       from app.session_access s
       join app.app_accounts a on a.id = s.account_id
       where s.id = ${sessionId}::uuid and s.account_id = ${accountId}::uuid`);
@@ -58,6 +61,6 @@ export async function resolveSession(db: Db, token: VerifiedToken): Promise<Sess
     }
     // A session that passed the fence slides back to 90 days once it was last seen over a day ago (a no-op otherwise).
     await tx.execute(sql`select app.session_touch(${sessionId}::uuid)`);
-    return { accountId, sessionId, accessState: row.access_state };
+    return { accountId, sessionId, accessState: row.access_state, language: row.language === 'en' ? 'en' : 'he' };
   });
 }

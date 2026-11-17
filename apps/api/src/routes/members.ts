@@ -66,18 +66,18 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
         // An all-digit term also matches the client number by prefix (D286). It is digits only, so it holds no LIKE wildcard.
         const byNumber = /^[0-9]+$/.test(term) ? sql` or cn.client_number like ${term + '%'}` : sql``;
         where.push(
-          sql`(position(lower(${term}::text) in lower(c.display_name)) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber})`,
+          sql`(position(lower(${term}::text) in lower(coalesce(c.name_he, ''))) > 0 or position(lower(${term}::text) in lower(coalesce(c.name_en, ''))) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber})`,
         );
       }
       if (query.phone_e164 !== undefined) where.push(sql`m.phone_e164 = ${query.phone_e164}`);
       if (query.assigned_trainer_id !== undefined) where.push(sql`ta.trainer_staff_id = ${query.assigned_trainer_id}::uuid`);
       if (query.active !== undefined) where.push(sql`m.active = ${query.active === 'true'}`);
-      if (after !== null) where.push(sql`(c.display_name, m.id) > (${after[0]!}::text, ${after[1]!}::uuid)`);
+      if (after !== null) where.push(sql`(app.shown_name(c.name_he, c.name_en), m.id) > (${after[0]!}::text, ${after[1]!}::uuid)`);
       const fetched = await loadMemberViews(
         tx,
         actor,
         where,
-        sql`order by c.display_name, m.id limit ${limit + 1}`,
+        sql`order by app.shown_name(c.name_he, c.name_en), m.id limit ${limit + 1}`,
         today,
       );
       return paginate(fetched, limit, (m) => [m.display_name, m.id]);

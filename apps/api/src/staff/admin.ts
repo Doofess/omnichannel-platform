@@ -41,7 +41,7 @@ type RowSet = { staff_id: string; staff_number: number; display_name: string; ph
  */
 async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
   const rows = await tx.execute<RowSet>(sql`
-    select sm.id::text as staff_id, sm.staff_number, sm.display_name, sm.phone_e164, sm.state, sm.version::int as version,
+    select sm.id::text as staff_id, sm.staff_number, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.phone_e164, sm.state, sm.version::int as version,
            g.role
     from app.staff_members sm
     ${staffId === null ? sql`join` : sql`left join`} app.staff_role_grants g

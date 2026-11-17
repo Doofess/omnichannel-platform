@@ -56,8 +56,8 @@ export async function memberPurchases(tx: Tx, actor: ActorContext, memberId: str
   const rows = await tx.execute<HistoryRow>(sql`
     select s.id::text as sale_id, s.source, s.kind, s.size::int as size, s.level::int as level,
            s.price_minor::text as price_minor, s.sold_on::text as sold_on,
-           s.sold_by_staff_id::text as seller_id, st.display_name as seller_name, s.reason,
-           pm.id::text as partner_id, pc.display_name as partner_name
+           s.sold_by_staff_id::text as seller_id, app.shown_name(st.name_he, st.name_en) as seller_name, s.reason,
+           pm.id::text as partner_id, app.shown_name(pc.name_he, pc.name_en) as partner_name
     from app.package_sales s
     left join app.staff_members st on st.organization_id = s.organization_id and st.id = s.sold_by_staff_id
     left join app.couples cp

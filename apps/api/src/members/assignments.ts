@@ -35,7 +35,7 @@ type AssignmentRow = {
 };
 
 const ASSIGNMENT_COLUMNS = sql`ta.id::text as id, ta.member_id::text as member_id, ta.trainer_staff_id::text as trainer_staff_id,
-  (select s.display_name from app.staff_members s where s.id = ta.trainer_staff_id) as trainer_display_name,
+  (select app.shown_name(s.name_he, s.name_en) from app.staff_members s where s.id = ta.trainer_staff_id) as trainer_display_name,
   to_char(ta.valid_from at time zone 'UTC', ${TS}) as valid_from,
   to_char(ta.valid_until at time zone 'UTC', ${TS}) as valid_until, ta.reason`;
 

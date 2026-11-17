@@ -32,7 +32,7 @@ export async function currentConsultant(tx: Tx, memberId: string): Promise<strin
 export async function currentConsultantCard(tx: Tx, memberId: string): Promise<{ staff_id: string; display_name: string } | null> {
   const rows = await tx.execute<{ consultant: string; name: string | null }>(sql`
     select ca.consultant_staff_id::text as consultant,
-           (select s.display_name from app.staff_members s where s.id = ca.consultant_staff_id) as name
+           (select app.shown_name(s.name_he, s.name_en) from app.staff_members s where s.id = ca.consultant_staff_id) as name
     from app.consultant_assignments ca
     where ca.member_id = ${memberId}::uuid and ca.valid_from <= now() and (ca.valid_until is null or ca.valid_until > now())
     order by ca.valid_from desc limit 1`);
@@ -122,7 +122,7 @@ export async function listConsultantAssignments(tx: Tx, actor: ActorContext, mem
   if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
   const rows = await tx.execute<ConsultantAssignment>(sql`
     select ca.id::text as id, ca.member_id::text as member_id, ca.consultant_staff_id::text as consultant_staff_id,
-      coalesce((select s.display_name from app.staff_members s where s.id = ca.consultant_staff_id), '') as consultant_display_name,
+      coalesce((select app.shown_name(s.name_he, s.name_en) from app.staff_members s where s.id = ca.consultant_staff_id), '') as consultant_display_name,
       to_char(ca.valid_from at time zone 'UTC', ${TS}) as valid_from,
       to_char(ca.valid_until at time zone 'UTC', ${TS}) as valid_until, ca.reason
     from app.consultant_assignments ca
