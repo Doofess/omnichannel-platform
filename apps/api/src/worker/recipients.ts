@@ -1,4 +1,4 @@
-import { formFromAccount, type Form, type Language } from '@omni/booking-domain';
+import { formFromAccount, type Form, type Language, type SpokenName } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
 import type { Tx } from '../db/client.js';
@@ -16,12 +16,14 @@ export type Recipient = {
   accountBlocked: boolean;
   language: Language;
   form: Form;
-  displayName: string;
+  /** The person's name in each language: the other language's name when there is only one (`app.name_in`). */
+  name: SpokenName;
 };
 
 type Row = {
   id: string;
-  display_name: string;
+  name_he_first: string;
+  name_en_first: string;
   account_id: string | null;
   access_state: string | null;
   language: string | null;
@@ -44,7 +46,9 @@ export async function resolveRecipient(
 ): Promise<Recipient | null> {
   if ('memberId' in who) {
     const rows = await tx.execute<Row>(sql`
-      select m.id::text as id, c.display_name, b.account_id::text as account_id, a.access_state,
+      select m.id::text as id,
+             app.name_in(c.name_he, c.name_en, 'he') as name_he_first, app.name_in(c.name_he, c.name_en, 'en') as name_en_first,
+             b.account_id::text as account_id, a.access_state,
              a.preferred_language as language, a.form_of_address as account_form, c.form_of_address as own_form
       from app.member_records m
       join app.customers c on c.id = m.customer_id
@@ -62,11 +66,13 @@ export async function resolveRecipient(
       accountBlocked: r.account_id !== null && r.access_state !== 'enabled',
       language: toLanguage(r.language),
       form: formFromAccount(r.account_form ?? r.own_form),
-      displayName: r.display_name,
+      name: { he: r.name_he_first, en: r.name_en_first },
     };
   }
   const rows = await tx.execute<Row>(sql`
-    select s.id::text as id, s.display_name, s.account_id::text as account_id, a.access_state,
+    select s.id::text as id,
+           app.name_in(s.name_he, s.name_en, 'he') as name_he_first, app.name_in(s.name_he, s.name_en, 'en') as name_en_first,
+           s.account_id::text as account_id, a.access_state,
            a.preferred_language as language, a.form_of_address as account_form, s.form_of_address as own_form
     from app.staff_members s
     left join app.app_accounts a on a.id = s.account_id
@@ -87,7 +93,7 @@ export async function resolveRecipient(
     accountBlocked: r.account_id !== null && r.access_state !== 'enabled',
     language: toLanguage(r.language),
     form: formFromAccount(r.account_form ?? r.own_form),
-    displayName: r.display_name,
+    name: { he: r.name_he_first, en: r.name_en_first },
   };
 }
 

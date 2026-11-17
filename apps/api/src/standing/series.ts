@@ -311,9 +311,9 @@ type SeriesBase = {
 };
 
 const SERIES_COLUMNS = sql`s.id::text as id, s.version::int as version, s.member_id::text as member_id,
-  (select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id where m.id = s.member_id) as member_name,
+  (select app.shown_name(c.name_he, c.name_en) from app.member_records m join app.customers c on c.id = m.customer_id where m.id = s.member_id) as member_name,
   s.partner_member_id::text as partner_member_id,
-  (select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id where m.id = s.partner_member_id) as partner_name,
+  (select app.shown_name(c.name_he, c.name_en) from app.member_records m join app.customers c on c.id = m.customer_id where m.id = s.partner_member_id) as partner_name,
   s.appointment_type_id::text as appointment_type_id, s.books_from::text as books_from, s.state, s.stop_reason`;
 
 type SlotRow = { series_id: string; id: string; weekday: number; local_time: string; duration_minutes: number };

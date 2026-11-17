@@ -107,6 +107,33 @@ describe('withActor', () => {
     expect(rows[0]).toEqual({ role: hostile, member: null });
   });
 
+  it('viewer_language_is_transaction_local: an English viewer leaves nothing on the pooled connection (L16)', async () => {
+    const db = pooled(1);
+    const { userId, sessionId } = await newUser();
+    const read = (tx: Parameters<Parameters<typeof withActor>[2]>[0]) =>
+      tx.execute(sql`
+        select coalesce(current_setting('app.viewer_lang', true), '') as lang,
+               app.shown_name('דנה', 'Dana') as shown`);
+    const en = await withActor(db, { accountId: userId, sessionId, role: 'account', viewerLang: 'en' }, read);
+    expect(en[0]).toEqual({ lang: 'en', shown: 'Dana' });
+    // max: 1, so the next request runs on the connection the English transaction used.
+    const after = await db.execute(sql`select coalesce(current_setting('app.viewer_lang', true), '') as lang`);
+    expect(after[0]).toEqual({ lang: '' });
+    // A request with no language (or Hebrew) sees Hebrew first, not the previous viewer's English.
+    const none = await withActor(db, { accountId: userId, sessionId, role: 'account' }, read);
+    expect(none[0]).toEqual({ lang: 'he', shown: 'דנה' });
+  });
+
+  it('withAccount sets the viewer language only when its caller passes one (L16)', async () => {
+    const db = pooled(1);
+    const { userId } = await newUser();
+    const read = (tx: Parameters<Parameters<typeof withAccount>[2]>[0]) =>
+      tx.execute(sql`select coalesce(current_setting('app.viewer_lang', true), '') as lang`);
+    expect((await withAccount(db, userId, read))[0]).toEqual({ lang: '' });
+    expect((await withAccount(db, userId, read, 'en'))[0]).toEqual({ lang: 'en' });
+    expect((await db.execute(sql`select coalesce(current_setting('app.viewer_lang', true), '') as lang`))[0]).toEqual({ lang: '' });
+  });
+
   it('withActor rejects role operator', async () => {
     const db = pooled(1);
     const transaction = vi.spyOn(db, 'transaction');

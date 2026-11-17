@@ -13,6 +13,9 @@ export type MemberCardRow = {
   id: string;
   branch_id: string;
   display_name: string;
+  /** The stored names (L16); `display_name` is the one in the viewer's language. Staff viewers get both in the body. */
+  name_he?: string | null;
+  name_en?: string | null;
   form_of_address: string | null;
   phone_e164: string;
   /**
@@ -32,12 +35,12 @@ export type MemberCardRow = {
   couple_id: string | null;
 };
 
-export const MEMBER_COLUMNS = sql`m.id::text as id, m.branch_id::text as branch_id, c.display_name, c.form_of_address,
+export const MEMBER_COLUMNS = sql`m.id::text as id, m.branch_id::text as branch_id, app.shown_name(c.name_he, c.name_en) as display_name, c.name_he, c.name_en, c.form_of_address,
   m.phone_e164, cn.client_number, m.active, m.membership_expires_on::text as membership_expires_on, m.admission_state,
   m.version::int as version, ta.trainer_staff_id::text as trainer_id,
-  (select s.display_name from app.staff_members s where s.id = ta.trainer_staff_id) as trainer_name,
+  (select app.shown_name(s.name_he, s.name_en) from app.staff_members s where s.id = ta.trainer_staff_id) as trainer_name,
   ca.consultant_staff_id::text as consultant_id,
-  (select s.display_name from app.staff_members s where s.id = ca.consultant_staff_id) as consultant_name,
+  (select app.shown_name(s.name_he, s.name_en) from app.staff_members s where s.id = ca.consultant_staff_id) as consultant_name,
   m.couple_id::text as couple_id`;
 
 /** The member's customer and current trainer assignment (database clock), the base of every member query. */
@@ -85,6 +88,8 @@ export function projectMember(
     form_of_address: row.form_of_address,
     phone_e164: row.phone_e164,
     ...(viewer === 'staff' && typeof row.client_number === 'string' ? { client_number: row.client_number } : {}),
+    ...(viewer === 'staff' && typeof row.name_he === 'string' ? { name_he: row.name_he } : {}),
+    ...(viewer === 'staff' && typeof row.name_en === 'string' ? { name_en: row.name_en } : {}),
     active: row.active,
     membership_expires_on: row.membership_expires_on,
     membership_current: expiry === null || Temporal.PlainDate.compare(today, expiry) <= 0,
@@ -180,7 +185,7 @@ async function partnersOf(tx: Tx, viewer: Viewer, rows: readonly MemberCardRow[]
   }
   const list = sql.join(linked.map((r) => sql`${r.id}::uuid`), sql`, `);
   const found = await tx.execute<{ member_id: string; partner_id: string; display_name: string }>(sql`
-    select m.id::text as member_id, p.id::text as partner_id, c.display_name
+    select m.id::text as member_id, p.id::text as partner_id, app.shown_name(c.name_he, c.name_en) as display_name
     from app.member_records m
     join app.member_records p
       on p.organization_id = m.organization_id and p.branch_id = m.branch_id and p.couple_id = m.couple_id and p.id <> m.id

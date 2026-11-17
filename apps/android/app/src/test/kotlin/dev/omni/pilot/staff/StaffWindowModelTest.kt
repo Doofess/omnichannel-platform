@@ -48,7 +48,7 @@ class StaffWindowModelTest {
     }
 
     private fun StaffWindowModel.fillAdd(roles: List<String> = listOf("trainer")) {
-        setName("  Noa Levi ")
+        setNameEn("  Noa Levi ")
         setPhone("050-123 4567")
         for (x in roles) toggle(x)
         next()
@@ -68,11 +68,11 @@ class StaffWindowModelTest {
 
     @Test fun `add refuses an empty name with no text, a bad phone and no role, and sends nothing`() = runBlocking {
         val m = model(StaffMode.Add, row = null)
-        m.setName("   ")
+        m.setNameEn("   ")
         m.setPhone("12345")
         m.next()
         val s = m.state.value
-        assertTrue(s.nameError)
+        assertTrue(s.namesMissing)
         assertTrue(s.phoneError)
         assertTrue(s.rolesError)
         assertFalse(s.confirming)
@@ -90,7 +90,8 @@ class StaffWindowModelTest {
         m.press()
         awaitUntil { m.state.value.done != null }
         val b = body(STAFF)
-        assertEquals("Noa Levi", b["display_name"]!!.jsonPrimitive.content)
+        assertEquals("Noa Levi", b["name_en"]!!.jsonPrimitive.content)
+        assertFalse("display_name" in b)
         assertEquals("+972501234567", b["phone_e164"]!!.jsonPrimitive.content)
         assertEquals(listOf("consultant", "trainer"), b["roles"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertFalse("nothing chosen sends no form field", "form_of_address" in b)
@@ -99,9 +100,24 @@ class StaffWindowModelTest {
         assertEquals(1, stale)
     }
 
+    @Test fun add_sends_two_names() = runBlocking {
+        fake.on("POST", STAFF, Answer.ok(StaffFixtures.row("s5", 20, "Noa Levi", listOf("trainer"))))
+        val m = model(StaffMode.Add, row = null)
+        m.setNameHe("  נועה לוי ")
+        m.setNameEn("Noa Levi")
+        m.setPhone("050-123 4567")
+        m.toggle("trainer")
+        m.next()
+        m.press()
+        val b = body(STAFF)
+        assertEquals("נועה לוי", b["name_he"]!!.jsonPrimitive.content)
+        assertEquals("Noa Levi", b["name_en"]!!.jsonPrimitive.content)
+        assertFalse("display_name" in b)
+    }
+
     @Test fun `nothing is sent before the confirmation step`() = runBlocking {
         val m = model(StaffMode.Add, row = null)
-        m.setName("Noa")
+        m.setNameEn("Noa")
         m.setPhone("0501234567")
         m.toggle("trainer")
         m.confirm()

@@ -1,3 +1,4 @@
+import { nameIn } from '@omni/api-contract';
 import type postgres from 'postgres';
 import type { OperatorContext } from './db.js';
 import type { DigestInput } from './digest.js';
@@ -20,13 +21,13 @@ function scoped(ctx: OperatorContext): { orgId: string; branchId: string } {
 }
 
 /**
- * Creates the batch (`uploaded`, source `legacy`, template 1, no mappings yet) and one skeleton row per file row: the
+ * Creates the batch (`uploaded`, source `legacy`, the file's template version, no mappings yet) and one skeleton row per file row: the
  * row number and `pending`, nothing else. Excluded people's details never reach the database (plan item 3).
  */
 export async function stageBatch(
   tx: Tx,
   ctx: OperatorContext,
-  a: { checksum: Buffer; cutover: string; memberRows: number[]; packageRows: number[] },
+  a: { checksum: Buffer; cutover: string; templateVersion: number; memberRows: number[]; packageRows: number[] },
 ): Promise<string> {
   const { orgId, branchId } = scoped(ctx);
   const [batch] = await tx<{ id: string }[]>`
@@ -35,7 +36,7 @@ export async function stageBatch(
        trainer_mappings, state, row_count, valid_count, error_count, actor_role, actor_operator_id)
     values
       (${orgId}, ${branchId}, 'legacy', ${a.checksum},
-       (${a.cutover}::date::timestamp AT TIME ZONE 'Asia/Jerusalem'), 1,
+       (${a.cutover}::date::timestamp AT TIME ZONE 'Asia/Jerusalem'), ${a.templateVersion},
        '{}'::jsonb, 'uploaded', ${a.memberRows.length}, 0, 0, 'operator', ${ctx.operatorId}::uuid)
     returning id`;
   const id = batch!.id;
@@ -118,6 +119,8 @@ interface MemberOut {
   issues: string;
   key: string | null;
   name: string | null;
+  nameHe: string | null;
+  nameEn: string | null;
   phone: string | null;
   active: boolean | null;
   membershipExpiresOn: string | null;
@@ -155,7 +158,9 @@ function memberOut(m: IncludedMember): MemberOut {
     state: 'valid',
     issues: NO_ISSUES,
     key: m.clientId,
-    name: m.fullName,
+    name: nameIn(m.nameHe, m.nameEn, 'he'),
+    nameHe: m.nameHe,
+    nameEn: m.nameEn,
     phone: m.phone,
     active: m.active,
     membershipExpiresOn: m.membershipExpiresOn,
@@ -174,6 +179,8 @@ function excludedMember(rowNumber: number, issues: string): MemberOut {
     issues,
     key: null,
     name: null,
+    nameHe: null,
+    nameEn: null,
     phone: null,
     active: null,
     membershipExpiresOn: null,
@@ -246,6 +253,7 @@ export async function writeValidation(tx: Tx, ctx: OperatorContext, batchId: str
   const mrows = await tx`
     update app.import_rows r
        set state = x.state, issues = x.issues::jsonb, external_member_key = x.key, display_name = x.name,
+           name_he = x.name_he, name_en = x.name_en,
            phone_e164 = x.phone, active = x.active::boolean, membership_expires_on = x.mexp::date,
            trainer_external_key = x.tkey, mapped_trainer_staff_id = x.tstaff::uuid,
            consultant_external_key = x.ckey, mapped_consultant_staff_id = x.cstaff::uuid,
@@ -256,6 +264,8 @@ export async function writeValidation(tx: Tx, ctx: OperatorContext, batchId: str
              ${text(tx, members.map((m) => m.issues))}::text[],
              ${text(tx, members.map((m) => m.key))}::text[],
              ${text(tx, members.map((m) => m.name))}::text[],
+             ${text(tx, members.map((m) => m.nameHe))}::text[],
+             ${text(tx, members.map((m) => m.nameEn))}::text[],
              ${text(tx, members.map((m) => m.phone))}::text[],
              ${text(tx, members.map((m) => asText(m.active)))}::text[],
              ${text(tx, members.map((m) => m.membershipExpiresOn))}::text[],
@@ -264,7 +274,7 @@ export async function writeValidation(tx: Tx, ctx: OperatorContext, batchId: str
              ${text(tx, members.map((m) => m.consultantKey))}::text[],
              ${text(tx, members.map((m) => m.consultantStaffId))}::text[],
              ${text(tx, members.map((m) => m.partnerKey))}::text[])
-           as x (rn, state, issues, key, name, phone, active, mexp, tkey, tstaff, ckey, cstaff, pkey)
+           as x (rn, state, issues, key, name, name_he, name_en, phone, active, mexp, tkey, tstaff, ckey, cstaff, pkey)
      where r.batch_id = ${batchId}::uuid and r.row_number = x.rn`;
   if (mrows.count !== members.length) throw new Error('the staged member rows do not match the file');
 
@@ -363,7 +373,8 @@ export async function loadDigestInput(tx: Tx, batchId: string): Promise<DigestIn
     {
       row_number: number;
       key: string;
-      name: string;
+      name_he: string | null;
+      name_en: string | null;
       phone: string;
       active: boolean;
       mexp: string | null;
@@ -374,7 +385,7 @@ export async function loadDigestInput(tx: Tx, batchId: string): Promise<DigestIn
       pkey: string | null;
     }[]
   >`
-    select row_number, external_member_key as key, display_name as name, phone_e164 as phone, active,
+    select row_number, external_member_key as key, name_he, name_en, phone_e164 as phone, active,
            to_char(membership_expires_on, 'YYYY-MM-DD') as mexp, trainer_external_key as tkey,
            mapped_trainer_staff_id::text as tstaff, consultant_external_key as ckey,
            mapped_consultant_staff_id::text as cstaff, partner_external_key as pkey
@@ -384,7 +395,8 @@ export async function loadDigestInput(tx: Tx, batchId: string): Promise<DigestIn
   const members: IncludedMember[] = memberRows.map((r) => ({
     rowNumber: r.row_number,
     clientId: r.key,
-    fullName: r.name,
+    nameHe: r.name_he,
+    nameEn: r.name_en,
     phone: r.phone,
     active: r.active,
     membershipExpiresOn: r.mexp,

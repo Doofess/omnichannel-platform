@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readWorkbook } from '../src/reader.js';
 import { MEMBER_COLUMNS, SHEET } from '../src/template-v1.js';
+import { MEMBER_COLUMNS_V2 } from '../src/template-v2.js';
 import { buildWorkbook, syntheticMobile } from './support/workbook.js';
 
 const col = (key: string): number => MEMBER_COLUMNS.findIndex((c) => c.key === key) + 1;
+const col2 = (key: string): number => MEMBER_COLUMNS_V2.findIndex((c) => c.key === key) + 1;
 const member = (n: number, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
   client_id: String(1000 + n),
   full_name: `מנוי בדיקה ${n}`,
@@ -25,9 +27,78 @@ describe('readWorkbook', () => {
     await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'sheet_missing' });
   });
 
-  it('refuses_another_template_version', async () => {
-    const bytes = await buildWorkbook([], [], { version: 2 });
+  it('accepts_v1_and_v2', async () => {
+    const v1 = await readWorkbook(await buildWorkbook([member(1)], [], { version: 1 }));
+    expect(v1.templateVersion).toBe(1);
+    expect(v1.members[0]!.cells.full_name).toEqual({ kind: 'text', text: 'מנוי בדיקה 1' });
+    expect(v1.members[0]!.cells.name_he).toBeUndefined();
+
+    const v2 = await readWorkbook(
+      await buildWorkbook([{ client_id: '1001', name_he: 'דנה לוי', name_en: 'Dana Levi', phone: syntheticMobile(1).local, active: 'פעיל' }], [], {
+        version: 2,
+      }),
+    );
+    expect(v2.templateVersion).toBe(2);
+    expect(v2.members[0]!.cells.name_he).toEqual({ kind: 'text', text: 'דנה לוי' });
+    expect(v2.members[0]!.cells.name_en).toEqual({ kind: 'text', text: 'Dana Levi' });
+    expect(v2.members[0]!.cells.full_name).toBeUndefined();
+    expect(v2.members[0]!.cells.phone).toEqual({ kind: 'text', text: syntheticMobile(1).local });
+  });
+
+  it('rejects_v3', async () => {
+    const bytes = await buildWorkbook([], [], { version: 3 });
     await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'template_version' });
+    const zero = await buildWorkbook([], [], { version: 0 });
+    await expect(readWorkbook(zero)).rejects.toMatchObject({ code: 'template_version' });
+  });
+
+  it('a_v2_file_that_still_has_full_name_is_refused', async () => {
+    const bytes = await buildWorkbook([], [], {
+      version: 2,
+      edit: (wb) => {
+        const ws = wb.getWorksheet(SHEET.members)!;
+        // A version 2 file whose name_en column was turned back into the old full_name column.
+        ws.getCell(2, col2('name_en')).value = 'full_name';
+        ws.getCell(1, col2('name_en')).value = 'שם מלא';
+      },
+    });
+    await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'header_mismatch' });
+  });
+
+  it('a_v2_file_without_one_of_the_two_name_columns_is_refused', async () => {
+    for (const key of ['name_he', 'name_en']) {
+      const bytes = await buildWorkbook([], [], {
+        version: 2,
+        edit: (wb) => {
+          const ws = wb.getWorksheet(SHEET.members)!;
+          ws.getCell(2, col2(key)).value = null;
+          ws.getCell(1, col2(key)).value = null;
+        },
+      });
+      await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'header_mismatch' });
+    }
+  });
+
+  it('a_v1_file_with_the_v2_name_columns_is_refused', async () => {
+    const bytes = await buildWorkbook([], [], {
+      version: 1,
+      edit: (wb) => {
+        const ws = wb.getWorksheet(SHEET.members)!;
+        ws.getCell(2, MEMBER_COLUMNS.length + 1).value = 'name_he';
+        ws.getCell(1, MEMBER_COLUMNS.length + 1).value = 'שם מלא בעברית';
+      },
+    });
+    await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'header_mismatch' });
+  });
+
+  it('a_v2_label_that_does_not_match_its_key_is_refused', async () => {
+    const bytes = await buildWorkbook([], [], {
+      version: 2,
+      edit: (wb) => {
+        wb.getWorksheet(SHEET.members)!.getCell(1, col2('name_he')).value = 'שם מלא באנגלית';
+      },
+    });
+    await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'header_mismatch' });
   });
 
   it('refuses_a_label_that_does_not_match_its_key', async () => {

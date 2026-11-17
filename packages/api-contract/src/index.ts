@@ -14,6 +14,7 @@ export * from './standing.js';
 export * from './colours.js';
 export * from './observances.js';
 export * from './desktop.js';
+export * from './names.js';
 export * from './devices.js';
 export * from './imports.js';
 export * from './openapi/manifest.js';

@@ -133,7 +133,7 @@ async function openAdd(host: HTMLElement) {
   return dialog(host);
 }
 async function fillAdd(w: HTMLElement, phone = '050-123 4567') {
-  await typeText(field(w, 'Name'), '  New Person ');
+  await typeText(field(w, 'Full name in English'), '  New Person ');
   await typeText(field(w, 'Phone'), phone);
 }
 
@@ -179,10 +179,23 @@ describe('add', () => {
     expect(calls(call, 'createStaff')[0]!.slice(0, 3)).toEqual([
       'createStaff',
       'b1',
-      { display_name: 'New Person', phone_e164: '+972501234567', roles: ['consultant', 'trainer'] },
+      { name_en: 'New Person', phone_e164: '+972501234567', roles: ['consultant', 'trainer'] },
     ]);
     await vi.waitFor(() => expect(host.textContent).toContain('Staff member added'));
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+  });
+
+  it('add sends both names', async () => {
+    const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await typeText(field(w, 'Full name in Hebrew'), ' אדם חדש ');
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
+    expect(calls(call, 'createStaff')[0]![2]).toEqual({ name_he: 'אדם חדש', name_en: 'New Person', phone_e164: '+972501234567', roles: ['trainer'] });
   });
 
   it('sends the chosen form of address', async () => {
@@ -207,7 +220,7 @@ describe('add', () => {
     await press(w, 'Continue');
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(w.textContent).toContain('This number already belongs to another staff member.'));
-    expect(field(w, 'Name').value).toBe('  New Person ');
+    expect(field(w, 'Full name in English').value).toBe('  New Person ');
     expect(buttonByText(w, 'Continue')).not.toBeNull();
   });
 

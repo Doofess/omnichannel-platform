@@ -14,6 +14,7 @@ import {
   RevokeBody,
   RevokeSessionsBody,
   UpdateClientNumberBody,
+  UpdateMemberNamesBody,
   type SessionsRevoked,
 } from '@omni/api-contract';
 import { DomainError, PILOT_TIME_ZONE, localDateOf, STAFF_ROLES, type Permission } from '@omni/booking-domain';
@@ -28,6 +29,7 @@ import { runIdempotent } from '../ops/idempotency.js';
 import { listAssignments, reassignTrainer } from '../members/assignments.js';
 import { updateClientNumber } from '../members/client-number.js';
 import { listConsultantAssignments, reassignConsultant } from '../members/consultants.js';
+import { checkRawNames, updateMemberNames } from '../members/names.js';
 import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { grantFreeWorkout } from '../sales/free-workout.js';
 import { memberPurchases } from '../sales/history.js';
@@ -66,18 +68,18 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
         // An all-digit term also matches the client number by prefix (D286). It is digits only, so it holds no LIKE wildcard.
         const byNumber = /^[0-9]+$/.test(term) ? sql` or cn.client_number like ${term + '%'}` : sql``;
         where.push(
-          sql`(position(lower(${term}::text) in lower(c.display_name)) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber})`,
+          sql`(position(lower(${term}::text) in lower(coalesce(c.name_he, ''))) > 0 or position(lower(${term}::text) in lower(coalesce(c.name_en, ''))) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber})`,
         );
       }
       if (query.phone_e164 !== undefined) where.push(sql`m.phone_e164 = ${query.phone_e164}`);
       if (query.assigned_trainer_id !== undefined) where.push(sql`ta.trainer_staff_id = ${query.assigned_trainer_id}::uuid`);
       if (query.active !== undefined) where.push(sql`m.active = ${query.active === 'true'}`);
-      if (after !== null) where.push(sql`(c.display_name, m.id) > (${after[0]!}::text, ${after[1]!}::uuid)`);
+      if (after !== null) where.push(sql`(app.shown_name(c.name_he, c.name_en), m.id) > (${after[0]!}::text, ${after[1]!}::uuid)`);
       const fetched = await loadMemberViews(
         tx,
         actor,
         where,
-        sql`order by c.display_name, m.id limit ${limit + 1}`,
+        sql`order by app.shown_name(c.name_he, c.name_en), m.id limit ${limit + 1}`,
         today,
       );
       return paginate(fetched, limit, (m) => [m.display_name, m.id]);
@@ -100,6 +102,7 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     // By hand first: a malformed phone is PHONE_INVALID, then a malformed client number CLIENT_NUMBER_INVALID, before
     // the rest of the body is looked at. A missing or non-text number is INVALID_REQUEST (stringField).
     if (!PHONE_E164.test(stringField(raw, 'phone_e164'))) throw new DomainError('PHONE_INVALID');
+    checkRawNames(raw); // NAME_INVALID: no name, or a name in the wrong script (L16)
     if (!CLIENT_NUMBER.test(stringField(raw, 'client_number'))) throw new DomainError('CLIENT_NUMBER_INVALID');
     const body = parseBody(raw, RegisterMemberBody);
     return runIdempotent(c, 'member.register', body, async (tx) => {
@@ -152,6 +155,19 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'member.client_number', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 200, data: await updateClientNumber(tx, actor, id, body, operationId, today) };
+    });
+  });
+
+  // Whatever the body says (D442): whoever may register a member may edit that member's two names (members.edit_names).
+  routes.patch('/branches/:branch_id/members/:id/names', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
+    requirePermission(actor.role, 'members.edit_names');
+    const body = parseBody(await jsonObject(c), UpdateMemberNamesBody);
+    return runIdempotent(c, 'member.names', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await updateMemberNames(tx, actor, id, body, operationId, today) };
     });
   });
 

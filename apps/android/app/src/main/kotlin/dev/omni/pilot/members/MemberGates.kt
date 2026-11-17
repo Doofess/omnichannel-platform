@@ -29,6 +29,8 @@ data class MemberGates(
     val canSetActivity: Boolean = false,
     /** `members.edit_client_number` (D305): corrects the client number. */
     val canEditClientNumber: Boolean = false,
+    /** `members.edit_names` (L16): edits the Hebrew and English names. A trainer only for their own trainees; never on one's own record. */
+    val canEditNames: Boolean = false,
     /** `members.sessions_revoke`: signs the member out of all devices. */
     val canRevokeSessions: Boolean = false,
     /** `accounts.recover`: changes the member's phone number after an ID check. */
@@ -40,7 +42,7 @@ data class MemberGates(
  * except the trainer's own trainees, which is relational (the server's `entitled()`). [ownStaffId] is the acting trainer's
  * own staff id, null when they have none. [mayCouples] (`members.couples`) opens link and unlink; a personal package follows
  * `packages.sell` ([StaffPowers.sellsPersonal], D323). [ownMemberId] is the acting branch's `MeBranch.member_id`: on that
- * record session revoke and number change stay off.
+ * record session revoke, number change and names stay off.
  */
 fun memberGates(
     role: ActingRole,
@@ -79,6 +81,8 @@ fun memberGates(
         canAskFree = requests.requestFree && !requests.giveFree,
         canSetActivity = staff.setsActivity,
         canEditClientNumber = staff.editsClientNumber,
+        // A member never edits names, their own included; a trainer edits their own trainees only (the server answers NOT_FOUND otherwise).
+        canEditNames = staff.editsNames && !own && (!trainer || ownTrainee),
         // The actor never signs out or renumbers their own member record.
         canRevokeSessions = staff.revokesMemberSessions && !own,
         canRecover = staff.recoversAccounts && !own,

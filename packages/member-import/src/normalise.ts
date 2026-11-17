@@ -1,4 +1,4 @@
-import { CLIENT_NUMBER } from '@omni/api-contract';
+import { CLIENT_NUMBER, NAME_MAX, isEnglishName, isHebrewName, placeName } from '@omni/api-contract';
 import { normaliseText, type CellRead } from './cells.js';
 
 export type Norm<T> = { ok: true; value: T } | { ok: false; code: 'missing' | 'malformed' | 'invalid' };
@@ -19,7 +19,47 @@ export function clientId(c: CellRead): Norm<string> {
 }
 
 export function fullName(c: CellRead): Norm<string> {
-  return withText(c, (text) => ([...text].length <= 120 ? ok(text) : fail('invalid')));
+  return withText(c, (text) => ([...text].length <= NAME_MAX ? ok(text) : fail('invalid')));
+}
+
+export interface PersonNames {
+  name_he: string | null;
+  name_en: string | null;
+}
+
+type NameCode = 'missing' | 'malformed' | 'invalid';
+export type PersonNamesResult = { ok: true; value: PersonNames } | { ok: false; codes: NameCode[] };
+
+/**
+ * One name column of a version 2 file (D443): blank is no name, a cell of the wrong kind is `malformed`, text over
+ * NAME_MAX characters or in the wrong script (`isHebrewName` / `isEnglishName` of the API contract, the one letter
+ * rule) is `invalid`. The cell text is already trimmed and collapsed.
+ */
+function nameColumn(c: CellRead | undefined, fits: (name: string) => boolean): Norm<string | null> {
+  if (c === undefined || c.kind === 'blank') return ok(null);
+  if (c.kind !== 'text') return fail('malformed');
+  const text = normaliseText(c.text);
+  if (text === '') return ok(null);
+  return [...text].length <= NAME_MAX && fits(text) ? ok(text) : fail('invalid');
+}
+
+/**
+ * A member's two names from one row. Version 1 has one `full_name`, checked as before and placed by its letters
+ * (`placeName`); version 2 has `name_he` and `name_en`, each checked against the field rule, at least one present.
+ * A failure lists each distinct code once (`missing` only when both columns are empty).
+ */
+export function personNames(cells: Readonly<Record<string, CellRead>>, version: 1 | 2): PersonNamesResult {
+  if (version === 1) {
+    const name = fullName(cells['full_name'] ?? { kind: 'blank' });
+    return name.ok ? { ok: true, value: placeName(name.value) } : { ok: false, codes: [name.code] };
+  }
+  const he = nameColumn(cells['name_he'], isHebrewName);
+  const en = nameColumn(cells['name_en'], isEnglishName);
+  const codes: NameCode[] = [];
+  for (const r of [he, en]) if (!r.ok && !codes.includes(r.code)) codes.push(r.code);
+  if (codes.length > 0) return { ok: false, codes };
+  const value = { name_he: he.ok ? he.value : null, name_en: en.ok ? en.value : null };
+  return value.name_he === null && value.name_en === null ? { ok: false, codes: ['missing'] } : { ok: true, value };
 }
 
 /** Accepts 05XXXXXXXX, +9725XXXXXXXX and 9725XXXXXXXX with separators, or a number 5XXXXXXXX that lost its zero. Returns +9725XXXXXXXX. */

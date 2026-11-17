@@ -370,6 +370,90 @@ describe('import apply: collisions', () => {
   });
 });
 
+describe('import apply: names in two languages (L16)', () => {
+  // The standard file's five members, with the one name of each given as version 2 name columns. Row 4 (1237) is left
+  // out by its invalid phone, as in the standard file.
+  const v2Members = (w: ImportWorld): Record<string, unknown>[] => {
+    const names: Record<string, { name_he?: string; name_en?: string }> = {
+      '01234': { name_he: 'דנה לוי', name_en: 'Dana Levi' },
+      '1235': { name_he: 'רון כהן' },
+      '1236': { name_en: 'Maya Katz' },
+      '1237': { name_he: 'מנוי בדיקה ד' },
+      '1238': { name_he: 'נועה בדיקה', name_en: 'Noa Test' },
+    };
+    return STANDARD_FILE(w).members.map(({ full_name: _drop, ...rest }) => ({ ...rest, ...names[String(rest['client_id'])] }));
+  };
+
+  const customersByNumber = async (w: ImportWorld) =>
+    owner`
+      select cn.client_number as no, c.name_he, c.name_en, c.display_name
+      from app.customers c join app.customer_numbers cn on cn.customer_id = c.id
+      where cn.organization_id = ${w.b.orgId} order by cn.client_number`;
+
+  it('inserts_both_names', async () => {
+    const w = await seedImportWorld();
+    const std = STANDARD_FILE(w);
+    const env = importEnv(w.dir);
+    const file = await writeFile(w, v2Members(w), std.packages, { version: 2 });
+    const { id, digest } = await stageValidateApprove(w, env, file);
+
+    const staged = await owner`
+      select row_number, state, name_he, name_en, display_name from app.import_rows where batch_id = ${id} order by row_number`;
+    expect(staged.map((r) => [r['row_number'], r['state'], r['name_he'], r['name_en'], r['display_name']])).toEqual([
+      [3, 'valid', 'דנה לוי', 'Dana Levi', 'דנה לוי'],
+      [4, 'valid', 'רון כהן', null, 'רון כהן'],
+      [5, 'valid', null, 'Maya Katz', 'Maya Katz'],
+      [6, 'error', null, null, null],
+      [7, 'valid', 'נועה בדיקה', 'Noa Test', 'נועה בדיקה'],
+    ]);
+    const [batch] = await owner`select template_version from app.import_batches where id = ${id}`;
+    expect(batch?.['template_version']).toBe(2);
+
+    const r = await runCli(applyArgs(w, id, digest), env);
+    expect(r).toEqual({ code: 0, lines: [`batch ${id} applied: 4 members, 4 packages, 1 left out`] });
+    expect((await customersByNumber(w)).map((c) => [c['no'], c['name_he'], c['name_en'], c['display_name']])).toEqual([
+      ['01234', 'דנה לוי', 'Dana Levi', 'דנה לוי'],
+      ['1235', 'רון כהן', null, 'רון כהן'],
+      ['1236', null, 'Maya Katz', 'Maya Katz'],
+      ['1238', 'נועה בדיקה', 'Noa Test', 'נועה בדיקה'],
+    ]);
+  });
+
+  it('a_v1_file_places_its_one_name_by_its_letters', async () => {
+    const w = await seedImportWorld();
+    const std = STANDARD_FILE(w);
+    const members = std.members.map((m, i) => ({
+      ...m,
+      full_name: ['דנה לוי', 'Dana Levi', 'Moshe כהן', 'מנוי בדיקה ד', 'נועה בדיקה'][i],
+    }));
+    const env = importEnv(w.dir);
+    const { id, digest } = await stageValidateApprove(w, env, await writeFile(w, members, std.packages));
+    const [batch] = await owner`select template_version from app.import_batches where id = ${id}`;
+    expect(batch?.['template_version']).toBe(1);
+    expect((await runCli(applyArgs(w, id, digest), env)).code).toBe(0);
+    expect((await customersByNumber(w)).map((c) => [c['no'], c['name_he'], c['name_en'], c['display_name']])).toEqual([
+      ['01234', 'דנה לוי', null, 'דנה לוי'],
+      ['1235', null, 'Dana Levi', 'Dana Levi'],
+      ['1236', 'Moshe כהן', null, 'Moshe כהן'],
+      ['1238', 'נועה בדיקה', null, 'נועה בדיקה'],
+    ]);
+  });
+
+  it('a_name_changed_in_staging_after_approval_aborts_the_apply', async () => {
+    const w = await seedImportWorld();
+    const env = importEnv(w.dir);
+    const std = STANDARD_FILE(w);
+    const { id, digest } = await stageValidateApprove(w, env, await writeFile(w, v2Members(w), std.packages, { version: 2 }));
+    await owner.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.import_rows set name_en = 'Dana Other' where batch_id = ${id} and row_number = 3`;
+    });
+    const r = await runCli(applyArgs(w, id, digest), env);
+    expect(r).toEqual({ code: 1, lines: ['error IMPORT_APPROVAL_REQUIRED'] });
+    expect(await customersByNumber(w)).toHaveLength(0);
+  });
+});
+
 describe('import apply: size', () => {
   it('a_1000_member_batch_applies_in_one_transaction', async () => {
     const w = await seedImportWorld();

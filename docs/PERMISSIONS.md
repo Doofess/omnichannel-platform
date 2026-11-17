@@ -161,6 +161,7 @@ Permissions listed per role (an empty cell means not granted). Trainer and consu
 | `history.read_counts` | yes (see note) | yes | yes | yes | yes | yes | yes | yes |
 | `reports.branch_totals` | | | | yes | yes | yes | yes | yes |
 | `members.register` (D094) | yes | yes | yes | yes | yes | yes | yes | yes |
+| `members.edit_names` (D442) | own trainees (relational) | yes | yes | yes | yes | yes | yes | yes |
 | `members.edit_client_number` (D305) | | | | yes | yes | | yes | yes |
 | `members.reassign_trainer` (D124) | | yes | | yes | yes | yes | yes | yes |
 | `members.couples` (D205) | | yes | | yes | yes | yes | yes | yes |
@@ -176,6 +177,8 @@ Permissions listed per role (an empty cell means not granted). Trainer and consu
 | `staff.grant_branch_manager` | | | | | | | yes | yes |
 
 Notes. `history.read_counts` for a trainer is the flat grant in code today; the "own trainees only" limit comes with plan 31 (history reads). The price-list, sale, history, report and request permissions are in the table and the database mirror but have no endpoints until plans 31 and 32. The receptionist's counselling-only sale is `packages.sell_counselling`; every role with `packages.sell` also has it. The fitness manager has couples (package matter, D304) but not desk verification (admission). `cards.manage` (plan 37b ruling 1) replaces the server's `isManagerFamily` card checks (hide or show a card, edit another person's card, card pictures and certificates) so Android can gate on a permission; it is granted to the same five roles and revises plan 36 ruling 1, which kept cards off the matrix. Windows keeps `isManagerFamily` (the same set). An owner edits their own card in any staff role without it.
+
+**Names (D442).** `members.edit_names` changes a member's Hebrew and English names: every staff role holds it, and a trainer only for their own current trainees (the database refuses the others as not found). A staff member's names are changed under `staff.admin`, for people with a live grant in the acting branch whom the actor does not rank below. Members hold neither and never set or edit their own names.
 
 **Granting rule and ceiling (D297).** `area_manager` and `chain_admin` grants are operator-only: nobody grants them through the API. A `manager` grant needs `staff.grant_branch_manager` (area manager, chain admin). Every other role needs `staff.admin` and a rank not above the granter's (`ROLE_RANK`: chain admin 5, area manager 4, branch manager 3, vice manager 2, all others 1), so a vice manager may grant a vice manager but not a branch manager. `mayGrant(granter, role)` in `roles.ts` is the one function. Nobody removes their own last manager-family grant (`LAST_OWN_MANAGER_ROLE`). Staff rows that hold an `area_manager` or `chain_admin` grant are not editable through the API by anyone, the holder included.
 

@@ -198,11 +198,12 @@ describe('list', () => {
   });
 
   it('search matches a name substring and a phone prefix; % and _ in search are literal', async () => {
-    await owner`update app.customers set display_name = 'Dana Percent 50%off'
+    // L16: display_name follows name_he and name_en, so the fixture sets the English name.
+    await owner`update app.customers set name_en = 'Dana Percent 50%off'
       where id = (select customer_id from app.member_records where id = ${w.mA.memberId})`;
-    await owner`update app.customers set display_name = 'Dana Under_score'
+    await owner`update app.customers set name_en = 'Dana Under_score'
       where id = (select customer_id from app.member_records where id = ${w.mOther.memberId})`;
-    await owner`update app.customers set display_name = 'Dana Plain 50Xoff'
+    await owner`update app.customers set name_en = 'Dana Plain 50Xoff'
       where id = (select customer_id from app.member_records where id = ${w.mB.memberId})`;
     const found = async (q: string) => ids(await list(w, w.manager, 'manager', `?search=${encodeURIComponent(q)}&limit=100`));
     // names of the other seeded members are 'member-<uuid>' and may contain neither '%' nor '_'

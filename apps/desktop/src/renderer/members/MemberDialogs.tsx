@@ -9,6 +9,7 @@ import { ConsultantDialog } from '../appointments/ConsultantDialog';
 import { ActivityDialog } from './ActivityDialog';
 import { AddPackageDialog } from './AddPackageDialog';
 import { ClientNumberDialog } from './ClientNumberDialog';
+import { EditNamesDialog } from './EditNamesDialog';
 import { MembershipExpiryDialog } from './MembershipExpiryDialog';
 import { SeriesDialog, StopSeriesDialog } from './SeriesDialog';
 import { ExtendExpiryDialog } from './ExtendExpiryDialog';
@@ -31,6 +32,7 @@ export type MemberAction =
   | { kind: 'activity' }
   | { kind: 'membershipExpiry' }
   | { kind: 'clientNumber' }
+  | { kind: 'names' }
   | { kind: 'addStanding' }
   | { kind: 'editSeries'; series: StandingSeries }
   | { kind: 'stopSeries'; series: StandingSeries };
@@ -219,6 +221,16 @@ export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, m
       ) : null}
       {action?.kind === 'clientNumber' && staff.editsClientNumber ? (
         <ClientNumberDialog {...membershipProps} onDone={membershipDone(t('feedback.clientNumber'))} />
+      ) : null}
+      {action?.kind === 'names' && staff.editsNames ? (
+        <EditNamesDialog
+          branchId={branchId}
+          role={role}
+          subject={{ kind: 'member', member }}
+          onConflict={membershipConflict}
+          onDone={membershipDone(t('feedback.names'))}
+          onClose={close}
+        />
       ) : null}
       {action?.kind === 'addStanding' && mayStand && member.bookable ? <SeriesDialog mode="create" {...standingProps} /> : null}
       {action?.kind === 'editSeries' && mayStand ? <SeriesDialog mode="change" series={current(action.series)} {...standingProps} /> : null}

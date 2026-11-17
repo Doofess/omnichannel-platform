@@ -76,3 +76,20 @@ describe('membership administration follows members.activity and members.edit_cl
     expect(sectionText(host)).toContain('Membership expiry');
   });
 });
+
+describe('names editing follows members.edit_names', () => {
+  it.each(['receptionist', 'consultant', 'fitness_manager', 'manager'] as const)('a %s sees the edit names button', async (role) => {
+    const { host } = mountStanding(role, { own: 'S9', handlers });
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="member-edit-names"]')).not.toBeNull());
+  });
+
+  it('a trainer sees it on their own trainee only', async () => {
+    const own = mountStanding('trainer', { own: 'S1', handlers });
+    await vi.waitFor(() => expect(host(own).querySelector('[data-testid="member-edit-names"]')).not.toBeNull());
+    cleanup();
+    const other = mountStanding('trainer', { own: 'S2', handlers });
+    await vi.waitFor(() => expect(host(other).querySelector('[data-testid="section-membership"]')).not.toBeNull());
+    expect(host(other).querySelector('[data-testid="member-edit-names"]')).toBeNull();
+  });
+});
+const host = (m: { host: HTMLElement }) => m.host;

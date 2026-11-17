@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { formatPhone } from '@omni/client-core';
 import type { Me } from '@omni/api-contract';
 import { holdsManagerFamily } from '@omni/client-core/staff';
@@ -42,6 +43,7 @@ const failureOfResult = (r: BridgeResult<unknown>): Failure => failureOf(r) ?? {
 /** Name, acting role, phone, form of address, role switch, PIN, idle time; then Display (appearance, language), the appointment colours and sign-out. */
 export function AccountPage({ me, branchId: _branchId, displayName, acting, themePreference, onThemePreferenceChange, onMeChanged }: AccountPageProps) {
   const { t } = useLocale();
+  const queryClient = useQueryClient();
   const bridge = useBridge();
   const failureText = useFailureText();
   const [error, setError] = useState<Failure | null>(null);
@@ -92,6 +94,8 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
         if (r.ok) {
           refused.current = null;
           await onMeChanged();
+          // Names come in the viewer's language: every list reads again.
+          if ('language' in change) void queryClient.invalidateQueries();
           return;
         }
         const failure = failureOfResult(r);

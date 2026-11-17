@@ -152,9 +152,12 @@ export async function selectTypes(
 export type MemberRow = { id: string; active: boolean; membership_expires_on: string | null; display_name: string | null };
 
 export async function loadMember(tx: Tx, id: string): Promise<MemberRow | undefined> {
+  // Also runs as app_worker (standing/occurrence.ts), which may call app.name_in but not app.shown_name: the same pick,
+  // spelled out. The worker sets no viewer language, so it gets the Hebrew-first name.
   const rows = await tx.execute<MemberRow>(sql`
     select m.id::text as id, m.active, m.membership_expires_on::text as membership_expires_on,
-           (select c.display_name from app.customers c where c.id = m.customer_id) as display_name
+           (select app.name_in(c.name_he, c.name_en, pg_catalog.current_setting('app.viewer_lang', true))
+              from app.customers c where c.id = m.customer_id) as display_name
     from app.member_records m where m.id = ${id}::uuid`);
   return rows[0];
 }
@@ -324,11 +327,11 @@ export async function selectStaffProviders(
     where.push(sql`(pp.provider_kind <> ${PROVIDER_KIND.trainer} or pp.staff_id = ${f.trainerOnlyFor}::uuid)`);
   }
   const rows = await tx.execute<StaffProviderRow>(sql`
-    select sm.id::text as id, sm.display_name, sm.form_of_address, sm.state, sm.version::int as version,
+    select sm.id::text as id, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.form_of_address, sm.state, sm.version::int as version,
            pp.id::text as profile_id, pp.provider_kind, pp.enabled
     from app.provider_profiles pp join app.staff_members sm on sm.id = pp.staff_id
     where ${sql.join(where, sql` and `)}
-    order by sm.display_name, sm.id, pp.provider_kind`);
+    order by app.shown_name(sm.name_he, sm.name_en), sm.id, pp.provider_kind`);
   return [...rows];
 }
 
@@ -597,7 +600,7 @@ export type AppointmentQuery = {
 function appointmentSelect(asOf: Temporal.Instant): SQL {
   return sql`
     select a.id::text as id, a.branch_id::text as branch_id, a.member_id::text as member_id,
-      coalesce((select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id
+      coalesce((select app.shown_name(c.name_he, c.name_en) from app.member_records m join app.customers c on c.id = m.customer_id
                  where m.id = a.member_id),
                -- a partner of a couples session does not read the other's record (D225): the name comes through the definer
                (select n.display_name from app.member_partner_names(array[a.member_id]) n limit 1)) as member_name,
@@ -606,10 +609,10 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
            when app.ctx_role() = 'member'
              -- the other participant, whichever of the two the viewer is (the function answers only for the one who is not the viewer)
              then (select n.display_name from app.member_partner_names(array[a.member_id, a.partner_member_id]) n limit 1)
-           else (select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id
+           else (select app.shown_name(c.name_he, c.name_en) from app.member_records m join app.customers c on c.id = m.customer_id
                   where m.id = a.partner_member_id) end as partner_display_name,
       a.provider_staff_id::text as provider_staff_id,
-      coalesce((select sm.display_name from app.staff_members sm where sm.id = a.provider_staff_id),
+      coalesce((select app.shown_name(sm.name_he, sm.name_en) from app.staff_members sm where sm.id = a.provider_staff_id),
                (select d.display_name from dir d where d.staff_id = a.provider_staff_id limit 1)) as provider_name,
       a.kind, a.appointment_type_id::text as appointment_type_id,
       a.type_name_he_snapshot as type_name_he, a.type_name_en_snapshot as type_name_en, a.color_snapshot as color,

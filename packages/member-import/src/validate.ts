@@ -1,9 +1,9 @@
-import type { ImportIssueCode, ImportIssueField } from '@omni/api-contract';
+import { nameIn, type ImportIssueCode, type ImportIssueField } from '@omni/api-contract';
 import type { CellRead } from './cells.js';
 import {
   activity,
   clientId as normaliseClientId,
-  fullName as normaliseFullName,
+  personNames,
   localDate,
   packageKind,
   phone as normalisePhone,
@@ -11,7 +11,7 @@ import {
   wholeNumber,
   type Norm,
 } from './normalise.js';
-import type { RawRow, RawWorkbook } from './reader.js';
+import type { RawRow, RawWorkbook, TemplateVersion } from './reader.js';
 
 export interface StaffEntry {
   staffNumber: number;
@@ -52,7 +52,8 @@ export type PackageKind = 'personal' | 'couples' | 'counselling';
 export interface IncludedMember {
   rowNumber: number;
   clientId: string;
-  fullName: string;
+  nameHe: string | null;
+  nameEn: string | null;
   phone: string;
   active: boolean;
   membershipExpiresOn: string | null;
@@ -84,7 +85,7 @@ export interface ExcludedRow {
   rowNumber: number;
   /** For the report only; set when the cell normalised. */
   clientId: string | null;
-  /** For the report only; set when the cell normalised. */
+  /** For the report only: the Hebrew name, else the English one, set when the name cells normalised. */
   fullName: string | null;
   issues: Issue[];
 }
@@ -133,7 +134,8 @@ interface MemberRow {
   rowNumber: number;
   issues: Issue[];
   clientId: string | null;
-  fullName: string | null;
+  nameHe: string | null;
+  nameEn: string | null;
   phone: string | null;
   active: boolean | null;
   membershipExpiresOn: string | null;
@@ -165,15 +167,24 @@ interface PackageRow {
   pricePerWorkoutMinor: number | null;
 }
 
-function readMember(row: RawRow, staffKey: (kind: StaffEntry['kind'], no: number) => StaffEntry | undefined): MemberRow {
+function readMember(
+  row: RawRow,
+  version: TemplateVersion,
+  staffKey: (kind: StaffEntry['kind'], no: number) => StaffEntry | undefined,
+): MemberRow {
   const c: Cells = row.cells;
   const issues: Issue[] = [];
   const cell = (key: string): CellRead => c[key] ?? { kind: 'blank' };
+  // The names have one issue field (display_name) for both columns of version 2; the report says which row.
+  const clientId = take(issues, 'external_member_key', normaliseClientId(cell('client_id')));
+  const names = personNames(c, version);
+  if (!names.ok) for (const code of names.codes) addIssue(issues, 'display_name', code);
   const m: MemberRow = {
     rowNumber: row.rowNumber,
     issues,
-    clientId: take(issues, 'external_member_key', normaliseClientId(cell('client_id'))),
-    fullName: take(issues, 'display_name', normaliseFullName(cell('full_name'))),
+    clientId,
+    nameHe: names.ok ? names.value.name_he : null,
+    nameEn: names.ok ? names.value.name_en : null,
     phone: take(issues, 'phone_e164', normalisePhone(cell('phone'))),
     active: take(issues, 'active', activity(cell('active'))),
     membershipExpiresOn: takeOptional(issues, 'membership_expires_on', cell('membership_expires_on'), localDate),
@@ -307,7 +318,7 @@ export function validateWorkbook(raw: RawWorkbook, ctx: ValidationContext): Vali
   const staffEntry = (kind: StaffEntry['kind'], no: number): StaffEntry | undefined => staffByKey.get(`${kind}:${no}`);
 
   // 1-2. Normalise every cell.
-  const members = raw.members.map((row) => readMember(row, staffEntry));
+  const members = raw.members.map((row) => readMember(row, raw.templateVersion, staffEntry));
   const byClient = groupBy(members, (m) => m.clientId);
 
   // 3. Duplicates: every row that shares the value.
@@ -388,7 +399,7 @@ export function validateWorkbook(raw: RawWorkbook, ctx: ValidationContext): Vali
 
   for (const m of members) {
     if (m.issues.length > 0) {
-      excluded.push({ sheet: 'members', rowNumber: m.rowNumber, clientId: m.clientId, fullName: m.fullName, issues: m.issues });
+      excluded.push({ sheet: 'members', rowNumber: m.rowNumber, clientId: m.clientId, fullName: nameIn(m.nameHe, m.nameEn, 'he') || null, issues: m.issues });
       continue;
     }
     const trainer = m.trainerNo === null ? undefined : staffEntry('trainer', m.trainerNo);
@@ -398,7 +409,8 @@ export function validateWorkbook(raw: RawWorkbook, ctx: ValidationContext): Vali
     includedMembers.push({
       rowNumber: m.rowNumber,
       clientId: m.clientId!,
-      fullName: m.fullName!,
+      nameHe: m.nameHe,
+      nameEn: m.nameEn,
       phone: m.phone!,
       active: m.active!,
       membershipExpiresOn: m.membershipExpiresOn,

@@ -24,4 +24,6 @@ data class Member(
     val couple_id: String?,
     val partner: CouplePartner?,
     val version: Int,
+    val name_he: String? = null,
+    val name_en: String? = null,
 )

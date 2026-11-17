@@ -26,7 +26,7 @@ export function formFromAccount(formOfAddress: string | null | undefined): Form 
 }
 
 /** Typed arguments per template. Member-facing keys deliberately have no `member_name`. */
-export type TemplateArgs = {
+type BaseTemplateArgs = {
   /** Member-facing. `provider_name` is the trainer or consultant. */
   appointment_booked_by_staff: {
     appointment_kind: AppointmentKind;
@@ -127,7 +127,41 @@ export type TemplateArgs = {
   tour_taken_from_you: { actor_name: string; starts_at: Temporal.Instant };
 };
 
-export type TemplateKey = keyof TemplateArgs;
+/** The twelve argument keys that hold a person's name. */
+export type NameArgKey = {
+  [K in keyof BaseTemplateArgs]: keyof BaseTemplateArgs[K] & `${string}_name`;
+}[keyof BaseTemplateArgs];
+
+/**
+ * Every `*_name` argument holds the Hebrew-first name; `en_names` holds, per name key, the
+ * English-first name where it differs. Rows stored without `en_names` render as before.
+ */
+export type TemplateArgs = { [K in keyof BaseTemplateArgs]: BaseTemplateArgs[K] & { en_names?: Partial<Record<NameArgKey, string>> } };
+
+export type TemplateKey = keyof BaseTemplateArgs;
+
+export type SpokenName = { he: string; en: string };
+
+/** What `nameArgs` returns: name arguments (Hebrew-first) plus `en_names`, to spread into notice args. */
+export type NamedArgs = Partial<Record<NameArgKey, string>> & { en_names?: Partial<Record<NameArgKey, string>> };
+
+/** Two names joined for one notice argument, each language joined in its own order. */
+export function joinNames(a: SpokenName, b: SpokenName): SpokenName {
+  return { he: `${a.he} & ${b.he}`, en: `${a.en} & ${b.en}` };
+}
+
+/** Name arguments for a notice: the Hebrew-first name, and `en_names` only where English differs. */
+export function nameArgs(names: Partial<Record<NameArgKey, SpokenName>>): NamedArgs {
+  const out: Record<string, unknown> = {};
+  const en: Record<string, string> = {};
+  for (const [key, n] of Object.entries(names) as [string, SpokenName | undefined][]) {
+    if (!n) continue;
+    out[key] = n.he;
+    if (n.en !== n.he) en[key] = n.en;
+  }
+  if (Object.keys(en).length > 0) out.en_names = en;
+  return out as NamedArgs;
+}
 
 export const TEMPLATE_KEYS = [
   'appointment_booked_by_staff',
@@ -323,7 +357,7 @@ const REQUEST_KIND_EN: Record<CreditRequestKind, string> = { free_workout: 'free
 const noteHe = (n: string | null) => (n === null || n.trim() === '' ? '' : ` הערה: ${n.trim()}`);
 const noteEn = (n: string | null) => (n === null || n.trim() === '' ? '' : ` Note: ${n.trim()}`);
 
-const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
+const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
   appointment_booked_by_staff: {
     args: { appointment_kind: 'appointment_kind', provider_name: 'string', starts_at: 'instant' },
     agreement: 'reader',
@@ -856,18 +890,34 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
  */
 export function render<K extends TemplateKey>(
   key: K,
-  args: TemplateArgs[K],
+  rawArgs: TemplateArgs[K],
   locale: Locale,
   subjectForm?: Form,
 ): Copy {
-  const entry = (MESSAGES as unknown as Record<string, Entry<TemplateArgs[K]> | undefined>)[key];
+  type A = BaseTemplateArgs[K];
+  const entry = (MESSAGES as unknown as Record<string, Entry<A> | undefined>)[key];
   if (!entry) throw new DomainError('INVALID_REQUEST', `unknown notification template ${String(key)}`);
-  const given = args as Record<string, unknown> | null | undefined;
+  let given = rawArgs as Record<string, unknown> | null | undefined;
+  if (given && 'en_names' in given && given.en_names !== undefined) {
+    const en = given.en_names;
+    if (typeof en !== 'object' || en === null || Array.isArray(en) || !Object.values(en).every((v) => typeof v === 'string')) {
+      throw new DomainError('INVALID_REQUEST', `notification ${key}: invalid arg en_names`);
+    }
+    // English readers see the English-first name; keys that are not name args of this template are ignored.
+    if (locale.language === 'en') {
+      const overlay: Record<string, unknown> = { ...given };
+      for (const [name, value] of Object.entries(en as Record<string, string>)) {
+        if (Object.hasOwn(entry.args, name) && name.endsWith('_name')) overlay[name] = value;
+      }
+      given = overlay;
+    }
+  }
   for (const [name, kind] of Object.entries(entry.args) as [string, ArgKind][]) {
     if (!given || !checkArg(kind, given[name])) {
       throw new DomainError('INVALID_REQUEST', `notification ${key}: missing or invalid arg ${name}`);
     }
   }
+  const args = given as A;
   const problem = entry.refine?.(args);
   if (problem) throw new DomainError('INVALID_REQUEST', `notification ${key}: ${problem}`);
   if (locale.language === 'en') return entry.en(args);

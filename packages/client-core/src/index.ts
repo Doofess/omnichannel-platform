@@ -9,3 +9,4 @@ export * from './slots.js';
 export * from './standing.js';
 export * from './parseMapsLink.js';
 export * from './phone.js';
+export * from './names.js';

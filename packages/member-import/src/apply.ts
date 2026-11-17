@@ -40,7 +40,8 @@ interface MemberPlan {
   memberId: string;
   registryId: string;
   clientId: string;
-  name: string;
+  nameHe: string | null;
+  nameEn: string | null;
   phone: string;
   active: boolean;
   membershipExpiresOn: string | null;
@@ -108,7 +109,8 @@ function planOf(input: DigestInput): Plan {
     memberId: randomUUID(),
     registryId: randomUUID(),
     clientId: m.clientId,
-    name: m.fullName,
+    nameHe: m.nameHe,
+    nameEn: m.nameEn,
     phone: m.phone,
     active: m.active,
     membershipExpiresOn: m.membershipExpiresOn,
@@ -337,10 +339,13 @@ async function write(
 
   expectRows(
     await tx`
-      insert into app.customers (id, organization_id, display_name)
-      select x.id::uuid, ${orgId}::uuid, x.name
-        from unnest(${text(tx, members.map((m) => m.customerId))}::text[], ${text(tx, members.map((m) => m.name))}::text[])
-             as x (id, name)`,
+      insert into app.customers (id, organization_id, display_name, name_he, name_en)
+      select x.id::uuid, ${orgId}::uuid, coalesce(x.name_he, x.name_en, ''), x.name_he, x.name_en
+        from unnest(
+               ${text(tx, members.map((m) => m.customerId))}::text[],
+               ${text(tx, members.map((m) => m.nameHe))}::text[],
+               ${text(tx, members.map((m) => m.nameEn))}::text[])
+             as x (id, name_he, name_en)`,
     n,
   );
   expectRows(

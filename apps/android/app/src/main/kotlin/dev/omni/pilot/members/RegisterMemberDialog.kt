@@ -30,6 +30,7 @@ import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.NameFields
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.formatPhone
@@ -74,7 +75,7 @@ internal fun SwitchRow(label: String, checked: Boolean, tag: String, onChange: (
  * D286, D345): the form, then the confirmation, then the writes. When the registration is saved but the activation is not,
  * it offers the retry and the member's page. [onDismiss] closes it; the screen closes it when [RegisterMemberModel.open] or
  * [RegisterMemberModel.closed] fires. The close cross is off while a write or the follow-up read is out.
- * Tags: `register-dialog`, `register-error`, `register-name`, `register-phone`, `register-client`, `register-form-<x>`,
+ * Tags: `register-dialog`, `register-error`, `register-name-he`, `register-name-en`, `names-missing`, `register-names`, `register-phone`, `register-client`, `register-form-<x>`,
  * `register-activate`, `register-starts-inactive`, `register-open-existing`, `register-existing-not-found`,
  * `register-cancel`, `register-continue`, `register-summary`, `register-back`, `register-confirm`,
  * `register-activation-failed`, `register-retry`, `register-open-member`.
@@ -104,8 +105,12 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                     val key = if (active) K.MEMBER_ADMIN_CONFIRM_REGISTER_ACTIVE else K.MEMBER_ADMIN_CONFIRM_REGISTER
                     val phone = normalizePhone(s.phone.trim())?.let(::formatPhone) ?: s.phone
                     Text(
-                        str(key, "name" to s.name.trim(), "phone" to phone, "number" to s.clientNumber),
+                        str(key, "name" to s.shownName(ctx.lang), "phone" to phone, "number" to s.clientNumber),
                         color = LocalOmniColors.current.text, modifier = Modifier.testTag("register-summary"),
+                    )
+                    Text(
+                        str(K.NAMES_CONFIRM, "he" to (s.nameHe.trim().ifEmpty { str(K.NAMES_NONE) }), "en" to (s.nameEn.trim().ifEmpty { str(K.NAMES_NONE) })),
+                        color = LocalOmniColors.current.text, modifier = Modifier.testTag("register-names"),
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OmniButton(str(K.COMMON_BACK), onClick = model::back, variant = ButtonVariant.Secondary, enabled = !s.busy, modifier = Modifier.weight(1f).testTag("register-back"))
@@ -113,11 +118,7 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                     }
                 }
                 else -> {
-                    // An empty name blocks Continue with no message text (the field turns red).
-                    OmniTextField(
-                        value = s.name, onValueChange = model::setName, label = str(K.STAFF_NAME), maxLength = 120,
-                        error = if (s.nameError) " " else null, modifier = Modifier.testTag("register-name"),
-                    )
+                    NameFields("register-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn)
                     OmniTextField(
                         value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE), keyboard = KeyboardType.Phone, ltr = true,
                         error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("register-phone"),

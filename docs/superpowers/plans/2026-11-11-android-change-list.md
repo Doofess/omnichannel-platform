@@ -51,7 +51,7 @@
 | L13 | Icons beside screen titles | done, D437 ([part 3](2026-11-16-android-change-list-3.md)), waiting for the user's check. Every titled screen, and on Windows the page titles and the side menu (user, 2026-11-16); the icon chosen for each screen is Claude's |
 | L14 | Staff screen: "you" instead of "your account", Hebrew too | done, D438 ([part 3](2026-11-16-android-change-list-3.md)), waiting for the user's check. Hebrew by form of address (user, 2026-11-16) |
 | L15 | Phone numbers shown without the +972 prefix | done, D439 ([part 3](2026-11-16-android-change-list-3.md)), waiting for the user's check. Shown as 050-970-0001 (user, 2026-11-16) |
-| L16 | Optional full name in English and in Hebrew; shown in the viewer's language when there is one | open (server and Windows too) |
+| L16 | Optional full name in English and in Hebrew; shown in the viewer's language when there is one | done, D441 to D444 ([names plan](2026-11-17-names-two-languages.md)), waiting for the user's check. Members and staff, at least one of the two names, and only staff set a member's names (user, 2026-11-17). Server, Android and Windows. Covers the both-language names of L27; the other L27 fields stay open |
 | L17 | New appointment (manager): staff picker becomes a dropdown, under a new "appointment type" dropdown that filters it | open |
 | L18 | A much nicer sign-in screen, with privacy policy and terms | open |
 | L19 | The sign-in screen remembers the last account that signed in, like the desktop app | open |

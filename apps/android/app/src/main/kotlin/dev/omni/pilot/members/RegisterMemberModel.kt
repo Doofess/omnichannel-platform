@@ -16,8 +16,12 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.onboarding.normalizePhone
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.NAME_MAX
+import dev.omni.pilot.ui.checkNames
+import dev.omni.pilot.ui.shownName
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -36,12 +40,15 @@ import kotlinx.coroutines.launch
  * offers the member already registered), [existingNotFound] says that member could not be listed.
  */
 data class RegisterMemberState(
-    val name: String = "",
+    val nameHe: String = "",
+    val nameEn: String = "",
     val phone: String = "",
     val clientNumber: String = "",
     val form: String? = null,
     val activateNow: Boolean = false,
-    val nameError: Boolean = false,
+    val heError: String? = null,
+    val enError: String? = null,
+    val namesMissing: Boolean = false,
     val phoneError: Boolean = false,
     val clientNumberError: String? = null,
     val confirming: Boolean = false,
@@ -51,9 +58,11 @@ data class RegisterMemberState(
     val activationFailed: Boolean = false,
     val existing: Boolean = false,
     val existingNotFound: Boolean = false,
-)
+) {
+    /** The name the confirmation shows: the viewer's language, the other one when that is empty. */
+    fun shownName(lang: Lang): String = shownName(nameHe, nameEn, lang)
+}
 
-private const val NAME_MAX = 120
 private const val CLIENT_NUMBER_INVALID = "CLIENT_NUMBER_INVALID"
 private val CLIENT_NUMBER = Regex("^[0-9]{4,5}$")
 private val FORMS = mapOf("masculine" to FormOfAddress.masculine, "feminine" to FormOfAddress.feminine, "prefer_not_to_say" to FormOfAddress.prefer_not_to_say)
@@ -145,7 +154,9 @@ class RegisterMemberModel(
         registerWrite.inputsChanged()
     }
 
-    fun setName(text: String) = edit { it.copy(name = text.take(NAME_MAX), nameError = false) }
+    fun setNameHe(text: String) = edit { it.copy(nameHe = text.take(NAME_MAX), heError = null, namesMissing = false) }
+
+    fun setNameEn(text: String) = edit { it.copy(nameEn = text.take(NAME_MAX), enError = null, namesMissing = false) }
 
     fun setPhone(text: String) = edit { it.copy(phone = text, phoneError = false, existing = false, existingNotFound = false, error = null) }
 
@@ -169,14 +180,14 @@ class RegisterMemberModel(
     fun next() {
         val s = _state.value
         if (s.registered != null || s.busy || finished.get()) return
-        val badName = s.name.isBlank()
+        val names = checkNames(s.nameHe, s.nameEn)
         val badPhone = normalizePhone(s.phone.trim()) == null
         val badClient = !CLIENT_NUMBER.matches(s.clientNumber)
         _state.update {
             it.copy(
-                nameError = badName, phoneError = badPhone, clientNumberError = if (badClient) CLIENT_NUMBER_INVALID else null,
+                heError = names.heError, enError = names.enError, namesMissing = names.missing, phoneError = badPhone, clientNumberError = if (badClient) CLIENT_NUMBER_INVALID else null,
                 existing = false, existingNotFound = false, error = null,
-                confirming = !(badName || badPhone || badClient),
+                confirming = !(!names.ok || badPhone || badClient),
             )
         }
     }
@@ -274,9 +285,12 @@ class RegisterMemberModel(
         val s = _state.value
         if (!s.confirming) return null
         val phone = normalizePhone(s.phone.trim()) ?: return null
-        val name = s.name.trim()
-        if (name.isEmpty() || !CLIENT_NUMBER.matches(s.clientNumber)) return null
-        return RegisterMemberBody(name, phone, s.clientNumber, s.form?.let { FORMS[it] })
+        val names = checkNames(s.nameHe, s.nameEn)
+        if (!names.ok || !CLIENT_NUMBER.matches(s.clientNumber)) return null
+        return RegisterMemberBody(
+            phone_e164 = phone, client_number = s.clientNumber, form_of_address = s.form?.let { FORMS[it] },
+            name_he = names.nameHe, name_en = names.nameEn,
+        )
     }
 
     private suspend fun registerFailed(e: Exception) {

@@ -1,6 +1,7 @@
 import type { CellRead } from '../../src/cells.js';
 import type { RawRow, RawWorkbook } from '../../src/reader.js';
 import { MEMBER_COLUMNS, PACKAGE_COLUMNS, DATA_FIRST_ROW, type Column } from '../../src/template-v1.js';
+import { MEMBER_COLUMNS_V2 } from '../../src/template-v2.js';
 import type { PriceEntry, StaffEntry, ValidationContext } from '../../src/validate.js';
 
 /** undefined is a blank cell, a string a text cell, a number a number cell and a Date a date cell. */
@@ -32,10 +33,29 @@ export function raw(members: Record<string, unknown>[], packages: Record<string,
   };
 }
 
+/** The same for a version 2 workbook: member rows carry `name_he` and `name_en` instead of `full_name`. */
+export function rawV2(members: Record<string, unknown>[], packages: Record<string, unknown>[], packagesFrom = DATA_FIRST_ROW): RawWorkbook {
+  return {
+    templateVersion: 2,
+    members: rows(MEMBER_COLUMNS_V2, members, DATA_FIRST_ROW),
+    packages: rows(PACKAGE_COLUMNS, packages, packagesFrom),
+  };
+}
+
 /** A clean active member with trainer 12. Override with keys; `undefined` blanks the cell. */
 export const member = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   client_id: '01234',
   full_name: 'מנוי בדיקה א',
+  phone: '0500000001',
+  active: 'פעיל',
+  trainer_no: 12,
+  ...over,
+});
+
+/** The version 2 form of `member`: a Hebrew name and no English name unless overridden. */
+export const memberV2 = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+  client_id: '01234',
+  name_he: 'מנוי בדיקה א',
   phone: '0500000001',
   active: 'פעיל',
   trainer_no: 12,

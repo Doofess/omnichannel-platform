@@ -31,6 +31,7 @@ import dev.omni.pilot.accounts.SessionsRevokeModel
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.model.StaffRowState
 import dev.omni.pilot.members.ChoiceChip
+import dev.omni.pilot.members.EditNamesDialog
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
@@ -43,6 +44,7 @@ import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.NameFields
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.OmniTextField
@@ -75,6 +77,9 @@ private fun rolesText(roles: List<String>): String = sortRoles(roles).map { role
 class StaffWindows {
     internal var opened by mutableStateOf<Opened?>(null)
     internal var account by mutableStateOf<AccountWindow?>(null)
+
+    /** The row whose names window is open. */
+    internal var namesFor by mutableStateOf<StaffRow?>(null)
 }
 
 @Composable
@@ -86,7 +91,7 @@ fun rememberStaffWindows(): StaffWindows = remember { StaffWindows() }
  * with ` · `, `staff.invited` for a person not yet signed in and the phone. Change roles and Remove from branch sit on each row
  * the model allows (so do the account actions, `staff-recover` and `staff-revoke-sessions`). The caller loads the model and
  * shows [StaffWindowsHost].
- * Tags: `staff-error`, `staff-retry`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-roles`, `staff-remove` (the list's own `staff-list` is the screen's).
+ * Tags: `staff-error`, `staff-retry`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-names` (the names window, `edit-names-*`), `staff-roles`, `staff-remove` (the list's own `staff-list` is the screen's).
  */
 fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: StaffWindows, ctx: StringContext, retry: () -> Unit) {
     if (s.loaded && s.error == null) {
@@ -109,7 +114,7 @@ fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: 
         StaffRowCard(
             row, own = row.staff_id == model.ownStaffId,
             canChange = model.mayChange(row), canRemove = model.mayRemove(row),
-            onChange = { windows.opened = Opened(StaffMode.Roles, row) }, onRemove = { windows.opened = Opened(StaffMode.Remove, row) },
+            onChange = { windows.opened = Opened(StaffMode.Roles, row) }, canEditNames = model.mayEditNames(row), onNames = { windows.namesFor = row }, onRemove = { windows.opened = Opened(StaffMode.Remove, row) },
             canRevoke = model.mayRevokeSessions(row), canRecover = model.mayRecover(row),
             onRevoke = { windows.account = AccountWindow.Revoke(model.revokeWindow(row)) },
             onRecover = { windows.account = AccountWindow.Recover(model.recoveryWindow(row)) },
@@ -123,6 +128,13 @@ fun StaffWindowsHost(model: StaffListModel, windows: StaffWindows, scope: Corout
     windows.opened?.let { o ->
         val window = remember(o) { model.window(o.mode, o.row, scope) }
         StaffDialog(window, onDone = { windows.opened = null }, onDismiss = { windows.opened = null })
+    }
+    windows.namesFor?.let { row ->
+        val names = remember(row) { model.namesWindow(row, scope) }
+        val rows by model.state.collectAsState()
+        // The row left the list (another manager removed it): the window closes.
+        LaunchedEffect(rows, names) { if (names.gone) windows.namesFor = null }
+        EditNamesDialog(names, onDone = { windows.namesFor = null }, onDismiss = { windows.namesFor = null })
     }
     when (val w = windows.account) {
         // The write runs in the app scope, so the list read after it outlives the window (live check 2026-11-08).
@@ -139,6 +151,8 @@ private fun StaffRowCard(
     canChange: Boolean,
     canRemove: Boolean,
     onChange: () -> Unit,
+    canEditNames: Boolean,
+    onNames: () -> Unit,
     onRemove: () -> Unit,
     canRevoke: Boolean,
     canRecover: Boolean,
@@ -155,6 +169,9 @@ private fun StaffRowCard(
             Text(rolesText(row.roles), color = c.text)
             if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED))
             row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
+            if (canEditNames) {
+                OmniButton(str(K.NAMES_EDIT), onClick = onNames, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("staff-names"), icon = AppIcons.PencilSimple)
+            }
             if (canChange || canRemove) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (canChange) OmniButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-roles"), icon = AppIcons.PencilSimple)
@@ -176,7 +193,7 @@ private fun StaffRowCard(
  * The centred window that adds a staff member, changes their roles or removes them from the branch (D332-D334, D278): the
  * form, then the confirmation, then the send. [onDone] closes it after the write; [onDismiss] closes it without. The role chips
  * come from the model (what the actor may grant, locked ones disabled).
- * Tags: `staff-dialog`, `staff-error`, `staff-name`, `staff-phone`, `staff-form-<x>`, `staff-chip-<role>`, `staff-roles-error`,
+ * Tags: `staff-dialog`, `staff-error`, `staff-name-he`, `staff-name-en`, `names-missing`, `staff-names`, `staff-phone`, `staff-form-<x>`, `staff-chip-<role>`, `staff-roles-error`,
  * `staff-reason`, `staff-cancel`, `staff-next`, `staff-summary`, `staff-back`, `staff-confirm`.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -203,11 +220,7 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
                 }
             } else {
                 if (mode == StaffMode.Add) {
-                    // An empty name blocks Continue with no message text (the field turns red).
-                    OmniTextField(
-                        value = s.name, onValueChange = model::setName, label = str(K.STAFF_NAME), maxLength = 120,
-                        error = if (s.nameError) " " else null, modifier = Modifier.testTag("staff-name"),
-                    )
+                    NameFields("staff-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn)
                     OmniTextField(
                         value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE), keyboard = KeyboardType.Phone, ltr = true,
                         error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("staff-phone"),
@@ -259,7 +272,11 @@ private fun Summary(model: StaffWindowModel, s: StaffWindowState) {
     when (model.mode) {
         StaffMode.Add -> {
             val phone = dev.omni.pilot.onboarding.normalizePhone(s.phone.trim())?.let(::formatPhone) ?: s.phone
-            Text(str(K.STAFF_CONFIRM_ADD, "name" to s.name.trim(), "phone" to phone, "roles" to rolesText(s.selected)), color = c.text)
+            Text(str(K.STAFF_CONFIRM_ADD, "name" to s.shownName(LocalStrings.current.lang), "phone" to phone, "roles" to rolesText(s.selected)), color = c.text)
+            Text(
+                str(K.NAMES_CONFIRM, "he" to (s.nameHe.trim().ifEmpty { str(K.NAMES_NONE) }), "en" to (s.nameEn.trim().ifEmpty { str(K.NAMES_NONE) })),
+                color = c.text, modifier = Modifier.testTag("staff-names"),
+            )
         }
         StaffMode.Roles -> {
             Text(s.row?.display_name ?: "", color = c.text, fontWeight = FontWeight.Bold)

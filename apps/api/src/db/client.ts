@@ -15,7 +15,11 @@ export interface ActorContext {
   role: ActingRole;
   orgId?: string;
   branchId?: string;
+  /** The viewer's saved language: person names are read in it (`app.shown_name`, L16). Hebrew when absent. */
+  viewerLang?: ViewerLang;
 }
+
+export type ViewerLang = 'he' | 'en';
 
 /** `prepare: false` is required for the Supavisor transaction pooler. */
 export function createDb(url: string, opts: { max?: number } = {}): Db {
@@ -39,16 +43,21 @@ export async function withActor<T>(db: Db, ctx: ActorContext, fn: (tx: Tx) => Pr
              set_config('app.session_id', ${ctx.sessionId}, true),
              set_config('app.acting_role', ${ctx.role}, true),
              set_config('app.org_id', ${ctx.orgId ?? ''}, true),
-             set_config('app.branch_id', ${ctx.branchId ?? ''}, true)`);
+             set_config('app.branch_id', ${ctx.branchId ?? ''}, true),
+             set_config('app.viewer_lang', ${ctx.viewerLang ?? 'he'}, true)`);
     return fn(tx);
   });
 }
 
-/** First-sight bootstrap only: sets the role and `app.account_id`, nothing else. */
-export async function withAccount<T>(db: Db, accountId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+/**
+ * First-sight bootstrap only: sets the role and `app.account_id`, and the viewer language when the caller passes one
+ * (transaction-local like the rest).
+ */
+export async function withAccount<T>(db: Db, accountId: string, fn: (tx: Tx) => Promise<T>, viewerLang?: ViewerLang): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`set local role app_api`);
     await tx.execute(sql`select set_config('app.account_id', ${accountId}, true)`);
+    if (viewerLang !== undefined) await tx.execute(sql`select set_config('app.viewer_lang', ${viewerLang}, true)`);
     return fn(tx);
   });
 }

@@ -1,7 +1,10 @@
 package dev.omni.pilot.account
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.auth.SessionStatus
+import dev.omni.pilot.members.MemberChanges
+import dev.omni.pilot.requests.RequestChanges
 import dev.omni.pilot.shell.Prefs
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
@@ -46,6 +49,31 @@ class AccountViewModelTest {
 
     private fun sentVersions() = env.fake.requestsTo("PATCH", patch).map {
         Json.parseToJsonElement(it.body).jsonObject["expected_version"]!!.jsonPrimitive.content
+    }
+
+    @Test fun `a saved language change tells every list of names to read again`() = runBlocking {
+        env.fake.on("PATCH", patch, saved)
+        val v = vm()
+        val members = MemberChanges.version.value
+        val appointments = AppointmentChanges.version.value
+        val requests = RequestChanges.version.value
+        v.setLanguage(Lang.en)
+        assertEquals(null, v.state.value.error)
+        // Names come from the server in the reader's language (L16): members, the calendar and appointment pages, and requests.
+        assertEquals(members + 1, MemberChanges.version.value)
+        assertEquals(appointments + 1, AppointmentChanges.version.value)
+        assertEquals(requests + 1, RequestChanges.version.value)
+    }
+
+    @Test fun `a refused language change announces nothing`() = runBlocking {
+        env.fake.on("PATCH", patch, Answer.NetworkFailure)
+        val v = vm()
+        val appointments = AppointmentChanges.version.value
+        val requests = RequestChanges.version.value
+        v.setLanguage(Lang.en)
+        assertNotNull(v.state.value.error)
+        assertEquals(appointments, AppointmentChanges.version.value)
+        assertEquals(requests, RequestChanges.version.value)
     }
 
     @Test fun `a retry after a lost answer reuses the idempotency key`() = runBlocking {

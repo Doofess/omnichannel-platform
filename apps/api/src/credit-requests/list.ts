@@ -37,12 +37,12 @@ type Row = {
 
 function select(where: SQL, tail: SQL): SQL {
   return sql`
-    select r.id::text as id, r.kind, r.state, r.member_id::text as member_id, mc.display_name as member_name,
-           pm.id::text as partner_id, pc.display_name as partner_name, r.workout_kind,
+    select r.id::text as id, r.kind, r.state, r.member_id::text as member_id, app.shown_name(mc.name_he, mc.name_en) as member_name,
+           pm.id::text as partner_id, app.shown_name(pc.name_he, pc.name_en) as partner_name, r.workout_kind,
            a.id::text as appointment_id, to_char(a.starts_at at time zone 'UTC', ${TS}) as appointment_starts_at,
            a.kind as appointment_kind, r.reason,
-           r.requested_by_staff_id::text as requested_by, rb.display_name as requested_by_name, r.requested_role,
-           r.decided_by_staff_id::text as decided_by, db.display_name as decided_by_name, r.decision_note,
+           r.requested_by_staff_id::text as requested_by, app.shown_name(rb.name_he, rb.name_en) as requested_by_name, r.requested_role,
+           r.decided_by_staff_id::text as decided_by, app.shown_name(db.name_he, db.name_en) as decided_by_name, r.decision_note,
            to_char(r.created_at at time zone 'UTC', ${TS}) as created_at,
            to_char(r.decided_at at time zone 'UTC', ${TS}) as decided_at,
            r.sale_id::text as sale_id, r.version::int as version

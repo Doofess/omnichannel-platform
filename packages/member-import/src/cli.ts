@@ -162,7 +162,7 @@ async function runStage(args: readonly string[], env: NodeJS.ProcessEnv, io: Cli
     const ctx = await scopeOf(sql, operatorId, branchId);
     const memberRows = raw.members.map((r) => r.rowNumber);
     const packageRows = raw.packages.map((r) => r.rowNumber);
-    const id = await withOperator(sql, ctx, (tx) => stageBatch(tx, ctx, { checksum, cutover, memberRows, packageRows }));
+    const id = await withOperator(sql, ctx, (tx) => stageBatch(tx, ctx, { checksum, cutover, templateVersion: raw.templateVersion, memberRows, packageRows }));
     io.out(`batch ${id} staged: ${memberRows.length} member rows, ${packageRows.length} package rows`);
   });
 }

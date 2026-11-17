@@ -1,14 +1,15 @@
 import type ExcelJS from 'exceljs';
 import { loadWorkbook } from './xlsx-io.js';
 import { normaliseText, readCell, type CellRead } from './cells.js';
-import {
-  DATA_FIRST_ROW,
-  MEMBER_COLUMNS,
-  PACKAGE_COLUMNS,
-  SHEET,
-  TEMPLATE_VERSION,
-  type Column,
-} from './template-v1.js';
+import { DATA_FIRST_ROW, MEMBER_COLUMNS, PACKAGE_COLUMNS, SHEET, type Column } from './template-v1.js';
+import { MEMBER_COLUMNS_V2 } from './template-v2.js';
+
+/** The template versions the reader accepts: 1 (one `full_name` column) and 2 (`name_he` and `name_en`). */
+export const READABLE_VERSIONS = [1, 2] as const;
+export type TemplateVersion = (typeof READABLE_VERSIONS)[number];
+
+/** The Members sheet columns of a version. A file must have exactly this set, so a version 2 file with `full_name` is refused. */
+const memberColumns = (version: TemplateVersion): readonly Column[] => (version === 1 ? MEMBER_COLUMNS : MEMBER_COLUMNS_V2);
 
 export type ImportFileErrorCode = 'not_a_workbook' | 'sheet_missing' | 'template_version' | 'header_mismatch';
 
@@ -27,7 +28,7 @@ export interface RawRow {
 }
 
 export interface RawWorkbook {
-  templateVersion: 1;
+  templateVersion: TemplateVersion;
   members: RawRow[];
   packages: RawRow[];
 }
@@ -80,15 +81,20 @@ function readRows(ws: ExcelJS.Worksheet, columns: readonly Column[]): RawRow[] {
   return rows;
 }
 
-function checkVersion(ws: ExcelJS.Worksheet): void {
+function checkVersion(ws: ExcelJS.Worksheet): TemplateVersion {
   const read = readCell(ws.getCell('B1').value);
   const version = read.kind === 'number' ? read.value : read.kind === 'text' ? Number(read.text) : NaN;
-  if (version !== TEMPLATE_VERSION) {
-    throw new ImportFileError('template_version', `This template version is not supported (expected ${TEMPLATE_VERSION}).`);
+  const known = READABLE_VERSIONS.find((v) => v === version);
+  if (known === undefined) {
+    throw new ImportFileError(
+      'template_version',
+      `This template version is not supported (expected ${READABLE_VERSIONS.join(' or ')}).`,
+    );
   }
+  return known;
 }
 
-/** Reads the three sheets of a version 1 workbook into raw cells, by column key. Rows whose mapped cells are all blank are skipped. */
+/** Reads the three sheets of a version 1 or 2 workbook into raw cells, by column key. Rows whose mapped cells are all blank are skipped. */
 export async function readWorkbook(bytes: Uint8Array): Promise<RawWorkbook> {
   let wb: ExcelJS.Workbook;
   try {
@@ -104,10 +110,10 @@ export async function readWorkbook(bytes: Uint8Array): Promise<RawWorkbook> {
   const info = sheet(SHEET.info);
   const members = sheet(SHEET.members);
   const packages = sheet(SHEET.packages);
-  checkVersion(info);
+  const templateVersion = checkVersion(info);
   return {
-    templateVersion: TEMPLATE_VERSION,
-    members: readRows(members, MEMBER_COLUMNS),
+    templateVersion,
+    members: readRows(members, memberColumns(templateVersion)),
     packages: readRows(packages, PACKAGE_COLUMNS),
   };
 }

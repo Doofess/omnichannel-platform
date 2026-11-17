@@ -139,6 +139,39 @@ describe('GET /me', () => {
     expect(rows[0]?.['member_display_name']).toBe(c?.['n']);
   });
 
+  it('member_display_name_in_viewer_language (L16)', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    await owner`
+      update app.customers set name_he = ${'דנה לוי'}, name_en = 'Dana Levi'
+      where id = (select customer_id from app.member_records where id = ${m.memberId})`;
+    const shown = async () => ((await me(await actorToken(m)))['branches'] as Record<string, unknown>[])[0]?.['member_display_name'];
+    expect(await shown()).toBe('דנה לוי');
+    await owner`update app.app_accounts set preferred_language = 'en' where id = ${m.accountId}`;
+    expect(await shown()).toBe('Dana Levi');
+    // no English name: the Hebrew one is shown to an English viewer
+    await owner`
+      update app.customers set name_en = null
+      where id = (select customer_id from app.member_records where id = ${m.memberId})`;
+    expect(await shown()).toBe('דנה לוי');
+  });
+
+  it('the session carries the language and the account actor carries viewerLang (L16)', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const who = async () => {
+      const res = await app.request('/api/v1/me/_whoami', { headers: { authorization: `Bearer ${await actorToken(m)}` } });
+      return ((await res.json()) as { data: { session: { language: string }; actor: { viewerLang?: string } } }).data;
+    };
+    expect(await who()).toMatchObject({ session: { language: 'he' }, actor: { viewerLang: 'he' } });
+    await owner`update app.app_accounts set preferred_language = 'en' where id = ${m.accountId}`;
+    expect(await who()).toMatchObject({ session: { language: 'en' }, actor: { viewerLang: 'en' } });
+    const res = await app.request(`/api/v1/branches/${b.branchId}/whoami`, {
+      headers: { authorization: `Bearer ${await actorToken(m)}`, 'x-acting-role': 'member' },
+    });
+    expect(((await res.json()) as { data: { actor: { viewerLang?: string } } }).data.actor.viewerLang).toBe('en');
+  });
+
   it('a staff-only account has no member_display_name (L12)', async () => {
     const b = await seedBranch();
     const s = await seedStaffActor(b, 'trainer');

@@ -651,6 +651,28 @@ describe('GET /appointments', () => {
     expect(upcoming.body['page'].as_of).toBe('2027-01-03T06:00:00Z');
   });
 
+  it('provider_name_in_viewer_language (L16)', async () => {
+    const [orig] = await owner`select name_he, name_en from app.staff_members where id = ${w.trainerA.staffId}`;
+    await owner`update app.staff_members set name_he = ${'דנה לוי'}, name_en = 'Dana Levi' where id = ${w.trainerA.staffId}`;
+    try {
+      const providerOf = async (actor: Actor, role: string): Promise<string> => {
+        const rows = (await get(actor, role, '/appointments', { view: 'all' })).body['data'] as Json[];
+        const mine = rows.find((r) => r['id'] === w.appts.aMine);
+        return mine?.['provider']['display_name'];
+      };
+      expect(await providerOf(w.mA, 'member')).toBe('דנה לוי');
+      await owner`update app.app_accounts set preferred_language = 'en' where id = ${w.mA.accountId}`;
+      expect(await providerOf(w.mA, 'member')).toBe('Dana Levi');
+      // another account, still Hebrew, is not affected by the English request before it
+      expect(await providerOf(w.manager, 'manager')).toBe('דנה לוי');
+      await owner`update app.staff_members set name_en = null where id = ${w.trainerA.staffId}`;
+      expect(await providerOf(w.mA, 'member')).toBe('דנה לוי');
+    } finally {
+      await owner`update app.app_accounts set preferred_language = 'he' where id = ${w.mA.accountId}`;
+      await owner`update app.staff_members set name_he = ${orig!['name_he']}, name_en = ${orig!['name_en']} where id = ${w.trainerA.staffId}`;
+    }
+  });
+
   it('projects the Appointment for a member without staff-only fields', async () => {
     const [a] = (await get(w.mA, 'member', '/appointments')).body['data'];
     expect(a).toEqual({

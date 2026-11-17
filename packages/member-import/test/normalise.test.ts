@@ -7,6 +7,7 @@ import {
   fullName,
   localDate,
   packageKind,
+  personNames,
   phone,
   shekelsToAgorot,
   wholeNumber,
@@ -142,5 +143,65 @@ describe('fullName', () => {
   it('is_missing_when_blank', () => {
     expect(fullName(blank)).toEqual(bad('missing'));
     expect(fullName(t('   '))).toEqual(bad('missing'));
+  });
+});
+
+describe('personNames', () => {
+  const cells = (h: string | undefined, e: string | undefined) => ({
+    name_he: h === undefined ? blank : t(h),
+    name_en: e === undefined ? blank : t(e),
+  });
+  const names = (name_he: string | null, name_en: string | null) => ok({ name_he, name_en });
+  const codes = (...c: ('missing' | 'malformed' | 'invalid')[]) => ({ ok: false, codes: c });
+
+  it('v1_places_the_one_name_by_its_letters', () => {
+    expect(personNames({ full_name: t('דנה לוי') }, 1)).toEqual(names('דנה לוי', null));
+    expect(personNames({ full_name: t('Dana Levi') }, 1)).toEqual(names(null, 'Dana Levi'));
+    expect(personNames({ full_name: t('Moshe כהן') }, 1)).toEqual(names('Moshe כהן', null));
+    expect(personNames({ full_name: t('  דנה   לוי ') }, 1)).toEqual(names('דנה לוי', null));
+  });
+
+  it('v1_keeps_the_old_full_name_checks', () => {
+    expect(personNames({ full_name: blank }, 1)).toEqual(codes('missing'));
+    expect(personNames({}, 1)).toEqual(codes('missing'));
+    expect(personNames({ full_name: t('א'.repeat(121)) }, 1)).toEqual(codes('invalid'));
+    expect(personNames({ full_name: n(5) }, 1)).toEqual(codes('malformed'));
+    expect(personNames({ full_name: t('א'.repeat(120)) }, 1)).toEqual(names('א'.repeat(120), null));
+  });
+
+  it('v1_ignores_the_v2_columns_and_v2_ignores_full_name', () => {
+    expect(personNames({ full_name: t('דנה'), name_en: t('Dana') }, 1)).toEqual(names('דנה', null));
+    expect(personNames({ full_name: t('דנה'), name_he: blank, name_en: blank }, 2)).toEqual(codes('missing'));
+  });
+
+  it('v2_takes_each_name_in_its_own_field', () => {
+    expect(personNames(cells('דנה לוי', undefined), 2)).toEqual(names('דנה לוי', null));
+    expect(personNames(cells(undefined, 'Dana Levi'), 2)).toEqual(names(null, 'Dana Levi'));
+    expect(personNames(cells('דנה לוי', 'Dana Levi'), 2)).toEqual(names('דנה לוי', 'Dana Levi'));
+    expect(personNames(cells('ג׳ו כהן', "O'Brien-Smith"), 2)).toEqual(names('ג׳ו כהן', "O'Brien-Smith"));
+  });
+
+  it('v2_trims_and_treats_blank_text_as_empty', () => {
+    expect(personNames(cells('  דנה  ', undefined), 2)).toEqual(names('דנה', null));
+    expect(personNames(cells('   ', 'Dana'), 2)).toEqual(names(null, 'Dana'));
+    expect(personNames(cells(undefined, undefined), 2)).toEqual(codes('missing'));
+    expect(personNames(cells('  ', ' '), 2)).toEqual(codes('missing'));
+    expect(personNames({}, 2)).toEqual(codes('missing'));
+  });
+
+  it('v2_refuses_the_wrong_script_in_a_field', () => {
+    expect(personNames(cells('Dana', undefined), 2)).toEqual(codes('invalid'));
+    expect(personNames(cells('דנה Levi', undefined), 2)).toEqual(codes('invalid'));
+    expect(personNames(cells(undefined, 'דנה'), 2)).toEqual(codes('invalid'));
+    expect(personNames(cells('1234', undefined), 2)).toEqual(codes('invalid'));
+    expect(personNames(cells(undefined, 'دانا'), 2)).toEqual(codes('invalid'));
+    expect(personNames(cells('דנה', 'דנה'), 2)).toEqual(codes('invalid'));
+  });
+
+  it('v2_refuses_a_name_over_120_characters_and_cells_that_are_not_text', () => {
+    expect(personNames(cells(undefined, 'a'.repeat(120)), 2)).toEqual(names(null, 'a'.repeat(120)));
+    expect(personNames(cells(undefined, 'a'.repeat(121)), 2)).toEqual(codes('invalid'));
+    expect(personNames({ name_he: n(5), name_en: blank }, 2)).toEqual(codes('malformed'));
+    expect(personNames({ name_he: n(5), name_en: t('דנה') }, 2)).toEqual(codes('malformed', 'invalid'));
   });
 });

@@ -35,7 +35,7 @@ class MemberGatesTest {
         assertEquals("a member reaches nothing", none, gates(ActingRole.member, ownTrainee, null, with = setOf("members.couples", "packages.sell")))
         assertEquals(
             "a trainer on their own trainee",
-            none.copy(canBook = true, canStand = true),
+            none.copy(canBook = true, canStand = true, canEditNames = true),
             gates(ActingRole.trainer, ownTrainee, "s1"),
         )
         assertEquals(
@@ -52,13 +52,13 @@ class MemberGatesTest {
             "a consultant",
             none.copy(
                 canReassign = true, canSeeConsultant = true, canChangeConsultant = true, canLink = true, canUnlink = true,
-                canBook = true, canAdd = setOf("counselling", "personal"),
+                canBook = true, canAdd = setOf("counselling", "personal"), canEditNames = true,
             ),
             gates(ActingRole.consultant, ownTrainee, "c1"),
         )
         assertEquals(
             "a receptionist",
-            none.copy(canSeeConsultant = true, canChangeConsultant = true, canBook = true, canAdd = setOf("counselling")),
+            none.copy(canSeeConsultant = true, canChangeConsultant = true, canBook = true, canAdd = setOf("counselling"), canEditNames = true),
             gates(ActingRole.receptionist, ownTrainee, null),
         )
         assertEquals(
@@ -66,7 +66,7 @@ class MemberGatesTest {
             MemberGates(
                 canReassign = true, canSeeConsultant = true, canChangeConsultant = true, canLink = true, canUnlink = true,
                 canBook = true, canStand = true, canAdd = setOf("counselling", "personal"),
-                canExtend = true, canSetActivity = true, canEditClientNumber = true,
+                canExtend = true, canSetActivity = true, canEditClientNumber = true, canEditNames = true,
             ),
             gates(ActingRole.manager, ownTrainee, null),
         )
@@ -174,6 +174,25 @@ class MemberGatesTest {
             val g = gates(role, ownTrainee, null)
             assertFalse("$role", g.canSetActivity || g.canEditClientNumber)
         }
+    }
+
+    @Test fun `member never edits names`() {
+        // A member role never reaches the gate, even holding the permission.
+        assertFalse(gates(ActingRole.member, ownTrainee, null, with = setOf("members.edit_names")).canEditNames)
+        // Nor does staff on their own member record (own-id match).
+        val perms = rolePermissions(ActingRole.manager)
+        val own = memberGates(ActingRole.manager, ownTrainee, null, staffPowers(perms, ActingRole.manager), false, requestPowers(perms), ownMemberId = ownTrainee.id)
+        assertFalse(own.canEditNames)
+        val other = memberGates(ActingRole.manager, ownTrainee, null, staffPowers(perms, ActingRole.manager), false, requestPowers(perms), ownMemberId = "someone-else")
+        assertTrue(other.canEditNames)
+    }
+
+    @Test fun `trainer edits trainee names`() {
+        assertTrue(gates(ActingRole.trainer, ownTrainee, "s1").canEditNames)
+        assertFalse("another trainer's trainee", gates(ActingRole.trainer, otherTrainee, "s1").canEditNames)
+        assertFalse("a trainer with no card", gates(ActingRole.trainer, ownTrainee, null).canEditNames)
+        assertFalse(gates(ActingRole.trainer, ownTrainee, "s1", without = setOf("members.edit_names")).canEditNames)
+        for (role in listOf(ActingRole.consultant, ActingRole.receptionist) + family) assertTrue("$role", gates(role, ownTrainee, null).canEditNames)
     }
 
     @Test fun `a giver gives and never asks, an asker asks, a member role gets neither`() {

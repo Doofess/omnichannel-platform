@@ -81,6 +81,7 @@ import {
   MembershipExpiryBody,
   RegisterMemberBody,
   UpdateClientNumberBody,
+  UpdateMemberNamesBody,
   CouplePartner,
   CreatePackageBody,
   createPackageResultOf,
@@ -147,7 +148,15 @@ import {
   PurchaseSeller,
   PurchaseTotals,
 } from '../sales.js';
-import { CreateStaffBody, DeactivateStaffBody, StaffList, StaffRoleInput, StaffRolesBody, StaffRow } from '../staff.js';
+import {
+  CreateStaffBody,
+  DeactivateStaffBody,
+  StaffList,
+  StaffRoleInput,
+  StaffRolesBody,
+  StaffRow,
+  UpdateStaffNamesBody,
+} from '../staff.js';
 import { Device, DeviceRegistered, DeviceRevoked, RegisterDeviceBody, RevokeDeviceBody } from '../devices.js';
 import { SetColourBodySchema as SetColourBody } from '../colours.js';
 
@@ -397,6 +406,7 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
   ExtendExpiryBody,
   RegisterMemberBody,
   UpdateClientNumberBody,
+  UpdateMemberNamesBody,
   ActivityBody,
   MembershipExpiryBody,
   CreatePriceBody,
@@ -408,6 +418,7 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
   StaffRoleInput,
   CreateStaffBody,
   StaffRolesBody,
+  UpdateStaffNamesBody,
   DeactivateStaffBody,
   LinkCoupleBody,
   UnlinkCoupleBody,
@@ -929,6 +940,16 @@ export const ROUTES: Route[] = [
     response: { kind: 'one', schema: Member },
   },
   {
+    method: 'PATCH',
+    path: '/branches/{branch_id}/members/{id}/names',
+    operationId: 'updateMemberNames',
+    summary: "Change a member's Hebrew and English names (members.edit_names)",
+    ...branchMutate,
+    pathParams: ['branch_id', 'id'],
+    body: UpdateMemberNamesBody,
+    response: { kind: 'one', schema: Member },
+  },
+  {
     method: 'POST',
     path: '/branches/{branch_id}/members/{id}/activity',
     operationId: 'setMemberActivity',
@@ -975,6 +996,16 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     body: StaffRolesBody,
+    response: { kind: 'one', schema: StaffRow },
+  },
+  {
+    method: 'PATCH',
+    path: '/branches/{branch_id}/staff/{id}/names',
+    operationId: 'updateStaffNames',
+    summary: "Change a staff member's Hebrew and English names (staff.admin)",
+    ...branchMutate,
+    pathParams: ['branch_id', 'id'],
+    body: UpdateStaffNamesBody,
     response: { kind: 'one', schema: StaffRow },
   },
   {

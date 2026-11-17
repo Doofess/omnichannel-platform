@@ -299,7 +299,7 @@ export async function loadCouple(tx: Tx, actor: ActorContext, coupleId: string):
   if (viewer.role === 'member') {
     if (viewer.memberId === null || row.unlinked_at !== null) throw new DomainError('NOT_FOUND');
     const own = await tx.execute<{ display_name: string }>(sql`
-      select cu.display_name from app.member_records m join app.customers cu on cu.id = m.customer_id
+      select app.shown_name(cu.name_he, cu.name_en) as display_name from app.member_records m join app.customers cu on cu.id = m.customer_id
       where m.id = ${viewer.memberId}::uuid`);
     const [partner] = await tx.execute<{ couple_id: string; member_id: string; display_name: string }>(sql`
       select couple_id::text as couple_id, member_id::text as member_id, display_name from app.member_partner()`);
@@ -308,7 +308,7 @@ export async function loadCouple(tx: Tx, actor: ActorContext, coupleId: string):
     names.set(partner.member_id, partner.display_name);
   } else {
     const found = await tx.execute<{ id: string; display_name: string }>(sql`
-      select m.id::text as id, cu.display_name from app.member_records m join app.customers cu on cu.id = m.customer_id
+      select m.id::text as id, app.shown_name(cu.name_he, cu.name_en) as display_name from app.member_records m join app.customers cu on cu.id = m.customer_id
       where m.id in (${row.member_a}::uuid, ${row.member_b}::uuid)`);
     for (const f of found) names.set(f.id, f.display_name);
   }

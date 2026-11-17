@@ -12,6 +12,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
@@ -22,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -53,7 +55,7 @@ class RegisterMemberModelTest {
         )
 
     private fun RegisterMemberModel.fill(phone: String = "052-123 4567", client: String = "12345", form: String? = null) {
-        setName("  Dana Levi ")
+        setNameEn("  Dana Levi ")
         setPhone(phone)
         setClientNumber(client)
         if (form != null) setForm(form)
@@ -72,19 +74,66 @@ class RegisterMemberModelTest {
 
     @Test fun `next with a blank name, an unreadable phone or a three-digit client number marks those fields and stays on the form`() {
         val m = model()
-        m.setName("   ")
+        m.setNameEn("   ")
         m.setPhone("12345")
         m.setClientNumber("123")
         m.next()
         val s = m.state.value
-        assertTrue(s.nameError)
+        assertTrue(s.namesMissing)
         assertTrue(s.phoneError)
         assertEquals("CLIENT_NUMBER_INVALID", s.clientNumberError)
         assertFalse(s.confirming)
-        m.setName("Dana")
-        assertFalse("typing clears the line", m.state.value.nameError)
+        m.setNameEn("Dana")
+        assertFalse("typing clears the line", m.state.value.namesMissing)
         m.confirm()
         assertEquals("nothing goes before the confirmation", 0, fake.requests.size)
+    }
+
+    @Test fun english_only_name_registers() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val m = model(mayActivate = false)
+        m.setNameEn("Dana Levi")
+        m.setPhone("052-123 4567")
+        m.setClientNumber("12345")
+        m.next()
+        assertTrue(m.state.value.confirming)
+        m.press()
+        val b = body(list)
+        assertEquals("Dana Levi", b["name_en"]!!.jsonPrimitive.content)
+        assertFalse("name_he" in b)
+        assertFalse("display_name" in b)
+    }
+
+    @Test fun both_empty_shows_one_required() {
+        val m = model()
+        m.setPhone("052-123 4567")
+        m.setClientNumber("12345")
+        m.next()
+        assertTrue(m.state.value.namesMissing)
+        assertFalse(m.state.value.confirming)
+    }
+
+    @Test fun latin_in_hebrew_field_errors() {
+        val m = model()
+        m.setNameHe("Dana")
+        m.setPhone("052-123 4567")
+        m.setClientNumber("12345")
+        m.next()
+        assertEquals(K.NAMES_HE_LETTERS, m.state.value.heError)
+        assertFalse(m.state.value.confirming)
+        m.setNameHe("דנה")
+        assertNull("typing clears the line", m.state.value.heError)
+    }
+
+    @Test fun confirm_uses_viewer_language() {
+        val m = model()
+        m.setNameHe("דנה")
+        m.setNameEn("Dana")
+        assertEquals("דנה", m.state.value.shownName(Lang.he))
+        assertEquals("Dana", m.state.value.shownName(Lang.en))
+        m.setNameEn("")
+        assertEquals("דנה", m.state.value.shownName(Lang.en))
     }
 
     @Test fun `the client number keeps digits only, at most five`() {
@@ -101,7 +150,7 @@ class RegisterMemberModelTest {
         assertTrue(m.state.value.confirming)
         m.press()
         val sent = OmniJson.json.decodeFromString(RegisterMemberBody.serializer(), fake.requestsTo("POST", list).single().body)
-        assertEquals(RegisterMemberBody("Dana Levi", "+972521234567", "12345", FormOfAddress.feminine), sent)
+        assertEquals(RegisterMemberBody(name_en = "Dana Levi", phone_e164 = "+972521234567", client_number = "12345", form_of_address = FormOfAddress.feminine), sent)
         assertEquals("manager", fake.requestsTo("POST", list).single().headers["x-acting-role"])
     }
 
@@ -115,7 +164,7 @@ class RegisterMemberModelTest {
         m.fill()
         m.press()
         assertFalse("form_of_address" in body(list))
-        assertEquals(RegisterMemberBody("Dana Levi", "+972521234567", "12345", null), OmniJson.json.decodeFromString(RegisterMemberBody.serializer(), fake.requestsTo("POST", list).single().body))
+        assertEquals(RegisterMemberBody(name_en = "Dana Levi", phone_e164 = "+972521234567", client_number = "12345"), OmniJson.json.decodeFromString(RegisterMemberBody.serializer(), fake.requestsTo("POST", list).single().body))
     }
 
     @Test fun `without activate now one write goes and the new member opens`() = runBlocking {

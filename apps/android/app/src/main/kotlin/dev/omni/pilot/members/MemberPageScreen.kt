@@ -87,7 +87,7 @@ fun MemberPageScreen(
             OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.reload() } }, modifier = Modifier.testTag("member-retry"))
         }
         if (member != null && gates != null) {
-            StateSection(member)
+            StateSection(member, gates, onNames = vm::openNames)
             MembershipSection(member, gates, onActivity = vm::openActivity, onExpiry = vm::openMembershipExpiry, onClientNumber = vm::openClientNumber)
             PackagesSection(
                 member, state.packages, gates,
@@ -116,7 +116,7 @@ fun MemberPageScreen(
 }
 
 @Composable
-private fun StateSection(member: Member) {
+private fun StateSection(member: Member, gates: MemberGates, onNames: () -> Unit) {
     val c = LocalOmniColors.current
     Column(Modifier.fillMaxWidth().testTag("section-state"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
@@ -128,6 +128,12 @@ private fun StateSection(member: Member) {
             style = MaterialTheme.typography.bodyMedium.merge(TextStyle(textDirection = TextDirection.Ltr)),
             modifier = Modifier.testTag("member-phone"),
         )
+        if (gates.canEditNames) {
+            OmniButton(
+                str(K.NAMES_EDIT), onClick = onNames, variant = ButtonVariant.Secondary,
+                modifier = Modifier.padding(top = 4.dp).testTag("member-edit-names"), icon = AppIcons.PencilSimple,
+            )
+        }
         StatusBadge(member)
         member.membership_expires_on?.let { iso ->
             val date = runCatching { LocalDate.parse(iso) }.getOrNull()

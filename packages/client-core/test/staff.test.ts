@@ -46,6 +46,7 @@ describe('staffPowers', () => {
       extendsExpiry: 'packages.extend_expiry',
       setsActivity: 'members.activity',
       editsClientNumber: 'members.edit_client_number',
+      editsNames: 'members.edit_names',
       managesStanding: 'standing.manage_any',
       managesAvailability: 'availability.manage_any',
       staffAdmin: 'staff.admin',
@@ -62,6 +63,12 @@ describe('staffPowers', () => {
       expect(p.handlesConsultants).toBe(role === 'consultant' || can(role, 'appointments.manage_consultant_meetings'));
       expect(p.meetingsOnly).toBe(role === 'receptionist');
     }
+  });
+
+  it('editsNames: every staff role, nobody without the permission', () => {
+    for (const role of STAFF_ROLES) expect(staffPowers(perms(role), role).editsNames, role).toBe(true);
+    expect(staffPowers([], 'trainer').editsNames).toBe(false);
+    expect(staffPowers(undefined, 'member').editsNames).toBe(false);
   });
 
   it('gives all false for undefined permissions', () => {
