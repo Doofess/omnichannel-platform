@@ -100,7 +100,7 @@ R6 left a random password, never recorded, in GoTrue on the demo member. It is u
 - `REVIEW_LOGINS` is a JSON list of `{phone_e164, code}` with at least two entries, the member first and the trainer second. `pnpm review:seed-demo` takes it through `SETUP_DATABASE_URL` (through `op run` for staging).
 - The seed keeps the phones of demo rows that already exist. Changing the `REVIEW_LOGINS` numbers after a seed does not move them.
 - With `VERIFY_MODE=disabled`, every listed non-review number still gets 201 from `POST /auth/sign-in/codes` and nothing is sent; the API logs one `code_send_failed` `CODE_UNAVAILABLE` line per request. That is expected.
-- `DESKTOP_MIN_VERSION`: on November 9, 2026, the first post-P3 desktop release, 0.2.0, was published, and `DESKTOP_MIN_VERSION=0.2.0` was set in Vercel Production. It is in force from deployment `dpl_HeVzWVLCr5bUVxo7hCQgcYkceAAg`: a request with `x-desktop-version: 0.1.4` gets 426 `CLIENT_UPDATE_REQUIRED`, while 0.2.0 and requests without the header get 200. Before that, 0.1.4 and earlier got 404 on the removed routes.
+- `DESKTOP_MIN_VERSION`: on November 9, 2026, the first post-P3 desktop release, 0.2.0, was published, and `DESKTOP_MIN_VERSION=0.2.0` was set in Vercel Production. It is in force from deployment `dpl_HeVzWVLCr5bUVxo7hCQgcYkceAAg`: a request with `x-desktop-version: 0.1.4` gets 426 `CLIENT_UPDATE_REQUIRED`, while 0.2.0 and requests without the header get 200. Before that, 0.1.4 and earlier got 404 on the removed routes. Release 0.2.0 itself was removed from the public repository on November 17, 2026 (D447); the minimum version was not raised, so a PC on 0.2.0 is not forced to 0.2.1.
 
 ## Firebase (messaging only) — plan 26, D268
 
@@ -109,8 +109,9 @@ The user's Firebase project serves only FCM for the native Android app (Supabase
 ## Windows desktop releases — desktop plan 3, D359-D365
 
 The staging Windows staff app is distributed only through the public GitHub repository `Doofess/gymbro-desktop-releases` (D360), which holds no source code. Each release (tag `vX.Y.Z`, title `GymBro Staff Staging X.Y.Z`) carries the unsigned installer, its `.blockmap` and `latest.yml`, which electron-updater reads as the update feed. The source commit is tagged `desktop-vX.Y.Z` in the private code repository. The Android and iOS apps are distributed and updated only through Google Play and the App Store (D360, D119). Releases are built on the operator's PC (D361); the runbook is `docs/pilot/DESKTOP_RELEASE.md`. Releases so far:
-- 0.1.2 to 0.1.4, November 6, 2026, before phone sign-in;
-- 0.2.0, November 9, 2026, built from `882c9698` (tag `desktop-v0.2.0`), the first with phone sign-in and the PIN.
+- 0.1.0 to 0.1.4, November 6, 2026, before phone sign-in; removed from the public repository on November 17, 2026 (D447);
+- 0.2.0, November 9, 2026, built from `882c9698` (tag `desktop-v0.2.0`), the first with phone sign-in and the PIN; removed from the public repository on November 17, 2026 (D447);
+- 0.2.1, November 17, 2026, built from `cd206f44` (tag `desktop-v0.2.1`), the first whose installer names no customer (D446). It is the only public release.
 
 | Variable | Where | Meaning |
 |---|---|---|

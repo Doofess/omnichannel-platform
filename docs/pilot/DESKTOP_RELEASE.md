@@ -40,6 +40,8 @@ Check each release after building it (a dry run is enough) or after publishing:
 
 The build inlines every `MAIN_VITE_*` variable it is given, so `apps/desktop/.env.staging.op` lists only the values `apps/desktop/src/main/config.ts` reads. `apps/desktop/test/main/noBuiltInBranchDetails.test.ts` guards the two source files that held such values before.
 
+The installer search does not cover what the API serves. The API host is in the build and the API lists every branch without sign-in (`GET /api/v1/public/branches`), so the branch record of the environment a public build points at is public too. Staging is therefore to hold made-up branch details (D448). That change is not built yet (issue #132), so the paused staging project is not restored until it is ready: the restore and the change happen in one step, on the user's go-ahead, because the API serves the branch record from the moment the database is back. After any staging branch setup, read `GET /api/v1/public/branches` and the branch page on the staging host.
+
 ## Installing
 
 Staff download the `.exe` from the releases page and run it. The build is unsigned (D359), so SmartScreen shows "Windows protected your PC": choose "More info", then "Run anyway". It installs per user, with no administrator rights, into `%LOCALAPPDATA%\Programs\gymbro-staff-staging`; user data is `%APPDATA%\gymbro-staff-staging`, which uninstalling keeps. The packaged package name `gymbro-staff-staging` (`extraMetadata.name` in `electron-builder.yml`) decides these folders, the single-instance lock and the updater cache, so a development run (`@omni/desktop`) shares nothing with an installed build. Installed apps then update themselves (icon in the title bar, or automatically at next start).
@@ -50,7 +52,15 @@ After a release that every PC must have, raise `DESKTOP_MIN_VERSION` on Vercel t
 
 ## Rollback
 
-Publish a higher version built from the older commit. Never delete a release: PCs may have half downloaded it.
+Publish a higher version built from the older commit. Never delete a release to roll back: PCs may have half downloaded it.
+
+The one reason to delete a release is that it holds something that must not be public: something the search in "What a release must not hold" finds, or a secret (D447). It is never a way to roll back. In this order:
+1. Publish the replacement and run that search on it.
+2. Where it can be done, let the installed PCs update to the replacement first, and keep a private copy of one older installer for step 4. Then ask the user and wait for their answer; a deleted release cannot be brought back, and deleting does not recall copies already downloaded.
+3. `gh release delete v<version> --repo Doofess/gymbro-desktop-releases --cleanup-tag`.
+4. Check that `https://github.com/Doofess/gymbro-desktop-releases/releases/latest/download/latest.yml` names the replacement, then update a PC that is on an older version (or install the kept copy and let it update) and look at its update log.
+
+What to expect on a PC with an older version, from electron-updater's code and not yet seen by hand here (after the November 17, 2026 deletion only the `latest.yml` half of step 4 was done; a 0.2.0 installer built on the operator's PC is still in the main checkout's `apps/desktop/release` folder and can serve for the other half): the app reads `latest.yml` from the latest release, cannot fetch the deleted version's `.blockmap` for a partial download, logs "Cannot download differentially, fallback to full download" and downloads the whole installer. A download of a deleted version that was under way fails, and the next update check starts from `latest.yml` again.
 
 ## When signing is ready (W1 closed)
 

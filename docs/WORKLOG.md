@@ -4430,3 +4430,73 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** merge, publish the next staging release from `main`, unpack it and search `app.asar`, then ask the user about the old releases.
 
 **Commit or PR / uncommitted work:** branch `fix/desktop-no-builtin-branch-defaults`; code commit `635222b7`, this docs commit follows it; not pushed when this entry was written.
+
+## November 17, 2026 — Claude — release v0.2.1, old public releases removed, staging data decision (D447, D448)
+
+**Changed:** outside the repository: PR #130 merged (`cd206f44`); Windows release v0.2.1 published from that commit with `node scripts/desktop-release.mjs --version 0.2.1` (tag `desktop-v0.2.1` here, release `v0.2.1` in `Doofess/gymbro-desktop-releases`; the release ran from a detached checkout of `origin/main`, so its note was corrected by hand to say branch `main`). Releases and tags v0.1.0, v0.1.1, v0.1.2, v0.1.3, v0.1.4 and v0.2.0 deleted from the public releases repository. In the repository: `scripts/staging/fictional-branch-details.sql` (new, not applied anywhere), `docs/DECISIONS.md` (D447, D448), `docs/STATUS.md`, `docs/pilot/DESKTOP_RELEASE.md` (Rollback wording; the note that the API's public routes are outside the installer search).
+
+**Decision source:** the user's answers of November 17, 2026 to two questions asked after v0.2.1 was published and checked: "Delete all six (Recommended)" for the old releases and tags; "Replace with made-up details (Recommended)" for the staging branch record. The finding behind the second question came from the pre-merge review of PR #130. Claude's choices inside D448: the made-up values, a phone number from the fiction range (+1 202 555 01xx) because the column is required, and clearing the phones, map pin and place id.
+
+**Verification:** by Claude. Pre-merge review of PR #130 at head `4e79c833`: six findings, none needing a change, triage posted on the PR; CI `check` passed; merged. Published v0.2.1: installer downloaded, unpacked with 7-Zip without running it, `app.asar` extracted (262 files) and searched: no `wa.me/<digit>`, no branch WhatsApp number, no +972 mobile number, no map point beside the branch, no branch, chain, area or street name in Hebrew or English; the staging API host and Supabase address are each there once, as expected. Control: the same search on the published v0.2.0 found the link, the number, the map point and the area name. After the deletion: `gh release list` and the tags API show only v0.2.1; the old v0.2.0 installer address answers 404; `releases/latest/download/latest.yml` says version 0.2.1. `scripts/staging/fictional-branch-details.sql` was run on the local database inside a transaction that was rolled back: three rows updated, the final select showed the made-up values, and a checksum of the local rows was the same before and after. `GET /api/v1/public/branches` on the staging host answered 503 (database paused). Not done: an install of v0.2.1 on a PC and an update from 0.2.0 to 0.2.1 seen by hand; the script on staging.
+
+**Open questions / blockers:** D448 is not applied: staging is paused and the user restores it. Until the script runs, restoring staging makes its branch record publicly readable through the API host in the installer. The local database's pilot branch has a background photo and six gallery photos; whether staging has branch photos is unknown and they are to be checked by hand then. No forced update (`DESKTOP_MIN_VERSION`) was set. Deferred from the review of PR #130: one shared wa.me check for the renderer and main; one read of the branch link for both sign-in screens; a required public-client parameter on the API bridge; letting the release script run the generic part of the installer search.
+
+**Next action:** when the user restores staging and says so: apply the script as the owner (the branch-setup connection in 1Password), read `GET /api/v1/public/branches` and the branch page on the staging host, and remove any branch photos in the app.
+
+**Commit or PR / uncommitted work:** branch `docs/desktop-old-releases-removed`, this commit; not pushed when this entry was written.
+
+## November 17, 2026 — Claude — review round 1 of PR 131 (D447, D448)
+
+**Changed:** from the review of head `b2854953`: `scripts/staging/fictional-branch-details.sql` names D448 (it said D447), also unlinks the branch's background photo and gallery in the same transaction (the public branch page serves them), and says that opening hours are left and that `pnpm branch-setup plan` will report `differs` on staging. `docs/DECISIONS.md`: D446 now says the old releases were removed (D447); D448 names the photos and the hours. `docs/STATUS.md`: the D446 line says the same. `docs/pilot/DESKTOP_RELEASE.md`: what to check after deleting a release, and the expected `differs` report.
+
+**Decision source:** review findings, checked against the code. Claude's choice, for the user to overrule: staging opening hours are not changed, because booking on staging is checked against them and they hold no name, address or phone; someone who knows the branch's hours could still recognise the pattern on the staging branch page.
+
+**Verification:** by Claude: the changed script was run on the local database inside a rolled-back transaction: three rows updated, the final select showed `has_background` false and `gallery_photos` 0, and the checksum of the local rows was the same before and after.
+
+**Open questions / blockers:** as in the entry above; an update from an older version to v0.2.1 is still not seen by hand.
+
+**Next action:** review of the new head, then merge.
+
+**Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.
+
+## November 17, 2026 — Claude — review round 2 of PR 131 (D447, D448)
+
+**Changed:** from the review of head `8aa53af2`: `scripts/staging/fictional-branch-details.sql` now refuses to commit unless every public value of the pilot branch is the made-up one (an update that matched no row can no longer pass unseen), counts every other active branch by organisation (the public list shows those too), and says to run it straight after a restore. `docs/INFRASTRUCTURE.md`: the list of releases names 0.2.1 and says which were removed. `docs/pilot/DESKTOP_RELEASE.md`: deleting a release is four ordered steps with the user's answer before the command, tied to the installer search; the update behaviour after a deletion is stated as expected from electron-updater's code (`NsisUpdater.js`, "Cannot download differentially, fallback to full download"), not as seen; the script runs first after a restore. `docs/DECISIONS.md`: D448 says the same.
+
+**Decision source:** review findings, checked against the code. Not changed, for the user: the public branch routes answer the same on staging as anywhere (`apps/api/src/routes/branch-info.ts` has no environment switch); turning them off on staging, or applying the made-up values automatically on a restore, would be a product change. Until the script has run, the order of work (script first after a restore) is what closes the gap.
+
+**Verification:** by Claude: the script was run on the local database inside a rolled-back transaction: three rows updated, the new check passed, the final select showed the made-up values with `has_background` false and `gallery_photos` 0, the other active branches were counted by organisation (21,575 local test organisations, non-demo ones first), and the checksum of the local rows was the same before and after. The check was also seen to refuse: with the WhatsApp update removed from a copy of the script, it raised "the branch still holds a value that is not made-up" and nothing was committed. The staging app is not installed on this PC, so an update from an older version to v0.2.1 is still not seen.
+
+**Open questions / blockers:** as above. Someone with a PC on v0.2.0 or older should open the app once and confirm it reaches v0.2.1.
+
+**Next action:** review of the new head, then merge.
+
+**Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.
+
+## November 17, 2026 — Claude — review round 3 of PR 131: the staging script leaves it (D447, D448)
+
+**Changed:** the third review (head `d60c79b8`) still found gaps in the staging script: nothing but a comment stops it on production (the ids are the same everywhere), the photos are unlinked without being retired, and its check skips the Hebrew name and address. After three rounds Claude asked the user, who chose to split. `scripts/staging/fictional-branch-details.sql` is removed from this pull request and the work is issue #132, with the draft and the open points in it. Docs: D448 and `docs/pilot/DESKTOP_RELEASE.md` no longer name the script and state one rule (restore and change in one step, on the user's go-ahead; staging stays paused until the change is ready); `docs/STATUS.md` and `docs/INFRASTRUCTURE.md` say where they describe release 0.2.0 that it is removed and that the minimum version was not raised; the runbook says to keep one older installer before deleting and that this was not done on November 17.
+
+**Decision source:** the user, November 17, 2026, asked how to go on after the third review: "Split it (Recommended)". The earlier entries of this pull request that describe the script as part of it are superseded by this one.
+
+**Verification:** by Claude: `git status` shows the script deleted and no other file of `scripts/` changed; the docs were patched by exact replacement, each matched once. Nothing was run against staging at any point. Still not seen: a PC on an older version updating to v0.2.1; no older installer is kept in the public repository, and whether a copy remains in a local `apps/desktop/release` folder was not checked.
+
+**Open questions / blockers:** issue #132 before staging is restored. Whether to raise `DESKTOP_MIN_VERSION` to 0.2.1 so that every staging PC leaves the builds that hold the branch's WhatsApp link (a deploy, the user's call).
+
+**Next action:** review of the new head, then merge; then issue #132 when the user wants staging back.
+
+**Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.
+
+## November 17, 2026 — Claude — review round 4 of PR 131: wording, and how it ends (D447, D448)
+
+**Changed:** the fourth review (head `18d0588d`) found no error of fact, only wording points. Fixed: D447 now says that only the v0.2.0 installer was unpacked, that deleting stops new downloads but recalls nothing, and that PCs on an older version keep the old values until they update; the status paragraph about releases v0.1.0 to v0.1.4 says they were removed; the runbook says to let installed PCs update first where possible and names the 0.2.0 installer that is still on the operator's PC (`apps/desktop/release` in the main checkout), which can serve for the update check.
+
+**Decision source:** the user, November 17, 2026, asked how to finish this pull request after four rounds: "Fix, then merge (Recommended)": one more review, and a merge unless it finds an error of fact or a broken instruction; other points go to the merge record and to issue #132.
+
+**Verification:** by Claude: the three files were patched by exact replacement, each matched once. The fallback named in the runbook was read in the installed electron-updater 6.8.12 (`NsisUpdater.js` and `AppUpdater.js`: the partial download is inside a `try`, and its `catch` logs "Cannot download differentially, fallback to full download" and returns to the full download on Windows). It is still not seen on a PC.
+
+**Open questions / blockers:** from the fourth review, left as they are: the rule "restore and change in one step" is prose and nothing can enforce it while the restore is done in the Supabase dashboard (issue #132); `DESKTOP_MIN_VERSION` stays 0.2.0 until the user asks for a deploy; the earlier entries of this pull request are not rewritten (the log is append-only; the round 3 entry says what they got wrong); the infrastructure doc gives one date for 0.1.0 to 0.1.4 (all five were published on November 6, 2026).
+
+**Next action:** the last review, then merge. Then: the user's hand check that a PC on 0.2.0 or older reaches 0.2.1; issue #132 before staging is restored.
+
+**Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.
