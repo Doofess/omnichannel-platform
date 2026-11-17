@@ -302,3 +302,16 @@ Signed-in routes:
 | POST | `/branches/{branch_id}/desk-verifications/{id}/decline` | `members.desk_verify` | none → `{state}` | `DESK_REQUEST_CLOSED` |
 
 Notes. A refused sign-in never creates an Auth user: the API checks the code first and mints the session only after the account is found or created. A member is still bound to a branch by `POST /me/admission-checks` after the sign-in. The API client has a call for each of these routes (`signInStartCode`, `signInVerify`, `deskSignInOpen`, `deskSignInStatus`, `deskSignInWithdraw`, `desktopPinSession`, `desktopSetPin`, `revokeStaffSessions`, `revokeMemberSessions`, `recoverAccount`), and the Kotlin models are generated from `packages/api-contract/openapi.json`.
+
+## Names in Hebrew and English (L16, D441-D443)
+
+Implemented in `apps/api/src/members/names.ts`, `routes/members.ts`, `routes/staff-admin.ts` and `staff/admin.ts`; contract in `packages/api-contract/src/names.ts`, `members.ts` and `staff.ts`. Every person has `name_he` and `name_en`, at least one. Each wire field named `display_name` (and every other person name the API returns) is the name in the caller's saved language, the other one when that is missing. `Member` and `StaffRow` also carry `name_he` and `name_en` for staff callers, left out when empty; a member's own app never receives them. Lists sort by the shown name and the member search matches either name.
+
+| Method | Path | Permission | Body → response data | Errors |
+|---|---|---|---|---|
+| POST | `/branches/{branch_id}/members` | (existing) | now takes `name_he?` and `name_en?`, at least one; `display_name` is still read from older apps and placed by its letters | `NAME_INVALID` |
+| POST | `/branches/{branch_id}/staff` | (existing) | the same two fields in place of `display_name` | `NAME_INVALID` |
+| PATCH | `/branches/{branch_id}/members/{id}/names` | `members.edit_names`; a trainer only for their own trainee | `{name_he,name_en,expected_member_version}`, each name a string or null (null clears it; one must stay) → `Member` (200). A name equal to the stored one is not checked again. Writes the audit row `member.names` unless nothing changed. | `NAME_INVALID`,`VERSION_CONFLICT`,`NOT_FOUND`,`STAFF_GRANT_REQUIRED`,`FORBIDDEN` |
+| PATCH | `/branches/{branch_id}/staff/{id}/names` | `staff.admin`, within reach | `{name_he,name_en,expected_version}` → `StaffRow` (200); audit row `staff.names` | `NAME_INVALID`,`VERSION_CONFLICT`,`NOT_FOUND`,`ROLE_GRANT_FORBIDDEN`,`FORBIDDEN` |
+
+`NAME_INVALID` (400): a name that is empty after trimming, longer than 120 characters, a Hebrew name without a Hebrew letter or with a Latin one, an English name without a Latin letter or with a Hebrew one, or both names missing (D443). Both PATCH routes need an `Idempotency-Key` and the `X-Acting-Role` of a role holding the permission.
