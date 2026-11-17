@@ -243,7 +243,7 @@ export interface UpdateStatus {
 
 export interface DesktopBridge {
   appVersion: string;
-  /** Build-time branch settings. Neither value is a secret; both are fixed for the life of the window. */
+  /** The build-time branch id. It is not a secret and is fixed for the life of the window. */
   branch: { pilotBranchId: string };
   window: {
     platform: 'win32';

@@ -30,6 +30,16 @@ Use Chromium's debugging port instead:
 
 The build admits every account at the one branch it was built with (`MAIN_VITE_PILOT_BRANCH_ID`). An account of another organization, such as the store-review demo trainer, therefore stops at "the account is waiting for approval" after its code. On November 9, 2026, 0.2.0 was checked this way up to that screen: the sign-in code request and the code check worked against staging. The PIN step needs an account of the built branch, which on staging waits for WhatsApp codes.
 
+## What a release must not hold (D446)
+
+The releases repository is public, so the installer names no customer: no branch or chain name, street, phone number or coordinates beside a branch. The staging API host and Supabase address are in the build and are fine.
+
+Check each release after building it (a dry run is enough) or after publishing:
+1. `npx @electron/asar extract "apps/desktop/release/win-unpacked/resources/app.asar" <an empty temporary folder>`. For a published installer, first unpack the `.exe` with 7-Zip (`7z x`, twice: the installer, then `app-64.7z` inside `$PLUGINSDIR`); never run a downloaded installer to inspect it.
+2. Search the extracted files for `wa.me/` followed by a digit, the branch's phone numbers, its coordinates, and the branch and chain names in Hebrew and English. The search must come back empty.
+
+The build inlines every `MAIN_VITE_*` variable it is given, so `apps/desktop/.env.staging.op` lists only the values `apps/desktop/src/main/config.ts` reads. `apps/desktop/test/main/noBuiltInBranchDetails.test.ts` guards the two source files that held such values before.
+
 ## Installing
 
 Staff download the `.exe` from the releases page and run it. The build is unsigned (D359), so SmartScreen shows "Windows protected your PC": choose "More info", then "Run anyway". It installs per user, with no administrator rights, into `%LOCALAPPDATA%\Programs\gymbro-staff-staging`; user data is `%APPDATA%\gymbro-staff-staging`, which uninstalling keeps. The packaged package name `gymbro-staff-staging` (`extraMetadata.name` in `electron-builder.yml`) decides these folders, the single-instance lock and the updater cache, so a development run (`@omni/desktop`) shares nothing with an installed build. Installed apps then update themselves (icon in the title bar, or automatically at next start).
