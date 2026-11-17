@@ -1,0 +1,31 @@
+# Third-party notices
+
+## Phosphor Icons
+
+Every icon the Android app and the Windows app draw is a shape from Phosphor Icons, duotone weight (D445). Source: https://github.com/phosphor-icons/core, `assets/duotone/<name>-duotone.svg`. The 35 shapes are written out as path data in `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/AppIcons.kt` and `apps/desktop/src/renderer/ui/icons.ts`; neither app depends on an icon library. They show as page-title icons, in the bottom bar and the side menu, as the four time-of-day icons of the Home title, and on buttons and small marks (add, edit, call, tick, close, previous, next, update).
+
+The licence text, copied from the source:
+
+```
+MIT License
+
+Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

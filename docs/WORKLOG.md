@@ -4324,3 +4324,21 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the review of the new head, the record, the merge of PR #127; then the plan for L16.
 
 **Commit or PR / uncommitted work:** branch `feat/greeting-icons`, PR #127, commit `fix: review round 1 of PR #127, the part of the day is an enum`. Nothing uncommitted.
+
+## 2026-11-17 - Claude - Phosphor duotone icons in both apps (D445)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/AppIcons.kt` (replaces `TitleIcons.kt`), `apps/android/app/src/test/kotlin/dev/omni/pilot/ui/AppIconsTest.kt` (replaces `TitleIconsTest.kt`), about 50 Android call sites and tests, `apps/android/app/build.gradle.kts` and `apps/android/gradle/libs.versions.toml` (`material-icons-core` removed), `apps/desktop/src/renderer/ui/icons.ts`, `Icon.tsx`, `TitleIcon.tsx`, `ButtonIcon.tsx`, the Windows pages, `CalendarPage.tsx`, `MonthStepper.tsx`, `TimePicker.tsx`, `Remembered.tsx`, `FeedbackDialog.tsx`, `UpdateButton.tsx`, `ColourDialog.tsx`, `ui.css`, `calendar.css`, `appointments.css`, their tests, `docs/THIRD_PARTY_NOTICES.md`, `docs/DECISIONS.md` (D445; D437 and D440 point to it), `docs/STATUS.md`, `docs/superpowers/plans/2026-11-17-phosphor-icons.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** all 35 shapes of the plan are generated from `chosen.json` into both apps (a tone path at 20% then the outline, 256 grid). Mapping from the old names: Home house, DateRange calendar-dots, Place map-pin, Notifications bell, Settings gear, Group users, TaskAlt check-circle, ReceiptLong receipt, Badge identification-badge, WbTwilight sun-horizon, WbSunny sun, NightsStay cloud-moon, Bedtime moon-stars, Person user, GroupAdd user-plus, History clock-counter-clockwise, EventRepeat repeat, HowToReg user-check, EventAvailable calendar-check, Event calendar-dot, EditCalendar arrows-left-right, Storefront storefront, PhotoLibrary images, Visibility eye, ContactPage identification-card, WorkspacePremium certificate, Map map-trifold; buttons: Add plus, Edit pencil-simple, Call phone, Check check, Close x, arrows caret-left and caret-right, update arrow-circle-down. Windows text glyphs (the month and week steppers, the remove mark of remembered users) and the colour dialog's CSS tick are now `Icon` elements. The carets mirror in right-to-left by `autoMirror` on Android and by one rule in `ui.css` on Windows (the old per-control mirror rules were removed).
+
+**Paired with the Windows app (D431):** both apps changed together. Not converted: brand marks, the launcher icon layers, `ic_stat_notice`.
+
+**Decision source:** D445, the user's request and answers of 2026-11-17; which shape stands for which page or button is Claude's choice, for the user to overrule.
+
+**Verification:** run by Claude on this branch, 2026-11-17: `bash scripts/android-gate.sh` exit 0 with 2121 unit tests, 0 failures, drift, Kotlin models, strings and calendar vectors ok; `pnpm --filter @omni/desktop test` 1209 tests passed; `pnpm typecheck` exit 0; `pnpm --filter @omni/desktop test:e2e` 8 passed. Not seen on a device or in the Windows app; the drawn shapes were not looked at.
+
+**Open questions / blockers:** whether the store release needs an in-app licences page (Phosphor's MIT licence asks for the notice to travel with copies; today it is in `docs/THIRD_PARTY_NOTICES.md` only).
+
+**Next action:** push, the review and the merge by the user; look at the icons in both apps.
+
+**Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, four commits, not pushed. Nothing uncommitted.

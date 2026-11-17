@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 332435,
-      "sha256": "dce4afacbffb582c61e9120942fa4b90b983744ee63b403ed80a29ba2d71bd8d"
+      "bytes": 333437,
+      "sha256": "31c8228dbcbbfc63e5c87468a55a08f6f5fdbb5746dabb0ed35ade867c88b6ad"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 87943,
-      "sha256": "b78688ea8210ccd8bfa09de7bcec022d068fc51f03a1e85792a5437da29198af"
+      "bytes": 88176,
+      "sha256": "208da0e194e6578439278500fdbd4fa9d1f45a90f5243178282965ee6538ebf9"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 671757,
-      "sha256": "19260c1e33d4f876054cc4622281655d4407a093b5d981984bc93f58841b8c08"
+      "bytes": 674989,
+      "sha256": "847d2c6a70746d51bc67e6e96d244d45ec25dcf52c97be163f8ab183d48eb56f"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3207,6 +3207,16 @@
       "path": "docs/superpowers/plans/2026-11-16-android-change-list-3.md",
       "bytes": 10614,
       "sha256": "59a4ea1d89d7517d35e35c6221d06103eae7ab1c540717961e0d6a9eb1825390"
+    },
+    {
+      "path": "docs/THIRD_PARTY_NOTICES.md",
+      "bytes": 1757,
+      "sha256": "6ba59f8bcfb9deb461e6d65be055fb54582d6c74870dd0f7c85352e965703231"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-17-phosphor-icons.md",
+      "bytes": 14485,
+      "sha256": "b8ab3faaa42c19c2b331bcac0050ae08a2e87c09d6e706eb3624e6d68514711b"
     }
   ]
 }
