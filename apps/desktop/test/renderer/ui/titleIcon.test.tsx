@@ -1,57 +1,55 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 // The phone app's icon file as text (`?raw`): the renderer tests are typed without Node, so there is no `node:fs` here.
-import kotlinSource from '../../../../android/app/src/main/kotlin/dev/omni/pilot/ui/TitleIcons.kt?raw';
-import { TitleIcon, type TitleIconName } from '../../../src/renderer/ui/TitleIcon';
+import kotlinSource from '../../../../android/app/src/main/kotlin/dev/omni/pilot/ui/AppIcons.kt?raw';
+import { Icon } from '../../../src/renderer/ui/Icon';
+import { ICONS, type IconName } from '../../../src/renderer/ui/icons';
 import { cleanup, render } from '../helpers';
 
 afterEach(cleanup);
 
-/** Each Windows icon and the name of the same icon in the phone app's `TitleIcons.kt`. */
-const KOTLIN_NAME: Record<TitleIconName, string> = {
-  home: 'Home',
-  task_alt: 'TaskAlt',
-  date_range: 'DateRange',
-  group: 'Group',
-  receipt_long: 'ReceiptLong',
-  badge: 'Badge',
-  place: 'Place',
-  notifications: 'Notifications',
-  settings: 'Settings',
-  wb_twilight: 'WbTwilight',
-  wb_sunny: 'WbSunny',
-  nights_stay: 'NightsStay',
-  bedtime: 'Bedtime',
-};
-const NAMES = Object.keys(KOTLIN_NAME) as TitleIconName[];
+const NAMES = Object.keys(ICONS) as IconName[];
 
-/** The path strings of one icon in `TitleIcons.kt`, in order: the quoted lines of its `by lazy` block after its name. */
-function kotlinPaths(source: string, kotlinName: string): string[] {
-  const opening = `val ${kotlinName}: ImageVector by lazy {`;
+/** The Phosphor kebab name as the phone app writes it: `calendar-dots` is `CalendarDots`. */
+function kotlinName(name: string): string {
+  return name
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join('');
+}
+
+/** The tone and outline strings of one icon in `AppIcons.kt`: the quoted strings of its `by lazy` block after its name. */
+function kotlinPaths(source: string, name: string): { tone: string; line: string } {
+  const opening = `val ${name}: ImageVector by lazy {`;
   const start = source.indexOf(opening);
-  if (start < 0) throw new Error(`${opening} is not in TitleIcons.kt`);
+  if (start < 0) throw new Error(`${opening} is not in AppIcons.kt`);
   const end = source.indexOf('\n    }', start);
   const quoted = [...source.slice(start, end).matchAll(/"([^"]*)"/g)].map((m) => m[1]!);
-  if (quoted[0] !== kotlinName) throw new Error(`${kotlinName}: the block does not start with its name`);
-  return quoted.slice(1);
+  if (quoted.length !== 3 || quoted[0] !== name) throw new Error(`${name}: the block is not a name, a tone and an outline`);
+  return { tone: quoted[1]!, line: quoted[2]! };
 }
 
-function renderedPaths(name: TitleIconName): string[] {
-  const svg = render(<TitleIcon name={name} />).querySelector('svg')!;
-  return [...svg.querySelectorAll('path')].map((p) => p.getAttribute('d') ?? '');
-}
-
-describe('TitleIcon (D437)', () => {
-  it.each(NAMES)('%s_renders_a_path', (name) => {
-    const host = render(<TitleIcon name={name} />);
+describe('Icon (D445)', () => {
+  it.each(NAMES)('%s_renders_its_tone_and_outline', (name) => {
+    const host = render(<Icon name={name} />);
     const svg = host.querySelector('svg')!;
     expect(svg.getAttribute('data-icon')).toBe(name);
+    expect(svg.getAttribute('viewBox')).toBe('0 0 256 256');
     const paths = [...svg.querySelectorAll('path')];
-    expect(paths.length).toBeGreaterThan(0);
+    expect(paths).toHaveLength(2);
+    expect(paths[0]!.getAttribute('opacity')).toBe('0.2');
+    expect(paths[1]!.hasAttribute('opacity')).toBe(false);
     expect(paths.every((p) => (p.getAttribute('d') ?? '').length > 0)).toBe(true);
   });
 
   it.each(NAMES)('%s_has_the_same_shape_as_the_phone_app', (name) => {
-    expect(renderedPaths(name)).toEqual(kotlinPaths(kotlinSource, KOTLIN_NAME[name]));
+    expect(ICONS[name]).toEqual(kotlinPaths(kotlinSource, kotlinName(name)));
+  });
+
+  it('the_two_apps_list_the_same_icons', () => {
+    const kotlinNames = [...kotlinSource.matchAll(/^\s*val (\w+): ImageVector by lazy/gm)].map((m) => m[1]!);
+    expect(kotlinNames).toHaveLength(35);
+    expect(NAMES).toHaveLength(35);
+    expect([...kotlinNames].sort()).toEqual(NAMES.map(kotlinName).sort());
   });
 });
