@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AppointmentType, CreateTourBody, MoveTourBody, Tour, TourGiver } from '@omni/api-contract';
 import { formatTime, todayLocal } from '@omni/client-core';
 import type { StaffPowers } from '@omni/client-core/staff';
-import { answerMayBeLost, useFailureText } from '../app/failure';
+import { answerMayBeLost, failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
 import { normalizePhone } from '../auth/support';
@@ -80,6 +80,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
     if (tourGiver !== undefined) setGiverId(tourGiver);
   }, [tourGiver]);
   const [givers, setGivers] = useState<TourGiver[]>([]);
+  const [giversFailure, setGiversFailure] = useState<Failure | null>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
 
   const startsAt = startOf(date, time);
@@ -91,7 +92,10 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
     if (!picksGiver) return;
     let live = true;
     void fetchTourGivers(branchId, role, startsAt ? { starts_at: startsAt, ...(tourId ? { tour_id: tourId } : {}) } : {}).then((r) => {
-      if (!live || !r.ok) return;
+      if (!live) return;
+      // A list that cannot be read is said: without it a new tour has no giver to choose and Book stays disabled.
+      setGiversFailure(r.ok ? null : failureOf(r));
+      if (!r.ok) return;
       setGivers(r.data);
       setGiverId((cur) => {
         if (r.data.some((g) => g.staff_id === cur)) return cur;
@@ -216,6 +220,9 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
           </Banner>
         ) : null}
         {typeField}
+        {giversFailure && !moving ? (
+          <Banner tone="danger">{failureText(giversFailure)}</Banner>
+        ) : null}
         {moving ? null : giverField}
         {moving ? null : (
           <GuestFields

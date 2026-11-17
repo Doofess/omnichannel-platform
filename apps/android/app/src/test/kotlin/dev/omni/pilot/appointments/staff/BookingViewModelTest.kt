@@ -644,6 +644,22 @@ class BookingViewModelTest {
         assertTrue("the times were read for the member", fake.requestsTo("GET", availability).all { "member_id=m1" in it.query })
     }
 
+    @Test fun `a form opened for a member offers no tour`() = runBlocking {
+        presetProgram(memberJson(trainer = "s2"))
+        // A manager who books tours (the default fixture holds no tour permission).
+        fun tourVm(args: BookArgs) = BookingViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, ToursFixtures.manager()), args,
+            scope = appScope(), newKey = { "key" }, today = { today }, debounceMs = 0,
+        )
+        val blank = tourVm(BookArgs())
+        blank.load()
+        val forMember = tourVm(BookArgs(member = "m1"))
+        forMember.load()
+        assertNull("both loads succeeded", blank.state.value.error ?: forMember.state.value.error)
+        assertEquals("the manager books tours", true, blank.state.value.tourOffered)
+        assertEquals("a tour is for a guest, not this member", false, forMember.state.value.tourOffered)
+    }
+
     @Test fun `the type argument starts on that type`() = runBlocking {
         program()
         val vm = vm(args = BookArgs(type = "t3"))

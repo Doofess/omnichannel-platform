@@ -328,6 +328,8 @@ export function CalendarPage({
       {newTour ? (
         <NewAppointmentDialog
           start="tour"
+          // The calendar filtered to one receptionist: the new tour opens on them.
+          tourGiverId={providerId !== null && givers.some((g) => g.staff_id === providerId) ? providerId : undefined}
           branchId={branchId}
           role={staffRole}
           staff={staff}

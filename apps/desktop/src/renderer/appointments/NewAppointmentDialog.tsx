@@ -7,7 +7,7 @@ import { BookDialog, typesForRole, type BookDialogProps, type BookInitial } from
 import { offersTour, sortTypes } from './choices';
 import { fetchAppointmentTypes } from './api';
 
-export type NewAppointmentDialogProps = Omit<BookDialogProps, 'open' | 'initialTypeId' | 'tourOffered' | 'onTour'> & {
+export type NewAppointmentDialogProps = Omit<BookDialogProps, 'open' | 'initialTypeId' | 'tourOffered' | 'onTour' | 'onTypesLoaded'> & {
   /** Which form opens first: the booking form (default) or the new-tour form. */
   start?: 'book' | 'tour' | undefined;
   /** The receptionist the tour form opens with. */
@@ -27,7 +27,8 @@ export function NewAppointmentDialog({ start = 'book', tourGiverId, onTourDone, 
   const { branchId, role, staff, ownStaffId, onClose } = book;
   const [mode, setMode] = useState<Mode>(start === 'tour' ? { form: 'tour', date: undefined } : { form: 'book', initial: book.initial, typeId: undefined });
 
-  // The session types for the tour form's type field: read when it first opens. A failed read leaves Tour alone.
+  // The session types for the tour form's type field: the booking form hands over the list it read; a dialog that starts
+  // on the tour form reads it here. A failed read leaves Tour alone.
   const [types, setTypes] = useState<AppointmentType[] | null>(null);
   const tourForm = mode.form === 'tour';
   useEffect(() => {
@@ -65,7 +66,9 @@ export function NewAppointmentDialog({ start = 'book', tourGiverId, onTourDone, 
       {...book}
       initial={mode.initial}
       initialTypeId={mode.typeId}
-      tourOffered={offersTour(staff)}
+      onTypesLoaded={setTypes}
+      // A tour is for a guest: a form opened for a member (the member page) offers none.
+      tourOffered={offersTour(staff) && !book.member}
       onTour={(date: PlainDate | undefined) => setMode({ form: 'tour', date: date?.toString() })}
     />
   );

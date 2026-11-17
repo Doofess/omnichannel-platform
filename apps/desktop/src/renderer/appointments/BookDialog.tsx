@@ -71,6 +71,8 @@ export type BookDialogProps = {
   tourOffered: boolean;
   /** Tour was chosen: the owner swaps this dialog for the tour dialog on the day the form had reached. */
   onTour: (date: PlainDate | undefined) => void;
+  /** The appointment types this form read, for the owner's tour form (so it need not read them again). */
+  onTypesLoaded?: ((types: AppointmentType[]) => void) | undefined;
   onBooked: (appt: Appointment) => void;
   onClose: () => void;
 };
@@ -90,6 +92,7 @@ function BookForm({
   initialTypeId,
   tourOffered,
   onTour,
+  onTypesLoaded,
   onBooked,
   onClose,
 }: Omit<BookDialogProps, 'open'>) {
@@ -119,7 +122,10 @@ function BookForm({
     const done = (f: Failure | null) => live && f && setLoadFailure(f);
     void fetchAppointmentTypes(branchId, role).then((r) => {
       done(failureOf(r));
-      if (live && r.ok) setTypes(r.data);
+      if (live && r.ok) {
+        setTypes(r.data);
+        onTypesLoaded?.(r.data);
+      }
     });
     if (locked) {
       // A trainer books only for themselves: their own card gives the provider's name (and the id when `me` lacked it).

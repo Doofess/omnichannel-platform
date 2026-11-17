@@ -6,7 +6,7 @@ import { NewAppointmentDialog, type NewAppointmentDialogProps } from '../../../s
 import { cleanup, render, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
 import { powersOf } from '../powers';
-import { chooseTypeAndStaff, dialogOf, en, installBookApi, member, must, problem, selectOption } from './bookFixtures';
+import { chooseTypeAndStaff, dialogOf, en, installBookApi, member, must, problem, selectOption, TYPES } from './bookFixtures';
 
 const GIVERS = [{ staff_id: 'R1', display_name: 'Rina', free: true }];
 const api = (handlers: Parameters<typeof installBookApi>[0] = {}) => installBookApi({ tourGivers: () => GIVERS, ...handlers });
@@ -140,6 +140,44 @@ describe('the new appointment dialog', () => {
     const d = must(dialogOf(host), 'book dialog');
     expect(d.querySelector('[data-testid="book-staff"]')).toBeNull();
     expect(d.textContent).toContain('Dana Trainer');
+  });
+
+  it('a_form_opened_for_a_member_offers_no_tour', async () => {
+    api();
+    const blank = mountDialog({ role: 'manager' });
+    await flush();
+    expect(typeOptions(blank.host)).toContain('Tour');
+    cleanup();
+    api();
+    // A tour is for a guest: the member page's form has no Tour entry to drop the member with.
+    const forMember = mountDialog({ role: 'manager', initial: undefined, member: member() });
+    await flush();
+    expect(typeOptions(forMember.host)).not.toContain('Tour');
+  });
+
+  it('the_types_are_read_once_when_tour_follows_the_booking_form', async () => {
+    const types = vi.fn(() => TYPES);
+    api({ appointmentTypes: types as never });
+    const { host } = mountDialog();
+    await flush();
+    await selectOption(must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'tour');
+    await flush();
+    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    // The list the booking form read is handed over: the type field is a select at once, with no second read.
+    expect(must(tour.querySelector('[data-testid="book-type"]'), 'type field').tagName).toBe('SELECT');
+    expect(types).toHaveBeenCalledTimes(1);
+  });
+
+  it('givers_that_cannot_be_read_are_said_and_book_waits', async () => {
+    api({ tourGivers: () => problem('SERVER') as never });
+    const { host } = mountDialog({ role: 'manager', start: 'tour' });
+    await flush();
+    await flush();
+    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    expect(tour.querySelector('[role="alert"]')).not.toBeNull();
+    expect(tour.querySelector('[data-testid="tour-giver"]')).toBeNull();
+    const book = must([...tour.querySelectorAll('button')].find((b) => b.textContent === 'Book tour'), 'book button');
+    expect(book.disabled).toBe(true);
   });
 
   it('types_that_cannot_be_read_leave_tour_fixed', async () => {

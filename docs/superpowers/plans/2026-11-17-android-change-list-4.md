@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Every staff role gets the two dropdowns (D449). Tour is a type for a role that may book tours: `tours.manage_own` or `tours.manage` (D450). A role that only sees tours gets no Tour entry.
+- Every staff role gets the two dropdowns (D449). Tour is a type for a role that may book tours: `tours.manage_own` or `tours.manage` (D450). A role that only sees tours gets no Tour entry, and neither does a form opened for a member (review of PR 133).
 - Field labels, approved by the user 2026-11-17: `appointments.typeLabel` "סוג התור" / "Appointment type"; `appointments.staffLabel` "איש צוות" / "Staff member"; `common.choose` "בחירה" / "Choose" (shown in a dropdown with nothing chosen). The Tour entry reads `tours.label` ("סיור" / "Tour"). No other new copy; an existing key is reused or the element has no text.
 - No change to who may book what, to the API, the contract or the database. Each app keeps the rule it has today for which staff a role may book on; only the order of choosing changes.
 - The calendar's own provider row (Android chips, Windows select) does not change.

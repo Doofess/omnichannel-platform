@@ -23,6 +23,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,11 +109,13 @@ class TourBookViewModel(
     }
 
     /** Reads the givers for the chosen start (a role that picks one) and preselects the one named on the way in. */
-    suspend fun start() {
-        loadTypes()
-        if (!offersGiverPicker) return
-        _state.update { it.copy(giverId = it.giverId ?: args.giver) }
-        loadGivers()
+    suspend fun start() = coroutineScope {
+        // Beside the givers, never before them: Book waits for a giver, not for the other types.
+        launch { loadTypes() }
+        if (offersGiverPicker) {
+            _state.update { it.copy(giverId = it.giverId ?: args.giver) }
+            loadGivers()
+        }
     }
 
     /** The other types the type dropdown offers; a read that fails leaves Tour alone, with no error (the form works offline of it). */

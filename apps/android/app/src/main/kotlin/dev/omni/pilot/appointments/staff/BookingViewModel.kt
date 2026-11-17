@@ -87,7 +87,7 @@ data class BookingState(
     val providers: List<Provider> = emptyList(),
     val provider: Provider? = null,
     val locked: Boolean = false,
-    /** Whether the type dropdown has a Tour entry (the role may book tours, D450). */
+    /** Whether the type dropdown has a Tour entry: the role may book tours (D450) and the form was not opened for a member (a tour is for a guest). */
     val tourOffered: Boolean = false,
     val member: Member? = null,
     /** The member who was picked before a type or provider change they no longer fit. */
@@ -241,7 +241,7 @@ class BookingViewModel(
             presetMember = preset?.takeIf { it.bookable }
             _state.update {
                 val settled = withChoices(
-                    it.copy(types = types, locked = locked, tourOffered = offersTour(acting.staff), shown = day ?: it.today, day = day, loaded = true, error = null),
+                    it.copy(types = types, locked = locked, tourOffered = offersTour(acting.staff) && args.member == null, shown = day ?: it.today, day = day, loaded = true, error = null),
                     start.first, start.second,
                 )
                 // Picked once the type and staff have settled, and only when bookable and fitting them (D098); a member who
