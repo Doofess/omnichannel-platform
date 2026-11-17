@@ -4,7 +4,9 @@ import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.answerMayBeLost
+import dev.omni.pilot.api.appointmentTypes
 import dev.omni.pilot.api.bookTour
+import dev.omni.pilot.api.model.AppointmentType
 import dev.omni.pilot.api.model.CreateTourBody
 import dev.omni.pilot.api.model.Tour
 import dev.omni.pilot.api.model.TourGiver
@@ -12,6 +14,7 @@ import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.tourGivers
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
+import dev.omni.pilot.appointments.staff.bookableTypes
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.onboarding.normalizePhone
@@ -41,6 +44,8 @@ data class TourBookState(
     val slot: TourSlot,
     val giverId: String? = null,
     val givers: List<TourGiver> = emptyList(),
+    /** The appointment types this role may book, for the type dropdown beside Tour; empty when they could not be read. */
+    val types: List<AppointmentType> = emptyList(),
     val name: String = "",
     val phone: String = "",
     val nameMissing: Boolean = false,
@@ -104,15 +109,28 @@ class TourBookViewModel(
 
     /** Reads the givers for the chosen start (a role that picks one) and preselects the one named on the way in. */
     suspend fun start() {
+        loadTypes()
         if (!offersGiverPicker) return
         _state.update { it.copy(giverId = it.giverId ?: args.giver) }
         loadGivers()
     }
 
+    /** The other types the type dropdown offers; a read that fails leaves Tour alone, with no error (the form works offline of it). */
+    private suspend fun loadTypes() {
+        try {
+            val types = bookableTypes(api.appointmentTypes(acting.branchId, acting.role), acting.role, acting.staff)
+            _state.update { it.copy(types = types) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
     private suspend fun loadGivers() {
         try {
             val givers = api.tourGivers(acting.branchId, acting.role, _state.value.slot.startsAt().toString())
-            _state.update { it.copy(givers = givers) }
+            // A list of one is the choice: the giver field shows it as chosen and fixed.
+            _state.update { it.copy(givers = givers, giverId = it.giverId ?: givers.singleOrNull()?.staff_id) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

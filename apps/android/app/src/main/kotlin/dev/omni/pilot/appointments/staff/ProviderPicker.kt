@@ -29,7 +29,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
-private fun Provider.hasProfile(kind: String, branchId: String? = null): Boolean =
+internal fun Provider.hasProfile(kind: String, branchId: String? = null): Boolean =
     provider_profiles.any { it.enabled && it.kind.value == kind && (branchId == null || it.branch_id == branchId) }
 
 /**

@@ -189,6 +189,18 @@
   padding: 0;
   font-weight: 600;
 }
+/* The type and staff selects: one line, an ellipsis for a long name, never wider than the dialog. */
+.choice-select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.choice-select:disabled {
+  color: var(--muted);
+}
 .chip-row {
   display: flex;
   flex-wrap: wrap;

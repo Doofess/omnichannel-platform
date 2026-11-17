@@ -8,7 +8,7 @@ import { PX_PER_HOUR, START_HOUR } from '../../../src/renderer/calendar/TimeGrid
 import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
 import { blockOf, colX, drag, stubGrid, yAt } from '../calendar/dragFixtures';
-import { booked, clickColumn, dialogOf, en, installBookApi, member, mountCalendar, must, pickMember } from './bookFixtures';
+import { booked, chooseTypeAndStaff, clickColumn, dialogOf, en, installBookApi, member, mountCalendar, must, pickMember } from './bookFixtures';
 
 // D238: a finished action ends with a window that says what was done and when, and closes only with its one Close
 // button or Esc. Titles and the Close label are the phone's keys (feedback.*).
@@ -55,6 +55,7 @@ describe('the summary window after an action', () => {
     await flush();
     await clickColumn(host, '2026-10-26', NINE);
     await flush();
+    await chooseTypeAndStaff(host, 'T1', 'S1');
     await pickMember(host);
     await press(dlg(host, 'Book an appointment'), 'Confirm booking');
     await flush();
@@ -198,6 +199,7 @@ describe('the summary window after an action', () => {
     await flush();
     await press(host, 'Book an appointment');
     await flush();
+    await chooseTypeAndStaff(host, 'T1', 'S1');
     await pickMember(host);
     const form = dlg(host, 'Book an appointment');
     await click(must(form.querySelector('[data-time]'), 'a free time'));
@@ -215,7 +217,7 @@ describe('the summary window after an action', () => {
     await flush();
     await press(host, 'New appointment');
     const form = dlg(host, 'Book an appointment');
-    await click(must(form.querySelector('[data-type]:nth-child(2)'), 'counselling chip'));
+    await chooseTypeAndStaff(host, 'T2', 'C1');
     await pickMember(host);
     await press(form, 'Choose a consultant');
     await flush();

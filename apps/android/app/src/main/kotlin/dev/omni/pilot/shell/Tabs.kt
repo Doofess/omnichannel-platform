@@ -19,7 +19,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -169,7 +171,7 @@ const val BRANCH_LOCATION = "branch/location"
 // The Appointments tab's pages. All belong to the tab (their route starts with `appointments`).
 const val APPOINTMENTS = "appointments"
 const val APPOINTMENT = "appointments/{id}"
-const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}&member={member}"
+const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}&member={member}&type={type}"
 const val BOOK_SELF = "appointments/book-self"
 const val TOUR_NEW = "appointments/tours/new?day={day}&giver={giver}"
 const val TOUR = "appointments/tours/{id}"
@@ -418,13 +420,28 @@ fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavCon
     }
 }
 
-/** The booking page for [day] with [provider] and, when one is chosen, its [start] (an ISO instant). */
-fun bookRoute(day: LocalDate, start: String?, provider: String): String =
-    buildString {
-        append("appointments/book?day=").append(day)
-        if (start != null) append("&start=").append(android.net.Uri.encode(start))
-        append("&provider=").append(android.net.Uri.encode(provider))
+/**
+ * The booking page for [day] with [provider] and, when one is chosen, its [start] (an ISO instant) and the [type] to start
+ * on. Each part may be absent: the form opens with only what is known.
+ */
+fun bookRoute(day: LocalDate?, start: String?, provider: String?, type: String? = null): String {
+    val parts = buildList {
+        if (day != null) add("day=$day")
+        if (start != null) add("start=" + android.net.Uri.encode(start))
+        if (provider != null) add("provider=" + android.net.Uri.encode(provider))
+        if (type != null) add("type=" + android.net.Uri.encode(type))
     }
+    return "appointments/book" + if (parts.isEmpty()) "" else "?" + parts.joinToString("&")
+}
+
+/**
+ * Replaces the form [entry] with the page at [route] (the booking form and the new-tour form hand over to each other):
+ * the form being left is popped with it, so Back leaves in one step. A second call for the same entry does nothing.
+ */
+fun NavController.swapForm(entry: NavBackStackEntry, route: String) {
+    if (currentBackStackEntry?.id != entry.id) return
+    navigate(route) { popUpTo(entry.destination.id) { inclusive = true } }
+}
 
 /** The signed-in shell: five tabs, each keeping its own state while another is shown. */
 @Composable
@@ -605,7 +622,14 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     )
                     // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                     val vm = backStack.retainedModel(services, "Home:tourBook:${role.wire}:${backStack.id}") { services.tourBook(acting, args) }
-                    TourBookScreen(vm, onDone = { tour ->
+                    var swapped by remember(backStack.id) { mutableStateOf(false) }
+                    TourBookScreen(vm, onType = { typeId, day ->
+                        // Another type is the booking form: it takes this one's place (one Back leaves), on the same day.
+                        if (!swapped) {
+                            swapped = true
+                            nav.swapForm(backStack, bookRoute(day, null, null, typeId))
+                        }
+                    }, onDone = { tour ->
                         // The booked tour opens in place of the form, in the Appointments tab: from Home, Back then goes to
                         // the calendar and on to Home (D414). The tab comes back with the pages left open in it (D283);
                         // they are popped, so the calendar is right under the tour and their models close with them.
@@ -694,7 +718,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             }
             composable(
                 BOOK,
-                arguments = listOf("day", "start", "provider", "member").map { name ->
+                arguments = listOf("day", "start", "provider", "member", "type").map { name ->
                     navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
                 },
             ) { backStack ->
@@ -707,13 +731,21 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         start = given?.getString("start"),
                         provider = given?.getString("provider"),
                         member = given?.getString("member"),
+                        type = given?.getString("type"),
                     )
                     // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                     val vm = backStack.retainedModel(services, "Home:booking:${role.wire}:${backStack.id}") { services.booking(acting, args) }
+                    var swapped by remember(backStack.id) { mutableStateOf(false) }
                     BookingScreen(vm, onDone = { day ->
                         // Back to the calendar, on the day just booked.
                         nav.popEntry(backStack)
                         shellScope.launch { calendar.select(day) }
+                    }, onTour = { day ->
+                        // Tour is another form: it takes this one's place (one Back leaves), on the same day.
+                        if (!swapped) {
+                            swapped = true
+                            nav.swapForm(backStack, tourNewRoute(day, null))
+                        }
                     })
                 }
             }

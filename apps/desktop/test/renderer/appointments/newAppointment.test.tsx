@@ -1,0 +1,155 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Temporal } from 'temporal-polyfill';
+import { Providers } from '../../../src/renderer/app/Providers';
+import { NewAppointmentDialog, type NewAppointmentDialogProps } from '../../../src/renderer/appointments/NewAppointmentDialog';
+import { cleanup, render, stubMatchMedia } from '../helpers';
+import { flush } from '../calendar/fakeApi';
+import { powersOf } from '../powers';
+import { chooseTypeAndStaff, dialogOf, en, installBookApi, member, must, problem, selectOption } from './bookFixtures';
+
+const GIVERS = [{ staff_id: 'R1', display_name: 'Rina', free: true }];
+const api = (handlers: Parameters<typeof installBookApi>[0] = {}) => installBookApi({ tourGivers: () => GIVERS, ...handlers });
+
+function mountDialog(over: Partial<NewAppointmentDialogProps> & { role?: 'manager' | 'receptionist' | 'consultant' } = {}) {
+  const role = over.role ?? 'manager';
+  const props = { onClose: vi.fn(), onBooked: vi.fn(), onTourDone: vi.fn() };
+  const host = render(
+    <Providers me={en}>
+      <NewAppointmentDialog
+        branchId="b1"
+        role={role}
+        staff={powersOf(role)}
+        ownStaffId="S1"
+        initial={{ date: Temporal.PlainDate.from('2026-10-26') }}
+        {...props}
+        {...over}
+      />
+    </Providers>,
+  );
+  return { host, ...props, ...over };
+}
+
+const typeOptions = (host: ParentNode) =>
+  [...must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type select').options].map((o) => o.textContent);
+
+beforeEach(() => {
+  stubMatchMedia(() => false);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-10-20T08:00:00Z'));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('the new appointment dialog', () => {
+  it('tour_is_listed_for_a_receptionist_and_not_for_a_consultant', async () => {
+    api();
+    const reception = mountDialog({ role: 'receptionist' });
+    await flush();
+    expect(typeOptions(reception.host)).toContain('Tour');
+    expect(typeOptions(reception.host).at(-1)).toBe('Tour');
+    cleanup();
+    api();
+    const consultant = mountDialog({ role: 'consultant' });
+    await flush();
+    expect(typeOptions(consultant.host)).not.toContain('Tour');
+  });
+
+  it('choosing_tour_shows_the_tour_form_on_the_same_day', async () => {
+    api();
+    const { host } = mountDialog();
+    await flush();
+    await chooseTypeAndStaff(host, 'T1', 'S1');
+    await selectOption(must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'tour');
+    await flush();
+    expect(dialogOf(host)).toBeNull();
+    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    expect(host.querySelectorAll('dialog')).toHaveLength(1);
+    expect(must(tour.querySelector<HTMLInputElement>('input[type="date"]'), 'date').value).toBe('2026-10-26');
+    expect(must(tour.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type').value).toBe('tour');
+  });
+
+  it('choosing_a_session_in_the_tour_form_shows_the_booking_form_on_it', async () => {
+    api();
+    const { host } = mountDialog({ start: 'tour' });
+    await flush();
+    await flush();
+    await selectOption(must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'T3');
+    await flush();
+    expect(dialogOf(host, 'New tour')).toBeNull();
+    const book = must(dialogOf(host), 'book dialog');
+    expect(host.querySelectorAll('dialog')).toHaveLength(1);
+    expect(must(book.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type').value).toBe('T3');
+    expect(book.querySelector('[data-testid="book-staff"]')).not.toBeNull();
+  });
+
+  it('closing_from_either_closes_the_dialog_once', async () => {
+    api();
+    const { host, onClose } = mountDialog();
+    await flush();
+    const pick = (id: string) => selectOption(must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), id);
+    await pick('tour');
+    await flush();
+    await pick('T1');
+    await flush();
+    await pick('tour');
+    await flush();
+    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    expect(host.querySelectorAll('dialog')).toHaveLength(1);
+    tour.dispatchEvent(new Event('close'));
+    await flush();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('a_tour_start_opens_on_tour_with_the_named_giver', async () => {
+    api();
+    const { host } = mountDialog({ role: 'manager', start: 'tour', tourGiverId: 'R1' });
+    await flush();
+    await flush();
+    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    expect(must(tour.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type').value).toBe('tour');
+    expect(must(tour.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver').value).toBe('R1');
+  });
+
+  it('a_preset_member_name_is_shown_before_the_choices', async () => {
+    api();
+    const { host } = mountDialog({ initial: undefined, member: member({ assigned_trainer: null, assigned_consultant: null }) });
+    await flush();
+    const d = must(dialogOf(host), 'book dialog');
+    expect(d.textContent).toContain('Dana Levi');
+    expect(d.querySelector('[role="combobox"]')).toBeNull();
+    expect(must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type').value).toBe('');
+  });
+
+  it('a_preset_member_with_a_trainer_starts_on_a_session_with_them', async () => {
+    api();
+    const { host } = mountDialog({ initial: undefined, member: member() });
+    await flush();
+    const d = must(dialogOf(host), 'book dialog');
+    expect(must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type').value).toBe('T1');
+    expect(must(d.querySelector<HTMLSelectElement>('[data-testid="book-staff"]'), 'staff').value).toBe('S1');
+    expect(d.querySelector('[role="combobox"]')).not.toBeNull();
+  });
+
+  it('a_trainer_sees_no_staff_select', async () => {
+    api();
+    const { host } = mountDialog({ role: 'trainer' as never, initial: undefined });
+    await flush();
+    const d = must(dialogOf(host), 'book dialog');
+    expect(d.querySelector('[data-testid="book-staff"]')).toBeNull();
+    expect(d.textContent).toContain('Dana Trainer');
+  });
+
+  it('types_that_cannot_be_read_leave_tour_fixed', async () => {
+    api({ appointmentTypes: () => problem('SERVER') as never });
+    const { host } = mountDialog({ start: 'tour' });
+    await flush();
+    await flush();
+    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    const field = must(tour.querySelector('[data-testid="book-type"]'), 'type field');
+    expect(field.tagName).not.toBe('SELECT');
+    expect(field.textContent).toBe('Tour');
+  });
+});

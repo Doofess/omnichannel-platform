@@ -4,7 +4,8 @@ import { isStaff, type StaffPowers } from '@omni/client-core/staff';
 import type { Appointment, Tour } from '@omni/api-contract';
 import { addDays, defaultRole, localDate, todayLocal, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
-import { BookDialog, type BookInitial } from '../appointments/BookDialog';
+import type { BookInitial } from '../appointments/BookDialog';
+import { NewAppointmentDialog } from '../appointments/NewAppointmentDialog';
 import { MoveDialog } from '../appointments/MoveDialog';
 import { useWhenLines } from '../appointments/useWhen';
 import { Banner } from '../ui/Banner';
@@ -12,7 +13,6 @@ import { Button } from '../ui/Button';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
-import { TourDialog } from '../tours/TourDialog';
 import { TourDetail } from '../tours/TourDetail';
 import type { ActingRole } from './api';
 import { DayView } from './DayView';
@@ -214,6 +214,7 @@ export function CalendarPage({
   // The tour just booked: show its day, open its details, and read the calendar again.
   const onTourBooked = (x: Tour) => {
     setNewTour(false);
+    setBooking(null);
     onOpenTourRow(x);
     setDay(localDate(x.starts_at));
     reload();
@@ -229,6 +230,7 @@ export function CalendarPage({
   };
   const onBooked = (a: Appointment) => {
     setBooking(null);
+    setNewTour(false);
     success(t('feedback.booked'), whenLines(a, { provider: true }));
     setBooked(a);
     setDay(localDate(a.starts_at));
@@ -323,7 +325,18 @@ export function CalendarPage({
         {openedTour ? <TourDetail key={openedTour.id} tour={openedTour} branchId={branchId} role={staffRole} staff={staff} ownStaffId={ownId ?? undefined} onClose={() => setOpenTourId(null)} onChanged={onTourChanged} /> : null}
         {open && !openedTour ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} staff={staff} noChargeCancel={noChargeCancel} requestPowers={requestPowers} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
       </div>
-      {newTour ? <TourDialog branchId={branchId} role={staffRole} staff={staff} ownStaffId={ownId ?? undefined} onDone={onTourBooked} onClose={() => setNewTour(false)} /> : null}
+      {newTour ? (
+        <NewAppointmentDialog
+          start="tour"
+          branchId={branchId}
+          role={staffRole}
+          staff={staff}
+          ownStaffId={ownId ?? undefined}
+          onBooked={onBooked}
+          onTourDone={onTourBooked}
+          onClose={() => setNewTour(false)}
+        />
+      ) : null}
       {moving ? (
         <MoveDialog
           open
@@ -337,14 +350,14 @@ export function CalendarPage({
         />
       ) : null}
       {booking ? (
-        <BookDialog
-          open
+        <NewAppointmentDialog
           branchId={branchId}
           role={staffRole}
           staff={staff}
           ownStaffId={ownId ?? undefined}
           initial={booking.initial}
           onBooked={onBooked}
+          onTourDone={onTourBooked}
           onClose={() => setBooking(null)}
         />
       ) : null}

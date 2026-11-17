@@ -1,5 +1,6 @@
 package dev.omni.pilot.shell
 
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
@@ -119,7 +121,7 @@ class AppointmentsNavigationTest {
         assertEquals(0, rule.onAllNodesWithText(hebrew(K.APPOINTMENTS_DETAIL)).fetchSemanticsNodes().size)
         // The tapped start (an encoded ISO instant in the route) arrives intact: it is the chosen chip.
         rule.waitUntil(5_000) { exists("time-${at(9, 0)}") }
-        rule.onNodeWithTag("provider-s1").assertIsSelected()
+        rule.onNodeWithTag("book-staff").assertContentDescriptionContains("Noa", substring = true)
         rule.onNodeWithTag("strip-day-$today").assertIsSelected()
         rule.onNodeWithTag("time-${at(9, 0)}").assertIsSelected()
     }
@@ -218,7 +220,8 @@ class AppointmentsNavigationTest {
         rule.onNodeWithTag("member-m1").performClick()
         // The button shows once the tapped time is chosen again after the member's own read of the times.
         rule.waitUntil(5_000) { exists("member-picked") && exists("book-open") }
-        rule.onNodeWithTag("book-open").performClick()
+        // The form is two dropdowns longer: a touch click on the button lands under the glass bar, the action does not.
+        rule.onNodeWithTag("book-open").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitUntil(5_000) { exists("book-dialog") }
         rule.onNodeWithTag("book-confirm").performClick()
         rule.waitUntil(5_000) { fake.requestsTo("POST", "/branches/b1/appointments").isNotEmpty() }

@@ -7,6 +7,7 @@ import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '
 import { chooseView } from '../calendar/viewsFixtures';
 import { flush } from '../calendar/fakeApi';
 import { powersOf } from '../powers';
+import { selectOption } from '../appointments/bookFixtures';
 import { appt, callsOf, en, GIVERS, must, mount, problem, serve, tour } from './fixtures';
 
 const NOW = '2026-10-26T08:04:00Z'; // 10:04 in Jerusalem
@@ -268,13 +269,11 @@ describe('the New tour dialog', () => {
     await open(host);
     expect(callsOf(call, 'tourGivers').at(-1)![3]).toEqual({ starts_at: '2026-10-26T08:00:00Z' });
     const select = must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver');
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Rina', 'Ron (Busy)']);
-    await act(async () => {
-      select.value = 'R1';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Choose', 'Rina', 'Ron (Busy)']);
     await typeInto(field('input[data-tour-name]'), 'Gal');
     await typeInto(field('input[type="tel"]'), '0501234567');
+    expect(must(buttonByText(dialog()!, 'Book tour'), 'Book').disabled).toBe(true);
+    await selectOption(select, 'R1');
     await click(must(buttonByText(dialog()!, 'Book tour'), 'Book'));
     expect(bookCall(call)[2]).toMatchObject({ giver_staff_id: 'R1' });
     expect(GIVERS).toHaveLength(2);
@@ -545,3 +544,31 @@ describe('the desk page', () => {
     expect(host.querySelector('[data-testid="desk-tour-T1"]')).toBeNull();
   });
 });
+
+describe('the New tour dialog, type and giver fields', () => {
+  it('the_giver_select_is_under_the_type_field', async () => {
+    serve({ handlers: { bookTour: () => tour() } });
+    const host = mount('manager', 'M1');
+    await settle();
+    await open(host);
+    const form = must(dialog()?.querySelector('form'), 'form');
+    const fields = [...form.querySelectorAll('[data-testid="book-type"], [data-testid="tour-giver"], input[data-tour-name]')];
+    expect(fields.map((x) => x.getAttribute('data-testid') ?? 'name')).toEqual(['book-type', 'tour-giver', 'name']);
+    expect(form.querySelector('[data-testid="tour-giver"]')?.closest('label')?.textContent).toContain('Staff member');
+  });
+
+  it('book_is_disabled_until_a_giver_is_chosen', async () => {
+    serve({ handlers: { bookTour: () => tour() } });
+    const host = mount('manager', 'M1');
+    await settle();
+    await open(host);
+    await typeInto(field('input[data-tour-name]'), 'Gal');
+    await typeInto(field('input[type="tel"]'), '0501234567');
+    const book = () => must(buttonByText(dialog()!, 'Book tour'), 'Book');
+    expect(must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver').value).toBe('');
+    expect(book().disabled).toBe(true);
+    await selectOption(must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver'), 'R2');
+    expect(book().disabled).toBe(false);
+  });
+});
+

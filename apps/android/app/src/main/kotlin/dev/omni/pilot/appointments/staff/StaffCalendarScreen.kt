@@ -85,7 +85,7 @@ fun firstOfferedStart(window: FreeWindow, offered: List<dev.omni.pilot.api.model
 /**
  * The staff Appointments tab: whose calendar (a picker, locked for a trainer), the four views of that provider and a
  * floating "+" to book. Starts on Day. Free time in the Day view opens booking at its first offered start.
- * [onBook] gets the day, the start (null when none is chosen) and the provider's id.
+ * [onBook] gets the day, the start (null when none is chosen) and the provider's id (null from the + button: the form opens with the day only).
  *
  * A role that reads tours also gets tour entries in the picker (My tours first for a receptionist). On one, the four views
  * show the tours of that giver, the plus button opens New tour ([onBookTour] gets the day and the giver, null for My
@@ -103,7 +103,7 @@ fun firstOfferedStart(window: FreeWindow, offered: List<dev.omni.pilot.api.model
 fun StaffCalendarScreen(
     vm: StaffCalendarViewModel,
     onOpen: (String) -> Unit,
-    onBook: (day: LocalDate, start: String?, provider: String) -> Unit,
+    onBook: (day: LocalDate, start: String?, provider: String?) -> Unit,
     modifier: Modifier = Modifier,
     onOpenTour: (String) -> Unit = {},
     onBookTour: (day: LocalDate, giver: String?) -> Unit = { _, _ -> },
@@ -163,7 +163,7 @@ fun StaffCalendarScreen(
             }
         } else if (provider != null && state.canBook) {
             GlassFab(
-                onClick = { onBook(state.selected, null, provider.id) },
+                onClick = { onBook(state.selected, null, null) },
                 contentDescription = str(K.APPOINTMENTS_ADD_BOOKING),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-booking"),
             )
@@ -177,7 +177,7 @@ private fun DayBody(
     state: StaffCalendarState,
     scope: CoroutineScope,
     onOpen: (String) -> Unit,
-    onBook: (LocalDate, String?, String) -> Unit,
+    onBook: (LocalDate, String?, String?) -> Unit,
     modifier: Modifier,
     onOpenTour: (String) -> Unit,
 ) {
@@ -225,7 +225,7 @@ private fun WeekBody(
     onOpen: (String) -> Unit,
     modifier: Modifier,
     onOpenTour: (String) -> Unit,
-    onBook: (LocalDate, String?, String) -> Unit,
+    onBook: (LocalDate, String?, String?) -> Unit,
     onBookTour: (LocalDate, String?) -> Unit,
 ) {
     val selected = state.selected

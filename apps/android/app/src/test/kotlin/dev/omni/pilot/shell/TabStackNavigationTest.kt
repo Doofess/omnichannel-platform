@@ -3,6 +3,7 @@ package dev.omni.pilot.shell
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyChild
@@ -241,6 +242,47 @@ class TabStackNavigationTest {
         systemBack()
         rule.waitUntil(5_000) { exists("staff-calendar") }
         assertTrue(!exists("booking"))
+    }
+
+    private fun pickInForm(field: String, id: String) {
+        rule.onNodeWithTag(field).performClick()
+        rule.waitUntil(5_000) { exists("$field-$id") }
+        rule.onNodeWithTag("$field-$id").performClick()
+        rule.waitForIdle()
+    }
+
+    @Test fun `the plus button opens a blank form`() {
+        staff("manager")
+        env!!.fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"), StaffFixtures.providerJson("s2", "trainer", "Ron"))))
+        env!!.fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"), StaffFixtures.typeJson("t3", "couples_session"))))
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("add-booking") }
+        rule.onNodeWithTag("add-booking").performClick()
+        rule.waitUntil(5_000) { exists("book-type") }
+        rule.onNodeWithTag("book-staff").assertIsNotEnabled()
+        assertTrue("no member list or times yet", !exists("member-m1") && !exists("week-header"))
+        pickInForm("book-type", "t1")
+        pickInForm("book-staff", "s2")
+        rule.waitUntil(5_000) { exists("member-m1") }
+    }
+
+    @Test fun `tour and back and tour then back leaves the form in one step`() {
+        staff("manager", tours = true)
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("add-booking") }
+        rule.onNodeWithTag("add-booking").performClick()
+        rule.waitUntil(5_000) { exists("book-type") }
+        pickInForm("book-type", "tour")
+        rule.waitUntil(5_000) { exists("tour-book-screen") }
+        assertTrue("the booking form was replaced, not kept under", !exists("booking"))
+        pickInForm("book-type", "t1")
+        rule.waitUntil(5_000) { exists("booking") }
+        assertTrue(!exists("tour-book-screen"))
+        pickInForm("book-type", "tour")
+        rule.waitUntil(5_000) { exists("tour-book-screen") }
+        systemBack()
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        assertTrue(!exists("booking") && !exists("tour-book-screen"))
     }
 
     @Test fun `system back from the booking form returns to the member page that opened it`() {

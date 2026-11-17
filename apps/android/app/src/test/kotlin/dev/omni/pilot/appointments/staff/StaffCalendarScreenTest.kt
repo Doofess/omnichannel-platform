@@ -78,7 +78,7 @@ class StaffCalendarScreenTest {
 
     private var density = 1f
 
-    private class Booked(val day: LocalDate, val start: String?, val provider: String)
+    private class Booked(val day: LocalDate, val start: String?, val provider: String?)
 
     private fun show(
         role: ActingRole,
@@ -129,15 +129,23 @@ class StaffCalendarScreenTest {
         assertEquals(Instant.parse("2026-11-02T07:30:00Z"), Instant.parse(b.start))
     }
 
-    @Test fun `the plus button opens booking with the selected day and provider`() {
+    @Test fun `the plus button opens a blank form`() {
         val booked = mutableListOf<Booked>()
         show(ActingRole.manager, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), booked)
         rule.waitUntil(5_000) { exists("add-booking") }
         rule.onNodeWithTag("add-booking").performClick()
         val b = booked.single()
         assertEquals(monday, b.day)
-        assertEquals("s1", b.provider)
+        assertEquals("the form opens with the day only: the type and staff are chosen in it", null, b.provider)
         assertEquals(null, b.start)
+    }
+
+    @Test fun `an empty time opens the form on that provider`() {
+        val booked = mutableListOf<Booked>()
+        show(ActingRole.manager, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), booked)
+        rule.waitUntil(5_000) { exists("free-w1:0") }
+        rule.onNodeWithTag("free-w1:0").performScrollTo().performClick()
+        assertEquals("s1", booked.single().provider)
     }
 
     @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")

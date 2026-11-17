@@ -10,6 +10,7 @@ import { appt, flush } from '../calendar/fakeApi';
 import {
   bookCalls,
   booked,
+  chooseTypeAndStaff,
   clickColumn,
   dialogOf,
   en,
@@ -18,11 +19,15 @@ import {
   mountCalendar,
   must,
   pickMember,
+  PROVIDERS,
   problem,
+  selectOption,
 } from './bookFixtures';
 
 const NINE = (9 - START_HOUR) * PX_PER_HOUR;
-const chipTexts = (d: HTMLElement) => [...d.querySelectorAll<HTMLElement>('[data-type]')].map((b) => b.textContent);
+const optionTexts = (d: HTMLElement, testId: string) =>
+  [...must(d.querySelector<HTMLSelectElement>(`[data-testid="${testId}"]`), testId).options].map((o) => o.textContent);
+const valueOf = (d: HTMLElement, testId: string) => must(d.querySelector<HTMLSelectElement>(`[data-testid="${testId}"]`), testId).value;
 
 beforeEach(() => {
   stubMatchMedia(() => false);
@@ -43,15 +48,105 @@ const confirmBook = (host: HTMLElement) =>
   click(must(buttonByText(must(dialogOf(host), 'book dialog'), 'Confirm booking'), 'book button'));
 
 describe('book dialog', () => {
-  it('New appointment opens the dialog blank', async () => {
-    installBookApi();
+  it('the_new_appointment_button_opens_with_both_selects_empty', async () => {
+    const call = installBookApi();
     const host = mountCalendar();
     await flush();
     expect(dialogOf(host)).toBeNull();
     const d = await openFromButton(host);
-    expect(d.querySelector<HTMLInputElement>('[role="combobox"]')!.value).toBe('');
-    expect(d.querySelectorAll('[data-time][aria-pressed="true"]')).toHaveLength(0);
+    await flush();
+    expect(valueOf(d, 'book-type')).toBe('');
+    expect(valueOf(d, 'book-staff')).toBe('');
+    expect(optionTexts(d, 'book-type')).toEqual(['Choose', 'Personal session', 'Couples session', 'Counselling meeting', 'Tour']);
+    expect(d.querySelector('[role="combobox"]')).toBeNull();
+    expect(d.querySelector('[data-time]')).toBeNull();
+    expect(call.mock.calls.some((c) => c[0] === 'availability')).toBe(false);
     expect(must(buttonByText(d, 'Confirm booking'), 'book button').disabled).toBe(true);
+  });
+
+  it('staff_is_disabled_until_a_type_is_chosen', async () => {
+    installBookApi();
+    const host = mountCalendar();
+    await flush();
+    const d = await openFromButton(host);
+    await flush();
+    expect(must(d.querySelector<HTMLSelectElement>('[data-testid="book-staff"]'), 'staff').disabled).toBe(true);
+    await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'T1');
+    expect(must(d.querySelector<HTMLSelectElement>('[data-testid="book-staff"]'), 'staff').disabled).toBe(false);
+  });
+
+  it('choosing_a_type_lists_only_its_staff', async () => {
+    installBookApi();
+    const host = mountCalendar();
+    await flush();
+    const d = await openFromButton(host);
+    await flush();
+    await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'T1');
+    expect(optionTexts(d, 'book-staff')).toEqual(['Choose', 'Dana Trainer', 'Eli Trainer']);
+    await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'T2');
+    expect(optionTexts(d, 'book-staff')).toEqual(['Choose', 'Noa Consultant', 'Eli C']);
+  });
+
+  it('a_type_nobody_gives_leaves_staff_disabled_and_empty', async () => {
+    installBookApi({ providers: () => PROVIDERS.filter((p) => p.id !== 'C1' && p.id !== 'C9') });
+    const host = mountCalendar();
+    await flush();
+    const d = await openFromButton(host);
+    await flush();
+    await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'T2');
+    const staff = must(d.querySelector<HTMLSelectElement>('[data-testid="book-staff"]'), 'staff');
+    expect(staff.disabled).toBe(true);
+    expect(staff.value).toBe('');
+    expect(d.querySelector('[data-time]')).toBeNull();
+  });
+
+  it('a_type_change_keeps_staff_who_give_both_and_clears_the_rest', async () => {
+    installBookApi({
+      providers: () => [...PROVIDERS, { id: 'B1', display_name: 'Bo Both', provider_profiles: [...PROVIDERS[0]!.provider_profiles, ...PROVIDERS[2]!.provider_profiles] } as never],
+    });
+    const host = mountCalendar();
+    await flush();
+    const d = await openFromButton(host);
+    await flush();
+    const typeSelect = must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type');
+    await selectOption(typeSelect, 'T1');
+    await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-staff"]'), 'staff'), 'B1');
+    await selectOption(typeSelect, 'T2');
+    expect(valueOf(d, 'book-staff')).toBe('B1');
+    await selectOption(typeSelect, 'T1');
+    await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-staff"]'), 'staff'), 'S1');
+    await selectOption(typeSelect, 'T2');
+    expect(valueOf(d, 'book-staff')).toBe('');
+  });
+
+  it('a_type_change_drops_the_chosen_time', async () => {
+    const call = installBookApi({ book: () => booked() });
+    const host = mountCalendar();
+    await flush();
+    await clickColumn(host, '2026-10-26', NINE);
+    await flush();
+    await chooseTypeAndStaff(host, 'T1', 'S1');
+    const d = must(dialogOf(host), 'book dialog');
+    expect(d.querySelector('[data-time="2026-10-26T07:00:00Z"]')?.getAttribute('aria-pressed')).toBe('true');
+    await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'T3');
+    expect(d.querySelectorAll('[data-time][aria-pressed="true"]')).toHaveLength(0);
+    await pickMember(host);
+    expect(must(buttonByText(d, 'Confirm booking'), 'book button').disabled).toBe(true);
+    expect(bookCalls(call)).toHaveLength(0);
+  });
+
+  it('member_search_and_times_appear_after_both_are_chosen', async () => {
+    installBookApi();
+    const host = mountCalendar();
+    await flush();
+    const d = await openFromButton(host);
+    await flush();
+    await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'T1');
+    expect(d.querySelector('[role="combobox"]')).toBeNull();
+    await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-staff"]'), 'staff'), 'S1');
+    expect(d.querySelector('[role="combobox"]')).not.toBeNull();
+    await flush();
+    expect(d.querySelector('[data-time]')).not.toBeNull();
   });
 
   it('a click at the 09:00 line of 26 Oct opens the dialog with date 26 Oct and 09:00 picked, provider = the filter provider', async () => {
@@ -67,8 +162,8 @@ describe('book dialog', () => {
     await clickColumn(host, '2026-10-26', NINE);
     const d = must(dialogOf(host), 'book dialog');
     await flush();
-    expect(d.querySelector('[data-provider="S2"]')?.getAttribute('aria-pressed')).toBe('true');
-    expect(d.querySelector('[data-provider="S1"]')?.getAttribute('aria-pressed')).toBe('false');
+    expect(valueOf(d, 'book-type')).toBe('T1');
+    expect(valueOf(d, 'book-staff')).toBe('S2');
     expect(d.querySelector('.week-day[data-day="2026-10-26"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(d.querySelector('[data-time="2026-10-26T07:00:00Z"]')?.getAttribute('aria-pressed')).toBe('true');
   });
@@ -99,6 +194,7 @@ describe('book dialog', () => {
     await key('Enter');
     await flush();
     const d = must(dialogOf(host), 'book dialog');
+    await chooseTypeAndStaff(host, 'T1', 'S1');
     expect(d.querySelector('[data-time="2026-10-26T07:30:00Z"]')?.getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -109,10 +205,11 @@ describe('book dialog', () => {
     await clickColumn(host, '2026-10-26', NINE);
     const d = must(dialogOf(host), 'book dialog');
     await flush();
-    expect(chipTexts(d)).toEqual(['Personal session', 'Couples session']);
-    expect(d.querySelectorAll('[data-provider]')).toHaveLength(0);
+    expect(optionTexts(d, 'book-type')).toEqual(['Choose', 'Personal session', 'Couples session']);
+    expect(d.querySelector('[data-testid="book-staff"]')).toBeNull();
     expect(d.textContent).toContain('Dana Trainer');
     expect(call.mock.calls.some((c) => c[0] === 'providers')).toBe(false);
+    await chooseTypeAndStaff(host, 'T1');
     await pickMember(host);
     await confirmBook(host);
     expect(bookCalls(call)).toHaveLength(1);
@@ -128,7 +225,8 @@ describe('book dialog', () => {
     expect(d.textContent).toContain('Counselling meeting');
     expect(d.textContent).not.toContain('Personal session');
     expect(d.textContent).not.toContain('Couples session');
-    expect([...d.querySelectorAll('[data-provider]')].map((b) => b.textContent)).toEqual(['Noa Consultant', 'Eli C']);
+    expect(valueOf(d, 'book-type')).toBe('T2');
+    expect(optionTexts(d, 'book-staff')).toEqual(['Choose', 'Noa Consultant', 'Eli C']);
   });
 
   it('book sends BookBody with starts_at 2026-10-26T07:00:00Z', async () => {
@@ -137,6 +235,7 @@ describe('book dialog', () => {
     await flush();
     await clickColumn(host, '2026-10-26', NINE);
     await flush();
+    await chooseTypeAndStaff(host, 'T1', 'S1');
     await pickMember(host);
     await confirmBook(host);
     expect(bookCalls(call)).toHaveLength(1);
@@ -162,6 +261,7 @@ describe('book dialog', () => {
     await flush();
     await clickColumn(host, '2026-10-26', NINE);
     await flush();
+    await chooseTypeAndStaff(host, 'T1', 'S1');
     await pickMember(host);
     await confirmBook(host);
     const o = must(dialogOf(host, 'There is already an appointment at this time'), 'overlap dialog');
@@ -179,6 +279,7 @@ describe('book dialog', () => {
       await flush();
       await clickColumn(host, '2026-10-26', NINE);
       await flush();
+      await chooseTypeAndStaff(host, 'T1', 'S1');
       await pickMember(host);
       await confirmBook(host);
       const form = must(dialogOf(host), 'book dialog');
@@ -194,6 +295,7 @@ describe('book dialog', () => {
       await flush();
       const d = await openFromButton(host);
       await flush();
+      await chooseTypeAndStaff(host, 'T2', 'C1');
       await pickMember(host);
       await click(must(d.querySelector('[data-time]'), 'a free time'));
       await confirmBook(host);
@@ -216,10 +318,10 @@ describe('book dialog', () => {
     await flush();
     const d = await openFromButton(host);
     await flush();
+    // The receptionist picks a consultant who is not the member's own (Eli C).
+    await chooseTypeAndStaff(host, 'T2', 'C1');
     await pickMember(host);
-    // The member's own consultant (Eli C) is offered first; the receptionist picks another one.
-    expect(d.querySelector('[data-provider="C9"]')?.getAttribute('aria-pressed')).toBe('true');
-    await click(must(d.querySelector('[data-provider="C1"]'), 'other consultant chip'));
+    expect(valueOf(d, 'book-staff')).toBe('C1');
     await click(must(d.querySelector('[data-time]'), 'a free time'));
     await confirmBook(host);
     const o = must(dialogOf(host, 'Not the regular consultant'), 'other consultant dialog');
@@ -246,6 +348,7 @@ describe('book dialog', () => {
     await flush();
     await clickColumn(host, '2026-10-26', NINE);
     await flush();
+    await chooseTypeAndStaff(host, 'T1', 'S1');
     await pickMember(host);
     // Two presses of the book button in one tick send one write.
     const bookButton = must(buttonByText(must(dialogOf(host), 'book dialog'), 'Confirm booking'), 'book button');
@@ -275,6 +378,7 @@ describe('book dialog', () => {
     const before = loads();
     await clickColumn(host, '2026-10-26', NINE);
     await flush();
+    await chooseTypeAndStaff(host, 'T1', 'S1');
     await pickMember(host);
     await confirmBook(host);
     await flush();
@@ -308,6 +412,7 @@ describe('book dialog', () => {
     await flush();
     await clickColumn(host, '2026-10-26', NINE);
     await flush();
+    await chooseTypeAndStaff(host, 'T1', 'S1');
     await pickMember(host);
     await confirmBook(host); // the first write is in flight
     expect(bookCalls(call)).toHaveLength(1);
