@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +32,7 @@ import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
@@ -156,5 +155,5 @@ private fun GalleryRow(pictures: List<BranchInfoGallery>, onExpired: () -> Unit,
 /** The manager's one edit button under the contact buttons (D413); the gallery and location editors open from the edit screen. */
 @Composable
 private fun EditButtons(edit: BranchEditActions) {
-    OmniButton(str(K.BRANCH_EDIT_TITLE), onClick = edit.info, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-info"), icon = Icons.Filled.Edit)
+    OmniButton(str(K.BRANCH_EDIT_TITLE), onClick = edit.info, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-info"), icon = AppIcons.PencilSimple)
 }

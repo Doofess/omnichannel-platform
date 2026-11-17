@@ -85,18 +85,8 @@
 .cal-today:focus-visible {
   outline-color: var(--text);
 }
-.cal-chevron {
+.cal-iconbtn svg {
   display: block;
-}
-/* Previous points toward the start edge, next toward the end edge, in both directions. */
-.cal-chevron:dir(rtl) {
-  transform: scaleX(-1);
-}
-.cal-iconbtn-next .cal-chevron {
-  transform: scaleX(-1);
-}
-.cal-iconbtn-next .cal-chevron:dir(rtl) {
-  transform: none;
 }
 
 .cal-seg {

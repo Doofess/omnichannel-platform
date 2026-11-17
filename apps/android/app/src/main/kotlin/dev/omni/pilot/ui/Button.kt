@@ -23,15 +23,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.ui.glass.TitleIconName
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 enum class ButtonVariant { Primary, Secondary, Quiet, Danger }
+
+/** Primary and danger buttons have a filled container; an icon on it draws its outline only, as a tone layer would show as a darker patch (D445). */
+private fun ButtonVariant.filled() = this == ButtonVariant.Primary || this == ButtonVariant.Danger
+
+/** The icon marked for a test and a screen-reader-free check: which vector is drawn (decoration, no description). */
+internal fun Modifier.drawsIcon(tag: String, icon: ImageVector): Modifier = testTag(tag).semantics { this[TitleIconName] = icon.name }
 
 /** A 48 dp button, with an optional [icon] (20 dp, before the text) in the text colour; primary is the accent fill with onAccent text (yellow is never text on white); danger is the danger fill under the page colour. */
 @Composable
@@ -62,7 +70,8 @@ fun OmniButton(
         } else {
             // The icon is decoration (no description: a screen reader reads the text) in the button's own content colour.
             if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                val shown = if (variant.filled()) AppIcons.outline(icon) else icon
+                Icon(shown, contentDescription = null, modifier = Modifier.size(20.dp).drawsIcon("button-icon", shown))
                 Spacer(Modifier.width(8.dp))
             }
             Text(text, textAlign = TextAlign.Center)
@@ -130,8 +139,13 @@ fun OmniIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     variant: ButtonVariant = ButtonVariant.Secondary,
-) = RoundButton(contentDescription, onClick, modifier, enabled, primary = variant == ButtonVariant.Primary) {
-    Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+) {
+    // Only the primary round button has a filled container, so only it draws the outline alone: one value for both.
+    val filled = variant == ButtonVariant.Primary
+    RoundButton(contentDescription, onClick, modifier, enabled, primary = filled) {
+        val shown = if (filled) AppIcons.outline(icon) else icon
+        Icon(shown, contentDescription = null, modifier = Modifier.size(24.dp).drawsIcon("button-icon", shown))
+    }
 }
 
 /**

@@ -18,8 +18,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,6 +41,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -102,7 +101,7 @@ fun TimeField(value: String?, onPick: (String) -> Unit, label: String, testTag: 
                     ) {
                         // The mark is a silent icon: the selected semantics already say it, so it is not read aloud twice.
                         Box(Modifier.size(24.dp)) {
-                            if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = c.text)
+                            if (selected) Icon(AppIcons.Check, contentDescription = null, tint = c.text)
                         }
                         Spacer(Modifier.width(8.dp))
                         Text(

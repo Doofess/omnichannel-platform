@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +38,7 @@ import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
@@ -93,7 +91,7 @@ fun rememberStaffWindows(): StaffWindows = remember { StaffWindows() }
 fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: StaffWindows, ctx: StringContext, retry: () -> Unit) {
     if (s.loaded && s.error == null) {
         item(key = "add", contentType = "button") {
-            OmniButton(str(K.STAFF_ADD), onClick = { windows.opened = Opened(StaffMode.Add, null) }, modifier = Modifier.testTag("staff-add"), icon = Icons.Filled.Add)
+            OmniButton(str(K.STAFF_ADD), onClick = { windows.opened = Opened(StaffMode.Add, null) }, modifier = Modifier.testTag("staff-add"), icon = AppIcons.Plus)
         }
     }
     s.error?.let { ref ->
@@ -159,7 +157,7 @@ private fun StaffRowCard(
             row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
             if (canChange || canRemove) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (canChange) OmniButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-roles"), icon = Icons.Filled.Edit)
+                    if (canChange) OmniButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-roles"), icon = AppIcons.PencilSimple)
                     if (canRemove) OmniButton(str(K.STAFF_REMOVE), onClick = onRemove, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("staff-remove"))
                 }
             }

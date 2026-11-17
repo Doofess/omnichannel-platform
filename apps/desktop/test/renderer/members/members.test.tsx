@@ -43,7 +43,7 @@ describe('members section', () => {
   it('the_title_carries_the_group_icon_D437', async () => {
     const { host } = mount('manager');
     await flush();
-    expect(host.querySelector('h1 > svg[data-icon="group"]')).not.toBeNull();
+    expect(host.querySelector('h1 > svg[data-icon="users"]')).not.toBeNull();
   });
 
   it('a trainer sees only their trainees until All is on', async () => {

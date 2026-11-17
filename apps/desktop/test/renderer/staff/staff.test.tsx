@@ -77,7 +77,7 @@ describe('list', () => {
   it('the_title_carries_the_badge_icon_D437', async () => {
     const { host } = mount('manager');
     await ready(host);
-    expect(host.querySelector('h1 > svg[data-icon="badge"]')).not.toBeNull();
+    expect(host.querySelector('h1 > svg[data-icon="user-circle-gear"]')).not.toBeNull();
   });
 
   it('shows number, name, you, labels in order, invited and the actions the rank allows', async () => {

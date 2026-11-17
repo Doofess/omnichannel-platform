@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -58,7 +56,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -126,7 +124,7 @@ fun StaffCardScreen(
         Box(Modifier.fillMaxSize().testTag("staff-card")) {
             val viewerOpen = open != null && state is CardState.Ready
             // While a viewer is open the page behind it is out of the accessibility tree, so TalkBack lands on the viewer.
-            Screen(title = str(K.BRANCH_TITLE), icon = TitleIcons.ContactPage, modifier = if (viewerOpen) Modifier.clearAndSetSemantics {} else Modifier) {
+            Screen(title = str(K.BRANCH_TITLE), icon = AppIcons.IdentificationCard, modifier = if (viewerOpen) Modifier.clearAndSetSemantics {} else Modifier) {
                 when (val s = state) {
                     CardState.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.testTag("card-loading"))
@@ -140,7 +138,7 @@ fun StaffCardScreen(
                     }
 
                     is CardState.Ready -> {
-                        if (onEdit != null) OmniButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"), icon = Icons.Filled.Edit)
+                        if (onEdit != null) OmniButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"), icon = AppIcons.PencilSimple)
                         if (onManage != null) OmniButton(str(K.CARD_MANAGE), onClick = onManage, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-manage"))
                         CardBody(s.card, links, clipboard, expired) { open = it }
                     }

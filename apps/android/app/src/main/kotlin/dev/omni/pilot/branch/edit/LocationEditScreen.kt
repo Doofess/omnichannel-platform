@@ -40,7 +40,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -74,7 +74,7 @@ fun LocationEditScreen(
     // True while a finger is down on the map: the page must not scroll under a map pan or a pin drag.
     var mapTouched by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().testTag("location-screen")) {
-        Screen(title = str(K.BRANCH_EDIT_LOCATION), icon = TitleIcons.Map, scrollEnabled = !mapTouched) {
+        Screen(title = str(K.BRANCH_EDIT_LOCATION), icon = AppIcons.MapTrifold, scrollEnabled = !mapTouched) {
             if (state.info == null) {
                 val error = state.error
                 if (error == null) {

@@ -41,7 +41,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.upload.CropScreen
@@ -73,7 +73,7 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Box(Modifier.fillMaxSize().testTag("card-editor")) {
             // While the crop screen is up the form behind it is out of the accessibility tree.
-            Screen(title = title, icon = TitleIcons.ContactPage, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
+            Screen(title = title, icon = AppIcons.IdentificationCard, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
                 if (card == null) {
                     val error = state.error
                     if (error == null) {

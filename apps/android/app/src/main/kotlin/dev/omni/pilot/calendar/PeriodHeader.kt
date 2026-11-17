@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniIconButton
@@ -49,7 +47,7 @@ fun PeriodHeader(
     Column(modifier.fillMaxWidth().testTag(testTag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onPrev != null) {
-                OmniIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, prevLabel, onClick = onPrev, modifier = Modifier.testTag("$testTag-prev"), variant = ButtonVariant.Primary)
+                OmniIconButton(AppIcons.CaretLeft, prevLabel, onClick = onPrev, modifier = Modifier.testTag("$testTag-prev"), variant = ButtonVariant.Primary)
             } else {
                 Spacer(Modifier.size(48.dp))
             }
@@ -62,7 +60,7 @@ fun PeriodHeader(
                 modifier = Modifier.weight(1f).semantics { heading() }.testTag("$testTag-title"),
             )
             if (onNext != null) {
-                OmniIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, nextLabel, onClick = onNext, modifier = Modifier.testTag("$testTag-next"), variant = ButtonVariant.Primary)
+                OmniIconButton(AppIcons.CaretRight, nextLabel, onClick = onNext, modifier = Modifier.testTag("$testTag-next"), variant = ButtonVariant.Primary)
             } else {
                 Spacer(Modifier.size(48.dp))
             }

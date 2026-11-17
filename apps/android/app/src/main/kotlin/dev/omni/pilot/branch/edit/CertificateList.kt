@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +31,7 @@ import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
@@ -80,7 +79,7 @@ fun CertificateList(model: CardEditModel, state: CardEditState, card: StaffCard,
             Text(str(K.COMMON_REASON_REQUIRED), color = c.danger, modifier = Modifier.testTag("cert-reason-missing"))
         }
         if (state.mayUpload && !state.mediaLocked && items.size < CERTIFICATES_MAX) {
-            OmniButton(str(K.CERTIFICATE_ADD), onClick = onAdd, variant = ButtonVariant.Secondary, enabled = idle, modifier = Modifier.testTag("cert-add"), icon = Icons.Filled.Add)
+            OmniButton(str(K.CERTIFICATE_ADD), onClick = onAdd, variant = ButtonVariant.Secondary, enabled = idle, modifier = Modifier.testTag("cert-add"), icon = AppIcons.Plus)
         }
     }
 

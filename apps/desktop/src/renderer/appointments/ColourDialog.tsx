@@ -3,6 +3,7 @@ import type { AppointmentColour } from '@omni/api-contract';
 import { COLOUR_KEYS, type ColourKey } from '@omni/booking-domain';
 import { useLocale } from '../app/Providers';
 import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/Icon';
 import './appointments.css';
 
 export type ColourDialogProps = {
@@ -36,12 +37,14 @@ export function ColourDialog({ open, level = 'appointment', current, inherited, 
         <button type="button" role="radio" className="colour-choice colour-default" data-colour="default" aria-checked={!own} disabled={pending} onClick={() => onPick(null)}>
           {inherited ? <span className="colour-dot" style={dot(inherited)} aria-hidden="true" /> : null}
           <span>{defaultLabel}</span>
+          {!own ? <Icon name="check" size={16} /> : null}
         </button>
         <div className="colour-grid">
           {COLOUR_KEYS.map((key) => (
             <button key={key} type="button" role="radio" className="colour-choice" data-colour={key} aria-checked={own && current.key === key} disabled={pending} onClick={() => onPick(key)}>
               <span className="colour-dot" style={dot(key)} aria-hidden="true" />
               <span>{t(`colour.name.${key}`)}</span>
+              {own && current.key === key ? <Icon name="check" size={16} /> : null}
             </button>
           ))}
         </div>

@@ -26,7 +26,7 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -52,7 +52,7 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
     // Leaving mid-send would not lose the link (it runs on the app scope), but the screen stays until it is answered.
     BackHandler(enabled = state.busy) {}
 
-    Screen(title = str(K.PARTNER_LINK), icon = TitleIcons.GroupAdd, modifier = modifier.testTag("link-screen")) {
+    Screen(title = str(K.PARTNER_LINK), icon = AppIcons.Link, modifier = modifier.testTag("link-screen")) {
         val member = state.member
         val error = state.error
         if (error != null) {

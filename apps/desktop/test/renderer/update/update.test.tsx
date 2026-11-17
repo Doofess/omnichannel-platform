@@ -44,6 +44,10 @@ describe('update icon', () => {
   it('icon_appears_when_available', async () => {
     const { host } = await mount(status({ kind: 'available', version: '0.2.0' }));
     expect(icon(host)).not.toBeNull();
+    expect(icon(host)!.querySelector('svg')?.getAttribute('data-icon')).toBe('download-simple');
+    // On its own accent disc the arrow draws its outline only (D445).
+    expect(icon(host)!.querySelectorAll('svg path')).toHaveLength(1);
+    expect(icon(host)!.querySelector('svg path[opacity]')).toBeNull();
     expect(host.querySelector('[data-testid="remembered-pick"], input')).not.toBeNull(); // on the sign-in screen
   });
 

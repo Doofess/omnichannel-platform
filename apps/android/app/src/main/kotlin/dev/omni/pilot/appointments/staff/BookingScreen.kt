@@ -50,7 +50,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
@@ -82,7 +82,7 @@ fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, modifier: M
         }
     }
 
-    Screen(title = str(K.APPOINTMENTS_BOOK_TITLE), icon = TitleIcons.EventAvailable, modifier = modifier.testTag("booking")) {
+    Screen(title = str(K.APPOINTMENTS_BOOK_TITLE), icon = AppIcons.CalendarCheck, modifier = modifier.testTag("booking")) {
         if (state.confirm == null) {
             state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("book-error")) }
         }

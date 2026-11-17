@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,6 +50,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 private const val PANEL_BLUR_ALPHA = 0.82f
@@ -130,7 +129,7 @@ fun OmniDialog(
                                 .clickable(enabled = dismissEnabled, onClick = dismiss)
                                 .semantics { contentDescription = label; role = Role.Button },
                             contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Filled.Close, contentDescription = null, tint = c.text) }
+                        ) { Icon(AppIcons.X, contentDescription = null, tint = c.text) }
                     }
                 }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)

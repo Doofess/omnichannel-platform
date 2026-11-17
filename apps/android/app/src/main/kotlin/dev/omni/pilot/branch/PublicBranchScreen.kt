@@ -19,7 +19,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 
 /**
  * The branch page before sign-in (D208, D232), opened from the sign-in and pending screens: the same page as the tab but
@@ -41,7 +41,7 @@ fun PublicBranchScreen(
     BackHandler(onBack = onBack)
     Box(Modifier.fillMaxSize().testTag("branch-public")) {
         // While the popup is open the page behind it is out of the accessibility tree, so TalkBack lands on the popup.
-        Screen(title = str(K.BRANCH_TITLE), icon = TitleIcons.Place, modifier = if (gallery != null) Modifier.clearAndSetSemantics {} else Modifier) {
+        Screen(title = str(K.BRANCH_TITLE), icon = AppIcons.MapPin, modifier = if (gallery != null) Modifier.clearAndSetSemantics {} else Modifier) {
             BranchPage(
                 state = state,
                 lang = lang,

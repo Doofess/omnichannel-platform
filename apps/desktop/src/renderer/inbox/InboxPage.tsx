@@ -121,7 +121,7 @@ export function InboxPage({ branchId, role, openId = null, onUnreadChange, onOpe
     <section className="inbox" aria-labelledby="inbox-title">
       <div className="inbox-list">
         <h1 id="inbox-title" className="inbox-title page-title">
-          <TitleIcon name="notifications" />
+          <TitleIcon name="bell" />
           {t('inbox.title')}
         </h1>
         {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}

@@ -1,4 +1,8 @@
 /* Buttons, fields, banners, dialog, avatar, spinner. Yellow is only ever a fill under --on-accent text. */
+/* Previous and next carets point along the reading direction, as the phone app's mirrored carets do (D445). */
+svg[data-mirror='rtl']:dir(rtl) {
+  transform: scaleX(-1);
+}
 .btn {
   display: inline-flex;
   align-items: center;

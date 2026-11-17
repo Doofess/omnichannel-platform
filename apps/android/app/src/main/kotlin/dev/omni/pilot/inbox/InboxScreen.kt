@@ -51,7 +51,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.contentBottomPadding
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -85,7 +85,7 @@ fun InboxScreen(vm: InboxViewModel, onOpen: (String) -> Unit, modifier: Modifier
                 item {
                     // The tab's icon beside its title (D437): decoration, the title says it.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(TitleIcons.Notifications, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp).testTag("title-icon"))
+                        Icon(AppIcons.Bell, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp).testTag("title-icon"))
                         Text(
                             str(K.INBOX_TITLE),
                             style = MaterialTheme.typography.headlineSmall,
