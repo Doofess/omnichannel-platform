@@ -319,4 +319,23 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { exists("staff-row-s2") }
         rule.onNodeWithTag("staff-back-screen").assertDoesNotExist()
     }
+
+    @Test fun `the names button follows the rank rule and its window sends expected_version`() {
+        val rows = StaffFixtures.list(
+            StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 5, nameHe = "אבי"),
+            StaffFixtures.row("s9", 15, "Boss Man", listOf("manager")),
+        )
+        fake.on("GET", STAFF, rows)
+        fake.on("PATCH", "$STAFF/s2/names", Answer.ok(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 6)))
+        show(ActingRole.vice_manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        assertTrue(inRow("s2", "staff-names").fetchSemanticsNode() != null)
+        assertFalse(rule.onAllNodes(hasTestTag("staff-names") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
+        inRow("s2", "staff-names").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("edit-names-dialog") }
+        type("edit-names-en", "Avi")
+        tap("edit-names-confirm")
+        rule.waitUntil(5_000) { fake.requestsTo("PATCH", "$STAFF/s2/names").isNotEmpty() }
+        assertTrue(fake.requestsTo("PATCH", "$STAFF/s2/names")[0].body.contains("\"expected_version\":5"))
+    }
 }

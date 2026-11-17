@@ -57,6 +57,10 @@ fun PackageWindows(vm: MemberPageViewModel) {
             val member = state.member
             ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) ClientNumberDialog(w.model, member, onDone = close, onDismiss = close) }
         }
+        is PackageWindow.Names -> {
+            val member = state.member
+            ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) EditNamesDialog(w.model, onDone = close, onDismiss = close) }
+        }
         // The write runs in the page's scope, so the read after it outlives the window (live check 2026-11-08).
         is PackageWindow.Revoke -> SessionsRevokeDialog(w.model, work = work, onDone = close, onDismiss = close)
         is PackageWindow.Recover -> RecoveryDialog(w.model, work = work, onDone = close, onDismiss = close)

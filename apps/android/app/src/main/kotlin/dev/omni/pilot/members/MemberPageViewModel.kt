@@ -86,6 +86,7 @@ sealed interface PackageWindow {
     data class MembershipExpiry(val model: MembershipExpiryModel) : PackageWindow
 
     data class ClientNumber(val model: ClientNumberModel) : PackageWindow
+    data class Names(val model: EditNamesModel) : PackageWindow
 
     data class Revoke(val model: SessionsRevokeModel) : PackageWindow
 
@@ -309,6 +310,15 @@ class MemberPageViewModel(
         val model = ClientNumberModel(api, acting, scope, { _state.value.member }, ::reload)
         if (model.gone) return
         _window.value = PackageWindow.ClientNumber(model)
+    }
+
+    /** Opens the names window (`members.edit_names`; L16). */
+    fun openNames() {
+        if (_window.value != null) return
+        if (_state.value.gates?.canEditNames != true) return
+        val model = EditNamesModel(api, acting, scope, { _state.value.member?.let { NamesSubject.Member(it) } }, ::reload)
+        if (model.gone) return
+        _window.value = PackageWindow.Names(model)
     }
 
     /** Opens the sign-out-of-all-devices window (`members.sessions_revoke`). */

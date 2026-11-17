@@ -31,6 +31,7 @@ import dev.omni.pilot.accounts.SessionsRevokeModel
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.model.StaffRowState
 import dev.omni.pilot.members.ChoiceChip
+import dev.omni.pilot.members.EditNamesDialog
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
@@ -76,6 +77,9 @@ private fun rolesText(roles: List<String>): String = sortRoles(roles).map { role
 class StaffWindows {
     internal var opened by mutableStateOf<Opened?>(null)
     internal var account by mutableStateOf<AccountWindow?>(null)
+
+    /** The row whose names window is open. */
+    internal var namesFor by mutableStateOf<StaffRow?>(null)
 }
 
 @Composable
@@ -87,7 +91,7 @@ fun rememberStaffWindows(): StaffWindows = remember { StaffWindows() }
  * with ` · `, `staff.invited` for a person not yet signed in and the phone. Change roles and Remove from branch sit on each row
  * the model allows (so do the account actions, `staff-recover` and `staff-revoke-sessions`). The caller loads the model and
  * shows [StaffWindowsHost].
- * Tags: `staff-error`, `staff-retry`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-roles`, `staff-remove` (the list's own `staff-list` is the screen's).
+ * Tags: `staff-error`, `staff-retry`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-names` (the names window, `edit-names-*`), `staff-roles`, `staff-remove` (the list's own `staff-list` is the screen's).
  */
 fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: StaffWindows, ctx: StringContext, retry: () -> Unit) {
     if (s.loaded && s.error == null) {
@@ -110,7 +114,7 @@ fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: 
         StaffRowCard(
             row, own = row.staff_id == model.ownStaffId,
             canChange = model.mayChange(row), canRemove = model.mayRemove(row),
-            onChange = { windows.opened = Opened(StaffMode.Roles, row) }, onRemove = { windows.opened = Opened(StaffMode.Remove, row) },
+            onChange = { windows.opened = Opened(StaffMode.Roles, row) }, canEditNames = model.mayEditNames(row), onNames = { windows.namesFor = row }, onRemove = { windows.opened = Opened(StaffMode.Remove, row) },
             canRevoke = model.mayRevokeSessions(row), canRecover = model.mayRecover(row),
             onRevoke = { windows.account = AccountWindow.Revoke(model.revokeWindow(row)) },
             onRecover = { windows.account = AccountWindow.Recover(model.recoveryWindow(row)) },
@@ -124,6 +128,13 @@ fun StaffWindowsHost(model: StaffListModel, windows: StaffWindows, scope: Corout
     windows.opened?.let { o ->
         val window = remember(o) { model.window(o.mode, o.row, scope) }
         StaffDialog(window, onDone = { windows.opened = null }, onDismiss = { windows.opened = null })
+    }
+    windows.namesFor?.let { row ->
+        val names = remember(row) { model.namesWindow(row, scope) }
+        val rows by model.state.collectAsState()
+        // The row left the list (another manager removed it): the window closes.
+        LaunchedEffect(rows, names) { if (names.gone) windows.namesFor = null }
+        EditNamesDialog(names, onDone = { windows.namesFor = null }, onDismiss = { windows.namesFor = null })
     }
     when (val w = windows.account) {
         // The write runs in the app scope, so the list read after it outlives the window (live check 2026-11-08).
@@ -140,6 +151,8 @@ private fun StaffRowCard(
     canChange: Boolean,
     canRemove: Boolean,
     onChange: () -> Unit,
+    canEditNames: Boolean,
+    onNames: () -> Unit,
     onRemove: () -> Unit,
     canRevoke: Boolean,
     canRecover: Boolean,
@@ -156,6 +169,9 @@ private fun StaffRowCard(
             Text(rolesText(row.roles), color = c.text)
             if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED))
             row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
+            if (canEditNames) {
+                OmniButton(str(K.NAMES_EDIT), onClick = onNames, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("staff-names"), icon = AppIcons.PencilSimple)
+            }
             if (canChange || canRemove) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (canChange) OmniButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-roles"), icon = AppIcons.PencilSimple)

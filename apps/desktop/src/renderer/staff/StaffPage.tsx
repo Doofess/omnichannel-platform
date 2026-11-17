@@ -11,6 +11,7 @@ import { Button } from '../ui/Button';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { Spinner } from '../ui/Spinner';
 import { staffList, type ActingRole, type BridgeResult } from './api';
+import { EditNamesDialog } from '../members/EditNamesDialog';
 import { StaffWindow, type StaffMode } from './StaffWindow';
 import './staff.css';
 import { TitleIcon } from '../ui/TitleIcon';
@@ -25,6 +26,7 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
   const { success } = useFeedback();
   const failureText = useFailureText();
   const [acting, setActing] = useState<{ mode: StaffMode; row?: StaffRow } | null>(null);
+  const [namesFor, setNamesFor] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['staff', branchId, role],
     retry: false,
@@ -36,6 +38,8 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
   });
   const failure = q.isError ? (failureOf(q.error as unknown as BridgeResult<unknown>) ?? { kind: 'other' as const }) : null;
   const rows = q.data ?? [];
+  // The row as the page last read it, so a press after a VERSION_CONFLICT sends the new version; a row that left the list closes the window.
+  const namesRow = namesFor ? rows.find((r) => r.staff_id === namesFor) : undefined;
   const reload = async (): Promise<StaffRow[]> => (await q.refetch()).data ?? q.data ?? [];
 
   return (
@@ -89,6 +93,9 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                 </div>
                 {editable ? (
                   <span className="st-actions">
+                    <Button variant="secondary" icon="edit" data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)}>
+                      {t('names.edit')}
+                    </Button>
                     <Button variant="secondary" icon="edit" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
                       {t('staff.changeRoles')}
                     </Button>
@@ -103,6 +110,20 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
             );
           })}
         </ul>
+      ) : null}
+      {namesRow ? (
+        <EditNamesDialog
+          branchId={branchId}
+          role={role}
+          subject={{ kind: 'staff', row: namesRow }}
+          onConflict={() => void q.refetch()}
+          onClose={() => setNamesFor(null)}
+          onDone={() => {
+            setNamesFor(null);
+            success(t('feedback.names'));
+            void q.refetch();
+          }}
+        />
       ) : null}
       {acting ? (
         <StaffWindow

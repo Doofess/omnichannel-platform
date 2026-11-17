@@ -7,6 +7,8 @@ import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.staffList
 import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.members.EditNamesModel
+import dev.omni.pilot.members.NamesSubject
 import dev.omni.pilot.onboarding.errorRef
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -73,6 +75,20 @@ class StaffListModel(
 
     /** Ruling 7: Change roles only when none of the row's roles ranks above the acting role. */
     fun mayChange(row: StaffRow): Boolean = !outranks(row.roles, acting.role)
+
+    /** The names window on [row] (L16): `staff.admin` and the rank rule of [mayChange]. */
+    fun mayEditNames(row: StaffRow): Boolean = acting.staff.staffAdmin && mayChange(row)
+
+    /** The names window over [row]; a success reads the list again so the new name shows. */
+    fun namesWindow(row: StaffRow, scope: CoroutineScope): EditNamesModel {
+        val id = row.staff_id
+        return EditNamesModel(
+            api, acting, scope,
+            subject = { _state.value.rows.firstOrNull { it.staff_id == id }?.let { NamesSubject.Staff(it) } ?: if (!_state.value.loaded) NamesSubject.Staff(row) else null },
+            onConflict = { try { reload(); true } catch (e: CancellationException) { throw e } catch (_: Exception) { false } },
+            onDone = { reload() },
+        )
+    }
 
     /**
      * Remove from branch needs every role of the row to be grantable by the acting role (the server's deactivate refuses

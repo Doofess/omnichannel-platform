@@ -38,6 +38,7 @@ fun rolePermissions(role: ActingRole): Set<String> {
         "members.desk_verify" to noFitness + r,
         "members.activity" to noFitness,
         "members.edit_client_number" to noFitness,
+        "members.edit_names" to FAMILY + r + c + t,
         "availability.manage_any" to FAMILY,
         "standing.manage_any" to FAMILY,
         "branch.hours_and_info" to noFitness,

@@ -32,6 +32,7 @@ class StaffRulesTest {
         "reports.branch_totals" to family,
         "members.register" to all,
         "members.edit_client_number" to familyNoFitness,
+        "members.edit_names" to all,
         "members.reassign_trainer" to listOf("consultant") + family,
         "members.couples" to listOf("consultant") + family,
         "members.activity" to familyNoFitness,
@@ -84,6 +85,16 @@ class StaffRulesTest {
         assertFalse(p.deskVerify || p.editBranchInfo || p.manageWorkouts || p.correctAfterStart || p.meetingsOnly || p.handlesConsultants || p.staffAdmin)
     }
 
+    @Test fun `edits names follows members edit_names, and staff admin on a staff row`() {
+        for (role in staffRoles) {
+            val p = powers(role)
+            assertTrue(role.wire, p.editsNames)
+            assertEquals(role.wire, p.staffAdmin, role.wire in familyNoFitness)
+        }
+        assertFalse(staffPowers(emptySet(), ActingRole.trainer).editsNames)
+        assertTrue(staffPowers(setOf("members.edit_names"), ActingRole.trainer).editsNames)
+    }
+
     @Test fun `every other boolean equals the permission for all eight roles`() {
         for (role in staffRoles) {
             val ps = perms(role.wire)
@@ -98,6 +109,7 @@ class StaffRulesTest {
             assertEquals(n, has("members.reassign_trainer"), p.reassignsTrainer)
             assertEquals(n, has("members.activity"), p.setsActivity)
             assertEquals(n, has("members.edit_client_number"), p.editsClientNumber)
+            assertEquals(n, has("members.edit_names"), p.editsNames)
             assertEquals(n, has("packages.sell"), p.sellsPersonal)
             assertEquals(n, has("packages.sell_counselling"), p.sellsCounselling)
             assertEquals(n, has("packages.extend_expiry"), p.extendsExpiry)

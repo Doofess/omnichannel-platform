@@ -23,6 +23,8 @@ export type StaffPowers = {
   extendsExpiry: boolean;
   setsActivity: boolean;
   editsClientNumber: boolean;
+  /** Edit a member's Hebrew and English names (`members.edit_names`, L16). */
+  editsNames: boolean;
   managesStanding: boolean;
   managesAvailability: boolean;
   staffAdmin: boolean;
@@ -55,6 +57,7 @@ export function staffPowers(permissions: readonly string[] | undefined, role: st
     extendsExpiry: has('packages.extend_expiry'),
     setsActivity: has('members.activity'),
     editsClientNumber: has('members.edit_client_number'),
+    editsNames: has('members.edit_names'),
     managesStanding: has('standing.manage_any'),
     managesAvailability: has('availability.manage_any'),
     staffAdmin: has('staff.admin'),

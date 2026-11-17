@@ -302,6 +302,29 @@ class MemberPageScreenTest {
         assertTrue(exists("client-number-input"))
     }
 
+    // ---- edit the names (L16, Task 9) ----
+
+    private fun meOther() = MemberFixtures.meFor(ActingRole.manager).let { me -> me.copy(branches = me.branches.map { it.copy(member_id = "the-actor") }) }
+
+    @Test fun `a manager sees the edit names button and it opens the window`() {
+        // The fixture's own member id is m1, so the actor is given another one.
+        show(member = MemberPageFixtures.json(nameHe = "דנה", nameEn = "Dana"), me = meOther())
+        assertTrue(exists("member-edit-names"))
+        rule.onNodeWithTag("member-edit-names").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("edit-names-dialog") }
+        assertTrue(exists("edit-names-he") && exists("edit-names-en"))
+    }
+
+    @Test fun `a member acting as member sees no edit names action`() {
+        show(role = ActingRole.member)
+        assertFalse(exists("member-edit-names"))
+    }
+
+    @Test fun `staff on their own member record see no edit names action`() {
+        show(me = MemberFixtures.meFor(ActingRole.manager).let { me -> me.copy(branches = me.branches.map { it.copy(member_id = "m1") }) })
+        assertFalse(exists("member-edit-names"))
+    }
+
     // ---- sign out of all devices and the number change (plan P2, Task 6) ----
 
     // The actor's own member record (the fixture's m1) shows no account buttons, so these pages belong to someone else.

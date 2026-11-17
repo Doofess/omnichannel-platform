@@ -106,6 +106,8 @@ export function MemberPane({
   const shown = KINDS.filter((k) => credits[k] !== null);
   const canAdd = (k: Kind) => (k === 'counselling' ? staff.sellsCounselling : k === 'personal' && maySell === true);
   const ask = (a: MemberAction) => () => setAction(a);
+  // Names (L16): `members.edit_names`; a trainer only for their own trainees (the server answers NOT_FOUND otherwise).
+  const canEditNames = staff.editsNames && (role !== 'trainer' || (ownStaffId != null && trainer?.staff_id === ownStaffId));
 
   const formKey = { masculine: 'account.form.masculine', feminine: 'account.form.feminine', prefer_not_to_say: 'account.form.preferNotToSay' } as const;
   const form = member.form_of_address ? formKey[member.form_of_address as keyof typeof formKey] : undefined;
@@ -139,6 +141,13 @@ export function MemberPane({
           </p>
         ) : null}
         {member.membership_expires_on ? <p className="mp-line">{t('member.expires', { date: dates.long(parseDay(member.membership_expires_on)) })}</p> : null}
+        {canEditNames ? (
+          <div className="mp-row">
+            <Button icon="edit" data-testid="member-edit-names" onClick={ask({ kind: 'names' })}>
+              {t('names.edit')}
+            </Button>
+          </div>
+        ) : null}
       </section>
 
       <section className="mp-section" data-testid="section-membership">
