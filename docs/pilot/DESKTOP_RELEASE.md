@@ -40,6 +40,8 @@ Check each release after building it (a dry run is enough) or after publishing:
 
 The build inlines every `MAIN_VITE_*` variable it is given, so `apps/desktop/.env.staging.op` lists only the values `apps/desktop/src/main/config.ts` reads. `apps/desktop/test/main/noBuiltInBranchDetails.test.ts` guards the two source files that held such values before.
 
+The installer search does not cover what the API serves. The API host is in the build and the API lists every branch without sign-in (`GET /api/v1/public/branches`), so the branch record of the environment a public build points at is public too. Staging therefore holds made-up branch details (D448, `scripts/staging/fictional-branch-details.sql`); check `GET /api/v1/public/branches` on the staging host after any staging branch setup.
+
 ## Installing
 
 Staff download the `.exe` from the releases page and run it. The build is unsigned (D359), so SmartScreen shows "Windows protected your PC": choose "More info", then "Run anyway". It installs per user, with no administrator rights, into `%LOCALAPPDATA%\Programs\gymbro-staff-staging`; user data is `%APPDATA%\gymbro-staff-staging`, which uninstalling keeps. The packaged package name `gymbro-staff-staging` (`extraMetadata.name` in `electron-builder.yml`) decides these folders, the single-instance lock and the updater cache, so a development run (`@omni/desktop`) shares nothing with an installed build. Installed apps then update themselves (icon in the title bar, or automatically at next start).
@@ -50,7 +52,9 @@ After a release that every PC must have, raise `DESKTOP_MIN_VERSION` on Vercel t
 
 ## Rollback
 
-Publish a higher version built from the older commit. Never delete a release: PCs may have half downloaded it.
+Publish a higher version built from the older commit. Never delete a release to roll back: PCs may have half downloaded it.
+
+The one reason to delete a release is that it holds something that must not be public (D447). Then: publish the replacement, check it as above, confirm with the user, and delete the old release with its tag (`gh release delete v<version> --repo Doofess/gymbro-desktop-releases --cleanup-tag`). Installed apps read `latest.yml` from the latest release, so they update without the old ones.
 
 ## When signing is ready (W1 closed)
 
