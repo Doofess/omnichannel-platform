@@ -3,16 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { loadWorkbook } from '../src/xlsx-io.js';
 import { readWorkbook } from '../src/reader.js';
 import { writeTemplate } from '../src/template.js';
-import { MEMBER_COLUMNS, PACKAGE_COLUMNS, SHEET, TEMPLATE_DATA_ROWS } from '../src/template-v1.js';
+import { PACKAGE_COLUMNS, SHEET, TEMPLATE_DATA_ROWS } from '../src/template-v1.js';
+import { MEMBER_COLUMNS_V2 as MEMBER_COLUMNS } from '../src/template-v2.js';
 
 const load = loadWorkbook;
 
 const rowValues = (ws: ExcelJS.Worksheet, row: number, n: number): unknown[] =>
   Array.from({ length: n }, (_, i) => ws.getCell(row, i + 1).value);
 
-describe('template v1', () => {
-  it('the_template_reads_back_as_an_empty_version_1_workbook', async () => {
-    expect(await readWorkbook(await writeTemplate())).toEqual({ templateVersion: 1, members: [], packages: [] });
+describe('template v2', () => {
+  it('the_template_reads_back_as_an_empty_version_2_workbook', async () => {
+    expect(await readWorkbook(await writeTemplate())).toEqual({ templateVersion: 2, members: [], packages: [] });
   });
 
   it('the_template_sets_rtl_frozen_views_text_formats_and_dropdowns', async () => {
@@ -44,7 +45,22 @@ describe('template v1', () => {
 
     const info = wb.getWorksheet(SHEET.info)!;
     expect(info.getCell('A1').value).toBe('גרסת תבנית');
-    expect(info.getCell('B1').value).toBe(1);
+    expect(info.getCell('B1').value).toBe(2);
+  });
+
+  it('the_template_has_a_hebrew_name_column_and_an_english_name_column_and_no_full_name', async () => {
+    const wb = await load(await writeTemplate());
+    const members = wb.getWorksheet(SHEET.members)!;
+    const keys = rowValues(members, 2, MEMBER_COLUMNS.length);
+    expect(keys).toContain('name_he');
+    expect(keys).toContain('name_en');
+    expect(keys).not.toContain('full_name');
+    const he = keys.indexOf('name_he') + 1;
+    const en = keys.indexOf('name_en') + 1;
+    expect(members.getCell(1, he).value).toBe('שם מלא בעברית');
+    expect(members.getCell(1, en).value).toBe('שם מלא באנגלית');
+    expect(members.getColumn(he).numFmt).toBe('@');
+    expect(members.getColumn(en).numFmt).toBe('@');
   });
 
   it('two_templates_have_the_same_structure', async () => {

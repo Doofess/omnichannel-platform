@@ -5,7 +5,7 @@ import { CODE_TEXT, FIELD_LABELS, REPORT_SHEETS, reasonText } from '../src/repor
 import { writeReport } from '../src/report.js';
 import { validateWorkbook } from '../src/validate.js';
 import { loadWorkbook } from '../src/xlsx-io.js';
-import { ctx, member, pkg, raw, staff } from './support/raw.js';
+import { ctx, member, memberV2, pkg, raw, rawV2, staff } from './support/raw.js';
 
 const DIGEST = 'abcd' + '0123456789'.repeat(5) + '0123456789abcdef'.slice(0, 6) + '1234';
 const BATCH = '11111111-1111-4111-8111-111111111111';
@@ -90,6 +90,25 @@ describe('writeReport', () => {
     ]);
     expect(rowValues(ws, 2, 11)).toEqual([3, '01236', 'מנוי בדיקה ב', '+972500000002', 'פעיל', null, 'מאמן בדיקה', 'יועץ בדיקה', null, 2, 7]);
     expect(rowValues(ws, 3, 11)).toEqual([4, '01237', 'מנוי בדיקה ג', '+972500000003', 'לא פעיל', '31/01/2027', 'מאמן בדיקה', null, null, 0, 0]);
+  });
+
+  it('a_v2_member_shows_the_hebrew_name_first_and_the_english_one_when_there_is_no_hebrew', async () => {
+    const validation = validateWorkbook(
+      rawV2(
+        [
+          memberV2({ client_id: '01236', name_he: 'דנה לוי', name_en: 'Dana Levi', phone: '0500000002' }),
+          memberV2({ client_id: '01237', name_he: undefined, name_en: 'Ron Cohen', phone: '0500000003' }),
+          memberV2({ client_id: '01238', name_he: undefined, name_en: undefined, phone: '0500000004' }),
+        ],
+        [],
+      ),
+      ctx(),
+    );
+    const wb = await loadWorkbook(await writeReport({ batchId: BATCH, digestHex: DIGEST, cutover: '2026-11-30', validation, staff }));
+    const included = wb.getWorksheet('ייובאו')!;
+    expect(rowValues(included, 2, 3)).toEqual([3, '01236', 'דנה לוי']);
+    expect(rowValues(included, 3, 3)).toEqual([4, '01237', 'Ron Cohen']);
+    expect(allRows(wb.getWorksheet('לא ייובאו')!, 5)).toContainEqual(['חברים', 5, '01238', null, 'שם מלא: חסר']);
   });
 
   it('staff_mapping_reads_serial_name_and_role', async () => {

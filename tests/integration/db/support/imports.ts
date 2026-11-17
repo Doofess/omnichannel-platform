@@ -69,9 +69,10 @@ export async function writeFile(
   w: ImportWorld,
   members: Record<string, unknown>[],
   packages: Record<string, unknown>[],
+  opts: { version?: number } = {},
 ): Promise<string> {
   const path = join(w.dir, `${randomUUID()}.xlsx`);
-  await writeFileToDisk(path, await buildWorkbook(members, packages));
+  await writeFileToDisk(path, await buildWorkbook(members, packages, opts));
   return path;
 }
 

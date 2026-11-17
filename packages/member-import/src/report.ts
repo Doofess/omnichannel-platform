@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { importShortCode } from '@omni/api-contract';
+import { importShortCode, nameIn } from '@omni/api-contract';
 import {
   ACTIVITY_TEXT,
   EXCLUDED_COLUMNS,
@@ -85,7 +85,7 @@ export async function writeReport(input: ReportInput): Promise<Buffer> {
     included.addRow([
       m.rowNumber,
       m.clientId,
-      m.fullName,
+      nameIn(m.nameHe, m.nameEn, 'he'),
       m.phone,
       m.active ? ACTIVITY_TEXT.active : ACTIVITY_TEXT.inactive,
       m.membershipExpiresOn === null ? null : showDate(m.membershipExpiresOn),

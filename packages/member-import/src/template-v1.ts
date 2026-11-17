@@ -1,5 +1,8 @@
-/** Member import template, version 1 (spec §1). Row 1 holds the Hebrew labels, row 2 the keys, data starts at row 3. */
-export const TEMPLATE_VERSION = 1;
+/**
+ * Member import template, version 1 (spec §1), kept for reading old files: its Members sheet has one `full_name` column.
+ * Row 1 holds the Hebrew labels, row 2 the keys, data starts at row 3. The sheet names, the Packages sheet and the other
+ * member columns are shared with version 2 (`template-v2.ts`, which is the version the writer produces).
+ */
 
 export const SHEET = { info: 'מידע', members: 'חברים', packages: 'חבילות' } as const;
 

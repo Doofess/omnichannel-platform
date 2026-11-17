@@ -71,7 +71,7 @@ describe('import CLI: template', () => {
     const ok = await runCli(['template', '--out', out], env);
     expect(ok).toEqual({ code: 0, lines: ['template written'] });
     const read = await readWorkbook(await readFile(out));
-    expect(read.templateVersion).toBe(1);
+    expect(read.templateVersion).toBe(2);
 
     const inRepo = await runCli(['template', '--out', join(repoRoot(), 'x.xlsx')], env);
     expect(inRepo).toEqual({ code: 2, lines: ['error PATH_IN_REPO'] });
