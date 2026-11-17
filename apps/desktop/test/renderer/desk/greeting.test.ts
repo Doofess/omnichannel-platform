@@ -26,10 +26,10 @@ describe('greetingKey (hours read in Asia/Jerusalem)', () => {
 describe('GREETING_ICON', () => {
   it('is sunrise, sun, moon behind a cloud and moon', () => {
     expect(GREETING_ICON).toEqual({
-      'greeting.morning': 'wb_twilight',
-      'greeting.afternoon': 'wb_sunny',
-      'greeting.evening': 'nights_stay',
-      'greeting.night': 'bedtime',
+      'greeting.morning': 'sun-horizon',
+      'greeting.afternoon': 'sun',
+      'greeting.evening': 'cloud-moon',
+      'greeting.night': 'moon-stars',
     });
   });
 });

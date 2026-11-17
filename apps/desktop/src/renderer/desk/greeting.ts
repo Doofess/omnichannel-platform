@@ -4,10 +4,10 @@ export type GreetingKey = 'greeting.morning' | 'greeting.afternoon' | 'greeting.
 
 /** The Home title's icon for each greeting (D440): sunrise, sun, moon behind a cloud, moon. */
 export const GREETING_ICON: Record<GreetingKey, TitleIconName> = {
-  'greeting.morning': 'wb_twilight',
-  'greeting.afternoon': 'wb_sunny',
-  'greeting.evening': 'nights_stay',
-  'greeting.night': 'bedtime',
+  'greeting.morning': 'sun-horizon',
+  'greeting.afternoon': 'sun',
+  'greeting.evening': 'cloud-moon',
+  'greeting.night': 'moon-stars',
 };
 
 const HOUR_MS = 3_600_000;

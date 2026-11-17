@@ -40,7 +40,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -106,7 +106,7 @@ fun SettingsScreen(
     val acting = resolveActingRole(roles, storedRole)
     val name = displayNameFor(me, branchId, acting)
 
-    Screen(title = str(K.SETTINGS_TITLE), icon = TitleIcons.Settings, modifier = modifier) {
+    Screen(title = str(K.SETTINGS_TITLE), icon = AppIcons.Gear, modifier = modifier) {
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
         OmniCard(onClick = null, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

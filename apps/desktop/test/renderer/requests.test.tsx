@@ -121,10 +121,10 @@ async function typeArea(el: Element | null, value: string) {
 }
 
 describe('list', () => {
-  it('the_title_carries_the_task_alt_icon_D437', async () => {
+  it('the_title_carries_the_check_circle_icon_D437', async () => {
     const { host } = mountPage('manager', MANAGER, [R_OWN]);
     await flush();
-    expect(host.querySelector('h1 > svg[data-icon="task_alt"]')).not.toBeNull();
+    expect(host.querySelector('h1 > svg[data-icon="check-circle"]')).not.toBeNull();
   });
 
   it('open rows oldest first with kind, member, requester, age and reason', async () => {

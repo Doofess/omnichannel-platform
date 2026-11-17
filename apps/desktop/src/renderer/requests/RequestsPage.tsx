@@ -43,7 +43,7 @@ export function RequestsPage({
   return (
     <section className="rq" aria-labelledby="rq-title">
       <h1 id="rq-title" className="rq-title page-title">
-        <TitleIcon name="task_alt" />
+        <TitleIcon name="check-circle" />
         {t('requests.title')}
       </h1>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}

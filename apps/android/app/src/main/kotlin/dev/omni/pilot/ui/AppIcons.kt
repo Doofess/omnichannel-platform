@@ -304,34 +304,3 @@ object AppIcons {
         return b.build()
     }
 }
-
-/** Temporary (D445, task 1): the old names, until the call sites are renamed in task 2. */
-object TitleIcons {
-    val Home: ImageVector get() = AppIcons.House
-    val DateRange: ImageVector get() = AppIcons.CalendarDots
-    val Place: ImageVector get() = AppIcons.MapPin
-    val Notifications: ImageVector get() = AppIcons.Bell
-    val Settings: ImageVector get() = AppIcons.Gear
-    val Group: ImageVector get() = AppIcons.Users
-    val TaskAlt: ImageVector get() = AppIcons.CheckCircle
-    val ReceiptLong: ImageVector get() = AppIcons.Receipt
-    val Badge: ImageVector get() = AppIcons.IdentificationBadge
-    val WbTwilight: ImageVector get() = AppIcons.SunHorizon
-    val WbSunny: ImageVector get() = AppIcons.Sun
-    val NightsStay: ImageVector get() = AppIcons.CloudMoon
-    val Bedtime: ImageVector get() = AppIcons.MoonStars
-    val Person: ImageVector get() = AppIcons.User
-    val GroupAdd: ImageVector get() = AppIcons.UserPlus
-    val History: ImageVector get() = AppIcons.ClockCounterClockwise
-    val EventRepeat: ImageVector get() = AppIcons.Repeat
-    val HowToReg: ImageVector get() = AppIcons.UserCheck
-    val EventAvailable: ImageVector get() = AppIcons.CalendarCheck
-    val Event: ImageVector get() = AppIcons.CalendarDot
-    val EditCalendar: ImageVector get() = AppIcons.ArrowsLeftRight
-    val Storefront: ImageVector get() = AppIcons.Storefront
-    val PhotoLibrary: ImageVector get() = AppIcons.Images
-    val Visibility: ImageVector get() = AppIcons.Eye
-    val ContactPage: ImageVector get() = AppIcons.IdentificationCard
-    val WorkspacePremium: ImageVector get() = AppIcons.Certificate
-    val Map: ImageVector get() = AppIcons.MapTrifold
-}

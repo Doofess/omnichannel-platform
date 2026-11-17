@@ -101,7 +101,7 @@ import dev.omni.pilot.tours.TourDetailScreen
 import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.LeaveGuard
 import dev.omni.pilot.ui.LocalBottomInset
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -123,11 +123,11 @@ enum class Tab(val key: String, val titleKey: String) {
 
 /** The tab's icon in the bottom bar: the same vector its screen shows beside its title (D437). */
 private fun Tab.icon(): ImageVector = when (this) {
-    Tab.Home -> TitleIcons.Home
-    Tab.Appointments -> TitleIcons.DateRange
-    Tab.Branch -> TitleIcons.Place
-    Tab.Inbox -> TitleIcons.Notifications
-    Tab.Settings -> TitleIcons.Settings
+    Tab.Home -> AppIcons.House
+    Tab.Appointments -> AppIcons.CalendarDots
+    Tab.Branch -> AppIcons.MapPin
+    Tab.Inbox -> AppIcons.Bell
+    Tab.Settings -> AppIcons.Gear
 }
 
 private const val INBOX_DETAIL = "inbox/{id}"

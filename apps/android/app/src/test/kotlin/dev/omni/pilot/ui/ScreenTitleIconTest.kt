@@ -23,12 +23,12 @@ class ScreenTitleIconTest {
     private fun icons() = rule.onAllNodesWithTag("title-icon", useUnmergedTree = true).fetchSemanticsNodes().size
 
     @Test fun `a titled screen with an icon shows it once`() {
-        rule.setOmni { Screen(title = "Home", icon = TitleIcons.Home) {} }
+        rule.setOmni { Screen(title = "Home", icon = AppIcons.House) {} }
         assertEquals(1, icons())
     }
 
     @Test fun `a titled lazy screen with an icon shows it once`() {
-        rule.setOmni { LazyScreen(title = "Staff", icon = TitleIcons.Badge) {} }
+        rule.setOmni { LazyScreen(title = "Staff", icon = AppIcons.IdentificationBadge) {} }
         assertEquals(1, icons())
     }
 
@@ -38,13 +38,13 @@ class ScreenTitleIconTest {
     }
 
     @Test fun `a screen without a title shows no icon`() {
-        rule.setOmni { Screen(title = null, icon = TitleIcons.Home) {} }
+        rule.setOmni { Screen(title = null, icon = AppIcons.House) {} }
         assertEquals(0, icons())
     }
 
     @Test fun `a long title in a narrow width keeps the icon at 24 dp`() {
         rule.setOmni {
-            Screen(title = "A very long title that cannot possibly fit on one line of a narrow screen", icon = TitleIcons.Home, modifier = Modifier.width(160.dp)) {}
+            Screen(title = "A very long title that cannot possibly fit on one line of a narrow screen", icon = AppIcons.House, modifier = Modifier.width(160.dp)) {}
         }
         val b = rule.onNodeWithTag("title-icon", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals(24f, (b.right - b.left).value, 0.5f)

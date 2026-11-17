@@ -6,7 +6,7 @@ import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.meJson
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -32,11 +32,11 @@ class GreetingTest {
     }
 
     @Test fun `each part of the day has its icon, sunrise, sun, moon behind a cloud and moon`() {
-        assertEquals(TitleIcons.WbTwilight, dayPart(at("2026-01-15", 5)).icon)
-        assertEquals(TitleIcons.WbSunny, dayPart(at("2026-01-15", 12)).icon)
-        assertEquals(TitleIcons.NightsStay, dayPart(at("2026-01-15", 17)).icon)
-        assertEquals(TitleIcons.Bedtime, dayPart(at("2026-01-15", 22)).icon)
-        assertEquals(TitleIcons.Bedtime, dayPart(at("2026-01-15", 4, 59)).icon)
+        assertEquals(AppIcons.SunHorizon, dayPart(at("2026-01-15", 5)).icon)
+        assertEquals(AppIcons.Sun, dayPart(at("2026-01-15", 12)).icon)
+        assertEquals(AppIcons.CloudMoon, dayPart(at("2026-01-15", 17)).icon)
+        assertEquals(AppIcons.MoonStars, dayPart(at("2026-01-15", 22)).icon)
+        assertEquals(AppIcons.MoonStars, dayPart(at("2026-01-15", 4, 59)).icon)
         assertEquals(DayPart.entries.map { it.key }, listOf(K.GREETING_MORNING, K.GREETING_AFTERNOON, K.GREETING_EVENING, K.GREETING_NIGHT))
     }
 

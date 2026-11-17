@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
@@ -113,7 +113,7 @@ fun CalendarTopBar(
                 !measurer.measure(title, titleStyle, TextOverflow.Ellipsis, maxLines = 2, constraints = Constraints(maxWidth = left)).hasVisualOverflow
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (withIcon) {
-                    Icon(TitleIcons.DateRange, contentDescription = null, tint = c.text, modifier = Modifier.size(28.dp).testTag("title-icon"))
+                    Icon(AppIcons.CalendarDots, contentDescription = null, tint = c.text, modifier = Modifier.size(28.dp).testTag("title-icon"))
                 }
                 Text(
                     title,

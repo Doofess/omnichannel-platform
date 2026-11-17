@@ -29,7 +29,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -57,7 +57,7 @@ fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, modifier: Modifier = Modif
     LaunchedEffect(state.done) { if (state.done != null) onDone() }
 
     val tag = vm.mode.tag
-    Screen(title = str(vm.mode.title), icon = TitleIcons.EditCalendar, modifier = modifier.testTag(tag), clearNote = true) {
+    Screen(title = str(vm.mode.title), icon = AppIcons.ArrowsLeftRight, modifier = modifier.testTag(tag), clearNote = true) {
         when {
             state.gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("$tag-gone"))
             state.appt == null -> state.loadError?.let {

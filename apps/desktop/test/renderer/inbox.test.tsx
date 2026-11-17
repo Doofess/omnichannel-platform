@@ -43,7 +43,7 @@ describe('inbox page', () => {
       </Providers>,
     );
     await flush();
-    expect(host.querySelector('h1 > svg[data-icon="notifications"]')).not.toBeNull();
+    expect(host.querySelector('h1 > svg[data-icon="bell"]')).not.toBeNull();
   });
 
   it('opening an item marks it read', async () => {

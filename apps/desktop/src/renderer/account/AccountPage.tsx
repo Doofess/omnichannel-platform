@@ -156,7 +156,7 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
   return (
     <section className="account" aria-labelledby="account-title">
       <h1 id="account-title" className="account-title page-title">
-        <TitleIcon name="settings" />
+        <TitleIcon name="gear" />
         {t('settings.title')}
       </h1>
       {error ? <Banner tone="danger" onDismiss={() => setError(null)}>{failureText(error)}</Banner> : null}

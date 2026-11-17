@@ -17,7 +17,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import kotlinx.coroutines.launch
 
 /**
@@ -37,7 +37,7 @@ fun MembersScreen(vm: MembersViewModel, role: ActingRole, onOpen: (Member) -> Un
     // The fixed reason of "activate now" is the catalog text in the language on screen when the window opens.
     val activationReason = str(K.MEMBER_ADMIN_ACTIVATED_ON_REGISTER)
 
-    Screen(title = str(K.MEMBERS_TITLE), icon = TitleIcons.Group, modifier = modifier.testTag("members")) {
+    Screen(title = str(K.MEMBERS_TITLE), icon = AppIcons.Users, modifier = modifier.testTag("members")) {
         // Register is for every staff role, a trainer with no own card included.
         if (role.isStaff()) {
             OmniButton(str(K.MEMBER_ADMIN_REGISTER), onClick = { vm.openRegister { activationReason } }, modifier = Modifier.testTag("members-register"), icon = Icons.Filled.Add)

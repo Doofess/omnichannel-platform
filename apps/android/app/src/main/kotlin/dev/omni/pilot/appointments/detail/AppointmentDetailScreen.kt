@@ -51,7 +51,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -80,7 +80,7 @@ fun AppointmentDetailScreen(
     LaunchedEffect(vm) { vm.load() }
     LaunchedEffect(vm) { vm.watch() }
 
-    Screen(title = str(K.APPOINTMENTS_DETAIL), icon = TitleIcons.Event, modifier = modifier.testTag("appointment-detail"), clearNote = true) {
+    Screen(title = str(K.APPOINTMENTS_DETAIL), icon = AppIcons.CalendarDot, modifier = modifier.testTag("appointment-detail"), clearNote = true) {
         when (val s = state) {
             DetailState.Loading -> Unit
             DetailState.Gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("appt-gone"))

@@ -42,7 +42,7 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
     <section className="st" aria-labelledby="st-title">
       <div className="st-head">
         <h1 id="st-title" className="st-title page-title">
-          <TitleIcon name="badge" />
+          <TitleIcon name="identification-badge" />
           {t('staff.title')}
         </h1>
         {q.data !== undefined ? (

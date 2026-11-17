@@ -47,7 +47,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
 
@@ -85,7 +85,7 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
         }
     }
     LaunchedEffect(s.error) { if (s.error != null) bannerAt.reveal() }
-    Screen(title = s.member?.display_name ?: str(K.STANDING_TITLE), icon = TitleIcons.EventRepeat, modifier = modifier.testTag("series-form")) {
+    Screen(title = s.member?.display_name ?: str(K.STANDING_TITLE), icon = AppIcons.Repeat, modifier = modifier.testTag("series-form")) {
         val member = s.member
         val loadError = s.loadError
         val result = s.result

@@ -6,7 +6,7 @@ import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.strings.K
-import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.AppIcons
 import java.time.Instant
 import java.time.LocalTime
 
@@ -35,10 +35,10 @@ fun greetingKey(now: Instant): String = dayPart(now).key
 /** The Home title's icon for a part of the day (D440): sunrise, sun, moon behind a cloud, moon. A new part does not compile without one. */
 val DayPart.icon: ImageVector
     get() = when (this) {
-        DayPart.Morning -> TitleIcons.WbTwilight
-        DayPart.Afternoon -> TitleIcons.WbSunny
-        DayPart.Evening -> TitleIcons.NightsStay
-        DayPart.Night -> TitleIcons.Bedtime
+        DayPart.Morning -> AppIcons.SunHorizon
+        DayPart.Afternoon -> AppIcons.Sun
+        DayPart.Evening -> AppIcons.CloudMoon
+        DayPart.Night -> AppIcons.MoonStars
     }
 
 /** The next 05:00, 12:00, 17:00 or 22:00 Jerusalem wall time strictly after [now]; built from wall times so clock-change days are right. */
