@@ -132,7 +132,8 @@ describe('runSetup', () => {
     const spec = freshSpec();
     const manager = { phone: randomPhone(), name: 'מנהל בדיקה' };
     await runSetup(owner, spec, manager, { apply: true, operatorId: OPERATOR });
-    await owner`update app.staff_members set display_name = 'שם אחר'
+    // L16: display_name follows name_he and name_en, so an edit made in the app sets a name column.
+    await owner`update app.staff_members set name_he = 'שם אחר'
                  where organization_id = ${spec.orgId} and phone_e164 = ${manager.phone}`;
 
     const steps = await runSetup(owner, spec, manager, { apply: true, operatorId: OPERATOR });

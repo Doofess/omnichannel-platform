@@ -91,6 +91,7 @@ const ALLOWED: Record<string, string> = {
   'function:role_rank': 'defines the manager family and the grant rank (mirrors MANAGER_FAMILY and ROLE_RANK)',
   'function:save_contact_preferences': 'relational: a trainer provider acts on their own trainees and settings',
   'function:save_standing_series': 'coarse manager-family check (spec §3)',
+  'function:set_member_names': 'relational: a trainer provider edits the names of their own trainees only (D442)',
   'function:staff_sees_member': 'relational: a trainer provider acts on their own trainees and settings',
   'function:staff_sees_sale': 'relational: a trainer provider reads the sales of their own trainees (a sale credits packages of members the trainer sees)',
   'function:staff_outranks_actor': 'D297 ceiling on staff rows',

@@ -74,6 +74,8 @@ const GRANTS = {
   'history.read_counts': [T, C, R, ...FAMILY],
   'reports.branch_totals': FAMILY,
   'members.register': STAFF_ROLES,
+  // D442: whoever may register a member may edit that member's two names (a trainer only for their own trainees).
+  'members.edit_names': STAFF_ROLES,
   'members.edit_client_number': FAMILY_NO_FITNESS,
   'members.reassign_trainer': [C, ...FAMILY],
   'members.couples': [C, ...FAMILY],
