@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 341201,
-      "sha256": "00d5711aaee3740001f9c77871152de18100ce2f74811a8b36e4d5c56d0c58bf"
+      "bytes": 341418,
+      "sha256": "897c3cc4a839cae31246ce8c53ca41d84a17e86165b09c777b7c4432d9ab1833"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 34556,
-      "sha256": "b4f8b6c5cd3ec62a37466a97d1917a6fabb7d056e6c4be413fa5f0f4313a8d06"
+      "bytes": 34841,
+      "sha256": "001b51326b30a87faa16feb84db5d45d492f019a4d337fe8891a182b5dfa8781"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 696511,
-      "sha256": "964e070193e8481e23909bb1b8405bce42b84ec2d2936409adfe2acc411aad83"
+      "bytes": 698920,
+      "sha256": "71e27adbf94fb962ecd21ec18fe080bbff7e1d5979199ce08bc46b274f39c453"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3120,8 +3120,8 @@
     },
     {
       "path": "docs/pilot/DESKTOP_RELEASE.md",
-      "bytes": 6681,
-      "sha256": "d1c33176c289fa2d971f1fe1d1f12d431c5004bfb7278672ed4585dfe1f98e07"
+      "bytes": 7323,
+      "sha256": "9d5ec35fa9883ab8ea609c6ff3f4bb032b390f48bd4dac3eda12fe56864a9f93"
     },
     {
       "path": "docs/superpowers/plans/2026-11-06-issue-cleanup.md",

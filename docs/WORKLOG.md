@@ -4458,3 +4458,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** review of the new head, then merge.
 
 **Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.
+
+## November 17, 2026 — Claude — review round 2 of PR 131 (D447, D448)
+
+**Changed:** from the review of head `8aa53af2`: `scripts/staging/fictional-branch-details.sql` now refuses to commit unless every public value of the pilot branch is the made-up one (an update that matched no row can no longer pass unseen), counts every other active branch by organisation (the public list shows those too), and says to run it straight after a restore. `docs/INFRASTRUCTURE.md`: the list of releases names 0.2.1 and says which were removed. `docs/pilot/DESKTOP_RELEASE.md`: deleting a release is four ordered steps with the user's answer before the command, tied to the installer search; the update behaviour after a deletion is stated as expected from electron-updater's code (`NsisUpdater.js`, "Cannot download differentially, fallback to full download"), not as seen; the script runs first after a restore. `docs/DECISIONS.md`: D448 says the same.
+
+**Decision source:** review findings, checked against the code. Not changed, for the user: the public branch routes answer the same on staging as anywhere (`apps/api/src/routes/branch-info.ts` has no environment switch); turning them off on staging, or applying the made-up values automatically on a restore, would be a product change. Until the script has run, the order of work (script first after a restore) is what closes the gap.
+
+**Verification:** by Claude: the script was run on the local database inside a rolled-back transaction: three rows updated, the new check passed, the final select showed the made-up values with `has_background` false and `gallery_photos` 0, the other active branches were counted by organisation (21,575 local test organisations, non-demo ones first), and the checksum of the local rows was the same before and after. The check was also seen to refuse: with the WhatsApp update removed from a copy of the script, it raised "the branch still holds a value that is not made-up" and nothing was committed. The staging app is not installed on this PC, so an update from an older version to v0.2.1 is still not seen.
+
+**Open questions / blockers:** as above. Someone with a PC on v0.2.0 or older should open the app once and confirm it reaches v0.2.1.
+
+**Next action:** review of the new head, then merge.
+
+**Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.
