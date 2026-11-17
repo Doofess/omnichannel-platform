@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
-import { render, formFromAccount, TEMPLATE_KEYS, STANDING_SKIP_REASONS, type TemplateKey, type TemplateArgs, type Locale } from '../src/index.js';
+import { render, joinNames, nameArgs, formFromAccount, TEMPLATE_KEYS, STANDING_SKIP_REASONS, type TemplateKey, type TemplateArgs, type Locale } from '../src/index.js';
 
 const at = (local: string) => Temporal.PlainDateTime.from(local).toZonedDateTime('Asia/Jerusalem').toInstant();
 const T = at('2026-11-10T08:05');
@@ -453,5 +453,36 @@ describe('credit request notices (plan 32)', () => {
   });
   it('a_bad_kind_throws', () => {
     expect(() => call('credit_request_approved', EN, { member_name: 'Avi', request_kind: 'other', note: null })).toThrow();
+  });
+});
+
+describe('person names in two languages (L16)', () => {
+  const HE: Locale = { language: 'he', form: 'slash' };
+  const args = { member_name: 'דנה לוי', en_names: { member_name: 'Dana Levi' }, starts_at: T };
+  it('en_names_overlay_only_for_en', () => {
+    expect(render('trainee_self_booked', args, EN).body).toContain('Dana Levi');
+    expect(render('trainee_self_booked', args, EN).body).not.toContain('דנה');
+    expect(render('trainee_self_booked', args, HE).body).toContain('דנה לוי');
+    expect(render('trainee_self_booked', args, HE).body).not.toContain('Dana');
+  });
+  it('old_args_without_en_names_render_as_before', () => {
+    const old = { member_name: 'Avi', starts_at: T };
+    expect(render('trainee_self_booked', old, EN).body).toContain('Avi booked');
+    expect(render('trainee_self_booked', old, HE).body).toContain('Avi');
+  });
+  it('nameArgs_omits_equal_values', () => {
+    expect(nameArgs({ member_name: { he: 'דנה לוי', en: 'Dana Levi' }, provider_name: { he: 'Noa', en: 'Noa' } })).toEqual({
+      member_name: 'דנה לוי',
+      provider_name: 'Noa',
+      en_names: { member_name: 'Dana Levi' },
+    });
+    expect(nameArgs({ member_name: { he: 'Avi', en: 'Avi' } })).toEqual({ member_name: 'Avi' });
+  });
+  it('joinNames_joins_each_language', () => {
+    expect(joinNames({ he: 'דנה', en: 'Dana' }, { he: 'אבי', en: 'Avi' })).toEqual({ he: 'דנה & אבי', en: 'Dana & Avi' });
+  });
+  it('unknown_en_names_key_is_ignored', () => {
+    const a = { member_name: 'Avi', en_names: { provider_name: 'Zed' }, starts_at: T };
+    expect(render('trainee_self_booked', a as never, EN).body).toBe(render('trainee_self_booked', { member_name: 'Avi', starts_at: T }, EN).body);
   });
 });
