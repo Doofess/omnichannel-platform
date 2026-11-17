@@ -1,7 +1,5 @@
 package dev.omni.pilot.members
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,7 +38,7 @@ fun MembersScreen(vm: MembersViewModel, role: ActingRole, onOpen: (Member) -> Un
     Screen(title = str(K.MEMBERS_TITLE), icon = AppIcons.Users, modifier = modifier.testTag("members")) {
         // Register is for every staff role, a trainer with no own card included.
         if (role.isStaff()) {
-            OmniButton(str(K.MEMBER_ADMIN_REGISTER), onClick = { vm.openRegister { activationReason } }, modifier = Modifier.testTag("members-register"), icon = Icons.Filled.Add)
+            OmniButton(str(K.MEMBER_ADMIN_REGISTER), onClick = { vm.openRegister { activationReason } }, modifier = Modifier.testTag("members-register"), icon = AppIcons.Plus)
         }
         if (role == ActingRole.trainer) {
             SwitchRow(str(K.MEMBERS_ALL_MEMBERS), state.all, "members-all") { on -> scope.launch { vm.setAll(on) } }

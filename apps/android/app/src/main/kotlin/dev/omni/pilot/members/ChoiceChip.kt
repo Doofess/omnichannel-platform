@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 /** A pick chip (at least 48 dp tall); the chosen one is filled and carries a check mark. */
@@ -38,7 +37,7 @@ internal fun ChoiceChip(label: String, selected: Boolean, tag: String, onClick: 
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             // The mark is a silent icon: the selected semantics already say it, so it is not read aloud twice.
             if (selected) {
-                Icon(Icons.Filled.Check, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(20.dp))
+                Icon(AppIcons.Check, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(6.dp))
             }
             Text(

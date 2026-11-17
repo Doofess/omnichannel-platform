@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +29,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
@@ -63,7 +61,7 @@ fun PriceListTab(model: PriceListModel, scope: CoroutineScope, modifier: Modifie
     LaunchedEffect(model) { model.load() }
     Column(modifier.fillMaxWidth().testTag("price-list"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (model.powers.editsPrices && s.loaded && s.error == null) {
-            OmniButton(str(K.PRICES_ADD), onClick = { acting = Acting(PriceMode.Add, null) }, modifier = Modifier.testTag("price-add"), icon = Icons.Filled.Add)
+            OmniButton(str(K.PRICES_ADD), onClick = { acting = Acting(PriceMode.Add, null) }, modifier = Modifier.testTag("price-add"), icon = AppIcons.Plus)
         }
         s.error?.let { ref ->
             Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("price-error"))
@@ -91,7 +89,7 @@ private fun PriceRow(p: PriceEntry, lang: Lang, editable: Boolean, onChange: () 
             }
             if (editable) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OmniButton(str(K.PRICES_CHANGE), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("price-change"), icon = Icons.Filled.Edit)
+                    OmniButton(str(K.PRICES_CHANGE), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("price-change"), icon = AppIcons.PencilSimple)
                     OmniButton(str(K.PRICES_RETIRE), onClick = onRetire, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("price-retire"))
                 }
             }

@@ -4,6 +4,7 @@ import { useLocale } from '../app/Providers';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/Icon';
 
 /**
  * The people this PC remembers (D255): a round 72 px photo with the name under it. A tap starts the quick sign-in;
@@ -65,7 +66,7 @@ export function Remembered({
               disabled={busyId !== null}
               onClick={() => setAsking(u)}
             >
-              <span aria-hidden="true">×</span>
+              <Icon name="x" size={14} />
             </button>
           </div>
         ))}

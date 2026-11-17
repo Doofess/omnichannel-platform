@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -16,6 +14,7 @@ import dev.omni.pilot.api.model.BranchInfo
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniMarkButton
@@ -58,7 +57,7 @@ fun ContactButtons(info: BranchInfo, links: ExternalLinks, modifier: Modifier = 
                 onClick = { links.dial(p.tel_url) },
                 variant = ButtonVariant.Secondary,
                 modifier = Modifier.testTag("branch-call-customer-service"),
-                icon = Icons.Filled.Call,
+                icon = AppIcons.Phone,
             )
         }
         maps.filter { it.mark == null }.forEach { m ->

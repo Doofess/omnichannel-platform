@@ -31,6 +31,14 @@ describe('staff calendar', () => {
     expect(PX_PER_HOUR).toBe(72);
   });
 
+  it('the day buttons carry the previous and next carets', async () => {
+    installApi({ calendar: () => [], providers: () => [], observances: NO_OBS });
+    const host = mount();
+    await flush();
+    const nav = [...host.querySelectorAll('.cal-nav .cal-iconbtn svg')].map((s) => s.getAttribute('data-icon'));
+    expect(nav).toEqual(['caret-left', 'caret-right']);
+  });
+
   it('week of 25 October 2026 places 09:00 blocks at 09:00', async () => {
     // 24 Oct is still summer time (UTC+3), 25 Oct has 25 hours and 26 Oct is winter time (UTC+2). The week starts on
     // Sunday, so 24 Oct is the last day of the week before: both weeks are read.

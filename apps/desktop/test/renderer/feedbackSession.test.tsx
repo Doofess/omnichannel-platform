@@ -45,6 +45,7 @@ describe('the summary window belongs to the signed-in session', () => {
     show('acc-1');
     await click(host!.querySelector('[data-testid="done"]'));
     expect(summary()?.textContent).toContain('Dana Levi');
+    expect(summary()?.querySelector('.feedback-mark svg')?.getAttribute('data-icon')).toBe('check');
     show('acc-1');
     expect(summary()).not.toBeNull();
   });

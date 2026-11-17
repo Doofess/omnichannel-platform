@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -140,7 +138,7 @@ fun StaffCardScreen(
                     }
 
                     is CardState.Ready -> {
-                        if (onEdit != null) OmniButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"), icon = Icons.Filled.Edit)
+                        if (onEdit != null) OmniButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"), icon = AppIcons.PencilSimple)
                         if (onManage != null) OmniButton(str(K.CARD_MANAGE), onClick = onManage, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-manage"))
                         CardBody(s.card, links, clipboard, expired) { open = it }
                     }

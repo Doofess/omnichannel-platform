@@ -52,6 +52,14 @@ const picker = (over: Record<string, unknown> = {}) => (
 );
 
 describe('TimePicker', () => {
+  it('the week buttons carry the previous and next carets', async () => {
+    installApi({ availability: availability([WINDOW]) });
+    const host = wrap(picker());
+    await flush();
+    const nav = [...host.querySelectorAll('.week-nav svg')].map((s) => s.getAttribute('data-icon'));
+    expect(nav).toEqual(['caret-left', 'caret-right']);
+  });
+
   it('shows 09:00 and 09:30 for a 09:00-10:30 window and 60 min', async () => {
     installApi({ availability: availability([WINDOW]) });
     const host = wrap(picker());

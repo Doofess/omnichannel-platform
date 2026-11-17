@@ -122,6 +122,14 @@ describe('monthly table', () => {
 });
 
 describe('range', () => {
+  it('the month buttons carry the previous and next carets', async () => {
+    const { host } = mountPage(MANAGER);
+    await flush();
+    const from = stepper(host, 'From');
+    expect(from.querySelector('button[aria-label="Previous month"] svg')?.getAttribute('data-icon')).toBe('caret-left');
+    expect(from.querySelector('button[aria-label="Next month"] svg')?.getAttribute('data-icon')).toBe('caret-right');
+  });
+
   it('stepping From forward past To shows the order message and makes no call', async () => {
     const { host, call } = mountPage(MANAGER);
     await flush();

@@ -10,8 +10,13 @@ describe('Button icon (D415)', () => {
   it('an_icon_comes_before_the_text', () => {
     const host = render(<Button icon="add">New</Button>);
     const button = host.querySelector('button')!;
-    expect(button.firstElementChild?.getAttribute('data-icon')).toBe('add');
+    expect(button.firstElementChild?.getAttribute('data-icon')).toBe('plus');
     expect(button.textContent).toBe('New');
+  });
+
+  it('the_edit_icon_is_the_pencil', () => {
+    const host = render(<Button icon="edit">Change</Button>);
+    expect(host.querySelector('button')!.firstElementChild?.getAttribute('data-icon')).toBe('pencil-simple');
   });
 
   it('a_busy_button_shows_the_spinner_not_the_icon', () => {

@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,6 +12,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.pressable
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
@@ -26,7 +25,7 @@ fun GlassFab(onClick: () -> Unit, contentDescription: String, modifier: Modifier
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(44.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = c.onAccent)
+            Icon(AppIcons.Plus, contentDescription = null, tint = c.onAccent)
         }
     }
 }

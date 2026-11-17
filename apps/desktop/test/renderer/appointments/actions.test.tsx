@@ -557,6 +557,8 @@ describe('details pane actions', () => {
     await click(must(pane.querySelector('[data-testid="colour-open"]'), 'colour row'));
     const d = dlg(host, 'Appointment colour');
     expect(d.querySelector('[data-colour="default"]')?.getAttribute('aria-checked')).toBe('true');
+    expect(d.querySelectorAll('svg[data-icon="check"]')).toHaveLength(1);
+    expect(d.querySelector('[data-colour="default"] svg[data-icon="check"]')).not.toBeNull();
     await click(must(d.querySelector('[data-colour="teal"]'), 'teal'));
     await flush();
     expect(callsOf(call, 'setAppointmentColour')[0]!.slice(1)).toEqual(['A1', 'teal']);

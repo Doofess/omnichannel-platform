@@ -10,6 +10,7 @@ import { useWhenLines } from '../appointments/useWhen';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { useFeedback } from '../ui/FeedbackDialog';
+import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
 import { TourDialog } from '../tours/TourDialog';
 import { TourDetail } from '../tours/TourDetail';
@@ -29,14 +30,6 @@ import './calendar.css';
 
 /** `YYYY-MM-DD` to a civil date. Noon UTC is the same date in Asia/Jerusalem all year, so no zone maths is needed. */
 const parseDay = (iso: string): PlainDate => localDate(`${iso}T12:00:00Z`);
-
-function Chevron() {
-  return (
-    <svg className="cal-chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 /** Re-reads the clock once a minute for the now-line. Only the instant is used; every reading is in Asia/Jerusalem. */
 function useNowIso(): string {
@@ -265,10 +258,10 @@ export function CalendarPage({
         {view !== 'list' ? (
           <div className="cal-nav">
             <button type="button" className="cal-iconbtn" aria-label={prevLabel} onClick={() => go(shift(day, -1))}>
-              <Chevron />
+              <Icon name="caret-left" size={16} />
             </button>
             <button type="button" className="cal-iconbtn cal-iconbtn-next" aria-label={nextLabel} onClick={() => go(shift(day, 1))}>
-              <Chevron />
+              <Icon name="caret-right" size={16} />
             </button>
             <button type="button" className="cal-today" onClick={() => go(todayLocal())}>
               {t('appointments.today')}

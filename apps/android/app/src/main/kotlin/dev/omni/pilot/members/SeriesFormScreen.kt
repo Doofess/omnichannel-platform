@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -148,7 +146,7 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                 OmniButton(
                     str(K.STANDING_ADD_SLOT), onClick = vm::addRow, variant = ButtonVariant.Secondary,
                     enabled = s.rows.size < 14, modifier = Modifier.testTag("slot-add"),
-                    icon = Icons.Filled.Add,
+                    icon = AppIcons.Plus,
                 )
 
                 if (s.existing != null) BookedChoice(s.booked, vm::setBooked, "series-booked")

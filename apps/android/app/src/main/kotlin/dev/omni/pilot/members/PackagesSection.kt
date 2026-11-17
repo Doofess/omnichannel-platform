@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +18,7 @@ import dev.omni.pilot.api.model.Package
 import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
@@ -110,7 +109,7 @@ private fun Block(
             if (rows != null && rows.isEmpty()) MutedText(str(K.PACKAGES_EMPTY), Modifier.testTag("package-empty-$kind"))
             for (p in rows.orEmpty()) PackageRow(p, gates.canExtend, onExtend)
             if (kind in gates.canAdd) {
-                OmniButton(str(K.PACKAGES_ADD), onClick = { onAdd(kind) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("package-add-$kind"), icon = Icons.Filled.Add)
+                OmniButton(str(K.PACKAGES_ADD), onClick = { onAdd(kind) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("package-add-$kind"), icon = AppIcons.Plus)
             }
         }
     }

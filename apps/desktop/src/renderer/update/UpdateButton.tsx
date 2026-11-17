@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useT } from '../app/Providers';
+import { Icon } from '../ui/Icon';
 import { UpdateDialog } from './UpdateDialog';
 import type { UpdateHandle } from './useUpdate';
 import './update.css';
@@ -14,9 +15,7 @@ export function UpdateButton({ update }: { update: UpdateHandle }) {
     <>
       <div className="update-corner">
         <button type="button" className="update-icon" aria-label={t('update.available')} title={t('update.available')} onClick={() => setOpen(true)}>
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-            <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icon name="arrow-circle-down" size={18} />
         </button>
       </div>
       <UpdateDialog open={open} state={state} onConfirm={() => void update.install()} onClose={() => setOpen(false)} />

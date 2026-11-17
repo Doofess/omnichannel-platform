@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -158,7 +156,7 @@ fun CalendarTopBar(
                     DropdownMenuItem(
                         text = { Text(word, color = c.text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) },
                         onClick = { open = false; onView(v) },
-                        trailingIcon = if (on) ({ Icon(Icons.Filled.Check, contentDescription = null, tint = c.text) }) else null,
+                        trailingIcon = if (on) ({ Icon(AppIcons.Check, contentDescription = null, tint = c.text) }) else null,
                         modifier = Modifier.semantics { this.selected = on }.testTag("calendar-view-${v.name}"),
                     )
                 }
