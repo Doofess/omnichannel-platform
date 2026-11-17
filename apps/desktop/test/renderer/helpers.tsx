@@ -1,6 +1,7 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -36,7 +37,8 @@ export function render(ui: ReactNode): HTMLElement {
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  act(() => root.render(ui));
+  // AccountPage reads the query client (it refetches lists on a language change); a test that builds its own client nests inside this one.
+  act(() => root.render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>));
   mounted = { root, host };
   return host;
 }

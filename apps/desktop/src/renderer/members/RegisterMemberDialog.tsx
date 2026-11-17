@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatPhone } from '@omni/client-core';
+import { checkNames, formatPhone, shownName, type NameCheck } from '@omni/client-core';
 import type { ActivityBody, Member, RegisterMemberBody } from '@omni/api-contract';
 import { normalizePhone } from '../auth/support';
 import { useFailureText } from '../app/failure';
@@ -9,6 +9,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { useFeedback } from '../ui/FeedbackDialog';
+import { NameFields } from '../ui/NameFields';
 import { TextField } from '../ui/TextField';
 import { fetchMembers } from '../appointments/api';
 import { readMember, registerMember, setMemberActivity, type ActingRole } from './api';
@@ -48,16 +49,17 @@ export function RegisterMemberDialog({ open, ...rest }: RegisterMemberDialogProp
 }
 
 function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Omit<RegisterMemberDialogProps, 'open'>) {
-  const { t } = useLocale();
+  const { t, lang } = useLocale();
   const failureText = useFailureText();
   const { success } = useFeedback();
   const [step, setStep] = useState<'form' | 'confirm'>('form');
-  const [name, setName] = useState('');
+  const [nameHe, setNameHe] = useState('');
+  const [nameEn, setNameEn] = useState('');
   const [phone, setPhone] = useState('');
   const [client, setClient] = useState('');
   const [form, setForm] = useState<Form | null>(null);
   const [activateNow, setActivateNow] = useState(false);
-  const [nameError, setNameError] = useState(false);
+  const [nameShown, setNameShown] = useState<NameCheck | null>(null);
   const [phoneError, setPhoneError] = useState(false);
   const [clientError, setClientError] = useState(false);
   const [registered, setRegistered] = useState<Member | null>(null);
@@ -93,7 +95,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   };
 
   const e164 = normalizePhone(phone.trim());
-  const trimmedName = name.trim();
+  const names = checkNames({ he: nameHe, en: nameEn });
   const willActivate = mayActivate && activateNow;
 
   const reg = useSubmit<RegisterMemberBody, Member>(async (body, m) => {
@@ -134,10 +136,10 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   };
 
   const next = () => {
-    const badName = !trimmedName;
+    const badName = !names.ok;
     const badPhone = e164 === null;
     const badClient = !CLIENT.test(client);
-    setNameError(badName);
+    setNameShown(names);
     setPhoneError(badPhone);
     setClientError(badClient);
     if (badName || badPhone || badClient) return;
@@ -170,7 +172,8 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     let m = regRef.current;
     if (!m) {
       const r = await reg.submit({
-        display_name: trimmedName,
+        ...(names.name_he !== null ? { name_he: names.name_he } : {}),
+        ...(names.name_en !== null ? { name_en: names.name_en } : {}),
         phone_e164: e164!,
         client_number: client,
         ...(form ? { form_of_address: form } : {}),
@@ -214,7 +217,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
 
   const pending = reg.pending || act.pending || working;
   const summary = t(willActivate ? 'memberAdmin.confirmRegisterActive' : 'memberAdmin.confirmRegister', {
-    name: trimmedName,
+    name: shownName(names.name_he, names.name_en, lang),
     phone: e164 ? formatPhone(e164) : phone,
     number: client,
   });
@@ -271,20 +274,19 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
         {failed ? null : step === 'confirm' ? (
           <div className="st-summary" data-step="confirm">
             <p>{summary}</p>
+            <p data-testid="register-names">
+              {t('names.confirm', { he: names.name_he ?? t('names.none'), en: names.name_en ?? t('names.none') })}
+            </p>
           </div>
         ) : (
           <>
-            <TextField
-              label={t('staff.name')}
-              data-testid="register-name"
-              autoComplete="off"
-              maxLength={120}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setNameError(false);
-              }}
-              {...(nameError ? { error: ' ' } : {})}
+            <NameFields
+              testIdPrefix="register-name"
+              he={nameHe}
+              en={nameEn}
+              onHe={(v) => (setNameHe(v), setNameShown(null))}
+              onEn={(v) => (setNameEn(v), setNameShown(null))}
+              shown={nameShown}
             />
             <TextField
               label={t('staff.phone')}

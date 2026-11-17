@@ -6,6 +6,7 @@ import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.model.FormOfAddress
 import dev.omni.pilot.api.model.Language
+import dev.omni.pilot.members.MemberChanges
 import dev.omni.pilot.api.model.PreferencesBody
 import dev.omni.pilot.api.patchPreferences
 import dev.omni.pilot.auth.AuthRepository
@@ -28,6 +29,9 @@ import kotlinx.coroutines.launch
 /** [error] is an [errorRef]. */
 data class AccountState(val busy: Boolean = false, val error: String? = null)
 
+/** The id a language change announces on [MemberChanges]: it matches no member, and every list that watches changes reads again. */
+const val LANGUAGE_CHANGED = "language"
+
 /** The Account tab: language and form of address go to the server, theme and acting role stay on the device. */
 class AccountViewModel(
     private val api: ApiClient,
@@ -48,8 +52,12 @@ class AccountViewModel(
     val theme = prefs.themePreference
     val role = prefs.actingRole
 
-    suspend fun setLanguage(lang: Lang) = patch("language:${lang.wire}") { v ->
-        PreferencesBody(language = Language.valueOf(lang.name), expected_version = v)
+    suspend fun setLanguage(lang: Lang) {
+        patch("language:${lang.wire}") { v ->
+            PreferencesBody(language = Language.valueOf(lang.name), expected_version = v)
+        }
+        // Names come in the viewer's language: the lists read again (the staff list reads on a language change itself).
+        if (_state.value.error == null) MemberChanges.changed(LANGUAGE_CHANGED)
     }
 
     suspend fun setForm(choice: Form) {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '@omni/api-contract';
 import { AccountPage } from '../../../src/renderer/account/AccountPage';
@@ -30,6 +31,8 @@ const saved = { ok: true, data: { language: 'en', version: 5, updated_at: 'x' } 
  */
 function mount(answers: unknown[], readVersion: number | null = 5) {
   let n = 0;
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   const reads = { version: readVersion, count: 0 };
   const call = vi.fn(async (method: string, ..._rest: unknown[]) => (method === 'patchPreferences' ? answers[Math.min(n++, answers.length - 1)] : { ok: true, data: [] }));
   (window as unknown as { desktop: unknown }).desktop = {
@@ -59,9 +62,11 @@ function mount(answers: unknown[], readVersion: number | null = 5) {
     );
   }
   const host = render(
-    <Providers me={{ language: 'en', form_of_address: 'feminine' }}>
-      <Page />
-    </Providers>,
+    <QueryClientProvider client={queryClient}>
+      <Providers me={{ language: 'en', form_of_address: 'feminine' }}>
+        <Page />
+      </Providers>
+    </QueryClientProvider>,
   );
   const choose = async (form: string) => {
     await flush();
@@ -72,7 +77,12 @@ function mount(answers: unknown[], readVersion: number | null = 5) {
   const keys = () => patches().map((c) => (c[2] as { idempotencyKey: string }).idempotencyKey);
   const bodies = () => patches().map((c) => c[1]);
   const alerts = () => host.querySelectorAll('[role="alert"]').length;
-  return { choose, keys, bodies, reads, alerts };
+  const chooseLanguage = async (lang: string) => {
+    await flush();
+    await click(host.querySelector(`[data-language="${lang}"]`));
+    await flush();
+  };
+  return { choose, chooseLanguage, invalidate, keys, bodies, reads, alerts };
 }
 
 beforeEach(() => stubMatchMedia(() => false));
@@ -155,5 +165,19 @@ describe('the preferences write after a VERSION_CONFLICT whose re-read did not b
     reads.version = 6;
     await choose('masculine');
     expect(bodies().map((b) => (b as { expected_version: number }).expected_version)).toEqual([4, 5, 6]);
+  });
+});
+
+describe('language change', () => {
+  it('a language change refetches lists', async () => {
+    const { chooseLanguage, invalidate } = mount([saved]);
+    await chooseLanguage('he');
+    expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('a form-of-address change does not', async () => {
+    const { choose, invalidate } = mount([saved]);
+    await choose('masculine');
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });

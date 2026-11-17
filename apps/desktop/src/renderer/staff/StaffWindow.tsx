@@ -1,5 +1,5 @@
 import type { StringKey } from '@omni/strings';
-import { formatPhone } from '@omni/client-core';
+import { checkNames, formatPhone, shownName, type NameCheck } from '@omni/client-core';
 import { useRef, useState } from 'react';
 import type { CreateStaffBody, DeactivateStaffBody, StaffRolesBody, StaffRow } from '@omni/api-contract';
 import { grantableRoles, roleDiff, sortRoles } from '@omni/client-core/staff';
@@ -10,6 +10,7 @@ import { useSubmit } from '../app/useSubmit';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { NameFields } from '../ui/NameFields';
 import { TextArea } from '../ui/TextArea';
 import { TextField } from '../ui/TextField';
 import { changeStaffRoles, createStaff, deactivateStaff, type ActingRole } from './api';
@@ -53,16 +54,17 @@ const DEAD = ['ROLE_GRANT_FORBIDDEN', 'LAST_OWN_MANAGER_ROLE', 'NOT_FOUND'];
  * the form, and the next Confirm sends under a new key. A dropped connection retried with the same body keeps its key.
  */
 export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClose }: StaffWindowProps) {
-  const { t, tAbout } = useLocale();
+  const { t, tAbout, lang } = useLocale();
   const failureText = useFailureText();
   const [step, setStep] = useState<'form' | 'confirm'>('form');
-  const [name, setName] = useState('');
+  const [nameHe, setNameHe] = useState('');
+  const [nameEn, setNameEn] = useState('');
   const [phone, setPhone] = useState('');
   const [form, setForm] = useState<Form | null>(null);
   const [reason, setReason] = useState('');
   const [cur, setCur] = useState<StaffRow | null>(row ?? null);
   const [selected, setSelected] = useState<string[]>(() => (mode === 'roles' ? sortRoles(row?.roles ?? []) : []));
-  const [nameError, setNameError] = useState(false);
+  const [nameShown, setNameShown] = useState<NameCheck | null>(null);
   const [phoneError, setPhoneError] = useState(false);
   const [rolesError, setRolesError] = useState(false);
   const [reasonError, setReasonError] = useState(false);
@@ -78,7 +80,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const locked = mode === 'roles' ? held.filter((r) => !grantable.includes(r)) : [];
   const shown = sortRoles(mode === 'roles' ? [...new Set([...grantable, ...held])] : grantable);
   const e164 = normalizePhone(phone.trim());
-  const trimmedName = name.trim();
+  const names = checkNames({ he: nameHe, en: nameEn });
   const trimmedReason = reason.trim();
   const diff = roleDiff(held, selected);
   const unchanged = mode === 'roles' && diff.add.length + diff.remove.length === 0;
@@ -116,10 +118,10 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
 
   const next = () => {
     if (mode === 'add') {
-      const badName = !trimmedName;
+      const badName = !names.ok;
       const badPhone = e164 === null;
       const badRoles = selected.length === 0;
-      setNameError(badName);
+      setNameShown(names);
       setPhoneError(badPhone);
       setRolesError(badRoles);
       if (badName || badPhone || badRoles) return;
@@ -141,7 +143,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
     if (dead || (mode !== 'add' && cur === null)) return;
     const body: Body =
       mode === 'add'
-        ? { display_name: trimmedName, phone_e164: e164!, ...(form ? { form_of_address: form } : {}), roles: sortRoles(selected) as CreateStaffBody['roles'] }
+        ? { ...(names.name_he !== null ? { name_he: names.name_he } : {}), ...(names.name_en !== null ? { name_en: names.name_en } : {}), phone_e164: e164!, ...(form ? { form_of_address: form } : {}), roles: sortRoles(selected) as CreateStaffBody['roles'] }
         : mode === 'roles'
           ? { add: diff.add, remove: diff.remove, reason: trimmedReason, expected_version: cur!.version }
           : { reason: trimmedReason, expected_version: cur!.version };
@@ -157,11 +159,11 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
     setSelected((s) => (s.includes(r) ? s.filter((x) => x !== r) : [...s, r]));
   };
 
-  const person = mode === 'add' ? trimmedName : (cur ?? row)?.display_name ?? '';
+  const person = (cur ?? row)?.display_name ?? '';
   const title = t(mode === 'add' ? 'staff.addTitle' : mode === 'roles' ? 'staff.changeRoles' : 'staff.removeTitle');
   const summary =
     mode === 'add'
-      ? t('staff.confirmAdd', { name: trimmedName, phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
+      ? t('staff.confirmAdd', { name: shownName(names.name_he, names.name_en, lang), phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
       : mode === 'remove'
         ? t('staff.confirmRemove', { name: person })
         : '';
@@ -199,6 +201,9 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
         {step === 'confirm' ? (
           <div className="st-summary" data-step="confirm">
             {summary ? <p>{summary}</p> : null}
+            {mode === 'add' ? (
+              <p data-testid="staff-names">{t('names.confirm', { he: names.name_he ?? t('names.none'), en: names.name_en ?? t('names.none') })}</p>
+            ) : null}
             {mode === 'roles' ? (
               <>
                 <p className="st-person">{person}</p>
@@ -211,16 +216,13 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
           <>
             {mode === 'add' ? (
               <>
-                <TextField
-                  label={t('staff.name')}
-                  autoComplete="off"
-                  maxLength={120}
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setNameError(false);
-                  }}
-                  {...(nameError ? { error: ' ' } : {})}
+                <NameFields
+                  testIdPrefix="staff-name"
+                  he={nameHe}
+                  en={nameEn}
+                  onHe={(v) => (setNameHe(v), setNameShown(null))}
+                  onEn={(v) => (setNameEn(v), setNameShown(null))}
+                  shown={nameShown}
                 />
                 <TextField
                   label={t('staff.phone')}

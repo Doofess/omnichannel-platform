@@ -17,8 +17,12 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.onboarding.normalizePhone
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.NAME_MAX
+import dev.omni.pilot.ui.checkNames
+import dev.omni.pilot.ui.shownName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,12 +39,15 @@ enum class StaffMode { Add, Roles, Remove }
  * feedback text once the write went through.
  */
 data class StaffWindowState(
-    val name: String = "",
+    val nameHe: String = "",
+    val nameEn: String = "",
     val phone: String = "",
     val form: String? = null,
     val selected: List<String> = emptyList(),
     val reason: String = "",
-    val nameError: Boolean = false,
+    val heError: String? = null,
+    val enError: String? = null,
+    val namesMissing: Boolean = false,
     val phoneError: Boolean = false,
     val rolesError: Boolean = false,
     val reasonError: Boolean = false,
@@ -50,9 +57,11 @@ data class StaffWindowState(
     val dead: Boolean = false,
     val done: String? = null,
     val row: StaffRow? = null,
-)
+) {
+    /** The name the confirmation shows: the viewer's language, the other one when that is empty. */
+    fun shownName(lang: Lang): String = shownName(nameHe, nameEn, lang)
+}
 
-private const val NAME_MAX = 120
 private const val REASON_MAX = 500
 private const val NOT_FOUND = "NOT_FOUND"
 private val BACK_TO_FORM = setOf("PHONE_INVALID", "STAFF_PHONE_TAKEN")
@@ -163,7 +172,9 @@ class StaffWindowModel(
         write.inputsChanged()
     }
 
-    fun setName(text: String) = edit { it.copy(name = text.take(NAME_MAX), nameError = false) }
+    fun setNameHe(text: String) = edit { it.copy(nameHe = text.take(NAME_MAX), heError = null, namesMissing = false) }
+
+    fun setNameEn(text: String) = edit { it.copy(nameEn = text.take(NAME_MAX), enError = null, namesMissing = false) }
 
     fun setPhone(text: String) = edit { it.copy(phone = text, phoneError = false) }
 
@@ -188,11 +199,11 @@ class StaffWindowModel(
     fun next() {
         val s = _state.value
         if (mode == StaffMode.Add) {
-            val badName = s.name.isBlank()
+            val names = checkNames(s.nameHe, s.nameEn)
             val badPhone = normalizePhone(s.phone.trim()) == null
             val badRoles = s.selected.isEmpty()
-            _state.update { it.copy(nameError = badName, phoneError = badPhone, rolesError = badRoles) }
-            if (badName || badPhone || badRoles) return
+            _state.update { it.copy(heError = names.heError, enError = names.enError, namesMissing = names.missing, phoneError = badPhone, rolesError = badRoles) }
+            if (!names.ok || badPhone || badRoles) return
         } else {
             val badReason = s.reason.isBlank()
             _state.update { it.copy(reasonError = badReason) }
@@ -219,9 +230,14 @@ class StaffWindowModel(
         return when (mode) {
             StaffMode.Add -> {
                 val phone = normalizePhone(s.phone.trim()) ?: return null
-                val name = s.name.trim()
-                if (name.isEmpty() || s.selected.isEmpty()) return null
-                StaffWrite.Add(CreateStaffBody(name, phone, s.form?.let { FORMS[it] }, sortRoles(s.selected).map { StaffRoleInput.valueOf(it) }))
+                val names = checkNames(s.nameHe, s.nameEn)
+                if (!names.ok || s.selected.isEmpty()) return null
+                StaffWrite.Add(
+                    CreateStaffBody(
+                        phone_e164 = phone, form_of_address = s.form?.let { FORMS[it] },
+                        roles = sortRoles(s.selected).map { StaffRoleInput.valueOf(it) }, name_he = names.nameHe, name_en = names.nameEn,
+                    ),
+                )
             }
             StaffMode.Roles -> {
                 val cur = s.row ?: return null

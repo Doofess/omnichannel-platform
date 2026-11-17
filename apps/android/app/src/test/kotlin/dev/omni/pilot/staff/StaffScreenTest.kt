@@ -150,7 +150,7 @@ class StaffScreenTest {
         tap("staff-next")
         rule.waitUntil(5_000) { shown(hebrew(K.STAFF_ROLES_REQUIRED)) }
         assertFalse(exists("staff-summary"))
-        type("staff-name", "Noa Levi")
+        type("staff-name-en", "Noa Levi")
         type("staff-phone", "12345")
         tap("staff-chip-trainer")
         tap("staff-next")
@@ -168,7 +168,7 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { exists("staff-add") }
         tap("staff-add")
         rule.waitUntil(5_000) { exists("staff-dialog") }
-        type("staff-name", "Noa Levi")
+        type("staff-name-en", "Noa Levi")
         type("staff-phone", "050-123 4567")
         tap("staff-chip-trainer")
         tap("staff-next")

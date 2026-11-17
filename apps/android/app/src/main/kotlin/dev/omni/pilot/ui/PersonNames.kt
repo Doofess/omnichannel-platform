@@ -17,6 +17,9 @@ data class NameCheck(
     val ok: Boolean get() = !missing && heError == null && enError == null
 }
 
+/** The longest name a field takes, as `NAME_MAX` in `packages/api-contract/src/names.ts`. */
+const val NAME_MAX = 120
+
 private fun isHebrewLetter(cp: Int) = cp in 0x05D0..0x05EA
 
 private fun isLatinLetter(cp: Int) = Character.isLetter(cp) && Character.UnicodeScript.of(cp) == Character.UnicodeScript.LATIN

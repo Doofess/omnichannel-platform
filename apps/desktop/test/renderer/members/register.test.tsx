@@ -20,7 +20,7 @@ afterEach(() => {
 const fresh = member({ id: 'M9', display_name: 'Dana Levi', phone_e164: '+972521234567', active: false, version: 1 });
 const active = member({ id: 'M9', display_name: 'Dana Levi', phone_e164: '+972521234567', active: true, version: 2 });
 const problem = (code: string, status = 409) => ({ ok: false, problem: { status, code, fieldErrors: [] } });
-const BODY = { display_name: 'Dana Levi', phone_e164: '+972521234567', client_number: '12345' };
+const BODY = { name_en: 'Dana Levi', phone_e164: '+972521234567', client_number: '12345' };
 
 function mount(role: 'manager' | 'receptionist' | 'trainer', handlers: Record<string, Handler> = {}) {
   const onRegistered = vi.fn();
@@ -35,8 +35,9 @@ function mount(role: 'manager' | 'receptionist' | 'trainer', handlers: Record<st
 }
 const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.calls.filter((c) => c[0] === method);
 const id = (host: ParentNode, tid: string) => host.querySelector<HTMLElement>(`[data-testid="${tid}"]`);
-async function fill(host: HTMLElement, over: { name?: string; phone?: string; client?: string } = {}) {
-  await typeInto(id(host, 'register-name'), over.name ?? ' Dana Levi ');
+async function fill(host: HTMLElement, over: { he?: string; en?: string; phone?: string; client?: string } = {}) {
+  if (over.he) await typeInto(id(host, 'register-name-he'), over.he);
+  await typeInto(id(host, 'register-name-en'), over.en ?? ' Dana Levi ');
   await typeInto(id(host, 'register-phone'), over.phone ?? '052-123-4567');
   await typeInto(id(host, 'register-client'), over.client ?? '12345');
 }
@@ -54,7 +55,27 @@ describe('RegisterMemberDialog', () => {
     await typeInto(id(host, 'register-phone'), 'abc');
     await click(id(host, 'register-continue'));
     expect(id(host, 'register-confirm')).toBeNull();
-    expect(host.querySelectorAll('[aria-invalid="true"]').length).toBe(3);
+    expect(host.querySelectorAll('[aria-invalid="true"]').length).toBe(2);
+    expect(text(host)).toContain('Enter a name in Hebrew or in English.');
+  });
+
+  it('sends name_he and name_en', async () => {
+    const { host, call } = mount('manager');
+    await fill(host, { he: ' דנה לוי ', en: 'Dana Levi' });
+    await click(id(host, 'register-continue'));
+    expect(text(host)).toContain('Dana Levi');
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'registerMember')[0]![2]).toEqual({ ...BODY, name_he: 'דנה לוי' });
+  });
+
+  it('shows the Hebrew-letters error', async () => {
+    const { host, call } = mount('manager');
+    await fill(host, { he: 'Dana', en: '' });
+    await click(id(host, 'register-continue'));
+    expect(text(host)).toContain('The Hebrew name must be in Hebrew letters.');
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(calls(call, 'registerMember')).toHaveLength(0);
   });
 
   it('the confirmation text shows the phone in the national form inside one pair of direction marks', async () => {
@@ -227,7 +248,7 @@ describe('RegisterMemberDialog', () => {
     answer({ data: [fresh], next_cursor: null });
     await flush();
     expect(onRegistered).not.toHaveBeenCalled();
-    expect(id(host, 'register-name')).not.toBeNull();
+    expect(id(host, 'register-name-en')).not.toBeNull();
   });
 
   it('open existing with no hit shows existingNotFound', async () => {
@@ -275,7 +296,7 @@ describe('RegisterMemberDialog', () => {
     const back = must([...host.querySelectorAll('button')].find((b) => b.textContent === 'Back'), 'back');
     expect(back.disabled).toBe(true);
     await click(back);
-    expect(id(host, 'register-name')).toBeNull();
+    expect(id(host, 'register-name-en')).toBeNull();
     await confirm(host);
     release(fresh);
     await flush();
