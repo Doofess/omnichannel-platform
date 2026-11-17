@@ -35,6 +35,8 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -65,7 +67,7 @@ fun DeskApprovalsScreen(
         val read = scope.launch { model.reload() }
         onPauseOrDispose { read.cancel() }
     }
-    Screen(title = str(K.DESK_TITLE), modifier = modifier.testTag("desk")) {
+    Screen(title = str(K.DESK_TITLE), icon = TitleIcons.HowToReg, modifier = modifier.testTag("desk")) {
         s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("desk-error")) }
         if (s.loaded && s.error == null && s.items.isEmpty()) MutedText(str(K.DESK_EMPTY), Modifier.testTag("desk-empty"))
         for (item in s.items) DeskRow(item, onPick = { choice -> picked = Picked(item, choice) })
@@ -84,7 +86,7 @@ private fun DeskRow(item: DeskRequestItem, onPick: (DeskChoice) -> Unit) {
     OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("desk-row-${item.id}")) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(deskName(item, ctx), color = c.text, fontWeight = FontWeight.Bold)
-            MutedText(isolate(item.phone_e164))
+            MutedText(isolate(formatPhone(item.phone_e164)))
             MutedText(formatWhen(item.requested_at, ctx.lang))
             if (item.staff != null) {
                 Text(str(K.DESK_STAFF_BADGE), color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("desk-staff-badge-${item.id}"))

@@ -1,7 +1,7 @@
 import type { StaffPowers } from '@omni/client-core/staff';
 import { useEffect, useRef, useState } from 'react';
 import type { Appointment, Member } from '@omni/api-contract';
-import { formatRange, localDate } from '@omni/client-core';
+import { formatPhone, formatRange, localDate } from '@omni/client-core';
 import type { RequestPowers } from '@omni/client-core/requests';
 import type { SalesPowers } from '@omni/client-core/sales';
 import { useFailureText } from '../app/failure';
@@ -131,7 +131,7 @@ export function MemberPane({
 
       <section className="mp-section" data-testid="section-state">
         <p className="mp-line">
-          <bdi dir="ltr">{member.phone_e164}</bdi>
+          <bdi dir="ltr">{formatPhone(member.phone_e164)}</bdi>
         </p>
         {form ? (
           <p className="mp-line">

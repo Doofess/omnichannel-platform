@@ -31,6 +31,7 @@ import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 /**
@@ -81,7 +82,7 @@ fun MemberSearch(
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(m.display_name, color = c.text)
-                    Text(m.phone_e164, color = c.text, style = TextStyle(textDirection = TextDirection.Ltr))
+                    Text(formatPhone(m.phone_e164), color = c.text, style = TextStyle(textDirection = TextDirection.Ltr))
                     if (reason != null) Text(reason, color = c.muted)
                     m.credit?.let { Text(str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to it.available), color = c.muted) }
                     val couples = m.couples_credit

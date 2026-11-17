@@ -2536,7 +2536,7 @@ internal object CatalogHe {
         "staff.remove" to HeEntry.Plain("הסרה מהסניף"),
         "staff.removeTitle" to HeEntry.Plain("הסרה מהסניף הזה"),
         "staff.number" to HeEntry.Plain("#{number}"),
-        "staff.you" to HeEntry.Plain("(החשבון שלך)"),
+        "staff.you" to HeEntry.Forms("(אתה)", "(את)", "(את/ה)"),
         "staff.invited" to HeEntry.Plain("טרם בוצעה כניסה ראשונה"),
         "staff.empty" to HeEntry.Plain("אין עדיין אנשי צוות בסניף."),
         "staff.name" to HeEntry.Plain("שם"),

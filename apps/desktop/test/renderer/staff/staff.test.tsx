@@ -74,6 +74,12 @@ const ready = (host: ParentNode) => vi.waitFor(() => expect(host.querySelectorAl
 const confirmOff = (w: ParentNode) => must(buttonByText(w, 'Confirm'), 'Confirm').disabled;
 
 describe('list', () => {
+  it('the_title_carries_the_badge_icon_D437', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    expect(host.querySelector('h1 > svg[data-icon="badge"]')).not.toBeNull();
+  });
+
   it('shows number, name, you, labels in order, invited and the actions the rank allows', async () => {
     const { host } = mount('manager');
     await ready(host);
@@ -165,7 +171,7 @@ describe('add', () => {
     await click(chip(w, 'trainer'));
     await press(w, 'Continue');
     expect(w.textContent).toContain('New Person');
-    expect(w.textContent).toContain('+972501234567');
+    expect(w.textContent).toContain('050-123-4567');
     expect(w.textContent).toContain('Consultant · Trainer');
     expect(calls(call, 'createStaff')).toHaveLength(0);
     await press(w, 'Confirm');

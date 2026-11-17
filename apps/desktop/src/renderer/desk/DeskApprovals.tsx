@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatPhone } from '@omni/client-core';
 import type { DeskRequestItem } from '@omni/api-contract';
 import type { StaffRole } from '../app/actingRole';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
@@ -69,7 +70,7 @@ export function DeskApprovals({ branchId, role }: { branchId: string; role: Staf
                 {/* Like the phone's DeskRow: a client this build does not know is not named. */}
                 {item.client === 'windows' ? `${t('desk.client.windows')} · ` : null}
                 {item.client === 'android' ? `${t('desk.client.android')} · ` : null}
-                <bdi dir="ltr">{item.phone_e164}</bdi> · {formatWhen(item.requested_at, lang)}
+                <bdi dir="ltr">{formatPhone(item.phone_e164)}</bdi> · {formatWhen(item.requested_at, lang)}
               </span>
               {item.staff ? (
                 <span className="desk-tag" data-testid={`desk-staff-badge-${item.id}`}>

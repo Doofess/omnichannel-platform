@@ -292,3 +292,16 @@ html:has(dialog:modal) {
 .btn > svg {
   flex: none;
 }
+
+/* A page title with its section icon at the start (D437): the icon scales with the title's type size, takes its colour, and centres on the first line when the title wraps. */
+.page-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-s);
+}
+.page-title > svg {
+  flex: none;
+  inline-size: 1.2em;
+  block-size: 1.2em;
+  margin-block-start: calc((1lh - 1.2em) / 2);
+}

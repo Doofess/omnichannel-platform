@@ -174,7 +174,7 @@ class StaffScreenTest {
         tap("staff-next")
         rule.waitUntil(5_000) { exists("staff-summary") }
         assertTrue(within("staff-summary", role("trainer")))
-        assertTrue(within("staff-summary", "+972501234567"))
+        assertTrue(within("staff-summary", "050-123-4567"))
         assertEquals(0, fake.requestsTo("POST", STAFF).size)
         tap("staff-confirm")
         rule.waitUntil(5_000) { !exists("staff-dialog") }
@@ -288,7 +288,7 @@ class StaffScreenTest {
         tap("recovery-confirm")
         rule.waitUntil(5_000) { !exists("recovery-dialog") }
         rule.waitUntil(5_000) { fake.requestsTo("GET", STAFF).size >= 2 }
-        rule.waitUntil(5_000) { within("staff-row-s2", "509700002") }
+        rule.waitUntil(5_000) { within("staff-row-s2", "050-970-0002") }
         assertEquals(1, fake.requestsTo("POST", "/branches/b1/recoveries").size)
         assertEquals(K.RECOVERY_DONE, Feedback.message.value)
     }
@@ -310,7 +310,7 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { reload.isReached }
         rule.waitUntil(5_000) { !exists("recovery-dialog") }
         reload.release()
-        rule.waitUntil(5_000) { within("staff-row-s2", "509700002") }
+        rule.waitUntil(5_000) { within("staff-row-s2", "050-970-0002") }
     }
 
     @Test fun `there is no Back button, Android back is left to the host`() {

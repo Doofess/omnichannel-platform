@@ -60,6 +60,13 @@ beforeEach(() => stubMatchMedia(() => false));
 afterEach(cleanup);
 
 describe('settings page (D425, D426)', () => {
+  it('the_title_carries_the_settings_icon_D437', async () => {
+    install();
+    const host = mount('trainer');
+    await flush();
+    expect(host.querySelector('h1 > svg[data-icon="settings"]')).not.toBeNull();
+  });
+
   it('the_page_is_called_settings', async () => {
     install();
     const host = mount('trainer');
@@ -74,6 +81,13 @@ describe('settings page (D425, D426)', () => {
     expect(host.querySelector('[data-testid="account-name"]')!.textContent).toBe('Dana Levi');
     expect(host.querySelector('[data-testid="account-role"]')!.textContent).toBe('Trainer');
     expect(host.querySelector('[data-acting-role]')).toBeNull();
+  });
+
+  it('the_phone_shows_in_the_national_form', async () => {
+    install();
+    const host = mount('trainer');
+    await flush();
+    expect(host.querySelector('.account-phone')!.textContent).toBe('050-123-4567');
   });
 
   it('the_role_line_follows_the_switch', async () => {

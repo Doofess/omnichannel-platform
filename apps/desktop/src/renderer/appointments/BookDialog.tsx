@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment, AppointmentType, BookBody, Member, OverlapConflict, Provider } from '@omni/api-contract';
-import { formatTime, localDate, type PlainDate } from '@omni/client-core';
+import { formatPhone, formatTime, localDate, type PlainDate } from '@omni/client-core';
 import type { StaffPowers } from '@omni/client-core/staff';
 import type { StaffRole } from '../app/actingRole';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
@@ -344,7 +344,7 @@ function BookForm({
               value={member}
               onChange={setPickedMember}
             />
-            {member ? <bdi className="book-meta" dir="ltr">{member.phone_e164}</bdi> : null}
+            {member ? <bdi className="book-meta" dir="ltr">{formatPhone(member.phone_e164)}</bdi> : null}
             {leftText ? <p className="book-meta">{leftText}</p> : null}
           </div>
 

@@ -35,6 +35,17 @@ beforeEach(() => stubMatchMedia(() => false));
 afterEach(cleanup);
 
 describe('inbox page', () => {
+  it('the_title_carries_the_notifications_icon_D437', async () => {
+    install([note('n1', null, '2026-10-28T10:00:00Z')]);
+    const host = render(
+      <Providers me={{ language: 'en', form_of_address: null }}>
+        <InboxPage branchId="b1" role="manager" onUnreadChange={() => {}} />
+      </Providers>,
+    );
+    await flush();
+    expect(host.querySelector('h1 > svg[data-icon="notifications"]')).not.toBeNull();
+  });
+
   it('opening an item marks it read', async () => {
     const call = install([note('n1', null, '2026-10-28T10:00:00Z'), note('n2', null, '2026-10-28T09:00:00Z')]);
     const unread: number[] = [];

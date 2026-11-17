@@ -19,6 +19,7 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniMarkButton
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.isolate
 
 /**
@@ -53,7 +54,7 @@ fun ContactButtons(info: BranchInfo, links: ExternalLinks, modifier: Modifier = 
         }
         info.phones.customer_service?.let { p ->
             OmniButton(
-                "${str(K.BRANCH_CUSTOMER_SERVICE)} ${isolate(p.e164)}",
+                "${str(K.BRANCH_CUSTOMER_SERVICE)} ${isolate(formatPhone(p.e164))}",
                 onClick = { links.dial(p.tel_url) },
                 variant = ButtonVariant.Secondary,
                 modifier = Modifier.testTag("branch-call-customer-service"),

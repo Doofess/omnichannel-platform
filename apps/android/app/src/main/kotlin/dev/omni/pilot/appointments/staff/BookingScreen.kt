@@ -50,6 +50,8 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -80,7 +82,7 @@ fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, modifier: M
         }
     }
 
-    Screen(title = str(K.APPOINTMENTS_BOOK_TITLE), modifier = modifier.testTag("booking")) {
+    Screen(title = str(K.APPOINTMENTS_BOOK_TITLE), icon = TitleIcons.EventAvailable, modifier = modifier.testTag("booking")) {
         if (state.confirm == null) {
             state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("book-error")) }
         }
@@ -148,7 +150,7 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
         Row(Modifier.testTag("member-picked"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).testTag("member-picked-name"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(state.pickedName ?: member.display_name, color = c.text)
-                Text(member.phone_e164, color = c.text, style = TextStyle(textDirection = TextDirection.Ltr))
+                Text(formatPhone(member.phone_e164), color = c.text, style = TextStyle(textDirection = TextDirection.Ltr))
             }
             OmniButton(
                 str(K.APPOINTMENTS_MEMBER_CHANGE), onClick = vm::changeMember, variant = ButtonVariant.Secondary,

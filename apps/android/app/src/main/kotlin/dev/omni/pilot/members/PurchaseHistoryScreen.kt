@@ -29,6 +29,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -48,7 +49,7 @@ fun PurchaseHistoryScreen(model: PurchasesModel, modifier: Modifier = Modifier) 
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
     LaunchedEffect(model) { model.watch() }
-    Screen(title = str(K.PURCHASES_OPEN), modifier = modifier.testTag("purchases-screen")) {
+    Screen(title = str(K.PURCHASES_OPEN), icon = TitleIcons.History, modifier = modifier.testTag("purchases-screen")) {
         when (val s = state) {
             PurchasesState.Loading, PurchasesState.Hidden -> Unit
             is PurchasesState.Failed -> {

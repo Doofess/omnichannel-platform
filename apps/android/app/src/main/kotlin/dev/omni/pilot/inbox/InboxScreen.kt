@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +51,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.contentBottomPadding
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -80,12 +83,16 @@ fun InboxScreen(vm: InboxViewModel, onOpen: (String) -> Unit, modifier: Modifier
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = bottom),
             ) {
                 item {
-                    Text(
-                        str(K.INBOX_TITLE),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = c.text,
-                        modifier = Modifier.semantics { heading() },
-                    )
+                    // The tab's icon beside its title (D437): decoration, the title says it.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(TitleIcons.Notifications, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp).testTag("title-icon"))
+                        Text(
+                            str(K.INBOX_TITLE),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = c.text,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
                 }
                 state.error?.let { ref ->
                     item { Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("inbox-error")) }

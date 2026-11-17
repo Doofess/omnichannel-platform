@@ -25,6 +25,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.formatPhone
 import kotlinx.coroutines.launch
 
 private const val CODE_LENGTH = 6
@@ -80,7 +81,7 @@ fun PhoneScreen(
             )
         } else {
             // The number is an LTR isolate inside the sentence (the catalog marks the `phone` argument).
-            MutedText(str(K.PHONE_CODE_SENT_TO, "phone" to state.phone))
+            MutedText(str(K.PHONE_CODE_SENT_TO, "phone" to formatPhone(state.phone)))
             MutedText(str(K.PHONE_CODE_FIELD))
             CodeField(code, { code = it }, Modifier.testTag("code-input"), length = CODE_LENGTH)
             state.phoneError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("phone-error")) }

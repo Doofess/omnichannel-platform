@@ -83,6 +83,12 @@ async function toChangeConfirm(host: HTMLElement, id: string, price: string, rea
 }
 
 describe('list and gates', () => {
+  it('the_title_carries_the_receipt_long_icon_D437', async () => {
+    const { host } = mount(RECEPTIONIST);
+    await ready(host);
+    expect(host.querySelector('h1 > svg[data-icon="receipt_long"]')).not.toBeNull();
+  });
+
   it('a receptionist sees the live entries grouped and sorted and no edit buttons', async () => {
     const { host } = mount(RECEPTIONIST);
     await ready(host);

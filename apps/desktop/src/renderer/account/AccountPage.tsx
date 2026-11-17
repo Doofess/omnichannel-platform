@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { formatPhone } from '@omni/client-core';
 import type { Me } from '@omni/api-contract';
 import { holdsManagerFamily } from '@omni/client-core/staff';
 import { useBridge, useLocale, type ThemePreference } from '../app/Providers';
@@ -11,6 +12,7 @@ import { AppointmentColours } from './AppointmentColours';
 import { ChangePin } from './ChangePin';
 import { saveThemePreference } from './themePreference';
 import './account.css';
+import { TitleIcon } from '../ui/TitleIcon';
 
 type Lang = 'he' | 'en';
 type Form = 'masculine' | 'feminine' | 'prefer_not_to_say';
@@ -153,7 +155,8 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
 
   return (
     <section className="account" aria-labelledby="account-title">
-      <h1 id="account-title" className="account-title">
+      <h1 id="account-title" className="account-title page-title">
+        <TitleIcon name="settings" />
         {t('settings.title')}
       </h1>
       {error ? <Banner tone="danger" onDismiss={() => setError(null)}>{failureText(error)}</Banner> : null}
@@ -172,7 +175,7 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
         <div className="account-group">
           <span className="account-label">{t('account.phone')}</span>
           <bdi dir="ltr" className="account-phone">
-            {phone.startsWith('+') ? phone : `+${phone}`}
+            {formatPhone(phone)}
           </bdi>
         </div>
       ) : null}

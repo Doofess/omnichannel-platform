@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { formatPhone } from '@omni/client-core';
 import type { ActivityBody, Member, RegisterMemberBody } from '@omni/api-contract';
 import { normalizePhone } from '../auth/support';
 import { useFailureText } from '../app/failure';
@@ -214,7 +215,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const pending = reg.pending || act.pending || working;
   const summary = t(willActivate ? 'memberAdmin.confirmRegisterActive' : 'memberAdmin.confirmRegister', {
     name: trimmedName,
-    phone: `⁦${e164 ?? phone}⁩`,
+    phone: e164 ? formatPhone(e164) : phone,
     number: client,
   });
   const failed = registered !== null && activationFailed;

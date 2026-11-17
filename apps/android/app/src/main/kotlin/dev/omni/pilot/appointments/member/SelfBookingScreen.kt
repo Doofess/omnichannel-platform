@@ -29,6 +29,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.Segmented
+import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -51,7 +52,7 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
         }
     }
 
-    Screen(title = str(K.APPOINTMENTS_BOOK_TITLE), modifier = modifier.testTag("self-booking")) {
+    Screen(title = str(K.APPOINTMENTS_BOOK_TITLE), icon = TitleIcons.EventAvailable, modifier = modifier.testTag("self-booking")) {
         state.workoutsLeft?.let { Banner(str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to it), modifier = Modifier.testTag("self-booking-workouts")) }
         state.couplesLeft?.let { Banner(str(K.MEMBER_COUPLES_LEFT, "n" to it), modifier = Modifier.testTag("self-booking-couples")) }
         // Several types: the member picks one first, and the choice stays on show above the times so another can be picked

@@ -58,6 +58,8 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.TitleIcons
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.io.File
@@ -124,7 +126,7 @@ fun StaffCardScreen(
         Box(Modifier.fillMaxSize().testTag("staff-card")) {
             val viewerOpen = open != null && state is CardState.Ready
             // While a viewer is open the page behind it is out of the accessibility tree, so TalkBack lands on the viewer.
-            Screen(title = str(K.BRANCH_TITLE), modifier = if (viewerOpen) Modifier.clearAndSetSemantics {} else Modifier) {
+            Screen(title = str(K.BRANCH_TITLE), icon = TitleIcons.ContactPage, modifier = if (viewerOpen) Modifier.clearAndSetSemantics {} else Modifier) {
                 when (val s = state) {
                     CardState.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.testTag("card-loading"))
@@ -222,7 +224,7 @@ private fun CardBody(
         card.bio?.takeIf { it.isNotBlank() }?.let { Text(it, color = c.text, modifier = Modifier.testTag("card-bio")) }
         card.phone?.let { phone ->
             Column(Modifier.fillMaxWidth().testTag("card-phone"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(isolate(phone.e164), color = c.text)
+                Text(isolate(formatPhone(phone.e164)), color = c.text)
                 OmniButton(str(K.CARD_CALL), onClick = { links.dial("tel:" + phone.e164) }, modifier = Modifier.testTag("card-call"))
                 if (isHttps(phone.whatsapp_url)) {
                     OmniButton(str(K.CARD_WHATSAPP), onClick = { links.open(phone.whatsapp_url) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-whatsapp"))

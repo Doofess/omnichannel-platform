@@ -40,6 +40,12 @@ const option = (host: ParentNode, name: string) =>
   must([...host.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes(name)), `option ${name}`);
 
 describe('members section', () => {
+  it('the_title_carries_the_group_icon_D437', async () => {
+    const { host } = mount('manager');
+    await flush();
+    expect(host.querySelector('h1 > svg[data-icon="group"]')).not.toBeNull();
+  });
+
   it('a trainer sees only their trainees until All is on', async () => {
     const { host, call } = mount('trainer');
     await flush();
@@ -84,7 +90,7 @@ describe('members section', () => {
     expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', { cursor: 'c1' }]);
     expect(host.querySelectorAll('[role="option"]').length).toBe(3);
     option(host, 'Dana Levi');
-    option(host, 'Noa Katz');
+    expect(option(host, 'Noa Katz').textContent).toContain('050-222-2222');
     expect(buttonByText(host, 'Load more')).toBeNull();
   });
 
@@ -109,7 +115,7 @@ describe('members section', () => {
     expect(calls(call, 'member')[0]).toEqual(['member', 'b1', 'M1', 'manager']);
     const pane = must(host.querySelector<HTMLElement>('[data-testid="member-pane"]'), 'member pane');
     expect(pane.querySelector('h2')?.textContent).toBe('Dana Levi');
-    expect(pane.textContent).toContain('+972501234567');
+    expect(pane.textContent).toContain('050-123-4567');
     expect(host.querySelectorAll('[role="option"]').length).toBe(2);
   });
 

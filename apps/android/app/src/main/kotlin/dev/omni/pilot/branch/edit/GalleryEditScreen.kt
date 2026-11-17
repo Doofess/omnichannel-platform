@@ -41,6 +41,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.upload.CropScreen
 import dev.omni.pilot.upload.PictureButtons
@@ -67,7 +68,7 @@ fun GalleryEditScreen(model: GalleryEditModel, images: RemoteImages, onDone: () 
     val cropping = state.pick.cropping
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Box(Modifier.fillMaxSize().testTag("gallery-edit-screen")) {
-            Screen(title = str(K.BRANCH_EDIT_GALLERY), modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
+            Screen(title = str(K.BRANCH_EDIT_GALLERY), icon = TitleIcons.PhotoLibrary, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
                 if (state.info == null) {
                     val error = state.error
                     if (error == null) {

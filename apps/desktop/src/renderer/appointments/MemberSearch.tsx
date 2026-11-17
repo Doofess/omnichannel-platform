@@ -1,4 +1,5 @@
 import type { Member } from '@omni/api-contract';
+import { formatPhone } from '@omni/client-core';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useT } from '../app/Providers';
@@ -139,7 +140,7 @@ export function MemberSearch({
             >
               <span className="member-name">{m.display_name}</span>
               <bdi dir="ltr" className="member-phone">
-                {m.phone_e164}
+                {formatPhone(m.phone_e164)}
               </bdi>
               {off ? <span className="member-tag">{reason}</span> : null}
               {!off && m.credit ? <span className="member-tag">{t('appointments.workoutsLeft', { n: m.credit.available })}</span> : null}

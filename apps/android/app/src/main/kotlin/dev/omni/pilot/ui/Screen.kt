@@ -30,6 +30,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -63,8 +64,15 @@ fun contentBottomPadding(base: Dp = 24.dp): Dp {
  * takes the vertical drag itself.
  */
 @Composable
-fun Screen(title: String?, modifier: Modifier = Modifier, clearNote: Boolean = false, scrollEnabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    ScreenFrame(title, modifier, clearNote) { haze, padding ->
+fun Screen(
+    title: String?,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    clearNote: Boolean = false,
+    scrollEnabled: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ScreenFrame(title, modifier, icon, clearNote) { haze, padding ->
         Column(
             Modifier.fillMaxSize().hazeSource(haze).verticalScroll(rememberScrollState(), enabled = scrollEnabled).padding(padding),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -83,12 +91,13 @@ fun Screen(title: String?, modifier: Modifier = Modifier, clearNote: Boolean = f
 fun LazyScreen(
     title: String?,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
     clearNote: Boolean = false,
     spacing: Dp = 16.dp,
     listTag: String? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    ScreenFrame(title, modifier, clearNote) { haze, padding ->
+    ScreenFrame(title, modifier, icon, clearNote) { haze, padding ->
         LazyColumn(
             Modifier.fillMaxSize().hazeSource(haze).then(if (listTag != null) Modifier.testTag(listTag) else Modifier),
             contentPadding = padding,
@@ -100,7 +109,7 @@ fun LazyScreen(
 
 /** What [Screen] and [LazyScreen] share: background, insets, the content's [PaddingValues] and the glass bar over it. */
 @Composable
-private fun ScreenFrame(title: String?, modifier: Modifier, clearNote: Boolean, body: @Composable (HazeState, PaddingValues) -> Unit) {
+private fun ScreenFrame(title: String?, modifier: Modifier, icon: ImageVector?, clearNote: Boolean, body: @Composable (HazeState, PaddingValues) -> Unit) {
     val c = LocalOmniColors.current
     val haze = rememberHazeState()
     // Under a bottom bar the bottom inset is content padding (below), not outer padding.
@@ -114,7 +123,7 @@ private fun ScreenFrame(title: String?, modifier: Modifier, clearNote: Boolean, 
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets)) {
         body(haze, PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = contentBottomPadding(24.dp + noteHeight)))
         if (title != null) {
-            CompositionLocalProvider(LocalHazeState provides haze) { GlassTopBar(title, Modifier.align(Alignment.TopCenter)) }
+            CompositionLocalProvider(LocalHazeState provides haze) { GlassTopBar(title, Modifier.align(Alignment.TopCenter), icon) }
         }
     }
 }

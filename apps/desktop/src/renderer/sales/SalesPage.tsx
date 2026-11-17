@@ -5,6 +5,7 @@ import type { ActingRole } from './api';
 import { MonthlyTotals } from './MonthlyTotals';
 import { PriceListTab } from './PriceListTab';
 import './sales.css';
+import { TitleIcon } from '../ui/TitleIcon';
 
 type Tab = 'totals' | 'prices';
 
@@ -21,7 +22,8 @@ export function SalesPage({ branchId, role, powers }: { branchId: string; role: 
 
   return (
     <section className="sl" aria-labelledby="sl-title">
-      <h1 id="sl-title" className="sl-title">
+      <h1 id="sl-title" className="sl-title page-title">
+        <TitleIcon name="receipt_long" />
         {t('sales.title')}
       </h1>
       <div className="sl-tabs" role="tablist" aria-label={t('sales.title')}>

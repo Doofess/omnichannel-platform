@@ -13,6 +13,7 @@ import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.LazyScreen
 import dev.omni.pilot.ui.Segmented
+import dev.omni.pilot.ui.TitleIcons
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -43,7 +44,7 @@ fun SalesScreen(
     val ctx = LocalStrings.current
     val uiScope = rememberCoroutineScope()
     val totals = if (tab == TOTALS) monthlyState(monthly) else null
-    LazyScreen(title = str(K.SALES_TITLE), modifier = modifier.testTag("sales"), listTag = "sales-list") {
+    LazyScreen(title = str(K.SALES_TITLE), icon = TitleIcons.ReceiptLong, modifier = modifier.testTag("sales"), listTag = "sales-list") {
         if (tab != null) {
             item(key = "tabs") {
                 Segmented(tabs.map { it to labels.getValue(it) }, selected = tab, onSelect = { picked = it }, testTag = "sales-tabs")

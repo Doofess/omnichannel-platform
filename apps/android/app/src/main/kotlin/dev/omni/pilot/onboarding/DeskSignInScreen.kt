@@ -20,6 +20,7 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.delay
@@ -63,7 +64,7 @@ fun DeskSignInScreen(model: DeskSignInModel, modifier: Modifier = Modifier) {
                 color = LocalOmniColors.current.text,
                 modifier = Modifier.testTag("desk-reference"),
             )
-            MutedText(isolate(ticket.phone), Modifier.testTag("desk-phone"))
+            MutedText(isolate(formatPhone(ticket.phone)), Modifier.testTag("desk-phone"))
         }
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
         OmniButton(

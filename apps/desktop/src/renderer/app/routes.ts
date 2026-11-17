@@ -1,4 +1,5 @@
 import type { StringKey } from '@omni/strings';
+import type { TitleIconName } from '../ui/TitleIcon';
 
 // Plan 2 adds more sections; each carries the catalog key of its label.
 export const SECTIONS = ['desk', 'requests', 'calendar', 'members', 'sales', 'staff', 'branch', 'inbox', 'account'] as const;
@@ -14,6 +15,19 @@ export const SECTION_LABEL: Record<Section, StringKey> = {
   branch: 'tabs.branch',
   inbox: 'tabs.inbox',
   account: 'tabs.settings',
+};
+
+/** The icon of each section, in the side menu and beside the page title (D437). */
+export const SECTION_ICON: Record<Section, TitleIconName> = {
+  desk: 'home',
+  requests: 'task_alt',
+  calendar: 'date_range',
+  members: 'group',
+  sales: 'receipt_long',
+  staff: 'badge',
+  branch: 'place',
+  inbox: 'notifications',
+  account: 'settings',
 };
 
 /** The sections the acting role sees, in sidebar order. `requests` shows only for a role with a request permission, `sales` only for one that may see sales (D328), `desk` for members.desk_verify and `staff` for staff.admin (D335). */

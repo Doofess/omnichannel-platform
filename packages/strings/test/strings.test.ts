@@ -85,6 +85,13 @@ describe('t', () => {
     expect(masc).not.toContain('/');
   });
 
+  it("marks the viewer's own staff row with you, by form of address (L14, D438)", () => {
+    expect(t('staff.you', { lang: 'he', form: 'masculine' })).toBe('(אתה)');
+    expect(t('staff.you', { lang: 'he', form: 'feminine' })).toBe('(את)');
+    expect(t('staff.you', { lang: 'he', form: 'slash' })).toBe('(את/ה)');
+    expect(t('staff.you', { lang: 'en', form: 'slash' })).toBe('(you)');
+  });
+
   it('isolates the phone number as LTR', () => {
     const s = t('phone.codeSentTo', { lang: 'he', form: 'slash' }, { phone: '+972500009999' });
     expect(s).toContain(`${LRI}+972500009999${PDI}`);

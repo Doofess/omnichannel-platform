@@ -46,6 +46,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -133,7 +134,7 @@ private fun TourFacts(t: Tour) {
     val guest = t.guest
     if (guest != null) {
         Text(guest.name, color = c.text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("tour-guest-name"))
-        Text(guest.phone_e164, color = c.text, style = TextStyle(textDirection = TextDirection.Ltr), modifier = Modifier.testTag("tour-guest-phone"))
+        Text(formatPhone(guest.phone_e164), color = c.text, style = TextStyle(textDirection = TextDirection.Ltr), modifier = Modifier.testTag("tour-guest-phone"))
     } else {
         MutedText(str(K.TOURS_ERASED), Modifier.testTag("tour-erased"))
     }

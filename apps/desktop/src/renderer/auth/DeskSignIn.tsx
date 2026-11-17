@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatPhone } from '@omni/client-core';
 import { errorMessage } from '@omni/strings';
 import type { DeskTicket } from '../../shared/bridge';
 import { useBridge, useLocale } from '../app/Providers';
@@ -124,7 +125,7 @@ export function DeskSignIn({
             <p className="auth-ref" data-testid="desk-reference">
               {phase.ticket.reference}
             </p>
-            <p className="auth-text auth-ltr">{phoneE164}</p>
+            <p className="auth-text auth-ltr">{formatPhone(phoneE164)}</p>
           </>
         ) : null}
         {phase.kind === 'ended' ? <Banner tone="danger">{phase.text}</Banner> : null}

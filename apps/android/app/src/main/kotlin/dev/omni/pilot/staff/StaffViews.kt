@@ -48,6 +48,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -155,7 +156,7 @@ private fun StaffRowCard(
             }
             Text(rolesText(row.roles), color = c.text)
             if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED))
-            row.phone_e164?.let { MutedText(isolate(it)) }
+            row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
             if (canChange || canRemove) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (canChange) OmniButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-roles"), icon = Icons.Filled.Edit)
@@ -259,8 +260,8 @@ private fun Summary(model: StaffWindowModel, s: StaffWindowState) {
     val c = LocalOmniColors.current
     when (model.mode) {
         StaffMode.Add -> {
-            val phone = dev.omni.pilot.onboarding.normalizePhone(s.phone.trim()) ?: s.phone
-            Text(str(K.STAFF_CONFIRM_ADD, "name" to s.name.trim(), "phone" to isolate(phone), "roles" to rolesText(s.selected)), color = c.text)
+            val phone = dev.omni.pilot.onboarding.normalizePhone(s.phone.trim())?.let(::formatPhone) ?: s.phone
+            Text(str(K.STAFF_CONFIRM_ADD, "name" to s.name.trim(), "phone" to phone, "roles" to rolesText(s.selected)), color = c.text)
         }
         StaffMode.Roles -> {
             Text(s.row?.display_name ?: "", color = c.text, fontWeight = FontWeight.Bold)

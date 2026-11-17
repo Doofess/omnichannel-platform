@@ -11,6 +11,7 @@ import { DecideDialog, doneTitle } from './DecideDialog';
 import { RequestCard, type DecideMode } from './RequestCard';
 import { useOpenRequests, useRecentDecisions } from './useRequests';
 import './requests.css';
+import { TitleIcon } from '../ui/TitleIcon';
 
 /**
  * The Requests section (D327): open requests oldest first with their age, each decided in a centred window; below them the
@@ -41,7 +42,8 @@ export function RequestsPage({
 
   return (
     <section className="rq" aria-labelledby="rq-title">
-      <h1 id="rq-title" className="rq-title">
+      <h1 id="rq-title" className="rq-title page-title">
+        <TitleIcon name="task_alt" />
         {t('requests.title')}
       </h1>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}

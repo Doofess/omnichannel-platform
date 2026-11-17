@@ -108,6 +108,12 @@ const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.call
 const row = (host: ParentNode, id: string) => host.querySelector<HTMLElement>(`[data-testid="team-row-${id}"]`);
 
 describe('branch section', () => {
+  it('the_title_carries_the_place_icon_D437', async () => {
+    const { host } = mount('receptionist');
+    await flush();
+    expect(host.querySelector('h1 > svg[data-icon="place"]')).not.toBeNull();
+  });
+
   it("the team list shows each person's role and photo fallback initials", async () => {
     const { host } = mount('receptionist');
     await flush();
@@ -122,7 +128,7 @@ describe('branch section', () => {
     await flush();
     expect(host.textContent).toContain('Gold Landmark');
     expect(host.textContent).toContain('1 Example St');
-    expect(host.textContent).toContain('+97235550101');
+    expect(host.textContent).toContain('03-555-0101');
     expect(host.querySelector('a[href^="tel:"]')).toBeNull();
     // D411: the branch has no separate reception phone, only customer service and the WhatsApp link
     expect(host.querySelector('.ca')!.textContent).not.toContain('Reception');
@@ -149,7 +155,7 @@ describe('branch section', () => {
     expect(pane.textContent).toContain('About S1');
     expect(pane.querySelector('h2')?.textContent).toBe('Dana Levi');
     expect(row(host, 'S2')).not.toBeNull(); // the list stays
-    expect(pane.textContent).toContain('+972501234567');
+    expect(pane.textContent).toContain('050-123-4567');
     expect(pane.querySelector('a[href="https://instagram.com/dana"]')).not.toBeNull();
     expect(pane.querySelector('a[href^="tel:"]')).toBeNull();
     // Back to the branch page.

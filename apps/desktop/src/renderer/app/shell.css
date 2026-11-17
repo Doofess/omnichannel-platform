@@ -71,6 +71,15 @@
   cursor: pointer;
 }
 
+/* The icon (D437) takes the item text colour (currentColor) and never shrinks; the label takes the free room, so a badge still sits at the end. */
+.nav-item > svg {
+  flex: none;
+}
+.nav-label {
+  flex: 1;
+  min-inline-size: 0;
+}
+
 .nav-item[aria-current='page'] {
   background: var(--text);
   color: var(--bg);

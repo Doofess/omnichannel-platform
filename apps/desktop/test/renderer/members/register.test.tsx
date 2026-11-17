@@ -57,6 +57,15 @@ describe('RegisterMemberDialog', () => {
     expect(host.querySelectorAll('[aria-invalid="true"]').length).toBe(3);
   });
 
+  it('the confirmation text shows the phone in the national form inside one pair of direction marks', async () => {
+    const { host } = mount('manager');
+    await toConfirm(host);
+    const summary = must(host.querySelector('.st-summary p'), 'summary').textContent ?? '';
+    expect(summary).toContain('⁦052-123-4567⁩');
+    expect(summary.split('⁦').length - 1).toBe(1);
+    expect(summary.split('⁩').length - 1).toBe(1);
+  });
+
   it('a pasted client number with a dash keeps its five digits', async () => {
     const { host } = mount('manager');
     await typeCapped(id(host, 'register-client'), '12-345');

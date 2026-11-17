@@ -1,4 +1,5 @@
 import type { StringKey } from '@omni/strings';
+import { formatPhone } from '@omni/client-core';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { StaffRow } from '@omni/api-contract';
@@ -12,6 +13,7 @@ import { Spinner } from '../ui/Spinner';
 import { staffList, type ActingRole, type BridgeResult } from './api';
 import { StaffWindow, type StaffMode } from './StaffWindow';
 import './staff.css';
+import { TitleIcon } from '../ui/TitleIcon';
 
 /**
  * The Staff section (D332-D334): the branch's staff by staff number, with Add above the list and Change roles and Remove from
@@ -39,7 +41,8 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
   return (
     <section className="st" aria-labelledby="st-title">
       <div className="st-head">
-        <h1 id="st-title" className="st-title">
+        <h1 id="st-title" className="st-title page-title">
+          <TitleIcon name="badge" />
           {t('staff.title')}
         </h1>
         {q.data !== undefined ? (
@@ -80,7 +83,7 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                   </p>
                   {s.phone_e164 ? (
                     <bdi dir="ltr" className="st-phone">
-                      {s.phone_e164}
+                      {formatPhone(s.phone_e164)}
                     </bdi>
                   ) : null}
                 </div>

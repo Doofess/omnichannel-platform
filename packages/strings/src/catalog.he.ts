@@ -845,7 +845,7 @@ export const he: Record<StringKey, HeEntry> = {
   'staff.remove': 'הסרה מהסניף',
   'staff.removeTitle': 'הסרה מהסניף הזה',
   'staff.number': '#{number}',
-  'staff.you': '(החשבון שלך)',
+  'staff.you': g('(אתה)', '(את)', '(את/ה)'),
   'staff.invited': 'טרם בוצעה כניסה ראשונה',
   'staff.empty': 'אין עדיין אנשי צוות בסניף.',
   'staff.name': 'שם',

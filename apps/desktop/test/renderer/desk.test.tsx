@@ -63,6 +63,13 @@ afterEach(() => {
 describe('title', () => {
   const title = (host: HTMLElement) => host.querySelector('[data-testid="desk-title"]')?.textContent;
 
+  it('the_title_carries_the_home_icon_and_keeps_the_greeting_D437', async () => {
+    const { host } = mount({}, 'receptionist', en, 'Dana Levi');
+    await flush();
+    expect(host.querySelector('h1 > svg[data-icon="home"]')).not.toBeNull();
+    expect(title(host)).toBe('Good morning, Dana Levi');
+  });
+
   it('greets the staff member by name', async () => {
     const { host } = mount({}, 'receptionist', en, 'Dana Levi');
     await flush();
@@ -161,7 +168,7 @@ describe('desk approvals', () => {
     await flush();
     expect(host.textContent).toContain('Dana Levi');
     expect(host.textContent).toContain('Phone app');
-    expect(host.textContent).toContain('+972501234567');
+    expect(host.textContent).toContain('050-123-4567');
     expect(host.querySelector('[data-testid="desk-staff-badge-R2"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="desk-staff-badge-R1"]')).toBeNull();
   });
@@ -296,7 +303,7 @@ describe('desk approvals', () => {
       const meta = must(host.querySelector('.desk-request-meta'), 'meta').textContent ?? '';
       expect(meta).not.toContain('Computer');
       expect(meta).not.toContain('Phone app');
-      expect(meta.startsWith('+972501234567 · ')).toBe(true);
+      expect(meta.startsWith('050-123-4567 · ')).toBe(true);
     });
 
     it('approving_a_sign_in_sends_the_typed_reference', async () => {

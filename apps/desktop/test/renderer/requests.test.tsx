@@ -121,6 +121,12 @@ async function typeArea(el: Element | null, value: string) {
 }
 
 describe('list', () => {
+  it('the_title_carries_the_task_alt_icon_D437', async () => {
+    const { host } = mountPage('manager', MANAGER, [R_OWN]);
+    await flush();
+    expect(host.querySelector('h1 > svg[data-icon="task_alt"]')).not.toBeNull();
+  });
+
   it('open rows oldest first with kind, member, requester, age and reason', async () => {
     const { host } = mountPage('manager', MANAGER, [R_OWN, R_NOCHARGE, R_FREE]);
     await flush();

@@ -10,6 +10,7 @@ import { fetchInbox, fetchNotification, formatWhen, markRead, type ActingRole } 
 import { RequestWindow } from '../requests/RequestWindow';
 import { InboxItem } from './InboxItem';
 import './inbox.css';
+import { TitleIcon } from '../ui/TitleIcon';
 
 export type InboxTarget = { kind: string; id: string };
 
@@ -119,7 +120,8 @@ export function InboxPage({ branchId, role, openId = null, onUnreadChange, onOpe
   return (
     <section className="inbox" aria-labelledby="inbox-title">
       <div className="inbox-list">
-        <h1 id="inbox-title" className="inbox-title">
+        <h1 id="inbox-title" className="inbox-title page-title">
+          <TitleIcon name="notifications" />
           {t('inbox.title')}
         </h1>
         {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}

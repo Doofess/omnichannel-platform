@@ -6,12 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -107,6 +101,7 @@ import dev.omni.pilot.tours.TourDetailScreen
 import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.LeaveGuard
 import dev.omni.pilot.ui.LocalBottomInset
+import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -126,12 +121,13 @@ enum class Tab(val key: String, val titleKey: String) {
     Settings("settings", K.TABS_SETTINGS),
 }
 
+/** The tab's icon in the bottom bar: the same vector its screen shows beside its title (D437). */
 private fun Tab.icon(): ImageVector = when (this) {
-    Tab.Home -> Icons.Outlined.Home
-    Tab.Appointments -> Icons.Outlined.DateRange
-    Tab.Branch -> Icons.Outlined.Place
-    Tab.Inbox -> Icons.Outlined.Notifications
-    Tab.Settings -> Icons.Outlined.Settings
+    Tab.Home -> TitleIcons.Home
+    Tab.Appointments -> TitleIcons.DateRange
+    Tab.Branch -> TitleIcons.Place
+    Tab.Inbox -> TitleIcons.Notifications
+    Tab.Settings -> TitleIcons.Settings
 }
 
 private const val INBOX_DETAIL = "inbox/{id}"
@@ -569,7 +565,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                                 },
                             )
                         }
-                        else -> PlaceholderScreen(tab.titleKey)
+                        else -> PlaceholderScreen(tab.titleKey, icon = tab.icon())
                     }
                 }
             }

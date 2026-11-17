@@ -1,4 +1,5 @@
 import type { BranchInfo, BranchPhone } from '@omni/api-contract';
+import { formatPhone } from '@omni/client-core';
 import { useT } from '../app/Providers';
 import { CopyButton } from './CopyButton';
 
@@ -7,7 +8,7 @@ function PhoneRow({ label, phone }: { label: string; phone: BranchPhone }) {
     <div className="ca-phone" data-testid={`phone-${phone.e164}`}>
       <span>{label}</span>
       <bdi dir="ltr" className="ca-number">
-        {phone.e164}
+        {formatPhone(phone.e164)}
       </bdi>
       <CopyButton text={phone.e164} />
     </div>

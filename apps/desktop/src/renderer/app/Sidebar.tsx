@@ -1,5 +1,6 @@
 import { useT } from './Providers';
-import { SECTION_LABEL, sectionsFor, type Section } from './routes';
+import { TitleIcon } from '../ui/TitleIcon';
+import { SECTION_ICON, SECTION_LABEL, sectionsFor, type Section } from './routes';
 
 const MAX_BADGE = 99;
 
@@ -44,6 +45,7 @@ export function Sidebar({
             aria-current={s === section ? 'page' : undefined}
             onClick={() => onSection(s)}
           >
+            <TitleIcon name={SECTION_ICON[s]} />
             <span className="nav-label">{t(SECTION_LABEL[s])}</span>
             {s === 'inbox' && unread > 0 ? (
               <span className="badge" aria-label={t('shell.unread', { n: unread })}>

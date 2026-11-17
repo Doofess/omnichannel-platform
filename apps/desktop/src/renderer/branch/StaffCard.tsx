@@ -1,4 +1,5 @@
 import type { Certificate, SocialLink, StaffCard as Card } from '@omni/api-contract';
+import { formatPhone } from '@omni/client-core';
 import type { StringKey } from '@omni/strings';
 import type { ReactNode } from 'react';
 import { useLocale } from '../app/Providers';
@@ -156,7 +157,7 @@ export function StaffCard({
       {card.phone ? (
         <div className="sc-phone">
           <bdi dir="ltr" className="ca-number">
-            {card.phone.e164}
+            {formatPhone(card.phone.e164)}
           </bdi>
           <CopyButton text={card.phone.e164} />
           <a className="btn btn-primary" href={card.phone.whatsapp_url} target="_blank" rel="noreferrer">
