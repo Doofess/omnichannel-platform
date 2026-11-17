@@ -199,6 +199,16 @@ describe('PATCH staff/:id/names', () => {
     expectProblem(await patchNames(w.receptionist, 'receptionist', person['staff_id'], body), 403, 'FORBIDDEN');
   });
 
+  it('member_role_refused', async () => {
+    const person = await trainer();
+    const before = await storedNames(person['staff_id']);
+    const body = { name_he: HE, name_en: 'Mine Now', expected_version: person['version'] };
+    // the member role lacks staff.admin, the same refusal the roles route gives it
+    expectProblem(await patchNames(w.mA, 'member', person['staff_id'], body), 403, 'FORBIDDEN');
+    expect(await storedNames(person['staff_id'])).toEqual(before);
+    expect(await namesAudit(person['staff_id'])).toHaveLength(0);
+  });
+
   it('staff_outside_the_branch_gets_the_not_found_of_a_missing_one', async () => {
     const other = await create(manager2, 'manager', { name_he: HE, name_en: EN, roles: ['receptionist'] }, { branch: b2 });
     expect(other.status, JSON.stringify(other.body)).toBe(201);

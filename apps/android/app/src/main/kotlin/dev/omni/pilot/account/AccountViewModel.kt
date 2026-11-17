@@ -9,8 +9,10 @@ import dev.omni.pilot.api.model.Language
 import dev.omni.pilot.members.MemberChanges
 import dev.omni.pilot.api.model.PreferencesBody
 import dev.omni.pilot.api.patchPreferences
+import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.IdempotentCall
+import dev.omni.pilot.requests.RequestChanges
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.shell.Prefs
@@ -56,8 +58,13 @@ class AccountViewModel(
         patch("language:${lang.wire}") { v ->
             PreferencesBody(language = Language.valueOf(lang.name), expected_version = v)
         }
-        // Names come in the viewer's language: the lists read again (the staff list reads on a language change itself).
-        if (_state.value.error == null) MemberChanges.changed(LANGUAGE_CHANGED)
+        // Names come in the viewer's language, so whatever shows a name reads again: the member lists, the calendar, Home
+        // and the open appointment and tour pages, and the requests (the staff list reads on a language change itself).
+        if (_state.value.error == null) {
+            MemberChanges.changed(LANGUAGE_CHANGED)
+            AppointmentChanges.changedAll()
+            RequestChanges.changed(LANGUAGE_CHANGED)
+        }
     }
 
     suspend fun setForm(choice: Form) {
