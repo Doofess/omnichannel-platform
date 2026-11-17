@@ -4288,3 +4288,39 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the review of the new head; if it asks for another change, the user decides how to go on (third round); otherwise the record and the merge of PR #126, then L16 onwards.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-3`, PR #126, commit `fix: review round 2 of PR #126`. Nothing uncommitted.
+
+## 2026-11-17 - Claude - Time-of-day icons on the Home title (D440)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/TitleIcons.kt` (four icons: `WbTwilight`, `WbSunny`, `NightsStay`, `Bedtime`), `apps/android/app/src/main/kotlin/dev/omni/pilot/home/Greeting.kt` (`greetingIcon`), `apps/android/app/src/main/kotlin/dev/omni/pilot/home/HomeScreen.kt`, `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/glass/GlassTopBar.kt` (the icon's name as a test-only semantics value, `TitleIconName`), `apps/desktop/src/renderer/ui/TitleIcon.tsx` (the same four shapes), `apps/desktop/src/renderer/desk/greeting.ts` (`GREETING_ICON`), `apps/desktop/src/renderer/desk/DeskPage.tsx`; tests `apps/android/app/src/test/kotlin/dev/omni/pilot/home/GreetingTest.kt`, `.../home/HomeScreenTest.kt`, `.../ui/TitleIconsTest.kt`, `apps/desktop/test/renderer/desk/greeting.test.ts`, `apps/desktop/test/renderer/desk.test.tsx`, `apps/desktop/test/renderer/ui/titleIcon.test.tsx`; docs `docs/DECISIONS.md` (D440), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user asked, in the middle of the planning of L16, for the Home title to show an icon for the time of day in place of the house. Both apps now pick the icon from the greeting on show, so the icon and the words change together at 05:00, 12:00, 17:00 and 22:00 in Israel. The shapes: sunrise (`wb_twilight`), sun (`wb_sunny`), moon behind a cloud (`nights_stay`), moon (`bedtime`). The sunrise icon's two slanted rays are rectangles under a rotation matrix in Google's file; they were converted to four-corner paths (the corners rounded to two decimals) and looked at in a drawn sheet of the four icons, light and dark. The Windows tests were written first and seen failing (the title still carried `home`). The Android tests were written before the code as well, but first run after it: they do not compile without the new names, so they were not seen failing.
+
+**Paired with the Windows app (D431):** fully paired: the same four shapes and the same rule on the Windows Home page title. The existing drift test (`titleIcon.test.tsx`) now also compares these four shapes between the two apps. Not changed in either app: the Home tab of the phone's bottom bar and the Home item of the Windows side menu keep the house.
+
+**Decision source:** explicit user request of 2026-11-17, quoted in D440. The user named the moon for the night; the other three shapes and keeping the house in the bottom bar and the side menu are Claude's rulings, for the user to overrule.
+
+**Verification:** run by Claude on this branch, 2026-11-17: `bash scripts/android-gate.sh`: `android: 2119 tests passed`, exit 0. `pnpm --filter @omni/desktop test`: 90 files, 1160 tests passed. `pnpm typecheck`: exit 0. Not checked by hand in the signed-in apps: the icon was looked at only in a drawn sheet.
+
+**Open questions / blockers:** none new. The intermittent `StaffCardScreenTest` failure of the PR #126 entries stays open.
+
+**Next action:** the review and merge of this branch's pull request; then the plan for L16 (names in Hebrew and English), whose draft is ready.
+
+**Commit or PR / uncommitted work:** branch `feat/greeting-icons`, commit `feat: the Home title's icon follows the time of day (D440)`. Nothing uncommitted.
+
+## 2026-11-17 - Claude - Review round 1 of PR #127 (time-of-day icons, D440)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/home/Greeting.kt` (`DayPart`, `dayPart`, `DayPart.icon`; `greetingIcon` removed), `apps/android/app/src/main/kotlin/dev/omni/pilot/home/HomeScreen.kt`, `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/glass/GlassTopBar.kt` (`TitleIconName` is internal), `apps/android/app/src/test/kotlin/dev/omni/pilot/home/GreetingTest.kt`, `docs/DECISIONS.md` (D437 points to D440), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** `/code-review high` of head `6d2be0f` reported seven points and no wrong behaviour. Changed, four. (1) On the phone the icon was picked from the greeting's string key with the moon as the fallback, so an unknown key would have shown the moon silently; the part of the day is now an enum and its icon comes from a `when` without `else`, so a new part does not compile without an icon, as on Windows. (2) The semantics value that lets a screen test read the title icon's name is internal to the app module. (3) A local on the Home screen no longer has the name of the function it calls. (4) D437 says that the Home title's icon was later revised by D440. Not changed, three, each for a reason found in the code: the sunrise's left ray is not the mirror of the right one because Google's source is not symmetric (the written corners match the source's rectangles under the source's matrices); the D439 row changed only its line ending, since the table's last row carries CRLF; the four names stay in the one `TitleIconName` union, since one component draws every title icon.
+
+**Paired with the Windows app (D431):** nothing to pair: the Windows mapping was already a `Record` over the four greeting keys, which does not compile with one missing.
+
+**Decision source:** the review's findings; no product decision. D440 stands as written.
+
+**Verification:** run by Claude on the final code of this branch, 2026-11-17: `bash scripts/android-gate.sh`: `android: 2119 tests passed`, drift, Kotlin models, strings and calendar vectors ok, exit 0. The Windows code did not change after its earlier run (90 files, 1160 tests passed; `pnpm typecheck` exit 0). Seen by hand on the emulator before this round: the sunrise beside the morning greeting on the manager's Home, dark mode, Hebrew. The other three icons and the Windows title were not seen in a signed-in app.
+
+**Open questions / blockers:** none new.
+
+**Next action:** the review of the new head, the record, the merge of PR #127; then the plan for L16.
+
+**Commit or PR / uncommitted work:** branch `feat/greeting-icons`, PR #127, commit `fix: review round 1 of PR #127, the part of the day is an enum`. Nothing uncommitted.

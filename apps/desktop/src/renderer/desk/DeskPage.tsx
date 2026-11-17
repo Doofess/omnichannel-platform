@@ -10,7 +10,7 @@ import { Button } from '../ui/Button';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { DeskApprovals } from './DeskApprovals';
 import { DeskToday } from './DeskToday';
-import { greetingKey, msToNextGreeting, type GreetingKey } from './greeting';
+import { GREETING_ICON, greetingKey, msToNextGreeting, type GreetingKey } from './greeting';
 import './desk.css';
 import { TitleIcon } from '../ui/TitleIcon';
 
@@ -60,7 +60,7 @@ export function DeskPage({
   return (
     <div className="desk">
       <h1 id="desk-title" className="desk-title page-title" data-testid="desk-title">
-        <TitleIcon name="home" />
+        <TitleIcon name={GREETING_ICON[key]} />
         {name ? t('greeting.named', { greeting: t(key), name }) : t(key)}
       </h1>
       <div className="desk-col">

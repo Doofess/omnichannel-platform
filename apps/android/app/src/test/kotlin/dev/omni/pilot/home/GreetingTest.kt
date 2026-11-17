@@ -6,6 +6,7 @@ import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.meJson
+import dev.omni.pilot.ui.TitleIcons
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -28,6 +29,15 @@ class GreetingTest {
             Case(21, 59, K.GREETING_EVENING), Case(22, 0, K.GREETING_NIGHT), Case(0, 0, K.GREETING_NIGHT),
         )
         for (day in days) for (c in cases) assertEquals("$day ${c.h}:${c.m}", c.key, greetingKey(at(day, c.h, c.m)))
+    }
+
+    @Test fun `each part of the day has its icon, sunrise, sun, moon behind a cloud and moon`() {
+        assertEquals(TitleIcons.WbTwilight, dayPart(at("2026-01-15", 5)).icon)
+        assertEquals(TitleIcons.WbSunny, dayPart(at("2026-01-15", 12)).icon)
+        assertEquals(TitleIcons.NightsStay, dayPart(at("2026-01-15", 17)).icon)
+        assertEquals(TitleIcons.Bedtime, dayPart(at("2026-01-15", 22)).icon)
+        assertEquals(TitleIcons.Bedtime, dayPart(at("2026-01-15", 4, 59)).icon)
+        assertEquals(DayPart.entries.map { it.key }, listOf(K.GREETING_MORNING, K.GREETING_AFTERNOON, K.GREETING_EVENING, K.GREETING_NIGHT))
     }
 
     @Test fun `the next change is the next boundary strictly after now`() {

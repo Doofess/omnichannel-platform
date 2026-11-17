@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { greetingKey, msToNextGreeting } from '../../../src/renderer/desk/greeting';
+import { GREETING_ICON, greetingKey, msToNextGreeting } from '../../../src/renderer/desk/greeting';
 
 const at = (iso: string) => new Date(iso);
 const H = 3_600_000;
@@ -20,6 +20,17 @@ describe('greetingKey (hours read in Asia/Jerusalem)', () => {
     ['2026-07-01T19:00:00Z', 'greeting.night'], // summer 22:00
   ] as const)('%s is %s', (iso, key) => {
     expect(greetingKey(at(iso))).toBe(key);
+  });
+});
+
+describe('GREETING_ICON', () => {
+  it('is sunrise, sun, moon behind a cloud and moon', () => {
+    expect(GREETING_ICON).toEqual({
+      'greeting.morning': 'wb_twilight',
+      'greeting.afternoon': 'wb_sunny',
+      'greeting.evening': 'nights_stay',
+      'greeting.night': 'bedtime',
+    });
   });
 });
 
