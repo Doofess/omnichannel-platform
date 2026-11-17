@@ -35,7 +35,7 @@ export function registerWindowIpc(): void {
   });
 }
 
-export function createMainWindow(appVersion: string, branch: { pilotBranchId: string; whatsAppUrl: string }): BrowserWindow {
+export function createMainWindow(appVersion: string, branch: { pilotBranchId: string }): BrowserWindow {
   const theme = deviceTheme();
   const win = new BrowserWindow({
     width: 1280,
@@ -55,7 +55,6 @@ export function createMainWindow(appVersion: string, branch: { pilotBranchId: st
       additionalArguments: [
         `--desktop-app-version=${appVersion}`,
         `--desktop-pilot-branch-id=${branch.pilotBranchId}`,
-        `--desktop-branch-whatsapp-url=${branch.whatsAppUrl}`,
       ],
     },
   });
@@ -67,12 +66,12 @@ export function createMainWindow(appVersion: string, branch: { pilotBranchId: st
   contents.on('will-navigate', blockForeignNavigation);
   contents.on('will-redirect', blockForeignNavigation);
   contents.on('will-frame-navigate', (details) => blockForeignNavigation(details, details.url));
-  // The links that leave the app are the branch's own WhatsApp chat (the pending screen), wa.me chat links (the trainer
+  // The links that leave the app are wa.me chat links (the branch's own from the API, the trainer
   // reminder) and what `isExternalHref` allows (staff social profiles, the branch's map links, the OpenStreetMap
   // credit); `externalTarget` decides. They open in the browser. The window itself is never opened.
   contents.setWindowOpenHandler(({ url }) => {
     // The browser gets the parsed address of a link, never the raw text that was checked.
-    const target = externalTarget(url, branch.whatsAppUrl);
+    const target = externalTarget(url);
     if (target) void shell.openExternal(target);
     return { action: 'deny' };
   });

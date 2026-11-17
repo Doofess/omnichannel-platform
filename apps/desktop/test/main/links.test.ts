@@ -1,3 +1,4 @@
+import { whatsappUrl } from '@omni/booking-domain/profile';
 import { googleMapsCheckHref } from '@omni/client-core';
 import { describe, expect, it } from 'vitest';
 import { externalTarget, isExternalHref, isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
@@ -105,24 +106,25 @@ describe('isExternalHref', () => {
 });
 
 describe('externalTarget (what the window open handler opens)', () => {
-  const branchChat = 'https://wa.me/97235550101';
-
-  it('opens the branch chat and wa.me chats', () => {
-    expect(externalTarget(branchChat, branchChat)).toBe(branchChat);
-    expect(externalTarget('https://wa.me/972501234567?text=hi', branchChat)).toBe('https://wa.me/972501234567?text=hi');
+  it('opens a wa.me chat, including the link the API builds for a branch number', () => {
+    expect(externalTarget(whatsappUrl('+972501234567'))).toBe('https://wa.me/972501234567');
+    expect(externalTarget(whatsappUrl('+97235550101'))).toBe('https://wa.me/97235550101');
+    expect(externalTarget('https://wa.me/972501234567?text=hi')).toBe('https://wa.me/972501234567?text=hi');
   });
 
   it('a Waze link from the renderer opens in the browser with the parsed href', () => {
-    expect(externalTarget('HTTPS://WAZE.COM/ul?ll=32.07,34.78&navigate=yes', branchChat)).toBe('https://waze.com/ul?ll=32.07,34.78&navigate=yes');
+    expect(externalTarget('HTTPS://WAZE.COM/ul?ll=32.07,34.78&navigate=yes')).toBe('https://waze.com/ul?ll=32.07,34.78&navigate=yes');
   });
 
   it('an instagram profile opens', () => {
-    expect(externalTarget('https://www.instagram.com/dana', branchChat)).toBe('https://www.instagram.com/dana');
+    expect(externalTarget('https://www.instagram.com/dana')).toBe('https://www.instagram.com/dana');
   });
 
   it('https://instagram.com.evil/x and javascript: are not opened', () => {
-    expect(externalTarget('https://instagram.com.evil/x', branchChat)).toBeNull();
-    expect(externalTarget('javascript:alert(1)', branchChat)).toBeNull();
-    expect(externalTarget('tel:+972501234567', branchChat)).toBeNull();
+    expect(externalTarget('https://instagram.com.evil/x')).toBeNull();
+    expect(externalTarget('javascript:alert(1)')).toBeNull();
+    expect(externalTarget('tel:+972501234567')).toBeNull();
+    expect(externalTarget('https://example.com/chat')).toBeNull();
+    expect(externalTarget('https://wa.me/972501234567/extra')).toBeNull();
   });
 });

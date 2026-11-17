@@ -7,6 +7,7 @@ import { TextField } from '../ui/TextField';
 import { AuthCard } from './AuthCard';
 import { CodeEntry, type Refusal } from './CodeEntry';
 import { isFailure, normalizePhone, problemCode, retryAfter, useFailureText, useSingleFlight } from './support';
+import { useBranchWhatsApp } from './useBranchWhatsApp';
 
 /**
  * Phone number plus WhatsApp code, the one way in for a person this PC does not remember (D376). The code screen is
@@ -37,7 +38,7 @@ export function PhoneSignIn({
   const [challenge, setChallenge] = useState<DesktopChallenge | null>(null);
   const [error, setError] = useState<string | null>(null);
   const accountId = useRef<string | null>(null);
-  const whatsapp = bridge.branch.whatsAppUrl;
+  const whatsapp = useBranchWhatsApp(bridge.branch.pilotBranchId);
 
   const problemText = (code: string) => failureText({ ok: false, problem: { status: 400, code, fieldErrors: [] } });
 
@@ -113,7 +114,7 @@ export function PhoneSignIn({
           <Button variant="primary" type="submit" busy={pending}>
             {deskOnly ? t('deskPending.title') : t('phone.send')}
           </Button>
-          {whatsapp.startsWith('https://') ? (
+          {whatsapp ? (
             <a className="btn btn-secondary" href={whatsapp} target="_blank" rel="noreferrer">
               {t('pending.whatsapp')}
             </a>

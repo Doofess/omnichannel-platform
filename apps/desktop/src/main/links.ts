@@ -84,10 +84,10 @@ export function isExternalHref(url: string): string | null {
 }
 
 /**
- * What the window open handler gives the browser for a link the renderer asked to open, else null. The branch's own
- * WhatsApp address is opened as it is; everything else as the parsed href of what passes its check.
+ * What the window open handler gives the browser for a link the renderer asked to open, else null. It is always the
+ * parsed href of a link that passes its check: a wa.me chat link (the branch's own from the API, a trainer reminder)
+ * or an allowed external address.
  */
-export function externalTarget(url: string, branchWhatsAppUrl: string): string | null {
-  if (url === branchWhatsAppUrl && url.startsWith('https://')) return url;
+export function externalTarget(url: string): string | null {
   return whatsAppChatHref(url) ?? isExternalHref(url);
 }

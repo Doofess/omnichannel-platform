@@ -50,6 +50,25 @@ describe('api bridge', () => {
     expect(await bridge.call('me', [])).toMatchObject({ ok: false, problem: { status: 401, code: 'UNAUTHENTICATED' } });
   });
 
+  it('publicBranch is answered before sign-in by the anonymous client, and nothing else is', async () => {
+    const publicBranch = vi.fn(async () => ({ whatsapp_url: 'https://wa.me/972501234567' }));
+    const me = vi.fn(async () => ({}));
+    const anonymous = { publicBranch, me };
+    const bridge = createApiBridge(() => null, () => anonymous);
+    expect(await bridge.call('publicBranch', ['b1'])).toEqual({ ok: true, data: { whatsapp_url: 'https://wa.me/972501234567' } });
+    expect(publicBranch).toHaveBeenCalledWith('b1');
+    expect(await bridge.call('me', [])).toMatchObject({ ok: false, problem: { status: 401, code: 'UNAUTHENTICATED' } });
+    expect(me).not.toHaveBeenCalled();
+  });
+
+  it('with a session, publicBranch goes through the session client', async () => {
+    const session = { publicBranch: vi.fn(async () => 'session') };
+    const anonymous = { publicBranch: vi.fn(async () => 'anonymous') };
+    const bridge = createApiBridge(() => session, () => anonymous);
+    expect(await bridge.call('publicBranch', ['b1'])).toEqual({ ok: true, data: 'session' });
+    expect(anonymous.publicBranch).not.toHaveBeenCalled();
+  });
+
   it('ApiProblem becomes a serialisable problem', async () => {
     const problem = new ApiProblem({
       status: 429,

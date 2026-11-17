@@ -244,7 +244,7 @@ export interface UpdateStatus {
 export interface DesktopBridge {
   appVersion: string;
   /** Build-time branch settings. Neither value is a secret; both are fixed for the life of the window. */
-  branch: { pilotBranchId: string; whatsAppUrl: string };
+  branch: { pilotBranchId: string };
   window: {
     platform: 'win32';
     setTitleBarTheme(theme: TitleBarTheme): Promise<void>;

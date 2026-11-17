@@ -3,12 +3,8 @@ import { useEffect, useRef } from 'react';
 import { useBridge, useT } from '../app/Providers';
 import 'leaflet/dist/leaflet.css';
 import './branchEdit.css';
+import { mapStart } from './mapStart';
 
-export type MapPin = { lat: number; lng: number };
-
-// The branch address area (Sarona, Tel Aviv): where the map starts when there is no pin yet.
-const SARONA: MapPin = { lat: 32.0717, lng: 34.7865 };
-const START_ZOOM = 16;
 const OSM_COPYRIGHT = 'https://www.openstreetmap.org/copyright';
 /** A yellow dot with a black rim, drawn in CSS (no marker images; the default Leaflet ones are not used). */
 const pinIcon = () => L.divIcon({ className: 'map-pin', html: '<span></span>', iconSize: [28, 28], iconAnchor: [14, 14] });
@@ -28,15 +24,15 @@ export function MapPicker({ lat, lng, onPick }: { lat: number | null; lng: numbe
   const marker = useRef<L.Marker | null>(null);
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
-  // The first render's pin decides where the map opens; later pins move it only when they leave the view.
-  const start = useRef<MapPin>(lat !== null && lng !== null ? { lat, lng } : SARONA);
+  // The first render's pin decides where the map opens (the city when there is none); later pins move it only when they leave the view.
+  const start = useRef(mapStart(lat, lng));
 
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
     const m = L.map(el, {
-      center: [start.current.lat, start.current.lng],
-      zoom: START_ZOOM,
+      center: [start.current.center.lat, start.current.center.lng],
+      zoom: start.current.zoom,
       minZoom: 2,
       maxZoom: 19,
       maxBounds: [

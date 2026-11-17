@@ -148,7 +148,10 @@ if (!app.requestSingleInstanceLock()) {
       emitIdleWarning: (secondsLeft) => send(CHANNELS.idleWarning, secondsLeft),
       idleMinutes: () => settings?.idleMinutes() ?? 15,
     });
-    const api = createApiBridge(() => service.client());
+    const api = createApiBridge(
+      () => service.client(),
+      () => service.publicClient(),
+    );
     settings = createSettings(
       userData,
       async () => (await api.call('me', [])) as BridgeResult<Me>,
@@ -228,7 +231,7 @@ if (!app.requestSingleInstanceLock()) {
       signedIn: () => service.client() !== null,
     });
     registerBridgeIpc({ auth: service, api, settings, inbox, media: { ...media, ...upload }, tiles, update: updates });
-    main = createMainWindow(app.getVersion(), { pilotBranchId: config.pilotBranchId, whatsAppUrl: config.branchWhatsAppUrl });
+    main = createMainWindow(app.getVersion(), { pilotBranchId: config.pilotBranchId });
     main.on('closed', () => {
       main = null;
     });

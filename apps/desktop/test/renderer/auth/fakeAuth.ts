@@ -26,6 +26,16 @@ const offUpdate = () => {
   };
 };
 
+/** The public branch read answers with this link (null for none), or with a failure when `link` is 'fail'. */
+export function branchLink(link: string | null | 'fail'): ReturnType<typeof vi.fn> {
+  const call = vi.fn(async (method: string) => {
+    if (method !== 'publicBranch') throw new Error('unexpected method ' + method);
+    return link === 'fail' ? problem('INTERNAL_ERROR', 500) : okResult({ whatsapp_url: link });
+  });
+  (window as unknown as { desktop: { api: { call: unknown } } }).desktop.api = { call };
+  return call;
+}
+
 /** window.desktop with every auth method a vi.fn; pass overrides for the ones a test cares about. */
 export function installAuth(over: Record<string, unknown> = {}, remembered: RememberedUser[] = []) {
   const auth = {
@@ -53,7 +63,9 @@ export function installAuth(over: Record<string, unknown> = {}, remembered: Reme
   w.desktop = {
     ...(w.desktop ?? {}),
     appVersion: '0.0.0',
-    branch: { pilotBranchId: 'b1', whatsAppUrl: 'https://wa.me/972500000000' },
+    branch: { pilotBranchId: 'b1' },
+    // A test that installed its own api keeps it; otherwise no link until a test gives one (see branchLink): the sign-in screens then show no WhatsApp button.
+    api: w.desktop?.api ?? { call: vi.fn().mockResolvedValue(okResult({ whatsapp_url: null })) },
     window: { platform: 'win32', setTitleBarTheme: vi.fn().mockResolvedValue(undefined) },
     auth,
     idle,
