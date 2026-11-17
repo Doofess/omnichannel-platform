@@ -32,6 +32,16 @@ describe('staff calendar', () => {
     expect(PX_PER_HOUR).toBe(72);
   });
 
+  it('the day arrows sit on the accent fill and draw the outline only (D445)', async () => {
+    installApi({ calendar: () => [], providers: () => [], observances: NO_OBS });
+    const host = mount();
+    await flush();
+    for (const svg of host.querySelectorAll('.cal-nav .cal-iconbtn svg')) {
+      expect(svg.querySelectorAll('path')).toHaveLength(1);
+      expect(svg.querySelector('path[opacity]')).toBeNull();
+    }
+  });
+
   it('the day buttons carry the previous and next carets', async () => {
     installApi({ calendar: () => [], providers: () => [], observances: NO_OBS });
     const host = mount();

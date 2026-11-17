@@ -15,7 +15,9 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasNoClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -67,6 +69,46 @@ class ButtonIconTest {
         val node = rule.onNodeWithTag("b").fetchSemanticsNode()
         assertEquals(null, node.config.getOrNull(SemanticsProperties.Text))
         assertEquals(null, node.config.getOrNull(SemanticsProperties.ContentDescription))
+    }
+
+    private fun drawn(tag: String) =
+        rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName]
+
+    @Test fun `a primary or danger button with an icon draws the outline only`() {
+        rule.setOmni(Lang.en) {
+            androidx.compose.foundation.layout.Column {
+                OmniButton("A", onClick = {}, icon = AppIcons.Plus, variant = ButtonVariant.Primary, modifier = Modifier.testTag("p"))
+                OmniButton("B", onClick = {}, icon = AppIcons.X, variant = ButtonVariant.Danger, modifier = Modifier.testTag("d"))
+            }
+        }
+        assertEquals("PlusOutline", drawnIn("p"))
+        assertEquals("XOutline", drawnIn("d"))
+    }
+
+    private fun drawnIn(button: String): String =
+        rule.onNode(hasTestTag("button-icon") and hasAnyAncestor(hasTestTag(button)), useUnmergedTree = true)
+            .fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName]
+
+    @Test fun `a secondary or quiet button with an icon keeps both tones`() {
+        rule.setOmni(Lang.en) {
+            androidx.compose.foundation.layout.Column {
+                OmniButton("A", onClick = {}, icon = AppIcons.Plus, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("s"))
+                OmniButton("B", onClick = {}, icon = AppIcons.X, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("q"))
+            }
+        }
+        assertEquals("Plus", drawnIn("s"))
+        assertEquals("X", drawnIn("q"))
+    }
+
+    @Test fun `a primary icon button draws the outline only and a secondary one both tones`() {
+        rule.setOmni(Lang.en) {
+            androidx.compose.foundation.layout.Column {
+                OmniIconButton(AppIcons.CaretLeft, "Back", onClick = {}, variant = ButtonVariant.Primary, modifier = Modifier.testTag("ip"))
+                OmniIconButton(AppIcons.PhoneCall, "Call", onClick = {}, modifier = Modifier.testTag("is"))
+            }
+        }
+        assertEquals("CaretLeftOutline", drawnIn("ip"))
+        assertEquals("PhoneCall", drawnIn("is"))
     }
 
     @Test fun `an icon button has the button role its description and a 48 dp target`() {

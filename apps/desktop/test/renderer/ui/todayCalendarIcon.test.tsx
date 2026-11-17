@@ -47,14 +47,23 @@ describe('the calendar icon with today\'s day (D445)', () => {
     expect(text.getAttribute('dominant-baseline')).toBe('central');
   });
 
-  it('a_day_left_open_across_midnight_changes_by_itself', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  it('a_day_left_open_across_midnight_changes_within_a_minute', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(new Date('2026-11-17T21:59:30Z')); // 23:59:30 in Israel
     const host = render(<Probe />);
     expect(host.querySelector('svg')!.getAttribute('data-day')).toBe('17');
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(31_000);
+      await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(host.querySelector('svg')!.getAttribute('data-day')).toBe('18');
+  });
+
+  it('the_day_is_read_by_one_plain_sixty_second_interval', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const interval = vi.spyOn(globalThis, 'setInterval');
+    const timeout = vi.spyOn(globalThis, 'setTimeout');
+    render(<Probe />);
+    expect(interval.mock.calls.map((c) => c[1])).toEqual([60_000]);
+    expect(timeout).not.toHaveBeenCalled();
   });
 });

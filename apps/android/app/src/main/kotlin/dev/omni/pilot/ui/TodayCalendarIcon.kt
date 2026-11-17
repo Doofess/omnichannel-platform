@@ -79,23 +79,27 @@ fun rememberTodayDay(): Int {
 fun TodayCalendarIcon(day: Int, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, size: Dp = 24.dp) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val steady = Density(density.density, fontScale = 1f)
     val style = LocalTextStyle.current
+    // Measured once per day, colour, icon size, density and text style; the Canvas only draws.
+    val sizePx = with(density) { size.toPx() }
+    val scale = sizePx / GRID
+    val layout = remember(day, tint, sizePx, density.density, style) {
+        val steady = Density(density.density, fontScale = 1f)
+        measurer.measure(
+            day.toString(),
+            style.copy(
+                color = tint,
+                fontSize = (TODAY_ICON_FONT * scale / steady.density).sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = TextUnit.Unspecified,
+                letterSpacing = TextUnit.Unspecified,
+            ),
+            density = steady,
+        )
+    }
     Box(modifier.size(size).semantics { this[TitleIconName] = AppIcons.CalendarBlank.name; this[TodayIconDay] = day }) {
         Icon(AppIcons.CalendarBlank, contentDescription = null, tint = tint, modifier = Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) {
-            val scale = this.size.width / GRID
-            val layout = measurer.measure(
-                day.toString(),
-                style.copy(
-                    color = tint,
-                    fontSize = (TODAY_ICON_FONT * scale / steady.density).sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = TextUnit.Unspecified,
-                    letterSpacing = TextUnit.Unspecified,
-                ),
-                density = steady,
-            )
             drawText(
                 layout,
                 topLeft = Offset(

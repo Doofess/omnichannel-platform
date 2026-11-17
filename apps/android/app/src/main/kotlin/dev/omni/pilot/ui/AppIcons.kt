@@ -290,11 +290,13 @@ object AppIcons {
         )
     }
 
-    private val outlines = java.util.concurrent.ConcurrentHashMap<ImageVector, ImageVector>()
+    private val outlines = java.util.concurrent.ConcurrentHashMap<String, ImageVector>()
 
-    /** The icon's outline alone, for an icon on its own filled accent disc, where the tone layer shows as a darker patch (D445). Built once from the icon's second path. */
-    fun outline(icon: ImageVector): ImageVector = outlines.getOrPut(icon) {
-        val line = icon.root[1] as VectorPath
+    /** The icon's outline alone, for an icon on its own filled accent disc, where the tone layer shows as a darker patch (D445). Built once per icon name from the icon's second path; refused unless the icon is exactly two paths. */
+    fun outline(icon: ImageVector): ImageVector = outlines.getOrPut(icon.name) {
+        val paths = icon.root.filterIsInstance<VectorPath>()
+        require(paths.size == 2 && icon.root.size == 2) { "${icon.name} is not exactly two paths (tone and outline)" }
+        val line = paths[1]
         ImageVector.Builder(icon.name + "Outline", 24.dp, 24.dp, 256f, 256f, autoMirror = icon.autoMirror)
             .addPath(pathData = line.pathData, fill = SolidColor(Color.Black)).build()
     }

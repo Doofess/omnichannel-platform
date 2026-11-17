@@ -51,6 +51,15 @@ class AppIconsTest {
         }
     }
 
+    @Test fun `a vector that is not exactly two paths is refused, naming the icon`() {
+        val one = androidx.compose.ui.graphics.vector.ImageVector.Builder("Odd", androidx.compose.ui.unit.Dp(24f), androidx.compose.ui.unit.Dp(24f), 256f, 256f)
+            .addPath(pathData = androidx.compose.ui.graphics.vector.addPathNodes("M0,0H8V8Z"), fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black))
+            .build()
+        val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { AppIcons.outline(one) }
+        assertTrue(e.message, e.message!!.contains("Odd"))
+        assertTrue(e.message, e.message!!.contains("two paths"))
+    }
+
     @Test fun `previous and next mirror in right-to-left`() {
         assertTrue(AppIcons.CaretLeft.autoMirror)
         assertTrue(AppIcons.CaretRight.autoMirror)

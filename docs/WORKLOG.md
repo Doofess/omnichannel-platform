@@ -4374,3 +4374,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** push and review again.
 
 **Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, one new commit, not pushed.
+
+## November 17, 2026 — Claude — review round 2 of PR 128 (D445)
+
+**Changed:** the outline rule now applies where the icon is drawn: on the phone `OmniButton` and `OmniIconButton` (primary and danger, which includes the `PeriodHeader` arrows), the selected `ChoiceChip` check and the floating add button; in Windows `Button` (primary and danger, decided in `ButtonIcon`) and the day arrows of the calendar, which sit on the accent fill. `AppIcons.outline` is keyed by the icon's name and refuses a vector that is not exactly two paths. The phone's date icon measures its number once per day, colour, size and density. The Windows date icon reads the day with `todayLocal` and a 60-second interval. `docs/pilot/LAUNCH_READINESS.md` gains an open item: the third-party notices must ship in both apps.
+
+**Decision source:** D445, review of PR 128.
+
+**Verification:** see the commit; checks run one after another on the branch head.
+
+**Open questions / blockers:** the colour pick rows (both apps) show their tick on the plain background, beside the colour dot and not on a colour fill, so they keep both tones; say if the tick should change anyway.
+
+**Next action:** push and review again.
+
+**Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, one new commit, not pushed.

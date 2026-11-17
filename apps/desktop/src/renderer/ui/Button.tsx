@@ -23,7 +23,7 @@ export function Button({
       disabled={disabled || busy}
       aria-busy={busy || undefined}
     >
-      {busy ? <Spinner size={16} /> : icon ? <ButtonIcon name={icon} /> : null}
+      {busy ? <Spinner size={16} /> : icon ? <ButtonIcon name={icon} filled={variant === 'primary' || variant === 'danger'} /> : null}
       {children}
     </button>
   );

@@ -14,6 +14,26 @@ describe('Button icon (D415)', () => {
     expect(button.textContent).toBe('New');
   });
 
+  it.each(['primary', 'danger'] as const)('a_%s_button_draws_its_icon_as_the_outline_only', (variant) => {
+    const svg = render(
+      <Button icon="add" variant={variant}>
+        New
+      </Button>,
+    ).querySelector('button svg')!;
+    expect(svg.querySelectorAll('path')).toHaveLength(1);
+    expect(svg.querySelector('path[opacity]')).toBeNull();
+  });
+
+  it.each(['secondary', 'quiet'] as const)('a_%s_button_draws_its_icon_with_both_tones', (variant) => {
+    const svg = render(
+      <Button icon="edit" variant={variant}>
+        Change
+      </Button>,
+    ).querySelector('button svg')!;
+    expect(svg.querySelectorAll('path')).toHaveLength(2);
+    expect(svg.querySelector('path[opacity]')).not.toBeNull();
+  });
+
   it('the_edit_icon_is_the_pencil', () => {
     const host = render(<Button icon="edit">Change</Button>);
     expect(host.querySelector('button')!.firstElementChild?.getAttribute('data-icon')).toBe('pencil-simple');

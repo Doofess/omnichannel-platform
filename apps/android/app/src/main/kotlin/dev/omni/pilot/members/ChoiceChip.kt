@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.ui.AppIcons
+import dev.omni.pilot.ui.drawsIcon
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 /** A pick chip (at least 48 dp tall); the chosen one is filled and carries a check mark. */
@@ -37,7 +38,9 @@ internal fun ChoiceChip(label: String, selected: Boolean, tag: String, onClick: 
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             // The mark is a silent icon: the selected semantics already say it, so it is not read aloud twice.
             if (selected) {
-                Icon(AppIcons.Check, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(20.dp))
+                // On the accent fill the check draws its outline only (D445).
+                val check = AppIcons.outline(AppIcons.Check)
+                Icon(check, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(20.dp).drawsIcon("$tag-icon", check))
                 Spacer(Modifier.width(6.dp))
             }
             Text(

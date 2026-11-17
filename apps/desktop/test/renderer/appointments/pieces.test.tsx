@@ -9,9 +9,9 @@ import { OverlapDialog } from '../../../src/renderer/appointments/OverlapDialog'
 import { TimePicker } from '../../../src/renderer/appointments/TimePicker';
 import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
 import { flush, installApi } from '../calendar/fakeApi';
+import { pointsTo } from '../ui/pointing';
 
 const en = { language: 'en', form_of_address: null } as const;
-import { pointsTo } from '../ui/pointing';
 const wrap = (ui: React.ReactNode) => render(<Providers me={en}>{ui}</Providers>);
 
 beforeEach(() => stubMatchMedia(() => false));
