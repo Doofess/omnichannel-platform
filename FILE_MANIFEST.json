@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 341592,
-      "sha256": "1da8a9455be2a7ebb264ec3648c98815f056b60a3b62057e30304b83728463aa"
+      "bytes": 343831,
+      "sha256": "84aad54886e90ec6abf256c930292c0c7b7e60297f004f67962cffcb08c36952"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 42497,
-      "sha256": "f0bfb81d7e6accb0c95103ad315a545fd5d8d8e8754819c39e5bbfa3f7332733"
+      "bytes": 43341,
+      "sha256": "f40b8826f2325ac0608622c9303cde2bd58b7e4713030158fa5724a6c75c5edc"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 55196,
-      "sha256": "8f6e80eaa36ce500c730e5f389ff0342e948993a8134799110e9fe77ca698032"
+      "bytes": 56198,
+      "sha256": "c0779b288d8d332109ccda47c1bf14418ffb580061c1c03958e669abb4e89439"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3222,6 +3222,11 @@
       "path": "docs/superpowers/plans/2026-11-17-names-two-languages.md",
       "bytes": 46325,
       "sha256": "07eb49e0e84f1bfa5f0d7184d4940f0f74237b64e26caa55fed85ef48cc124b4"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-17-android-change-list-4.md",
+      "bytes": 17577,
+      "sha256": "d2d215ceffdf7f9fc19ec37b6c2f5a5e68ae49da149590444965cf0e3a7cfacd"
     }
   ]
 }

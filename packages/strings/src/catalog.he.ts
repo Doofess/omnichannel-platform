@@ -17,6 +17,7 @@ export const he: Record<StringKey, HeEntry> = {
   'common.cancel': 'ביטול',
   'common.continue': 'המשך',
   'common.back': 'חזרה',
+  'common.choose': 'בחירה',
   'common.loading': 'טוען…',
   'common.networkError': g(
     'אין חיבור לאינטרנט. בדוק את החיבור ונסה שוב.',
@@ -341,6 +342,8 @@ export const he: Record<StringKey, HeEntry> = {
   'appointments.hiddenBefore': 'תורים נוספים לפני 06:00: {n}',
   'appointments.hiddenAfter': 'תורים נוספים אחרי 23:00: {n}',
   'appointments.providerPicker': 'בחירת נותן שירות',
+  'appointments.typeLabel': 'סוג התור',
+  'appointments.staffLabel': 'איש צוות',
   'appointments.addBooking': 'הוספת תור',
   'appointments.chooseMember': 'ניתן לבחור מתאמן/ת.',
   'appointments.memberSearch': 'חיפוש לפי שם או טלפון',
