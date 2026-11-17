@@ -354,6 +354,17 @@ object K {
     const val FEEDBACK_MEMBERSHIP_DEACTIVATED = "feedback.membershipDeactivated"
     const val FEEDBACK_MEMBERSHIP_EXPIRY = "feedback.membershipExpiry"
     const val FEEDBACK_CLIENT_NUMBER = "feedback.clientNumber"
+    const val FEEDBACK_NAMES = "feedback.names"
+    const val NAMES_HE = "names.he"
+    const val NAMES_EN = "names.en"
+    const val NAMES_HINT = "names.hint"
+    const val NAMES_ONE_REQUIRED = "names.oneRequired"
+    const val NAMES_HE_LETTERS = "names.heLetters"
+    const val NAMES_EN_LETTERS = "names.enLetters"
+    const val NAMES_EDIT = "names.edit"
+    const val NAMES_EDIT_TITLE = "names.editTitle"
+    const val NAMES_CONFIRM = "names.confirm"
+    const val NAMES_NONE = "names.none"
     const val MEMBER_EXPIRES = "member.expires"
     const val MEMBER_BADGE_ACTIVE = "member.badgeActive"
     const val MEMBER_BADGE_INACTIVE = "member.badgeInactive"
@@ -1223,6 +1234,17 @@ internal object CatalogEn {
         "feedback.membershipDeactivated" to "Membership deactivated",
         "feedback.membershipExpiry" to "Membership expiry updated",
         "feedback.clientNumber" to "Client number updated",
+        "feedback.names" to "Name updated",
+        "names.he" to "Full name in Hebrew",
+        "names.en" to "Full name in English",
+        "names.hint" to "Fill in at least one of the two.",
+        "names.oneRequired" to "Enter a name in Hebrew or in English.",
+        "names.heLetters" to "The Hebrew name must be in Hebrew letters.",
+        "names.enLetters" to "The English name must be in English letters.",
+        "names.edit" to "Edit name",
+        "names.editTitle" to "Edit the name of {name}",
+        "names.confirm" to "The name will be saved as: {he} / {en}.",
+        "names.none" to "(none)",
         "member.expires" to "Membership valid until {date}",
         "member.badgeActive" to "Active",
         "member.badgeInactive" to "Inactive",
@@ -1265,6 +1287,9 @@ internal object CatalogEn {
         "packages.confirm" to "Add the package",
         "extend.newDate" to "New expiry",
         "extend.confirm" to "Confirm the extension",
+    )
+
+    private fun part5(): Map<String, String> = mapOf(
         "packages.expiryPast" to "The expiry cannot be before today",
         "extend.dateInvalid" to "Choose a date after the current expiry",
         "feedback.packageAdded" to "Package added",
@@ -1276,9 +1301,6 @@ internal object CatalogEn {
         "consultant.pickRequired" to "Please choose a consultant",
         "consultant.none" to "There are no other consultants to choose.",
         "consultant.confirm" to "Confirm the change",
-    )
-
-    private fun part5(): Map<String, String> = mapOf(
         "feedback.consultantChanged" to "Assigned consultant changed to {name}",
         "member.upcoming" to "Upcoming appointments",
         "reassign.action" to "Change trainer",
@@ -1348,6 +1370,9 @@ internal object CatalogEn {
         "card.edit" to "Edit card",
         "card.manage" to "Manage visibility",
         "card.call" to "Call",
+    )
+
+    private fun part6(): Map<String, String> = mapOf(
         "card.whatsapp" to "WhatsApp",
         "card.certificates" to "Certificates",
         "card.links" to "Links",
@@ -1359,9 +1384,6 @@ internal object CatalogEn {
         "card.platform.youtube" to "YouTube",
         "card.platform.linkedin" to "LinkedIn",
         "card.platform.x" to "X",
-    )
-
-    private fun part6(): Map<String, String> = mapOf(
         "card.platform.threads" to "Threads",
         "card.platform.website" to "Website",
         "certificate.title" to "Certificate",
@@ -1431,6 +1453,9 @@ internal object CatalogEn {
         "branch.location.check" to "Check in Maps",
         "branch.location.remove" to "Remove pin",
         "branch.location.removeConfirm" to "Remove the map pin from the branch page?",
+    )
+
+    private fun part7(): Map<String, String> = mapOf(
         "branch.location.shortLink" to "Short links cannot be read. Open the link in Google Maps and paste the full address from the browser, or enter the coordinates.",
         "branch.location.unrecognised" to "No location found in this text. Paste a full Google Maps link or enter latitude and longitude.",
         "branch.location.dragHint" to "Drag the pin to the exact entrance.",
@@ -1442,9 +1467,6 @@ internal object CatalogEn {
         "colour.name.orange" to "Orange",
         "colour.name.berry" to "Berry",
         "colour.name.graphite" to "Graphite",
-    )
-
-    private fun part7(): Map<String, String> = mapOf(
         "colour.row" to "Colour",
         "colour.sheetTitle" to "Appointment colour",
         "colour.default" to "Default",
@@ -1514,6 +1536,9 @@ internal object CatalogEn {
         "auth.setPin.body" to "Choose four digits. Next time on this computer, tap your photo and type them.",
         "auth.setPin.repeat" to "Type the PIN again",
         "auth.setPin.mismatch" to "The two PINs are different. Try again.",
+    )
+
+    private fun part8(): Map<String, String> = mapOf(
         "auth.setPin.save" to "Save PIN",
         "auth.setPin.expired" to "Too much time has passed. A new WhatsApp code is needed to set your PIN.",
         "auth.loadFailed" to "We could not load the account.",
@@ -1525,9 +1550,6 @@ internal object CatalogEn {
         "calendar.view.label" to "Calendar view",
         "calendar.moreCount" to "+{n} more",
         "calendar.typeFilter" to "Appointment types",
-    )
-
-    private fun part8(): Map<String, String> = mapOf(
         "calendar.provider" to "Provider",
         "calendar.allProviders" to "All providers",
         "calendar.detail.member" to "Member",
@@ -1597,6 +1619,9 @@ internal object CatalogEn {
         "feedback.cancelledRequested" to "Cancelled; request sent",
         "sales.title" to "Sales",
         "sales.tabTotals" to "Monthly totals",
+    )
+
+    private fun part9(): Map<String, String> = mapOf(
         "sales.tabPrices" to "Price list",
         "sales.from" to "From",
         "sales.to" to "To",
@@ -1608,9 +1633,6 @@ internal object CatalogEn {
         "sales.personalAmount" to "Personal (₪)",
         "sales.couplesPackages" to "Couples packages",
         "sales.couplesAmount" to "Couples (₪)",
-    )
-
-    private fun part9(): Map<String, String> = mapOf(
         "sales.freeWorkouts" to "Free workouts",
         "sales.rangeOrder" to "The start month is after the end month.",
         "sales.rangeTooLong" to "Up to 24 months.",
@@ -1680,6 +1702,9 @@ internal object CatalogEn {
         "purchases.freeCounts" to "Free workouts: personal {personal} · couples {couples}",
         "purchases.empty" to "No purchases yet.",
         "purchases.freeItem" to "Free workout, {kind}",
+    )
+
+    private fun part10(): Map<String, String> = mapOf(
         "purchases.soldBy" to "Sold by {name}",
         "purchases.givenBy" to "Given by {name}",
         "purchases.imported" to "Imported from the previous system",
@@ -1691,9 +1716,6 @@ internal object CatalogEn {
         "update.confirm" to "Update and restart",
         "update.downloading" to "Downloading the update… {percent}%",
         "update.installing" to "Installing the update…",
-    )
-
-    private fun part10(): Map<String, String> = mapOf(
         "update.failed" to "The update could not be downloaded. Try again later.",
         "update.startTitle" to "Updating the app",
         "update.requiredTitle" to "Update required",
@@ -2113,6 +2135,17 @@ internal object CatalogHe {
         "feedback.membershipDeactivated" to HeEntry.Plain("המנוי הושבת"),
         "feedback.membershipExpiry" to HeEntry.Plain("תוקף המנוי עודכן"),
         "feedback.clientNumber" to HeEntry.Plain("מספר הלקוח עודכן"),
+        "feedback.names" to HeEntry.Plain("השם עודכן"),
+        "names.he" to HeEntry.Plain("שם מלא בעברית"),
+        "names.en" to HeEntry.Plain("שם מלא באנגלית"),
+        "names.hint" to HeEntry.Plain("צריך למלא לפחות אחד מהשניים."),
+        "names.oneRequired" to HeEntry.Plain("צריך למלא שם בעברית או באנגלית."),
+        "names.heLetters" to HeEntry.Plain("השם בעברית צריך להיות באותיות עבריות."),
+        "names.enLetters" to HeEntry.Plain("השם באנגלית צריך להיות באותיות לועזיות."),
+        "names.edit" to HeEntry.Plain("עריכת השם"),
+        "names.editTitle" to HeEntry.Plain("עריכת השם של {name}"),
+        "names.confirm" to HeEntry.Plain("השם יישמר כך: {he} / {en}."),
+        "names.none" to HeEntry.Plain("(ללא)"),
         "member.expires" to HeEntry.Plain("המנוי בתוקף עד {date}"),
         "member.badgeActive" to HeEntry.Forms("פעיל", "פעילה", "פעיל/ה"),
         "member.badgeInactive" to HeEntry.Forms("לא פעיל", "לא פעילה", "לא פעיל/ה"),
@@ -2155,6 +2188,9 @@ internal object CatalogHe {
         "packages.confirm" to HeEntry.Plain("הוספת החבילה"),
         "extend.newDate" to HeEntry.Plain("תוקף חדש"),
         "extend.confirm" to HeEntry.Plain("אישור ההארכה"),
+    )
+
+    private fun part5(): Map<String, HeEntry> = mapOf(
         "packages.expiryPast" to HeEntry.Plain("התוקף לא יכול להיות לפני היום"),
         "extend.dateInvalid" to HeEntry.Plain("יש לבחור תאריך אחרי התוקף הנוכחי"),
         "feedback.packageAdded" to HeEntry.Plain("החבילה נוספה"),
@@ -2166,9 +2202,6 @@ internal object CatalogHe {
         "consultant.pickRequired" to HeEntry.Plain("צריך לבחור יועץ"),
         "consultant.none" to HeEntry.Plain("אין יועצים אחרים לבחירה."),
         "consultant.confirm" to HeEntry.Plain("אישור השינוי"),
-    )
-
-    private fun part5(): Map<String, HeEntry> = mapOf(
         "feedback.consultantChanged" to HeEntry.Plain("היועץ הקבוע הוחלף ל{name}"),
         "member.upcoming" to HeEntry.Plain("תורים קרובים"),
         "reassign.action" to HeEntry.Plain("החלפת מאמן"),
@@ -2238,6 +2271,9 @@ internal object CatalogHe {
         "card.edit" to HeEntry.Plain("עריכת הכרטיס"),
         "card.manage" to HeEntry.Plain("ניהול נראות"),
         "card.call" to HeEntry.Plain("התקשרות"),
+    )
+
+    private fun part6(): Map<String, HeEntry> = mapOf(
         "card.whatsapp" to HeEntry.Plain("וואטסאפ"),
         "card.certificates" to HeEntry.Plain("תעודות"),
         "card.links" to HeEntry.Plain("קישורים"),
@@ -2249,9 +2285,6 @@ internal object CatalogHe {
         "card.platform.youtube" to HeEntry.Plain("YouTube"),
         "card.platform.linkedin" to HeEntry.Plain("LinkedIn"),
         "card.platform.x" to HeEntry.Plain("X"),
-    )
-
-    private fun part6(): Map<String, HeEntry> = mapOf(
         "card.platform.threads" to HeEntry.Plain("Threads"),
         "card.platform.website" to HeEntry.Plain("אתר"),
         "certificate.title" to HeEntry.Plain("תעודה"),
@@ -2321,6 +2354,9 @@ internal object CatalogHe {
         "branch.location.check" to HeEntry.Plain("בדיקה ב-Maps"),
         "branch.location.remove" to HeEntry.Plain("הסרת הסיכה"),
         "branch.location.removeConfirm" to HeEntry.Plain("להסיר את סיכת המפה מדף הסניף?"),
+    )
+
+    private fun part7(): Map<String, HeEntry> = mapOf(
         "branch.location.shortLink" to HeEntry.Plain("לא ניתן לקרוא קישור מקוצר. ניתן לפתוח אותו ב-Google Maps ולהדביק את הכתובת המלאה מהדפדפן, או להזין קואורדינטות."),
         "branch.location.unrecognised" to HeEntry.Plain("לא נמצא מיקום בטקסט הזה. ניתן להדביק קישור מלא של Google Maps או להזין קו רוחב וקו אורך."),
         "branch.location.dragHint" to HeEntry.Plain("ניתן לגרור את הסיכה אל הכניסה המדויקת."),
@@ -2332,9 +2368,6 @@ internal object CatalogHe {
         "colour.name.orange" to HeEntry.Plain("כתום"),
         "colour.name.berry" to HeEntry.Plain("פטל"),
         "colour.name.graphite" to HeEntry.Plain("אפור פחם"),
-    )
-
-    private fun part7(): Map<String, HeEntry> = mapOf(
         "colour.row" to HeEntry.Plain("צבע"),
         "colour.sheetTitle" to HeEntry.Plain("צבע התור"),
         "colour.default" to HeEntry.Plain("ברירת מחדל"),
@@ -2404,6 +2437,9 @@ internal object CatalogHe {
         "auth.setPin.body" to HeEntry.Forms("בחר ארבע ספרות. בפעם הבאה במחשב הזה ניתן ללחוץ על התמונה ולהקליד אותן.", "בחרי ארבע ספרות. בפעם הבאה במחשב הזה ניתן ללחוץ על התמונה ולהקליד אותן.", "בחר/י ארבע ספרות. בפעם הבאה במחשב הזה ניתן ללחוץ על התמונה ולהקליד אותן."),
         "auth.setPin.repeat" to HeEntry.Forms("הקלד שוב את הקוד האישי", "הקלידי שוב את הקוד האישי", "הקלד/י שוב את הקוד האישי"),
         "auth.setPin.mismatch" to HeEntry.Plain("שני הקודים שונים. ניתן לנסות שוב."),
+    )
+
+    private fun part8(): Map<String, HeEntry> = mapOf(
         "auth.setPin.save" to HeEntry.Plain("שמירת הקוד האישי"),
         "auth.setPin.expired" to HeEntry.Plain("עבר זמן רב מדי. כדי לקבוע קוד אישי נדרש קוד אימות חדש בוואטסאפ."),
         "auth.loadFailed" to HeEntry.Plain("לא הצלחנו לטעון את החשבון."),
@@ -2415,9 +2451,6 @@ internal object CatalogHe {
         "calendar.view.label" to HeEntry.Plain("תצוגת יומן"),
         "calendar.moreCount" to HeEntry.Plain("+{n} נוספים"),
         "calendar.typeFilter" to HeEntry.Plain("סוגי פגישות"),
-    )
-
-    private fun part8(): Map<String, HeEntry> = mapOf(
         "calendar.provider" to HeEntry.Plain("נותן שירות"),
         "calendar.allProviders" to HeEntry.Plain("כל נותני השירות"),
         "calendar.detail.member" to HeEntry.Plain("מתאמן/ת"),
@@ -2487,6 +2520,9 @@ internal object CatalogHe {
         "feedback.cancelledRequested" to HeEntry.Plain("התור בוטל והבקשה נשלחה"),
         "sales.title" to HeEntry.Plain("מכירות"),
         "sales.tabTotals" to HeEntry.Plain("סיכום חודשי"),
+    )
+
+    private fun part9(): Map<String, HeEntry> = mapOf(
         "sales.tabPrices" to HeEntry.Plain("מחירון"),
         "sales.from" to HeEntry.Plain("מחודש"),
         "sales.to" to HeEntry.Plain("עד חודש"),
@@ -2498,9 +2534,6 @@ internal object CatalogHe {
         "sales.personalAmount" to HeEntry.Plain("אישי (₪)"),
         "sales.couplesPackages" to HeEntry.Plain("חבילות זוגיות"),
         "sales.couplesAmount" to HeEntry.Plain("זוגי (₪)"),
-    )
-
-    private fun part9(): Map<String, HeEntry> = mapOf(
         "sales.freeWorkouts" to HeEntry.Plain("אימוני מתנה"),
         "sales.rangeOrder" to HeEntry.Plain("חודש ההתחלה מאוחר מחודש הסיום."),
         "sales.rangeTooLong" to HeEntry.Plain("עד 24 חודשים."),
@@ -2570,6 +2603,9 @@ internal object CatalogHe {
         "purchases.freeCounts" to HeEntry.Plain("אימוני מתנה: אישי {personal} · זוגי {couples}"),
         "purchases.empty" to HeEntry.Plain("אין רכישות עדיין."),
         "purchases.freeItem" to HeEntry.Plain("אימון מתנה, {kind}"),
+    )
+
+    private fun part10(): Map<String, HeEntry> = mapOf(
         "purchases.soldBy" to HeEntry.Plain("נמכר על ידי {name}"),
         "purchases.givenBy" to HeEntry.Plain("ניתן על ידי {name}"),
         "purchases.imported" to HeEntry.Plain("יובא מהמערכת הקודמת"),
@@ -2581,9 +2617,6 @@ internal object CatalogHe {
         "update.confirm" to HeEntry.Plain("עדכון והפעלה מחדש"),
         "update.downloading" to HeEntry.Plain("הורדת העדכון… {percent}%"),
         "update.installing" to HeEntry.Plain("התקנת העדכון…"),
-    )
-
-    private fun part10(): Map<String, HeEntry> = mapOf(
         "update.failed" to HeEntry.Plain("לא ניתן היה להוריד את העדכון. כדאי לנסות שוב מאוחר יותר."),
         "update.startTitle" to HeEntry.Plain("האפליקציה מתעדכנת"),
         "update.requiredTitle" to HeEntry.Plain("נדרש עדכון"),
@@ -2647,6 +2680,7 @@ internal object ErrorsEn {
         "INVALID_REQUEST" to "The request is not valid.",
         "PHONE_INVALID" to "The phone number is not valid. Check it and try again.",
         "CLIENT_NUMBER_INVALID" to "The client number must be 4 or 5 digits. Check it and try again.",
+        "NAME_INVALID" to "The name is not valid.",
         "TYPE_INVALID" to "The appointment type is not valid.",
         "WINDOW_INVALID" to "The time range is not valid.",
         "INVALID_LOCAL_TIME" to "That time is not valid on this date because of the clock change.",
@@ -2723,10 +2757,10 @@ internal object ErrorsEn {
         "IMPORT_ALREADY_EXISTS" to "This import already exists.",
         "IMPORT_NOT_VALIDATED" to "The import has not been validated yet.",
         "IMPORT_APPROVAL_REQUIRED" to "The import is waiting for manager approval.",
-        "IMPORT_COLLISION" to "The import conflicts with existing data.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "IMPORT_COLLISION" to "The import conflicts with existing data.",
         "IMPORT_INVALID" to "The import file is not valid.",
         "IMPORT_STALE" to "The import is out of date. It needs validating again.",
         "POLICY_UNRESOLVED" to "This rule has not been defined yet.",
@@ -2769,6 +2803,7 @@ internal object ErrorsHe {
     private fun part0(): Map<String, HeEntry> = mapOf(
         "INVALID_REQUEST" to HeEntry.Plain("הבקשה אינה תקינה."),
         "PHONE_INVALID" to HeEntry.Forms("מספר הטלפון אינו תקין. בדוק אותו ונסה שוב.", "מספר הטלפון אינו תקין. בדקי אותו ונסי שוב.", "מספר הטלפון אינו תקין. בדוק/י אותו ונסה/י שוב."),
+        "NAME_INVALID" to HeEntry.Plain("השם אינו תקין."),
         "CLIENT_NUMBER_INVALID" to HeEntry.Forms("מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק אותו ונסה שוב.", "מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדקי אותו ונסי שוב.", "מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק/י אותו ונסה/י שוב."),
         "TYPE_INVALID" to HeEntry.Plain("סוג התור אינו תקין."),
         "WINDOW_INVALID" to HeEntry.Plain("טווח הזמן אינו תקין."),
@@ -2846,10 +2881,10 @@ internal object ErrorsHe {
         "IMPORT_ALREADY_EXISTS" to HeEntry.Plain("הייבוא הזה כבר קיים."),
         "IMPORT_NOT_VALIDATED" to HeEntry.Plain("הייבוא טרם נבדק."),
         "IMPORT_APPROVAL_REQUIRED" to HeEntry.Plain("הייבוא ממתין לאישור מנהל."),
-        "IMPORT_COLLISION" to HeEntry.Plain("הייבוא מתנגש עם נתונים קיימים."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "IMPORT_COLLISION" to HeEntry.Plain("הייבוא מתנגש עם נתונים קיימים."),
         "IMPORT_INVALID" to HeEntry.Plain("קובץ הייבוא אינו תקין."),
         "IMPORT_STALE" to HeEntry.Plain("הייבוא כבר לא עדכני. צריך לבדוק אותו שוב."),
         "POLICY_UNRESOLVED" to HeEntry.Plain("הכלל הזה עדיין לא הוגדר."),

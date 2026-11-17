@@ -11,6 +11,7 @@ const g = (masculine: string, feminine: string, slash: string): Record<Form, str
 export const heErrors: Record<ErrorCode, HeEntry> = {
   INVALID_REQUEST: 'הבקשה אינה תקינה.',
   PHONE_INVALID: g('מספר הטלפון אינו תקין. בדוק אותו ונסה שוב.', 'מספר הטלפון אינו תקין. בדקי אותו ונסי שוב.', 'מספר הטלפון אינו תקין. בדוק/י אותו ונסה/י שוב.'),
+  NAME_INVALID: 'השם אינו תקין.',
   CLIENT_NUMBER_INVALID: g('מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק אותו ונסה שוב.', 'מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדקי אותו ונסי שוב.', 'מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק/י אותו ונסה/י שוב.'),
   TYPE_INVALID: 'סוג התור אינו תקין.',
   WINDOW_INVALID: 'טווח הזמן אינו תקין.',
@@ -128,6 +129,7 @@ export const enErrors: Record<ErrorCode, string> = {
   INVALID_REQUEST: 'The request is not valid.',
   PHONE_INVALID: 'The phone number is not valid. Check it and try again.',
   CLIENT_NUMBER_INVALID: 'The client number must be 4 or 5 digits. Check it and try again.',
+  NAME_INVALID: 'The name is not valid.',
   TYPE_INVALID: 'The appointment type is not valid.',
   WINDOW_INVALID: 'The time range is not valid.',
   INVALID_LOCAL_TIME: 'That time is not valid on this date because of the clock change.',

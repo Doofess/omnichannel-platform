@@ -1,5 +1,6 @@
 package dev.omni.pilot.ui
 
+import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 
 /**
@@ -37,8 +38,8 @@ private fun isEnglishName(s: String): Boolean {
 fun checkNames(he: String, en: String, storedHe: String? = null, storedEn: String? = null): NameCheck {
     val h = he.trim()
     val e = en.trim()
-    val heError = if (h.isNotEmpty() && h != (storedHe ?: "").trim() && !isHebrewName(h)) "names.heLetters" else null
-    val enError = if (e.isNotEmpty() && e != (storedEn ?: "").trim() && !isEnglishName(e)) "names.enLetters" else null
+    val heError = if (h.isNotEmpty() && h != (storedHe ?: "").trim() && !isHebrewName(h)) K.NAMES_HE_LETTERS else null
+    val enError = if (e.isNotEmpty() && e != (storedEn ?: "").trim() && !isEnglishName(e)) K.NAMES_EN_LETTERS else null
     return NameCheck(h.ifEmpty { null }, e.ifEmpty { null }, heError, enError, h.isEmpty() && e.isEmpty())
 }
 
