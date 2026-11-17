@@ -31,11 +31,13 @@ class GreetingTest {
         for (day in days) for (c in cases) assertEquals("$day ${c.h}:${c.m}", c.key, greetingKey(at(day, c.h, c.m)))
     }
 
-    @Test fun `each greeting has its icon, sunrise, sun, moon behind a cloud and moon`() {
-        assertEquals(TitleIcons.WbTwilight, greetingIcon(K.GREETING_MORNING))
-        assertEquals(TitleIcons.WbSunny, greetingIcon(K.GREETING_AFTERNOON))
-        assertEquals(TitleIcons.NightsStay, greetingIcon(K.GREETING_EVENING))
-        assertEquals(TitleIcons.Bedtime, greetingIcon(K.GREETING_NIGHT))
+    @Test fun `each part of the day has its icon, sunrise, sun, moon behind a cloud and moon`() {
+        assertEquals(TitleIcons.WbTwilight, dayPart(at("2026-01-15", 5)).icon)
+        assertEquals(TitleIcons.WbSunny, dayPart(at("2026-01-15", 12)).icon)
+        assertEquals(TitleIcons.NightsStay, dayPart(at("2026-01-15", 17)).icon)
+        assertEquals(TitleIcons.Bedtime, dayPart(at("2026-01-15", 22)).icon)
+        assertEquals(TitleIcons.Bedtime, dayPart(at("2026-01-15", 4, 59)).icon)
+        assertEquals(DayPart.entries.map { it.key }, listOf(K.GREETING_MORNING, K.GREETING_AFTERNOON, K.GREETING_EVENING, K.GREETING_NIGHT))
     }
 
     @Test fun `the next change is the next boundary strictly after now`() {

@@ -99,10 +99,10 @@ fun HomeScreen(
         shownAt = now()
         onPauseOrDispose {}
     }
-    val greetingKey = greetingKey(shownAt)
-    val greeting = str(greetingKey)
+    val part = dayPart(shownAt)
+    val greeting = str(part.key)
     val title = if (name.isNullOrBlank()) greeting else str(K.GREETING_NAMED, "greeting" to greeting, "name" to name)
-    Screen(title = title, icon = greetingIcon(greetingKey), modifier = modifier.testTag("home")) {
+    Screen(title = title, icon = part.icon, modifier = modifier.testTag("home")) {
         if (!vm.showsNext && !showsRequests && !vm.seesSales && !vm.seesStaff && !vm.seesDesk && !vm.booksTours && !vm.seesMembers) {
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen

@@ -4306,3 +4306,21 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the review and merge of this branch's pull request; then the plan for L16 (names in Hebrew and English), whose draft is ready.
 
 **Commit or PR / uncommitted work:** branch `feat/greeting-icons`, commit `feat: the Home title's icon follows the time of day (D440)`. Nothing uncommitted.
+
+## 2026-11-17 - Claude - Review round 1 of PR #127 (time-of-day icons, D440)
+
+**Changed files:** `apps/android/app/src/main/kotlin/dev/omni/pilot/home/Greeting.kt` (`DayPart`, `dayPart`, `DayPart.icon`; `greetingIcon` removed), `apps/android/app/src/main/kotlin/dev/omni/pilot/home/HomeScreen.kt`, `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/glass/GlassTopBar.kt` (`TitleIconName` is internal), `apps/android/app/src/test/kotlin/dev/omni/pilot/home/GreetingTest.kt`, `docs/DECISIONS.md` (D437 points to D440), this entry, `FILE_MANIFEST.json`.
+
+**What happened:** `/code-review high` of head `6d2be0f` reported seven points and no wrong behaviour. Changed, four. (1) On the phone the icon was picked from the greeting's string key with the moon as the fallback, so an unknown key would have shown the moon silently; the part of the day is now an enum and its icon comes from a `when` without `else`, so a new part does not compile without an icon, as on Windows. (2) The semantics value that lets a screen test read the title icon's name is internal to the app module. (3) A local on the Home screen no longer has the name of the function it calls. (4) D437 says that the Home title's icon was later revised by D440. Not changed, three, each for a reason found in the code: the sunrise's left ray is not the mirror of the right one because Google's source is not symmetric (the written corners match the source's rectangles under the source's matrices); the D439 row changed only its line ending, since the table's last row carries CRLF; the four names stay in the one `TitleIconName` union, since one component draws every title icon.
+
+**Paired with the Windows app (D431):** nothing to pair: the Windows mapping was already a `Record` over the four greeting keys, which does not compile with one missing.
+
+**Decision source:** the review's findings; no product decision. D440 stands as written.
+
+**Verification:** run by Claude on the final code of this branch, 2026-11-17: `bash scripts/android-gate.sh`: `android: 2119 tests passed`, drift, Kotlin models, strings and calendar vectors ok, exit 0. The Windows code did not change after its earlier run (90 files, 1160 tests passed; `pnpm typecheck` exit 0). Seen by hand on the emulator before this round: the sunrise beside the morning greeting on the manager's Home, dark mode, Hebrew. The other three icons and the Windows title were not seen in a signed-in app.
+
+**Open questions / blockers:** none new.
+
+**Next action:** the review of the new head, the record, the merge of PR #127; then the plan for L16.
+
+**Commit or PR / uncommitted work:** branch `feat/greeting-icons`, PR #127, commit `fix: review round 1 of PR #127, the part of the day is an enum`. Nothing uncommitted.

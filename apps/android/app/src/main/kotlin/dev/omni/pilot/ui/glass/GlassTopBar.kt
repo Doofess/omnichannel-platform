@@ -27,8 +27,8 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 
 val TopBarHeight = 56.dp
 
-/** The name of the icon a title bar draws, so a test can tell which one is on show; nothing reads it aloud. */
-val TitleIconName = SemanticsPropertyKey<String>("TitleIconName")
+/** The name of the icon a title bar draws, so this module's tests can tell which one is on show; nothing reads it aloud. */
+internal val TitleIconName = SemanticsPropertyKey<String>("TitleIconName")
 
 /** A floating glass title bar: optional navigation icon first, the title, then actions. Text uses `text` on the tint. */
 @Composable
