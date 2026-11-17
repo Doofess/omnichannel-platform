@@ -34,7 +34,6 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
-import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
 

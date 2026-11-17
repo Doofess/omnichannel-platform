@@ -8,9 +8,10 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The icons beside screen titles in the floating title bar (D437). Material Icons, outlined, 24 px
- * (google/material-design-icons, Apache 2.0), built from path data so the app needs no icon library. Each vector is built
- * the first time it is shown. The path strings are generated from one source file shared with the Windows app; do not edit
- * them by hand.
+ * (google/material-design-icons, Apache 2.0), built from path data: the icon library on the classpath
+ * (`material-icons-core`) has only five of them. Each vector is built the first time it is shown. The Windows app draws
+ * the same path strings (`apps/desktop/src/renderer/ui/TitleIcon.tsx`), and its test `titleIcon.test.tsx` fails when a
+ * shape there differs from the one here: change a shape in both files.
  */
 object TitleIcons {
     val Home: ImageVector by lazy {

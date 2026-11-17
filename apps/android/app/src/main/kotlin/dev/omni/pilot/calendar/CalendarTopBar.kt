@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -76,7 +77,7 @@ fun calendarTitle(view: CalendarView, selected: LocalDate): String {
 
 /**
  * The top row of the staff calendar and a member's appointments (D423, with the swipes of D422): the Appointments icon
- * (D437, decoration, tag `title-icon`) and the month on show as a
+ * (D437, decoration, tag `title-icon`; left out when the title would otherwise not fit its two lines) and the month on show as a
  * big bold title on the leading side (a heading for a screen reader, tag `calendar-title`), then, 8 dp apart at the other
  * end, the round 48 dp Today button when [onToday] is given (the accent fill with `onAccent` content, D418: a calendar mark
  * holding today's day of the month; tag `calendar-today`) and the round neutral view-menu button (a mark of six dots in a
@@ -95,15 +96,22 @@ fun CalendarTopBar(
     var open by remember { mutableStateOf(false) }
     val todayWord = str(K.APPOINTMENTS_TODAY)
     val menuWord = str(K.CALENDAR_VIEW_LABEL)
+    val title = calendarTitle(view, selected)
+    // The icon gives way to a title that needs its room (a week across two months on a narrow phone): once the title is
+    // cut with the icon beside it, the icon stays out until the title or the screen width changes.
+    var crowded by remember(title, LocalConfiguration.current.screenWidthDp) { mutableStateOf(false) }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(TitleIcons.DateRange, contentDescription = null, tint = c.text, modifier = Modifier.size(28.dp).testTag("title-icon"))
+        if (!crowded) {
+            Icon(TitleIcons.DateRange, contentDescription = null, tint = c.text, modifier = Modifier.size(28.dp).testTag("title-icon"))
+        }
         Text(
-            calendarTitle(view, selected),
+            title,
             color = c.text,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (it.hasVisualOverflow) crowded = true },
             modifier = Modifier.weight(1f).semantics { heading() }.testTag("calendar-title"),
         )
         if (onToday != null) {
