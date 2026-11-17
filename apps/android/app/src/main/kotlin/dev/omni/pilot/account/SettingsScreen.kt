@@ -106,7 +106,7 @@ fun SettingsScreen(
     val acting = resolveActingRole(roles, storedRole)
     val name = displayNameFor(me, branchId, acting)
 
-    Screen(title = str(K.SETTINGS_TITLE), icon = AppIcons.Gear, modifier = modifier) {
+    Screen(title = str(K.SETTINGS_TITLE), icon = AppIcons.GearSix, modifier = modifier) {
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
         OmniCard(onClick = null, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

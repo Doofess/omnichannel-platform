@@ -111,7 +111,7 @@ fun CalendarTopBar(
                 !measurer.measure(title, titleStyle, TextOverflow.Ellipsis, maxLines = 2, constraints = Constraints(maxWidth = left)).hasVisualOverflow
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (withIcon) {
-                    Icon(AppIcons.CalendarDots, contentDescription = null, tint = c.text, modifier = Modifier.size(28.dp).testTag("title-icon"))
+                    Icon(AppIcons.CalendarBlank, contentDescription = null, tint = c.text, modifier = Modifier.size(28.dp).testTag("title-icon"))
                 }
                 Text(
                     title,

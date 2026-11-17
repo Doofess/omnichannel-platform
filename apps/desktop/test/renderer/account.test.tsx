@@ -64,7 +64,7 @@ describe('settings page (D425, D426)', () => {
     install();
     const host = mount('trainer');
     await flush();
-    expect(host.querySelector('h1 > svg[data-icon="gear"]')).not.toBeNull();
+    expect(host.querySelector('h1 > svg[data-icon="gear-six"]')).not.toBeNull();
   });
 
   it('the_page_is_called_settings', async () => {

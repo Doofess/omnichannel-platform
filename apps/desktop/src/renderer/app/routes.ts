@@ -20,14 +20,14 @@ export const SECTION_LABEL: Record<Section, StringKey> = {
 /** The icon of each section, in the side menu and beside the page title (D437). */
 export const SECTION_ICON: Record<Section, TitleIconName> = {
   desk: 'house',
-  requests: 'check-circle',
-  calendar: 'calendar-dots',
+  requests: 'seal-check',
+  calendar: 'calendar-blank',
   members: 'users',
   sales: 'receipt',
-  staff: 'identification-badge',
+  staff: 'user-circle-gear',
   branch: 'map-pin',
   inbox: 'bell',
-  account: 'gear',
+  account: 'gear-six',
 };
 
 /** The sections the acting role sees, in sidebar order. `requests` shows only for a role with a request permission, `sales` only for one that may see sales (D328), `desk` for members.desk_verify and `staff` for staff.admin (D335). */

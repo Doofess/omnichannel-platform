@@ -8,18 +8,18 @@ import org.junit.Test
 
 class AppIconsTest {
     private val all = listOf(
-        AppIcons.House, AppIcons.CalendarDots, AppIcons.MapPin, AppIcons.Bell, AppIcons.Gear, AppIcons.Users,
-        AppIcons.CheckCircle, AppIcons.Receipt, AppIcons.IdentificationBadge, AppIcons.SunHorizon, AppIcons.Sun,
-        AppIcons.CloudMoon, AppIcons.MoonStars, AppIcons.User, AppIcons.UserPlus, AppIcons.ClockCounterClockwise,
-        AppIcons.Repeat, AppIcons.UserCheck, AppIcons.CalendarCheck, AppIcons.CalendarDot, AppIcons.ArrowsLeftRight,
-        AppIcons.Storefront, AppIcons.Images, AppIcons.Eye, AppIcons.IdentificationCard, AppIcons.Certificate,
-        AppIcons.MapTrifold, AppIcons.Plus, AppIcons.PencilSimple, AppIcons.Phone, AppIcons.Check, AppIcons.X,
-        AppIcons.CaretLeft, AppIcons.CaretRight, AppIcons.ArrowCircleDown,
+        AppIcons.House, AppIcons.CalendarBlank, AppIcons.MapPin, AppIcons.Bell, AppIcons.GearSix, AppIcons.Users,
+        AppIcons.SealCheck, AppIcons.Receipt, AppIcons.UserCircleGear, AppIcons.SunHorizon, AppIcons.Sun,
+        AppIcons.CloudMoon, AppIcons.MoonStars, AppIcons.User, AppIcons.Link, AppIcons.ClockCounterClockwise,
+        AppIcons.Repeat, AppIcons.UserCheck, AppIcons.CalendarCheck, AppIcons.Swap, AppIcons.Buildings, AppIcons.Images,
+        AppIcons.Eye, AppIcons.IdentificationCard, AppIcons.Certificate, AppIcons.MapTrifold, AppIcons.Plus,
+        AppIcons.PencilSimple, AppIcons.PhoneCall, AppIcons.Check, AppIcons.X, AppIcons.CaretLeft, AppIcons.CaretRight,
+        AppIcons.DownloadSimple,
     )
 
-    @Test fun `all 35 icons build on a 256 grid at 24 dp`() {
-        assertEquals(35, all.size)
-        assertEquals(35, all.map { it.name }.toSet().size)
+    @Test fun `all 34 icons build on a 256 grid at 24 dp`() {
+        assertEquals(34, all.size)
+        assertEquals(34, all.map { it.name }.toSet().size)
         for (i in all) {
             assertEquals(i.name, 256f, i.viewportWidth, 0f)
             assertEquals(i.name, 256f, i.viewportHeight, 0f)

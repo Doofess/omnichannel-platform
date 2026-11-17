@@ -57,7 +57,7 @@ fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, modifier: Modifier = Modif
     LaunchedEffect(state.done) { if (state.done != null) onDone() }
 
     val tag = vm.mode.tag
-    Screen(title = str(vm.mode.title), icon = AppIcons.ArrowsLeftRight, modifier = modifier.testTag(tag), clearNote = true) {
+    Screen(title = str(vm.mode.title), icon = AppIcons.Swap, modifier = modifier.testTag(tag), clearNote = true) {
         when {
             state.gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("$tag-gone"))
             state.appt == null -> state.loadError?.let {

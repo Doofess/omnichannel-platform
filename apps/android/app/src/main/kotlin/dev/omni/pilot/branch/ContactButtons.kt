@@ -57,7 +57,7 @@ fun ContactButtons(info: BranchInfo, links: ExternalLinks, modifier: Modifier = 
                 onClick = { links.dial(p.tel_url) },
                 variant = ButtonVariant.Secondary,
                 modifier = Modifier.testTag("branch-call-customer-service"),
-                icon = AppIcons.Phone,
+                icon = AppIcons.PhoneCall,
             )
         }
         maps.filter { it.mark == null }.forEach { m ->

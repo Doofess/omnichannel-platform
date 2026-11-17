@@ -31,7 +31,7 @@ fun StaffScreen(model: StaffListModel, scope: CoroutineScope, allowed: Boolean, 
     val uiScope = rememberCoroutineScope()
     val windows = rememberStaffWindows()
     LaunchedEffect(model) { model.load() }
-    LazyScreen(title = str(K.STAFF_TITLE), icon = AppIcons.IdentificationBadge, modifier = modifier.testTag("staff"), spacing = 12.dp, listTag = "staff-list") {
+    LazyScreen(title = str(K.STAFF_TITLE), icon = AppIcons.UserCircleGear, modifier = modifier.testTag("staff"), spacing = 12.dp, listTag = "staff-list") {
         staffItems(model, s, windows, ctx, retry = { uiScope.launch { model.load() } })
     }
     StaffWindowsHost(model, windows, scope)

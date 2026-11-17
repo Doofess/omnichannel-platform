@@ -80,7 +80,7 @@ fun AppointmentDetailScreen(
     LaunchedEffect(vm) { vm.load() }
     LaunchedEffect(vm) { vm.watch() }
 
-    Screen(title = str(K.APPOINTMENTS_DETAIL), icon = AppIcons.CalendarDot, modifier = modifier.testTag("appointment-detail"), clearNote = true) {
+    Screen(title = str(K.APPOINTMENTS_DETAIL), icon = AppIcons.CalendarCheck, modifier = modifier.testTag("appointment-detail"), clearNote = true) {
         when (val s = state) {
             DetailState.Loading -> Unit
             DetailState.Gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("appt-gone"))

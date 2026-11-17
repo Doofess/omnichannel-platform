@@ -44,7 +44,7 @@ describe('update icon', () => {
   it('icon_appears_when_available', async () => {
     const { host } = await mount(status({ kind: 'available', version: '0.2.0' }));
     expect(icon(host)).not.toBeNull();
-    expect(icon(host)!.querySelector('svg')?.getAttribute('data-icon')).toBe('arrow-circle-down');
+    expect(icon(host)!.querySelector('svg')?.getAttribute('data-icon')).toBe('download-simple');
     expect(host.querySelector('[data-testid="remembered-pick"], input')).not.toBeNull(); // on the sign-in screen
   });
 

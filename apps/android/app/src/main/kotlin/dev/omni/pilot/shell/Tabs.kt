@@ -124,10 +124,10 @@ enum class Tab(val key: String, val titleKey: String) {
 /** The tab's icon in the bottom bar: the same vector its screen shows beside its title (D437). */
 private fun Tab.icon(): ImageVector = when (this) {
     Tab.Home -> AppIcons.House
-    Tab.Appointments -> AppIcons.CalendarDots
+    Tab.Appointments -> AppIcons.CalendarBlank
     Tab.Branch -> AppIcons.MapPin
     Tab.Inbox -> AppIcons.Bell
-    Tab.Settings -> AppIcons.Gear
+    Tab.Settings -> AppIcons.GearSix
 }
 
 private const val INBOX_DETAIL = "inbox/{id}"

@@ -28,7 +28,7 @@ class ScreenTitleIconTest {
     }
 
     @Test fun `a titled lazy screen with an icon shows it once`() {
-        rule.setOmni { LazyScreen(title = "Staff", icon = AppIcons.IdentificationBadge) {} }
+        rule.setOmni { LazyScreen(title = "Staff", icon = AppIcons.UserCircleGear) {} }
         assertEquals(1, icons())
     }
 

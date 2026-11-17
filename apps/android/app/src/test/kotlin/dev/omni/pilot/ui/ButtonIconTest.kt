@@ -70,7 +70,7 @@ class ButtonIconTest {
     }
 
     @Test fun `an icon button has the button role its description and a 48 dp target`() {
-        rule.setOmni(Lang.en) { OmniIconButton(AppIcons.Phone, "Call", onClick = {}, modifier = Modifier.testTag("i")) }
+        rule.setOmni(Lang.en) { OmniIconButton(AppIcons.PhoneCall, "Call", onClick = {}, modifier = Modifier.testTag("i")) }
         rule.onNodeWithContentDescription("Call").assertHasClickAction()
         rule.onNodeWithTag("i").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         rule.onNodeWithTag("i").assert(hasContentDescription("Call"))
@@ -81,7 +81,7 @@ class ButtonIconTest {
     @Test fun `an icon button calls onClick once and not when disabled`() {
         var n = 0
         var enabled by androidx.compose.runtime.mutableStateOf(true)
-        rule.setOmni(Lang.en) { OmniIconButton(AppIcons.Phone, "Call", onClick = { n++ }, enabled = enabled, modifier = Modifier.testTag("i")) }
+        rule.setOmni(Lang.en) { OmniIconButton(AppIcons.PhoneCall, "Call", onClick = { n++ }, enabled = enabled, modifier = Modifier.testTag("i")) }
         rule.onNodeWithTag("i").performClick()
         assertEquals(1, n)
         enabled = false

@@ -44,7 +44,7 @@ fun RequestScreen(
     val uiScope = rememberCoroutineScope()
     var mode by remember { mutableStateOf<DecideMode?>(null) }
     LaunchedEffect(vm) { vm.load() }
-    Screen(title = str(K.REQUESTS_TITLE), icon = AppIcons.CheckCircle, modifier = modifier.testTag("request-screen")) {
+    Screen(title = str(K.REQUESTS_TITLE), icon = AppIcons.SealCheck, modifier = modifier.testTag("request-screen")) {
         when (val s = state) {
             RequestDetailState.Loading -> Unit
             RequestDetailState.Gone -> Text(str(K.REQUESTS_GONE), color = c.text, modifier = Modifier.testTag("request-gone"))

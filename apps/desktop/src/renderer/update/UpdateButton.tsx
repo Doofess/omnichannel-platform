@@ -15,7 +15,7 @@ export function UpdateButton({ update }: { update: UpdateHandle }) {
     <>
       <div className="update-corner">
         <button type="button" className="update-icon" aria-label={t('update.available')} title={t('update.available')} onClick={() => setOpen(true)}>
-          <Icon name="arrow-circle-down" size={18} />
+          <Icon name="download-simple" size={18} />
         </button>
       </div>
       <UpdateDialog open={open} state={state} onConfirm={() => void update.install()} onClose={() => setOpen(false)} />
