@@ -4486,3 +4486,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** review of the new head, then merge; then issue #132 when the user wants staging back.
 
 **Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.
+
+## November 17, 2026 — Claude — review round 4 of PR 131: wording, and how it ends (D447, D448)
+
+**Changed:** the fourth review (head `18d0588d`) found no error of fact, only wording points. Fixed: D447 now says that only the v0.2.0 installer was unpacked, that deleting stops new downloads but recalls nothing, and that PCs on an older version keep the old values until they update; the status paragraph about releases v0.1.0 to v0.1.4 says they were removed; the runbook says to let installed PCs update first where possible and names the 0.2.0 installer that is still on the operator's PC (`apps/desktop/release` in the main checkout), which can serve for the update check.
+
+**Decision source:** the user, November 17, 2026, asked how to finish this pull request after four rounds: "Fix, then merge (Recommended)": one more review, and a merge unless it finds an error of fact or a broken instruction; other points go to the merge record and to issue #132.
+
+**Verification:** by Claude: the three files were patched by exact replacement, each matched once. The fallback named in the runbook was read in the installed electron-updater 6.8.12 (`NsisUpdater.js` and `AppUpdater.js`: the partial download is inside a `try`, and its `catch` logs "Cannot download differentially, fallback to full download" and returns to the full download on Windows). It is still not seen on a PC.
+
+**Open questions / blockers:** from the fourth review, left as they are: the rule "restore and change in one step" is prose and nothing can enforce it while the restore is done in the Supabase dashboard (issue #132); `DESKTOP_MIN_VERSION` stays 0.2.0 until the user asks for a deploy; the earlier entries of this pull request are not rewritten (the log is append-only; the round 3 entry says what they got wrong); the infrastructure doc gives one date for 0.1.0 to 0.1.4 (all five were published on November 6, 2026).
+
+**Next action:** the last review, then merge. Then: the user's hand check that a PC on 0.2.0 or older reaches 0.2.1; issue #132 before staging is restored.
+
+**Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.

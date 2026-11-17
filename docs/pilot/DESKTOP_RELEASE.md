@@ -56,11 +56,11 @@ Publish a higher version built from the older commit. Never delete a release to 
 
 The one reason to delete a release is that it holds something that must not be public: something the search in "What a release must not hold" finds, or a secret (D447). It is never a way to roll back. In this order:
 1. Publish the replacement and run that search on it.
-2. Ask the user and wait for their answer; a deleted release cannot be brought back. Keep a private copy of one older installer for step 4.
+2. Where it can be done, let the installed PCs update to the replacement first, and keep a private copy of one older installer for step 4. Then ask the user and wait for their answer; a deleted release cannot be brought back, and deleting does not recall copies already downloaded.
 3. `gh release delete v<version> --repo Doofess/gymbro-desktop-releases --cleanup-tag`.
 4. Check that `https://github.com/Doofess/gymbro-desktop-releases/releases/latest/download/latest.yml` names the replacement, then update a PC that is on an older version (or install the kept copy and let it update) and look at its update log.
 
-What to expect on a PC with an older version, from electron-updater's code and not yet seen by hand here (after the November 17, 2026 deletion only the `latest.yml` half of step 4 was done, and no older installer was set aside): the app reads `latest.yml` from the latest release, cannot fetch the deleted version's `.blockmap` for a partial download, logs "Cannot download differentially, fallback to full download" and downloads the whole installer. A download of a deleted version that was under way fails, and the next update check starts from `latest.yml` again.
+What to expect on a PC with an older version, from electron-updater's code and not yet seen by hand here (after the November 17, 2026 deletion only the `latest.yml` half of step 4 was done; a 0.2.0 installer built on the operator's PC is still in the main checkout's `apps/desktop/release` folder and can serve for the other half): the app reads `latest.yml` from the latest release, cannot fetch the deleted version's `.blockmap` for a partial download, logs "Cannot download differentially, fallback to full download" and downloads the whole installer. A download of a deleted version that was under way fails, and the next update check starts from `latest.yml` again.
 
 ## When signing is ready (W1 closed)
 
