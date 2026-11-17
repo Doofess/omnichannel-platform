@@ -14,8 +14,6 @@ const EXEMPT_FILES: readonly string[] = [
   'local-seed/notices.ts', // synthetic seed data
   'local-seed/write.ts', // synthetic seed data
 ];
-// Task 6 (the worker) reads both names and picks one itself. Emptied, and the constant removed, there.
-const PENDING_TASK_6: readonly string[] = ['worker/handlers.ts', 'worker/recipients.ts'];
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -54,7 +52,7 @@ describe('person names in apps/api/src', () => {
     const hits: string[] = [];
     for (const file of walk(SRC)) {
       const rel = relative(SRC, file).split(sep).join('/');
-      if (EXEMPT_FILES.includes(rel) || PENDING_TASK_6.includes(rel)) continue;
+      if (EXEMPT_FILES.includes(rel)) continue;
       for (const t of sqlTemplates(readFileSync(file, 'utf8'))) {
         if (/^\s*insert\b/i.test(t.text)) continue;
         const aliases = new Set<string>();

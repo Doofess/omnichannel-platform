@@ -2,13 +2,17 @@ import { randomUUID } from 'node:crypto';
 import {
   PILOT_TIME_ZONE,
   formFromAccount,
+  joinNames,
   localInstant,
+  nameArgs,
   planReminders,
   reminderVerdict,
   thresholdCrossed,
   type AppointmentKind,
   type CreditOutcome,
   type Form,
+  type NameArgKey,
+  type SpokenName,
   type StandingSkipReason,
   type TemplateArgs,
   type TemplateKey,
@@ -104,11 +108,31 @@ async function staffForm(tx: Tx, staffId: string): Promise<Form> {
   return formFromAccount(rows[0].form);
 }
 
-async function staffName(tx: Tx, staffId: string): Promise<string> {
-  const rows = await tx.execute<{ display_name: string }>(sql`select display_name from app.staff_members where id = ${staffId}::uuid`);
+/** A staff member's name in each language (the other language's name when there is only one). */
+async function staffName(tx: Tx, staffId: string): Promise<SpokenName> {
+  const rows = await tx.execute<{ he: string; en: string }>(sql`
+    select app.name_in(name_he, name_en, 'he') as he, app.name_in(name_he, name_en, 'en') as en
+    from app.staff_members where id = ${staffId}::uuid`);
   if (rows[0] === undefined) throw new WorkerError('STAFF_NOT_FOUND');
-  return rows[0].display_name;
+  return { he: rows[0].he, en: rows[0].en };
 }
+
+type Names = Partial<Record<NameArgKey, SpokenName>>;
+/** The name arguments one template takes. */
+type NameKeysOf<K extends TemplateKey> = Extract<keyof TemplateArgs[K], NameArgKey>;
+/**
+ * A notice's arguments as a handler gives them: the plain ones, and the person names apart as `names`, in both
+ * languages. A template that names someone requires each of its names, so a handler cannot leave one out.
+ */
+type PlainArgs<K extends TemplateKey> = Omit<TemplateArgs[K], NameArgKey | 'en_names'> &
+  ([NameKeysOf<K>] extends [never] ? { names?: never } : { names: Record<NameKeysOf<K>, SpokenName> });
+
+/**
+ * The stored arguments: the plain ones plus the person names, Hebrew-first in each `*_name` argument with an `en_names`
+ * sidecar that `render` overlays for an English reader (so a language switch also switches the names).
+ */
+const stored = <K extends TemplateKey>(plain: object, names: Names): TemplateArgs[K] =>
+  ({ ...plain, ...nameArgs(names) }) as unknown as TemplateArgs[K];
 
 /** The members a notice about the appointment goes to: its member and, on a couples session, the second member. */
 const participants = (appt: { member_id: string; partner_member_id: string | null }): string[] =>
@@ -119,14 +143,14 @@ async function subjectNames(
   tx: Tx,
   appt: { member_id: string; partner_member_id: string | null },
   branchId: string,
-): Promise<string | null> {
-  const names: string[] = [];
+): Promise<SpokenName | null> {
+  let joined: SpokenName | null = null;
   for (const id of participants(appt)) {
     const r = await resolveRecipient(tx, { memberId: id }, branchId);
     if (r === null) return null;
-    names.push(r.displayName);
+    joined = joined === null ? r.name : joinNames(joined, r.name);
   }
-  return names.join(' & ');
+  return joined;
 }
 
 type To = { memberId: string } | { staffId: string };
@@ -140,7 +164,7 @@ async function put<K extends TemplateKey>(
   ctx: HandlerCtx,
   to: To,
   key: K,
-  args: TemplateArgs[K],
+  args: PlainArgs<K>,
   category: 'appointment' | 'credit' | 'availability' | 'standing' | 'assignment' | 'couple',
   target: Target,
   opts: { grantOptional?: boolean } = {},
@@ -149,12 +173,14 @@ async function put<K extends TemplateKey>(
   if (!mayReceive(await resolveRecipient(ctx.tx, to, ctx.event.branchId, who))) return;
   const member = 'memberId' in to ? to.memberId : null;
   const staff = 'staffId' in to ? to.staffId : null;
+  const { names, ...plain } = args as { names?: Names };
+  const storedArgs = stored<K>(plain, names ?? {});
   await ctx.tx.execute(sql`
     insert into app.notification_inbox
       (organization_id, branch_id, recipient_member_id, recipient_staff_id, source_event_id, kind, template_key,
        template_args, target_kind, target_id, not_before)
     values (${ctx.event.organizationId}::uuid, ${ctx.event.branchId}::uuid, ${member}::uuid, ${staff}::uuid,
-            ${ctx.event.id}::uuid, ${category}, ${key}, ${JSON.stringify(args)}::text::jsonb, ${target.kind},
+            ${ctx.event.id}::uuid, ${category}, ${key}, ${JSON.stringify(storedArgs)}::text::jsonb, ${target.kind},
             ${target.id}::uuid, ${ctx.now.toString()}::timestamptz)
     on conflict do nothing`);
 }
@@ -202,8 +228,8 @@ const created: Handler = async (ctx) => {
       if ((await resolveRecipient(tx, { memberId }, event.branchId)) === null) continue;
       await put(ctx, { memberId }, 'appointment_booked_by_staff', {
         appointment_kind: appt.kind,
-        provider_name: providerName,
         starts_at: startsAt,
+        names: { provider_name: providerName },
       }, 'appointment', target);
     }
   } else {
@@ -218,14 +244,14 @@ const created: Handler = async (ctx) => {
     }, ctx.now);
     if (booker !== null && trainer !== null) {
       await put(ctx, { staffId: providerId }, 'trainee_self_booked', {
-        member_name: booker.displayName,
         starts_at: startsAt,
+        names: { member_name: booker.name },
       }, 'appointment', target);
     }
     // the other partner learns of it; the booker is told nothing
     for (const memberId of participants(appt).filter((id) => id !== bookerId)) {
       if (booker === null) break;
-      await put(ctx, { memberId }, 'couples_booked_by_partner', { partner_name: booker.displayName, starts_at: startsAt }, 'appointment', target);
+      await put(ctx, { memberId }, 'couples_booked_by_partner', { starts_at: startsAt, names: { partner_name: booker.name } }, 'appointment', target);
     }
   }
 
@@ -297,18 +323,18 @@ const changed: Handler = async (ctx) => {
       if (event.eventKind === 'appointment.moved') {
         await put(ctx, { memberId }, 'appointment_moved', {
           appointment_kind: appt.kind,
-          provider_name: providerName,
           from: instant(before['starts_at'], 'before.starts_at'),
           to: startsAt,
+          names: { provider_name: providerName },
         }, 'appointment', target);
       } else {
         const minutes = after['duration_minutes'];
         if (typeof minutes !== 'number') throw new WorkerError('PAYLOAD_INVALID', 'duration_minutes missing');
         await put(ctx, { memberId }, 'appointment_duration_changed', {
           appointment_kind: appt.kind,
-          provider_name: providerName,
           starts_at: startsAt,
           duration_minutes: minutes,
+          names: { provider_name: providerName },
         }, 'appointment', target);
       }
     }
@@ -325,16 +351,14 @@ const changed: Handler = async (ctx) => {
       // substitute); `put` still requires an active, granted, enabled recipient. Only the receiving trainer is checked
       // against the assignment (X8).
       await put(ctx, { staffId: handOff.from_provider_staff_id }, 'appointment_handed_over_from_you', {
-        member_name: memberName,
-        other_trainer_name: newName,
         other_trainer_form: await staffForm(tx, handOff.to_provider_staff_id),
         starts_at: startsAt,
+        names: { member_name: memberName, other_trainer_name: newName },
       }, 'appointment', target);
       if ((await staffMayHear(tx, handOff.to_provider_staff_id, event.branchId, ref, ctx.now)) !== null) {
         await put(ctx, { staffId: handOff.to_provider_staff_id }, 'appointment_handed_over_to_you', {
-          member_name: memberName,
-          other_trainer_name: oldName,
           starts_at: startsAt,
+          names: { member_name: memberName, other_trainer_name: oldName },
         }, 'appointment', target);
       }
     }
@@ -355,9 +379,9 @@ const cancelled: Handler = async (ctx) => {
     if ((await resolveRecipient(tx, { memberId }, event.branchId)) === null) continue;
     await put(ctx, { memberId }, 'appointment_cancelled', {
       appointment_kind: appt.kind,
-      provider_name: await staffName(tx, appt.provider_staff_id),
       starts_at: Temporal.Instant.from(appt.starts_at),
       credit_outcome: (row.after_redacted[field] as CreditOutcome | undefined) ?? 'none',
+      names: { provider_name: await staffName(tx, appt.provider_staff_id) },
     }, 'appointment', { kind: 'appointment', id: event.aggregateId });
   }
 };
@@ -410,7 +434,7 @@ const availabilityPublished: Handler = async (ctx) => {
         and (a.valid_until is null or a.valid_until > ${event.occurredAt.toString()}::timestamptz)
       order by 1`);
     for (const m of members) {
-      await put(ctx, { memberId: m.member_id }, 'slots_published_trainer', { trainer_name: name, period_start: periodStart }, 'availability', target);
+      await put(ctx, { memberId: m.member_id }, 'slots_published_trainer', { period_start: periodStart, names: { trainer_name: name } }, 'availability', target);
     }
   } else {
     const staff = await tx.execute<{ id: string }>(sql`
@@ -419,7 +443,7 @@ const availabilityPublished: Handler = async (ctx) => {
       where g.branch_id = ${event.branchId}::uuid and g.role = ${ROLE.receptionist} and g.revoked_at is null and s.state = 'active'
       order by 1`);
     for (const s of staff) {
-      await put(ctx, { staffId: s.id }, 'slots_published_consultant', { consultant_name: name, period_start: periodStart }, 'availability', target);
+      await put(ctx, { staffId: s.id }, 'slots_published_consultant', { period_start: periodStart, names: { consultant_name: name } }, 'availability', target);
     }
   }
 };
@@ -506,8 +530,8 @@ const reminderDue: Handler = async (ctx) => {
     if (r !== null) members.push(r);
   }
   const provider = await resolveRecipient(tx, { staffId: appt.providerStaffId }, event.branchId);
-  const give = async (to: Recipient, counterpartName: string): Promise<void> => {
-    const args: TemplateArgs['reminder_24h'] = { appointment_kind: appt.kind, counterpart_name: counterpartName, starts_at: appt.startsAt };
+  const give = async (to: Recipient, counterpart: SpokenName): Promise<void> => {
+    const args = stored<'reminder_24h'>({ appointment_kind: appt.kind, starts_at: appt.startsAt }, { counterpart_name: counterpart });
     await tx.execute(sql`
       insert into app.notification_inbox
         (organization_id, branch_id, recipient_member_id, recipient_staff_id, source_event_id, kind, template_key,
@@ -523,7 +547,7 @@ const reminderDue: Handler = async (ctx) => {
   // both names.
   const providerName = await staffName(tx, appt.providerStaffId);
   for (const member of members) if (mayReceive(member)) await give(member, providerName);
-  if (mayReceive(provider) && members.length === memberIds.length) await give(provider, members.map((m) => m.displayName).join(' & '));
+  if (mayReceive(provider) && members.length === memberIds.length) await give(provider, members.map((m) => m.name).reduce(joinNames));
 };
 
 /**
@@ -545,9 +569,9 @@ const standingSkipped: Handler = async (ctx) => {
   const ref = { memberId: series.member_id, partnerMemberId: series.partner_member_id, providerStaffId: series.trainer_staff_id };
   if ((await staffMayHear(tx, series.trainer_staff_id, event.branchId, ref, ctx.now)) === null) return;
   await put(ctx, { staffId: series.trainer_staff_id }, 'standing_occurrence_skipped', {
-    member_name: names,
     starts_at: instant(event.payload['starts_at'], 'starts_at'),
     reason: str(event.payload['reason'], 'reason') as StandingSkipReason,
+    names: { member_name: names },
   }, 'standing', { kind: 'standing_series', id: seriesId });
 };
 
@@ -566,8 +590,8 @@ const standingOutsideHours: Handler = async (ctx) => {
   const ref = { memberId: appt.member_id, partnerMemberId: appt.partner_member_id, providerStaffId: appt.provider_staff_id };
   if ((await staffMayHear(tx, appt.provider_staff_id, event.branchId, ref, ctx.now)) === null) return;
   await put(ctx, { staffId: appt.provider_staff_id }, 'standing_occurrence_outside_hours', {
-    member_name: names,
     starts_at: Temporal.Instant.from(appt.starts_at),
+    names: { member_name: names },
   }, 'standing', { kind: 'standing_series', id: seriesId });
 };
 
@@ -585,11 +609,10 @@ const trainerReassigned: Handler = async (ctx) => {
   const member = await resolveRecipient(tx, { memberId }, event.branchId);
   if (member === null) return;
   const target: Target = { kind: 'member', id: memberId };
-  await put(ctx, { staffId: toId }, 'trainee_assigned_to_you', { member_name: member.displayName }, 'assignment', target);
+  await put(ctx, { staffId: toId }, 'trainee_assigned_to_you', { names: { member_name: member.name } }, 'assignment', target);
   if (fromId !== null) {
     await put(ctx, { staffId: fromId }, 'trainee_reassigned_from_you', {
-      member_name: member.displayName,
-      new_trainer_name: await staffName(tx, toId),
+      names: { member_name: member.name, new_trainer_name: await staffName(tx, toId) },
     }, 'assignment', target);
   }
 };
@@ -607,9 +630,9 @@ const consultantReassigned: Handler = async (ctx) => {
   const member = await resolveRecipient(tx, { memberId }, event.branchId);
   if (member === null) return;
   const target: Target = { kind: 'member', id: memberId };
-  await put(ctx, { staffId: toId }, 'counselling_member_assigned_to_you', { member_name: member.displayName }, 'assignment', target);
+  await put(ctx, { staffId: toId }, 'counselling_member_assigned_to_you', { names: { member_name: member.name } }, 'assignment', target);
   if (fromId !== null) {
-    await put(ctx, { staffId: fromId }, 'counselling_member_reassigned_from_you', { member_name: member.displayName }, 'assignment', target);
+    await put(ctx, { staffId: fromId }, 'counselling_member_reassigned_from_you', { names: { member_name: member.name } }, 'assignment', target);
   }
 };
 
@@ -654,11 +677,11 @@ const coupleLinked: Handler = async (ctx) => {
   if (pair === null) return;
   const { a, b } = pair;
   const target: Target = { kind: 'couple', id: coupleId };
-  await put(ctx, { memberId: a.id }, 'couple_linked', { partner_name: b.displayName }, 'couple', target);
-  await put(ctx, { memberId: b.id }, 'couple_linked', { partner_name: a.displayName }, 'couple', target);
+  await put(ctx, { memberId: a.id }, 'couple_linked', { names: { partner_name: b.name } }, 'couple', target);
+  await put(ctx, { memberId: b.id }, 'couple_linked', { names: { partner_name: a.name } }, 'couple', target);
   if (typeof requestId === 'string') {
     const staffId = str(event.payload['requested_by_staff_id'], 'requested_by_staff_id');
-    await put(ctx, { staffId }, 'couple_link_done', { member_a_name: a.displayName, member_b_name: b.displayName }, 'couple', target);
+    await put(ctx, { staffId }, 'couple_link_done', { names: { member_a_name: a.name, member_b_name: b.name } }, 'couple', target);
   }
 };
 
@@ -691,13 +714,13 @@ const creditRequestCreated: Handler = async (ctx) => {
   const target: Target = { kind: 'credit_request', id: str(event.payload['request_id'], 'request_id') };
   for (const d of deciders) {
     if (kind === 'free_workout') {
-      await put(ctx, { staffId: d.id }, 'credit_request_free_workout', { member_name: member.displayName, requester_name: requesterName }, 'credit', target);
+      await put(ctx, { staffId: d.id }, 'credit_request_free_workout', { names: { member_name: member.name, requester_name: requesterName } }, 'credit', target);
     } else {
       await put(
         ctx,
         { staffId: d.id },
         'credit_request_no_charge',
-        { member_name: member.displayName, requester_name: requesterName, starts_at: instant(event.payload['starts_at'], 'starts_at') },
+        { starts_at: instant(event.payload['starts_at'], 'starts_at'), names: { member_name: member.name, requester_name: requesterName } },
         'credit',
         target,
       );
@@ -717,7 +740,7 @@ const creditRequestDecided: Handler = async (ctx) => {
   const member = await resolveRecipient(tx, { memberId: str(event.payload['member_id'], 'member_id') }, event.branchId);
   if (member === null) return;
   const note = event.payload['note'];
-  const args = { member_name: member.displayName, request_kind: kind, note: typeof note === 'string' ? note : null };
+  const args = { request_kind: kind, note: typeof note === 'string' ? note : null, names: { member_name: member.name } };
   const target: Target = { kind: 'credit_request', id: str(event.payload['request_id'], 'request_id') };
   const to = { staffId: str(event.payload['requested_by_staff_id'], 'requested_by_staff_id') };
   await put(ctx, to, state === 'approved' ? 'credit_request_approved' : 'credit_request_rejected', args, 'credit', target, { grantOptional: true });
@@ -746,12 +769,12 @@ const tourChanged: Handler = async (ctx) => {
   const startsAt = instant(event.payload['starts_at'], 'starts_at');
   const target: Target = { kind: 'tour', id: str(event.payload['tour_id'], 'tour_id') };
   const previousId = event.payload['previous_giver_staff_id'];
-  const actorName = async (): Promise<string> => staffName(tx, actorId);
+  const actorName = async (): Promise<{ actor_name: SpokenName }> => ({ actor_name: await staffName(tx, actorId) });
   const tell = async (staffId: string): Promise<boolean> => staffId !== actorId && (await mayGiveTours(tx, staffId, event.branchId));
 
   if (event.eventKind === 'tour.cancelled') {
     if (await tell(giverId)) {
-      await put(ctx, { staffId: giverId }, 'tour_cancelled_for_you', { actor_name: await actorName(), starts_at: startsAt }, 'appointment', target);
+      await put(ctx, { staffId: giverId }, 'tour_cancelled_for_you', { starts_at: startsAt, names: await actorName() }, 'appointment', target);
     }
     return;
   }
@@ -759,22 +782,22 @@ const tourChanged: Handler = async (ctx) => {
     if (await tell(previousId)) {
       // the start the previous giver had: a hand-off combined with a move carries it as `from`
       const hadStart = event.payload['from'] === undefined ? startsAt : instant(event.payload['from'], 'from');
-      await put(ctx, { staffId: previousId }, 'tour_taken_from_you', { actor_name: await actorName(), starts_at: hadStart }, 'appointment', target);
+      await put(ctx, { staffId: previousId }, 'tour_taken_from_you', { starts_at: hadStart, names: await actorName() }, 'appointment', target);
     }
     if (await tell(giverId)) {
-      await put(ctx, { staffId: giverId }, 'tour_booked_for_you', { actor_name: await actorName(), starts_at: startsAt }, 'appointment', target);
+      await put(ctx, { staffId: giverId }, 'tour_booked_for_you', { starts_at: startsAt, names: await actorName() }, 'appointment', target);
     }
     return;
   }
   if (!(await tell(giverId))) return;
   if (event.eventKind === 'tour.created') {
-    await put(ctx, { staffId: giverId }, 'tour_booked_for_you', { actor_name: await actorName(), starts_at: startsAt }, 'appointment', target);
+    await put(ctx, { staffId: giverId }, 'tour_booked_for_you', { starts_at: startsAt, names: await actorName() }, 'appointment', target);
   } else {
     await put(
       ctx,
       { staffId: giverId },
       'tour_moved_for_you',
-      { actor_name: await actorName(), from: instant(event.payload['from'], 'from'), to: instant(event.payload['to'], 'to') },
+      { from: instant(event.payload['from'], 'from'), to: instant(event.payload['to'], 'to'), names: await actorName() },
       'appointment',
       target,
     );
