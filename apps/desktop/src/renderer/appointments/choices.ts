@@ -57,8 +57,10 @@ export function startChoice(input: StartInput): { typeId: string | null; provide
     const p = providers.find((x) => x.id === initialProviderId);
     // A consultant-only column starts a meeting; any other starts a trainer session, never couples.
     const wanted = p && !hasProfile(p, 'trainer') && hasProfile(p, 'consultant') ? firstOf('consultant_meeting') : firstOf('trainer_session');
-    if (listed(wanted, initialProviderId)) {
-      type = wanted;
+    // When this role has no such type (reception books meetings only), the first listed type that person gives.
+    const given = listed(wanted, initialProviderId) ? wanted : (types.find((x) => listed(x, initialProviderId)) ?? null);
+    if (given) {
+      type = given;
       providerId = initialProviderId;
     }
   } else if (member) {

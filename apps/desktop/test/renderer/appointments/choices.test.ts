@@ -33,6 +33,15 @@ describe('choices', () => {
     expect(startChoice({ ...base, types: [COUPLES, SESSION, MEETING], initialProviderId: 'S1' })).toEqual({ typeId: 'T1', providerId: 'S1' });
   });
 
+  it('an_empty_time_of_a_column_falls_back_to_a_type_its_owner_gives', () => {
+    // A role that books meetings only (reception) on the column of a person with both profiles: no trainer session is
+    // listed, so the form starts on the meeting they give, not empty.
+    expect(startChoice({ ...base, role: 'receptionist', types: [MEETING], initialProviderId: 'B1' })).toEqual({ typeId: 'T2', providerId: 'B1' });
+    expect(startChoice({ ...base, types: [COUPLES, MEETING], initialProviderId: 'B1' })).toEqual({ typeId: 'T3', providerId: 'B1' });
+    // Nobody's type: the column's owner gives none of the listed types.
+    expect(startChoice({ ...base, types: [SESSION, COUPLES], initialProviderId: 'C1' })).toEqual({ typeId: null, providerId: null });
+  });
+
   const member = (over: Partial<Member>) => ({ assigned_trainer: null, assigned_consultant: null, ...over }) as unknown as Member;
 
   it('a_member_with_a_trainer_starts_on_a_session_with_them', () => {

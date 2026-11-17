@@ -16,7 +16,16 @@ export type NewAppointmentDialogProps = Omit<BookDialogProps, 'open' | 'initialT
   onTourConflict?: (() => void) | undefined;
 };
 
-type Mode = { form: 'book'; initial: BookInitial | undefined; typeId: string | undefined } | { form: 'tour'; date: string | undefined };
+/** The date input's text as a day, or undefined when it is not one. */
+function dayOf(text: string): PlainDate | undefined {
+  try {
+    return Temporal.PlainDate.from(text);
+  } catch {
+    return undefined;
+  }
+}
+
+type Mode ={ form: 'book'; initial: BookInitial | undefined; typeId: string | undefined } | { form: 'tour'; date: string | undefined };
 
 /**
  * The new-appointment dialog (D449, D450): the booking form and the new-tour form share one type field on top, and
@@ -53,7 +62,11 @@ export function NewAppointmentDialog({ start = 'book', tourGiverId, onTourDone, 
         tourGiverId={tourGiverId}
         initialDate={mode.date}
         types={offered}
-        onType={(typeId, date) => setMode({ form: 'book', initial: { date: Temporal.PlainDate.from(date) }, typeId })}
+        onType={(typeId, date) => {
+          // The date field may be empty or half typed: the booking form then opens on its own first day.
+          const day = dayOf(date);
+          setMode({ form: 'book', initial: day ? { date: day } : undefined, typeId });
+        }}
         onDone={onTourDone}
         onConflict={onTourConflict}
         onClose={onClose}

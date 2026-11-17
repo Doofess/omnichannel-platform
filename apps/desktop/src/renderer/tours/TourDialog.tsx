@@ -173,14 +173,16 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
       {t('tours.label')}
     </p>
   );
+  // A new tour always shows the field Book waits for, empty and disabled while there is nobody to choose (as on the phone).
   const giverField =
-    picksGiver && givers.length > 0 ? (
+    picksGiver && (givers.length > 0 || !tour) ? (
       <ChoiceSelect
         label={t(moving ? 'tours.giver' : 'appointments.staffLabel')}
         testId="tour-giver"
         value={giverId}
         options={giverOptions.map((g) => ({ id: g.staff_id, text: g.free === false ? `${g.display_name} (${t('tours.giverBusy')})` : g.display_name }))}
         onPick={setGiverId}
+        disabled={givers.length === 0}
       />
     ) : null;
 

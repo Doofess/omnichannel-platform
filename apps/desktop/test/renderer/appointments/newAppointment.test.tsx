@@ -175,9 +175,40 @@ describe('the new appointment dialog', () => {
     await flush();
     const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
     expect(tour.querySelector('[role="alert"]')).not.toBeNull();
-    expect(tour.querySelector('[data-testid="tour-giver"]')).toBeNull();
     const book = must([...tour.querySelectorAll('button')].find((b) => b.textContent === 'Book tour'), 'book button');
     expect(book.disabled).toBe(true);
+  });
+
+  it('a_new_tour_with_no_giver_to_choose_shows_the_empty_staff_field', async () => {
+    api({ tourGivers: () => [] });
+    const { host } = mountDialog({ role: 'manager', start: 'tour' });
+    await flush();
+    await flush();
+    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    // The field Book waits for is on show, empty and disabled, as on the phone: not a form with nothing missing.
+    const giver = must(tour.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver');
+    expect(giver.disabled).toBe(true);
+    expect(giver.value).toBe('');
+    expect(giver.selectedOptions[0]?.textContent).toBe('Choose');
+    expect(tour.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('a_session_type_chosen_with_the_date_cleared_still_shows_the_booking_form', async () => {
+    api();
+    const { host } = mountDialog({ start: 'tour' });
+    await flush();
+    await flush();
+    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    const date = must(tour.querySelector<HTMLInputElement>('input[type="date"]'), 'date');
+    // React tracks the input's value: set it through the native setter, then tell React.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(date, '');
+    date.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    expect(date.value).toBe('');
+    await selectOption(must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'T3');
+    await flush();
+    const book = must(dialogOf(host), 'book dialog');
+    expect(must(book.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type').value).toBe('T3');
   });
 
   it('types_that_cannot_be_read_leave_tour_fixed', async () => {
