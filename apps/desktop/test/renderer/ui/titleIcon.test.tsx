@@ -42,6 +42,14 @@ describe('Icon (D445)', () => {
     expect(paths.every((p) => (p.getAttribute('d') ?? '').length > 0)).toBe(true);
   });
 
+  it.each(NAMES)('%s_without_its_tone_draws_the_outline_alone', (name) => {
+    const svg = render(<Icon name={name} tone={false} />).querySelector('svg')!;
+    const paths = [...svg.querySelectorAll('path')];
+    expect(paths).toHaveLength(1);
+    expect(paths[0]!.getAttribute('d')).toBe(ICONS[name].line);
+    expect(paths[0]!.hasAttribute('opacity')).toBe(false);
+  });
+
   it.each(NAMES)('%s_has_the_same_shape_as_the_phone_app', (name) => {
     expect(ICONS[name]).toEqual(kotlinPaths(kotlinSource, kotlinName(name)));
   });

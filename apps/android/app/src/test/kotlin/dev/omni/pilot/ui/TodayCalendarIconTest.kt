@@ -1,6 +1,9 @@
 package dev.omni.pilot.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -40,6 +43,17 @@ class TodayCalendarIconTest {
         }
         assertEquals(18, day())
         assertEquals("CalendarBlank", rule.onNodeWithTag("today").fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName])
+    }
+
+    @Test fun `a changed clock is read at once`() {
+        var clock by mutableStateOf<() -> Instant>({ Instant.parse("2026-11-17T10:00:00Z") })
+        rule.setOmni {
+            CompositionLocalProvider(LocalNow provides clock) { TodayCalendarIcon(rememberTodayDay(), Modifier.testTag("today")) }
+        }
+        assertEquals(17, day())
+        clock = { Instant.parse("2026-11-05T10:00:00Z") }
+        rule.waitForIdle()
+        assertEquals(5, day())
     }
 
     @Test fun `an icon left open across midnight changes its day by itself`() {

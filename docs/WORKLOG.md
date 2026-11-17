@@ -4360,3 +4360,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** look at the calendar icon on the phone and in Windows; push and review.
 
 **Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, two new commits, not pushed.
+
+## November 17, 2026 — Claude — review round 1 of PR 128 (D445)
+
+**Changed:** an icon on its own filled accent disc draws its outline only: `AppIcons.outline(icon)` for the floating add button on the phone; `Icon` takes `tone={false}` for the Windows done mark and update button. `rememberTodayDay` is keyed on the clock. `TodayCalendarIcon` (Windows) is built on `Icon`, which takes `children` and `day`; `Icon` imports `ui.css`; `.week-nav` centres its caret as `.cal-iconbtn` does; the dead class `cal-iconbtn-next` is gone; the comment on `Tab.icon()` is corrected. D445 says which title shows the date and the accent-disc rule.
+
+**Decision source:** D445, review of PR 128.
+
+**Verification:** see the commit; checks run one after another on the branch head.
+
+**Open questions / blockers:** the `.week-nav` centring is a stylesheet rule that jsdom cannot measure, so no test shows the pixels.
+
+**Next action:** push and review again.
+
+**Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, one new commit, not pushed.

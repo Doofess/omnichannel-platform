@@ -54,7 +54,7 @@ fun dayOfMonthInIsrael(now: Instant): Int = now.atZone(JerusalemTime.ZONE).dayOf
 @Composable
 fun rememberTodayDay(): Int {
     val now = LocalNow.current
-    var day by remember { mutableIntStateOf(dayOfMonthInIsrael(now())) }
+    var day by remember(now) { mutableIntStateOf(dayOfMonthInIsrael(now())) }
     LaunchedEffect(now) {
         while (true) {
             val at = now()

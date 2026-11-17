@@ -3,6 +3,7 @@ package dev.omni.pilot.ui
 import androidx.compose.ui.graphics.vector.VectorPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,6 +36,18 @@ class AppIconsTest {
             val line = i.root[1] as VectorPath
             assertEquals(i.name, 0.2f, tone.fillAlpha, 0f)
             assertEquals(i.name, 1f, line.fillAlpha, 0f)
+        }
+    }
+
+    @Test fun `the outline of an icon is its second path alone, built once`() {
+        for (i in all) {
+            val o = AppIcons.outline(i)
+            assertEquals(i.name, 1, o.root.size)
+            val path = o.root[0] as VectorPath
+            assertEquals(i.name, 1f, path.fillAlpha, 0f)
+            assertEquals(i.name, (i.root[1] as VectorPath).pathData, path.pathData)
+            assertEquals(i.name, i.autoMirror, o.autoMirror)
+            assertSame(i.name, o, AppIcons.outline(i))
         }
     }
 

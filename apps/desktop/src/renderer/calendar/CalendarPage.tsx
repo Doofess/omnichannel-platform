@@ -260,7 +260,7 @@ export function CalendarPage({
             <button type="button" className="cal-iconbtn" aria-label={prevLabel} onClick={() => go(shift(day, -1))}>
               <Icon name="caret-left" size={16} />
             </button>
-            <button type="button" className="cal-iconbtn cal-iconbtn-next" aria-label={nextLabel} onClick={() => go(shift(day, 1))}>
+            <button type="button" className="cal-iconbtn" aria-label={nextLabel} onClick={() => go(shift(day, 1))}>
               <Icon name="caret-right" size={16} />
             </button>
             <button type="button" className="cal-today" onClick={() => go(todayLocal())}>

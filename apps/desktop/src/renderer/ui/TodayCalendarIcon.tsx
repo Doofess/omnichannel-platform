@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ICONS } from './icons';
+import { Icon } from './Icon';
 
 /** Where the day number sits on the icon's 256 grid, and how big it is: the same numbers as the phone app (`TodayCalendarIcon.kt`). */
 export const TODAY_ICON_CENTRE_X = 128;
@@ -54,20 +54,8 @@ export function useTodayDay(): number {
 
 /** The calendar page with the day of the month on it (D445), in the icon's colour. The number is decoration, as the icon is. */
 export function TodayCalendarIcon({ day, size = 20 }: { day: number; size?: number }) {
-  const { tone, line } = ICONS['calendar-blank'];
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 256 256"
-      fill="currentColor"
-      aria-hidden="true"
-      focusable="false"
-      data-icon="calendar-blank"
-      data-day={day}
-    >
-      <path d={tone} opacity={0.2} />
-      <path d={line} />
+    <Icon name="calendar-blank" size={size} day={day}>
       <text
         x={TODAY_ICON_CENTRE_X}
         y={TODAY_ICON_CENTRE_Y}
@@ -78,6 +66,6 @@ export function TodayCalendarIcon({ day, size = 20 }: { day: number; size?: numb
       >
         {day}
       </text>
-    </svg>
+    </Icon>
   );
 }

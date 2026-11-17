@@ -34,8 +34,11 @@
   border-radius: var(--radius-pill);
   background: transparent;
   cursor: pointer;
-  font-size: 1.25rem;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.week-nav svg {
+  display: block;
 }
 .week-nav:active {
   transform: scale(0.95);

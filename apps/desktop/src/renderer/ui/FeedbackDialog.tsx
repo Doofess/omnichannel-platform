@@ -20,7 +20,7 @@ export function FeedbackDialog({ title, lines, onClose }: { title: string; lines
       <div className="feedback-body">
         <div className="feedback-summary">
           <span className="feedback-mark" aria-hidden="true">
-            <Icon name="check" size={26} />
+            <Icon name="check" size={26} tone={false} />
           </span>
           <div className="feedback-lines">
             {lines.map((line, i) => (

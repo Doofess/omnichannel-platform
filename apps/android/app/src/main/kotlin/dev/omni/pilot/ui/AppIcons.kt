@@ -3,6 +3,7 @@ package dev.omni.pilot.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
@@ -289,6 +290,15 @@ object AppIcons {
         )
     }
 
+    private val outlines = java.util.concurrent.ConcurrentHashMap<ImageVector, ImageVector>()
+
+    /** The icon's outline alone, for an icon on its own filled accent disc, where the tone layer shows as a darker patch (D445). Built once from the icon's second path. */
+    fun outline(icon: ImageVector): ImageVector = outlines.getOrPut(icon) {
+        val line = icon.root[1] as VectorPath
+        ImageVector.Builder(icon.name + "Outline", 24.dp, 24.dp, 256f, 256f, autoMirror = icon.autoMirror)
+            .addPath(pathData = line.pathData, fill = SolidColor(Color.Black)).build()
+    }
+
     private fun duotone(name: String, tone: String, line: String, autoMirror: Boolean = false): ImageVector {
         val b = ImageVector.Builder(name, 24.dp, 24.dp, 256f, 256f, autoMirror = autoMirror)
         b.addPath(pathData = addPathNodes(tone), fill = SolidColor(Color.Black), fillAlpha = 0.2f)
@@ -296,3 +306,4 @@ object AppIcons {
         return b.build()
     }
 }
+

@@ -123,7 +123,10 @@ enum class Tab(val key: String, val titleKey: String) {
     Settings("settings", K.TABS_SETTINGS),
 }
 
-/** The tab's icon in the bottom bar: the same vector its screen shows beside its title (D437). */
+/**
+ * The tab's own icon vector (D437). The Appointments tab does not draw it in the bar or on the calendar title: both show
+ * `TodayCalendarIcon`, the same page with today's date. It is still used for that tab by the `PlaceholderScreen` branch.
+ */
 private fun Tab.icon(): ImageVector = when (this) {
     Tab.Home -> AppIcons.House
     Tab.Appointments -> AppIcons.CalendarBlank
