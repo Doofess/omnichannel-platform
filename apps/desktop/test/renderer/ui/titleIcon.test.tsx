@@ -18,6 +18,10 @@ const KOTLIN_NAME: Record<TitleIconName, string> = {
   place: 'Place',
   notifications: 'Notifications',
   settings: 'Settings',
+  wb_twilight: 'WbTwilight',
+  wb_sunny: 'WbSunny',
+  nights_stay: 'NightsStay',
+  bedtime: 'Bedtime',
 };
 const NAMES = Object.keys(KOTLIN_NAME) as TitleIconName[];
 

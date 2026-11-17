@@ -63,10 +63,10 @@ afterEach(() => {
 describe('title', () => {
   const title = (host: HTMLElement) => host.querySelector('[data-testid="desk-title"]')?.textContent;
 
-  it('the_title_carries_the_home_icon_and_keeps_the_greeting_D437', async () => {
+  it('the_title_carries_the_time_of_day_icon_and_keeps_the_greeting', async () => {
     const { host } = mount({}, 'receptionist', en, 'Dana Levi');
     await flush();
-    expect(host.querySelector('h1 > svg[data-icon="home"]')).not.toBeNull();
+    expect(host.querySelector('h1 > svg')?.getAttribute('data-icon')).toBe('wb_twilight');
     expect(title(host)).toBe('Good morning, Dana Levi');
   });
 
@@ -99,6 +99,7 @@ describe('title', () => {
     expect(title(host)).toBe('Good morning, Dana Levi');
     await act(async () => { await vi.advanceTimersByTimeAsync(31_000); });
     expect(title(host)).toBe('Good afternoon, Dana Levi');
+    expect(host.querySelector('h1 > svg')?.getAttribute('data-icon')).toBe('wb_sunny');
   });
 
   it('catches up within a minute when the clock jumped (the PC slept, or the clocks changed)', async () => {

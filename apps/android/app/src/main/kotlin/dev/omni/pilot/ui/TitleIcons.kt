@@ -12,7 +12,8 @@ import androidx.compose.ui.unit.dp
  * (google/material-design-icons, Apache 2.0), built from path data: the icon library on the classpath
  * (`material-icons-core`) has only five of them. Each vector is built the first time it is shown. The Windows app draws
  * the same path strings (`apps/desktop/src/renderer/ui/TitleIcon.tsx`), and its test `titleIcon.test.tsx` fails when a
- * shape there differs from the one here: change a shape in both files.
+ * shape there differs from the one here: change a shape in both files. The last four are the Home title's icons for
+ * the time of day (D440); the sunrise's two slanted rays are written out as four-corner paths.
  */
 object TitleIcons {
     val Home: ImageVector by lazy {
@@ -185,6 +186,39 @@ object TitleIcons {
         icon(
             "Map",
             "M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM10 5.47l4 1.4v11.66l-4-1.4V5.47zm-5 .99l3-1.01v11.7l-3 1.16V6.46zm14 11.08l-3 1.01V6.86l3-1.16v11.84z",
+        )
+    }
+
+    val WbTwilight: ImageVector by lazy {
+        icon(
+            "WbTwilight",
+            "M16.96,8.66L19.08,6.54L20.49,7.95L18.37,10.08z",
+            "M2,18h20v2h-20z",
+            "M11,4h2v3h-2z",
+            "M3.54,7.92L4.96,6.51L7.08,8.63L5.66,10.05z",
+            "M5,16h14c0-3.87-3.13-7-7-7S5,12.13,5,16z",
+        )
+    }
+
+    val WbSunny: ImageVector by lazy {
+        icon(
+            "WbSunny",
+            "M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79zM1 10.5h3v2H1zM11 .55h2V3.5h-2zm8.04 2.495l1.408 1.407-1.79 1.79-1.407-1.408zm-1.8 15.115l1.79 1.8 1.41-1.41-1.8-1.79zM20 10.5h3v2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm0 10c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm-1 4h2v2.95h-2zm-7.45-.96l1.41 1.41 1.79-1.8-1.41-1.41z",
+        )
+    }
+
+    val NightsStay: ImageVector by lazy {
+        icon(
+            "NightsStay",
+            "M19.78 17.51c-2.47 0-6.57-1.33-8.68-5.43-2.33-4.51-.5-8.48.53-10.07C6.27 2.2 1.98 6.59 1.98 12c0 .14.02.28.02.42.61-.26 1.28-.42 1.98-.42 0-3.09 1.73-5.77 4.3-7.1-.5 2.19-.54 5.04 1.04 8.1 1.57 3.04 4.18 4.95 6.8 5.86-1.23.74-2.65 1.15-4.13 1.15-.5 0-1-.05-1.48-.14-.37.7-.94 1.27-1.64 1.64.98.32 2.03.5 3.11.5 3.5 0 6.58-1.8 8.37-4.52-.17.01-.37.02-.57.02z",
+            "M7 16h-.18C6.4 14.84 5.3 14 4 14c-1.66 0-3 1.34-3 3s1.34 3 3 3h3c1.1 0 2-.9 2-2s-.9-2-2-2z",
+        )
+    }
+
+    val Bedtime: ImageVector by lazy {
+        icon(
+            "Bedtime",
+            "M9.27 4.49c-1.63 7.54 3.75 12.41 7.66 13.8C15.54 19.38 13.81 20 12 20c-4.41 0-8-3.59-8-8 0-3.45 2.2-6.4 5.27-7.51m2.72-2.48C6.4 2.01 2 6.54 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.97h-.35z",
         )
     }
 

@@ -1,4 +1,14 @@
+import type { TitleIconName } from '../ui/TitleIcon';
+
 export type GreetingKey = 'greeting.morning' | 'greeting.afternoon' | 'greeting.evening' | 'greeting.night';
+
+/** The Home title's icon for each greeting (D440): sunrise, sun, moon behind a cloud, moon. */
+export const GREETING_ICON: Record<GreetingKey, TitleIconName> = {
+  'greeting.morning': 'wb_twilight',
+  'greeting.afternoon': 'wb_sunny',
+  'greeting.evening': 'nights_stay',
+  'greeting.night': 'bedtime',
+};
 
 const HOUR_MS = 3_600_000;
 /** Hours (Israel wall time) at which the greeting changes. */

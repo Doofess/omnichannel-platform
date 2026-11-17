@@ -47,7 +47,6 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.Screen
-import dev.omni.pilot.ui.TitleIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -100,9 +99,10 @@ fun HomeScreen(
         shownAt = now()
         onPauseOrDispose {}
     }
-    val greeting = str(greetingKey(shownAt))
+    val greetingKey = greetingKey(shownAt)
+    val greeting = str(greetingKey)
     val title = if (name.isNullOrBlank()) greeting else str(K.GREETING_NAMED, "greeting" to greeting, "name" to name)
-    Screen(title = title, icon = TitleIcons.Home, modifier = modifier.testTag("home")) {
+    Screen(title = title, icon = greetingIcon(greetingKey), modifier = modifier.testTag("home")) {
         if (!vm.showsNext && !showsRequests && !vm.seesSales && !vm.seesStaff && !vm.seesDesk && !vm.booksTours && !vm.seesMembers) {
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen

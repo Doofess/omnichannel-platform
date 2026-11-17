@@ -1,10 +1,12 @@
 package dev.omni.pilot.home
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.ui.TitleIcons
 import java.time.Instant
 import java.time.LocalTime
 
@@ -17,6 +19,14 @@ fun greetingKey(now: Instant): String = when (now.atZone(JerusalemTime.ZONE).hou
     in 12..16 -> K.GREETING_AFTERNOON
     in 17..21 -> K.GREETING_EVENING
     else -> K.GREETING_NIGHT
+}
+
+/** The Home title's icon for a greeting key (D440): sunrise, sun, moon behind a cloud, and the moon for the night. */
+fun greetingIcon(key: String): ImageVector = when (key) {
+    K.GREETING_MORNING -> TitleIcons.WbTwilight
+    K.GREETING_AFTERNOON -> TitleIcons.WbSunny
+    K.GREETING_EVENING -> TitleIcons.NightsStay
+    else -> TitleIcons.Bedtime
 }
 
 /** The next 05:00, 12:00, 17:00 or 22:00 Jerusalem wall time strictly after [now]; built from wall times so clock-change days are right. */

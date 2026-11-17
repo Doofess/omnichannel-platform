@@ -41,9 +41,19 @@ class HomeScreenTest {
 
     private fun tourVm(role: ActingRole, me: Me) = HomeViewModel(fake.api, ActingContext(fake.api, "b1", role, me))
 
-    @Test fun `the title bar shows the Home icon`() {
-        rule.setOmni { HomeScreen(tourVm(ActingRole.receptionist, dev.omni.pilot.appointments.staff.ToursFixtures.receptionist()), onOpen = {}) }
-        rule.onNodeWithTag("title-icon").assertExists()
+    private fun titleIcon(): String = rule.onNodeWithTag("title-icon").fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName]
+
+    @Test fun `the title icon is the moon at night, for staff too`() {
+        rule.setOmni {
+            HomeScreen(tourVm(ActingRole.receptionist, dev.omni.pilot.appointments.staff.ToursFixtures.receptionist()), onOpen = {}, now = { jerusalem(23) })
+        }
+        assertEquals("Bedtime", titleIcon())
+    }
+
+    @Test fun `the title icon is the moon behind a cloud in the evening`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        rule.setOmni { HomeScreen(vm(ActingRole.member), onOpen = {}, name = "Dana Levi", now = { jerusalem(18) }) }
+        assertEquals("NightsStay", titleIcon())
     }
 
     @Test fun `New tour shows for a role that books tours and runs its callback`() {
@@ -151,11 +161,13 @@ class HomeScreenTest {
         rule.setOmni(dev.omni.pilot.strings.Lang.en) { HomeScreen(vm(ActingRole.member), onOpen = {}, name = "Dana Levi", now = { t }) }
         rule.waitForIdle()
         assertTrue(shown("Good morning, Dana Levi"))
+        assertEquals("WbTwilight", titleIcon())
         rule.mainClock.autoAdvance = false
         t = jerusalem(12, 0, 1)
         rule.mainClock.advanceTimeBy(31_000)
         rule.waitForIdle()
         assertTrue(shown("Good afternoon, Dana Levi"))
+        assertEquals("WbSunny", titleIcon())
     }
 
     @Test fun `a Home that comes back to the front reads the hour again`() {
