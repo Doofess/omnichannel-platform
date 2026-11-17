@@ -1,0 +1,13 @@
+[
+  { "input": "+972509700001", "expected": "050-970-0001", "why": "an Israeli mobile number in the national form" },
+  { "input": "972509700001", "expected": "050-970-0001", "why": "the same number stored without the plus" },
+  { "input": "+972771234567", "expected": "077-123-4567", "why": "a 07x number groups 3-3-4 like a mobile" },
+  { "input": "+97231234567", "expected": "03-123-4567", "why": "a nine-digit national number (landline) groups 2-3-4" },
+  { "input": "+15551234567", "expected": "+15551234567", "why": "another country stays in the plus form" },
+  { "input": "15551234567", "expected": "+15551234567", "why": "another country without the plus gets one" },
+  { "input": "+9721234", "expected": "+9721234", "why": "an Israeli prefix with too few digits is not grouped" },
+  { "input": "", "expected": "", "why": "an empty value stays empty" },
+  { "input": "abc", "expected": "abc", "why": "text that is not a number is shown as given" },
+  { "input": "+", "expected": "+", "why": "a plus alone is shown as given" },
+  { "input": "++972509700001", "expected": "++972509700001", "why": "a doubled plus is not a number and is shown as given" }
+]

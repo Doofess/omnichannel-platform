@@ -1,16 +1,44 @@
 package dev.omni.pilot.ui
 
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * The cases live in `packages/client-core/test/phone-vectors.json`, which the TypeScript test `phone.test.ts` reads
+ * too: the two formatters (this one and `phone.ts`) must give the same text for every input, so a new case goes in
+ * that file.
+ */
 class PhoneFormatTest {
-    @Test fun mobileWithPlus() = assertEquals("050-970-0001", formatPhone("+972509700001"))
-    @Test fun mobileWithoutPlus() = assertEquals("050-970-0001", formatPhone("972509700001"))
-    @Test fun landline() = assertEquals("03-123-4567", formatPhone("+97231234567"))
-    @Test fun voipPrefix() = assertEquals("077-123-4567", formatPhone("+972771234567"))
-    @Test fun foreignKeepsPlus() = assertEquals("+15551234567", formatPhone("+15551234567"))
-    @Test fun foreignGetsPlus() = assertEquals("+15551234567", formatPhone("15551234567"))
-    @Test fun tooShortIsraeliUnchanged() = assertEquals("+9721234", formatPhone("+9721234"))
-    @Test fun emptyUnchanged() = assertEquals("", formatPhone(""))
-    @Test fun lettersUnchanged() = assertEquals("abc", formatPhone("abc"))
+    private data class Vector(val input: String, val expected: String, val why: String)
+
+    private fun vectors(): List<Vector> {
+        val relative = "packages/client-core/test/phone-vectors.json"
+        val start = File("").absoluteFile
+        val file = generateSequence(start) { it.parentFile }.map { File(it, relative) }.firstOrNull { it.isFile }
+            ?: error("$relative was not found above $start")
+        return Json.parseToJsonElement(file.readText()).jsonArray.map {
+            val o = it.jsonObject
+            Vector(
+                o.getValue("input").jsonPrimitive.content,
+                o.getValue("expected").jsonPrimitive.content,
+                o.getValue("why").jsonPrimitive.content,
+            )
+        }
+    }
+
+    @Test fun everySharedCaseFormatsAsWritten() {
+        val vectors = vectors()
+        assertTrue("the shared file holds the cases", vectors.size >= 11)
+        val wrong = vectors.mapNotNull { v ->
+            val actual = formatPhone(v.input)
+            if (actual == v.expected) null else "\"${v.input}\" (${v.why}): expected \"${v.expected}\", got \"$actual\""
+        }
+        assertEquals("every case formats as the shared file says", emptyList<String>(), wrong)
+    }
 }
