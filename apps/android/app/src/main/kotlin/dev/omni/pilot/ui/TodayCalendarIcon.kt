@@ -80,15 +80,14 @@ fun TodayCalendarIcon(day: Int, modifier: Modifier = Modifier, tint: Color = Loc
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = LocalTextStyle.current
-    // Measured once per day, colour, icon size, density and text style; the Canvas only draws.
+    // Measured once per day, icon size, density and text style, without the colour (which the bottom bar animates); the Canvas draws it in [tint].
     val sizePx = with(density) { size.toPx() }
     val scale = sizePx / GRID
-    val layout = remember(day, tint, sizePx, density.density, style) {
+    val layout = remember(day, sizePx, density.density, style) {
         val steady = Density(density.density, fontScale = 1f)
         measurer.measure(
             day.toString(),
             style.copy(
-                color = tint,
                 fontSize = (TODAY_ICON_FONT * scale / steady.density).sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = TextUnit.Unspecified,
@@ -102,6 +101,7 @@ fun TodayCalendarIcon(day: Int, modifier: Modifier = Modifier, tint: Color = Loc
         Canvas(Modifier.fillMaxSize()) {
             drawText(
                 layout,
+                color = tint,
                 topLeft = Offset(
                     TODAY_ICON_CENTRE_X * scale - layout.size.width / 2f,
                     TODAY_ICON_CENTRE_Y * scale - layout.size.height / 2f,

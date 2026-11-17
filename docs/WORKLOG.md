@@ -4388,3 +4388,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** push and review again.
 
 **Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, one new commit, not pushed.
+
+## November 17, 2026 — Claude — PR 128 review rounds: verification and state (D445)
+
+**Changed:** `OmniIconButton` now computes once whether its container is filled (only Primary is) and uses that for both the fill and the outline-only icon, so a Danger icon button keeps both tones. The phone's date icon measures its number without the colour and draws it in the tint at draw time, so the bottom bar's colour animation no longer measures the text again.
+
+**Decision source:** D445, review of PR 128.
+
+**Verification:** Run by Claude (the controller's own runs, not the worker's), one after another, on each pushed head. Round 1, head `9eaa8226`: `bash scripts/android-gate.sh` exit 0 with 2130 unit tests, 0 failures; `pnpm --filter @omni/desktop test` 1285 passed (92 files); `pnpm typecheck` exit 0; `pnpm --filter @omni/desktop test:e2e` 8 passed. With the tone layer put back on the three icons, `update.test.tsx`, `feedbackSession.test.tsx` and `GlassFabTest` failed, then the files were restored. The floating add button was seen on the emulator (dark, Hebrew) without the square. Round 2, head `c695051c`: gate exit 0 with 2137 unit tests, 0 failures; desktop 1291 passed (92 files); typecheck exit 0; e2e 8 passed; the build was installed and opened on the emulator. Round 3 (the worker's run): gate exit 0 with 2138 unit tests, 0 failures; desktop 1291 passed (92 files); typecheck exit 0; e2e 8 passed. Not seen: the signed-in Windows side menu, the primary buttons with an icon on a device.
+
+**Open questions / blockers:** `apps/desktop/test/main/remembered.test.ts` > `keeps four, most recent first` failed once in a worker run of round 2 and passed on the rerun and in the controller's run; not traced. The in-app licences page (LAUNCH_READINESS item 7) stays open.
+
+**Next action:** review of the new head, then merge.
+
+**Commit or PR / uncommitted work:** PR #128, branch `feat/phosphor-icons`; heads `9eaa8226` and `c695051c` are pushed; this commit is local until the controller pushes it.

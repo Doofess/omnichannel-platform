@@ -111,6 +111,11 @@ class ButtonIconTest {
         assertEquals("PhoneCall", drawnIn("is"))
     }
 
+    @Test fun `a danger icon button is not filled, so it keeps both tones`() {
+        rule.setOmni(Lang.en) { OmniIconButton(AppIcons.X, "Remove", onClick = {}, variant = ButtonVariant.Danger, modifier = Modifier.testTag("id")) }
+        assertEquals("X", drawnIn("id"))
+    }
+
     @Test fun `an icon button has the button role its description and a 48 dp target`() {
         rule.setOmni(Lang.en) { OmniIconButton(AppIcons.PhoneCall, "Call", onClick = {}, modifier = Modifier.testTag("i")) }
         rule.onNodeWithContentDescription("Call").assertHasClickAction()

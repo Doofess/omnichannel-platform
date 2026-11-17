@@ -139,9 +139,13 @@ fun OmniIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     variant: ButtonVariant = ButtonVariant.Secondary,
-) = RoundButton(contentDescription, onClick, modifier, enabled, primary = variant == ButtonVariant.Primary) {
-    val shown = if (variant.filled()) AppIcons.outline(icon) else icon
-    Icon(shown, contentDescription = null, modifier = Modifier.size(24.dp).drawsIcon("button-icon", shown))
+) {
+    // Only the primary round button has a filled container, so only it draws the outline alone: one value for both.
+    val filled = variant == ButtonVariant.Primary
+    RoundButton(contentDescription, onClick, modifier, enabled, primary = filled) {
+        val shown = if (filled) AppIcons.outline(icon) else icon
+        Icon(shown, contentDescription = null, modifier = Modifier.size(24.dp).drawsIcon("button-icon", shown))
+    }
 }
 
 /**
