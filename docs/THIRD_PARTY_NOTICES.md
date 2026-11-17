@@ -2,7 +2,7 @@
 
 ## Phosphor Icons
 
-Every icon the Android app and the Windows app draw is a shape from Phosphor Icons, duotone weight (D445). Source: https://github.com/phosphor-icons/core, `assets/duotone/<name>-duotone.svg`. The 35 shapes are written out as path data in `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/AppIcons.kt` and `apps/desktop/src/renderer/ui/icons.ts`; neither app depends on an icon library. They show as page-title icons, in the bottom bar and the side menu, as the four time-of-day icons of the Home title, and on buttons and small marks (add, edit, call, tick, close, previous, next, update).
+Every icon the Android app and the Windows app draw is a shape from Phosphor Icons, duotone weight (D445). Source: https://github.com/phosphor-icons/core, `assets/duotone/<name>-duotone.svg`. The 34 shapes are written out as path data in `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/AppIcons.kt` and `apps/desktop/src/renderer/ui/icons.ts`; neither app depends on an icon library. They show as page-title icons, in the bottom bar and the side menu, as the four time-of-day icons of the Home title, and on buttons and small marks (add, edit, call, tick, close, previous, next, update).
 
 The licence text, copied from the source:
 

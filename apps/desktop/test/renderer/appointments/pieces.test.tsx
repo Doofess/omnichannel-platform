@@ -11,6 +11,7 @@ import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '
 import { flush, installApi } from '../calendar/fakeApi';
 
 const en = { language: 'en', form_of_address: null } as const;
+import { pointsTo } from '../ui/pointing';
 const wrap = (ui: React.ReactNode) => render(<Providers me={en}>{ui}</Providers>);
 
 beforeEach(() => stubMatchMedia(() => false));
@@ -52,6 +53,18 @@ const picker = (over: Record<string, unknown> = {}) => (
 );
 
 describe('TimePicker', () => {
+  it.each([
+    ['he', 'right', 'left'],
+    ['en', 'left', 'right'],
+  ] as const)('the week buttons in %s point %s back and %s forward', async (language, back, forward) => {
+    installApi({ availability: availability([WINDOW]) });
+    const host = render(<Providers me={{ language, form_of_address: null }}>{picker()}</Providers>);
+    await flush();
+    const [prev, next] = [...host.querySelectorAll('.week-nav svg')];
+    expect(pointsTo(prev!)).toBe(back);
+    expect(pointsTo(next!)).toBe(forward);
+  });
+
   it('the week buttons carry the previous and next carets', async () => {
     installApi({ availability: availability([WINDOW]) });
     const host = wrap(picker());

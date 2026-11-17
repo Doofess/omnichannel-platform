@@ -4342,3 +4342,21 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** push, the review and the merge by the user; look at the icons in both apps.
 
 **Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, four commits, not pushed. Nothing uncommitted.
+
+## 2026-11-17 - Claude - The icons the user chose row by row, and the calendar icon with today's date (D445)
+
+**Changed files:** both icon data files (now 34 icons: `AppIcons.kt`, `icons.ts`), the call sites of the nine changed icons, `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/TodayCalendarIcon.kt` (new), `Tabs.kt`, `CalendarTopBar.kt`, `apps/desktop/src/renderer/ui/TodayCalendarIcon.tsx` (new), `Icon.tsx` (`MIRRORS_IN_RTL`, `data-mirror`), `ui.css`, `Sidebar.tsx`, their tests (`TodayCalendarIconTest`, `todayCalendarIcon.test.tsx`, `carets.test.tsx`, `pointing.ts` and additions to the calendar, month stepper, time picker, shell, app root and title bar tests), `docs/superpowers/plans/2026-11-17-phosphor-icons.md`, `docs/DECISIONS.md` (D445), `docs/THIRD_PARTY_NOTICES.md`, this entry, `FILE_MANIFEST.json`.
+
+**What happened:** the user chose each icon on the sheet. New set of 34: gear-six (Settings), seal-check (Requests), user-circle-gear (Staff), link (Link a partner), calendar-check (also for the appointment title), swap (Move), buildings (Branch details edit), phone-call (Call), download-simple (Windows update); calendar-dots became calendar-blank; calendar-dots, gear, check-circle, identification-badge, user-plus, calendar-dot, arrows-left-right, storefront, phone and arrow-circle-down left both apps. The Appointments tab, the calendar title on the phone and the calendar entry of the Windows side menu show the calendar page with today's day of the month in Asia/Jerusalem, centred on (128, 152) of the 256 grid, font 96, bold, the icon's colour; the day changes at midnight in Israel. Carets now mirror in right-to-left by `data-mirror="rtl"` on the icon (Windows) and `autoMirror` (phone); a test compares the two.
+
+**Paired with the Windows app (D431):** both apps changed. Not paired: the Windows calendar page has no icon beside its title today, so there is nothing to show the day on there; adding one would change its layout.
+
+**Decision source:** D445; the shape of the date number (size and position) is Claude's choice.
+
+**Verification:** run by Claude on this branch, 2026-11-17, one after another: `bash scripts/android-gate.sh` exit 0 with 2127 unit tests, 0 failures, drift, Kotlin models, strings and calendar vectors ok; `pnpm --filter @omni/desktop test` 1251 passed; `pnpm typecheck` exit 0; `pnpm --filter @omni/desktop test:e2e` 8 passed. The drawn date was not seen on a device or in the Windows app (the number's vertical centring in particular).
+
+**Open questions / blockers:** whether the number looks centred on the page on both apps; the in-app licences page question of the first entry stays open.
+
+**Next action:** look at the calendar icon on the phone and in Windows; push and review.
+
+**Commit or PR / uncommitted work:** branch `feat/phosphor-icons`, two new commits, not pushed.

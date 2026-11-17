@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 // The phone app's icon file as text (`?raw`): the renderer tests are typed without Node, so there is no `node:fs` here.
 import kotlinSource from '../../../../android/app/src/main/kotlin/dev/omni/pilot/ui/AppIcons.kt?raw';
-import { Icon } from '../../../src/renderer/ui/Icon';
+import { Icon, MIRRORS_IN_RTL } from '../../../src/renderer/ui/Icon';
 import { ICONS, type IconName } from '../../../src/renderer/ui/icons';
 import { cleanup, render } from '../helpers';
 
@@ -44,6 +44,14 @@ describe('Icon (D445)', () => {
 
   it.each(NAMES)('%s_has_the_same_shape_as_the_phone_app', (name) => {
     expect(ICONS[name]).toEqual(kotlinPaths(kotlinSource, kotlinName(name)));
+  });
+
+  it.each(NAMES)('%s_mirrors_in_rtl_on_windows_exactly_when_it_does_on_the_phone', (name) => {
+    const start = kotlinSource.indexOf(`val ${kotlinName(name)}: ImageVector by lazy {`);
+    const block = kotlinSource.slice(start, kotlinSource.indexOf('\n    }', start));
+    expect(MIRRORS_IN_RTL.has(name)).toBe(block.includes('autoMirror = true'));
+    const svg = render(<Icon name={name} />).querySelector('svg')!;
+    expect(svg.getAttribute('data-mirror') === 'rtl').toBe(MIRRORS_IN_RTL.has(name));
   });
 
   it('the_two_apps_list_the_same_icons', () => {

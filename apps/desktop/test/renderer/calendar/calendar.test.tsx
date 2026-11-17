@@ -7,6 +7,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { CalendarPage } from '../../../src/renderer/calendar/CalendarPage';
 import { PX_PER_HOUR, START_HOUR } from '../../../src/renderer/calendar/TimeGrid';
 import { cleanup, render, stubMatchMedia } from '../helpers';
+import { pointsTo } from '../ui/pointing';
 import { appt, flush, installApi } from './fakeApi';
 
 const en = { language: 'en', form_of_address: null } as const;
@@ -37,6 +38,18 @@ describe('staff calendar', () => {
     await flush();
     const nav = [...host.querySelectorAll('.cal-nav .cal-iconbtn svg')].map((s) => s.getAttribute('data-icon'));
     expect(nav).toEqual(['caret-left', 'caret-right']);
+  });
+
+  it.each([
+    [he, 'right', 'left'],
+    [en, 'left', 'right'],
+  ] as const)('the day buttons in %o point %s back and %s forward', async (me, back, forward) => {
+    installApi({ calendar: () => [], providers: () => [], observances: NO_OBS });
+    const host = mount({}, me);
+    await flush();
+    const [prev, next] = [...host.querySelectorAll('.cal-nav .cal-iconbtn svg')];
+    expect(pointsTo(prev!)).toBe(back);
+    expect(pointsTo(next!)).toBe(forward);
   });
 
   it('week of 25 October 2026 places 09:00 blocks at 09:00', async () => {

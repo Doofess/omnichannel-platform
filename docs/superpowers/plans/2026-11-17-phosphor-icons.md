@@ -60,27 +60,27 @@ Mapping from today's names (the `replaces` field of `chosen.json` carries the sa
 | Today (Kotlin / Windows) | Phosphor |
 |---|---|
 | Home / `home` | house |
-| DateRange / `date_range` | calendar-dots |
+| DateRange / `date_range` | calendar-blank (with today's day, see the user's choices below) |
 | Place / `place` | map-pin |
 | Notifications / `notifications` | bell |
-| Settings / `settings` | gear |
+| Settings / `settings` | gear-six |
 | Group / `group` | users |
-| TaskAlt / `task_alt` | check-circle |
+| TaskAlt / `task_alt` | seal-check |
 | ReceiptLong / `receipt_long` | receipt |
-| Badge / `badge` | identification-badge |
+| Badge / `badge` | user-circle-gear |
 | WbTwilight / `wb_twilight` | sun-horizon |
 | WbSunny / `wb_sunny` | sun |
 | NightsStay / `nights_stay` | cloud-moon |
 | Bedtime / `bedtime` | moon-stars |
 | Person | user |
-| GroupAdd | user-plus |
+| GroupAdd | link |
 | History | clock-counter-clockwise |
 | EventRepeat | repeat |
 | HowToReg | user-check |
 | EventAvailable | calendar-check |
-| Event | calendar-dot |
-| EditCalendar | arrows-left-right |
-| Storefront | storefront |
+| Event | calendar-check |
+| EditCalendar | swap |
+| Storefront | buildings |
 | PhotoLibrary | images |
 | Visibility | eye |
 | ContactPage | identification-card |
@@ -133,3 +133,22 @@ Mapping from today's names (the `replaces` field of `chosen.json` carries the sa
 - [ ] `docs/STATUS.md`: one line. `docs/WORKLOG.md`: an appended handoff in the `docs/COLLABORATION.md` format with the mapping, what was not converted and why, the checks actually run with their counts, and the open question whether the store release needs an in-app licences page.
 - [ ] `git add`, `node scripts/update-manifest.mjs`, `git add FILE_MANIFEST.json`.
 - [ ] Commit: `docs: Phosphor duotone icons in both apps (D445)`
+
+## The user's choices (2026-11-17)
+
+After the plan above, the user went through the comparison sheet row by row and changed nine icons, so the set is 34 icons (`chosen.json` was rewritten) and the mapping table above shows the final names. The Call button is `phone-call` and the Windows update button `download-simple`. What changed:
+
+| Role | Was | Now |
+|---|---|---|
+| Appointments tab, calendar title, calendar section of the side menu | calendar-dots | calendar-blank with today's day number |
+| Settings | gear | gear-six |
+| Requests | check-circle | seal-check |
+| Staff | identification-badge | user-circle-gear |
+| Link a partner title | user-plus | link |
+| Appointment title | calendar-dot | calendar-check (the same icon as the booking titles) |
+| Move an appointment title | arrows-left-right | swap |
+| Branch details edit title | storefront | buildings |
+| Call button | phone | phone-call |
+| Windows update button | arrow-circle-down | download-simple |
+
+The calendar icon shows the date: the user's answer was "option 3 if the date is synced with today and option 1 if not" (option 3 was Phosphor's calendar with a date number). The three places show the `calendar-blank` page with the day of the month in Asia/Jerusalem (1 to 31, no leading zero, Western digits), changing at midnight there. On the icon's 256 grid the number is centred on (128, 152), the middle of the page under the header band, bold, in the icon's own colour at full strength, in the app's own typeface, 96 units high (9 at 24 dp); it scales with the icon and not with the user's font-size setting. Both apps hold the same three numbers by name (`TODAY_ICON_CENTRE_X`, `TODAY_ICON_CENTRE_Y`, `TODAY_ICON_FONT`). Every other calendar icon stays a plain icon.

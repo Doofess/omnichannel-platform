@@ -102,6 +102,8 @@ import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.LeaveGuard
 import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.AppIcons
+import dev.omni.pilot.ui.TodayCalendarIcon
+import dev.omni.pilot.ui.rememberTodayDay
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -505,7 +507,9 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             // D283: another tab keeps its stack; the tab already shown goes back to its root.
                             if (current != tab.key) nav.openTab(tab) else if (!LeaveGuard.active) nav.popToRoot(tab)
                         },
-                        icon = { Icon(tab.icon(), contentDescription = null) },
+                        icon = {
+                            if (tab == Tab.Appointments) TodayCalendarIcon(rememberTodayDay()) else Icon(tab.icon(), contentDescription = null)
+                        },
                         label = { Text(str(tab.titleKey)) },
                         modifier = Modifier.heightIn(min = 48.dp).testTag("tab-${tab.key}"),
                         colors = NavigationBarItemDefaults.colors(

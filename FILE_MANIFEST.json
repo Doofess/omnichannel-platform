@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 333437,
-      "sha256": "31c8228dbcbbfc63e5c87468a55a08f6f5fdbb5746dabb0ed35ade867c88b6ad"
+      "bytes": 333732,
+      "sha256": "ce6c03e042dac6ba0d788c91dea3add8809f4f3ee5967c9fd82b9fd2780ca072"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 674989,
-      "sha256": "847d2c6a70746d51bc67e6e96d244d45ec25dcf52c97be163f8ab183d48eb56f"
+      "bytes": 677836,
+      "sha256": "24f83ca9464aadcfa94ca72258bb0e7c26fadca218b52b7aead106d6eb1cd8c3"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3211,12 +3211,12 @@
     {
       "path": "docs/THIRD_PARTY_NOTICES.md",
       "bytes": 1757,
-      "sha256": "6ba59f8bcfb9deb461e6d65be055fb54582d6c74870dd0f7c85352e965703231"
+      "sha256": "fbb79589132cb606908d5637c86ad1f79a41d20723c2f2913f5f8efb6f0e4073"
     },
     {
       "path": "docs/superpowers/plans/2026-11-17-phosphor-icons.md",
-      "bytes": 14485,
-      "sha256": "b8ab3faaa42c19c2b331bcac0050ae08a2e87c09d6e706eb3624e6d68514711b"
+      "bytes": 16266,
+      "sha256": "d29cf3a71dc075e93ef378e3a147832ea92d7bbcaeed2552c3556a6b795f0316"
     }
   ]
 }

@@ -108,6 +108,25 @@ class AppRootTest {
         for (k in keys) assertTrue(rule.onAllNodesWithText(hebrew(k)).fetchSemanticsNodes().isNotEmpty())
     }
 
+    @Test fun `the Appointments tab shows a calendar page with today's day, the other tabs do not`() {
+        val s = services(SessionStatus.Authenticated("u1"))
+        env!!.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                dev.omni.pilot.ui.LocalNow provides { Instant.parse("2026-11-17T23:30:00Z") },
+            ) { AppRoot(s, deviceLanguage = "he") }
+        }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        fun days(tab: String) = rule.onAllNodes(
+            androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(tab)) and
+                androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(dev.omni.pilot.ui.TodayIconDay),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes().map { it.config[dev.omni.pilot.ui.TodayIconDay] }
+        assertEquals(listOf(18), days("tab-appointments"))
+        assertEquals(emptyList<Int>(), days("tab-home"))
+        assertEquals(emptyList<Int>(), days("tab-settings"))
+    }
+
     @Test fun `switching the language to English flips the layout direction without recreating`() {
         val s = services(SessionStatus.Authenticated("u1"))
         val fake = env!!.fake

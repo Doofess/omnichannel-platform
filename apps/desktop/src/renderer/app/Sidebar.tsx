@@ -1,5 +1,6 @@
 import { useT } from './Providers';
 import { TitleIcon } from '../ui/TitleIcon';
+import { TodayCalendarIcon, useTodayDay } from '../ui/TodayCalendarIcon';
 import { SECTION_ICON, SECTION_LABEL, sectionsFor, type Section } from './routes';
 
 const MAX_BADGE = 99;
@@ -32,6 +33,7 @@ export function Sidebar({
   role?: string | null | undefined;
 }) {
   const t = useT();
+  const today = useTodayDay();
   return (
     <aside className="sidebar">
       {/* Windows draws the caption buttons on the right; in Hebrew that is this column, so shell.css reserves room. */}
@@ -45,7 +47,7 @@ export function Sidebar({
             aria-current={s === section ? 'page' : undefined}
             onClick={() => onSection(s)}
           >
-            <TitleIcon name={SECTION_ICON[s]} />
+            {s === 'calendar' ? <TodayCalendarIcon day={today} /> : <TitleIcon name={SECTION_ICON[s]} />}
             <span className="nav-label">{t(SECTION_LABEL[s])}</span>
             {s === 'inbox' && unread > 0 ? (
               <span className="badge" aria-label={t('shell.unread', { n: unread })}>

@@ -51,6 +51,16 @@ class CalendarTopBarTest {
         rule.onNodeWithTag("title-icon", useUnmergedTree = true).assertExists()
     }
 
+    @Test fun `the title icon shows today's day of the month`() {
+        rule.setOmni(Lang.he) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                dev.omni.pilot.ui.LocalNow provides { java.time.Instant.parse("2026-11-17T23:30:00Z") },
+            ) { CalendarTopBar(CalendarView.month, today, onView = {}, onToday = null) }
+        }
+        val icon = rule.onNodeWithTag("title-icon", useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals(18, icon.config[dev.omni.pilot.ui.TodayIconDay])
+    }
+
     @Test fun `the title of a month of this year is the month alone`() {
         show(selected = LocalDate.of(today.year, 3, 15))
         title().assertTextEquals(hebrew("calendar.month.3"))
