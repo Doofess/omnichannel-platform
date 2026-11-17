@@ -56,6 +56,8 @@ import dev.omni.pilot.api.model.ExtendExpiryBody
 import dev.omni.pilot.api.model.MembershipExpiryBody
 import dev.omni.pilot.api.model.RegisterMemberBody
 import dev.omni.pilot.api.model.UpdateClientNumberBody
+import dev.omni.pilot.api.model.UpdateMemberNamesBody
+import dev.omni.pilot.api.model.UpdateStaffNamesBody
 import dev.omni.pilot.api.model.FreeWorkoutBody
 import dev.omni.pilot.api.model.FreeWorkoutRequestBody
 import dev.omni.pilot.api.model.Key
@@ -572,6 +574,25 @@ suspend fun ApiClient.registerMember(branchId: String, role: ActingRole, body: R
 suspend fun ApiClient.updateClientNumber(branchId: String, role: ActingRole, memberId: String, body: UpdateClientNumberBody, m: Mutation): Member =
     one("PATCH", memberPath(branchId, memberId, "/client-number"), Member.serializer(), body, UpdateClientNumberBody.serializer(), role = role, mutation = m)
 
+/**
+ * Changes a member's Hebrew and English names (`members.edit_names`); null clears one, and at least one must stay. The
+ * default JSON drops null fields, so the body is written by hand and both keys always reach the server.
+ */
+suspend fun ApiClient.updateMemberNames(branchId: String, role: ActingRole, memberId: String, body: UpdateMemberNamesBody, m: Mutation): Member =
+    one(
+        "PATCH",
+        memberPath(branchId, memberId, "/names"),
+        Member.serializer(),
+        buildJsonObject {
+            put("name_he", body.name_he?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("name_en", body.name_en?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("expected_member_version", JsonPrimitive(body.expected_member_version))
+        },
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
+
 suspend fun ApiClient.setMemberActivity(branchId: String, role: ActingRole, memberId: String, body: ActivityBody, m: Mutation): Member =
     one("POST", memberPath(branchId, memberId, "/activity"), Member.serializer(), body, ActivityBody.serializer(), role = role, mutation = m)
 
@@ -699,6 +720,22 @@ suspend fun ApiClient.createStaff(branchId: String, role: ActingRole, body: Crea
 
 suspend fun ApiClient.changeStaffRoles(branchId: String, staffId: String, role: ActingRole, body: StaffRolesBody, m: Mutation): StaffRow =
     one("POST", staffPath(branchId, staffId, "/roles"), StaffRow.serializer(), body, StaffRolesBody.serializer(), role = role, mutation = m)
+
+/** Changes a staff member's Hebrew and English names (`staff.admin`); written by hand like [updateMemberNames] so a null name is sent. */
+suspend fun ApiClient.updateStaffNames(branchId: String, role: ActingRole, staffId: String, body: UpdateStaffNamesBody, m: Mutation): StaffRow =
+    one(
+        "PATCH",
+        staffPath(branchId, staffId, "/names"),
+        StaffRow.serializer(),
+        buildJsonObject {
+            put("name_he", body.name_he?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("name_en", body.name_en?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("expected_version", JsonPrimitive(body.expected_version))
+        },
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
 
 suspend fun ApiClient.deactivateStaff(branchId: String, staffId: String, role: ActingRole, body: DeactivateStaffBody, m: Mutation): StaffRow =
     one("POST", staffPath(branchId, staffId, "/deactivate"), StaffRow.serializer(), body, DeactivateStaffBody.serializer(), role = role, mutation = m)

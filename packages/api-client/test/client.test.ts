@@ -855,6 +855,20 @@ describe('appointment action client (plan 19)', () => {
     expect(String(calls[3]!.init.body)).toContain('"expires_on":null');
   });
 
+  it('the names writes send PATCH, path, body and key (L16)', async () => {
+    const { client, calls } = setup(() => wrap(memberCard));
+    await client.updateMemberNames('b1', 'm1', { name_he: 'דנה לוי', name_en: null, expected_member_version: 2 }, 'manager', { idempotencyKey: 'k1' });
+    const row = { staff_id: 's1', staff_number: 1, display_name: 'A', phone_e164: null, state: 'active', roles: ['trainer'], version: 1 };
+    const { client: c2, calls: w } = setup(() => wrap(row));
+    await c2.updateStaffNames('b1', 's1', { name_he: null, name_en: 'Tali', expected_version: 1 }, 'manager', { idempotencyKey: 'k2' });
+    expect([calls[0]!.init.method, new URL(calls[0]!.url).pathname]).toEqual(['PATCH', '/api/v1/branches/b1/members/m1/names']);
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ name_he: 'דנה לוי', name_en: null, expected_member_version: 2 });
+    expect(headers(calls[0]!).get('idempotency-key')).toBe('k1');
+    expect([w[0]!.init.method, new URL(w[0]!.url).pathname]).toEqual(['PATCH', '/api/v1/branches/b1/staff/s1/names']);
+    expect(JSON.parse(String(w[0]!.init.body))).toEqual({ name_he: null, name_en: 'Tali', expected_version: 1 });
+    expect(headers(w[0]!).get('x-acting-role')).toBe('manager');
+  });
+
   it('members sends phone_e164 and active=false (plan 38)', async () => {
     const { client, calls } = setup(() => json({ data: [], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' }));
     await client.members('b1', 'manager', { phone_e164: '+972521234567', active: false });

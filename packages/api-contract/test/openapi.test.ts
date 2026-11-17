@@ -128,6 +128,8 @@ describe('generated OpenAPI document', () => {
     const expected: [string, string, string, string][] = [
       ['registerMember', 'post', `${B}/members`, '201'],
       ['updateClientNumber', 'patch', `${B}/members/{id}/client-number`, '200'],
+      ['updateMemberNames', 'patch', `${B}/members/{id}/names`, '200'],
+      ['updateStaffNames', 'patch', `${B}/staff/{id}/names`, '200'],
       ['setMemberActivity', 'post', `${B}/members/{id}/activity`, '200'],
       ['setMembershipExpiry', 'post', `${B}/members/{id}/membership-expiry`, '200'],
       ['listPackages', 'get', `${B}/members/{id}/packages`, '200'],

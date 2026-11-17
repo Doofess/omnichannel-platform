@@ -3638,6 +3638,84 @@
         }
       }
     },
+    "/branches/{branch_id}/members/{id}/names": {
+      "patch": {
+        "operationId": "updateMemberNames",
+        "summary": "Change a member's Hebrew and English names (members.edit_names)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberNamesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Member"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/branches/{branch_id}/members/{id}/activity": {
       "post": {
         "operationId": "setMemberActivity",
@@ -3961,6 +4039,84 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/StaffRolesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StaffRow"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/staff/{id}/names": {
+      "patch": {
+        "operationId": "updateStaffNames",
+        "summary": "Change a staff member's Hebrew and English names (staff.admin)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffNamesBody"
               }
             }
           }
@@ -8866,10 +9022,19 @@
             "items": {
               "$ref": "#/components/schemas/StaffRoleInput"
             }
+          },
+          "name_he": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "name_en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
           }
         },
         "required": [
-          "display_name",
           "phone_e164",
           "roles"
         ],
@@ -10227,6 +10392,12 @@
           },
           "version": {
             "type": "integer"
+          },
+          "name_he": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
           }
         },
         "required": [
@@ -11349,10 +11520,19 @@
               "feminine",
               "prefer_not_to_say"
             ]
+          },
+          "name_he": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "name_en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
           }
         },
         "required": [
-          "display_name",
           "phone_e164",
           "client_number"
         ],
@@ -11982,6 +12162,12 @@
           },
           "version": {
             "type": "integer"
+          },
+          "name_he": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
           }
         },
         "required": [
@@ -12512,6 +12698,33 @@
         ],
         "additionalProperties": false
       },
+      "UpdateMemberNamesBody": {
+        "type": "object",
+        "properties": {
+          "name_he": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_member_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "name_he",
+          "name_en",
+          "expected_member_version"
+        ],
+        "additionalProperties": false
+      },
       "UpdatePriceBody": {
         "type": "object",
         "properties": {
@@ -12533,6 +12746,33 @@
         "required": [
           "price_minor",
           "reason",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateStaffNamesBody": {
+        "type": "object",
+        "properties": {
+          "name_he": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "name_he",
+          "name_en",
           "expected_version"
         ],
         "additionalProperties": false

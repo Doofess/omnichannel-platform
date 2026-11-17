@@ -4,6 +4,7 @@ import {
   PHONE_E164,
   RevokeSessionsBody,
   StaffRolesBody,
+  UpdateStaffNamesBody,
   type SessionsRevoked,
 } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
@@ -15,7 +16,8 @@ import { withActor } from '../db/client.js';
 import { idParam, jsonObject, parseBody, stringField } from '../http/body.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
-import { assertMayGrantAll, changeStaffRoles, createStaff, deactivateStaff, listStaff } from '../staff/admin.js';
+import { checkRawNames } from '../members/names.js';
+import { assertMayGrantAll, changeStaffRoles, createStaff, deactivateStaff, listStaff, updateStaffNames } from '../staff/admin.js';
 
 // Staff administration (plan 30, Task 7; D137, D297, D298): the list, invite, role changes and deactivation of the
 // branch's staff. Whatever the body says, staff.admin comes first (the branch manager, vice manager, area manager and
@@ -37,6 +39,7 @@ export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
     const raw = await jsonObject(c);
     // By hand first, as at member registration: a malformed phone is PHONE_INVALID, not a field error.
     if (!PHONE_E164.test(stringField(raw, 'phone_e164'))) throw new DomainError('PHONE_INVALID');
+    checkRawNames(raw); // NAME_INVALID: no name, or a name in the wrong script (L16)
     const body = parseBody(raw, CreateStaffBody);
     assertMayGrantAll(actor, body.roles);
     return runIdempotent(c, 'staff.create', body, async (tx, operationId) => createStaff(tx, actor, body, operationId));
@@ -51,6 +54,17 @@ export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'staff.roles', { staff_id: id, ...body }, async (tx, operationId) => ({
       status: 200,
       data: await changeStaffRoles(tx, actor, id, body, operationId),
+    }));
+  });
+
+  routes.patch('/branches/:branch_id/staff/:id/names', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    requirePermission(actor.role, 'staff.admin');
+    const body = parseBody(await jsonObject(c), UpdateStaffNamesBody);
+    return runIdempotent(c, 'staff.names', { staff_id: id, ...body }, async (tx, operationId) => ({
+      status: 200,
+      data: await updateStaffNames(tx, actor, id, body, operationId),
     }));
   });
 

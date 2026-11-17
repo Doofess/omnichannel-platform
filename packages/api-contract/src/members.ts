@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PHONE_E164 } from './requests.js';
 import { OkList } from './envelope.js';
+import { NAME_MAX } from './names.js';
 
 // Member administration (plan 14). Request schemas are strict, responses tolerant (see envelope.ts).
 
@@ -10,6 +11,8 @@ export const MEMBER_ADMISSION_STATES = ['registered', 'revoked'] as const;
 /** The gym's own member number (D286, D305): 4 or 5 digits, leading zeros kept, so always text. */
 export const CLIENT_NUMBER = /^[0-9]{4,5}$/;
 const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
+/** One name field of a person (L16): trimmed, 1 to NAME_MAX characters. The letter rule is checked by hand (NAME_INVALID). */
+export const PersonName = z.string().trim().min(1).max(NAME_MAX);
 
 export const MemberCredit = z.object({
   available: z.number().int(),
@@ -57,6 +60,12 @@ export const Member = z.object({
   /** The live partner; null when the member has none. */
   partner: CouplePartner.nullable(),
   version: z.number().int(),
+  /**
+   * The Hebrew and English names (L16), staff responses only and left out when empty. `display_name` is the one in the
+   * viewer's language. Declared last so that the generated Kotlin constructor keeps its positional order.
+   */
+  name_he: z.string().optional(),
+  name_en: z.string().optional(),
 });
 export type Member = z.output<typeof Member>;
 
@@ -66,12 +75,16 @@ export type MemberList = z.output<typeof MemberList>;
 /**
  * The phone is checked by hand first (a malformed number is PHONE_INVALID), then the client number (CLIENT_NUMBER_INVALID);
  * a new member starts inactive (D220). `client_number` is required (D286): staff type in the gym's own member number.
+ * The names are checked by hand after the phone (NAME_INVALID): `name_he` and `name_en`, at least one (L16). `display_name`
+ * is the older single field, used only when neither new name is sent, and placed by its letters.
  */
 export const RegisterMemberBody = z.strictObject({
-  display_name: z.string().trim().min(1).max(120),
+  display_name: z.string().trim().min(1).max(120).optional(),
   phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
   client_number: z.string().regex(CLIENT_NUMBER, 'Must be 4 or 5 digits.'),
   form_of_address: FORM_OF_ADDRESS.optional(),
+  name_he: PersonName.optional(),
+  name_en: PersonName.optional(),
 });
 export type RegisterMemberBody = z.output<typeof RegisterMemberBody>;
 
@@ -150,6 +163,18 @@ export const UpdateClientNumberBody = z.strictObject({
   expected_member_version: z.number().int().min(1),
 });
 export type UpdateClientNumberBody = z.output<typeof UpdateClientNumberBody>;
+
+/**
+ * Change a member's two names (L16, D442): members.edit_names and the member card version the caller saw. Both fields are
+ * sent; null clears one, and at least one must stay (NAME_INVALID, checked by hand). A field that equals the stored one is
+ * not checked again by its letters.
+ */
+export const UpdateMemberNamesBody = z.strictObject({
+  name_he: z.string().nullable(),
+  name_en: z.string().nullable(),
+  expected_member_version: z.number().int().min(1),
+});
+export type UpdateMemberNamesBody = z.output<typeof UpdateMemberNamesBody>;
 
 /**
  * Enter a purchased package (D101). A `personal` or `couples` entry is sold from the branch price list (plan 31): it names

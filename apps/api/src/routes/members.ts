@@ -14,6 +14,7 @@ import {
   RevokeBody,
   RevokeSessionsBody,
   UpdateClientNumberBody,
+  UpdateMemberNamesBody,
   type SessionsRevoked,
 } from '@omni/api-contract';
 import { DomainError, PILOT_TIME_ZONE, localDateOf, STAFF_ROLES, type Permission } from '@omni/booking-domain';
@@ -28,6 +29,7 @@ import { runIdempotent } from '../ops/idempotency.js';
 import { listAssignments, reassignTrainer } from '../members/assignments.js';
 import { updateClientNumber } from '../members/client-number.js';
 import { listConsultantAssignments, reassignConsultant } from '../members/consultants.js';
+import { checkRawNames, updateMemberNames } from '../members/names.js';
 import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { grantFreeWorkout } from '../sales/free-workout.js';
 import { memberPurchases } from '../sales/history.js';
@@ -100,6 +102,7 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     // By hand first: a malformed phone is PHONE_INVALID, then a malformed client number CLIENT_NUMBER_INVALID, before
     // the rest of the body is looked at. A missing or non-text number is INVALID_REQUEST (stringField).
     if (!PHONE_E164.test(stringField(raw, 'phone_e164'))) throw new DomainError('PHONE_INVALID');
+    checkRawNames(raw); // NAME_INVALID: no name, or a name in the wrong script (L16)
     if (!CLIENT_NUMBER.test(stringField(raw, 'client_number'))) throw new DomainError('CLIENT_NUMBER_INVALID');
     const body = parseBody(raw, RegisterMemberBody);
     return runIdempotent(c, 'member.register', body, async (tx) => {
@@ -152,6 +155,19 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'member.client_number', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 200, data: await updateClientNumber(tx, actor, id, body, operationId, today) };
+    });
+  });
+
+  // Whatever the body says (D442): whoever may register a member may edit that member's two names (members.edit_names).
+  routes.patch('/branches/:branch_id/members/:id/names', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
+    requirePermission(actor.role, 'members.edit_names');
+    const body = parseBody(await jsonObject(c), UpdateMemberNamesBody);
+    return runIdempotent(c, 'member.names', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await updateMemberNames(tx, actor, id, body, operationId, today) };
     });
   });
 

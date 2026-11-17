@@ -38,7 +38,7 @@ export async function audit(
   tx: Tx,
   actor: ActorContext,
   who: Who,
-  a: { memberId: string; action: string; before: unknown; after: unknown; reason: string; operationId: string },
+  a: { memberId: string; action: string; before: unknown; after: unknown; reason: string | null; operationId: string },
 ): Promise<void> {
   await tx.execute(sql`
     insert into app.audit_log

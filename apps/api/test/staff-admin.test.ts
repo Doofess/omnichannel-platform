@@ -99,7 +99,8 @@ describe('GET /staff', () => {
     const numbers = staff.map((s) => s['staff_number'] as number);
     expect(numbers).toEqual([...numbers].sort((x, y) => x - y));
     for (const s of staff) {
-      expect(Object.keys(s).sort()).toEqual(['display_name', 'phone_e164', 'roles', 'staff_id', 'staff_number', 'state', 'version']);
+      // name_he and name_en (L16) are present when the person has that name, so a row carries one or both
+      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['display_name', 'phone_e164', 'roles', 'staff_id', 'staff_number', 'state', 'version']);
     }
   });
 

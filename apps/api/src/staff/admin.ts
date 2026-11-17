@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { CreateStaffBody, DeactivateStaffBody, StaffRolesBody, StaffRow } from '@omni/api-contract';
+import type { CreateStaffBody, DeactivateStaffBody, StaffRolesBody, StaffRow, UpdateStaffNamesBody } from '@omni/api-contract';
 import { DomainError, STAFF_ROLES, isManagerFamily, mayGrant, type StaffRole } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { ActorContext, Tx } from '../db/client.js';
 import { pgConstraint, pgSqlState } from '../http/problem.js';
+import { checkedNames } from '../members/names.js';
 import { whoIs, type Who } from '../members/status.js';
 
 // Staff administration (plan 30, Task 7; D137, D297, D298, D307). Everything here runs in the caller's transaction as
@@ -33,7 +34,17 @@ export function assertMayGrantAll(actor: ActorContext, roles: readonly StaffRole
   for (const role of roles) if (!mayGrant(staffRoleOf(actor), role)) throw new DomainError('ROLE_GRANT_FORBIDDEN');
 }
 
-type RowSet = { staff_id: string; staff_number: number; display_name: string; phone_e164: string | null; state: string; version: number; role: string | null };
+type RowSet = {
+  staff_id: string;
+  staff_number: number;
+  display_name: string;
+  name_he: string | null;
+  name_en: string | null;
+  phone_e164: string | null;
+  state: string;
+  version: number;
+  role: string | null;
+};
 
 /**
  * Staff rows with their live roles in the branch of the path. `listed` keeps only people holding at least one live
@@ -41,7 +52,7 @@ type RowSet = { staff_id: string; staff_number: number; display_name: string; ph
  */
 async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
   const rows = await tx.execute<RowSet>(sql`
-    select sm.id::text as staff_id, sm.staff_number, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.phone_e164, sm.state, sm.version::int as version,
+    select sm.id::text as staff_id, sm.staff_number, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.name_he, sm.name_en, sm.phone_e164, sm.state, sm.version::int as version,
            g.role
     from app.staff_members sm
     ${staffId === null ? sql`join` : sql`left join`} app.staff_role_grants g
@@ -57,6 +68,8 @@ async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
         staff_id: r.staff_id,
         staff_number: r.staff_number,
         display_name: r.display_name,
+        ...(r.name_he === null ? {} : { name_he: r.name_he }),
+        ...(r.name_en === null ? {} : { name_en: r.name_en }),
         phone_e164: r.phone_e164,
         state: r.state,
         roles: [],
@@ -225,13 +238,14 @@ export async function createStaff(
   }
 
   const id = randomUUID();
+  const names = checkedNames(body); // the legacy display_name is placed by its letters; the sync trigger keeps display_name
   // A savepoint turns the unique violation of a concurrent create of the same phone into the business answer.
   try {
     await tx.transaction(async (sp) => {
       await sp.execute(sql`
-        insert into app.staff_members (id, organization_id, display_name, form_of_address, state, phone_e164)
-        values (${id}::uuid, ${who.org}::uuid, ${body.display_name}, ${body.form_of_address ?? null}, 'invited',
-                ${body.phone_e164})`);
+        insert into app.staff_members (id, organization_id, display_name, name_he, name_en, form_of_address, state, phone_e164)
+        values (${id}::uuid, ${who.org}::uuid, ${names.name_he ?? names.name_en}, ${names.name_he}, ${names.name_en},
+                ${body.form_of_address ?? null}, 'invited', ${body.phone_e164})`);
     });
   } catch (err) {
     if (pgSqlState(err) === '23505' && pgConstraint(err) === STAFF_PHONE_KEY) throw new DomainError('STAFF_PHONE_TAKEN');
@@ -294,6 +308,38 @@ export async function changeStaffRoles(
     reason: body.reason,
     operationId,
   });
+  return data;
+}
+
+/**
+ * Changes a staff member's two names (D442): staff.admin, within the actor's reach and rank, the version of the staff row,
+ * and a `staff.names` audit row with the names before and after. Setting what is stored changes nothing and writes no
+ * audit row. A person outside this branch is NOT_FOUND.
+ */
+export async function updateStaffNames(
+  tx: Tx,
+  actor: ActorContext,
+  staffId: string,
+  body: UpdateStaffNamesBody,
+  operationId: string,
+): Promise<StaffRow> {
+  const who = await whoIs(tx, actor, 'staff.admin');
+  const current = await lockStaff(tx, staffId);
+  await assertReach(tx, staffId, true);
+
+  if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
+
+  const [stored] = await tx.execute<{ name_he: string | null; name_en: string | null }>(sql`
+    select name_he, name_en from app.staff_members where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
+  const before = { name_he: stored?.name_he ?? null, name_en: stored?.name_en ?? null };
+  const names = checkedNames(body, before);
+  if (names.name_he === before.name_he && names.name_en === before.name_en) return loadRow(tx, staffId);
+
+  await tx.execute(sql`
+    update app.staff_members set name_he = ${names.name_he}, name_en = ${names.name_en}
+    where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
+  const data = await loadRow(tx, staffId);
+  await audit(tx, actor, who, { staffId, action: 'staff.names', before, after: names, reason: null, operationId });
   return data;
 }
 

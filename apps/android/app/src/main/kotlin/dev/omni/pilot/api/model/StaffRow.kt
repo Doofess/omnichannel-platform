@@ -12,4 +12,6 @@ data class StaffRow(
     val state: StaffRowState,
     val roles: List<String>,
     val version: Int,
+    val name_he: String? = null,
+    val name_en: String? = null,
 )

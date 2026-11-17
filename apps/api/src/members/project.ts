@@ -13,6 +13,9 @@ export type MemberCardRow = {
   id: string;
   branch_id: string;
   display_name: string;
+  /** The stored names (L16); `display_name` is the one in the viewer's language. Staff viewers get both in the body. */
+  name_he?: string | null;
+  name_en?: string | null;
   form_of_address: string | null;
   phone_e164: string;
   /**
@@ -85,6 +88,8 @@ export function projectMember(
     form_of_address: row.form_of_address,
     phone_e164: row.phone_e164,
     ...(viewer === 'staff' && typeof row.client_number === 'string' ? { client_number: row.client_number } : {}),
+    ...(viewer === 'staff' && typeof row.name_he === 'string' ? { name_he: row.name_he } : {}),
+    ...(viewer === 'staff' && typeof row.name_en === 'string' ? { name_en: row.name_en } : {}),
     active: row.active,
     membership_expires_on: row.membership_expires_on,
     membership_current: expiry === null || Temporal.PlainDate.compare(today, expiry) <= 0,

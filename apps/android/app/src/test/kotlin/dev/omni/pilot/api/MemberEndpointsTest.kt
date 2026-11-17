@@ -7,6 +7,8 @@ import dev.omni.pilot.api.model.ExtendExpiryBody
 import dev.omni.pilot.api.model.MembershipExpiryBody
 import dev.omni.pilot.api.model.RegisterMemberBody
 import dev.omni.pilot.api.model.UpdateClientNumberBody
+import dev.omni.pilot.api.model.UpdateMemberNamesBody
+import dev.omni.pilot.api.model.UpdateStaffNamesBody
 import dev.omni.pilot.api.model.LinkCoupleBody
 import dev.omni.pilot.api.model.PackageKind
 import dev.omni.pilot.api.model.PackageKindInput
@@ -297,6 +299,25 @@ class MemberEndpointsTest {
         assertEquals("manager", req.headers["x-acting-role"])
         assertEquals("k".repeat(32), req.headers["idempotency-key"])
         assertEquals(Json.parseToJsonElement("""{"client_number":"54321","reason":"typo","expected_member_version":7}"""), Json.parseToJsonElement(req.body))
+    }
+
+    @Test fun `updateMemberNames_patches_names_path`() = runBlocking {
+        fake.on("PATCH", "$members/names", memberAnswer())
+        fake.api.updateMemberNames(branch, ActingRole.manager, "m1", UpdateMemberNamesBody(name_he = "דנה לוי", name_en = null, expected_member_version = 7), key)
+        val req = fake.requestsTo("PATCH", "$members/names").single()
+        assertEquals("manager", req.headers["x-acting-role"])
+        assertEquals("k".repeat(32), req.headers["idempotency-key"])
+        assertEquals(Json.parseToJsonElement("""{"name_he":"דנה לוי","name_en":null,"expected_member_version":7}"""), Json.parseToJsonElement(req.body))
+    }
+
+    @Test fun `updateStaffNames sends both name keys, a cleared one as null`() = runBlocking {
+        val row = """{"staff_id":"s1","staff_number":1,"display_name":"Tali","phone_e164":null,"state":"active","roles":["trainer"],"version":3,"name_en":"Tali"}"""
+        fake.on("PATCH", "/branches/$branch/staff/s1/names", Answer.Reply(200, """{"data":$row,"request_id":"r"}"""))
+        val out = fake.api.updateStaffNames(branch, ActingRole.manager, "s1", UpdateStaffNamesBody(name_he = null, name_en = "Tali", expected_version = 2), key)
+        assertEquals("Tali", out.name_en)
+        assertNull(out.name_he)
+        val req = fake.requestsTo("PATCH", "/branches/$branch/staff/s1/names").single()
+        assertEquals(Json.parseToJsonElement("""{"name_he":null,"name_en":"Tali","expected_version":2}"""), Json.parseToJsonElement(req.body))
     }
 
     @Test fun `setMemberActivity posts active, version and reason`() = runBlocking {

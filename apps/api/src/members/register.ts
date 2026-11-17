@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { Member, RegisterMemberBody } from '@omni/api-contract';
+import { nameIn, type Member, type RegisterMemberBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
 import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { pgConstraint, pgSqlState } from '../http/problem.js';
+import { checkedNames } from './names.js';
 import { projectMember } from './project.js';
 
 /** The unique constraint on (organization, client number); a 23505 that names it is a taken number, not a taken phone. */
@@ -43,9 +44,12 @@ export async function registerMember(
   const memberId = randomUUID();
   const registryId = randomUUID();
   const form = body.form_of_address ?? null;
+  // The route has checked the names; the legacy display_name is placed by its letters. The sync trigger keeps display_name
+  // as the Hebrew-first copy.
+  const names = checkedNames(body);
   await tx.execute(sql`
-    insert into app.customers (id, organization_id, display_name, form_of_address)
-    values (${customerId}::uuid, ${org}::uuid, ${body.display_name}, ${form})`);
+    insert into app.customers (id, organization_id, display_name, name_he, name_en, form_of_address)
+    values (${customerId}::uuid, ${org}::uuid, ${names.name_he ?? names.name_en}, ${names.name_he}, ${names.name_en}, ${form})`);
   // The client number goes in right after its customer (the deferred customers_require_number trigger checks it at
   // commit), in its own savepoint so that its unique violation is told apart from a phone conflict by constraint name.
   try {
@@ -85,7 +89,9 @@ export async function registerMember(
     {
       id: memberId,
       branch_id: branch,
-      display_name: body.display_name,
+      display_name: nameIn(names.name_he, names.name_en, actor.viewerLang ?? 'he'),
+      name_he: names.name_he,
+      name_en: names.name_en,
       form_of_address: form,
       phone_e164: body.phone_e164,
       client_number: body.client_number,
