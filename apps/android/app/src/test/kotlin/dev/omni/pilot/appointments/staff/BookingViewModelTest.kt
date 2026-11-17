@@ -94,7 +94,7 @@ class BookingViewModelTest {
     private fun vm(
         f: FakeApi = fake,
         role: ActingRole = ActingRole.manager,
-        args: BookArgs = BookArgs(),
+        args: BookArgs = BookArgs(provider = "s1"),
         keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator(),
     ) = BookingViewModel(
         f.api, ActingContext(f.api, "b1", role, MemberFixtures.meStaff(role)), args,
@@ -131,15 +131,15 @@ class BookingViewModelTest {
         val s = vm.state.value
         assertEquals("s1", s.provider?.id)
         assertEquals("t1", s.type?.id)
-        assertEquals("a trainer calendar offers the couples type too", listOf("t1", "t3"), s.types.map { it.id })
+        assertEquals("every bookable type is listed, not only the provider's", listOf("t1", "t3", "t2"), s.types.map { it.id })
         vm.search("da")
         val q = query(fake.requestsTo("GET", members).last().query)
         assertEquals("s1", q["assigned_trainer_id"])
         assertEquals("da", q["search"])
         assertEquals(listOf("m1"), vm.state.value.results.map { it.id })
         // A consultant meeting takes any member: no trainer filter.
-        vm.setProvider("c1")
-        assertEquals("t2", vm.state.value.type?.id)
+        vm.setType("t2")
+        assertEquals("c1", vm.state.value.provider?.id)
         vm.search("da")
         assertFalse(query(fake.requestsTo("GET", members).last().query).containsKey("assigned_trainer_id"))
     }
@@ -147,7 +147,7 @@ class BookingViewModelTest {
     @Test fun `typing sends one search after the pause`() = runBlocking {
         program()
         val slow = BookingViewModel(
-            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), BookArgs(), appScope(), debounceMs = 150,
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), BookArgs(provider = "s1"), appScope(), debounceMs = 150,
         )
         slow.load()
         val before = fake.requestsTo("GET", members).size
@@ -490,6 +490,220 @@ class BookingViewModelTest {
         assertTrue(vm.state.value.loaded)
     }
 
+    // ---- type first, then staff (L17, D449)
+
+    private val blank = BookArgs()
+
+    @Test fun `opened blank leaves type and staff empty and reads no times`() = runBlocking {
+        program()
+        val vm = vm(args = blank)
+        vm.load()
+        val s = vm.state.value
+        assertTrue(s.loaded)
+        assertNull(s.error)
+        assertNull(s.type)
+        assertNull(s.provider)
+        assertTrue(s.providers.isEmpty())
+        assertEquals(listOf("t1", "t3", "t2"), s.types.map { it.id })
+        assertTrue(fake.requestsTo("GET", availability).isEmpty())
+        assertTrue(fake.requestsTo("GET", members).isEmpty())
+    }
+
+    @Test fun `a single type is chosen alone`() = runBlocking {
+        program()
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        val vm = vm(args = blank)
+        vm.load()
+        assertEquals("t1", vm.state.value.type?.id)
+        assertNull("two trainers: the staff field waits", vm.state.value.provider)
+        assertEquals(listOf("s1", "s2"), vm.state.value.providers.map { it.id })
+    }
+
+    @Test fun `choosing a type lists only its staff`() = runBlocking {
+        program()
+        val vm = vm(args = blank)
+        vm.load()
+        vm.setType("t1")
+        assertEquals(listOf("s1", "s2"), vm.state.value.providers.map { it.id })
+        assertNull(vm.state.value.provider)
+        assertTrue("no member list or times before the staff is chosen", fake.requestsTo("GET", availability).isEmpty())
+        vm.setProvider("s2")
+        assertEquals(1, fake.requestsTo("GET", availability).size)
+        assertEquals(1, fake.requestsTo("GET", members).size)
+    }
+
+    @Test fun `a single candidate is chosen alone`() = runBlocking {
+        program()
+        val vm = vm(args = blank)
+        vm.load()
+        vm.setType("t2")
+        assertEquals(listOf("c1"), vm.state.value.providers.map { it.id })
+        assertEquals("c1", vm.state.value.provider?.id)
+    }
+
+    @Test fun `a type change keeps staff who give both and clears the rest`() = runBlocking {
+        program()
+        fake.on(
+            "GET", "/branches/b1/providers",
+            page(listOf(providerJson("s1", "trainer", "Noa"), providerJson("c1", "consultant", "Gal"), providerJson("c2", "consultant", "Dov"), providerJson("s2", "trainer", "Ron"))),
+        )
+        val vm = vm(args = BookArgs(provider = "s2"))
+        vm.load()
+        assertEquals("s2", vm.state.value.provider?.id)
+        vm.setType("t3")
+        assertEquals("a trainer gives couples sessions too", "s2", vm.state.value.provider?.id)
+        vm.setType("t2")
+        assertNull("a trainer gives no meetings and two consultants remain", vm.state.value.provider)
+        assertEquals(listOf("c1", "c2"), vm.state.value.providers.map { it.id })
+        assertTrue("nothing is read for an empty staff field", fake.requestsTo("GET", availability).none { query(it.query)["appointment_type_id"] == "t2" })
+    }
+
+    @Test fun `a person with both profiles is kept when the type changes between the kinds`() = runBlocking {
+        program()
+        val both = """{"id":"p1","display_name":"Pat","provider_profiles":[{"id":"x1","branch_id":"b1","kind":"trainer","enabled":true},{"id":"x2","branch_id":"b1","kind":"consultant","enabled":true}]}"""
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer", "Noa"), providerJson("c1", "consultant", "Gal"), both)))
+        val vm = vm(args = BookArgs(provider = "p1"))
+        vm.load()
+        assertEquals("a person with both profiles starts on the trainer session", "t1", vm.state.value.type?.id)
+        vm.setType("t2")
+        assertEquals("p1", vm.state.value.provider?.id)
+        assertEquals(listOf("c1", "p1"), vm.state.value.providers.map { it.id })
+        vm.setProvider("p1")
+        vm.choose(vm.state.value.starts.getValue(monday).first())
+        vm.pickMember(member(trainer = null, consultant = "p1", counselling = 2))
+        vm.choose(vm.state.value.starts.getValue(monday).first())
+        vm.openConfirm()
+        fake.on("POST", book, Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        vm.confirm()
+        val body = fake.requestsTo("POST", book).single().body
+        assertTrue(body, """"appointment_type_id":"t2"""" in body && """"provider_staff_id":"p1"""" in body)
+    }
+
+    @Test fun `a type change drops the chosen time`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.choose(vm.state.value.starts.getValue(monday).first())
+        assertNotNull(vm.state.value.chosen)
+        vm.setType("t3")
+        assertNull(vm.state.value.chosen)
+        vm.openConfirm()
+        assertNull("nothing can be confirmed with the old time", vm.state.value.confirm)
+        assertTrue(fake.requestsTo("POST", book).isEmpty())
+    }
+
+    @Test fun `a type change away from a staff member who does not give it sends no booking`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.choose(vm.state.value.starts.getValue(monday).first())
+        vm.openConfirm()
+        vm.setType("t2")
+        assertEquals("c1", vm.state.value.provider?.id)
+        vm.confirm()
+        assertTrue(fake.requestsTo("POST", book).isEmpty())
+    }
+
+    @Test fun `opened on a consultant only provider starts on a meeting`() = runBlocking {
+        program()
+        val vm = vm(args = BookArgs(provider = "c1"))
+        vm.load()
+        assertEquals("t2", vm.state.value.type?.id)
+        assertEquals("c1", vm.state.value.provider?.id)
+    }
+
+    @Test fun `opened on a trainer starts on a session not couples`() = runBlocking {
+        programCouplesFirst()
+        val vm = vm(args = BookArgs(provider = "s2"))
+        vm.load()
+        assertEquals("t1", vm.state.value.type?.id)
+        assertEquals("s2", vm.state.value.provider?.id)
+    }
+
+    @Test fun `a member with a trainer fills both`() = runBlocking {
+        presetProgram(memberJson(trainer = "s2"))
+        val vm = vm(args = BookArgs(member = "m1"))
+        vm.load()
+        assertEquals("t1", vm.state.value.type?.id)
+        assertEquals("s2", vm.state.value.provider?.id)
+        assertEquals("m1", vm.state.value.member?.id)
+    }
+
+    @Test fun `a member nobody fits stays and is applied after the choices`() = runBlocking {
+        presetProgram(memberJson(trainer = null, consultant = null))
+        val vm = vm(args = BookArgs(member = "m1"))
+        vm.load()
+        assertNull(vm.state.value.type)
+        assertNull(vm.state.value.provider)
+        assertNull("not picked yet: nothing fits", vm.state.value.member)
+        assertNull("and no dropped line either", vm.state.value.dropped)
+        vm.setType("t2")
+        assertEquals("a meeting takes any member", "m1", vm.state.value.member?.id)
+        assertTrue("the times were read for the member", fake.requestsTo("GET", availability).all { "member_id=m1" in it.query })
+    }
+
+    @Test fun `a form opened for a member offers no tour`() = runBlocking {
+        presetProgram(memberJson(trainer = "s2"))
+        // A manager who books tours (the default fixture holds no tour permission).
+        fun tourVm(args: BookArgs) = BookingViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, ToursFixtures.manager()), args,
+            scope = appScope(), newKey = { "key" }, today = { today }, debounceMs = 0,
+        )
+        val blank = tourVm(BookArgs())
+        blank.load()
+        val forMember = tourVm(BookArgs(member = "m1"))
+        forMember.load()
+        assertNull("both loads succeeded", blank.state.value.error ?: forMember.state.value.error)
+        assertEquals("the manager books tours", true, blank.state.value.tourOffered)
+        assertEquals("a tour is for a guest, not this member", false, forMember.state.value.tourOffered)
+    }
+
+    @Test fun `the type argument starts on that type`() = runBlocking {
+        program()
+        val vm = vm(args = BookArgs(type = "t3"))
+        vm.load()
+        assertEquals("t3", vm.state.value.type?.id)
+        assertNull(vm.state.value.provider)
+        assertEquals(listOf("s1", "s2"), vm.state.value.providers.map { it.id })
+    }
+
+    @Test fun `a type nobody gives leaves the staff empty and breaks nothing`() = runBlocking {
+        program()
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer", "Noa"))))
+        val vm = vm(args = blank)
+        vm.load()
+        vm.setType("t2")
+        assertTrue(vm.state.value.providers.isEmpty())
+        assertNull(vm.state.value.provider)
+        assertNull(vm.state.value.error)
+    }
+
+    @Test fun `a second load with nothing chosen changes nothing`() = runBlocking {
+        program()
+        val vm = vm(args = blank)
+        vm.load()
+        val before = vm.state.value
+        val calls = fake.requests.size
+        vm.load()
+        assertEquals(before, vm.state.value)
+        assertEquals("nothing is read again", calls, fake.requests.size)
+    }
+
+    @Test fun `a second load with choices made keeps them`() = runBlocking {
+        program()
+        val vm = vm(args = blank)
+        vm.load()
+        vm.setType("t1")
+        vm.setProvider("s2")
+        val before = vm.state.value
+        vm.load()
+        assertEquals("t1", vm.state.value.type?.id)
+        assertEquals("s2", vm.state.value.provider?.id)
+        assertEquals(before.starts, vm.state.value.starts)
+    }
+
     private fun kotlinx.coroutines.CoroutineScope.launchConfirm(vm: BookingViewModel) = launch(Dispatchers.Default) { vm.confirm() }
 
     // ---- couples (plan 28b task 7)
@@ -506,15 +720,16 @@ class BookingViewModelTest {
         programCouplesFirst()
         val vm = vm()
         vm.load()
-        assertEquals(listOf("t3", "t1"), vm.state.value.types.map { it.id })
-        assertEquals("t1", vm.state.value.type?.id)
+        assertEquals("sessions, couples, then meetings", listOf("t1", "t3", "t2"), vm.state.value.types.map { it.id })
+        assertEquals("opened on a trainer: the session, not couples", "t1", vm.state.value.type?.id)
         vm.setType("t3")
         vm.setProvider("s2")
-        assertEquals("a chosen couples type survives a provider change", "t3", vm.state.value.type?.id)
-        vm.setProvider("c1")
-        assertEquals("t2", vm.state.value.type?.id)
-        vm.setProvider("s1")
-        assertEquals("back on a trainer, the default is not couples", "t1", vm.state.value.type?.id)
+        assertEquals("a chosen couples type survives a staff change", "t3", vm.state.value.type?.id)
+        vm.setType("t2")
+        assertEquals("the only consultant is chosen alone", "c1", vm.state.value.provider?.id)
+        vm.setType("t1")
+        assertNull("the consultant does not give sessions: the staff field empties", vm.state.value.provider)
+        assertEquals(listOf("s1", "s2"), vm.state.value.providers.map { it.id })
     }
 
     @Test fun `couples is the default only when it is the only type`() = runBlocking {

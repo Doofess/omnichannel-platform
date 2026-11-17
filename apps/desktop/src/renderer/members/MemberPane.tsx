@@ -6,7 +6,7 @@ import type { RequestPowers } from '@omni/client-core/requests';
 import type { SalesPowers } from '@omni/client-core/sales';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
-import { BookDialog } from '../appointments/BookDialog';
+import { NewAppointmentDialog } from '../appointments/NewAppointmentDialog';
 import { useWhenLines } from '../appointments/useWhen';
 import { useDateText } from '../calendar/dates';
 import { useFeedback } from '../ui/FeedbackDialog';
@@ -269,13 +269,16 @@ export function MemberPane({
         </div>
       ) : null}
       {booking ? (
-        <BookDialog
-          open
+        <NewAppointmentDialog
           branchId={branchId}
           role={role}
           staff={staff}
           ownStaffId={ownStaffId ?? undefined}
           member={member}
+          onTourDone={() => {
+            setBooking(false);
+            reload();
+          }}
           onBooked={(a) => {
             setBooking(false);
             success(t('feedback.booked'), whenLines(a, { provider: true }));

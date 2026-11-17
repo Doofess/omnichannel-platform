@@ -115,6 +115,23 @@ export async function clickColumn(host: ParentNode, day: string, y: number) {
   await flush();
 }
 
+/** Sets a native select the way a person's pick does. */
+export async function selectOption(select: HTMLSelectElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, value);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await flush();
+}
+
+/** Picks the type and then the staff member in the open booking dialog (a lone staff member needs no pick). */
+export async function chooseTypeAndStaff(host: ParentNode, typeId: string, staffId?: string, title = 'Book an appointment') {
+  const d = must(dialogOf(host, title), 'book dialog');
+  await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type select'), typeId);
+  const staff = d.querySelector<HTMLSelectElement>('[data-testid="book-staff"]');
+  if (staffId && staff) await selectOption(staff, staffId);
+}
+
 /** Types in the member search, waits out the 250 ms debounce and picks the option. */
 export async function pickMember(host: ParentNode, name = 'Dana Levi') {
   const input = must(host.querySelector<HTMLInputElement>('dialog [role="combobox"]'), 'member search');

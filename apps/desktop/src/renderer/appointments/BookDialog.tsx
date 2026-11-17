@@ -14,6 +14,8 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Spinner } from '../ui/Spinner';
+import { ChoiceSelect, type Choice } from './ChoiceSelect';
+import { sortTypes, staffForType, startChoice, TOUR_TYPE_ID } from './choices';
 import { ConsultantDialog } from './ConsultantDialog';
 import { MemberSearch } from './MemberSearch';
 import { OtherConsultantDialog } from './OtherConsultantDialog';
@@ -44,8 +46,6 @@ export function typesForRole(types: readonly AppointmentType[], role: StaffRole,
   return types.filter((x) => x.enabled && kinds.includes(x.kind));
 }
 
-const hasProfile = (p: Provider, kind: 'trainer' | 'consultant') => p.provider_profiles.some((x) => x.enabled && x.kind === kind);
-
 type Step = 'form' | 'overlap' | 'other';
 // What was added to the body after a first answer. It belongs to one body only, so it carries that body's key.
 type Extras = { key: string; overlap?: string | undefined; other?: true | undefined };
@@ -55,7 +55,7 @@ type Extras = { key: string; overlap?: string | undefined; other?: true | undefi
  * "New appointment" button, or on a day, time and provider when an empty calendar time was chosen. Mount it while it is
  * open; closing unmounts it, and so does the session ending.
  */
-export function BookDialog(props: {
+export type BookDialogProps = {
   open: boolean;
   branchId: string;
   role: StaffRole;
@@ -65,9 +65,19 @@ export function BookDialog(props: {
   initial?: BookInitial | undefined;
   /** The member is already chosen (the member page's Book button). */
   member?: Member | undefined;
+  /** A type id to start on (D449). */
+  initialTypeId?: string | undefined;
+  /** The type field ends with a Tour entry for a role that may book tours (D450). */
+  tourOffered: boolean;
+  /** Tour was chosen: the owner swaps this dialog for the tour dialog on the day the form had reached. */
+  onTour: (date: PlainDate | undefined) => void;
+  /** The appointment types this form read, for the owner's tour form (so it need not read them again). */
+  onTypesLoaded?: ((types: AppointmentType[]) => void) | undefined;
   onBooked: (appt: Appointment) => void;
   onClose: () => void;
-}) {
+};
+
+export function BookDialog(props: BookDialogProps) {
   const { open, ...rest } = props;
   return open ? <BookForm {...rest} /> : null;
 }
@@ -79,18 +89,13 @@ function BookForm({
   ownStaffId: ownStaffParam,
   initial,
   member: presetMember,
+  initialTypeId,
+  tourOffered,
+  onTour,
+  onTypesLoaded,
   onBooked,
   onClose,
-}: {
-  branchId: string;
-  role: StaffRole;
-  staff: StaffPowers;
-  ownStaffId: string | undefined;
-  initial?: BookInitial | undefined;
-  member?: Member | undefined;
-  onBooked: (appt: Appointment) => void;
-  onClose: () => void;
-}) {
+}: Omit<BookDialogProps, 'open'>) {
   const { t, tAbout, lang } = useLocale();
   const { success } = useFeedback();
   const dates = useDateText();
@@ -117,7 +122,10 @@ function BookForm({
     const done = (f: Failure | null) => live && f && setLoadFailure(f);
     void fetchAppointmentTypes(branchId, role).then((r) => {
       done(failureOf(r));
-      if (live && r.ok) setTypes(r.data);
+      if (live && r.ok) {
+        setTypes(r.data);
+        onTypesLoaded?.(r.data);
+      }
     });
     if (locked) {
       // A trainer books only for themselves: their own card gives the provider's name (and the id when `me` lacked it).
@@ -138,40 +146,43 @@ function BookForm({
   const ownStaffId = ownStaffParam ?? card?.staff_id ?? null;
 
   // ---- type
-  const typeList = useMemo(() => typesForRole(types ?? [], role, staff), [types, role, staff.manageWorkouts, staff.manageConsultantMeetings]);
+  const typeList = useMemo(() => sortTypes(typesForRole(types ?? [], role, staff)), [types, role, staff.manageWorkouts, staff.manageConsultantMeetings]);
   const typeName = (x: AppointmentType) => (lang === 'he' ? x.name_he : (x.name_en ?? x.name_he));
-  const [pickedType, setPickedType] = useState<string | null>(null);
-  // An empty time of a consultant's column starts a consultant meeting.
-  const initialProvider = providers?.find((p) => p.id === initial?.providerId);
-  const preferred =
-    initialProvider && !hasProfile(initialProvider, 'trainer') && hasProfile(initialProvider, 'consultant')
-      ? typeList.find((x) => x.kind === 'consultant_meeting')
-      : undefined;
-  const type = typeList.find((x) => x.id === pickedType) ?? preferred ?? typeList[0] ?? null;
+  // A trainer's staff list is themselves alone: their own card stands in for the provider list.
+  const people = useMemo<Provider[]>(
+    () =>
+      locked
+        ? ownStaffId
+          ? [{ id: ownStaffId, display_name: card?.display_name ?? '', provider_profiles: [{ id: 'own', branch_id: branchId, kind: 'trainer', enabled: true }] } as unknown as Provider]
+          : []
+        : (providers ?? []),
+    [locked, ownStaffId, card, providers, branchId],
+  );
+  const [pickedMember, setPickedMember] = useState<Member | null>(presetMember ?? null);
+
+  // The start state (D449) is worked out once, when the lists have loaded; after that only picks change it.
+  const ready = types !== null && (locked ? ownStaffId !== null : providers !== null);
+  const [choice, setChoice] = useState<{ typeId: string | null; providerId: string | null } | null>(null);
+  if (ready && choice === null) {
+    setChoice(
+      startChoice({ types: typeList, providers: people, role, ownStaffId, initialProviderId: initial?.providerId, member: presetMember, typeId: initialTypeId }),
+    );
+  }
+  const type = typeList.find((x) => x.id === choice?.typeId) ?? null;
   const counselling = type?.kind === 'consultant_meeting';
   const couples = type?.kind === 'couples_session';
 
-  // ---- provider: those who can take this kind of type; a trainer is locked to themselves
-  const wantedKind = counselling ? 'consultant' : 'trainer';
-  const candidates = useMemo(
-    () => (locked ? [] : (providers ?? []).filter((p) => hasProfile(p, wantedKind))),
-    [locked, providers, wantedKind],
-  );
-  const [pickedProvider, setPickedProvider] = useState<string | null>(initial?.providerId ?? null);
-  const [pickedMember, setPickedMember] = useState<Member | null>(presetMember ?? null);
-  const listed = (id: string | null | undefined) => id != null && candidates.some((p) => p.id === id);
-  // A counselling meeting goes to the member's assigned consultant, unless a provider was named (plan 21, ruling 6).
-  const memberConsultant = counselling ? (pickedMember?.assigned_consultant?.staff_id ?? null) : null;
-  const providerId = locked
+  // ---- provider: those who give this type; a trainer is locked to themselves; a lone candidate is chosen alone
+  const candidates = useMemo(() => (locked ? [] : staffForType(type, providers ?? [])), [locked, type, providers]);
+  const providerId: string | null = locked
     ? ownStaffId
-    : listed(pickedProvider)
-      ? pickedProvider
-      : listed(memberConsultant)
-        ? memberConsultant
-        : listed(ownStaffId) && role === 'consultant'
-          ? ownStaffId
-          : (candidates[0]?.id ?? null);
+    : candidates.some((p) => p.id === choice?.providerId)
+      ? (choice?.providerId ?? null)
+      : candidates.length === 1
+        ? candidates[0]!.id
+        : null;
   const providerName = (locked ? card?.display_name : candidates.find((p) => p.id === providerId)?.display_name) ?? '';
+  const chosen = type !== null && providerId !== null;
 
   // ---- member: a trainer session takes that trainer's trainees, a couples session a linked trainee of theirs
   const fits = (m: Member): boolean =>
@@ -188,6 +199,31 @@ function BookForm({
   const [anchor, setAnchor] = useState<PlainDate | undefined>(initial?.date);
   const [timeFree, setTimeFree] = useState<boolean | null>(null);
   const [pickerKey, setPickerKey] = useState(0);
+
+  // A changed type or staff member never keeps the time chosen for the old one.
+  const dropTime = () => {
+    setTime(null);
+    setTimeFree(null);
+    setPickerKey((n) => n + 1);
+  };
+  const pickType = (id: string) => {
+    if (id === TOUR_TYPE_ID) {
+      onTour(time ? localDate(time) : anchor);
+      return;
+    }
+    if (id === type?.id) return;
+    const next = typeList.find((x) => x.id === id) ?? null;
+    // The staff member stays when they also give the new type; otherwise only a lone candidate is chosen.
+    const keep = !locked && next && providerId !== null && staffForType(next, providers ?? []).some((p) => p.id === providerId) ? providerId : null;
+    setChoice({ typeId: id, providerId: keep });
+    // The first pick keeps a time that was opened with the form (an empty calendar time); changing a pick drops it.
+    if (type !== null) dropTime();
+  };
+  const pickStaff = (id: string) => {
+    if (id === providerId) return;
+    setChoice({ typeId: type?.id ?? null, providerId: id });
+    if (providerId !== null) dropTime();
+  };
 
   // ---- the member's sessions left for the chosen kind: null where the viewer may not see that figure
   const kindCredit = member ? (counselling ? member.counselling_credit : couples ? member.couples_credit : type?.kind === 'trainer_session' ? member.credit : null) : null;
@@ -274,7 +310,11 @@ function BookForm({
           time: `⁦${formatTime(time)}⁩`,
         })
       : '';
-  const loading = types === null || (locked ? ownStaffId === null : providers === null);
+  const loading = !ready;
+  const typeEntries: Choice[] = [
+    ...typeList.map((x) => ({ id: x.id, text: typeName(x) })),
+    ...(tourOffered ? [{ id: TOUR_TYPE_ID, text: t('tours.label') }] : []),
+  ];
 
   return (
     <>
@@ -300,36 +340,31 @@ function BookForm({
           {step === 'form' ? banner : null}
           {loading && !loadFailure ? <Spinner /> : null}
 
-          {typeList.length > 1 ? (
-            <fieldset className="book-group">
-              <legend>{t('appointments.chooseType')}</legend>
-              <div className="chip-row">
-                {typeList.map((x) => (
-                  <button key={x.id} type="button" className="chip" data-type={x.id} aria-pressed={x.id === type?.id} onClick={() => setPickedType(x.id)}>
-                    {typeName(x)}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+          {typeEntries.length > 1 ? (
+            <ChoiceSelect label={t('appointments.typeLabel')} testId="book-type" value={type?.id ?? ''} options={typeEntries} onPick={pickType} />
           ) : type ? (
             <p className="book-meta">{typeName(type)}</p>
           ) : null}
 
           {locked ? (
             providerName ? <p className="book-meta">{providerName}</p> : null
-          ) : candidates.length > 0 ? (
-            <fieldset className="book-group">
-              <legend>{t('appointments.providerPicker')}</legend>
-              <div className="chip-row">
-                {candidates.map((p) => (
-                  <button key={p.id} type="button" className="chip" data-provider={p.id} aria-pressed={p.id === providerId} onClick={() => setPickedProvider(p.id)}>
-                    {p.display_name}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+          ) : type !== null && candidates.length === 1 ? (
+            <p className="book-meta">{candidates[0]!.display_name}</p>
+          ) : ready ? (
+            <ChoiceSelect
+              label={t('appointments.staffLabel')}
+              testId="book-staff"
+              value={providerId ?? ''}
+              options={candidates.map((p) => ({ id: p.id, text: p.display_name }))}
+              onPick={pickStaff}
+              disabled={type === null || candidates.length === 0}
+            />
           ) : null}
 
+          {!chosen && pickedMember ? <p className="book-meta">{pickedMember.display_name}</p> : null}
+
+          {chosen ? (
+          <>
           <div className="book-group">
             {dropped ? (
               <p className="appt-note" role="status">
@@ -374,6 +409,8 @@ function BookForm({
           ) : null}
 
           {summary ? <p className="book-summary">{summary}</p> : null}
+          </>
+          ) : null}
         </div>
       </Dialog>
 

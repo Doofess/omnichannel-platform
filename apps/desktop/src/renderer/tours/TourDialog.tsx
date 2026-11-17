@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CreateTourBody, MoveTourBody, Tour, TourGiver } from '@omni/api-contract';
+import type { AppointmentType, CreateTourBody, MoveTourBody, Tour, TourGiver } from '@omni/api-contract';
 import { formatTime, todayLocal } from '@omni/client-core';
 import type { StaffPowers } from '@omni/client-core/staff';
-import { answerMayBeLost, useFailureText } from '../app/failure';
+import { answerMayBeLost, failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
 import { normalizePhone } from '../auth/support';
@@ -10,6 +10,8 @@ import type { ActingRole } from '../calendar/api';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { ChoiceSelect } from '../appointments/ChoiceSelect';
+import { TOUR_TYPE_ID } from '../appointments/choices';
 import { bookTour, fetchTourGivers, moveTour } from './api';
 import { currentMark, dateOf, endOf, startOf, timeOf } from './clock';
 import { GuestFields } from './GuestFields';
@@ -27,6 +29,14 @@ export type TourDialogProps = {
   /** Someone else changed the tour first (VERSION_CONFLICT): reload what the owner shows. */
   onConflict?: (() => void) | undefined;
   onClose: () => void;
+  /** New tour only: the session types the role may book, for the type field on top (empty or absent: Tour alone, as fixed text). */
+  types?: AppointmentType[] | undefined;
+  /** New tour only: a session type was chosen in the type field; `date` is the day (yyyy-mm-dd) the form had reached. */
+  onType?: ((typeId: string, date: string) => void) | undefined;
+  /** New tour only: the giver the form opens with. */
+  tourGiverId?: string | undefined;
+  /** New tour only: the day (yyyy-mm-dd) the form opens on; today when absent. */
+  initialDate?: string | undefined;
 };
 
 /**
@@ -41,8 +51,8 @@ export function TourDialog(props: TourDialogProps) {
   return <TourForm key={tour?.id ?? 'new'} {...props} title={t(tour ? 'tours.move' : 'tours.new')} />;
 }
 
-function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onConflict, onClose }: TourDialogProps & { title: string }) {
-  const { t } = useLocale();
+function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onConflict, onClose, types, onType, tourGiverId, initialDate }: TourDialogProps & { title: string }) {
+  const { t, lang } = useLocale();
   const failureText = useFailureText();
   const alive = useRef(true);
   useEffect(() => {
@@ -57,11 +67,12 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState(false);
-  const [date, setDate] = useState(() => (tour ? dateOf(tour.starts_at) : todayLocal().toString()));
+  const [date, setDate] = useState(() => (tour ? dateOf(tour.starts_at) : (initialDate ?? todayLocal().toString())));
   const [time, setTime] = useState(() => (tour ? timeOf(tour.starts_at) : timeOf(currentMark().toString())));
   // A new tour starts as a walk-in: its start is the 5-minute mark of the moment it is booked, until a date or time is typed.
-  const [followNow, setFollowNow] = useState(!moving);
-  const [giverId, setGiverId] = useState(tour?.giver_staff_id ?? '');
+  // One opened on another day (from the booking form) starts on that day instead.
+  const [followNow, setFollowNow] = useState(!moving && (initialDate === undefined || initialDate === todayLocal().toString()));
+  const [giverId, setGiverId] = useState(tour?.giver_staff_id ?? tourGiverId ?? '');
   // After a version conflict the tour is read again; when someone else changed its giver meanwhile, the picker follows,
   // so the next press never hands the tour back.
   const tourGiver = tour?.giver_staff_id;
@@ -69,6 +80,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
     if (tourGiver !== undefined) setGiverId(tourGiver);
   }, [tourGiver]);
   const [givers, setGivers] = useState<TourGiver[]>([]);
+  const [giversFailure, setGiversFailure] = useState<Failure | null>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
 
   const startsAt = startOf(date, time);
@@ -80,12 +92,17 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
     if (!picksGiver) return;
     let live = true;
     void fetchTourGivers(branchId, role, startsAt ? { starts_at: startsAt, ...(tourId ? { tour_id: tourId } : {}) } : {}).then((r) => {
-      if (!live || !r.ok) return;
+      if (!live) return;
+      // A list that cannot be read is said: without it a new tour has no giver to choose and Book stays disabled.
+      setGiversFailure(r.ok ? null : failureOf(r));
+      if (!r.ok) return;
       setGivers(r.data);
       setGiverId((cur) => {
         if (r.data.some((g) => g.staff_id === cur)) return cur;
         // A tour's own giver who has since left the list stays: a move changes the time, never the giver, on its own.
         if (tour && cur === tour.giver_staff_id) return cur;
+        // A new tour opens with no giver (D449): only a lone giver is chosen alone.
+        if (!tour) return r.data.length === 1 ? r.data[0]!.staff_id : '';
         return (r.data.find((g) => g.staff_id === ownStaffId) ?? r.data.find((g) => g.free !== false) ?? r.data[0])?.staff_id ?? '';
       });
     });
@@ -139,7 +156,35 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
       : givers;
   const slot = failure?.kind === 'problem' && failure.code === 'SLOT_UNAVAILABLE' ? failure.problem : null;
   const nextFree = slot?.nextFreeStartsAt ?? null;
-  const canSend = (moving || name.trim() !== '') && (followNow || startsAt !== null);
+  // A role that picks the giver books only once one is chosen.
+  const canSend = (moving || (name.trim() !== '' && (!picksGiver || giverId !== ''))) && (followNow || startsAt !== null);
+
+  const typeText = (x: AppointmentType) => (lang === 'he' ? x.name_he : (x.name_en ?? x.name_he));
+  const typeField = moving ? null : types && types.length > 0 ? (
+    <ChoiceSelect
+      label={t('appointments.typeLabel')}
+      testId="book-type"
+      value={TOUR_TYPE_ID}
+      options={[...types.map((x) => ({ id: x.id, text: typeText(x) })), { id: TOUR_TYPE_ID, text: t('tours.label') }]}
+      onPick={(id) => id !== TOUR_TYPE_ID && onType?.(id, date)}
+    />
+  ) : (
+    <p className="book-meta" data-testid="book-type">
+      {t('tours.label')}
+    </p>
+  );
+  // A new tour always shows the field Book waits for, empty and disabled while there is nobody to choose (as on the phone).
+  const giverField =
+    picksGiver && (givers.length > 0 || !tour) ? (
+      <ChoiceSelect
+        label={t(moving ? 'tours.giver' : 'appointments.staffLabel')}
+        testId="tour-giver"
+        value={giverId}
+        options={giverOptions.map((g) => ({ id: g.staff_id, text: g.free === false ? `${g.display_name} (${t('tours.giverBusy')})` : g.display_name }))}
+        onPick={setGiverId}
+        disabled={givers.length === 0}
+      />
+    ) : null;
 
   return (
     <Dialog
@@ -176,6 +221,11 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
             )}
           </Banner>
         ) : null}
+        {typeField}
+        {giversFailure && !moving ? (
+          <Banner tone="danger">{failureText(giversFailure)}</Banner>
+        ) : null}
+        {moving ? null : giverField}
         {moving ? null : (
           <GuestFields
             name={name}
@@ -235,18 +285,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
             <bdi dir="ltr">{range}</bdi>
           </p>
         ) : null}
-        {picksGiver && givers.length > 0 ? (
-          <label className="field">
-            <span className="field-label">{t('tours.giver')}</span>
-            <select className="field-input" data-testid="tour-giver" value={giverId} onChange={(e) => setGiverId(e.target.value)}>
-              {giverOptions.map((g) => (
-                <option key={g.staff_id} value={g.staff_id}>
-                  {g.free === false ? `${g.display_name} (${t('tours.giverBusy')})` : g.display_name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        {moving ? giverField : null}
       </form>
     </Dialog>
   );

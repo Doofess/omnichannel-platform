@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PX_PER_HOUR, START_HOUR } from '../../../src/renderer/calendar/TimeGrid';
 import { buttonByText, cleanup, click, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
-import { bookCalls, booked, clickColumn, dialogOf, installBookApi, mountCalendar, must, pickMember } from './bookFixtures';
+import { bookCalls, booked, chooseTypeAndStaff, clickColumn, dialogOf, installBookApi, mountCalendar, must, pickMember } from './bookFixtures';
 
 // Runs in the `renderer-tz` project: the PC is in America/New_York, so any instant built from the device zone would
 // be hours away from the right one.
@@ -25,6 +25,7 @@ async function bookAt(day: string, initialDay: string) {
   await clickColumn(host, day, NINE);
   await flush();
   must(dialogOf(host), 'book dialog');
+  await chooseTypeAndStaff(host, 'T1', 'S1');
   await pickMember(host);
   await click(must(buttonByText(must(dialogOf(host), 'book dialog'), 'Confirm booking'), 'book button'));
   expect(bookCalls(call)).toHaveLength(1);

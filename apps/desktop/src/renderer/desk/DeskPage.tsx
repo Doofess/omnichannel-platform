@@ -3,9 +3,8 @@ import { useEffect, useState } from 'react';
 import type { Appointment, Tour } from '@omni/api-contract';
 import type { StaffRole } from '../app/actingRole';
 import { useLocale } from '../app/Providers';
-import { BookDialog } from '../appointments/BookDialog';
+import { NewAppointmentDialog } from '../appointments/NewAppointmentDialog';
 import { useWhenLines } from '../appointments/useWhen';
-import { TourDialog } from '../tours/TourDialog';
 import { Button } from '../ui/Button';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { DeskApprovals } from './DeskApprovals';
@@ -77,33 +76,29 @@ export function DeskPage({
         </div>
       </div>
       <DeskApprovals branchId={branchId} role={role} />
-      {newTour ? (
-        <TourDialog
+      {newTour || booking ? (
+        <NewAppointmentDialog
+          start={newTour ? 'tour' : 'book'}
           branchId={branchId}
           role={role}
           staff={staff}
           ownStaffId={ownStaffId}
-          onDone={(x) => {
+          onTourDone={(x) => {
             setNewTour(false);
+            setBooking(false);
             setRefresh((n) => n + 1);
             onOpenTour?.(x);
           }}
-          onClose={() => setNewTour(false)}
-        />
-      ) : null}
-      {booking ? (
-        <BookDialog
-          open
-          branchId={branchId}
-          role={role}
-          staff={staff}
-          ownStaffId={ownStaffId}
           onBooked={(a) => {
             setBooking(false);
+            setNewTour(false);
             success(t('feedback.booked'), whenLines(a, { provider: true }));
             setRefresh((n) => n + 1);
           }}
-          onClose={() => setBooking(false)}
+          onClose={() => {
+            setBooking(false);
+            setNewTour(false);
+          }}
         />
       ) : null}
     </div>

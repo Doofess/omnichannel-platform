@@ -1,17 +1,9 @@
 package dev.omni.pilot.appointments.staff
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,12 +13,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
-import dev.omni.pilot.api.model.AppointmentType
 import dev.omni.pilot.api.model.AppointmentTypeKind
 import dev.omni.pilot.appointments.TimeChips
 import dev.omni.pilot.appointments.WeekStrip
@@ -47,7 +36,9 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.DropdownOption
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.OmniDropdown
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
@@ -61,15 +52,15 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
- * The staff booking form: the type, the provider, the member, a day and a time, then a centred confirm window (D236) that
+ * The staff booking form: the type and the staff member who gives it (two dropdowns), the member, a day and a time, then a centred confirm window (D236) that
  * becomes the overlap or other-consultant window when the server asks. [onDone] gets the booked day.
- * Tags: `booking`, `book-type-<id>`, `member-picked`, `member-change`, `book-sessions-left`, `book-notice`, `book-error`,
+ * Tags: `booking`, `book-type`, `book-type-<id>` (`book-type-tour`), `book-staff`, `book-staff-<id>`, `member-picked`, `member-change`, `book-sessions-left`, `book-notice`, `book-error`,
  * `week-header`, `book-open`, and per window `book-dialog`, `overlap-dialog`, `other-consultant-dialog`.
  */
 // One scope for the whole screen: the parts below hide themselves when a call changes the state (paging hides the times,
 // a refused time closes the window), and a scope of their own would cancel the read that follows.
 @Composable
-fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
+fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, onTour: (LocalDate?) -> Unit, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
     val scope = rememberCoroutineScope()
@@ -86,11 +77,7 @@ fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, modifier: M
         if (state.confirm == null) {
             state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("book-error")) }
         }
-        if (state.types.size > 1) {
-            MutedText(str(K.APPOINTMENTS_CHOOSE_TYPE))
-            TypeChips(state.types, state.type?.id, onPick = { id -> scope.launch { vm.setType(id) } })
-        }
-        ProviderPicker(state.providers, state.provider?.id, onChange = { id -> scope.launch { vm.setProvider(id) } }, locked = state.locked)
+        if (state.loaded) Choices(vm, state, scope, onTour)
         if (state.provider != null && state.type != null) MemberPart(vm, state, scope)
         if (state.needsConsultant) ConsultantPart(vm, state, scope)
         CreditPart(state)
@@ -115,29 +102,31 @@ private fun ConsultantPart(vm: BookingViewModel, state: BookingState, scope: Cor
     )
 }
 
+/**
+ * The type dropdown (with a Tour entry for a role that books tours) and under it the staff dropdown for that type. Choosing
+ * Tour hands the form over to the new-tour form ([onTour], with the day). A trainer has no staff field.
+ */
 @Composable
-private fun TypeChips(types: List<AppointmentType>, selected: String?, onPick: (String) -> Unit) {
-    val c = LocalOmniColors.current
+private fun Choices(vm: BookingViewModel, state: BookingState, scope: CoroutineScope, onTour: (LocalDate?) -> Unit) {
     val lang = LocalStrings.current.lang
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (t in types) {
-            val on = t.id == selected
-            Surface(
-                modifier = Modifier.defaultMinSize(minWidth = 72.dp, minHeight = 48.dp)
-                    .selectable(selected = on, role = Role.Button, onClick = { onPick(t.id) })
-                    .testTag("book-type-${t.id}"),
-                shape = RoundedCornerShape(24.dp),
-                color = if (on) c.accent else c.bg,
-                border = BorderStroke(2.dp, if (on) c.text else c.border),
-            ) {
-                Text(
-                    (if (on) "✓ " else "") + typeName(lang, t.name_he, t.name_en),
-                    color = if (on) c.onAccent else c.text,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                )
-            }
-        }
+    val types = state.types.map { DropdownOption(it.id, typeName(lang, it.name_he, it.name_en)) } +
+        if (state.tourOffered) listOf(DropdownOption(TOUR_TYPE_ID, str(K.TOURS_LABEL))) else emptyList()
+    OmniDropdown(
+        label = str(K.APPOINTMENTS_TYPE_LABEL),
+        options = types,
+        selected = state.type?.id,
+        onPick = { id -> if (id == TOUR_TYPE_ID) onTour(state.day) else scope.launch { vm.setType(id) } },
+        tag = "book-type",
+    )
+    if (!state.locked) {
+        OmniDropdown(
+            label = str(K.APPOINTMENTS_STAFF_LABEL),
+            options = state.providers.map { DropdownOption(it.id, it.display_name) },
+            selected = state.provider?.id,
+            onPick = { id -> scope.launch { vm.setProvider(id) } },
+            tag = "book-staff",
+            enabled = state.type != null,
+        )
     }
 }
 

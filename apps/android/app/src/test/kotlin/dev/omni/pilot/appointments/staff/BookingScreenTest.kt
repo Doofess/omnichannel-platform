@@ -1,6 +1,8 @@
 package dev.omni.pilot.appointments.staff
 
 import org.robolectric.shadows.ShadowDialog
+import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -34,6 +36,7 @@ import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import androidx.compose.runtime.mutableStateOf
 import org.junit.Rule
@@ -49,6 +52,11 @@ class BookingScreenTest {
     private val fake = FakeApi()
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun chooseType(id: String) {
+        rule.onNodeWithTag("book-type").performClick()
+        rule.onNodeWithTag("book-type-$id").performClick()
+    }
 
     @Test fun `preset day, start and provider from the free-time tap are selected`() {
         fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer", "Noa"), providerJson("s2", "trainer", "Ron"))))
@@ -69,9 +77,9 @@ class BookingScreenTest {
             appScope(),
             today = { LocalDate.of(2026, 11, 1) }, debounceMs = 0,
         )
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("time-2026-11-02T07:30:00.000Z") }
-        rule.onNodeWithTag("provider-s2").assertIsSelected()
+        rule.onNodeWithTag("book-staff").assertContentDescriptionContains("Ron", substring = true)
         rule.onNodeWithTag("strip-day-2026-11-02").assertIsSelected()
         rule.onNodeWithTag("time-2026-11-02T07:30:00.000Z").assertIsSelected()
     }
@@ -86,9 +94,9 @@ class BookingScreenTest {
         fake.on("GET", "/branches/b1/members", page(listOf(MemberFixtures.member())))
     }
 
-    private fun manager(): BookingViewModel =
+    private fun manager(args: BookArgs = BookArgs(provider = "s1")): BookingViewModel =
         BookingViewModel(
-            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), BookArgs(), appScope(),
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), args, appScope(),
             today = { LocalDate.of(2026, 11, 1) }, debounceMs = 0,
         )
 
@@ -108,7 +116,7 @@ class BookingScreenTest {
             }
         }
         val vm = manager()
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("time-$mon9") }
         rule.onNodeWithTag("week-header-next").performClick()
         assertTrue(entered.await(5, TimeUnit.SECONDS))
@@ -134,7 +142,7 @@ class BookingScreenTest {
         }
         fake.on("POST", "/branches/b1/appointments", Answer.problem(409, "SLOT_GONE"))
         val vm = manager()
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("member-m1") }
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("member-picked") && exists("time-$mon9") }
@@ -171,7 +179,7 @@ class BookingScreenTest {
         }
         val vm = manager()
         val shown = mutableStateOf(true)
-        rule.setOmni { if (shown.value) BookingScreen(vm, onDone = {}) }
+        rule.setOmni { if (shown.value) BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("time-$mon9") }
         rule.onNodeWithTag("week-header-next").performClick()
         assertTrue(entered.await(5, TimeUnit.SECONDS))
@@ -189,7 +197,7 @@ class BookingScreenTest {
         serveLists()
         fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
         val vm = manager()
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("member-m1") }
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("member-picked") }
@@ -216,11 +224,11 @@ class BookingScreenTest {
     @Test fun `unlinked members are disabled with the reason and a linked pick shows both names`() {
         serveCouples(unlinked, linked)
         val vm = manager()
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
-        rule.waitUntil(5_000) { exists("book-type-t3") && exists("member-m2") }
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("member-m2") }
         val reason = hebrew(K.COUPLES_NOT_LINKED)
         assertTrue("a solo type has no couples reason", rule.onAllNodesWithText(reason).fetchSemanticsNodes().isEmpty())
-        rule.onNodeWithTag("book-type-t3").performClick()
+        chooseType("t3")
         rule.waitUntil(5_000) { rule.onAllNodesWithText(reason).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(rule.onAllNodesWithText(reason).fetchSemanticsNodes().size == 1)
         rule.onNodeWithTag("member-m2").assertIsNotEnabled()
@@ -234,12 +242,12 @@ class BookingScreenTest {
     @Test fun `the couples count shows and the dropped line says not a couple`() {
         serveCouples(MemberFixtures.member(id = "m1", name = "Dana", partner = "Eli", couplesCredit = 2), unlinked)
         val vm = manager()
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("member-m2") }
         rule.onNodeWithTag("member-m2").performClick()
         rule.waitUntil(5_000) { exists("member-picked") && exists("book-sessions-left") }
         rule.onNodeWithTag("book-sessions-left").assertTextEquals(hebrew(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to 5))
-        rule.onNodeWithTag("book-type-t3").performClick()
+        chooseType("t3")
         rule.waitUntil(5_000) { exists("booking-member-dropped") }
         rule.onNodeWithTag("booking-member-dropped").assertTextEquals(hebrew(K.BOOKING_MEMBER_NOT_COUPLE, "name" to "Ron"))
         rule.onNodeWithTag("member-m1").performClick()
@@ -251,9 +259,9 @@ class BookingScreenTest {
         serveCouples(linked)
         fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
         val vm = manager()
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
-        rule.waitUntil(5_000) { exists("member-m1") && exists("book-type-t3") }
-        rule.onNodeWithTag("book-type-t3").performClick()
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        chooseType("t3")
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("member-picked") && exists("time-$mon9") }
         rule.onNodeWithTag("time-$mon9").performScrollTo().performClick()
@@ -265,13 +273,13 @@ class BookingScreenTest {
     @Test fun `going back to the solo type restores the dropped member and removes the line`() {
         serveCouples(unlinked, linked)
         val vm = manager()
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("member-m2") }
         rule.onNodeWithTag("member-m2").performClick()
         rule.waitUntil(5_000) { exists("member-picked") }
-        rule.onNodeWithTag("book-type-t3").performClick()
+        chooseType("t3")
         rule.waitUntil(5_000) { exists("booking-member-dropped") }
-        rule.onNodeWithTag("book-type-t1").performClick()
+        chooseType("t1")
         rule.waitUntil(5_000) { exists("member-picked") }
         assertTrue(!exists("booking-member-dropped"))
         rule.onNode(hasTestTag("member-picked-name") and hasAnyChild(hasText("Ron"))).assertExists()
@@ -287,8 +295,8 @@ class BookingScreenTest {
 
     @Test fun `the banner shows for a member without a consultant and opens the window`() {
         serveCounselling(null)
-        val vm = manager()
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        val vm = manager(BookArgs(provider = "c1"))
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("member-m1") }
         assertTrue(!exists("book-consultant-required"))
         rule.onNodeWithTag("member-m1").performClick()
@@ -303,8 +311,8 @@ class BookingScreenTest {
 
     @Test fun `no banner when the member has a consultant`() {
         serveCounselling("c1")
-        val vm = manager()
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        val vm = manager(BookArgs(provider = "c1"))
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("member-m1") }
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("member-picked") }
@@ -317,7 +325,7 @@ class BookingScreenTest {
         fake.on("POST", "/branches/b1/appointments", Answer.problem(409, "SLOT_GONE"))
         val hold = fake.hold("POST", "/branches/b1/appointments")
         val vm = manager()
-        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("member-m1") }
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("member-picked") && exists("time-$mon9") }
@@ -332,5 +340,81 @@ class BookingScreenTest {
         assertTrue("the window stays while the write is out", exists("book-dialog"))
         hold.release()
         rule.waitUntil(5_000) { !exists("book-dialog") }
+    }
+
+    // ---- type first, then staff (L17, D449, D450)
+
+    private fun serveMixed() {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer", "Noa"), providerJson("s2", "trainer", "Ron"), providerJson("c1", "consultant", "Gal"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"), typeJson("t2", "consultant_meeting"))))
+        fake.on("GET", "/branches/b1/members", page(listOf(MemberFixtures.member())))
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+    }
+
+    private fun vmAs(role: ActingRole, me: dev.omni.pilot.api.model.Me, args: BookArgs = BookArgs()) =
+        BookingViewModel(fake.api, ActingContext(fake.api, "b1", role, me), args, appScope(), today = { LocalDate.of(2026, 11, 1) }, debounceMs = 0)
+
+    @Test fun `staff is disabled until a type is chosen`() {
+        serveMixed()
+        val vm = vmAs(ActingRole.manager, ToursFixtures.manager())
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("book-type") }
+        rule.onNodeWithTag("book-staff").assertIsNotEnabled()
+        chooseType("t1")
+        rule.onNodeWithTag("book-staff").assertIsEnabled()
+        rule.onNodeWithTag("book-staff").performClick()
+        rule.onNodeWithTag("book-staff-s2").assertExists()
+        assertTrue("only trainers give a trainer session", !exists("book-staff-c1"))
+    }
+
+    @Test fun `a trainer sees no staff field`() {
+        serveMixed()
+        val vm = vmAs(ActingRole.trainer, ToursFixtures.trainer("s1"))
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("book-type") }
+        assertTrue(!exists("book-staff"))
+    }
+
+    @Test fun `tour is listed for a receptionist and not for a consultant`() {
+        serveMixed()
+        val reception = vmAs(ActingRole.receptionist, ToursFixtures.receptionist("g1"))
+        rule.setOmni { BookingScreen(reception, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("book-type") }
+        rule.onNodeWithTag("book-type").performClick()
+        rule.onNodeWithTag("book-type-tour").assertExists()
+    }
+
+    @Test fun `a consultant is not offered tour`() {
+        serveMixed()
+        val vm = vmAs(ActingRole.consultant, ToursFixtures.me(ActingRole.consultant, "c1"))
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("book-type") }
+        rule.onNodeWithTag("book-type").performClick()
+        rule.onNodeWithTag("book-type-t1").assertExists()
+        assertTrue(!exists("book-type-tour"))
+    }
+
+    @Test fun `choosing tour calls onTour with the day`() {
+        serveMixed()
+        val tours = mutableListOf<LocalDate?>()
+        val vm = vmAs(ActingRole.manager, ToursFixtures.manager(), BookArgs(day = LocalDate.of(2026, 11, 2)))
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = { tours += it }) }
+        rule.waitUntil(5_000) { exists("book-type") }
+        chooseType("tour")
+        assertEquals(listOf(LocalDate.of(2026, 11, 2)), tours)
+    }
+
+    @Test fun `nothing below the dropdowns before both are chosen`() {
+        serveMixed()
+        val vm = vmAs(ActingRole.manager, ToursFixtures.manager(), BookArgs(day = LocalDate.of(2026, 11, 2)))
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("book-type") }
+        assertTrue(!exists("member-m1") && !exists("week-header") && !exists("book-sessions-left"))
+        chooseType("t1")
+        assertTrue("one of the two is not enough", !exists("member-m1") && !exists("week-header"))
+        rule.onNodeWithTag("book-staff").performClick()
+        rule.onNodeWithTag("book-staff-s1").performClick()
+        rule.waitUntil(5_000) { exists("member-m1") && exists("time-$mon9") }
     }
 }

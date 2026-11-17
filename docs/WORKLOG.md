@@ -4500,3 +4500,45 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the last review, then merge. Then: the user's hand check that a PC on 0.2.0 or older reaches 0.2.1; issue #132 before staging is restored.
 
 **Commit or PR / uncommitted work:** PR #131, branch `docs/desktop-old-releases-removed`; this commit is local until pushed.
+
+## November 17, 2026 — Claude — L17: the appointment type first, then the staff member (D449, D450)
+
+**Changed:** the new-appointment form in both apps. Android: `ui/OmniDropdown.kt` (a read-only field that opens a menu, in the look of the text fields), `appointments/staff/BookingChoices.kt` (which types a role may book, which staff give a type), `BookingViewModel.kt` and `BookingScreen.kt` (the type decides the staff list; both may be empty after a load), `tours/TourBookViewModel.kt` and `TourBookScreen.kt` (the same type dropdown on top, the giver as the staff dropdown under it, Book disabled until a giver is chosen), `shell/Tabs.kt` (the booking route takes a type; `swapForm` replaces one form with the other), `StaffCalendarScreen.kt` (the + button passes the day only). Windows: `appointments/choices.ts`, `ChoiceSelect.tsx`, `NewAppointmentDialog.tsx` (mounts the booking dialog or the new-tour dialog and swaps them), `BookDialog.tsx`, `tours/TourDialog.tsx`, and the three pages that open them (calendar, desk, member pane). Strings: `appointments.typeLabel`, `appointments.staffLabel`, `common.choose`. Documents: D449 and D450, the plan `docs/superpowers/plans/2026-11-17-android-change-list-4.md`, row L17 of the list, the status line.
+
+**Decision source:** the user's change list of November 11, 2026 (L17) and the user's four answers of November 17, 2026 (AskUserQuestion): every role; Tour is one of the types; both dropdowns start empty from the + button; the labels "סוג התור" and "איש צוות" with "בחירה" where nothing is chosen. Claude's rulings, for the user to overrule: the type list is ordered sessions, couples, meetings, Tour; a list with one entry is chosen alone and shown fixed (so a branch with one tour giver has it filled in); a new tour opened by a manager from "My tours", Home or the desk no longer starts on the first free giver, and Book waits for one; the calendar's + button on the phone no longer carries the staff member whose calendar is on show; on Windows the member search and the times appear only after both choices, and a counselling meeting no longer goes to the member's own consultant on its own except from the member page; on the phone a role's types now follow its workouts and consultant-meetings permissions, as on Windows; text typed in one form is not kept when the type swaps the form.
+
+**Verification:** by Claude, November 17, 2026: `bash scripts/android-gate.sh` exit 0 (2210 tests, lint, debug APK, drift checks); `pnpm --filter @omni/desktop test` 99 files, 1350 tests passed; `pnpm typecheck` exit 0; the Windows end-to-end tests 8 passed; strings tests 39 passed. Seen on the emulator `omni_pixel` against the local stack as the manager, in Hebrew: the blank form, the type menu (three types and Tour), the staff menu for a personal session, the member list after both choices, a change to counselling clearing the trainer, Tour and back to couples and to Tour again, then one Back to the calendar; dark and light. Not seen by hand: the Windows dialogs, English, a receptionist, a consultant and a trainer on the phone, a tap on an empty calendar time, a long name, a screen reader.
+
+**Open questions / blockers:** the phone lets a consultant book a meeting only on their own calendar while Windows lists every consultant; this was so before and is left as it is. The Windows dialog shows a fixed type or staff member as plain text without its label.
+
+**Next action:** the review of the pull request, then merge; the user's check of L13 to L17; then L18.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-4`; this commit is local until pushed.
+
+## November 17, 2026 — Claude — review round 1 of PR 133 (D449, D450)
+
+**Changed:** five of the review's ten findings (head `beac584d`). 1. A form opened for a member has no Tour entry in either app: on Windows the member page offered Tour, and booking one there dropped the member and closed with no word (`BookingViewModel.kt`, `NewAppointmentDialog.tsx`; D450 and the plan say so). 2. Windows: when the tour givers cannot be read, the new-tour dialog now shows the failure; before, a manager saw no giver field, a disabled Book button and no reason (`TourDialog.tsx`). 3. Android: the new-tour form reads the other types beside the givers, not before them (`TourBookViewModel.start`). 4. Windows: the booking dialog hands the types it read to the tour form, so choosing Tour reads nothing again and the type field does not flicker from text to a select (`BookDialog.tsx` `onTypesLoaded`). 5. Windows: the calendar's New tour opens on the receptionist the calendar is filtered to, as on the phone; the prop for it existed and nothing passed it (`CalendarPage.tsx`).
+
+**Decision source:** the built-in code review of the pull request; the first point is Claude's ruling.
+
+**Verification:** by Claude: `bash scripts/android-gate.sh` exit 0 (2211 tests); `pnpm --filter @omni/desktop test` 1353 passed; `pnpm typecheck` exit 0; desktop end-to-end 8 passed. New tests: `a form opened for a member offers no tour` (Android, failed first against a fixture without the tour permission, then passed), `a_form_opened_for_a_member_offers_no_tour`, `the_types_are_read_once_when_tour_follows_the_booking_form`, `givers_that_cannot_be_read_are_said_and_book_waits` (Windows; written after the fixes, not seen failing).
+
+**Open questions / blockers:** left as they are, with the reason in the pull request's review record: on Windows a consultant may pick any consultant for a meeting while the phone lists only themselves (so before this change); on the phone a member chosen for a meeting is hidden while the staff field is empty and comes back when one is chosen; a booking made in a form that was swapped in from Home's New tour returns to Home with the "booked" message; `appointments.chooseType` stays, the member's self-booking screen reads it.
+
+**Next action:** review of the new head, then merge.
+
+**Commit or PR / uncommitted work:** PR #133, branch `feat/android-change-list-4`; this commit is local until pushed.
+
+## November 17, 2026 — Claude — review round 2 of PR 133 (D449, D450)
+
+**Changed:** three of the second review's eight findings (head `9734c4b8`), all in the Windows app. 1. Choosing a session type in the new-tour form while its date field is empty or half typed threw and did nothing; the booking form now opens on its own first day (`NewAppointmentDialog.tsx` `dayOf`). 2. An empty calendar time in the column of a person whose usual type this role cannot book (reception, meetings only, on someone with both profiles) opened an empty form; it now starts on the first listed type that person gives, as on the phone (`choices.ts` `startChoice`). 3. A new tour for a role that chooses the receptionist always shows the staff field, empty and disabled while there is nobody to choose, as on the phone; before, the field was missing and Book was disabled with nothing to show why (`TourDialog.tsx`).
+
+**Decision source:** the built-in code review of the pull request.
+
+**Verification:** by Claude: `pnpm --filter @omni/desktop test` 1356 passed; `pnpm typecheck` exit 0; desktop end-to-end 8 passed. The three new tests failed first and pass now: `an_empty_time_of_a_column_falls_back_to_a_type_its_owner_gives`, `a_new_tour_with_no_giver_to_choose_shows_the_empty_staff_field`, `a_session_type_chosen_with_the_date_cleared_still_shows_the_booking_form`. No Android file changed in this round; its gate last ran on the head before it (2211 tests).
+
+**Open questions / blockers:** left as they are, for the user to overrule: on both apps the + button's form, switched to Tour, does not take the receptionist the calendar is filtered to (one pick; a lone receptionist is chosen alone); the phone has two rules for which types a role may book, the calendar's older one (`typesForRole`) and the form's new one (`bookableTypes`), which differ only for a role with the workouts permission and not the meetings one, on a consultant-only calendar; on the phone a chosen member is not shown while the staff field is empty (Windows shows the name there).
+
+**Next action:** review of the new head, then merge.
+
+**Commit or PR / uncommitted work:** PR #133, branch `feat/android-change-list-4`; this commit is local until pushed.

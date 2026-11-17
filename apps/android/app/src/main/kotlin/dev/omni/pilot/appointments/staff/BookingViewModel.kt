@@ -47,7 +47,14 @@ import kotlinx.coroutines.withContext
  * What the booking page opens with: the free-time tap's day, start (an ISO instant) and provider, or the member whose
  * page the Book button was pressed on ([member], an id); each may be absent.
  */
-data class BookArgs(val day: LocalDate? = null, val start: String? = null, val provider: String? = null, val member: String? = null)
+data class BookArgs(
+    val day: LocalDate? = null,
+    val start: String? = null,
+    val provider: String? = null,
+    val member: String? = null,
+    /** A type id to start on (the new-tour form's choice of another type). */
+    val type: String? = null,
+)
 
 /** The pop-up window the booking is in, if any. */
 sealed interface ConfirmStep {
@@ -68,8 +75,8 @@ private const val OVERLAP = "MEMBER_OVERLAP_CONFIRMATION_REQUIRED"
 private const val OTHER_CONSULTANT = "CONSULTANT_CONFIRMATION_REQUIRED"
 
 /**
- * What the staff booking form shows. [types] are the types this role may book on [provider]'s calendar; [providers] the
- * calendars it may book on. [starts] are the server's offered starts of the week on show ([shown]) by local day, [day] the
+ * What the staff booking form shows. [types] are every type this role may book; [providers] the staff who give [type]
+ * (none while no type is chosen). [type] and [provider] may both be null after a load: nothing is known yet. [starts] are the server's offered starts of the week on show ([shown]) by local day, [day] the
  * selected one and [chosen] the picked start. [reasons] are the availability answer's refusal codes for [member].
  * [error] is an errorRef (a message key or an error code).
  */
@@ -80,6 +87,8 @@ data class BookingState(
     val providers: List<Provider> = emptyList(),
     val provider: Provider? = null,
     val locked: Boolean = false,
+    /** Whether the type dropdown has a Tour entry: the role may book tours (D450) and the form was not opened for a member (a tour is for a guest). */
+    val tourOffered: Boolean = false,
     val member: Member? = null,
     /** The member who was picked before a type or provider change they no longer fit. */
     val dropped: Member? = null,
@@ -222,29 +231,25 @@ class BookingViewModel(
             } else {
                 api.providers(acting.branchId, role, kind = if (acting.staff.meetingsOnly) "consultant" else null)
             }
-            val choices = providerChoices(role, acting.staff, all, ownStaffId, acting.branchId)
-            // The member page's Book button (BookingForm.tsx:146-197): the member is read, and their own trainer, then their
-            // consultant (D245, the receptionist case), is the provider when this role may book on that calendar.
+            choices = providerChoices(role, acting.staff, all, ownStaffId, acting.branchId)
+            val types = bookableTypes(allTypes, role, acting.staff)
+            // The member page's Book button (BookingForm.tsx:146-197): the member is read, and the start is their own trainer,
+            // then their consultant (D245, the receptionist case), when this role may book that.
             val preset = args.member?.let { api.member(acting.branchId, role, it) }
-            val provider = if (locked) {
-                choices.firstOrNull()
-            } else {
-                choices.firstOrNull { it.id == args.provider }
-                    ?: preset?.assigned_trainer?.let { t -> choices.firstOrNull { it.id == t.staff_id } }
-                    ?: preset?.assigned_consultant?.let { c -> choices.firstOrNull { it.id == c.staff_id } }
-                    ?: choices.firstOrNull { it.id == ownStaffId }
-                    ?: choices.firstOrNull()
-            }
-            val types = typesFor(provider)
+            val start = startChoice(types, preset)
             val day = args.day ?: args.start?.let { runCatching { JerusalemTime.localDate(it) }.getOrNull() }
+            presetMember = preset?.takeIf { it.bookable }
             _state.update {
-                val settled = it.copy(
-                    providers = choices, provider = provider, locked = locked, types = types, type = defaultType(types),
-                    shown = day ?: it.today, day = day, loaded = true, error = null,
+                val settled = withChoices(
+                    it.copy(types = types, locked = locked, tourOffered = offersTour(acting.staff) && args.member == null, shown = day ?: it.today, day = day, loaded = true, error = null),
+                    start.first, start.second,
                 )
-                // Picked once the type and provider have settled, and only when bookable and fitting them (D098).
-                if (preset != null && preset.bookable && fits(preset, settled)) settled.copy(member = preset) else settled
+                // Picked once the type and staff have settled, and only when bookable and fitting them (D098); a member who
+                // does not fit yet is kept and picked as soon as the choices fit.
+                val m = presetMember
+                if (m != null && fits(m, settled)) settled.copy(member = m) else settled
             }
+            if (_state.value.member != null) presetMember = null
             refreshResults()
             loadedOnce = readTimes()
         } catch (e: CancellationException) {
@@ -254,20 +259,58 @@ class BookingViewModel(
         }
     }
 
-    /** The enabled types this role may book on [provider]'s calendar, in the order the calendar's free time uses. */
-    private fun typesFor(provider: Provider?): List<AppointmentType> =
-        typesForRole(allTypes, role, acting.staff, providerKindFor(role, acting.staff, provider, ownStaffId), couples = true)
-            .sortedWith(compareBy({ it.name_he }, { it.id }))
+    /** Every provider this role may book on (today's per-role rule); the staff dropdown lists those who give the chosen type. */
+    private var choices: List<Provider> = emptyList()
 
-    /** A couples session is never the default: the first other type by name, couples only when it is the only one. */
-    private fun defaultType(types: List<AppointmentType>): AppointmentType? =
-        types.firstOrNull { it.kind != AppointmentTypeKind.COUPLES_SESSION } ?: types.firstOrNull()
+    /** The member the page opened for, kept until the choices fit them. */
+    private var presetMember: Member? = null
+
+    private fun staffFor(type: AppointmentType?): List<Provider> = providersForType(type, role, choices, ownStaffId, acting.branchId)
+
+    /** [type] with its staff; [provider] stays when they give it, else the only candidate, else none. */
+    private fun withChoices(s: BookingState, type: AppointmentType?, provider: Provider?): BookingState {
+        val providers = staffFor(type)
+        val kept = provider?.let { p -> providers.firstOrNull { it.id == p.id } } ?: providers.singleOrNull()
+        return s.copy(type = type, providers = providers, provider = kept)
+    }
+
+    /**
+     * What the form starts on (D449): a staff member named by the way in (a tap on an empty time) with the type that
+     * calendar gets, else the type named; else the member's trainer with the first trainer session, else their consultant
+     * with the first meeting; else a single type alone. Both null when nothing is known.
+     */
+    private fun startChoice(types: List<AppointmentType>, member: Member?): Pair<AppointmentType?, Provider?> {
+        fun gives(t: AppointmentType, id: String?) = id != null && staffFor(t).any { it.id == id }
+        val named = args.type?.let { id -> types.firstOrNull { it.id == id } }
+        val asked = args.provider?.let { id -> choices.firstOrNull { it.id == id } }
+        if (asked != null) {
+            val kind = providerKindFor(role, acting.staff, asked, ownStaffId)
+            val wanted = if (kind == "consultant") AppointmentTypeKind.CONSULTANT_MEETING else AppointmentTypeKind.TRAINER_SESSION
+            val type = named?.takeIf { gives(it, asked.id) }
+                ?: types.firstOrNull { it.kind == wanted && gives(it, asked.id) }
+                ?: types.firstOrNull { gives(it, asked.id) }
+            if (type != null) return type to asked
+        }
+        if (named != null) {
+            val staff = if (named.kind == AppointmentTypeKind.CONSULTANT_MEETING) member?.assigned_consultant?.staff_id else member?.assigned_trainer?.staff_id
+            return named to choices.firstOrNull { it.id == staff && gives(named, staff) }
+        }
+        if (member != null) {
+            val session = types.firstOrNull { it.kind == AppointmentTypeKind.TRAINER_SESSION }
+            val trainer = member.assigned_trainer?.staff_id
+            if (session != null && gives(session, trainer)) return session to choices.first { it.id == trainer }
+            val meeting = types.firstOrNull { it.kind == AppointmentTypeKind.CONSULTANT_MEETING }
+            val consultant = member.assigned_consultant?.staff_id
+            if (meeting != null && gives(meeting, consultant)) return meeting to choices.first { it.id == consultant }
+        }
+        return types.singleOrNull() to null
+    }
 
     suspend fun setType(id: String) {
         val s = _state.value
         val type = s.types.firstOrNull { it.id == id } ?: return
         if (type.id == s.type?.id) return
-        changed { it.copy(type = type) }
+        changed { withChoices(it, type, it.provider) }
     }
 
     suspend fun setProvider(id: String) {
@@ -275,8 +318,7 @@ class BookingViewModel(
         if (s.locked) return
         val provider = s.providers.firstOrNull { it.id == id } ?: return
         if (provider.id == s.provider?.id) return
-        val types = typesFor(provider)
-        changed { it.copy(provider = provider, types = types, type = types.firstOrNull { t -> t.id == it.type?.id } ?: defaultType(types)) }
+        changed { it.copy(provider = provider) }
     }
 
     /** A type or provider change: the time goes, a member who no longer fits is dropped, the lists are read again. */
@@ -287,17 +329,18 @@ class BookingViewModel(
             // A pick that no longer fits is dropped; a dropped one that fits again is put back (BookingForm.tsx:179-180).
             val m = next.member ?: next.dropped
             when {
-                m == null -> next
+                m == null -> presetMember?.takeIf { fits(it, next) }?.let { next.copy(member = it) } ?: next
                 fits(m, next) -> next.copy(member = m, dropped = null)
                 else -> next.copy(member = null, dropped = m)
             }
         }
+        if (_state.value.member != null) presetMember = null
         refreshResults()
         readTimes()
     }
 
     /** A trainer session is for the provider's own trainees, a couples session for a linked trainee; a consultant meeting takes any member. */
-    private fun fits(m: Member, s: BookingState): Boolean = when (s.type?.kind) {
+    private fun fits(m: Member, s: BookingState): Boolean = if (s.type == null || s.provider == null) false else when (s.type.kind) {
         AppointmentTypeKind.TRAINER_SESSION -> m.assigned_trainer?.staff_id == s.provider?.id
         AppointmentTypeKind.COUPLES_SESSION -> m.couple_id != null && m.assigned_trainer?.staff_id == s.provider?.id
         else -> true
@@ -317,6 +360,7 @@ class BookingViewModel(
     private suspend fun queryMembers(mine: Int) {
         val s = _state.value
         val provider = s.provider ?: return
+        if (s.type == null) return
         val trainerFilter = if (s.type?.kind == AppointmentTypeKind.TRAINER_SESSION || s.type?.kind == AppointmentTypeKind.COUPLES_SESSION) provider.id else null
         val term = s.search.trim().ifEmpty { null }
         try {
@@ -334,6 +378,7 @@ class BookingViewModel(
         if (!m.bookable) return
         if (_state.value.type?.kind == AppointmentTypeKind.COUPLES_SESSION && m.couple_id == null) return
         resetExtras()
+        presetMember = null
         _state.update { it.copy(member = m, dropped = null, confirm = null, error = null) }
         readTimes()
     }
@@ -341,6 +386,7 @@ class BookingViewModel(
     /** Back to the search; the list shows again. */
     fun changeMember() {
         resetExtras()
+        presetMember = null
         _state.update { it.copy(member = null, dropped = null, reasons = emptyList(), confirm = null, consultant = null, consultantError = null) }
     }
 
@@ -427,7 +473,12 @@ class BookingViewModel(
         val provider = s.provider
         val type = s.type
         val shown = s.shown
-        if (provider == null || type == null || shown == null) return true
+        if (shown == null) return true
+        if (provider == null || type == null) {
+            // Nothing to read: no staff or type is chosen, so no times show and none stay from the choice before.
+            _state.update { it.copy(starts = emptyMap(), timesLoaded = false, reasons = emptyList()) }
+            return true
+        }
         val week = JerusalemTime.weekOf(shown)
         val range = JerusalemTime.rangeOf(week.first(), week.last())
         try {

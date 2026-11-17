@@ -1,6 +1,10 @@
 package dev.omni.pilot.tours
 
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -242,7 +246,7 @@ class TourBookTest {
         program()
         val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
         var done: String? = null
-        rule.setOmni { TourBookScreen(vm, onDone = { done = it.id }) }
+        rule.setOmni { TourBookScreen(vm, onDone = { done = it.id }, onType = { _, _ -> }) }
         rule.waitUntil(5_000) { exists("tour-range") }
         rule.onNodeWithTag("tour-range").assertIsDisplayed()
         rule.onNodeWithTag("tour-name").performTextInput("Guy")
@@ -253,19 +257,93 @@ class TourBookTest {
         assertFalse("no giver picker for a receptionist", exists("tour-giver-g1"))
     }
 
-    @Test fun `a manager sees the giver chips and busy is marked`() {
+    private fun serveTypes() {
+        fake.on(
+            "GET", "/branches/b1/appointment-types",
+            page(listOf(
+                """{"id":"t1","branch_id":"b1","kind":"trainer_session","name_he":"אימון","name_en":null,"color":"blue","default_duration_minutes":60,"enabled":true,"version":1}""",
+            )),
+        )
+    }
+
+    private fun pickType(id: String) {
+        rule.onNodeWithTag("book-type").performClick()
+        rule.onNodeWithTag("book-type-$id").performClick()
+    }
+
+    @Test fun `the type field shows tour`() {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { _, _ -> }) }
+        rule.waitUntil(5_000) { exists("book-type") }
+        rule.onNodeWithTag("book-type").assertContentDescriptionContains(hebrew(K.TOURS_LABEL), substring = true)
+        rule.onNodeWithTag("book-type").assertContentDescriptionContains(hebrew(K.APPOINTMENTS_TYPE_LABEL), substring = true)
+    }
+
+    @Test fun `choosing another type calls onType with the type and the day`() {
+        program()
+        serveTypes()
+        val vm = vm(ActingRole.manager, ToursFixtures.manager())
+        val picked = mutableListOf<Pair<String, LocalDate>>()
+        rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { t, d -> picked += t to d }) }
+        rule.waitUntil(5_000) { vm.state.value.types.isNotEmpty() }
+        pickType("t1")
+        assertEquals(listOf("t1" to monday), picked)
+    }
+
+    @Test fun `types that cannot be read leave tour fixed`() {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { _, _ -> }) }
+        rule.waitUntil(5_000) { exists("tour-range") }
+        assertTrue(vm.state.value.types.isEmpty())
+        assertNull(vm.state.value.error)
+        rule.onNodeWithTag("book-type").performClick()
+        assertFalse("a fixed field opens no menu", exists("book-type-tour"))
+        // The form still books.
+        rule.onNodeWithTag("tour-name").performTextInput("Guy")
+        rule.onNodeWithTag("tour-phone").performTextInput("050-1234567")
+        rule.onNodeWithTag("tour-book").performClick()
+        rule.waitUntil(5_000) { vm.state.value.created != null }
+    }
+
+    @Test fun `a manager picks the giver from the dropdown with the busy mark`() {
         program()
         val vm = vm(ActingRole.manager, ToursFixtures.manager())
-        rule.setOmni { TourBookScreen(vm, onDone = {}) }
-        rule.waitUntil(5_000) { exists("tour-giver-g1") && exists("tour-giver-g2") }
-        assertTrue(exists("tour-giver-busy-g1", unmerged = true))
-        assertFalse(exists("tour-giver-busy-g2", unmerged = true))
+        rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { _, _ -> }) }
+        rule.waitUntil(5_000) { vm.state.value.givers.size == 2 }
+        rule.onNodeWithTag("tour-giver").performClick()
+        rule.onNodeWithTag("tour-giver-g1").assertExists()
+        rule.onNode(hasText(hebrew(K.TOURS_GIVER_BUSY))).assertExists()
+        assertEquals("only the busy one is marked", 1, rule.onAllNodes(hasText(hebrew(K.TOURS_GIVER_BUSY))).fetchSemanticsNodes().size)
+        rule.onNodeWithTag("tour-giver-g2").performClick()
+        assertEquals("g2", vm.state.value.giverId)
+    }
+
+    @Test fun `book is disabled until a giver is chosen`() {
+        program()
+        val vm = vm(ActingRole.manager, ToursFixtures.manager())
+        rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { _, _ -> }) }
+        rule.waitUntil(5_000) { vm.state.value.givers.size == 2 }
+        rule.onNodeWithTag("tour-book").assertIsNotEnabled()
+        rule.onNodeWithTag("tour-giver").performClick()
+        rule.onNodeWithTag("tour-giver-g2").performClick()
+        rule.onNodeWithTag("tour-book").assertIsEnabled()
+    }
+
+    @Test fun `a receptionist sees no staff field`() {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { _, _ -> }) }
+        rule.waitUntil(5_000) { exists("tour-range") }
+        assertFalse(exists("tour-giver"))
+        rule.onNodeWithTag("tour-book").assertIsEnabled()
     }
 
     @Test fun `there is no Back button, Android back is left to the host`() {
         program()
         val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
-        rule.setOmni { TourBookScreen(vm, onDone = {}) }
+        rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { _, _ -> }) }
         rule.waitUntil(5_000) { exists("tour-range") }
         rule.onNodeWithTag("tour-back").assertDoesNotExist()
     }
