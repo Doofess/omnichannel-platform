@@ -4570,3 +4570,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** review of the new head, then the merge through the pre-merge review.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-5`, PR 134.
+
+## November 18, 2026 — Claude — L18: the user's hand check, the terms page live, the merge without CI
+
+**Changed:** documents only: the L18 line of `docs/STATUS.md`, the L18 row of `docs/superpowers/plans/2026-11-11-android-change-list.md` and the A4 note of `docs/pilot/LAUNCH_READINESS.md` now say the terms page is live and the user checked L18. Outside this repository: bookandry-site pull request 1 merged (`5aec2f5`) after its own review and published with `wrangler deploy`; https://bookandry.com/terms answers 200.
+
+**Decision source:** the user, 2026-11-18. On the website: "you merge and run wrangler deploy". On GitHub Actions, whose jobs no longer start ("recent account payments have failed or your spending limit needs to be increased"): "i'm not going to increase the usage og github at the moment". On PR 134, asked whether to merge it with the repository admin's bypass of the ruleset (AskUserQuestion): "Merge with admin bypass (Recommended)". On the hand check, asked what was checked: "L18 only, no remarks". The bypass is for this pull request; the next one is asked again. The ruleset itself is unchanged.
+
+**Verification:** the CI `check` did not run on this pull request. In its place Claude ran the workflow's steps on this PC against the local stack, on `8ba4e3f8` (this commit adds documents only): `pnpm typecheck` exit 0; `pnpm test:hooks` exit 0; `pnpm test` 1020 passed, 1 failed (`packages/member-import/test/paths.test.ts`, the known failure inside a nested worktree); `pnpm test:desktop` 1370 passed; `pnpm test:db` 1495 passed, 1 failed (`tests/integration/db/public-limits.test.ts`, "public_limit_sweep deletes day-old events": expected 1 row left, got 2), which passed when run again alone (5 passed); `pnpm test:api` 1831 passed, 17 skipped, and `apps/api/test/sign-in-real.test.ts` not run without `SUPABASE_SECRET_KEY` (known on this PC). Android gate exit 0, 2223 tests (the entry above). Live site: `/terms` and `/privacy` answer 200, the terms page shows "Last updated 18 November 2026". The user's hand check of L18 on the emulator and the Windows app: no remarks.
+
+**Open questions / blockers:** the `public_limit_sweep` test is not isolated on a database that is reused for days: it sweeps at most 1000 day-old rows of a shared table and expects its own row among them. The likely cause of the one failure is more than 1000 such rows left by the previous day's test runs (afterwards the table held none, and the test passed); not measured before the run, and no server or database file is in this pull request. CI starts from an empty database. The privacy policy on the site is still out of date, and the live terms now point to its deletion instructions, which ask for mail from an email address that accounts no longer have. L13 to L17 still wait for the user's hand check. GitHub Actions stays blocked until the user changes the billing.
+
+**Next action:** L19 (the sign-in screen remembers the last account), starting with its open questions.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-5`, PR 134.
