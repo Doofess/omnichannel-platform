@@ -1,6 +1,10 @@
 package dev.omni.pilot.onboarding
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -8,35 +12,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.Locale
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
-import dev.omni.pilot.ui.LegalLine
-import dev.omni.pilot.ui.Wordmark
-import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.CodeField
+import dev.omni.pilot.ui.LegalLine
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.Wordmark
 import dev.omni.pilot.ui.formatPhone
+import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
 
 private const val CODE_LENGTH = 6
@@ -118,7 +118,11 @@ fun PhoneScreen(
             )
         } else {
             // The number is an LTR isolate inside the sentence (the catalog marks the `phone` argument).
-            MutedText(str(K.PHONE_CODE_SENT_TO, "phone" to formatPhone(state.phone)))
+            // This step's heading for a screen reader: the screen has no title bar, and the number step's heading is gone here.
+            MutedText(
+                str(K.PHONE_CODE_SENT_TO, "phone" to formatPhone(state.phone)),
+                Modifier.testTag("code-sent-to").semantics { heading() },
+            )
             MutedText(str(K.PHONE_CODE_FIELD))
             CodeField(code, { code = it }, Modifier.testTag("code-input"), length = CODE_LENGTH)
             state.phoneError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("phone-error")) }

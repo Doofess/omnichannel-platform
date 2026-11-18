@@ -4556,3 +4556,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user's hand check of L13 to L18; then L19 (the sign-in screen remembers the last account), starting with its open questions.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-5`; committed locally, a pull request follows.
+
+## November 18, 2026 — Claude — L18: review round 1 of PR 134
+
+**Changed:** `apps/android/.../onboarding/PhoneScreen.kt`: on the code step the line "we sent a code to ..." is the step's heading for a screen reader (tag `code-sent-to`), because the screen has no title bar any more and the number step's heading is not shown there; imports sorted. `ui/Screen.kt`: imports sorted. Tests: `PhoneScreenTest` (each step has exactly one heading), `LegalLinksTest` (the two addresses are pinned on the Android side, as `packages/client-core/test/theme.test.ts` pins the Windows side).
+
+**Decision source:** `/code-review high` of PR 134 at `19712c5a`, ten findings, each checked against the code. Three fixed (above). Seven left as they are, Claude's rulings for the user to overrule: (1) an account whose first account read fails sees the retry screen in the GymBro colours, and an account that is pending or not registered sees its screens in them: both are what D452 lists; the start-up screen is the plain background, the same in both looks, and the account and the route arrive in one state change, so nothing flips on a normal start. (2) A PC that already had remembered people before this update shows the GymBro sign-in look until its next completed sign-in, because the PC flag is written only by a sign-in (`App.tsx`, the `signedIn` handler, the only place a session starts); no PC outside development has the app. (3) `Screen` keeps two layouts, the old one untouched for every other screen; both pass `scrollEnabled` and both get `clearNote` through the shared frame. (4) The name GymBro is a literal in two places (`ui/Wordmark.kt`, `auth/AuthCard.tsx`): it stands in for the logo (D451) and is not copy to translate. (5) The Windows link filter matches the two addresses exactly, by design; the refused variants (a trailing slash, `www.`, a query) are listed in `test/main/links.test.ts`. (6) Both apps find each name by its first occurrence in the sentence; the two sentences are pinned whole in `packages/strings/test/strings.test.ts`, and in both each name occurs once.
+
+**Verification:** by Claude: the new heading test failed first ("The component with Heading is defined is not displayed"), then `bash scripts/android-gate.sh` exit 0, 2223 tests passed, drift checks ok. No Windows file changed in this round.
+
+**Open questions / blockers:** as in the entry above.
+
+**Next action:** review of the new head, then the merge through the pre-merge review.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-5`, PR 134.

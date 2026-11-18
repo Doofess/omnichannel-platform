@@ -25,6 +25,12 @@ class LegalLinksTest {
         assertEquals(privacy, out.text.substring(p.start, p.end))
     }
 
+    // The Windows app's copy is `legalLinks` in packages/client-core (pinned by its theme.test.ts): both follow D453.
+    @Test fun `the two addresses are the ones of D453`() {
+        assertEquals("https://bookandry.com/terms", LegalLinks.TERMS)
+        assertEquals("https://bookandry.com/privacy", LegalLinks.PRIVACY)
+    }
+
     @Test fun `Hebrew sentence links exactly the two names`() {
         val terms = hebrew(K.LEGAL_TERMS)
         val privacy = hebrew(K.LEGAL_PRIVACY)
