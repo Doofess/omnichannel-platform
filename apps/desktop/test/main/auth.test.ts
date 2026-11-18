@@ -1214,6 +1214,41 @@ describe('PIN sign-in, set and change', () => {
       expect(await remembered.list()).toMatchObject([{ branchNameHe: null, branchNameEn: null }]);
     });
 
+    it('the profile stores the staff roles in rank order and the form of address', async () => {
+      const routes = baseRoutes();
+      routes['GET /me'] = () => ok(200, { ...me(['trainer', 'manager']), form_of_address: 'feminine', verified_phone_e164: PHONE });
+      const h = harness(routes);
+      await seedWithPhoto();
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([{ staffRoles: ['manager', 'trainer'], formOfAddress: 'feminine' }]);
+    });
+
+    it('no role at the branch stores no staff roles', async () => {
+      await remembered.upsert(
+        { accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: null, staffRoles: ['manager'], formOfAddress: 'masculine' },
+        DEVICE_1,
+        FUTURE_ISO,
+      );
+      const routes = baseRoutes();
+      routes['GET /me'] = () => ok(200, { ...me([]), branches: [], verified_phone_e164: PHONE });
+      const h = harness(routes);
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([{ staffRoles: [] }]);
+    });
+
+    it('a PIN refresh from an incomplete profile keeps the staff roles and the form', async () => {
+      await remembered.upsert(
+        { accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: STORED_PHOTO, staffRoles: ['manager'], formOfAddress: 'feminine' },
+        DEVICE_1,
+        FUTURE_ISO,
+      );
+      const routes = baseRoutes();
+      routes['GET /me'] = () => problem(500, 'INTERNAL');
+      const h = harness(routes);
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([{ staffRoles: ['manager'], formOfAddress: 'feminine' }]);
+    });
+
     it('a_pin_sign_in_refreshes_the_tile_from_a_full_profile', async () => {
       const routes = baseRoutes();
       routes['GET /me'] = meWithPhone;
@@ -1225,7 +1260,7 @@ describe('PIN sign-in, set and change', () => {
       const [tile] = await remembered.list();
       expect(tile).toMatchObject({ accountId: ACCOUNT, displayName: 'Dana Levi', photoDataUrl: 'data:image/jpeg;base64,PHOTO' });
       // The bookkeeping flag of a profile read never reaches the stored record.
-      expect(Object.keys(tile ?? {}).sort()).toEqual(['accountId', 'branchNameEn', 'branchNameHe', 'displayName', 'lastUsedAt', 'photoDataUrl']);
+      expect(Object.keys(tile ?? {}).sort()).toEqual(['accountId', 'branchNameEn', 'branchNameHe', 'displayName', 'formOfAddress', 'lastUsedAt', 'photoDataUrl', 'staffRoles']);
       expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
     });
   });

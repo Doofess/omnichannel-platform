@@ -2,6 +2,7 @@ package dev.omni.pilot.onboarding
 
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.OmniJson
+import dev.omni.pilot.api.model.FormOfAddress
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.auth.InMemoryRememberedAccountStore
 import dev.omni.pilot.auth.RememberedAccount
@@ -50,8 +51,9 @@ class RememberedAccountKeeperTest {
         staffId: String? = "s1",
         staffName: String? = "Dana",
         memberName: String? = null,
+        form: String? = null,
     ): Me {
-        var json = meJson(staff = staff, staffId = staffId, staffName = staffName, memberName = memberName)
+        var json = meJson(staff = staff, staffId = staffId, staffName = staffName, memberName = memberName, form = form)
             .replace("\"account_id\":\"a1\"", "\"account_id\":\"$account\"")
         json = if (phone == null) json.replace("\"verified_phone_e164\":\"+972501234567\",", "") else json.replace("+972501234567", phone)
         return OmniJson.json.decodeFromString(Me.serializer(), json)
@@ -59,7 +61,10 @@ class RememberedAccountKeeperTest {
 
     private fun state(me: Me?) = GateState(if (me == null) GateRoute.PhoneSignIn else GateRoute.Home, me, loading = false)
 
-    private class Rig(val gate: MutableStateFlow<GateState>, val store: InMemoryRememberedAccountStore, val photos: FakePhotos, val branches: FakeBranches)
+    private class Rig(
+        val gate: MutableStateFlow<GateState>, val store: InMemoryRememberedAccountStore, val photos: FakePhotos, val branches: FakeBranches,
+        val roleChanges: MutableStateFlow<ActingRole?>,
+    )
 
     private fun kotlinx.coroutines.test.TestScope.rig(
         photos: FakePhotos = FakePhotos(),
@@ -69,11 +74,12 @@ class RememberedAccountKeeperTest {
     ): Rig {
         val gate = MutableStateFlow(state(null))
         val store = InMemoryRememberedAccountStore()
-        RememberedAccountKeeper(gate, store, photos, branches, { stored }, "b1", backgroundScope, sessionEnded).also {
+        val roleChanges = MutableStateFlow<ActingRole?>(null)
+        RememberedAccountKeeper(gate, store, photos, branches, { stored }, "b1", backgroundScope, sessionEnded, roleChanges).also {
             it.start()
             it.start()
         }
-        return Rig(gate, store, photos, branches)
+        return Rig(gate, store, photos, branches, roleChanges)
     }
 
     @Test fun meWithVerifiedPhoneIsRemembered() = runTest(UnconfinedTestDispatcher()) {
@@ -250,12 +256,14 @@ class RememberedAccountKeeperTest {
     /** A store that refuses to write (the Keystore failing to seal) a set number of times, then works. */
     private class FailingStore(var failures: Int, private val inner: InMemoryRememberedAccountStore = InMemoryRememberedAccountStore()) :
         RememberedAccountStore by inner {
-        override suspend fun remember(accountId: String, phoneE164: String, name: String?, onlyIf: () -> Boolean) {
+        override suspend fun remember(
+            accountId: String, phoneE164: String, name: String?, role: ActingRole?, form: FormOfAddress?, onlyIf: () -> Boolean,
+        ) {
             if (failures > 0) {
                 failures--
                 throw IllegalStateException("seal failed")
             }
-            inner.remember(accountId, phoneE164, name, onlyIf)
+            inner.remember(accountId, phoneE164, name, role, form, onlyIf)
         }
 
         override suspend fun setBranch(accountId: String, branch: BranchName?) = inner.setBranch(accountId, branch)
@@ -364,5 +372,87 @@ class RememberedAccountKeeperTest {
         r.gate.value = state(me())
         assertEquals(0, r.branches.calls)
         assertNull(r.store.account.value)
+    }
+    @Test fun aStaffMemberGetsTheActingRoleAndTheirForm() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig(stored = null)
+        r.gate.value = state(me(staff = listOf("manager"), form = "feminine"))
+        assertEquals(ActingRole.manager, r.store.account.value!!.role)
+        assertEquals(FormOfAddress.feminine, r.store.account.value!!.form)
+    }
+
+    @Test fun aStoredRoleThatIsHeldWins() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig(stored = ActingRole.trainer)
+        r.gate.value = state(me(staff = listOf("manager", "trainer"), form = "masculine"))
+        assertEquals(ActingRole.trainer, r.store.account.value!!.role)
+        assertEquals(FormOfAddress.masculine, r.store.account.value!!.form)
+    }
+
+    @Test fun aMemberGetsNoRole() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig()
+        r.gate.value = state(me(staff = emptyList(), staffId = null, staffName = null, memberName = "Eli", form = "masculine"))
+        assertNull(r.store.account.value!!.role)
+        assertEquals(FormOfAddress.masculine, r.store.account.value!!.form)
+    }
+
+    @Test fun aRoleSwitchWhileSignedInUpdatesTheCard() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig()
+        r.gate.value = state(me(staff = listOf("manager", "trainer")))
+        assertEquals(ActingRole.manager, r.store.account.value!!.role)
+        r.roleChanges.value = ActingRole.trainer
+        assertEquals(ActingRole.trainer, r.store.account.value!!.role)
+    }
+
+    @Test fun aNullRoleEmissionChangesNothing() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig()
+        r.gate.value = state(me(staff = listOf("manager", "trainer")))
+        r.roleChanges.value = ActingRole.trainer
+        r.roleChanges.value = null
+        assertEquals(ActingRole.trainer, r.store.account.value!!.role)
+    }
+
+    @Test fun switchingToMemberClearsTheRole() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig()
+        r.gate.value = state(me())
+        r.roleChanges.value = ActingRole.member
+        assertNull(r.store.account.value!!.role)
+    }
+
+    @Test fun aRoleThatIsNotHeldChangesNothing() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig()
+        r.gate.value = state(me())
+        r.roleChanges.value = ActingRole.trainer
+        assertEquals(ActingRole.manager, r.store.account.value!!.role)
+    }
+
+    @Test fun aRoleChangeWhileTheSessionHasEndedChangesNothing() = runTest(UnconfinedTestDispatcher()) {
+        var ended = false
+        val r = rig(sessionEnded = { ended })
+        r.gate.value = state(me(staff = listOf("manager", "trainer")))
+        ended = true
+        r.roleChanges.value = ActingRole.trainer
+        assertEquals(ActingRole.manager, r.store.account.value!!.role)
+    }
+
+    @Test fun aFailingRoleChangeNeitherEscapesNorStopsTheCollector() = runTest(UnconfinedTestDispatcher()) {
+        val gate = MutableStateFlow(state(null))
+        val inner = InMemoryRememberedAccountStore()
+        var fail = true
+        val store = object : RememberedAccountStore by inner {
+            override suspend fun setRole(accountId: String, role: ActingRole?) {
+                if (fail) {
+                    fail = false
+                    throw IllegalStateException("seal failed")
+                }
+                inner.setRole(accountId, role)
+            }
+        }
+        val changes = MutableStateFlow<ActingRole?>(null)
+        RememberedAccountKeeper(gate, store, FakePhotos(), FakeBranches(), { null }, "b1", backgroundScope, roleChanges = changes).start()
+        gate.value = state(me(staff = listOf("manager", "trainer")))
+        changes.value = ActingRole.trainer
+        assertEquals(ActingRole.manager, store.account.value!!.role)
+        changes.value = ActingRole.manager
+        changes.value = ActingRole.trainer
+        assertEquals(ActingRole.trainer, store.account.value!!.role)
     }
 }

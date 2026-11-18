@@ -39,11 +39,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.account.roleKey
 import dev.omni.pilot.auth.RememberedAccount
 import dev.omni.pilot.auth.shownIn
 import dev.omni.pilot.branch.Avatar
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.strings.formFor
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.formatPhone
@@ -59,7 +62,7 @@ internal fun RememberedAccount.shownName(): String = name?.takeIf { it.isNotBlan
  * the card calls [onPick]; [enabled] false (a request runs, or the resend wait counts down) makes it do nothing, and
  * [forgetEnabled] false does the same for the x. The name ends in an ellipsis after one line, the number always reads
  * left to right (D439), and the x keeps its 48 dp target inside the card at any font size.
- * Tags: `remembered-card` (the tap area), `remembered-name`, `remembered-branch` (the branch in the screen's language, D456), `remembered-phone`, `remembered-forget`.
+ * Tags: `remembered-card` (the tap area), `remembered-name`, `remembered-branch` (the branch in the screen's language, then for staff a bullet and their role in their own form of address, D456, D457), `remembered-phone`, `remembered-forget`.
  */
 @Composable
 fun RememberedCard(
@@ -114,7 +117,13 @@ fun RememberedCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                val branchLine = account.branch?.shownIn(LocalStrings.current.lang)
+                val strings = LocalStrings.current
+                // The branch, then a bullet and the role the person last worked as in their own form of address (D457); a member
+                // has no role, so no bullet; an unread branch leaves the role alone.
+                val branchLine = listOfNotNull(
+                    account.branch?.shownIn(strings.lang),
+                    account.role?.let { Strings.tAbout(formFor(account.form?.name), roleKey(it), strings) },
+                ).joinToString(" • ").takeIf { it.isNotEmpty() }
                 if (branchLine != null) {
                     Text(
                         branchLine,

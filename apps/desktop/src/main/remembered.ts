@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { STAFF_ORDER } from '@omni/client-core/roles';
 import type { RememberedUser } from '../shared/bridge';
 
 export const MAX_REMEMBERED = 4;
@@ -16,6 +17,9 @@ export interface RememberedCrypto {
 export type RememberedProfile = Pick<RememberedUser, 'accountId' | 'displayName' | 'photoDataUrl'> & {
   branchNameHe?: string | null | undefined;
   branchNameEn?: string | null | undefined;
+  /** Same rule: `undefined` keeps the stored value (D457). */
+  staffRoles?: string[] | undefined;
+  formOfAddress?: RememberedUser['formOfAddress'] | undefined;
 };
 
 type Entry = RememberedUser & { deviceToken: string; expiresAt: string };
@@ -35,6 +39,10 @@ export interface RememberedStore {
 }
 
 const isString = (v: unknown): v is string => typeof v === 'string';
+const FORMS: readonly string[] = ['masculine', 'feminine', 'prefer_not_to_say'];
+const parseForm = (v: unknown): RememberedUser['formOfAddress'] => (isString(v) && FORMS.includes(v) ? (v as RememberedUser['formOfAddress']) : null);
+const parseRoles = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((r): r is string => isString(r) && (STAFF_ORDER as readonly string[]).includes(r)) : [];
 
 function parseEntry(raw: unknown): Entry | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -53,6 +61,8 @@ function parseEntry(raw: unknown): Entry | null {
     photoDataUrl: photo ?? null,
     branchNameHe,
     branchNameEn,
+    staffRoles: parseRoles(e.staffRoles),
+    formOfAddress: parseForm(e.formOfAddress),
     lastUsedAt: e.lastUsedAt,
     deviceToken: e.deviceToken,
     expiresAt: e.expiresAt,
@@ -142,6 +152,8 @@ export function createRememberedStore(
           photoDataUrl: user.photoDataUrl,
           branchNameHe: user.branchNameHe === undefined ? (old?.branchNameHe ?? null) : user.branchNameHe,
           branchNameEn: user.branchNameEn === undefined ? (old?.branchNameEn ?? null) : user.branchNameEn,
+          staffRoles: user.staffRoles === undefined ? (old?.staffRoles ?? []) : user.staffRoles,
+          formOfAddress: user.formOfAddress === undefined ? (old?.formOfAddress ?? null) : user.formOfAddress,
           lastUsedAt: new Date(now()).toISOString(),
           deviceToken,
           expiresAt,

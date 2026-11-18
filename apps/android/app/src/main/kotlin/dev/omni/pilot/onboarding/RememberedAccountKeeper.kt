@@ -11,7 +11,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -22,8 +24,11 @@ import kotlinx.coroutines.sync.withLock
  * photo, fetched once per app process per account (a failed fetch is tried again on the next answer), and drops it once
  * an answer shows no staff role there. It keeps the branch's name the same way for anyone with a role there (D456).
  * Dropping either one also stops a download still in flight from writing it back, and lets a role that comes back fetch
- * it again. While [sessionEnded] is true it does none of this, so an answer in flight when a session ends cannot undo
- * the forgetting. Started once by the app graph, never from a screen.
+ * it again. Each answer also writes the staff role the card shows (the role last worked as, falling back to the highest;
+ * null for a member) and the person's own form of address, and a change of [roleChanges] while signed in updates the role
+ * (a null emission, which is a sign-out clearing the stored role, changes nothing; D457). While [sessionEnded] is true
+ * it does none of this, so an answer in flight when a session ends cannot undo the forgetting. Started once by the app
+ * graph, never from a screen.
  */
 class RememberedAccountKeeper(
     private val gate: StateFlow<GateState>,
@@ -34,6 +39,7 @@ class RememberedAccountKeeper(
     private val pilotBranchId: String,
     private val scope: CoroutineScope,
     private val sessionEnded: () -> Boolean = { false },
+    private val roleChanges: Flow<ActingRole?> = emptyFlow(),
 ) {
     private val started = AtomicBoolean(false)
     private val fetched: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -55,6 +61,21 @@ class RememberedAccountKeeper(
             }
         }
         scope.launch {
+            roleChanges.collect { role ->
+                // A sign-out clears the stored role: that must not change the card.
+                if (role == null || sessionEnded()) return@collect
+                try {
+                    val me = gate.value.me ?: return@collect
+                    if (role !in rolesAt(me, pilotBranchId)) return@collect
+                    store.setRole(me.account_id, role.takeIf { it.isStaff() })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Nothing to show: the next `/me` answer writes the role again.
+                }
+            }
+        }
+        scope.launch {
             gate.collect { state ->
                 val me = state.me ?: return@collect
                 val phone = me.verified_phone_e164?.takeIf { it.isNotBlank() } ?: return@collect
@@ -62,9 +83,10 @@ class RememberedAccountKeeper(
                 // the app through the app scope, or stop this collector for later answers.
                 try {
                     val roles = rolesAt(me, pilotBranchId)
-                    val name = displayNameFor(me, pilotBranchId, resolveActingRole(roles, storedRole()))
+                    val acting = resolveActingRole(roles, storedRole())
+                    val name = displayNameFor(me, pilotBranchId, acting)
                     // A session the server ended is being forgotten: this answer, already in flight, must not put the person back.
-                    store.remember(me.account_id, phone, name, onlyIf = { !sessionEnded() })
+                    store.remember(me.account_id, phone, name, acting?.takeIf { it.isStaff() }, me.form_of_address, onlyIf = { !sessionEnded() })
                     if (sessionEnded()) return@collect
                     if (roles.isEmpty()) {
                         // Under the lock, so a read still in flight cannot write the name back afterwards; a role that

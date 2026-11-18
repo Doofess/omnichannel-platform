@@ -3,6 +3,8 @@ package dev.omni.pilot.auth
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.FormOfAddress
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -214,5 +216,72 @@ class RememberedAccountStoreTest {
         m.remember("a1", "+972509700001", "Dana")
         m.setBranch("a2", branch)
         assertNull(m.account.value!!.branch)
+    }
+    private fun sealedOld(json: String): SealedRememberedAccountStore {
+        val box = FakeSecretBox()
+        prefs.edit().putString("remembered.sealed.v1", android.util.Base64.encodeToString(box.seal(json.toByteArray()), android.util.Base64.NO_WRAP)).commit()
+        return SealedRememberedAccountStore(prefs, box)
+    }
+
+    @Test fun roleAndFormSurviveANewStore() = runBlocking {
+        val s = store()
+        s.remember("a1", "+972509700001", "Dana", ActingRole.manager, FormOfAddress.feminine)
+        val again = store().account.value!!
+        assertEquals(ActingRole.manager, again.role)
+        assertEquals(FormOfAddress.feminine, again.form)
+        // Every call writes both from the call: a member answer clears the role.
+        s.remember("a1", "+972509700001", "Dana", null, FormOfAddress.prefer_not_to_say)
+        assertNull(store().account.value!!.role)
+        assertEquals(FormOfAddress.prefer_not_to_say, store().account.value!!.form)
+        val m = InMemoryRememberedAccountStore()
+        m.remember("a1", "+972509700001", "Dana", ActingRole.trainer, FormOfAddress.masculine)
+        assertEquals(ActingRole.trainer, m.account.value!!.role)
+        assertEquals(FormOfAddress.masculine, m.account.value!!.form)
+        m.remember("a1", "+972509700001", "Dana")
+        assertNull(m.account.value!!.role)
+        assertNull(m.account.value!!.form)
+    }
+
+    @Test fun anOldEntryWithoutRoleOrFormLoadsWithBothNull() = runBlocking {
+        val loaded = sealedOld("""{"accountId":"a1","phoneE164":"+972509700001","name":"Dana"}""").account.value!!
+        assertEquals("Dana", loaded.name)
+        assertNull(loaded.role)
+        assertNull(loaded.form)
+    }
+
+    @Test fun anUnknownRoleOrFormLoadsNullAndKeepsTheEntry() = runBlocking {
+        val loaded = sealedOld("""{"accountId":"a1","phoneE164":"+972509700001","name":"Dana","role":"astronaut","form":"robot"}""").account.value!!
+        assertEquals("a1", loaded.accountId)
+        assertNull(loaded.role)
+        assertNull(loaded.form)
+    }
+
+    @Test fun setRoleChangesOnlyTheRememberedAccountsRole() = runBlocking {
+        val s = store()
+        s.setRole("a1", ActingRole.manager)
+        assertNull(s.account.value)
+        s.remember("a1", "+972509700001", "Dana", ActingRole.manager, FormOfAddress.feminine)
+        s.setRole("a2", ActingRole.trainer)
+        assertEquals(ActingRole.manager, s.account.value!!.role)
+        s.setRole("a1", ActingRole.trainer)
+        assertEquals(ActingRole.trainer, store().account.value!!.role)
+        assertEquals(FormOfAddress.feminine, store().account.value!!.form)
+        s.setRole("a1", null)
+        assertNull(store().account.value!!.role)
+        val m = InMemoryRememberedAccountStore()
+        m.setRole("a1", ActingRole.manager)
+        assertNull(m.account.value)
+        m.remember("a1", "+972509700001", "Dana", ActingRole.manager, null)
+        m.setRole("a2", ActingRole.trainer)
+        assertEquals(ActingRole.manager, m.account.value!!.role)
+        m.setRole("a1", null)
+        assertNull(m.account.value!!.role)
+    }
+
+    @Test fun equalityComparesRoleAndForm() {
+        val a = RememberedAccount("a1", "p", "Dana", null, null, ActingRole.manager, FormOfAddress.feminine)
+        assertEquals(a, RememberedAccount("a1", "p", "Dana", null, null, ActingRole.manager, FormOfAddress.feminine))
+        assertNotEquals(a, RememberedAccount("a1", "p", "Dana", null, null, ActingRole.trainer, FormOfAddress.feminine))
+        assertNotEquals(a, RememberedAccount("a1", "p", "Dana", null, null, ActingRole.manager, FormOfAddress.masculine))
     }
 }

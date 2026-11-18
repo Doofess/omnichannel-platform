@@ -122,8 +122,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The tile is narrow, so the branch may take two lines before it ends in an ellipsis (D456). */
-.remembered-branch {
+/* The tile is narrow, so the branch (D456) and the role under it (D457, its own line, no bullet) may each take two
+   lines before they end in an ellipsis: the longest role, "מנהל/ת מקצועי/ת", is wider than the tile. */
+.remembered-branch,
+.remembered-role {
   inline-size: 100%;
   text-align: center;
   font-size: 0.75rem;

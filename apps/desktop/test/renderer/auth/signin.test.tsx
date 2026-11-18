@@ -81,6 +81,46 @@ describe('sign-in', () => {
     expect(host.querySelector('[data-testid="remembered-branch"]')).toBeNull();
   });
 
+  describe('the role line', () => {
+    const roleOf = (host: HTMLElement) => host.querySelector('[data-testid="remembered-role"]');
+    const staff = { ...dana, staffRoles: ['manager', 'trainer'], formOfAddress: 'masculine' as const };
+
+    it('shows the highest role when none is stored, in English', async () => {
+      const { host } = await mount([staff]);
+      expect(roleOf(host)?.textContent).toBe('Branch manager');
+      expect(roleOf(host)?.getAttribute('dir')).toBe('auto');
+    });
+
+    it('the stored acting role wins while it is still held', async () => {
+      window.localStorage.setItem('omni.actingRole.acc-dana', 'trainer');
+      const { host } = await mount([staff]);
+      expect(roleOf(host)?.textContent).toBe('Trainer');
+    });
+
+    it('a stored role no longer held gives the highest', async () => {
+      window.localStorage.setItem('omni.actingRole.acc-dana', 'consultant');
+      const { host } = await mount([staff]);
+      expect(roleOf(host)?.textContent).toBe('Branch manager');
+    });
+
+    it('follows the person form of address in Hebrew', async () => {
+      setNavigatorLanguage('he-IL');
+      const fem = await mount([{ ...staff, formOfAddress: 'feminine' as const }]);
+      expect(roleOf(fem.host)?.textContent).toBe('מנהלת סניף');
+      cleanup();
+      const masc = await mount([staff]);
+      expect(roleOf(masc.host)?.textContent).toBe('מנהל סניף');
+      cleanup();
+      const slash = await mount([{ ...staff, formOfAddress: null }]);
+      expect(roleOf(slash.host)?.textContent).toBe('מנהל/ת סניף');
+    });
+
+    it('shows no role line without staff roles', async () => {
+      const { host } = await mount([dana]);
+      expect(roleOf(host)).toBeNull();
+    });
+  });
+
   it('x asks for confirmation before forgetting', async () => {
     const { host, auth } = await mount();
     expect(host.querySelector('[data-testid="remembered-forget"] svg')?.getAttribute('data-icon')).toBe('x');

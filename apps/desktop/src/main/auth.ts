@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createApiClient, type ApiClientOptions } from '@omni/api-client';
-import { defaultRole, rolesAt } from '@omni/client-core/roles';
+import { defaultRole, rolesAt, STAFF_ORDER } from '@omni/client-core/roles';
 import type {
   BridgeResult,
   DeskState,
@@ -284,13 +284,18 @@ export function createAuthService(deps: AuthDeps): AuthService {
     /** The pilot branch's names: null with no role there, undefined when the read failed (the record keeps its own). */
     branchNameHe?: string | null | undefined;
     branchNameEn?: string | null | undefined;
+    /** The staff roles at the pilot branch and the person's form of address; undefined when the read failed (D457). */
+    staffRoles?: string[] | undefined;
+    formOfAddress?: RememberedUser['formOfAddress'] | undefined;
   };
   /** The part of a profile that is stored: the `complete` flag never reaches the record. */
-  const stored = ({ displayName, photoDataUrl, branchNameHe, branchNameEn }: Profile) => ({
+  const stored = ({ displayName, photoDataUrl, branchNameHe, branchNameEn, staffRoles, formOfAddress }: Profile) => ({
     displayName,
     photoDataUrl,
     branchNameHe,
     branchNameEn,
+    staffRoles,
+    formOfAddress,
   });
 
   type BranchNames = { branchNameHe?: string | null; branchNameEn?: string | null };
@@ -330,8 +335,13 @@ export function createAuthService(deps: AuthDeps): AuthService {
       return { displayName: maskedPhone(s.phone), photoDataUrl: null, complete: false };
     }
     const fallback = { displayName: maskedPhone(s.phone ?? me.verified_phone_e164), photoDataUrl: null, complete: true };
-    const role = defaultRole(rolesAt(me, config.pilotBranchId));
-    if (!role) return { ...fallback, branchNameHe: null, branchNameEn: null };
+    const held = rolesAt(me, config.pilotBranchId);
+    const role = defaultRole(held);
+    const who = {
+      staffRoles: STAFF_ORDER.filter((r) => held.includes(r)) as string[],
+      formOfAddress: (me.form_of_address ?? null) as RememberedUser['formOfAddress'],
+    };
+    if (!role) return { ...fallback, branchNameHe: null, branchNameEn: null, ...who, staffRoles: [] };
     // Read beside the card and the photo, so the branch adds no wait of its own to a sign-in.
     const namesRead = branchNamesOf(s);
     // The branch entry names the staff member even when the card cannot be read.
@@ -349,10 +359,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
         // A visible photo that gave no picture (thrown, an error answer, an unusable body) is a failed read, not a removal.
         complete = photoDataUrl !== null;
       }
-      return { displayName: branchName || card.display_name, photoDataUrl, complete, ...(await namesRead) };
+      return { displayName: branchName || card.display_name, photoDataUrl, complete, ...who, ...(await namesRead) };
     } catch (error) {
       logFailure('could not read the staff card', error);
-      return { displayName: branchName || fallback.displayName, photoDataUrl: null, complete: false, ...(await namesRead) };
+      return { displayName: branchName || fallback.displayName, photoDataUrl: null, complete: false, ...who, ...(await namesRead) };
     }
   }
 

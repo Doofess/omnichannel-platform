@@ -164,6 +164,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
                 pilotBranchId = BuildInfo.pilotBranchId,
                 scope = scope,
                 sessionEnded = { authRepository.sessionEnded.value },
+                roleChanges = prefs.actingRole,
             ).start()
         }
     }

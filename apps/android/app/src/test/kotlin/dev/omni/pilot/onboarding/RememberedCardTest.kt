@@ -7,11 +7,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.FormOfAddress
 import dev.omni.pilot.auth.BranchName
 import dev.omni.pilot.auth.RememberedAccount
 import dev.omni.pilot.strings.Lang
@@ -70,5 +73,37 @@ class RememberedCardTest {
         val branch = bounds("remembered-branch")
         val phone = bounds("remembered-phone")
         assertTrue("branch ${branch.height} is one line (phone ${phone.height})", branch.height < 2 * phone.height)
+    }
+    private val gold = BranchName("סניף גולד", "Gold Branch")
+
+    @Test fun `a feminine staff member shows the branch, a bullet and her role in the feminine`() {
+        show(RememberedAccount("a1", "+972509700001", "Dana", null, gold, ActingRole.manager, FormOfAddress.feminine), Lang.he)
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד • מנהלת סניף")
+    }
+
+    @Test fun `the role follows the remembered person's form, not the reader's`() {
+        show(RememberedAccount("a1", "+972509700001", "Dana", null, gold, ActingRole.consultant, FormOfAddress.masculine), Lang.he)
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד • יועץ")
+    }
+
+    @Test fun `an unknown form shows the slash form`() {
+        show(RememberedAccount("a1", "+972509700001", "Dana", null, gold, ActingRole.consultant, null), Lang.he)
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד • יועץ/ת")
+    }
+
+    @Test fun `a member shows the branch only, with no bullet anywhere`() {
+        show(RememberedAccount("a1", "+972509700001", "Eli", null, gold, null, FormOfAddress.masculine), Lang.he)
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד")
+        assertEquals(0, rule.onAllNodes(hasText("•", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `a role without a branch shows the role alone, with no bullet`() {
+        show(RememberedAccount("a1", "+972509700001", "Dana", null, null, ActingRole.manager, FormOfAddress.feminine), Lang.he)
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("מנהלת סניף")
+    }
+
+    @Test fun `the English screen shows the English branch and role`() {
+        show(RememberedAccount("a1", "+972509700001", "Dana", null, gold, ActingRole.manager, FormOfAddress.feminine), Lang.en)
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("Gold Branch • Branch manager")
     }
 }

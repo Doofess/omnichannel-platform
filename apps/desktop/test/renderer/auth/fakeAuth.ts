@@ -11,7 +11,7 @@ export const problem = (
   problem: { status, code, fieldErrors: [], ...extra },
 });
 
-export const dana: RememberedUser = { accountId: 'acc-dana', displayName: 'Dana Levi', photoDataUrl: null, lastUsedAt: '2026-10-27T08:00:00Z', branchNameHe: null, branchNameEn: null };
+export const dana: RememberedUser = { accountId: 'acc-dana', displayName: 'Dana Levi', photoDataUrl: null, lastUsedAt: '2026-10-27T08:00:00Z', branchNameHe: null, branchNameEn: null, staffRoles: [], formOfAddress: null };
 
 const later = () => new Date(Date.now() + 60_000).toISOString();
 
