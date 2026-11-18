@@ -95,6 +95,7 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.theme.OmniTheme
+import dev.omni.pilot.ui.theme.brandFor
 import dev.omni.pilot.ui.theme.ThemePreference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -264,7 +265,7 @@ fun AppRoot(services: AppServices, deviceLanguage: String = LocalConfiguration.c
     val theme by services.prefs.themePreference.collectAsState(ThemePreference.system)
     val locale = localeFor(gate.me, deviceLanguage)
 
-    OmniTheme(theme, locale.direction) {
+    OmniTheme(theme, locale.direction, brandFor(gate.me, services.pilotBranchId)) {
         CompositionLocalProvider(
             LocalStrings provides StringContext(locale.lang, locale.form),
             LocalRemoteImages provides services.images,

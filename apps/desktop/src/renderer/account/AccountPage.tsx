@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatPhone } from '@omni/client-core';
 import type { Me } from '@omni/api-contract';
+import { legalLinks } from '@omni/client-core/legal';
 import { holdsManagerFamily } from '@omni/client-core/staff';
 import { useBridge, useLocale, type ThemePreference } from '../app/Providers';
 import type { BridgeResult } from '../../shared/bridge';
@@ -310,6 +311,15 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
       </section>
 
       <AppointmentColours />
+
+      <div className="account-legal">
+        <a className="btn btn-quiet" data-legal="privacy" href={legalLinks.privacy} target="_blank" rel="noreferrer">
+          {t('legal.privacy')}
+        </a>
+        <a className="btn btn-quiet" data-legal="terms" href={legalLinks.terms} target="_blank" rel="noreferrer">
+          {t('legal.terms')}
+        </a>
+      </div>
 
       <div>
         <Button busy={signingOut} data-sign-out onClick={() => void signOut()}>

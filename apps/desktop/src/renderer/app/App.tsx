@@ -35,6 +35,7 @@ import { UpdateRequired } from '../update/UpdateRequired';
 import { useUpdate } from '../update/useUpdate';
 import { Providers, useBridge, useLocale, type ThemePreference } from './Providers';
 import { useActingRole } from './actingRole';
+import { rememberBrand } from './brand';
 import { Shell } from './Shell';
 import type { Section } from './routes';
 
@@ -376,6 +377,7 @@ function Root() {
           pinReset,
           ended,
           signedIn: (id, opts) => {
+            rememberBrand();
             setEnded(null);
             setPinReset(opts.pinReset);
             setAccountId(id);

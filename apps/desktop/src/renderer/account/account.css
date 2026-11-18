@@ -142,3 +142,9 @@
     background: color-mix(in oklch, var(--text) 8%, transparent);
   }
 }
+.account-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+

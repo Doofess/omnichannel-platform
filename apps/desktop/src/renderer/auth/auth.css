@@ -204,3 +204,32 @@
   flex-direction: column;
   gap: var(--space-l);
 }
+/* The name on the GymBro brand's sign-in card (D451): the one heavy element, always left to right. */
+.auth-wordmark {
+  margin: 0;
+  text-align: center;
+  font-size: 2.5rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  unicode-bidi: isolate;
+}
+
+/* The agreement line under "Send code" (D453): small and muted, the two names underlined in the text colour. */
+.auth-legal {
+  margin: 0;
+  text-align: center;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.auth-legal a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.auth-legal a:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 2px;
+}

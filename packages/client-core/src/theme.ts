@@ -58,3 +58,14 @@ export const tokens: Record<ThemeName, ThemeColors> = {
     palette: { blue: '#8FD0F5', teal: '#2FC9A0', violet: '#B39CF0', orange: '#F08A4B', berry: '#D38BC6', graphite: '#A8ADB3' },
   },
 };
+
+export type Brand = 'gymbro' | 'golds';
+
+// D452: the GymBro default look is today's greys with a black (dark mode: near-white) accent in place of yellow.
+export const brandTokens: Record<Brand, Record<ThemeName, ThemeColors>> = {
+  golds: tokens,
+  gymbro: {
+    light: { ...tokens.light, accent: '#111111', onAccent: '#FFFFFF' },
+    dark: { ...tokens.dark, accent: '#F5F5F5', onAccent: '#111111' },
+  },
+};

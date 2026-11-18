@@ -50,4 +50,13 @@ class TokensTest {
             assertEquals(c.onAccent, s.onPrimary); assertEquals(c.accent, s.primary)
         }
     }
+
+    @Test fun `the GymBro tokens change only the accent pair`() {
+        assertEquals(Color(0xFF111111), Tokens.gymbroLight.accent); assertEquals(Color(0xFFFFFFFF), Tokens.gymbroLight.onAccent)
+        assertEquals(Color(0xFFF5F5F5), Tokens.gymbroDark.accent); assertEquals(Color(0xFF111111), Tokens.gymbroDark.onAccent)
+        assertEquals(Tokens.light, Tokens.gymbroLight.copy(accent = Tokens.light.accent, onAccent = Tokens.light.onAccent))
+        assertEquals(Tokens.dark, Tokens.gymbroDark.copy(accent = Tokens.dark.accent, onAccent = Tokens.dark.onAccent))
+        assertEquals(Tokens.light, Tokens.colors(Brand.golds, false)); assertEquals(Tokens.dark, Tokens.colors(Brand.golds, true))
+        assertEquals(Tokens.gymbroLight, Tokens.colors(Brand.gymbro, false)); assertEquals(Tokens.gymbroDark, Tokens.colors(Brand.gymbro, true))
+    }
 }

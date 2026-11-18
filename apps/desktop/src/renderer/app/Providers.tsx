@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { ThemeName } from '@omni/client-core/theme';
+import type { Brand, ThemeName } from '@omni/client-core/theme';
 import { formFor, t, type FormOfAddress, type Lang, type StringContext, type StringKey } from '@omni/strings';
 import type { DesktopBridge } from '../../shared/bridge';
+import { brandOf } from './brand';
 import { FeedbackProvider } from '../ui/FeedbackDialog';
 import { clearImageCache } from '../ui/imageCache';
 import { applyThemeVars } from '../ui/tokens.css';
@@ -66,15 +67,22 @@ export function useTheme(): ThemeName {
   return useContext(ThemeContext);
 }
 
+const BrandContext = createContext<Brand>('golds');
+export function useBrand(): Brand {
+  return useContext(BrandContext);
+}
+
 function systemTheme(): ThemeName {
   return typeof window.matchMedia === 'function' && window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light';
 }
 
 export function ThemeProvider({
   preference = 'system',
+  brand = 'golds',
   children,
 }: {
   preference?: ThemePreference | undefined;
+  brand?: Brand | undefined;
   children: ReactNode;
 }) {
   const [system, setSystem] = useState<ThemeName>(systemTheme);
@@ -88,12 +96,19 @@ export function ThemeProvider({
   const theme: ThemeName = preference === 'system' ? system : preference;
   useLayoutEffect(() => {
     const root = document.documentElement;
-    applyThemeVars(root, theme);
+    applyThemeVars(root, theme, brand);
     root.dataset.theme = theme;
+    root.dataset.brand = brand;
     root.style.colorScheme = theme;
+  }, [theme, brand]);
+  useLayoutEffect(() => {
     void window.desktop?.window.setTitleBarTheme(theme)?.catch(() => {});
   }, [theme]);
-  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={theme}>
+      <BrandContext.Provider value={brand}>{children}</BrandContext.Provider>
+    </ThemeContext.Provider>
+  );
 }
 
 export function Providers({
@@ -115,7 +130,7 @@ export function Providers({
     clearImageCache();
   }
   return (
-    <ThemeProvider preference={themePreference}>
+    <ThemeProvider preference={themePreference} brand={brandOf(sessionKey != null)}>
       <LocaleProvider me={me}>
         <FeedbackProvider sessionKey={sessionKey}>{children}</FeedbackProvider>
       </LocaleProvider>

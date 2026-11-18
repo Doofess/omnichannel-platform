@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 344013,
-      "sha256": "6d8c46dea7e2fe4f5996d7a6a35d51e846acacfa8756bd6c19358156a33efe6b"
+      "bytes": 347165,
+      "sha256": "c74e76d7eadf9bbb7b7c3862c1b2588bbdeb3db02904427bddb8f7bd4d08f86e"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 71997,
-      "sha256": "9b2fcef6596eeffbb53104e873dacda7bf90cba237dd1fa2a201957dc2ae15c5"
+      "bytes": 72459,
+      "sha256": "e9aed67b792f5fa62688be1579a57849327ca0fddff7284b5b1bc17f7e6e862a"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 90660,
-      "sha256": "83d761ab3094ab9ef58f3eb4e36402d43ee4c9fce217c3c4ca11560d2326023d"
+      "bytes": 91470,
+      "sha256": "b9c39a591fae34a489f4f2c697a93dfb8bd851324bf66287a7210c1bab58b0a1"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 711544,
-      "sha256": "77a3efa3dbc6d7cdc5382c81beebdf08757ce73964531a8c7713b02d6309d3e3"
+      "bytes": 721656,
+      "sha256": "16ff07bc64e551945d5c0cae1975c20c532e642714a24dc54611d67ae14ce7de"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 43341,
-      "sha256": "f40b8826f2325ac0608622c9303cde2bd58b7e4713030158fa5724a6c75c5edc"
+      "bytes": 43489,
+      "sha256": "ab71850653b23e233cb351fa8ed78a6fb58a61823aef45d5a6e56478814b89fc"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 56198,
-      "sha256": "c0779b288d8d332109ccda47c1bf14418ffb580061c1c03958e669abb4e89439"
+      "bytes": 56486,
+      "sha256": "0879854700670c9bf7951d430c76594858ae7843c2b14b9c9dd93f833779b441"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1585,8 +1585,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 10664,
-      "sha256": "d57525fea9b74c26b8e59516058e07ef4f8c79ee0bec09fee1c7aae90b416cc8"
+      "bytes": 15820,
+      "sha256": "bbf733f2009818564f1e6306d022bdfd47e38b5b67b55eb5e92f2a9c4a1fb7a1"
     },
     {
       "path": "packages/strings/tsconfig.json",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 66493,
-      "sha256": "c05ff58e980e6941bd8da058e63ad17f18357445af1a870cf6a2f8dd3eb3fb92"
+      "bytes": 66865,
+      "sha256": "84bc69a59baf457eb831b07e44c2fe81ae84bdb6da947cc375f3e73e7ad73d9e"
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
@@ -3227,6 +3227,11 @@
       "path": "docs/superpowers/plans/2026-11-17-android-change-list-4.md",
       "bytes": 17641,
       "sha256": "6142264611ea1d6efde7d6d1063b961a814deeef8c4894e6a733ae527052feee"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-18-android-change-list-5.md",
+      "bytes": 18972,
+      "sha256": "b679b26c57b76a297df6cd3eb23c8d86f56be48a23ebe3ec2e8a2e8c8cd0eac4"
     }
   ]
 }

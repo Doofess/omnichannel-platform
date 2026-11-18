@@ -58,6 +58,15 @@ async function signedInApp(meOver: Record<string, unknown> = {}) {
 }
 
 describe('signed-in window', () => {
+  it('completing a sign-in remembers the golds look on this PC and the document turns golds', async () => {
+    window.localStorage.removeItem('omni.desktop.brand');
+    const { host } = await signedInApp();
+    expect(host.querySelector('nav')).not.toBeNull();
+    expect(window.localStorage.getItem('omni.desktop.brand')).toBe('golds');
+    expect(document.documentElement.dataset.brand).toBe('golds');
+    window.localStorage.removeItem('omni.desktop.brand');
+  });
+
   it('shows the unread count from main on the inbox badge', async () => {
     const { host, inbox } = await signedInApp();
     expect(inbox.unreadCount).toHaveBeenCalled();

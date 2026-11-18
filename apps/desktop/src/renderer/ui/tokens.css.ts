@@ -1,9 +1,9 @@
-import { radius, space, tokens, type ThemeName } from '@omni/client-core/theme';
+import { brandTokens, radius, space, tokens, type Brand, type ThemeName } from '@omni/client-core/theme';
 
 // D143/D144: the CSS custom properties are the single bridge from @omni/client-core/theme to the style sheets.
-// Yellow (--accent) is a fill under --on-accent text, never text on a light surface.
-export function themeVars(name: ThemeName): Record<string, string> {
-  const c = tokens[name];
+// Yellow (--accent, under the golds brand) is a fill under --on-accent text, never text on a light surface.
+export function themeVars(name: ThemeName, brand: Brand = 'golds'): Record<string, string> {
+  const c = brandTokens[brand][name];
   const vars: Record<string, string> = {
     '--bg': c.bg,
     '--surface': c.surface,
@@ -27,6 +27,6 @@ export function themeVars(name: ThemeName): Record<string, string> {
   return vars;
 }
 
-export function applyThemeVars(el: HTMLElement, name: ThemeName): void {
-  for (const [key, value] of Object.entries(themeVars(name))) el.style.setProperty(key, value);
+export function applyThemeVars(el: HTMLElement, name: ThemeName, brand: Brand = 'golds'): void {
+  for (const [key, value] of Object.entries(themeVars(name, brand))) el.style.setProperty(key, value);
 }

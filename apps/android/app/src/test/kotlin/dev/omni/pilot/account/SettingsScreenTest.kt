@@ -1,6 +1,10 @@
 package dev.omni.pilot.account
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
+import dev.omni.pilot.ui.LegalLinks
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -67,7 +71,24 @@ class SettingsScreenTest {
         val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
         val coloursVm = AppointmentColoursViewModel(env.fake.api, env.scope)
         val roles = rolesAt(me, env.branchId)
-        rule.setOmni(lang) { SettingsScreen(vm, coloursVm, me, roles, env.branchId) }
+        rule.setOmni(lang) {
+            CompositionLocalProvider(LocalUriHandler provides object : UriHandler {
+                override fun openUri(uri: String) { opened += uri }
+            }) { SettingsScreen(vm, coloursVm, me, roles, env.branchId) }
+        }
+    }
+
+    private val opened = mutableListOf<String>()
+
+    @Test fun `privacy then terms sit above sign out and open their addresses`() {
+        show(emptyList())
+        // positionInRoot is not clipped to the viewport, so a row scrolled out of view still compares by its real place.
+        fun y(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+        assertTrue(y("settings-privacy") < y("settings-terms"))
+        assertTrue(y("settings-terms") < y("sign-out"))
+        rule.onNodeWithTag("settings-privacy").performScrollTo().performClick()
+        rule.onNodeWithTag("settings-terms").performScrollTo().performClick()
+        assertEquals(listOf(LegalLinks.PRIVACY, LegalLinks.TERMS), opened)
     }
 
     private fun has(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()

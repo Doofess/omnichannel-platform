@@ -3,6 +3,7 @@ package dev.omni.pilot.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -61,7 +64,8 @@ fun contentBottomPadding(base: Dp = 24.dp): Dp {
  * glass bar over the scrolling content, which is the bar's blur backdrop (D211). A page whose last item is an action
  * passes [clearNote]: while a [Feedback] note shows, the content is padded by the note's height, so the note (drawn over
  * the bottom of the page) never covers the action. [scrollEnabled] false holds the page still, for a child (a map) that
- * takes the vertical drag itself.
+ * takes the vertical drag itself. [bottom] is a group that sits at the bottom of a screen taller than its content and
+ * scrolls after the content on a short one (it is never pinned over the content).
  */
 @Composable
 fun Screen(
@@ -70,14 +74,28 @@ fun Screen(
     icon: ImageVector? = null,
     clearNote: Boolean = false,
     scrollEnabled: Boolean = true,
+    bottom: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ScreenFrame(title, modifier, icon, clearNote) { haze, padding ->
-        Column(
-            Modifier.fillMaxSize().hazeSource(haze).verticalScroll(rememberScrollState(), enabled = scrollEnabled).padding(padding),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            content()
+        if (bottom != null) {
+            // Modifier.weight does not work inside a scrolling column, so the content gets the viewport height as its minimum.
+            BoxWithConstraints(Modifier.fillMaxSize().hazeSource(haze)) {
+                val viewport = (maxHeight - padding.calculateTopPadding() - padding.calculateBottomPadding()).coerceAtLeast(0.dp)
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = scrollEnabled).padding(padding)) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = viewport), verticalArrangement = Arrangement.SpaceBetween) {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
+                        Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { bottom() }
+                    }
+                }
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().hazeSource(haze).verticalScroll(rememberScrollState(), enabled = scrollEnabled).padding(padding),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                content()
+            }
         }
     }
 }

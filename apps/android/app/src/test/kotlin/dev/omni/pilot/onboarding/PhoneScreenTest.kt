@@ -1,9 +1,12 @@
 package dev.omni.pilot.onboarding
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -105,12 +108,31 @@ class PhoneScreenTest {
         rule.waitUntil(5_000) { exists("code-input") }
     }
 
-    @Test fun `the title is the sign-in title and there is no sign-out button`() {
+    @Test fun `the screen shows the name in type, the heading and the legal line, and there is no sign-out button`() {
         screen()
-        assertTrue(rule.onAllNodesWithText(hebrew(K.SIGN_IN_TITLE)).fetchSemanticsNodes().isNotEmpty())
+        rule.onNodeWithTag("wordmark").assertTextEquals("GymBro")
+        assertTrue(rule.onAllNodesWithText(hebrew(K.SIGN_IN_PHONE_INSTEAD)).fetchSemanticsNodes().isNotEmpty())
+        assertEquals(false, rule.onAllNodesWithText(hebrew(K.SIGN_IN_TITLE)).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(exists("legal-line"))
         assertEquals(false, exists("sign-out"))
         sendCode()
         assertEquals(false, exists("sign-out"))
+    }
+
+    @Test fun `on the code step the name stays and the heading and the legal line go`() {
+        screen()
+        sendCode()
+        assertTrue(exists("wordmark"))
+        assertEquals(false, exists("legal-line"))
+        assertEquals(false, rule.onAllNodesWithText(hebrew(K.SIGN_IN_PHONE_INSTEAD)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun `each step has exactly one heading for a screen reader, the code step's is the sent-to line`() {
+        screen()
+        rule.onNode(isHeading()).assertTextEquals(hebrew(K.SIGN_IN_PHONE_INSTEAD))
+        sendCode()
+        rule.onNode(isHeading()).assertIsDisplayed()
+        rule.onNodeWithTag("code-sent-to").assert(isHeading())
     }
 
     @Test fun `the phone field is LTR and the code field accepts six digits only`() {

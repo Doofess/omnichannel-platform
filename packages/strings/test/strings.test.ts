@@ -119,11 +119,23 @@ describe('t', () => {
   });
 
   it('every key resolves in both languages when all its args are supplied', () => {
-    const args = { minutes: 15, phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00', name: 'Dana', reference: 'A1B2C3', n: 3, used: 2, count: 10, trainer: 'Noa', type: 'Personal', day: 'Sun', reason: 'x', a: 'Dana', b: 'Eli', weekday: 'Mon', month: 'Nov', year: 2026, from: 2, to: 8, fromMonth: 'Nov', toMonth: 'Dec', fromYear: 2026, toYear: 2027, member: 'Dana', state: 'x', assigned: 'Rina', chosen: 'Avi', page: 1, total: 3, size: 12, level: 2, price: '2,100', when: 'Sun 09:00', kind: 'Personal', item: 'Personal, pack of 12, level 2', old: '2,000', new: '2,100', personal: 1, couples: 2, number: 7, roles: 'Trainer', version: '0.2.0', percent: 42, giver: 'Noa', greeting: 'Good morning', he: 'Dana', en: 'Dana' };
+    const args = { minutes: 15, phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00', name: 'Dana', reference: 'A1B2C3', n: 3, used: 2, count: 10, trainer: 'Noa', type: 'Personal', day: 'Sun', reason: 'x', a: 'Dana', b: 'Eli', weekday: 'Mon', month: 'Nov', year: 2026, from: 2, to: 8, fromMonth: 'Nov', toMonth: 'Dec', fromYear: 2026, toYear: 2027, member: 'Dana', state: 'x', assigned: 'Rina', chosen: 'Avi', page: 1, total: 3, size: 12, level: 2, price: '2,100', when: 'Sun 09:00', kind: 'Personal', item: 'Personal, pack of 12, level 2', old: '2,000', new: '2,100', personal: 1, couples: 2, number: 7, roles: 'Trainer', version: '0.2.0', percent: 42, giver: 'Noa', greeting: 'Good morning', he: 'Dana', en: 'Dana', terms: 'Terms', privacy: 'Privacy' };
     for (const key of Object.keys(en) as StringKey[]) {
       for (const lang of ['he', 'en'] as const) {
         expect(t(key, { lang, form: 'slash' }, args).length).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it('the legal line reads as one sentence around its two link names (D453)', () => {
+    for (const lang of ['he', 'en'] as const) {
+      const ctx = { lang, form: 'slash' } as const;
+      const line = t('legal.agree', ctx, { terms: t('legal.terms', ctx), privacy: t('legal.privacy', ctx) });
+      expect(line).toBe(
+        lang === 'he'
+          ? 'המשך הכניסה מהווה הסכמה לתנאי השימוש ולמדיניות הפרטיות.'
+          : 'By continuing you agree to the Terms of use and the Privacy policy.',
+      );
     }
   });
 });

@@ -5,6 +5,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { TextField } from '../ui/TextField';
 import { AuthCard } from './AuthCard';
+import { LegalLine } from './LegalLine';
 import { CodeEntry, type Refusal } from './CodeEntry';
 import { isFailure, normalizePhone, problemCode, retryAfter, useFailureText, useSingleFlight } from './support';
 import { useBranchWhatsApp } from './useBranchWhatsApp';
@@ -125,6 +126,7 @@ export function PhoneSignIn({
             </Button>
           ) : null}
         </div>
+        <LegalLine />
       </form>
     </AuthCard>
   );

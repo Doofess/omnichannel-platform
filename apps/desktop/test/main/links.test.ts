@@ -79,6 +79,26 @@ describe('isExternalHref', () => {
     expect(isExternalHref('https://www.openstreetmap.org/copyright')).toBe('https://www.openstreetmap.org/copyright');
   });
 
+  it('accepts exactly the two legal pages and refuses their look-alikes', () => {
+    expect(isExternalHref('https://bookandry.com/terms')).toBe('https://bookandry.com/terms');
+    expect(isExternalHref('https://bookandry.com/privacy')).toBe('https://bookandry.com/privacy');
+    expect(externalTarget('https://bookandry.com/terms')).toBe('https://bookandry.com/terms');
+    const bad = [
+      'https://bookandry.com.evil.example/terms',
+      'http://bookandry.com/terms',
+      'https://bookandry.com/terms/x',
+      'https://bookandry.com/terms/',
+      'https://bookandry.com/privacy?x=1',
+      'https://bookandry.com/privacy#x',
+      'https://bookandry.com/privacy?',
+      'https://bookandry.com/',
+      'https://www.bookandry.com/terms',
+      'https://bookandry.com:444/terms',
+      'https://user@bookandry.com/terms',
+    ];
+    for (const url of bad) expect(isExternalHref(url), url).toBeNull();
+  });
+
   it('refuses everything else', () => {
     const bad = [
       'javascript:alert(1)',

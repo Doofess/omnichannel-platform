@@ -5,6 +5,7 @@ export * from './lanes.js';
 export * from './group.js';
 export * from './month.js';
 export * from './theme.js';
+export * from './legal.js';
 export * from './slots.js';
 export * from './standing.js';
 export * from './parseMapsLink.js';
