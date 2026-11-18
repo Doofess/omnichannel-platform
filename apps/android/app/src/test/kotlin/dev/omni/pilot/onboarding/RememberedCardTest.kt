@@ -6,6 +6,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,8 +28,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
+// Native graphics: real text measurement, so line counts and overflow mean something.
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RememberedCardTest {
     @get:Rule val rule = createComposeRule()
 
@@ -72,7 +80,29 @@ class RememberedCardTest {
         assertTrue("x $x inside $host", x.left >= host.left - 1f && x.right <= host.right + 1f)
         val branch = bounds("remembered-branch")
         val phone = bounds("remembered-phone")
-        assertTrue("branch ${branch.height} is one line (phone ${phone.height})", branch.height < 2 * phone.height)
+        assertTrue("branch ${branch.height} is at most two lines (phone ${phone.height})", branch.height < 3 * phone.height)
+    }
+
+    @Test fun `a long branch name and a long role show whole on two lines at a phone width`() {
+        val longBranch = BranchName("סניף גולד לנדמרק תל אביב ליד שוק שרונה", "Gold's Gym Landmark TLV Sarona")
+        rule.setOmni(Lang.en) {
+            Box(Modifier.width(360.dp)) {
+                RememberedCard(
+                    RememberedAccount("a1", "+972509700001", "Dana", null, longBranch, ActingRole.manager, FormOfAddress.feminine),
+                    enabled = true, forgetEnabled = true, onPick = {}, onForget = {},
+                )
+            }
+        }
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true)
+            .assertTextEquals("Gold's Gym Landmark TLV Sarona • Branch manager")
+        val results = mutableListOf<TextLayoutResult>()
+        rule.runOnUiThread {
+            val node = rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).fetchSemanticsNode()
+            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(results)
+        }
+        val layout = results.single()
+        assertEquals(2, layout.lineCount)
+        assertTrue("the role is not cut off", !layout.hasVisualOverflow)
     }
     private val gold = BranchName("סניף גולד", "Gold Branch")
 

@@ -281,6 +281,32 @@ describe('quick sign-in', () => {
     expect((await h.api.call('me', [])).ok).toBe(true);
   });
 
+  it('a quick sign-in refreshes the tile: name, branch, roles and form of address', async () => {
+    const routes = baseRoutes();
+    routes['GET /me'] = () => ok(200, { ...me(['manager']), form_of_address: 'feminine', verified_phone_e164: PHONE });
+    routes[`GET /public/branches/${BRANCH}`] = () => ok(200, { branch: branchBody('חדש', 'New') });
+    const h = harness(routes);
+    await seedRemembered();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    expect(await remembered.list()).toMatchObject([
+      { displayName: 'Dana Levi', branchNameHe: 'חדש', branchNameEn: 'New', staffRoles: ['manager'], formOfAddress: 'feminine' },
+    ]);
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+  });
+
+  it('a quick sign-in whose profile read fails still signs in', async () => {
+    const routes = baseRoutes();
+    routes['GET /me'] = () => {
+      throw new Error('offline');
+    };
+    const h = harness(routes);
+    await seedRemembered();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    expect(h.auth.client()).not.toBeNull();
+    expect(await remembered.list()).toMatchObject([{ displayName: 'Dana Levi' }]);
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+  });
+
   it('the new device token is stored before the session is set', async () => {
     const h = harness(baseRoutes());
     h.supa.state.setSessionError = { code: 'bad_jwt' };
@@ -367,7 +393,9 @@ describe('ending the session', () => {
 
   it('a 401 SESSION_REVOKED from any API call ends the session as revoked', async () => {
     const routes = baseRoutes();
-    routes['GET /me'] = () => problem(401, 'SESSION_REVOKED');
+    // The quick sign-in's own profile read answers first; the revocation comes with the later call.
+    let reads = 0;
+    routes['GET /me'] = () => (++reads === 1 ? ok(200, me()) : problem(401, 'SESSION_REVOKED'));
     const h = harness(routes);
     await signedIn(h);
     expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { status: 401, code: 'SESSION_REVOKED' } });
@@ -1247,6 +1275,40 @@ describe('PIN sign-in, set and change', () => {
       const h = harness(routes);
       expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
       expect(await remembered.list()).toMatchObject([{ staffRoles: ['manager'], formOfAddress: 'feminine' }]);
+    });
+
+    it('a PIN sign-in whose photo download fails keeps the name and photo but takes the new branch and roles', async () => {
+      await remembered.upsert(
+        { accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: STORED_PHOTO, branchNameHe: 'ישן', branchNameEn: 'Old', staffRoles: ['manager'], formOfAddress: 'masculine' },
+        DEVICE_1,
+        FUTURE_ISO,
+      );
+      const routes = baseRoutes();
+      routes['GET /me'] = () => ok(200, { ...me(['trainer']), form_of_address: 'feminine', verified_phone_e164: PHONE });
+      routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card(PHOTO_URL));
+      routes[`GET ${PHOTO_URL}`] = () => new Response('unavailable', { status: 503 });
+      routes[branchRoute] = () => ok(200, { branch: branchBody('חדש', 'New') });
+      const h = harness(routes);
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([
+        { displayName: OLD_NAME, photoDataUrl: STORED_PHOTO, branchNameHe: 'חדש', branchNameEn: 'New', staffRoles: ['trainer'], formOfAddress: 'feminine' },
+      ]);
+    });
+
+    it('a PIN sign-in whose /me read fails leaves the tile as it was', async () => {
+      await remembered.upsert(
+        { accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: STORED_PHOTO, branchNameHe: 'ישן', branchNameEn: 'Old', staffRoles: ['manager'], formOfAddress: 'masculine' },
+        DEVICE_1,
+        FUTURE_ISO,
+      );
+      const routes = baseRoutes();
+      routes['GET /me'] = () => problem(500, 'INTERNAL');
+      routes[branchRoute] = () => ok(200, { branch: branchBody('חדש', 'New') });
+      const h = harness(routes);
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([
+        { displayName: OLD_NAME, photoDataUrl: STORED_PHOTO, branchNameHe: 'ישן', branchNameEn: 'Old', staffRoles: ['manager'], formOfAddress: 'masculine' },
+      ]);
     });
 
     it('a_pin_sign_in_refreshes_the_tile_from_a_full_profile', async () => {

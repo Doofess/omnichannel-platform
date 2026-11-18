@@ -14,11 +14,15 @@ import dev.omni.pilot.testing.meJson
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -71,11 +75,12 @@ class RememberedAccountKeeperTest {
         branches: FakeBranches = FakeBranches(),
         stored: ActingRole? = null,
         sessionEnded: () -> Boolean = { false },
+        storedRole: suspend () -> ActingRole? = { stored },
     ): Rig {
         val gate = MutableStateFlow(state(null))
         val store = InMemoryRememberedAccountStore()
         val roleChanges = MutableStateFlow<ActingRole?>(null)
-        RememberedAccountKeeper(gate, store, photos, branches, { stored }, "b1", backgroundScope, sessionEnded, roleChanges).also {
+        RememberedAccountKeeper(gate, store, photos, branches, storedRole, "b1", backgroundScope, sessionEnded, roleChanges).also {
             it.start()
             it.start()
         }
@@ -454,5 +459,21 @@ class RememberedAccountKeeperTest {
         changes.value = ActingRole.manager
         changes.value = ActingRole.trainer
         assertEquals(ActingRole.trainer, store.account.value!!.role)
+    }
+
+    @Test fun aRoleSwitchDuringTheStoredRoleReadIsNotOverwrittenByTheOldRole() = runTest(StandardTestDispatcher()) {
+        val read = CompletableDeferred<Unit>()
+        var finished = false
+        val r = rig(storedRole = { read.await(); finished = true; ActingRole.trainer })
+        r.store.remember("a1", "+972509700001", "Dana", ActingRole.trainer)
+        r.gate.value = state(me(staff = listOf("trainer", "manager")))
+        runCurrent() // the gate handler now waits inside its storedRole() read
+        r.roleChanges.value = ActingRole.manager
+        runCurrent()
+        read.complete(Unit)
+        runCurrent()
+        advanceUntilIdle()
+        assertTrue("the stored-role read finished", finished)
+        assertEquals(ActingRole.manager, r.store.account.value!!.role)
     }
 }

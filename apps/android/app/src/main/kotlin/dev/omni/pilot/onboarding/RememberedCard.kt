@@ -60,8 +60,9 @@ internal fun RememberedAccount.shownName(): String = name?.takeIf { it.isNotBlan
  * The remembered account on the sign-in screen (L19, D455): one full-width surface with the photo (56 dp, round), the
  * initials of the name or a person icon, the name and the number, and an x at the end that asks to forget it. A tap on
  * the card calls [onPick]; [enabled] false (a request runs, or the resend wait counts down) makes it do nothing, and
- * [forgetEnabled] false does the same for the x. The name ends in an ellipsis after one line, the number always reads
- * left to right (D439), and the x keeps its 48 dp target inside the card at any font size.
+ * [forgetEnabled] false does the same for the x. The name ends in an ellipsis after one line, the branch line after two
+ * (so a long branch name cannot push the role out of view), the number always reads left to right (D439), and the x
+ * keeps its 48 dp target inside the card at any font size.
  * Tags: `remembered-card` (the tap area), `remembered-name`, `remembered-branch` (the branch in the screen's language, then for staff a bullet and their role in their own form of address, D456, D457), `remembered-phone`, `remembered-forget`.
  */
 @Composable
@@ -130,7 +131,7 @@ fun RememberedCard(
                         modifier = Modifier.testTag("remembered-branch"),
                         color = c.muted,
                         style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

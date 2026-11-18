@@ -284,4 +284,54 @@ class RememberedAccountStoreTest {
         assertNotEquals(a, RememberedAccount("a1", "p", "Dana", null, null, ActingRole.trainer, FormOfAddress.feminine))
         assertNotEquals(a, RememberedAccount("a1", "p", "Dana", null, null, ActingRole.manager, FormOfAddress.masculine))
     }
+
+    /** A store holding an account with every field set; the sealed one is checked through a new store, so the disk matches. */
+    private suspend fun full(s: RememberedAccountStore): RememberedAccountStore {
+        s.remember("a1", "+972509700001", "Dana", ActingRole.manager, FormOfAddress.feminine)
+        s.setPhoto("a1", photo)
+        s.setBranch("a1", branch)
+        return s
+    }
+
+    private fun seen(s: RememberedAccountStore) = if (s is SealedRememberedAccountStore) store().account.value!! else s.account.value!!
+
+    @Test fun setPhotoKeepsNameBranchRoleAndForm() = runBlocking {
+        for (s in listOf(store(), InMemoryRememberedAccountStore())) {
+            full(s).setPhoto("a1", byteArrayOf(9, 9))
+            val a = seen(s)
+            assertArrayEquals(byteArrayOf(9, 9), a.photo)
+            assertEquals("+972509700001", a.phoneE164)
+            assertEquals("Dana", a.name)
+            assertEquals(branch, a.branch)
+            assertEquals(ActingRole.manager, a.role)
+            assertEquals(FormOfAddress.feminine, a.form)
+        }
+    }
+
+    @Test fun setBranchKeepsNamePhotoRoleAndForm() = runBlocking {
+        for (s in listOf(store(), InMemoryRememberedAccountStore())) {
+            val other = BranchName("אחר", "Other")
+            full(s).setBranch("a1", other)
+            val a = seen(s)
+            assertEquals(other, a.branch)
+            assertEquals("+972509700001", a.phoneE164)
+            assertEquals("Dana", a.name)
+            assertArrayEquals(photo, a.photo)
+            assertEquals(ActingRole.manager, a.role)
+            assertEquals(FormOfAddress.feminine, a.form)
+        }
+    }
+
+    @Test fun setRoleKeepsNamePhotoBranchAndForm() = runBlocking {
+        for (s in listOf(store(), InMemoryRememberedAccountStore())) {
+            full(s).setRole("a1", ActingRole.trainer)
+            val a = seen(s)
+            assertEquals(ActingRole.trainer, a.role)
+            assertEquals("+972509700001", a.phoneE164)
+            assertEquals("Dana", a.name)
+            assertArrayEquals(photo, a.photo)
+            assertEquals(branch, a.branch)
+            assertEquals(FormOfAddress.feminine, a.form)
+        }
+    }
 }

@@ -58,6 +58,8 @@ class RememberedAccountKeeper(
                 val id = store.account.value?.accountId
                 fetched.retainAll { it == id }
                 branchRead.retainAll { it == id }
+                withRole.retainAll { it == id }
+                staffHere.retainAll { it == id }
             }
         }
         scope.launch {
@@ -67,7 +69,8 @@ class RememberedAccountKeeper(
                 try {
                     val me = gate.value.me ?: return@collect
                     if (role !in rolesAt(me, pilotBranchId)) return@collect
-                    store.setRole(me.account_id, role.takeIf { it.isStaff() })
+                    // Under the lock, so it cannot fall between the gate handler's stored-role read and its write.
+                    cardLock.withLock { store.setRole(me.account_id, role.takeIf { it.isStaff() }) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -83,10 +86,14 @@ class RememberedAccountKeeper(
                 // the app through the app scope, or stop this collector for later answers.
                 try {
                     val roles = rolesAt(me, pilotBranchId)
-                    val acting = resolveActingRole(roles, storedRole())
-                    val name = displayNameFor(me, pilotBranchId, acting)
-                    // A session the server ended is being forgotten: this answer, already in flight, must not put the person back.
-                    store.remember(me.account_id, phone, name, acting?.takeIf { it.isStaff() }, me.form_of_address, onlyIf = { !sessionEnded() })
+                    // The stored-role read and the write happen under the lock, so a role switch (roleChanges) cannot land
+                    // between them and be overwritten by the role read before it.
+                    cardLock.withLock {
+                        val acting = resolveActingRole(roles, storedRole())
+                        val name = displayNameFor(me, pilotBranchId, acting)
+                        // A session the server ended is being forgotten: this answer, already in flight, must not put the person back.
+                        store.remember(me.account_id, phone, name, acting?.takeIf { it.isStaff() }, me.form_of_address, onlyIf = { !sessionEnded() })
+                    }
                     if (sessionEnded()) return@collect
                     if (roles.isEmpty()) {
                         // Under the lock, so a read still in flight cannot write the name back afterwards; a role that

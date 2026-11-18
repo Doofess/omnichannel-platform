@@ -30,6 +30,16 @@ class RememberedAccount(
     val role: ActingRole? = null,
     val form: FormOfAddress? = null,
 ) {
+    /**
+     * A copy with the given fields changed: each keeps the current value unless passed, so null clears it. The identity,
+     * number, name and form never change here.
+     */
+    internal fun with(
+        photo: ByteArray? = this.photo,
+        branch: BranchName? = this.branch,
+        role: ActingRole? = this.role,
+    ): RememberedAccount = RememberedAccount(accountId, phoneE164, name, photo, branch, role, form)
+
     override fun equals(other: Any?): Boolean =
         other is RememberedAccount && accountId == other.accountId && phoneE164 == other.phoneE164 &&
             name == other.name && photo.contentEquals(other.photo) && branch == other.branch && role == other.role && form == other.form
@@ -142,7 +152,7 @@ class SealedRememberedAccountStore(private val prefs: SharedPreferences, private
         withContext(Dispatchers.IO) {
             val current = state.value
             if (current != null && current.accountId == accountId) {
-                val next = RememberedAccount(current.accountId, current.phoneE164, current.name, jpeg, current.branch, current.role, current.form)
+                val next = current.with(photo = jpeg)
                 if (next != current) write(next)
             }
         }
@@ -152,7 +162,7 @@ class SealedRememberedAccountStore(private val prefs: SharedPreferences, private
         withContext(Dispatchers.IO) {
             val current = state.value
             if (current != null && current.accountId == accountId) {
-                val next = RememberedAccount(current.accountId, current.phoneE164, current.name, current.photo, branch, current.role, current.form)
+                val next = current.with(branch = branch)
                 if (next != current) write(next)
             }
         }
@@ -162,7 +172,7 @@ class SealedRememberedAccountStore(private val prefs: SharedPreferences, private
         withContext(Dispatchers.IO) {
             val current = state.value
             if (current != null && current.accountId == accountId) {
-                val next = RememberedAccount(current.accountId, current.phoneE164, current.name, current.photo, current.branch, role, current.form)
+                val next = current.with(role = role)
                 if (next != current) write(next)
             }
         }
@@ -193,17 +203,17 @@ class InMemoryRememberedAccountStore(initial: RememberedAccount? = null) : Remem
 
     override suspend fun setPhoto(accountId: String, jpeg: ByteArray?) {
         val current = state.value ?: return
-        if (current.accountId == accountId) state.value = RememberedAccount(current.accountId, current.phoneE164, current.name, jpeg, current.branch, current.role, current.form)
+        if (current.accountId == accountId) state.value = current.with(photo = jpeg)
     }
 
     override suspend fun setBranch(accountId: String, branch: BranchName?) {
         val current = state.value ?: return
-        if (current.accountId == accountId) state.value = RememberedAccount(current.accountId, current.phoneE164, current.name, current.photo, branch, current.role, current.form)
+        if (current.accountId == accountId) state.value = current.with(branch = branch)
     }
 
     override suspend fun setRole(accountId: String, role: ActingRole?) {
         val current = state.value ?: return
-        if (current.accountId == accountId) state.value = RememberedAccount(current.accountId, current.phoneE164, current.name, current.photo, current.branch, role, current.form)
+        if (current.accountId == accountId) state.value = current.with(role = role)
     }
 
     override suspend fun forget() {

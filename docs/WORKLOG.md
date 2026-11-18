@@ -4682,3 +4682,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** review round 3 of PR 138, the local CI run on its head, then the user's choice of how it merges; then the theme follow-up and L20.
 
 **Commit or PR / uncommitted work:** branch `feat/sign-in-branch-name`, PR 138.
+
+## November 18, 2026 — Claude — PR 138 review round 3 (D456, D457)
+
+**Changed:** Windows `apps/desktop/src/main/auth.ts`: the code sign-in after a forgotten PIN now refreshes the tile as the PIN sign-in does; a PIN sign-in whose photo download fails keeps the tile's name and photo but still takes the branch, staff roles and form of address it read; the branch-read comment states the up-to-5-s wait. Tests in `test/main/auth.test.ts`; the SESSION_REVOKED test now answers `/me` once before the 401, since the quick sign-in reads it. Android: `onboarding/RememberedCard.kt` (the branch and role line may take two lines; the card test class runs native graphics, as `CalendarTopBarFitTest`), `onboarding/RememberedAccountKeeper.kt` (the stored-role read, the remember write and the role switch's write share the lock; all four bookkeeping sets follow the remembered account), `auth/RememberedAccount.kt` (one `with` copy helper for the setters), with tests. Docs: D457 note ruling 3 (the phone's line may take two lines).
+
+**Decision source:** `/code-review high` of PR 138 at `7fbf64cd`, 8 findings: 7 fixed, 1 not changed (the tile's label key is already typed). The user chose "Fix all 7, review again" when asked after the third round.
+
+**Verification:** see the PR 138 comments for the numbers on the final head (the Android gate, `pnpm test:desktop`, `pnpm typecheck`, the local CI run). Mutation check on Windows: with the quick-sign-in refresh and the partial write undone, the two new tests failed (and the reworked SESSION_REVOKED test), then the code was restored.
+
+**Open questions / blockers:** none.
+
+**Next action:** review round 4 of PR 138 on the new head, the local CI run, then the user's choice of how it merges.
+
+**Commit or PR / uncommitted work:** branch `feat/sign-in-branch-name`, PR 138.

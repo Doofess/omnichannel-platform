@@ -341,8 +341,9 @@ export function createAuthService(deps: AuthDeps): AuthService {
       staffRoles: STAFF_ORDER.filter((r) => held.includes(r)) as string[],
       formOfAddress: (me.form_of_address ?? null) as RememberedUser['formOfAddress'],
     };
-    if (!role) return { ...fallback, branchNameHe: null, branchNameEn: null, ...who, staffRoles: [] };
-    // Read beside the card and the photo, so the branch adds no wait of its own to a sign-in.
+    if (!role) return { ...fallback, branchNameHe: null, branchNameEn: null, ...who };
+    // Read beside the card and the photo: it adds no wait when the branch page answers first, but a branch page slower
+    // than the card and photo holds the sign-in for up to BRANCH_CAP_MS.
     const namesRead = branchNamesOf(s);
     // The branch entry names the staff member even when the card cannot be read.
     const branchName = me.branches.find((b) => b.branch_id === config.pilotBranchId)?.staff_display_name;
@@ -478,7 +479,17 @@ export function createAuthService(deps: AuthDeps): AuthService {
   ): Promise<void> {
     try {
       const profile = await profileOf(s);
-      if (mode === 'refresh' && !profile.complete) return;
+      if (mode === 'refresh' && !profile.complete) {
+        // A partial read keeps the stored name and photo but still writes what it did read (undefined keeps the stored value).
+        const kept = (await remembered.list()).find((u) => u.accountId === accountId);
+        if (!kept) return;
+        await remembered.upsert(
+          { accountId, ...stored(profile), displayName: kept.displayName, photoDataUrl: kept.photoDataUrl },
+          device.device_token,
+          device.expires_at,
+        );
+        return;
+      }
       if (profile.displayName) {
         await remembered.upsert({ accountId, ...stored(profile) }, device.device_token, device.expires_at);
       }
@@ -670,8 +681,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
           abandon();
           return { ok: false, auth: 'no_session' };
         }
-        establish(supabase, data.session);
+        const started = establish(supabase, data.session);
         deps.onSignedIn?.();
+        // Like the PIN sign-in: the tile follows the profile once the session is open (never fails the sign-in).
+        await renameTile(started, accountId, { device_token: quick.device_token, expires_at: quick.device_expires_at }, 'refresh');
         return { ok: true, data: null };
       } catch (error) {
         abandon();
