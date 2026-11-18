@@ -35,7 +35,7 @@ import { UpdateRequired } from '../update/UpdateRequired';
 import { useUpdate } from '../update/useUpdate';
 import { Providers, useBridge, useLocale, type ThemePreference } from './Providers';
 import { useActingRole } from './actingRole';
-import { rememberBrand } from './brand';
+import { brandOf, rememberBrand } from './brand';
 import { Shell } from './Shell';
 import type { Section } from './routes';
 
@@ -365,11 +365,18 @@ function Root() {
   );
 
   const me = meQuery.data;
+  const brand = brandOf({ me: accountId != null ? me : undefined, pilotBranchId: bridge.branch.pilotBranchId });
+  // The PC keeps Gold's only once someone with a role at the branch has signed in here (D459).
+  const linked = accountId != null && me != null && brand === 'golds';
+  useEffect(() => {
+    if (linked) rememberBrand();
+  }, [linked]);
   return (
     <Providers
       me={me ? { language: me.language, form_of_address: me.form_of_address ?? null } : null}
       themePreference={themePreference}
       sessionKey={accountId}
+      brand={brand}
     >
       <Gate
         g={{
@@ -377,7 +384,6 @@ function Root() {
           pinReset,
           ended,
           signedIn: (id, opts) => {
-            rememberBrand();
             setEnded(null);
             setPinReset(opts.pinReset);
             setAccountId(id);

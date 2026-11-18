@@ -67,6 +67,40 @@ describe('signed-in window', () => {
     window.localStorage.removeItem('omni.desktop.brand');
   });
 
+  it('a sign-in with no role at the branch keeps the GymBro look and the PC does not remember golds (D459)', async () => {
+    window.localStorage.removeItem('omni.desktop.brand');
+    installApi({ me: () => ({ ...staffMe, branches: [] }) });
+    installAuth({}, [dana]);
+    const host = render(<App />);
+    await flush(5);
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    await pasteInto(host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')[0]!, '123456');
+    await vi.waitFor(async () => {
+      await flush(1);
+      if (!host.textContent?.includes('Your account is awaiting approval')) throw new Error('not on the pending screen yet');
+    });
+    expect(window.localStorage.getItem('omni.desktop.brand')).toBeNull();
+    expect(document.documentElement.dataset.brand).toBe('gymbro');
+  });
+
+  it('a PC that remembers golds shows GymBro while a person with no role at the branch is signed in (D459)', async () => {
+    window.localStorage.setItem('omni.desktop.brand', 'golds');
+    installApi({ me: () => ({ ...staffMe, branches: [] }) });
+    installAuth({}, [dana]);
+    const host = render(<App />);
+    await flush(5);
+    expect(document.documentElement.dataset.brand).toBe('golds');
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    await pasteInto(host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')[0]!, '123456');
+    await vi.waitFor(async () => {
+      await flush(1);
+      if (!host.textContent?.includes('Your account is awaiting approval')) throw new Error('not on the pending screen yet');
+    });
+    expect(document.documentElement.dataset.brand).toBe('gymbro');
+    expect(window.localStorage.getItem('omni.desktop.brand')).toBe('golds');
+    window.localStorage.removeItem('omni.desktop.brand');
+  });
+
   it('shows the unread count from main on the inbox badge', async () => {
     const { host, inbox } = await signedInApp();
     expect(inbox.unreadCount).toHaveBeenCalled();
