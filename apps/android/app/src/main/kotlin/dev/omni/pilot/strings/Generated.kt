@@ -636,6 +636,9 @@ object K {
     const val AUTH_REMEMBERED_FORGET_TITLE = "auth.remembered.forgetTitle"
     const val AUTH_REMEMBERED_FORGET_BODY = "auth.remembered.forgetBody"
     const val AUTH_REMEMBERED_FORGET_CONFIRM = "auth.remembered.forgetConfirm"
+    const val AUTH_REMEMBERED_FORGET_PHONE = "auth.remembered.forgetPhone"
+    const val AUTH_REMEMBERED_FORGET_PHONE_TITLE = "auth.remembered.forgetPhoneTitle"
+    const val AUTH_REMEMBERED_FORGET_PHONE_BODY = "auth.remembered.forgetPhoneBody"
     const val AUTH_SESSION_ENDED_IDLE = "auth.sessionEnded.idle"
     const val AUTH_SESSION_ENDED_REVOKED = "auth.sessionEnded.revoked"
     const val AUTH_CODE_TITLE = "auth.code.title"
@@ -1531,6 +1534,9 @@ internal object CatalogEn {
         "auth.remembered.forgetTitle" to "Remove {name} from this computer?",
         "auth.remembered.forgetBody" to "The photo is removed from this computer. Signing in again will need a WhatsApp code or reception.",
         "auth.remembered.forgetConfirm" to "Remove",
+        "auth.remembered.forgetPhone" to "Remove {name} from this phone",
+        "auth.remembered.forgetPhoneTitle" to "Remove {name} from this phone?",
+        "auth.remembered.forgetPhoneBody" to "The name and number are removed from this phone. The next sign-in will need the phone number typed in.",
         "auth.sessionEnded.idle" to "You were signed out because there was no activity.",
         "auth.sessionEnded.revoked" to "The connection to your account ended. You can sign in again.",
         "auth.code.title" to "WhatsApp verification",
@@ -1539,12 +1545,12 @@ internal object CatalogEn {
         "auth.code.resendIn" to "You can ask for a new code in {seconds} s",
         "auth.code.rateLimited" to "Too many attempts. You can try again in {count} min.",
         "auth.pin.title" to "Enter your PIN",
-        "auth.pin.box" to "PIN digit {n}",
-        "auth.pin.wrongOne" to "Wrong PIN. One try left.",
-        "auth.pin.wrongMany" to "Wrong PIN. {count} tries left.",
     )
 
     private fun part8(): Map<String, String> = mapOf(
+        "auth.pin.box" to "PIN digit {n}",
+        "auth.pin.wrongOne" to "Wrong PIN. One try left.",
+        "auth.pin.wrongMany" to "Wrong PIN. {count} tries left.",
         "auth.pin.locked" to "Your PIN is locked. Sign in with a WhatsApp code.",
         "auth.pin.forgot" to "Forgot your PIN?",
         "auth.setPin.title" to "Choose a PIN",
@@ -1622,12 +1628,12 @@ internal object CatalogEn {
         "free.confirm" to "Add",
         "free.send" to "Send request",
         "appointments.askNoCharge" to "Ask to return the workout",
-        "appointments.askNoChargeHelp" to "The workout counts as used until approved.",
-        "feedback.requestApproved" to "Request approved",
-        "feedback.requestRejected" to "Request rejected",
     )
 
     private fun part9(): Map<String, String> = mapOf(
+        "appointments.askNoChargeHelp" to "The workout counts as used until approved.",
+        "feedback.requestApproved" to "Request approved",
+        "feedback.requestRejected" to "Request rejected",
         "feedback.requestWithdrawn" to "Request withdrawn",
         "feedback.requestSent" to "Request sent",
         "feedback.freeGiven" to "Free workout added",
@@ -1705,12 +1711,12 @@ internal object CatalogEn {
         "recovery.done" to "The number was changed. {name} signs in next time with the new number.",
         "feedback.staffAdded" to "Staff member added",
         "feedback.staffRolesChanged" to "Roles updated",
-        "feedback.staffRemoved" to "Removed from the branch",
-        "purchases.title" to "Purchases",
-        "purchases.open" to "Purchase history",
     )
 
     private fun part10(): Map<String, String> = mapOf(
+        "feedback.staffRemoved" to "Removed from the branch",
+        "purchases.title" to "Purchases",
+        "purchases.open" to "Purchase history",
         "purchases.packages" to "Packages",
         "purchases.workouts" to "Workouts",
         "purchases.amount" to "Amount (₪)",
@@ -2438,6 +2444,9 @@ internal object CatalogHe {
         "auth.remembered.forgetTitle" to HeEntry.Plain("להסיר את {name} מהמחשב הזה?"),
         "auth.remembered.forgetBody" to HeEntry.Plain("התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך בקוד אימות בוואטסאפ או באישור בקבלה."),
         "auth.remembered.forgetConfirm" to HeEntry.Plain("הסרה"),
+        "auth.remembered.forgetPhone" to HeEntry.Plain("הסרת {name} מהטלפון הזה"),
+        "auth.remembered.forgetPhoneTitle" to HeEntry.Plain("להסיר את {name} מהטלפון הזה?"),
+        "auth.remembered.forgetPhoneBody" to HeEntry.Plain("השם והמספר יוסרו מהטלפון הזה. בכניסה הבאה יהיה צורך להקליד את מספר הטלפון."),
         "auth.sessionEnded.idle" to HeEntry.Plain("החשבון התנתק כי לא הייתה פעילות."),
         "auth.sessionEnded.revoked" to HeEntry.Plain("החיבור לחשבון הסתיים. ניתן להיכנס שוב."),
         "auth.code.title" to HeEntry.Plain("אימות בוואטסאפ"),
@@ -2446,12 +2455,12 @@ internal object CatalogHe {
         "auth.code.resendIn" to HeEntry.Plain("ניתן לבקש קוד חדש בעוד {seconds} שנ׳"),
         "auth.code.rateLimited" to HeEntry.Plain("בוצעו יותר מדי ניסיונות. ניתן לנסות שוב בעוד {count} דק׳."),
         "auth.pin.title" to HeEntry.Plain("הזנת הקוד האישי"),
-        "auth.pin.box" to HeEntry.Plain("ספרה {n} בקוד האישי"),
-        "auth.pin.wrongOne" to HeEntry.Plain("הקוד האישי שגוי. נותר ניסיון אחד."),
-        "auth.pin.wrongMany" to HeEntry.Plain("הקוד האישי שגוי. נותרו {count} ניסיונות."),
     )
 
     private fun part8(): Map<String, HeEntry> = mapOf(
+        "auth.pin.box" to HeEntry.Plain("ספרה {n} בקוד האישי"),
+        "auth.pin.wrongOne" to HeEntry.Plain("הקוד האישי שגוי. נותר ניסיון אחד."),
+        "auth.pin.wrongMany" to HeEntry.Plain("הקוד האישי שגוי. נותרו {count} ניסיונות."),
         "auth.pin.locked" to HeEntry.Plain("הקוד האישי ננעל. ניתן להיכנס עם קוד אימות בוואטסאפ."),
         "auth.pin.forgot" to HeEntry.Plain("שכחת את הקוד האישי?"),
         "auth.setPin.title" to HeEntry.Plain("בחירת קוד אישי"),
@@ -2529,12 +2538,12 @@ internal object CatalogHe {
         "free.confirm" to HeEntry.Plain("הוספה"),
         "free.send" to HeEntry.Plain("שליחת הבקשה"),
         "appointments.askNoCharge" to HeEntry.Plain("בקשה להחזיר את האימון"),
-        "appointments.askNoChargeHelp" to HeEntry.Plain("האימון נחשב מנוצל עד לאישור."),
-        "feedback.requestApproved" to HeEntry.Plain("הבקשה אושרה"),
-        "feedback.requestRejected" to HeEntry.Plain("הבקשה נדחתה"),
     )
 
     private fun part9(): Map<String, HeEntry> = mapOf(
+        "appointments.askNoChargeHelp" to HeEntry.Plain("האימון נחשב מנוצל עד לאישור."),
+        "feedback.requestApproved" to HeEntry.Plain("הבקשה אושרה"),
+        "feedback.requestRejected" to HeEntry.Plain("הבקשה נדחתה"),
         "feedback.requestWithdrawn" to HeEntry.Plain("הבקשה בוטלה"),
         "feedback.requestSent" to HeEntry.Plain("הבקשה נשלחה"),
         "feedback.freeGiven" to HeEntry.Plain("אימון המתנה נוסף"),
@@ -2612,12 +2621,12 @@ internal object CatalogHe {
         "recovery.done" to HeEntry.Plain("המספר הוחלף. הכניסה הבאה של {name} תהיה עם המספר החדש."),
         "feedback.staffAdded" to HeEntry.Plain("איש הצוות נוסף"),
         "feedback.staffRolesChanged" to HeEntry.Plain("התפקידים עודכנו"),
-        "feedback.staffRemoved" to HeEntry.Plain("ההסרה מהסניף בוצעה"),
-        "purchases.title" to HeEntry.Plain("רכישות"),
-        "purchases.open" to HeEntry.Plain("היסטוריית רכישות"),
     )
 
     private fun part10(): Map<String, HeEntry> = mapOf(
+        "feedback.staffRemoved" to HeEntry.Plain("ההסרה מהסניף בוצעה"),
+        "purchases.title" to HeEntry.Plain("רכישות"),
+        "purchases.open" to HeEntry.Plain("היסטוריית רכישות"),
         "purchases.packages" to HeEntry.Plain("חבילות"),
         "purchases.workouts" to HeEntry.Plain("אימונים"),
         "purchases.amount" to HeEntry.Plain("סכום (₪)"),

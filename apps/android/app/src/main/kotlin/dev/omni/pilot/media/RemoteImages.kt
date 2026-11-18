@@ -5,24 +5,18 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import java.io.ByteArrayOutputStream
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
 
 private const val MAX_SIDE = 4096
 private const val MAX_PIXELS = 16_000_000L
-private const val CHUNK = 8192
+
+/** The most bytes one picture download may have; the sign-in screen's remembered photo uses the same limit. */
+internal const val MAX_IMAGE_BYTES = 10_485_760
 
 /**
  * The largest power of two that keeps the shorter side at or above [targetPx], raised until the decoded size is at
@@ -49,7 +43,7 @@ enum class ImageVariant { Small, Full }
  */
 class RemoteImages(
     private val http: OkHttpClient,
-    private val maxBytes: Int = 10_485_760,
+    private val maxBytes: Int = MAX_IMAGE_BYTES,
     cacheBytes: Int = 32 * 1024 * 1024,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val disk: DiskImageCache? = null,
@@ -88,7 +82,7 @@ class RemoteImages(
                 store.remove(who, mediaId, variant)
             }
         }
-        val bytes = download(url) ?: return null
+        val bytes = http.downloadLimited(url, maxBytes) ?: return null
         val entry = withContext(io) { decode(bytes, targetPx) } ?: return null
         val shown = remember(started, mediaId, variant, entry)
         if (store != null && who != null) {
@@ -117,58 +111,6 @@ class RemoteImages(
             cache.evictAll()
         }
         disk?.wipe()
-    }
-
-    /**
-     * Enqueued rather than executed so that leaving the load cancels the call, which interrupts a blocked connect or
-     * read; the body is read on the HTTP client's own thread.
-     */
-    private suspend fun download(url: String): ByteArray? = suspendCancellableCoroutine { cont ->
-        val call = try {
-            http.newCall(Request.Builder().url(url).build())
-        } catch (_: IllegalArgumentException) {
-            cont.resume(null)
-            return@suspendCancellableCoroutine
-        }
-        cont.invokeOnCancellation { call.cancel() }
-        call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                cont.resume(null)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                val bytes = try {
-                    response.use {
-                        val body = it.body
-                        // Cancelled before the response closes, so the transport never drains what is left of the body.
-                        if (!it.isSuccessful || body.contentLength() > maxBytes) {
-                            call.cancel()
-                            null
-                        } else {
-                            readLimited(body.source()) ?: run { call.cancel(); null }
-                        }
-                    }
-                } catch (_: Exception) {
-                    null
-                }
-                cont.resume(bytes)
-            }
-        })
-    }
-
-    /** The limit is counted while reading, whatever `Content-Length` says; null once it is passed. */
-    private fun readLimited(source: okio.BufferedSource): ByteArray? {
-        val out = ByteArrayOutputStream()
-        val chunk = ByteArray(CHUNK)
-        var total = 0L
-        while (true) {
-            val n = source.read(chunk)
-            if (n < 0) break
-            total += n
-            if (total > maxBytes) return null
-            out.write(chunk, 0, n)
-        }
-        return out.toByteArray()
     }
 
     private fun decode(bytes: ByteArray, targetPx: Int): Entry? {

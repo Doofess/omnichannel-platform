@@ -1,5 +1,7 @@
 package dev.omni.pilot.onboarding
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,23 +12,36 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import dev.omni.pilot.auth.IdempotentCall
+import dev.omni.pilot.auth.InMemoryRememberedAccountStore
+import dev.omni.pilot.auth.RememberedAccount
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.editableText
+import dev.omni.pilot.testing.english
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.setOmni
 import dev.omni.pilot.testing.systemBack
 import dev.omni.pilot.testing.testDeskTickets
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -67,7 +82,19 @@ class PhoneScreenTest {
     private val tickets = testDeskTickets()
     private lateinit var desk: DeskSignInModel
 
-    private fun screen(whatsapp: String? = null) {
+    private var remembered = InMemoryRememberedAccountStore()
+
+    // The host takes the screen away and brings it back, as opening the public branch page does.
+    private val hidden = mutableStateOf(false)
+
+    private fun leaveAndReturn() {
+        hidden.value = true
+        rule.waitForIdle()
+        hidden.value = false
+        rule.waitForIdle()
+    }
+
+    private fun screen(whatsapp: String? = null, lang: Lang = Lang.he, shown: androidx.compose.runtime.State<RememberedAccount?>? = null) {
         val checker = AdmissionChecker(env.fake.api, IdempotentCall(), "b1") { env.gate.refreshMe() }
         desk = DeskSignInModel(
             env.fake.api, tickets, { "11111111-2222-4333-8444-555555555555" }, "b1",
@@ -87,7 +114,7 @@ class PhoneScreenTest {
             env.fake.on("GET", "/public/branches/b1", Answer.ok(BranchFixtures.json().replace(""""whatsapp_url":null""", """"whatsapp_url":"$whatsapp"""")))
             runBlocking { vm.loadBranchLink() }
         }
-        rule.setOmni {
+        rule.setOmni(lang) {
             // What the host does with a back nobody above has taken; the screen's own handler is added after it and wins while enabled.
             val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             androidx.compose.runtime.DisposableEffect(Unit) {
@@ -97,7 +124,12 @@ class PhoneScreenTest {
                 dispatcher.addCallback(outer)
                 onDispose { outer.remove() }
             }
-            PhoneScreen(vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, onOpenBranch = { branchOpened++ })
+            val stored by remembered.account.collectAsState()
+            val entry = shown?.value ?: stored
+            if (!hidden.value) PhoneScreen(
+                vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, onOpenBranch = { branchOpened++ },
+                remembered = entry, onForgetRemembered = { remembered.forget() },
+            )
         }
     }
 
@@ -273,5 +305,229 @@ class PhoneScreenTest {
         screen()
         sendCode()
         assertEquals(false, exists("desk-instead"))
+    }
+
+    private val gal = RememberedAccount("a1", "+972509700001", "גל כהן", null)
+
+    private fun remember(entry: RememberedAccount = gal) {
+        remembered = InMemoryRememberedAccountStore(entry)
+    }
+
+    private fun textNodes(text: String) = rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes()
+
+    @Test fun `a remembered account shows the card and no number field`() {
+        remember()
+        screen()
+        assertTrue(exists("remembered-card"))
+        assertEquals(false, exists("phone-input"))
+        assertEquals(false, exists("send-code"))
+        rule.onNode(isHeading()).assertTextEquals(hebrew(K.AUTH_REMEMBERED_HEADING))
+        assertEquals(1, textNodes("גל כהן").size)
+        assertEquals(1, textNodes("050-970-0001").size)
+        assertTrue(exists("use-number"))
+        assertTrue(exists("legal-line"))
+        rule.onNodeWithContentDescription(hebrew(K.AUTH_REMEMBERED_PICK, "name" to "גל כהן")).assertExists()
+        rule.onNodeWithContentDescription(hebrew(K.AUTH_REMEMBERED_FORGET_PHONE, "name" to "גל כהן")).assertExists()
+    }
+
+    @Test fun `a tap on the card sends the code to the remembered number`() {
+        remember()
+        screen()
+        rule.onNodeWithTag("remembered-card").performClick()
+        rule.waitUntil(5_000) { exists("code-input") }
+        assertEquals(
+            """{"phone_e164":"+972509700001","install_id":"11111111-2222-4333-8444-555555555555","locale":"he","client":"android"}""",
+            env.fake.requestsTo("POST", "/auth/sign-in/codes").single().body,
+        )
+        rule.onNodeWithTag("code-sent-to").assertTextEquals(hebrew(K.PHONE_CODE_SENT_TO, "phone" to "050-970-0001"))
+        assertEquals(1, noticeSeen)
+    }
+
+    @Test fun `back from the code step returns to the card`() {
+        remember()
+        screen()
+        rule.onNodeWithTag("remembered-card").performClick()
+        rule.waitUntil(5_000) { exists("code-input") }
+        rule.systemBack()
+        rule.waitUntil(5_000) { exists("remembered-card") }
+        assertEquals(false, exists("phone-input"))
+        assertEquals(0, outerBacks)
+    }
+
+    @Test fun `use-number shows the field and back returns to the card`() {
+        remember()
+        screen()
+        rule.onNodeWithTag("use-number").performClick()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        assertEquals("+972", rule.onNodeWithTag("phone-input").editableText())
+        assertEquals(false, exists("remembered-card"))
+        rule.systemBack()
+        rule.waitUntil(5_000) { exists("remembered-card") }
+        assertEquals(0, outerBacks)
+    }
+
+    @Test fun `back from the code step after use-number returns to the field`() {
+        remember()
+        screen()
+        rule.onNodeWithTag("use-number").performClick()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        sendCode()
+        rule.systemBack()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        assertEquals(false, exists("remembered-card"))
+        assertEquals(0, outerBacks)
+    }
+
+    @Test fun `confirming the forget dialog clears the entry and shows the field`() {
+        remember()
+        screen()
+        rule.onNodeWithTag("remembered-forget").performClick()
+        rule.waitUntil(5_000) { exists("forget-confirm") }
+        assertTrue(textNodes(hebrew(K.AUTH_REMEMBERED_FORGET_PHONE_TITLE, "name" to "גל כהן")).isNotEmpty())
+        assertTrue(textNodes(hebrew(K.AUTH_REMEMBERED_FORGET_PHONE_BODY)).isNotEmpty())
+        rule.onNodeWithTag("forget-confirm").assertTextEquals(hebrew(K.AUTH_REMEMBERED_FORGET_CONFIRM))
+        rule.onNodeWithTag("forget-confirm").performClick()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        assertEquals(false, exists("remembered-card"))
+        assertEquals(null, remembered.account.value)
+    }
+
+    @Test fun `the forget dialog does not carry over to another account`() {
+        val other = RememberedAccount("a2", "+972509700002", "עלי", null)
+        val shown = mutableStateOf<RememberedAccount?>(gal)
+        screen(shown = shown)
+        rule.onNodeWithTag("remembered-forget").performClick()
+        rule.waitUntil(5_000) { exists("forget-dialog") }
+        shown.value = other
+        rule.waitForIdle()
+        assertEquals(false, exists("forget-dialog"))
+        assertTrue(exists("remembered-card"))
+    }
+
+    @Test fun `cancelling the forget dialog keeps the card`() {
+        remember()
+        screen()
+        rule.onNodeWithTag("remembered-forget").performClick()
+        rule.waitUntil(5_000) { exists("forget-cancel") }
+        rule.onNodeWithTag("forget-cancel").assertTextEquals(hebrew(K.COMMON_CANCEL))
+        rule.onNodeWithTag("forget-cancel").performClick()
+        rule.waitUntil(5_000) { !exists("forget-confirm") }
+        assertTrue(exists("remembered-card"))
+        assertEquals(gal, remembered.account.value)
+    }
+
+    @Test fun `an entry without a name shows the number once and labels the x with it`() {
+        remember(RememberedAccount("a1", "+972509700001", null, null))
+        screen()
+        assertEquals(1, textNodes("050-970-0001").size)
+        assertEquals(false, exists("remembered-name"))
+        rule.onNodeWithContentDescription(hebrew(K.AUTH_REMEMBERED_FORGET_PHONE, "name" to "050-970-0001")).assertExists()
+    }
+
+    @Test fun `the session-ended notice shows above the card`() {
+        remember()
+        sessionEnded.value = true
+        screen()
+        rule.waitUntil(5_000) { exists("session-ended") }
+        val notice = rule.onNodeWithTag("session-ended").fetchSemanticsNode().boundsInRoot.top
+        val card = rule.onNodeWithTag("remembered-card").fetchSemanticsNode().boundsInRoot.top
+        assertTrue("notice $notice above card $card", notice < card)
+    }
+
+    @Test fun `a rate limit shows the countdown under the card, which is disabled and sends nothing`() {
+        remember()
+        env.fake.on("POST", "/auth/sign-in/codes", Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":42"))
+        screen()
+        rule.onNodeWithTag("remembered-card").performClick()
+        rule.waitUntil(5_000) { exists("countdown") }
+        rule.onNodeWithTag("countdown").assertTextEquals(hebrew(K.COMMON_TRY_AGAIN_IN, "seconds" to 42))
+        assertTrue(exists("remembered-card"))
+        rule.onNodeWithTag("remembered-card").assertIsNotEnabled()
+        rule.onNodeWithTag("remembered-card").performClick()
+        rule.waitForIdle()
+        assertEquals(1, env.fake.requestsTo("POST", "/auth/sign-in/codes").size)
+        rule.onNodeWithTag("remembered-forget").assertIsEnabled()
+    }
+
+    @Test fun `a desk request for another number starts in the field`() {
+        remember()
+        tickets.save(DeskTicket("fake-pickup-token-for-tests", "A1B2C3", "+972509700002", "2026-11-08T10:00:00Z"))
+        screen()
+        assertTrue(exists("phone-input"))
+        assertEquals(false, exists("remembered-card"))
+        assertEquals("+972509700002", rule.onNodeWithTag("phone-input").editableText())
+    }
+
+    @Test fun `a desk request for the remembered number keeps the card`() {
+        remember()
+        tickets.save(DeskTicket("fake-pickup-token-for-tests", "A1B2C3", "+972509700001", "2026-11-08T10:00:00Z"))
+        screen()
+        assertTrue(exists("remembered-card"))
+    }
+
+    @Test fun `in English the card reads left to right and the number starts under the name`() {
+        remember(RememberedAccount("a1", "+972509700001", "Gal Cohen", null))
+        screen(lang = Lang.en)
+        rule.onNode(isHeading()).assertTextEquals(english(K.AUTH_REMEMBERED_HEADING))
+        rule.onNodeWithContentDescription(english(K.AUTH_REMEMBERED_PICK, "name" to "Gal Cohen")).assertExists()
+        val name = rule.onNodeWithTag("remembered-name", useUnmergedTree = true).fetchSemanticsNode()
+        val phone = rule.onNodeWithTag("remembered-phone", useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals(LayoutDirection.Ltr, phone.layoutInfo.layoutDirection)
+        assertEquals(name.boundsInRoot.left, phone.boundsInRoot.left, 1f)
+    }
+
+    @Test fun `in Hebrew the number is left to right and ends where the name ends`() {
+        remember()
+        screen()
+        val name = rule.onNodeWithTag("remembered-name", useUnmergedTree = true).fetchSemanticsNode()
+        val phone = rule.onNodeWithTag("remembered-phone", useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals(LayoutDirection.Ltr, phone.layoutInfo.layoutDirection)
+        assertEquals(name.boundsInRoot.right, phone.boundsInRoot.right, 1f)
+    }
+
+    @Test fun `the number view survives a visit to the branch page`() {
+        remember()
+        screen()
+        rule.onNodeWithTag("use-number").performClick()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        leaveAndReturn()
+        assertTrue(exists("phone-input"))
+        assertEquals(false, exists("remembered-card"))
+        rule.systemBack()
+        rule.waitUntil(5_000) { exists("remembered-card") }
+    }
+
+    @Test fun `back from the code step returns to the field after a visit to the branch page`() {
+        remember()
+        screen()
+        rule.onNodeWithTag("use-number").performClick()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        sendCode()
+        leaveAndReturn()
+        assertTrue(exists("code-input"))
+        rule.systemBack()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        assertEquals(false, exists("remembered-card"))
+        assertEquals(0, outerBacks)
+    }
+
+    @Test fun `a long name at a large font stays on one line and the x stays inside the card`() {
+        rule.setOmni(Lang.he) {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 1.3f)) {
+                Box(Modifier.width(360.dp).testTag("host")) {
+                    RememberedCard(
+                        RememberedAccount("a1", "+972509700001", "גל כהן בן אברהם ובת שבע לוי-מזרחי השני מאוד ארוך", null),
+                        enabled = true, forgetEnabled = true, onPick = {}, onForget = {},
+                    )
+                }
+            }
+        }
+        val host = rule.onNodeWithTag("host").fetchSemanticsNode().boundsInRoot
+        val x = rule.onNodeWithTag("remembered-forget").fetchSemanticsNode().boundsInRoot
+        assertTrue("x $x inside $host", x.left >= host.left - 1f && x.right <= host.right + 1f)
+        val name = rule.onNodeWithTag("remembered-name", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val phone = rule.onNodeWithTag("remembered-phone", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("name ${name.height} is one line (phone ${phone.height})", name.height < 2 * phone.height)
     }
 }
