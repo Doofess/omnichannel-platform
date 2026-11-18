@@ -1,6 +1,8 @@
 package dev.omni.pilot.onboarding
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +23,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.Locale
+import dev.omni.pilot.auth.RememberedAccount
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
@@ -35,6 +38,7 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.Wordmark
+import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -44,7 +48,9 @@ private const val CODE_LENGTH = 6
 /**
  * S-02, the signed-out screen. Enter a phone number, receive a six-digit WhatsApp code and verify it. [sessionEnded]
  * shows the "you were signed out" notice until a code is sent ([onNoticeSeen]). The branch WhatsApp button is the
- * information for a number that has no account (D093); [onOpenBranch] opens the public branch page. On the code step
+ * information for a number that has no account (D093); [onOpenBranch] opens the public branch page. With a [remembered]
+ * account the number step shows its card instead of the field until the person picks the field (D455); the card's tap
+ * sends the code like "Send code", and its x asks to forget the entry ([onForgetRemembered]). On the code step
  * Android's back returns to the number step (waiting while the code is checked); the number step leaves back to the system.
  */
 @Composable
@@ -54,6 +60,8 @@ fun PhoneScreen(
     onNoticeSeen: () -> Unit,
     onOpenBranch: () -> Unit,
     modifier: Modifier = Modifier,
+    remembered: RememberedAccount? = null,
+    onForgetRemembered: suspend () -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
@@ -65,14 +73,23 @@ fun PhoneScreen(
     var input by rememberSaveable { mutableStateOf(desk.lastPhone ?: "+972") }
     var code by rememberSaveable { mutableStateOf("") }
     val countdownRunning = state.countdownSeconds > 0
+    // The person chose the number field over the remembered card. It starts true when a closed reception request was for
+    // another number than the remembered one, so that number (pre-filled) is what the person sees.
+    // The pick is kept in the view model (it survives the branch page); until then the default applies.
+    val picked by vm.numberChosen.collectAsState()
+    val numberChosen = picked ?: (desk.lastPhone != null && desk.lastPhone != remembered?.phoneE164)
+    var forgetAsked by rememberSaveable { mutableStateOf(false) }
+    val showCard = state.step == PhoneStep.Enter && remembered != null && !numberChosen
     // On the code step Android's back returns to the number step (there is no change-number button); it waits while the code is checked.
-    // On the number step nothing is intercepted, so back leaves the app.
+    // The view that shows then is the one the person came from. On the number view with a remembered account back returns to
+    // the card; with none nothing is intercepted, so back leaves the app.
     BackHandler(enabled = state.step != PhoneStep.Enter) {
         if (!state.busy) {
             code = ""
             vm.changeNumber()
         }
     }
+    BackHandler(enabled = state.step == PhoneStep.Enter && remembered != null && numberChosen) { vm.chooseNumber(false) }
 
     Screen(
         title = null,
@@ -95,7 +112,7 @@ fun PhoneScreen(
         Wordmark(Modifier.padding(top = 40.dp))
         if (state.step == PhoneStep.Enter) {
             Text(
-                str(K.SIGN_IN_PHONE_INSTEAD),
+                str(if (showCard) K.AUTH_REMEMBERED_HEADING else K.SIGN_IN_PHONE_INSTEAD),
                 modifier = Modifier.fillMaxWidth().semantics { heading() },
                 color = LocalOmniColors.current.text,
                 textAlign = TextAlign.Center,
@@ -106,7 +123,21 @@ fun PhoneScreen(
             Banner(str(K.AUTH_SESSION_ENDED_REVOKED), tone = BannerTone.Info, modifier = Modifier.testTag("session-ended"))
         }
         desk.notice?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("desk-notice")) }
-        if (state.step == PhoneStep.Enter) {
+        if (showCard && remembered != null) {
+            RememberedCard(
+                account = remembered,
+                enabled = !state.busy && !countdownRunning,
+                forgetEnabled = !state.busy,
+                // Exactly what "Send code" does, with the remembered number.
+                onPick = {
+                    onNoticeSeen()
+                    vm.desk.consumeNotice()
+                    scope.launch { vm.send(remembered.phoneE164, locale) }
+                },
+                onForget = { forgetAsked = true },
+            )
+            state.phoneError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("phone-error")) }
+        } else if (state.step == PhoneStep.Enter) {
             OmniTextField(
                 value = input,
                 onValueChange = { input = it },
@@ -132,7 +163,15 @@ fun PhoneScreen(
         if (countdownRunning) {
             MutedText(str(K.COMMON_TRY_AGAIN_IN, "seconds" to state.countdownSeconds), Modifier.testTag("countdown"))
         }
-        if (state.step == PhoneStep.Enter) {
+        if (showCard) {
+            OmniButton(
+                text = str(K.SIGN_IN_PHONE_INSTEAD),
+                onClick = { vm.chooseNumber(true) },
+                variant = ButtonVariant.Quiet,
+                modifier = Modifier.testTag("use-number"),
+            )
+            LegalLine()
+        } else if (state.step == PhoneStep.Enter) {
             OmniButton(
                 text = str(K.PHONE_SEND),
                 onClick = {
@@ -172,6 +211,32 @@ fun PhoneScreen(
                     variant = ButtonVariant.Secondary,
                     enabled = !state.busy,
                     modifier = Modifier.testTag("desk-instead"),
+                )
+            }
+        }
+    }
+    if (forgetAsked && remembered != null) {
+        OmniDialog(
+            title = str(K.AUTH_REMEMBERED_FORGET_PHONE_TITLE, "name" to remembered.shownName()),
+            onDismiss = { forgetAsked = false },
+            testTag = "forget-dialog",
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(str(K.AUTH_REMEMBERED_FORGET_PHONE_BODY), color = LocalOmniColors.current.text)
+                OmniButton(
+                    str(K.AUTH_REMEMBERED_FORGET_CONFIRM),
+                    onClick = {
+                        forgetAsked = false
+                        scope.launch { onForgetRemembered() }
+                    },
+                    variant = ButtonVariant.Danger,
+                    modifier = Modifier.testTag("forget-confirm"),
+                )
+                OmniButton(
+                    str(K.COMMON_CANCEL),
+                    onClick = { forgetAsked = false },
+                    variant = ButtonVariant.Secondary,
+                    modifier = Modifier.testTag("forget-cancel"),
                 )
             }
         }

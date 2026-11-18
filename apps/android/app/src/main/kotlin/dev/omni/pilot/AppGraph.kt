@@ -8,6 +8,7 @@ import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.appointments.detail.AndroidExternalLinks
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.KeystoreSecretBox
+import dev.omni.pilot.auth.SealedRememberedAccountStore
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.auth.SessionStore
 import dev.omni.pilot.auth.SupabaseAuthGateway
@@ -18,7 +19,9 @@ import dev.omni.pilot.media.DiskImageCache
 import dev.omni.pilot.media.PdfFile
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.media.clearPicturesOnSessionEnd
+import dev.omni.pilot.onboarding.ApiRememberedPhotoSource
 import dev.omni.pilot.onboarding.DeskTicketStore
+import dev.omni.pilot.onboarding.RememberedAccountKeeper
 import dev.omni.pilot.push.FcmTokenSource
 import dev.omni.pilot.push.InstallationId
 import dev.omni.pilot.push.NotificationPermission
@@ -33,6 +36,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -50,6 +54,11 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
     /** The open desk sign-in ticket, sealed: it must survive a killed process, so the same reference shows after a restart. */
     private val deskTickets by lazy {
         DeskTicketStore(app.getSharedPreferences("omni.desk", Context.MODE_PRIVATE), KeystoreSecretBox())
+    }
+
+    /** The last account that signed in on this phone, sealed; read once here so the sign-in screen opens on its card (L19, D455). */
+    private val remembered by lazy {
+        SealedRememberedAccountStore(app.getSharedPreferences("omni.remembered", Context.MODE_PRIVATE), KeystoreSecretBox())
     }
 
     /** Created once and kept across sign-outs; the server binds a device registration to it. */
@@ -139,13 +148,26 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
         pendingTap.value = tap
     }
 
-    val gate: GateViewModel by lazy { GateViewModel(authRepository, api, BuildInfo.pilotBranchId, scope) }
+    /** The gate's first use starts the keeper that keeps [remembered] current from `/me`; no screen starts it. */
+    val gate: GateViewModel by lazy {
+        GateViewModel(authRepository, api, BuildInfo.pilotBranchId, scope).also { g ->
+            RememberedAccountKeeper(
+                gate = g.state,
+                store = remembered,
+                photos = ApiRememberedPhotoSource(api, storage),
+                storedRole = { prefs.actingRole.first() },
+                pilotBranchId = BuildInfo.pilotBranchId,
+                scope = scope,
+            ).start()
+        }
+    }
 
     val services: AppServices by lazy {
         AppServices(
             api = api, auth = authRepository, gate = gate, prefs = prefs,
             pilotBranchId = BuildInfo.pilotBranchId,
             scope = scope, clock = System::currentTimeMillis, installationId = installationId, deskTickets = deskTickets,
+            remembered = remembered,
             push = push.takeIf { pushEnabled }, pendingTap = pendingTap,
             external = AndroidExternalLinks(app), images = images, pdf = pdf, prep = prep, storage = storage,
         )

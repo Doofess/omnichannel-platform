@@ -24,6 +24,9 @@ private const val MAX_SIDE = 4096
 private const val MAX_PIXELS = 16_000_000L
 private const val CHUNK = 8192
 
+/** The most bytes one picture download may have; the sign-in screen's remembered photo uses the same limit. */
+internal const val MAX_IMAGE_BYTES = 10_485_760
+
 /**
  * The largest power of two that keeps the shorter side at or above [targetPx], raised until the decoded size is at
  * most 4096 px on the longest side and 16,000,000 pixels.
@@ -49,7 +52,7 @@ enum class ImageVariant { Small, Full }
  */
 class RemoteImages(
     private val http: OkHttpClient,
-    private val maxBytes: Int = 10_485_760,
+    private val maxBytes: Int = MAX_IMAGE_BYTES,
     cacheBytes: Int = 32 * 1024 * 1024,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val disk: DiskImageCache? = null,

@@ -34,6 +34,8 @@ import dev.omni.pilot.appointments.staff.BookingViewModel
 import dev.omni.pilot.appointments.staff.StaffCalendarViewModel
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.IdempotentCall
+import dev.omni.pilot.auth.InMemoryRememberedAccountStore
+import dev.omni.pilot.auth.RememberedAccountStore
 import dev.omni.pilot.branch.BranchModel
 import dev.omni.pilot.branch.CardModel
 import dev.omni.pilot.branch.PublicBranchScreen
@@ -115,6 +117,8 @@ class AppServices(
     val installationId: suspend () -> String,
     /** The sealed open desk sign-in ticket, which survives a killed process. */
     val deskTickets: DeskTicketStore,
+    /** The last account that signed in on this phone (L19, D455); the sign-in screen offers it again. */
+    val remembered: RememberedAccountStore = InMemoryRememberedAccountStore(),
     /** Non-null only when push is on: the notification permission is then asked for after the first Home. */
     val push: PushRegistrar? = null,
     /** A tapped push notification, until the signed-in shell has opened it. */
@@ -304,11 +308,14 @@ private fun Routed(services: AppServices) {
                     } else {
                         val sessionEnded by services.auth.sessionEnded.collectAsState()
                         LaunchedEffect(Unit) { phone.loadBranchLink() }
+                        val remembered by services.remembered.account.collectAsState()
                         PhoneScreen(
                             phone,
                             sessionEnded,
                             onNoticeSeen = services.auth::consumeSessionEnded,
                             onOpenBranch = { showPublicBranch = true },
+                            remembered = remembered,
+                            onForgetRemembered = services.remembered::forget,
                         )
                     }
                 }

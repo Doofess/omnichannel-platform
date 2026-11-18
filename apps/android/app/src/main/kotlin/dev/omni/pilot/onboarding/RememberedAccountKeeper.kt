@@ -1,0 +1,79 @@
+package dev.omni.pilot.onboarding
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.auth.RememberedAccountStore
+import dev.omni.pilot.gate.GateState
+import dev.omni.pilot.gate.resolveActingRole
+import dev.omni.pilot.gate.rolesAt
+import dev.omni.pilot.home.displayNameFor
+import dev.omni.pilot.staff.isStaff
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps the [store] current from the gate's `/me` answers (L19, D455): every answer with a verified number updates the
+ * entry; an answer without one, and a signed-out state, change nothing. For staff it also keeps a small copy of the card
+ * photo, fetched at most once per app process per account. Started once by the app graph, never from a screen.
+ */
+class RememberedAccountKeeper(
+    private val gate: StateFlow<GateState>,
+    private val store: RememberedAccountStore,
+    private val photos: RememberedPhotoSource,
+    private val storedRole: suspend () -> ActingRole?,
+    private val pilotBranchId: String,
+    private val scope: CoroutineScope,
+) {
+    private val started = AtomicBoolean(false)
+    private val fetched: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    fun start() {
+        if (!started.compareAndSet(false, true)) return
+        // An account the store no longer holds may fetch again when it returns, so its mark goes (replaced or forgotten).
+        scope.launch {
+            store.account.collect { fetched.retainAll { id -> id == store.account.value?.accountId } }
+        }
+        scope.launch {
+            gate.collect { state ->
+                val me = state.me ?: return@collect
+                val phone = me.verified_phone_e164?.takeIf { it.isNotBlank() } ?: return@collect
+                // Remembering is a convenience: a failure (the Keystore refusing to seal) must never reach sign-in, crash
+                // the app through the app scope, or stop this collector for later answers.
+                try {
+                    val roles = rolesAt(me, pilotBranchId)
+                    val name = displayNameFor(me, pilotBranchId, resolveActingRole(roles, storedRole()))
+                    store.remember(me.account_id, phone, name)
+                    val staffRole = roles.firstOrNull { it.isStaff() }
+                    val hasStaffId = me.branches.firstOrNull { it.branch_id == pilotBranchId }?.staff_id != null
+                    if (hasStaffId && staffRole != null && fetched.add(me.account_id)) {
+                        val accountId = me.account_id
+                        scope.launch { fetchPhoto(accountId, staffRole) }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Nothing to show: the next `/me` answer tries again.
+                }
+            }
+        }
+    }
+
+    private suspend fun fetchPhoto(accountId: String, role: ActingRole) {
+        try {
+            when (val answer = photos.fetch(pilotBranchId, role)) {
+                is PhotoAnswer.Found -> store.setPhoto(accountId, answer.jpeg)
+                PhotoAnswer.None -> store.setPhoto(accountId, null)
+                PhotoAnswer.Failed -> Unit
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // As a failed download: the stored photo stays.
+        }
+        // The answer landed nowhere because another account is remembered now: this account may fetch again if it returns.
+        if (store.account.value?.accountId != accountId) fetched.remove(accountId)
+    }
+}

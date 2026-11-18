@@ -104,6 +104,15 @@ class PhoneViewModel(
     private val _state = MutableStateFlow(PhoneState())
     val state: StateFlow<PhoneState> = _state.asStateFlow()
 
+    // Whether the person picked the number field over the remembered card (L19, D455); null until they pick. It lives here,
+    // not in the screen, so opening the public branch page and coming back leaves the view they came from (back returns to it).
+    private val _numberChosen = MutableStateFlow<Boolean?>(null)
+    val numberChosen: StateFlow<Boolean?> = _numberChosen.asStateFlow()
+
+    fun chooseNumber(chosen: Boolean) {
+        _numberChosen.value = chosen
+    }
+
     private val countdown = Countdown(scope, clock) { s -> _state.update { it.copy(countdownSeconds = s) } }
     private val inFlight = AtomicBoolean(false)
 

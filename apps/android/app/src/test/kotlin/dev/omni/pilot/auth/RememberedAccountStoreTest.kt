@@ -1,0 +1,104 @@
+package dev.omni.pilot.auth
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class RememberedAccountStoreTest {
+    private val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("remembered-test", Context.MODE_PRIVATE)
+    private val photo = byteArrayOf(1, 2, 3, 4)
+
+    @Before fun clean() {
+        prefs.edit().clear().commit()
+    }
+
+    private fun store() = SealedRememberedAccountStore(prefs, FakeSecretBox())
+
+    @Test fun rememberedEntrySurvivesANewStore() = runBlocking {
+        val first = store()
+        first.remember("a1", "+972509700001", "Dana")
+        first.setPhoto("a1", photo)
+        val again = store().account.value!!
+        assertEquals("a1", again.accountId)
+        assertEquals("+972509700001", again.phoneE164)
+        assertEquals("Dana", again.name)
+        assertArrayEquals(photo, again.photo)
+        assertFalse(prefs.all.values.joinToString().contains("972509700001"))
+    }
+
+    @Test fun anotherAccountReplacesAndDropsThePhoto() = runBlocking {
+        val s = store()
+        s.remember("a1", "+972509700001", "Dana")
+        s.setPhoto("a1", photo)
+        s.remember("a2", "+972509700002", "Eli")
+        val now = s.account.value!!
+        assertEquals("a2", now.accountId)
+        assertEquals("Eli", now.name)
+        assertNull(now.photo)
+        assertNull(store().account.value!!.photo)
+    }
+
+    @Test fun sameAccountKeepsPhotoAndUpdatesNameAndNumber() = runBlocking {
+        val s = store()
+        s.remember("a1", "+972509700001", "Dana")
+        s.setPhoto("a1", photo)
+        s.remember("a1", "+972509700009", null)
+        val now = store().account.value!!
+        assertEquals("+972509700009", now.phoneE164)
+        assertNull(now.name)
+        assertArrayEquals(photo, now.photo)
+    }
+
+    @Test fun photoForAnotherAccountIsIgnored() = runBlocking {
+        val s = store()
+        s.setPhoto("a1", photo)
+        assertNull(s.account.value)
+        s.remember("a1", "+972509700001", "Dana")
+        s.setPhoto("a2", photo)
+        assertNull(s.account.value!!.photo)
+        assertNull(store().account.value!!.photo)
+        s.setPhoto("a1", photo)
+        s.setPhoto("a1", null)
+        assertNull(s.account.value!!.photo)
+    }
+
+    @Test fun forgetRemovesTheEntryForANewStoreToo() = runBlocking {
+        val s = store()
+        s.remember("a1", "+972509700001", "Dana")
+        s.forget()
+        assertNull(s.account.value)
+        assertNull(store().account.value)
+        assertFalse(prefs.contains("remembered.sealed.v1"))
+    }
+
+    @Test fun unopenableBlobReadsAsNothingAndIsRemoved() = runBlocking {
+        store().remember("a1", "+972509700001", "Dana")
+        assertEquals(true, prefs.contains("remembered.sealed.v1"))
+        val broken = object : SecretBox {
+            override fun seal(plain: ByteArray): ByteArray = plain
+            override fun open(sealed: ByteArray): ByteArray = throw IllegalStateException("key gone")
+        }
+        assertNull(SealedRememberedAccountStore(prefs, broken).account.value)
+        assertFalse(prefs.contains("remembered.sealed.v1"))
+    }
+
+    @Test fun equalityComparesPhotoBytes() {
+        val a = RememberedAccount("a1", "+972509700001", "Dana", byteArrayOf(1, 2))
+        val b = RememberedAccount("a1", "+972509700001", "Dana", byteArrayOf(1, 2))
+        assertEquals(a, b)
+        assertEquals(a.hashCode(), b.hashCode())
+        assertNotEquals(a, RememberedAccount("a1", "+972509700001", "Dana", byteArrayOf(1, 3)))
+        assertNotEquals(a, RememberedAccount("a1", "+972509700001", "Dana", null))
+        assertEquals(RememberedAccount("a1", "p", null, null), RememberedAccount("a1", "p", null, null))
+    }
+}
