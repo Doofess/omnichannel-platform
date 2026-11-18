@@ -4584,3 +4584,31 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** L19 (the sign-in screen remembers the last account), starting with its open questions.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-5`, PR 134.
+
+## November 18, 2026 — Claude — D454: on the phone a consultant picks any consultant for a meeting
+
+**Changed:** `apps/android/app/src/main/kotlin/dev/omni/pilot/appointments/staff/BookingChoices.kt` (new `bookingChoices`: a consultant's booking form gets every provider with an enabled profile at the branch; `providersForType` no longer cuts a consultant's meetings down to themselves and lost its `role` and `ownStaffId` parameters), `BookingViewModel.kt` (uses both). Tests: `BookingChoicesTest` (the old test "a consultant books meetings only on themselves" replaced, one added for the other roles), `BookingViewModelTest` (a consultant with two consultants at the branch). Documents: D454 in `docs/DECISIONS.md`, the source cell of D442, `docs/STATUS.md`, the L16 and L17 rows of `docs/superpowers/plans/2026-11-11-android-change-list.md`.
+
+**Decision source:** the user, 2026-11-18, on two of Claude's choices listed for the hand check of L16 and L17. On "A consultant on Windows can pick any consultant for a meeting, while on the phone only themselves": "should be paired", then (AskUserQuestion) "Any consultant, everywhere". On "A trainer may edit the names of their own trainees": first "manager only", then, asked which manager roles (AskUserQuestion): "scratch that, everyone can, but members", and registration "stays as is". Claude reads this as D442 unchanged, the trainer's limit to their own trainees included; nothing in the code changed for names.
+
+**Verification:** `bash scripts/android-gate.sh` exit 0 on this PC: 2225 tests passed, the debug APK built, the three drift checks ok. Not seen on the emulator. The CI `check` does not run (GitHub billing). The new tests were seen failing first (the build did not compile without `bookingChoices`). The server side was not changed: `apps/api/test/counselling.test.ts` ("consultant books counselling for another consultant") already covers it. Windows already behaved this way (`apps/desktop/src/renderer/appointments/choices.ts`, `staffForType`), so nothing is paired there (D431).
+
+**Open questions / blockers:** not asked: whether a trainer should be able to edit the names of a member who is not their trainee. After a consultant books a meeting for another consultant, moving or cancelling it stays with that consultant, receptionists and managers (D122). L13 to L17 still wait for the rest of the user's hand check. Issue 135 (a link button with no app to open the address) is not in this branch.
+
+**Next action:** L19 (the sign-in screen remembers the last account), starting with its open questions.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-6`.
+
+## November 18, 2026 — Claude — D454: review round 1 of PR 136
+
+**Changed:** `apps/android/app/src/main/kotlin/dev/omni/pilot/appointments/staff/ProviderPicker.kt` (the filter "an enabled profile at the branch" is one helper, `atBranch`, used by the calendar's rule and by `bookingChoices` in `BookingChoices.kt`). Tests: `BookingChoicesTest` now compares the form's staff with the calendar's for every role but the consultant; `BookingViewModelTest` pins that a consultant's form opened on another consultant starts on a meeting with them.
+
+**Decision source:** the pre-merge review of PR 136 at `d62cf869` (5 findings): two fixed, one pinned by a test, two left as they are; the reasons are in the review comment on the pull request. No new rule.
+
+**Verification:** `bash scripts/android-gate.sh` exit 0 on this PC: 2226 tests passed, the debug APK built, the three drift checks ok. Not seen on the emulator by Claude; the build was installed there for the user.
+
+**Open questions / blockers:** for the user: after a consultant books a meeting for another consultant on the phone, their own calendar there cannot show it (it lists themselves and the trainers), as the Windows calendar shows a consultant only their own column. D380 says a consultant sees every consultant's appointments in the branch; whether the calendars should offer the other consultants is not decided here.
+
+**Next action:** the merge of PR 136 on the user's word (the CI `check` cannot run), then L19.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-6`, PR 136.

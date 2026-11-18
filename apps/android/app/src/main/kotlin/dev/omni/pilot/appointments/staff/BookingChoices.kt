@@ -40,14 +40,21 @@ fun bookableTypes(types: List<AppointmentType>, role: ActingRole, powers: StaffP
 }
 
 /**
- * The staff who give [type]: for a workout kind those with an enabled trainer profile at [branchId], for a consultant
- * meeting those with an enabled consultant profile (a consultant's own meetings are only on their own calendar), cut down
- * from [choices], the result of [providerChoices]. A person with both profiles is listed under both kinds. No type, no staff.
+ * Every provider [role] may book on in the new-appointment form. A consultant books a meeting with any consultant and a
+ * session with any trainer (D454, as the Windows form and the server), so they get every provider with an enabled
+ * profile at [branchId]; the calendar still shows them only themselves and the trainers ([providerChoices]), which is
+ * the rule of every other role here too. The server's order is kept.
  */
-fun providersForType(type: AppointmentType?, role: ActingRole, choices: List<Provider>, ownStaffId: String?, branchId: String): List<Provider> = when (type?.kind) {
+fun bookingChoices(role: ActingRole, powers: StaffPowers, providers: List<Provider>, ownStaffId: String?, branchId: String): List<Provider> =
+    if (role == ActingRole.consultant) providers.atBranch(branchId) else providerChoices(role, powers, providers, ownStaffId, branchId)
+
+/**
+ * The staff who give [type]: for a workout kind those with an enabled trainer profile at [branchId], for a consultant
+ * meeting those with an enabled consultant profile, cut down from [choices], the result of [bookingChoices]. A person
+ * with both profiles is listed under both kinds. No type, no staff.
+ */
+fun providersForType(type: AppointmentType?, choices: List<Provider>, branchId: String): List<Provider> = when (type?.kind) {
     null -> emptyList()
-    AppointmentTypeKind.CONSULTANT_MEETING -> choices.filter {
-        it.hasProfile("consultant", branchId) && (role != ActingRole.consultant || (ownStaffId != null && it.id == ownStaffId))
-    }
+    AppointmentTypeKind.CONSULTANT_MEETING -> choices.filter { it.hasProfile("consultant", branchId) }
     else -> choices.filter { it.hasProfile("trainer", branchId) }
 }

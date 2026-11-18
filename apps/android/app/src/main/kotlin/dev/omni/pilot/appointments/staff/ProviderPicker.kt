@@ -40,9 +40,13 @@ internal fun Provider.hasProfile(kind: String, branchId: String? = null): Boolea
 fun providerChoices(role: ActingRole, powers: StaffPowers, providers: List<Provider>, ownStaffId: String?, branchId: String): List<Provider> = when {
     role == ActingRole.trainer -> providers.filter { ownStaffId != null && it.id == ownStaffId }
     role == ActingRole.consultant -> providers.filter { (ownStaffId != null && it.id == ownStaffId) || it.hasProfile("trainer", branchId) }
-    powers.seesAllProviders -> providers.filter { p -> p.provider_profiles.any { it.enabled && it.branch_id == branchId } }
+    powers.seesAllProviders -> providers.atBranch(branchId)
     else -> emptyList()
 }
+
+/** Those with an enabled profile of any kind at [branchId], in the given order. */
+internal fun List<Provider>.atBranch(branchId: String): List<Provider> =
+    filter { p -> p.provider_profiles.any { it.enabled && it.branch_id == branchId } }
 
 /**
  * Which kind of provider [provider] is for [role]: `trainer` or `consultant`. It decides the appointment type that
