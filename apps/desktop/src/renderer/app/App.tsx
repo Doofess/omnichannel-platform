@@ -365,9 +365,10 @@ function Root() {
   );
 
   const me = meQuery.data;
-  const brand = brandOf({ me: accountId != null ? me : undefined, pilotBranchId: bridge.branch.pilotBranchId });
+  // `me` is undefined while signed out: useMe is keyed on the account and disabled without one.
+  const brand = brandOf({ me, pilotBranchId: bridge.branch.pilotBranchId });
   // The PC keeps Gold's only once someone with a role at the branch has signed in here (D459).
-  const linked = accountId != null && me != null && brand === 'golds';
+  const linked = me != null && brand === 'golds';
   useEffect(() => {
     if (linked) rememberBrand();
   }, [linked]);

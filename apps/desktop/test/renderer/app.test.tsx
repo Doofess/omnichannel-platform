@@ -11,7 +11,11 @@ beforeEach(() => {
   setNavigatorLanguage('en-US');
   stubMatchMedia(() => false);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // The brand tests set the PC's remembered look; a failing one must not hand it to the next test.
+  window.localStorage.removeItem('omni.desktop.brand');
+});
 
 const staffMe = {
   account_id: 'acc-dana',
@@ -64,7 +68,6 @@ describe('signed-in window', () => {
     expect(host.querySelector('nav')).not.toBeNull();
     expect(window.localStorage.getItem('omni.desktop.brand')).toBe('golds');
     expect(document.documentElement.dataset.brand).toBe('golds');
-    window.localStorage.removeItem('omni.desktop.brand');
   });
 
   it('a sign-in with no role at the branch keeps the GymBro look and the PC does not remember golds (D459)', async () => {
@@ -98,7 +101,6 @@ describe('signed-in window', () => {
     });
     expect(document.documentElement.dataset.brand).toBe('gymbro');
     expect(window.localStorage.getItem('omni.desktop.brand')).toBe('golds');
-    window.localStorage.removeItem('omni.desktop.brand');
   });
 
   it('shows the unread count from main on the inbox badge', async () => {

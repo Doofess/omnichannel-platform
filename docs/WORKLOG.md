@@ -4710,3 +4710,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the pre-merge review of this PR, the local CI run, then the user's choice of how it merges; then L20.
 
 **Commit or PR / uncommitted work:** branch `feat/theme-follow-device`.
+
+## November 18, 2026 — Claude — PR 139 review round 1 (D459)
+
+**Changed:** `apps/desktop/src/renderer/app/App.tsx` (the brand reads `me` directly: `useMe` is keyed on the account and disabled without one, so the extra account guards went), `apps/desktop/test/renderer/app.test.tsx` (the file's `afterEach` removes the PC's remembered look after every test, so a failing brand test cannot leak it). Three findings left unchanged with reasons in the PR's review record: the look while the account loads (D459's ruling), a stale key from D452's rule (never shipped), and the `Providers` fallback (the sign-in page tests use it).
+
+**Decision source:** no new decision.
+
+**Verification:** `pnpm test:desktop` 1394 passed (100 files); `pnpm typecheck` exit 0.
+
+**Open questions / blockers:** none.
+
+**Next action:** review the new head, then the user's choice of how PR 139 merges.
+
+**Commit or PR / uncommitted work:** branch `feat/theme-follow-device`, PR 139.
