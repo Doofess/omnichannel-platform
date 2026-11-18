@@ -43,10 +43,10 @@ function parseEntry(raw: unknown): Entry | null {
   if (!isString(e.deviceToken) || !isString(e.expiresAt) || Number.isNaN(Date.parse(e.expiresAt))) return null;
   const photo = e.photoDataUrl;
   if (photo !== null && !isString(photo)) return null;
-  // Records written before D456 have no branch names; they load with none.
-  const branchNameHe = e.branchNameHe ?? null;
-  const branchNameEn = e.branchNameEn ?? null;
-  if ((branchNameHe !== null && !isString(branchNameHe)) || (branchNameEn !== null && !isString(branchNameEn))) return null;
+  // Records written before D456 have no branch names; they load with none. A name of any other type is dropped on its
+  // own: it only labels the tile, so it never costs the person their quick sign-in.
+  const branchNameHe = isString(e.branchNameHe) ? e.branchNameHe : null;
+  const branchNameEn = isString(e.branchNameEn) ? e.branchNameEn : null;
   return {
     accountId: e.accountId,
     displayName: e.displayName,

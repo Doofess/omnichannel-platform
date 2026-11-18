@@ -30,7 +30,6 @@ export function Remembered({
   const { t, lang } = useLocale();
   const [asking, setAsking] = useState<RememberedUser | null>(null);
   const [removing, setRemoving] = useState(false);
-  const branchLines: Record<string, string | null> = Object.fromEntries(users.map((u) => [u.accountId, branchLine(u, lang)]));
 
   if (users.length === 0) return null;
 
@@ -48,40 +47,43 @@ export function Remembered({
         {t('auth.remembered.heading')}
       </h2>
       <div className="remembered-row">
-        {users.map((u) => (
-          <div key={u.accountId} className="remembered-item">
-            <button
-              type="button"
-              className="remembered-pick"
-              data-testid="remembered-pick"
-              aria-label={t('auth.remembered.pick', { name: u.displayName })}
-              disabled={busyId !== null}
-              onClick={() => onPick(u)}
-            >
-              {u.photoDataUrl ? (
-                <img className="remembered-photo" src={u.photoDataUrl} alt="" />
-              ) : (
-                <Avatar name={u.displayName} size={72} />
-              )}
-              <span className="remembered-name" dir="auto">{u.displayName}</span>
-              {branchLines[u.accountId] ? (
-                <span className="remembered-branch" data-testid="remembered-branch" dir="auto">
-                  {branchLines[u.accountId]}
-                </span>
-              ) : null}
-            </button>
-            <button
-              type="button"
-              className="remembered-forget"
-              data-testid="remembered-forget"
-              aria-label={t('auth.remembered.forget', { name: u.displayName })}
-              disabled={busyId !== null}
-              onClick={() => setAsking(u)}
-            >
-              <Icon name="x" size={14} />
-            </button>
-          </div>
-        ))}
+        {users.map((u) => {
+          const branch = branchLine(u, lang);
+          return (
+            <div key={u.accountId} className="remembered-item">
+              <button
+                type="button"
+                className="remembered-pick"
+                data-testid="remembered-pick"
+                aria-label={t('auth.remembered.pick', { name: u.displayName })}
+                disabled={busyId !== null}
+                onClick={() => onPick(u)}
+              >
+                {u.photoDataUrl ? (
+                  <img className="remembered-photo" src={u.photoDataUrl} alt="" />
+                ) : (
+                  <Avatar name={u.displayName} size={72} />
+                )}
+                <span className="remembered-name" dir="auto">{u.displayName}</span>
+                {branch ? (
+                  <span className="remembered-branch" data-testid="remembered-branch" dir="auto">
+                    {branch}
+                  </span>
+                ) : null}
+              </button>
+              <button
+                type="button"
+                className="remembered-forget"
+                data-testid="remembered-forget"
+                aria-label={t('auth.remembered.forget', { name: u.displayName })}
+                disabled={busyId !== null}
+                onClick={() => setAsking(u)}
+              >
+                <Icon name="x" size={14} />
+              </button>
+            </div>
+          );
+        })}
       </div>
       <Dialog
         open={asking !== null}

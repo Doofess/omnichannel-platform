@@ -35,7 +35,7 @@ class RememberedAccountKeeperTest {
         }
     }
 
-    private class FakeBranches(var answer: () -> BranchAnswer = { BranchAnswer.Found(BranchName("סניף", "Branch")) }) : RememberedBranchSource {
+    private class FakeBranches(var answer: suspend () -> BranchAnswer = { BranchAnswer.Found(BranchName("סניף", "Branch")) }) : RememberedBranchSource {
         var calls = 0
         override suspend fun fetch(branchId: String): BranchAnswer {
             calls++
@@ -227,6 +227,26 @@ class RememberedAccountKeeperTest {
         assertEquals("Dana", r.store.account.value!!.name)
     }
 
+    @Test fun aLatePhotoDoesNotComeBackAfterTheStaffRoleWent() = runTest(UnconfinedTestDispatcher()) {
+        val photos = FakePhotos { PhotoAnswer.Found(byteArrayOf(5)) }
+        photos.gate = CompletableDeferred()
+        val r = rig(photos)
+        r.gate.value = state(me())
+        r.gate.value = state(me(staff = emptyList(), staffId = null, staffName = null, memberName = "Dana"))
+        photos.gate!!.complete(Unit)
+        assertNull(r.store.account.value!!.photo)
+    }
+
+    @Test fun aStaffRoleThatComesBackFetchesThePhotoAgain() = runTest(UnconfinedTestDispatcher()) {
+        val photos = FakePhotos { PhotoAnswer.Found(byteArrayOf(5)) }
+        val r = rig(photos)
+        r.gate.value = state(me())
+        r.gate.value = state(me(staff = emptyList(), staffId = null, staffName = null, memberName = "Dana"))
+        r.gate.value = state(me())
+        assertEquals(2, photos.calls)
+        assertArrayEquals(byteArrayOf(5), r.store.account.value!!.photo)
+    }
+
     /** A store that refuses to write (the Keystore failing to seal) a set number of times, then works. */
     private class FailingStore(var failures: Int, private val inner: InMemoryRememberedAccountStore = InMemoryRememberedAccountStore()) :
         RememberedAccountStore by inner {
@@ -316,6 +336,27 @@ class RememberedAccountKeeperTest {
         r.gate.value = state(me(staffName = "Dana Levi"))
         r.gate.value = state(me(staffName = "Dana L"))
         assertEquals(1, r.branches.calls)
+    }
+
+    private fun noRoleThere() = me(staff = emptyList(), staffId = null, staffName = null).let { m -> m.copy(branches = emptyList()) }
+
+    @Test fun aLateBranchAnswerDoesNotBringBackANameAnAnswerWithoutARoleCleared() = runTest(UnconfinedTestDispatcher()) {
+        val late = CompletableDeferred<BranchAnswer>()
+        val r = rig(branches = FakeBranches { late.await() })
+        r.gate.value = state(me())
+        r.gate.value = state(noRoleThere())
+        late.complete(BranchAnswer.Found(named))
+        assertNull(r.store.account.value!!.branch)
+    }
+
+    @Test fun aRoleThatComesBackReadsTheBranchAgain() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig()
+        r.gate.value = state(me())
+        r.gate.value = state(noRoleThere())
+        assertNull(r.store.account.value!!.branch)
+        r.gate.value = state(me())
+        assertEquals(2, r.branches.calls)
+        assertEquals(named, r.store.account.value!!.branch)
     }
 
     @Test fun noBranchReadWhileTheSessionHasEnded() = runTest(UnconfinedTestDispatcher()) {

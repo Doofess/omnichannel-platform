@@ -146,6 +146,20 @@ describe('remembered store branch names', () => {
     expect(await open().token('acct-1')).toBe('token-1');
   });
 
+  it('a branch name of the wrong type drops only that name, never the person', async () => {
+    const store = open();
+    await store.upsert({ ...user(1), branchNameHe: 'לנדמרק', branchNameEn: 'Landmark' }, 'token-1', inDays(30));
+    const file = join(dir, 'remembered.bin');
+    const raw = JSON.parse(await fakeCrypto.decrypt(readFileSync(file)));
+    for (const u of raw.users) {
+      u.branchNameHe = 5;
+      u.branchNameEn = { name: 'Landmark' };
+    }
+    writeFileSync(file, await fakeCrypto.encrypt(JSON.stringify(raw)));
+    expect(await open().list()).toMatchObject([{ accountId: 'acct-1', branchNameHe: null, branchNameEn: null }]);
+    expect(await open().token('acct-1')).toBe('token-1');
+  });
+
   it('upsert without branch names keeps the stored ones', async () => {
     const store = open();
     await store.upsert({ ...user(1), branchNameHe: 'לנדמרק', branchNameEn: 'Landmark' }, 'token-1', inDays(30));

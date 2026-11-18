@@ -49,18 +49,15 @@ export interface ApiBridge {
   call(method: unknown, args: unknown): Promise<BridgeResult<unknown>>;
 }
 
-// The one read the sign-in screens make before anybody is signed in (the branch's WhatsApp link). The API route needs no session.
-const PUBLIC_METHODS: ReadonlySet<string> = new Set(['publicBranch']);
-
 /**
- * The renderer's door to the API: an allowlist of method names, called on the signed-in session's client. Only
- * `PUBLIC_METHODS` may also be called with no session, then on `getPublicClient` (a client with no token).
+ * The renderer's door to the API: an allowlist of method names, called on the signed-in session's client. With no
+ * session nothing is answered: the sign-in screens read nothing from the API before sign-in (D456).
  */
-export function createApiBridge(getClient: () => ApiClientLike | null, getPublicClient?: () => ApiClientLike): ApiBridge {
+export function createApiBridge(getClient: () => ApiClientLike | null): ApiBridge {
   return {
     async call(method, args) {
       if (typeof method !== 'string' || !ALLOWED.has(method) || !Array.isArray(args)) return invalidRequest();
-      const client = getClient() ?? (PUBLIC_METHODS.has(method) ? (getPublicClient?.() ?? null) : null);
+      const client = getClient();
       if (!client) return problemResult(401, 'UNAUTHENTICATED');
       const fn = client[method];
       if (typeof fn !== 'function') return invalidRequest();
