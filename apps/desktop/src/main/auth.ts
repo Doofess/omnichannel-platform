@@ -17,6 +17,8 @@ import type { RememberedStore } from './remembered';
 export const TEARDOWN_CAP_MS = 3000;
 const PHOTO_CAP_MS = 5000;
 const PHOTO_MAX_BYTES = 5_000_000;
+/** The tile's branch read gives up after this long: a sign-in waits for the tile, never for a slow branch page. */
+const BRANCH_CAP_MS = 5000;
 
 // ---- the slice of the Supabase client this module uses (the real client satisfies it) -----------------------------
 
@@ -293,15 +295,31 @@ export function createAuthService(deps: AuthDeps): AuthService {
     branchNameEn,
   });
 
-  /** The pilot branch's Hebrew and English names from the public branch page; a blank name is null, a failed read undefined. */
-  async function branchNamesOf(s: Session): Promise<{ branchNameHe?: string | null; branchNameEn?: string | null }> {
+  type BranchNames = { branchNameHe?: string | null; branchNameEn?: string | null };
+
+  /**
+   * The pilot branch's Hebrew and English names from the public branch page; a blank name is null. A failed read, or
+   * none within [BRANCH_CAP_MS], gives no names, so the record keeps its own. Never rejects.
+   */
+  async function branchNamesOf(s: Session): Promise<BranchNames> {
+    const read = async (): Promise<BranchNames> => {
+      try {
+        const branch = await s.api.publicBranch(config.pilotBranchId);
+        const clean = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+        return { branchNameHe: clean(branch.name_he), branchNameEn: clean(branch.name_en) };
+      } catch (error) {
+        logFailure('could not read the branch name', error);
+        return {};
+      }
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const capped = new Promise<BranchNames>((resolve) => {
+      timer = setTimeout(() => resolve({}), BRANCH_CAP_MS);
+    });
     try {
-      const branch = await s.api.publicBranch(config.pilotBranchId);
-      const clean = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
-      return { branchNameHe: clean(branch.name_he), branchNameEn: clean(branch.name_en) };
-    } catch (error) {
-      logFailure('could not read the branch name', error);
-      return {};
+      return await Promise.race([read(), capped]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -316,10 +334,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
     const fallback = { displayName: maskedPhone(s.phone ?? me.verified_phone_e164), photoDataUrl: null, complete: true };
     const role = defaultRole(rolesAt(me, config.pilotBranchId));
     if (!role) return { ...fallback, branchNameHe: null, branchNameEn: null };
-    const names = await branchNamesOf(s);
+    // Read beside the card and the photo, so the branch adds no wait of its own to a sign-in.
+    const namesRead = branchNamesOf(s);
     // The branch entry names the staff member even when the card cannot be read.
     const branchName = me.branches.find((b) => b.branch_id === config.pilotBranchId)?.staff_display_name;
-    const named = { displayName: branchName || fallback.displayName, photoDataUrl: null, complete: false, ...names };
     try {
       const card = await s.api.myCard(config.pilotBranchId, role);
       let photoDataUrl: string | null = null;
@@ -333,10 +351,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
         // A visible photo that gave no picture (thrown, an error answer, an unusable body) is a failed read, not a removal.
         complete = photoDataUrl !== null;
       }
-      return { displayName: branchName || card.display_name, photoDataUrl, complete, ...names };
+      return { displayName: branchName || card.display_name, photoDataUrl, complete, ...(await namesRead) };
     } catch (error) {
       logFailure('could not read the staff card', error);
-      return named;
+      return { displayName: branchName || fallback.displayName, photoDataUrl: null, complete: false, ...(await namesRead) };
     }
   }
 

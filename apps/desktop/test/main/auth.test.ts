@@ -1176,6 +1176,30 @@ describe('PIN sign-in, set and change', () => {
       expect(await remembered.list()).toMatchObject([{ displayName: 'Dana Levi', branchNameHe: 'ישן', branchNameEn: 'Old' }]);
     });
 
+    it('a branch read that never answers holds the sign-in at most 5 seconds and keeps the tile branch', async () => {
+      await remembered.upsert(
+        { accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: STORED_PHOTO, branchNameHe: 'ישן', branchNameEn: 'Old' },
+        DEVICE_1,
+        FUTURE_ISO,
+      );
+      const routes = baseRoutes();
+      routes['GET /me'] = meWithPhone;
+      routes[branchRoute] = () => new Promise<Response>(() => {});
+      const h = harness(routes);
+      vi.useFakeTimers();
+      let done = false;
+      const pending = h.auth.pinSignIn(ACCOUNT, PIN).then((r) => {
+        done = true;
+        return r;
+      });
+      await vi.advanceTimersByTimeAsync(4900);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(done).toBe(true);
+      expect(await pending).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([{ branchNameHe: 'ישן', branchNameEn: 'Old' }]);
+    });
+
     it('no role at the branch clears the branch', async () => {
       await remembered.upsert(
         { accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: null, branchNameHe: 'ישן', branchNameEn: 'Old' },

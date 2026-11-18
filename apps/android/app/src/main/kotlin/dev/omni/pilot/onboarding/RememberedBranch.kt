@@ -16,11 +16,14 @@ fun interface RememberedBranchSource {
     suspend fun fetch(branchId: String): BranchAnswer
 }
 
-/** Reads the public branch page (no sign-in needed) and keeps its two names; anything that goes wrong, cancellation aside, is [BranchAnswer.Failed]. */
+/**
+ * Reads the public branch page (no sign-in needed) and keeps its two names, trimmed as Windows keeps them; anything that
+ * goes wrong, cancellation aside, is [BranchAnswer.Failed].
+ */
 class ApiRememberedBranchSource(private val api: ApiClient) : RememberedBranchSource {
     override suspend fun fetch(branchId: String): BranchAnswer = try {
         val branch = api.publicBranch(branchId)
-        BranchAnswer.Found(BranchName(branch.name_he, branch.name_en))
+        BranchAnswer.Found(BranchName(branch.name_he.trim(), branch.name_en.trim()))
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

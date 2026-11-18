@@ -27,8 +27,7 @@ import kotlinx.coroutines.flow.update
 /**
  * Asks the server whether the account's verified phone is registered at the pilot branch. [check] reads `me` again
  * afterwards ([refreshMe], the gate's), so the gate re-reads the branch entry; [checkQuietly] does not, for a sign-in
- * that holds the gate's routing. The last answer is kept because only an admission answer carries the branch's
- * WhatsApp link, which the pending screen offers.
+ * that holds the gate's routing.
  */
 class AdmissionChecker(
     private val api: ApiClient,
@@ -36,9 +35,6 @@ class AdmissionChecker(
     private val pilotBranchId: String,
     private val refreshMe: suspend () -> Unit,
 ) {
-    private val _last = MutableStateFlow<AdmissionResult?>(null)
-    val last: StateFlow<AdmissionResult?> = _last.asStateFlow()
-
     /** [checkQuietly], then the gate reads `me` again. */
     suspend fun check(): Result<AdmissionResult> {
         val result = checkQuietly()
@@ -52,7 +48,6 @@ class AdmissionChecker(
             val answer = calls.run("admission:$pilotBranchId") { key ->
                 api.checkAdmission(AdmissionCheckBody(pilotBranchId), Mutation(key))
             }
-            _last.value = answer
             Result.success(answer)
         } catch (e: CancellationException) {
             throw e

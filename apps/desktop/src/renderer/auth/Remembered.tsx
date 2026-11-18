@@ -30,6 +30,7 @@ export function Remembered({
   const { t, lang } = useLocale();
   const [asking, setAsking] = useState<RememberedUser | null>(null);
   const [removing, setRemoving] = useState(false);
+  const branchLines: Record<string, string | null> = Object.fromEntries(users.map((u) => [u.accountId, branchLine(u, lang)]));
 
   if (users.length === 0) return null;
 
@@ -63,9 +64,9 @@ export function Remembered({
                 <Avatar name={u.displayName} size={72} />
               )}
               <span className="remembered-name" dir="auto">{u.displayName}</span>
-              {branchLine(u, lang) ? (
+              {branchLines[u.accountId] ? (
                 <span className="remembered-branch" data-testid="remembered-branch" dir="auto">
-                  {branchLine(u, lang)}
+                  {branchLines[u.accountId]}
                 </span>
               ) : null}
             </button>

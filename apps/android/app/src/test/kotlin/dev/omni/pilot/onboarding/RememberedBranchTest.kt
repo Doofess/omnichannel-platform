@@ -19,6 +19,13 @@ class RememberedBranchTest {
         assertEquals(BranchAnswer.Found(BranchName("סניף", "Test Branch")), answer)
     }
 
+    @Test fun `the names are kept trimmed, as on Windows`() = runBlocking {
+        val fake = FakeApi()
+        fake.on("GET", "/public/branches/b1", Answer.ok(BranchFixtures.json("  Test Branch ")))
+        val answer = ApiRememberedBranchSource(fake.api).fetch("b1")
+        assertEquals(BranchAnswer.Found(BranchName("סניף", "Test Branch")), answer)
+    }
+
     @Test fun `a 500 gives Failed`() = runBlocking {
         val fake = FakeApi()
         fake.on("GET", "/public/branches/b1", Answer.problem(500, "INTERNAL"))
