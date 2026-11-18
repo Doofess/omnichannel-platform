@@ -27,7 +27,7 @@ export const en = {
   'phone.send': 'Send code by WhatsApp',
   'phone.codeSentTo': 'We sent a code by WhatsApp to {phone}',
   'phone.neutral':
-    "If the number is registered with us, we'll send it a code. Didn't get one? Message us on WhatsApp",
+    "If the number is registered with us, we'll send it a code. Didn't get one? Ask at reception in your branch.",
   'phone.codeField': 'Code',
   'phone.verify': 'Verify',
   'phone.resend': 'Resend code',

@@ -44,7 +44,7 @@ export const he: Record<StringKey, HeEntry> = {
   'phone.field': 'מספר טלפון',
   'phone.send': 'שליחת קוד בוואטסאפ',
   'phone.codeSentTo': 'שלחנו קוד בוואטסאפ אל {phone}', // verbatim (number replaced by placeholder)
-  'phone.neutral': 'אם המספר רשום אצלנו, נשלח אליו קוד. לא קיבלת? ניתן לכתוב לנו בוואטסאפ', // D181 proposed copy, last sentence reworded (D204)
+  'phone.neutral': 'אם המספר רשום אצלנו, נשלח אליו קוד. לא קיבלת? ניתן לפנות לקבלה בסניף.', // D181 proposed copy, last sentence reworded (D204), reception wording D456
   'phone.codeField': 'קוד אימות',
   'phone.verify': 'אימות',
   'phone.resend': 'שליחה חוזרת', // verbatim
