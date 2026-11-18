@@ -275,6 +275,21 @@ describe('account page', () => {
     expect(signOut).toHaveBeenCalled();
   });
 
+  it('has the privacy and terms links, in that order, before sign out', async () => {
+    install();
+    const host = mount('trainer');
+    await flush();
+    const privacy = host.querySelector<HTMLAnchorElement>('a[data-legal="privacy"]')!;
+    const terms = host.querySelector<HTMLAnchorElement>('a[data-legal="terms"]')!;
+    const signOut = host.querySelector('[data-sign-out]')!;
+    expect(privacy.getAttribute('href')).toBe('https://bookandry.com/privacy');
+    expect(terms.getAttribute('href')).toBe('https://bookandry.com/terms');
+    expect(privacy.textContent).toBe('Privacy policy');
+    expect(terms.textContent).toBe('Terms of use');
+    expect(privacy.compareDocumentPosition(terms) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(terms.compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows the label of a new staff role', async () => {
     install();
     const host = mount('fitness_manager', {

@@ -1,5 +1,6 @@
 // Which URLs the app may open in the user's browser. The renderer is sandboxed and untrusted, so main decides.
 
+import { legalLinks } from '@omni/client-core/legal';
 import { normalizeSocialLink, SOCIAL_PLATFORMS } from '@omni/booking-domain/profile';
 
 const MAX_URL_LENGTH = 4096;
@@ -71,6 +72,8 @@ export function isExternalHref(url: string): string | null {
     if (parsed.host === 'maps.google.com' && parsed.pathname === '/' && /^\?cid=\d{1,25}$/.test(parsed.search)) return parsed.href;
     return GOOGLE_HOSTS.has(parsed.host) && !parsed.pathname.startsWith('/maps') ? null : parsed.href;
   }
+  // The two legal pages (D453): the exact address only, so no query, fragment or other path rides along.
+  if (url === legalLinks.terms || url === legalLinks.privacy) return parsed.href;
   if (parsed.host === 'www.openstreetmap.org') {
     return parsed.pathname === '/copyright' && parsed.search === '' && parsed.hash === '' && !url.includes('?') && !url.includes('#')
       ? parsed.href

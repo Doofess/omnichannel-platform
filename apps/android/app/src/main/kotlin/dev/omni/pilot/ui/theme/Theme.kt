@@ -25,6 +25,7 @@ fun isDarkTheme(): Boolean = LocalOmniColors.current.bg == Tokens.dark.bg
 fun OmniTheme(
     preference: ThemePreference,
     layoutDirection: LayoutDirection,
+    brand: Brand = Brand.golds,
     content: @Composable () -> Unit,
 ) {
     val dark = when (preference) {
@@ -32,7 +33,7 @@ fun OmniTheme(
         ThemePreference.dark -> true
         ThemePreference.system -> isSystemInDarkTheme()
     }
-    val colors = if (dark) Tokens.dark else Tokens.light
+    val colors = Tokens.colors(brand, dark)
     CompositionLocalProvider(
         LocalLayoutDirection provides layoutDirection,
         LocalOmniColors provides colors,

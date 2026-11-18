@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useBrand } from '../app/Providers';
 import { Backdrop } from './Backdrop';
 import './auth.css';
 
@@ -17,11 +18,18 @@ export function AuthCard({
   wide?: boolean;
   children: ReactNode;
 }) {
+  // The name shows under the GymBro brand only (D373).
+  const wordmark = useBrand() === 'gymbro';
   return (
     <div className="auth-screen">
       <Backdrop />
       <div className="auth-drag" />
       <main className={`auth-card${wide ? ' auth-card-wide' : ''}`}>
+        {wordmark ? (
+          <p className="auth-wordmark" dir="ltr">
+            GymBro
+          </p>
+        ) : null}
         <h1 className="auth-title">{title}</h1>
         {lead ? <p className="auth-lead">{lead}</p> : null}
         {children}

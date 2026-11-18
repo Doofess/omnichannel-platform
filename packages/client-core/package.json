@@ -17,7 +17,8 @@
     "./sales": "./src/sales.ts",
     "./staff": "./src/staff.ts",
     "./parseMapsLink": "./src/parseMapsLink.ts",
-    "./theme": "./src/theme.ts"
+    "./theme": "./src/theme.ts",
+    "./legal": "./src/legal.ts"
   },
   "dependencies": {
     "@omni/api-client": "workspace:*",

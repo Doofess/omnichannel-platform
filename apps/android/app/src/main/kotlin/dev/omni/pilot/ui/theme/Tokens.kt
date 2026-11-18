@@ -40,6 +40,15 @@ object Tokens {
         // Dark danger is a pink-leaning red (hue 353, same in client-core); the earlier F97066 (hue 4) read as orange.
         danger = Color(0xFFFF7A8A), success = Color(0xFF47CD89), raised = Color(0xFF303030),
     )
+
+    /** The GymBro default (D452): today's tokens with a black (dark: near-white) accent in place of yellow. */
+    val gymbroLight = light.copy(accent = Color(0xFF111111), onAccent = Color(0xFFFFFFFF))
+    val gymbroDark = dark.copy(accent = Color(0xFFF5F5F5), onAccent = Color(0xFF111111))
+}
+
+fun Tokens.colors(brand: Brand, dark: Boolean): OmniColors = when (brand) {
+    Brand.golds -> if (dark) Tokens.dark else Tokens.light
+    Brand.gymbro -> if (dark) Tokens.gymbroDark else Tokens.gymbroLight
 }
 
 fun OmniColors.toColorScheme(dark: Boolean): ColorScheme {

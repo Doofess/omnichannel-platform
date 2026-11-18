@@ -1,15 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { formFor, t } from '@omni/strings';
+import { BRAND_KEY } from '../../../src/renderer/app/brand';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { SignIn } from '../../../src/renderer/auth/SignIn';
 import { buttonByText, click, cleanup, flush, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
 import { dana, installAuth, okResult, problem } from './fakeAuth';
 
+const he = (key: Parameters<typeof t>[0]) => t(key, { lang: 'he', form: formFor(null) });
+
 beforeEach(() => {
   setNavigatorLanguage('en-US');
   stubMatchMedia(() => false);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+  delete document.documentElement.dataset.brand;
+});
 
 async function mount(remembered = [dana], over: Record<string, unknown> = {}) {
   const fake = installAuth(over, remembered);
@@ -75,5 +83,47 @@ describe('sign-in', () => {
     expect(calls.length).toBeGreaterThan(0);
     expect(host.querySelector('input[type="tel"]')).not.toBeNull();
     expect(host.textContent).toContain('no longer remembers you');
+  });
+
+  it('without the brand key the page shows the GymBro name on a GymBro document', async () => {
+    const { host } = await mount();
+    expect(host.querySelector('.auth-wordmark')?.textContent).toBe('GymBro');
+    expect(host.querySelector('.auth-wordmark')?.getAttribute('dir')).toBe('ltr');
+    expect(document.documentElement.dataset.brand).toBe('gymbro');
+  });
+
+  it('with the brand key there is no name and the document is golds', async () => {
+    window.localStorage.setItem(BRAND_KEY, 'golds');
+    const { host } = await mount();
+    expect(host.querySelector('.auth-wordmark')).toBeNull();
+    expect(document.documentElement.dataset.brand).toBe('golds');
+  });
+
+  it('the number form has the legal sentence with the two links, in English', async () => {
+    const { host } = await mount([]);
+    const links = [...host.querySelectorAll<HTMLAnchorElement>('.auth-legal a')];
+    expect(links.map((a) => a.textContent)).toEqual(['Terms of use', 'Privacy policy']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://bookandry.com/terms', 'https://bookandry.com/privacy']);
+    expect(links.every((a) => a.target === '_blank' && a.rel === 'noreferrer')).toBe(true);
+    expect(host.querySelector('.auth-legal')?.textContent).toBe('By continuing you agree to the Terms of use and the Privacy policy.');
+  });
+
+  it('the number form has the legal sentence in Hebrew, linking only the two names', async () => {
+    setNavigatorLanguage('he-IL');
+    const { host } = await mount([]);
+    const links = [...host.querySelectorAll<HTMLAnchorElement>('.auth-legal a')];
+    expect(links.map((a) => a.textContent)).toEqual([he('legal.terms'), he('legal.privacy')]);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://bookandry.com/terms', 'https://bookandry.com/privacy']);
+    const text = host.querySelector('.auth-legal')!.textContent!;
+    expect(text.endsWith('.')).toBe(true);
+    expect(text).toContain(`ל${he('legal.terms')} ול${he('legal.privacy')}`);
+  });
+
+  it('the remembered-people page and the PIN page have no legal line', async () => {
+    const { host } = await mount();
+    expect(host.querySelector('.auth-legal')).toBeNull();
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    expect(host.querySelectorAll('input[inputmode="numeric"]')).toHaveLength(4);
+    expect(host.querySelector('.auth-legal')).toBeNull();
   });
 });

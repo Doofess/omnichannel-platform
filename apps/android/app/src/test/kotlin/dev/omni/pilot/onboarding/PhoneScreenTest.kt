@@ -105,12 +105,23 @@ class PhoneScreenTest {
         rule.waitUntil(5_000) { exists("code-input") }
     }
 
-    @Test fun `the title is the sign-in title and there is no sign-out button`() {
+    @Test fun `the screen shows the name in type, the heading and the legal line, and there is no sign-out button`() {
         screen()
-        assertTrue(rule.onAllNodesWithText(hebrew(K.SIGN_IN_TITLE)).fetchSemanticsNodes().isNotEmpty())
+        rule.onNodeWithTag("wordmark").assertTextEquals("GymBro")
+        assertTrue(rule.onAllNodesWithText(hebrew(K.SIGN_IN_PHONE_INSTEAD)).fetchSemanticsNodes().isNotEmpty())
+        assertEquals(false, rule.onAllNodesWithText(hebrew(K.SIGN_IN_TITLE)).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(exists("legal-line"))
         assertEquals(false, exists("sign-out"))
         sendCode()
         assertEquals(false, exists("sign-out"))
+    }
+
+    @Test fun `on the code step the name stays and the heading and the legal line go`() {
+        screen()
+        sendCode()
+        assertTrue(exists("wordmark"))
+        assertEquals(false, exists("legal-line"))
+        assertEquals(false, rule.onAllNodesWithText(hebrew(K.SIGN_IN_PHONE_INSTEAD)).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test fun `the phone field is LTR and the code field accepts six digits only`() {

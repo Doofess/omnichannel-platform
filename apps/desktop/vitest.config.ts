@@ -17,6 +17,8 @@ export default defineConfig({
           exclude: ['test/renderer/**/*.tz.test.tsx'],
           environment: 'jsdom',
           setupFiles: SETUP,
+          // Vitest skips style sheets, so `?raw` of one reads empty; backdrop.test.tsx reads backdrop.css as text.
+          css: { include: [/backdrop\.css/] },
         },
       },
       {
