@@ -4598,3 +4598,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** L19 (the sign-in screen remembers the last account), starting with its open questions.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-6`.
+
+## November 18, 2026 — Claude — D454: review round 1 of PR 136
+
+**Changed:** `apps/android/app/src/main/kotlin/dev/omni/pilot/appointments/staff/ProviderPicker.kt` (the filter "an enabled profile at the branch" is one helper, `atBranch`, used by the calendar's rule and by `bookingChoices` in `BookingChoices.kt`). Tests: `BookingChoicesTest` now compares the form's staff with the calendar's for every role but the consultant; `BookingViewModelTest` pins that a consultant's form opened on another consultant starts on a meeting with them.
+
+**Decision source:** the pre-merge review of PR 136 at `d62cf869` (5 findings): two fixed, one pinned by a test, two left as they are; the reasons are in the review comment on the pull request. No new rule.
+
+**Verification:** `bash scripts/android-gate.sh` exit 0 on this PC: 2226 tests passed, the debug APK built, the three drift checks ok. Not seen on the emulator by Claude; the build was installed there for the user.
+
+**Open questions / blockers:** for the user: after a consultant books a meeting for another consultant on the phone, their own calendar there cannot show it (it lists themselves and the trainers), as the Windows calendar shows a consultant only their own column. D380 says a consultant sees every consultant's appointments in the branch; whether the calendars should offer the other consultants is not decided here.
+
+**Next action:** the merge of PR 136 on the user's word (the CI `check` cannot run), then L19.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-6`, PR 136.

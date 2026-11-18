@@ -560,6 +560,21 @@ class BookingViewModelTest {
         assertEquals("a consultant still books sessions on any trainer", listOf("s1"), vm.state.value.providers.map { it.id })
     }
 
+    @Test fun `a consultant's form opened on another consultant starts on a meeting with them`() = runBlocking {
+        program()
+        fake.on(
+            "GET", "/branches/b1/providers",
+            page(listOf(providerJson("s1", "trainer", "Noa"), providerJson("c1", "consultant", "Gal"), providerJson("c2", "consultant", "Dov"))),
+        )
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk.replace("\"s1\"", "\"c1\"")))
+        // No way in names another consultant today (the calendar lists none); the kind rule calls them a trainer, and the
+        // type is still the one they give.
+        val vm = vm(role = ActingRole.consultant, args = BookArgs(provider = "c2"))
+        vm.load()
+        assertEquals("t2", vm.state.value.type?.id)
+        assertEquals("c2", vm.state.value.provider?.id)
+    }
+
     @Test fun `a type change keeps staff who give both and clears the rest`() = runBlocking {
         program()
         fake.on(

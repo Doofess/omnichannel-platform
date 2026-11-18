@@ -46,11 +46,7 @@ fun bookableTypes(types: List<AppointmentType>, role: ActingRole, powers: StaffP
  * the rule of every other role here too. The server's order is kept.
  */
 fun bookingChoices(role: ActingRole, powers: StaffPowers, providers: List<Provider>, ownStaffId: String?, branchId: String): List<Provider> =
-    if (role == ActingRole.consultant) {
-        providers.filter { p -> p.provider_profiles.any { it.enabled && it.branch_id == branchId } }
-    } else {
-        providerChoices(role, powers, providers, ownStaffId, branchId)
-    }
+    if (role == ActingRole.consultant) providers.atBranch(branchId) else providerChoices(role, powers, providers, ownStaffId, branchId)
 
 /**
  * The staff who give [type]: for a workout kind those with an enabled trainer profile at [branchId], for a consultant

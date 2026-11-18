@@ -67,6 +67,12 @@ class BookingChoicesTest {
         assertEquals(listOf("c1", "t1", "c2", "t2"), bookingChoices(ActingRole.manager, manager, all, null, "b1").map { it.id })
         assertEquals(listOf("c1", "t1", "c2", "t2"), bookingChoices(ActingRole.receptionist, reception, all, null, "b1").map { it.id })
         assertTrue(bookingChoices(ActingRole.member, staffPowers(emptySet(), ActingRole.member), all, null, "b1").isEmpty())
+        // Whatever the calendar's rule gives a role, with and without its permissions, the form gives the same.
+        for (role in ActingRole.entries.filter { it != ActingRole.consultant }) {
+            for (powers in listOf(manager, reception, staffPowers(emptySet(), role))) {
+                assertEquals(role.wire, providerChoices(role, powers, all, "t2", "b1"), bookingChoices(role, powers, all, "t2", "b1"))
+            }
+        }
     }
 
     @Test fun `no type gives no staff`() {
