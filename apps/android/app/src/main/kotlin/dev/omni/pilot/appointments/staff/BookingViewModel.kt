@@ -231,7 +231,7 @@ class BookingViewModel(
             } else {
                 api.providers(acting.branchId, role, kind = if (acting.staff.meetingsOnly) "consultant" else null)
             }
-            choices = providerChoices(role, acting.staff, all, ownStaffId, acting.branchId)
+            choices = bookingChoices(role, acting.staff, all, ownStaffId, acting.branchId)
             val types = bookableTypes(allTypes, role, acting.staff)
             // The member page's Book button (BookingForm.tsx:146-197): the member is read, and the start is their own trainer,
             // then their consultant (D245, the receptionist case), when this role may book that.
@@ -265,7 +265,7 @@ class BookingViewModel(
     /** The member the page opened for, kept until the choices fit them. */
     private var presetMember: Member? = null
 
-    private fun staffFor(type: AppointmentType?): List<Provider> = providersForType(type, role, choices, ownStaffId, acting.branchId)
+    private fun staffFor(type: AppointmentType?): List<Provider> = providersForType(type, choices, acting.branchId)
 
     /** [type] with its staff; [provider] stays when they give it, else the only candidate, else none. */
     private fun withChoices(s: BookingState, type: AppointmentType?, provider: Provider?): BookingState {

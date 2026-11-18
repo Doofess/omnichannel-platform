@@ -541,6 +541,25 @@ class BookingViewModelTest {
         assertEquals("c1", vm.state.value.provider?.id)
     }
 
+    @Test fun `a consultant picks any consultant for a meeting and none is chosen for them (D454)`() = runBlocking {
+        program()
+        fake.on(
+            "GET", "/branches/b1/providers",
+            page(listOf(providerJson("s1", "trainer", "Noa"), providerJson("c1", "consultant", "Gal"), providerJson("c2", "consultant", "Dov"))),
+        )
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk.replace("\"s1\"", "\"c1\"")))
+        val vm = vm(role = ActingRole.consultant, args = blank)
+        vm.load()
+        vm.setType("t2")
+        assertEquals(listOf("c1", "c2"), vm.state.value.providers.map { it.id })
+        assertNull("with two consultants the staff field starts empty, as on Windows", vm.state.value.provider)
+        vm.setProvider("c2")
+        assertEquals("c2", vm.state.value.provider?.id)
+        assertEquals("c2", query(fake.requestsTo("GET", availability).last().query)["provider_staff_id"])
+        vm.setType("t1")
+        assertEquals("a consultant still books sessions on any trainer", listOf("s1"), vm.state.value.providers.map { it.id })
+    }
+
     @Test fun `a type change keeps staff who give both and clears the rest`() = runBlocking {
         program()
         fake.on(

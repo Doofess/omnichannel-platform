@@ -44,20 +44,33 @@ class BookingChoicesTest {
         val choices = listOf(both, trainer("t"), consultant("c"))
         val session = types.first { it.id == "t1" }
         val meeting = types.first { it.id == "m1" }
-        assertEquals(listOf("p", "t"), providersForType(session, ActingRole.manager, choices, null, "b1").map { it.id })
-        assertEquals(listOf("p", "c"), providersForType(meeting, ActingRole.manager, choices, null, "b1").map { it.id })
+        assertEquals(listOf("p", "t"), providersForType(session, choices, "b1").map { it.id })
+        assertEquals(listOf("p", "c"), providersForType(meeting, choices, "b1").map { it.id })
     }
 
-    @Test fun `a consultant books meetings only on themselves`() {
-        val choices = listOf(consultant("me"), trainer("t"))
+    @Test fun `a consultant books meetings on any consultant and sessions on any trainer (D454)`() {
+        val all = listOf(
+            consultant("me"), trainer("t"), consultant("c2"),
+            provider("off", profile("consultant", enabled = false)), provider("far", profile("consultant", branch = "b2")),
+        )
+        val choices = bookingChoices(ActingRole.consultant, staffPowers(emptySet(), ActingRole.consultant), all, "me", "b1")
         val meeting = types.first { it.id == "m1" }
         val session = types.first { it.id == "t1" }
-        assertEquals(listOf("me"), providersForType(meeting, ActingRole.consultant, choices, "me", "b1").map { it.id })
-        assertEquals(listOf("t"), providersForType(session, ActingRole.consultant, choices, "me", "b1").map { it.id })
+        assertEquals(listOf("me", "c2"), providersForType(meeting, choices, "b1").map { it.id })
+        assertEquals(listOf("t"), providersForType(session, choices, "b1").map { it.id })
+    }
+
+    @Test fun `the booking form's staff of every other role are the calendar's`() {
+        val all = listOf(consultant("c1"), trainer("t1"), consultant("c2"), trainer("t2"))
+        val trainerPowers = staffPowers(emptySet(), ActingRole.trainer)
+        assertEquals(listOf("t2"), bookingChoices(ActingRole.trainer, trainerPowers, all, "t2", "b1").map { it.id })
+        assertEquals(listOf("c1", "t1", "c2", "t2"), bookingChoices(ActingRole.manager, manager, all, null, "b1").map { it.id })
+        assertEquals(listOf("c1", "t1", "c2", "t2"), bookingChoices(ActingRole.receptionist, reception, all, null, "b1").map { it.id })
+        assertTrue(bookingChoices(ActingRole.member, staffPowers(emptySet(), ActingRole.member), all, null, "b1").isEmpty())
     }
 
     @Test fun `no type gives no staff`() {
-        assertTrue(providersForType(null, ActingRole.manager, listOf(trainer("t")), null, "b1").isEmpty())
+        assertTrue(providersForType(null, listOf(trainer("t")), "b1").isEmpty())
     }
 
     @Test fun `tour is offered only with a tour booking power`() {
