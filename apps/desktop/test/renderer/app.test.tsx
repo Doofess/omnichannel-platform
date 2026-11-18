@@ -70,6 +70,16 @@ describe('signed-in window', () => {
     expect(document.documentElement.dataset.brand).toBe('golds');
   });
 
+  it('a fresh install follows the device: a dark device opens the window dark (D458)', async () => {
+    window.localStorage.removeItem('omni.desktop.theme');
+    stubMatchMedia((q) => q === '(prefers-color-scheme: dark)');
+    installApi({ me: () => staffMe });
+    installAuth({}, [dana]);
+    render(<App />);
+    await flush(5);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
   it('a sign-in with no role at the branch keeps the GymBro look and the PC does not remember golds (D459)', async () => {
     window.localStorage.removeItem('omni.desktop.brand');
     installApi({ me: () => ({ ...staffMe, branches: [] }) });

@@ -4724,3 +4724,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** review the new head, then the user's choice of how PR 139 merges.
 
 **Commit or PR / uncommitted work:** branch `feat/theme-follow-device`, PR 139.
+
+## November 18, 2026 — Claude — PR 139 review round 2 (D458, D459)
+
+**Changed:** `apps/desktop/test/renderer/app.test.tsx` (a fresh install on a dark device opens the window dark: pins D458 through `Root`, not only `readThemePreference`; checked by making `Root` start on light, when it failed), `apps/desktop/src/renderer/app/brand.ts` (the comment names every PC that shows GymBro). Five findings left unchanged with reasons in the PR's review record; among them, an inactive member keeps Gold's look, because inactivity is a separate flag and their admission stays `admitted`.
+
+**Decision source:** no new decision.
+
+**Verification:** `pnpm test:desktop` 1395 passed (100 files); `pnpm typecheck` exit 0. One earlier full run had one failure in `test/main/auth.test.ts` (`a_tile_without_a_sign_in_phone_uses_the_verified_phone_of_me`): the log shows the tile write failing ("could not name the remembered user"), the known EPERM on the remembered store's temp-file rename (third time; it ran beside the local CI's database tests). Three runs of that file passed (77 each), then the full run above.
+
+**Open questions / blockers:** none new. The remembered store's rename still wants a retry on EPERM/EBUSY (a separate follow-up).
+
+**Next action:** review the new head, then the user's choice of how PR 139 merges.
+
+**Commit or PR / uncommitted work:** branch `feat/theme-follow-device`, PR 139.

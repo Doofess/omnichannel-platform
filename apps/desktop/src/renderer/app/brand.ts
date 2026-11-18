@@ -3,7 +3,7 @@ import { rolesAt } from '@omni/client-core/roles';
 import type { Brand } from '@omni/client-core/theme';
 
 // D371, D452, D459: a PC where someone with a role at the branch has signed in keeps the Gold's look on its sign-in
-// pages; a PC where nobody has shows GymBro.
+// pages; any other PC, including one where only people with no role there have signed in, shows GymBro.
 export const BRAND_KEY = 'omni.desktop.brand';
 
 export function rememberedBrand(): Brand {
