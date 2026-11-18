@@ -8,19 +8,13 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.myCard
 import dev.omni.pilot.media.MAX_IMAGE_BYTES
+import dev.omni.pilot.media.downloadLimited
 import dev.omni.pilot.media.sampleSize
 import java.io.ByteArrayOutputStream
-import java.io.IOException
-import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
 
 /** What the staff card says about the photo: a small JPEG, no photo, or no answer (keep what is stored). */
 sealed interface PhotoAnswer {
@@ -37,7 +31,6 @@ fun interface RememberedPhotoSource {
 
 private const val PHOTO_SIDE = 256
 private const val JPEG_QUALITY = 85
-private const val CHUNK = 8192
 
 /**
  * Reads the signed-in person's own card, downloads the small photo on the credential-free storage client (the signed
@@ -50,7 +43,7 @@ class ApiRememberedPhotoSource(private val api: ApiClient, private val http: OkH
         if (photo == null) {
             PhotoAnswer.None
         } else {
-            val bytes = download(photo.small_url ?: photo.url)
+            val bytes = http.downloadLimited(photo.small_url ?: photo.url, MAX_IMAGE_BYTES)
             val jpeg = bytes?.let { withContext(Dispatchers.IO) { shrink(it) } }
             if (jpeg == null) PhotoAnswer.Failed else PhotoAnswer.Found(jpeg)
         }
@@ -87,52 +80,5 @@ class ApiRememberedPhotoSource(private val api: ApiClient, private val http: OkH
         }
         val out = ByteArrayOutputStream()
         return if (flat.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) out.toByteArray() else null
-    }
-
-    /** As in RemoteImages: enqueued so that leaving cancels the call; the limit is counted while reading. Null on any failure. */
-    private suspend fun download(url: String): ByteArray? = suspendCancellableCoroutine { cont ->
-        val call = try {
-            http.newCall(Request.Builder().url(url).build())
-        } catch (_: IllegalArgumentException) {
-            cont.resume(null)
-            return@suspendCancellableCoroutine
-        }
-        cont.invokeOnCancellation { call.cancel() }
-        call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                cont.resume(null)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                val bytes = try {
-                    response.use {
-                        val body = it.body
-                        if (!it.isSuccessful || body.contentLength() > MAX_IMAGE_BYTES) {
-                            call.cancel()
-                            null
-                        } else {
-                            readLimited(body.source()) ?: run { call.cancel(); null }
-                        }
-                    }
-                } catch (_: Exception) {
-                    null
-                }
-                cont.resume(bytes)
-            }
-        })
-    }
-
-    private fun readLimited(source: okio.BufferedSource): ByteArray? {
-        val out = ByteArrayOutputStream()
-        val chunk = ByteArray(CHUNK)
-        var total = 0L
-        while (true) {
-            val n = source.read(chunk)
-            if (n < 0) break
-            total += n
-            if (total > MAX_IMAGE_BYTES) return null
-            out.write(chunk, 0, n)
-        }
-        return out.toByteArray()
     }
 }

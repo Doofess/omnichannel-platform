@@ -81,15 +81,21 @@ class RememberedAccountStoreTest {
         assertFalse(prefs.contains("remembered.sealed.v1"))
     }
 
-    @Test fun unopenableBlobReadsAsNothingAndIsRemoved() = runBlocking {
+    @Test fun unopenableBlobReadsAsNothingButStaysUntilReplaced() = runBlocking {
         store().remember("a1", "+972509700001", "Dana")
-        assertEquals(true, prefs.contains("remembered.sealed.v1"))
+        val before = prefs.getString("remembered.sealed.v1", null)
         val broken = object : SecretBox {
             override fun seal(plain: ByteArray): ByteArray = plain
             override fun open(sealed: ByteArray): ByteArray = throw IllegalStateException("key gone")
         }
         assertNull(SealedRememberedAccountStore(prefs, broken).account.value)
-        assertFalse(prefs.contains("remembered.sealed.v1"))
+        // A transient Keystore failure must not lose the entry.
+        assertEquals(before, prefs.getString("remembered.sealed.v1", null))
+        // The next remember() overwrites it.
+        val s = store()
+        s.remember("a2", "+972509700002", "Eli")
+        assertNotEquals(before, prefs.getString("remembered.sealed.v1", null))
+        assertEquals("a2", store().account.value!!.accountId)
     }
 
     @Test fun equalityComparesPhotoBytes() {

@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 /**
  * Keeps the [store] current from the gate's `/me` answers (L19, D455): every answer with a verified number updates the
  * entry; an answer without one, and a signed-out state, change nothing. For staff it also keeps a small copy of the card
- * photo, fetched at most once per app process per account. Started once by the app graph, never from a screen.
+ * photo, fetched at most once per app process per account (a failed fetch is tried again on the next answer), and drops
+ * it once an answer shows no staff role there. Started once by the app graph, never from a screen.
  */
 class RememberedAccountKeeper(
     private val gate: StateFlow<GateState>,
@@ -48,9 +49,14 @@ class RememberedAccountKeeper(
                     store.remember(me.account_id, phone, name)
                     val staffRole = roles.firstOrNull { it.isStaff() }
                     val hasStaffId = me.branches.firstOrNull { it.branch_id == pilotBranchId }?.staff_id != null
-                    if (hasStaffId && staffRole != null && fetched.add(me.account_id)) {
-                        val accountId = me.account_id
-                        scope.launch { fetchPhoto(accountId, staffRole) }
+                    if (hasStaffId && staffRole != null) {
+                        if (fetched.add(me.account_id)) {
+                            val accountId = me.account_id
+                            scope.launch { fetchPhoto(accountId, staffRole) }
+                        }
+                    } else {
+                        // No longer staff here: the old staff photo goes (remember() keeps it for the same account).
+                        store.setPhoto(me.account_id, null)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -66,12 +72,14 @@ class RememberedAccountKeeper(
             when (val answer = photos.fetch(pilotBranchId, role)) {
                 is PhotoAnswer.Found -> store.setPhoto(accountId, answer.jpeg)
                 PhotoAnswer.None -> store.setPhoto(accountId, null)
-                PhotoAnswer.Failed -> Unit
+                // No answer: the stored photo stays and the next `/me` answer tries again.
+                PhotoAnswer.Failed -> fetched.remove(accountId)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // As a failed download: the stored photo stays.
+            // As a failed download: the stored photo stays and the next `/me` answer tries again.
+            fetched.remove(accountId)
         }
         // The answer landed nowhere because another account is remembered now: this account may fetch again if it returns.
         if (store.account.value?.accountId != accountId) fetched.remove(accountId)

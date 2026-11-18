@@ -48,7 +48,7 @@ private fun Blob.toAccount() = RememberedAccount(accountId, phoneE164, name, pho
 /**
  * Sealed by a [SecretBox] before it reaches [prefs] (the `omni.remembered` file). The blob is read once, synchronously,
  * here in the constructor, so the sign-in screen never flashes the number view first. A blob that cannot be opened reads
- * as nothing and is removed. Writes use `commit()`.
+ * as nothing but stays: the next remember() overwrites it and forget() removes it. Writes use `commit()`.
  */
 class SealedRememberedAccountStore(private val prefs: SharedPreferences, private val box: SecretBox) : RememberedAccountStore {
     private val json = Json { ignoreUnknownKeys = true }
@@ -62,7 +62,7 @@ class SealedRememberedAccountStore(private val prefs: SharedPreferences, private
             val plain = box.open(Base64.decode(text, Base64.NO_WRAP))
             json.decodeFromString(Blob.serializer(), String(plain, Charsets.UTF_8)).toAccount()
         } catch (_: Exception) {
-            prefs.edit().remove(KEY).commit()
+            // Kept, as SessionStore.loadSession does: a transient Keystore failure at start must not lose the entry.
             null
         }
     }

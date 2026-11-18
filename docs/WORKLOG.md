@@ -4626,3 +4626,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user's check of L19 on the emulator, then L20 (other brands in their colours and logo), with its open questions first.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-7`.
+
+## November 18, 2026 — Claude — L19 review round 1 (PR 137, D455)
+
+**Changed:** `apps/android/app/src/main/kotlin/dev/omni/pilot/onboarding/ForgetOnSessionEnd.kt` (new: a session the server ends forgets the remembered account), `AppGraph.kt` (starts it beside the picture wipe), `onboarding/RememberedAccountKeeper.kt` (a failed photo read is tried again at the next `/me`; an answer without a staff role drops the photo), `auth/RememberedAccount.kt` (an entry that cannot be opened is no longer removed), `media/RemoteImages.kt` and `onboarding/RememberedPhoto.kt` (one shared size-limited download), `onboarding/PhoneScreen.kt` (the forget confirmation belongs to one account). Tests: `ForgetOnSessionEndTest` (new), `RememberedAccountKeeperTest`, `RememberedAccountStoreTest`, `PhoneScreenTest`. Documents: D455 and its implementation notes, plan part 6, the L19 row, `docs/STATUS.md`.
+
+**Decision source:** the user, 2026-11-18 (AskUserQuestion, after the security hook and the review flagged a revoked lost phone still showing the card): "Forget it when the server ends it (Recommended)". The other changes answer the `/code-review high` findings of PR 137; the triage is the PR comment.
+
+**Verification:** `bash scripts/android-gate.sh` exit 0: 2280 tests passed, the debug APK built, the drift checks ok. The new tests were seen failing before their fixes.
+
+**Open questions / blockers:** none new. Seen in review but not changed, app-wide rather than L19: the manifest sets no backup rules, so the sealed preferences files (session, desk, remembered) go into Android Auto Backup as ciphertext that a restored phone cannot open.
+
+**Next action:** the user's check of L19 on the emulator, then L20.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-7`, PR 137.

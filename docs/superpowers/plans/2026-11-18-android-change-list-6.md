@@ -14,7 +14,7 @@
 
 - The user's answers, 2026-11-18: "Name card, tap sends code (Recommended)"; "Only the last one (Recommended)"; "An × on the card (Recommended)"; the three new strings "Approve as written (Recommended)".
 - A WhatsApp code is still needed for every sign-in (D377 stays). No PIN on the phone, and no new request: the card's tap calls the existing `PhoneViewModel.send` with the stored number.
-- One account per phone. Signing out, a session that ends (`SESSION_REVOKED`, `UNAUTHENTICATED`) and a manager's revoke keep the entry. Only the card's × forgets it, after a confirmation. Another account that signs in replaces it.
+- One account per phone. Signing out keeps the entry. A session the server ends (`SESSION_REVOKED`, `UNAUTHENTICATED`, a refused refresh: a manager's revoke or 90 days unused) forgets it (changed after the PR 137 review, user 2026-11-18). Otherwise only the card's × forgets it, after a confirmation. Another account that signs in replaces it.
 - Copy, approved by the user 2026-11-18. New keys: `auth.remembered.forgetPhone`: "הסרת {name} מהטלפון הזה" / "Remove {name} from this phone"; `auth.remembered.forgetPhoneTitle`: "להסיר את {name} מהטלפון הזה?" / "Remove {name} from this phone?"; `auth.remembered.forgetPhoneBody`: "השם והמספר יוסרו מהטלפון הזה. בכניסה הבאה יהיה צורך להקליד את מספר הטלפון." / "The name and number are removed from this phone. The next sign-in will need the phone number typed in." Reused: `auth.remembered.heading` ("כניסה מהירה"), `auth.remembered.pick` ("כניסה כ-{name}", the card's label for a screen reader), `signIn.phoneInstead`, `auth.remembered.forgetConfirm`, `common.cancel`. No other new copy.
 - `{name}` is the remembered name, or the formatted number (`formatPhone`, D439) when there is none.
 - The entry is sealed with `KeystoreSecretBox` in its own preferences file; nothing about it is logged.
@@ -27,7 +27,7 @@
 
 **What is kept:** `accountId`, `phoneE164` (`/me`'s `verified_phone_e164`), `name` (the name Settings shows: `displayNameFor(me, pilotBranchId, resolveActingRole(rolesAt(me, pilotBranchId), storedRole))`, null when blank or unknown) and `photo` (JPEG bytes, longest side at most 256 px, or null). Every `/me` answer with a verified number updates it: another account replaces the entry and its photo; the same account updates number and name and keeps its photo. An answer without a verified number changes nothing.
 
-**Photo:** only for an account with a `staff_id` at the pilot branch. Once per app process per account, after the first `/me` answer for it, the keeper reads `/me/card` (acting as the first staff role in `rolesAt`), downloads `photo.small_url ?: photo.url` with the credential-free storage client, and stores a JPEG (quality 85, longest side at most 256 px). A card without a photo removes the stored one; a failure keeps it. A photo answer for an account that is no longer the remembered one is dropped.
+**Photo:** only for an account with a `staff_id` at the pilot branch. Once per app process per account, after the first `/me` answer for it, the keeper reads `/me/card` (acting as the first staff role in `rolesAt`), downloads `photo.small_url ?: photo.url` with the credential-free storage client, and stores a JPEG (quality 85, longest side at most 256 px). A card without a photo removes the stored one; a failure keeps it and the next `/me` answer reads again; a `/me` answer without a staff role there removes it (PR 137 review). A photo answer for an account that is no longer the remembered one is dropped.
 
 **Card view** (the number step when an entry exists and the person has not chosen the number field), top to bottom: the name `GymBro`; the heading `auth.remembered.heading` (a heading for screen readers); the session-ended and desk notices when present; the card; the error banner (`phoneError` or `error`) and the wait countdown when present; a quiet button `signIn.phoneInstead` that shows the number view; the legal line (D453). The help group stays at the bottom as today.
 
@@ -39,7 +39,7 @@
 
 ## Review Focus
 
-- A remembered entry that cannot be opened (the Keystore key gone after a restore, a changed blob): the number view, no crash, and the stored blob is removed.
+- A remembered entry that cannot be opened (the Keystore key gone after a restore, a changed blob): the number view, no crash; the blob stays until the next sign-in replaces it (PR 137 review: a passing Keystore failure must not lose it).
 - Another number signs in on a phone that remembers someone: the card never shows the new name with the old photo, and a slow photo download for the old account cannot land on the new entry.
 - Android's back: from the number view to the card; from the code step to the view it came from; with no entry the number step still leaves the app; back while a code is checked still waits (D412).
 - A tap on the card during the resend wait or while a send runs sends nothing; a rate-limit answer shows the countdown under the card.

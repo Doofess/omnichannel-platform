@@ -22,6 +22,7 @@ import dev.omni.pilot.media.clearPicturesOnSessionEnd
 import dev.omni.pilot.onboarding.ApiRememberedPhotoSource
 import dev.omni.pilot.onboarding.DeskTicketStore
 import dev.omni.pilot.onboarding.RememberedAccountKeeper
+import dev.omni.pilot.onboarding.forgetRememberedOnSessionEnd
 import dev.omni.pilot.push.FcmTokenSource
 import dev.omni.pilot.push.InstallationId
 import dev.omni.pilot.push.NotificationPermission
@@ -128,6 +129,8 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             repo.addOnSignedOut { images.clear() }
             // A session the auth kit ends by itself never runs the hooks above, but it raises this flag.
             clearPicturesOnSessionEnd(repo.sessionEnded, images, scope)
+            // So does the remembered account (D455): a revoked lost phone must not show who used it. A sign-out keeps it.
+            forgetRememberedOnSessionEnd(repo.sessionEnded, remembered, scope)
         }
     }
 

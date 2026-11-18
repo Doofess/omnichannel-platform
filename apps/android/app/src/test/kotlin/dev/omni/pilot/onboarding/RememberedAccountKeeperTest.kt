@@ -164,6 +164,42 @@ class RememberedAccountKeeperTest {
         assertArrayEquals(byteArrayOf(4, 4), r.store.account.value!!.photo)
     }
 
+    @Test fun aFailedPhotoFetchIsTriedAgainOnTheNextAnswer() = runTest(UnconfinedTestDispatcher()) {
+        var n = 0
+        val photos = FakePhotos { if (n++ == 0) PhotoAnswer.Failed else PhotoAnswer.Found(byteArrayOf(3, 3)) }
+        val r = rig(photos)
+        r.gate.value = state(me())
+        assertEquals(1, photos.calls)
+        assertNull(r.store.account.value!!.photo)
+        r.gate.value = state(me(staffName = "Dana Levi"))
+        assertEquals(2, photos.calls)
+        assertArrayEquals(byteArrayOf(3, 3), r.store.account.value!!.photo)
+        // Found keeps the mark: fetched once per process.
+        r.gate.value = state(me(staffName = "Dana L"))
+        assertEquals(2, photos.calls)
+    }
+
+    @Test fun aThrowingPhotoFetchIsTriedAgainOnTheNextAnswer() = runTest(UnconfinedTestDispatcher()) {
+        var n = 0
+        val photos = FakePhotos { if (n++ == 0) throw IllegalStateException("boom") else PhotoAnswer.Found(byteArrayOf(2)) }
+        val r = rig(photos)
+        r.gate.value = state(me())
+        r.gate.value = state(me(staffName = "Dana Levi"))
+        assertEquals(2, photos.calls)
+        assertArrayEquals(byteArrayOf(2), r.store.account.value!!.photo)
+    }
+
+    @Test fun anAccountThatIsNoLongerStaffLosesItsStoredPhoto() = runTest(UnconfinedTestDispatcher()) {
+        val photos = FakePhotos { PhotoAnswer.Found(byteArrayOf(5)) }
+        val r = rig(photos)
+        r.gate.value = state(me())
+        assertArrayEquals(byteArrayOf(5), r.store.account.value!!.photo)
+        r.gate.value = state(me(staff = emptyList(), staffId = null, staffName = null, memberName = "Dana"))
+        assertEquals(1, photos.calls)
+        assertNull(r.store.account.value!!.photo)
+        assertEquals("Dana", r.store.account.value!!.name)
+    }
+
     /** A store that refuses to write (the Keystore failing to seal) a set number of times, then works. */
     private class FailingStore(var failures: Int, private val inner: InMemoryRememberedAccountStore = InMemoryRememberedAccountStore()) :
         RememberedAccountStore by inner {

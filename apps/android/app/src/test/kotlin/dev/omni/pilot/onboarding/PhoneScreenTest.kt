@@ -94,7 +94,7 @@ class PhoneScreenTest {
         rule.waitForIdle()
     }
 
-    private fun screen(whatsapp: String? = null, lang: Lang = Lang.he) {
+    private fun screen(whatsapp: String? = null, lang: Lang = Lang.he, shown: androidx.compose.runtime.State<RememberedAccount?>? = null) {
         val checker = AdmissionChecker(env.fake.api, IdempotentCall(), "b1") { env.gate.refreshMe() }
         desk = DeskSignInModel(
             env.fake.api, tickets, { "11111111-2222-4333-8444-555555555555" }, "b1",
@@ -124,7 +124,8 @@ class PhoneScreenTest {
                 dispatcher.addCallback(outer)
                 onDispose { outer.remove() }
             }
-            val entry by remembered.account.collectAsState()
+            val stored by remembered.account.collectAsState()
+            val entry = shown?.value ?: stored
             if (!hidden.value) PhoneScreen(
                 vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, onOpenBranch = { branchOpened++ },
                 remembered = entry, onForgetRemembered = { remembered.forget() },
@@ -389,6 +390,18 @@ class PhoneScreenTest {
         rule.waitUntil(5_000) { exists("phone-input") }
         assertEquals(false, exists("remembered-card"))
         assertEquals(null, remembered.account.value)
+    }
+
+    @Test fun `the forget dialog does not carry over to another account`() {
+        val other = RememberedAccount("a2", "+972509700002", "עלי", null)
+        val shown = mutableStateOf<RememberedAccount?>(gal)
+        screen(shown = shown)
+        rule.onNodeWithTag("remembered-forget").performClick()
+        rule.waitUntil(5_000) { exists("forget-dialog") }
+        shown.value = other
+        rule.waitForIdle()
+        assertEquals(false, exists("forget-dialog"))
+        assertTrue(exists("remembered-card"))
     }
 
     @Test fun `cancelling the forget dialog keeps the card`() {

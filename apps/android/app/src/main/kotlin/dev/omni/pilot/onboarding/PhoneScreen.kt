@@ -78,7 +78,8 @@ fun PhoneScreen(
     // The pick is kept in the view model (it survives the branch page); until then the default applies.
     val picked by vm.numberChosen.collectAsState()
     val numberChosen = picked ?: (desk.lastPhone != null && desk.lastPhone != remembered?.phoneE164)
-    var forgetAsked by rememberSaveable { mutableStateOf(false) }
+    // Keyed by the account, so the confirmation never carries over to another account or a forgotten one.
+    var forgetAsked by rememberSaveable(remembered?.accountId) { mutableStateOf(false) }
     val showCard = state.step == PhoneStep.Enter && remembered != null && !numberChosen
     // On the code step Android's back returns to the number step (there is no change-number button); it waits while the code is checked.
     // The view that shows then is the one the person came from. On the number view with a remembered account back returns to
