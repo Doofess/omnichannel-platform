@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import type { Brand, ThemeName } from '@omni/client-core/theme';
 import { formFor, t, type FormOfAddress, type Lang, type StringContext, type StringKey } from '@omni/strings';
 import type { DesktopBridge } from '../../shared/bridge';
-import { brandOf } from './brand';
+import { rememberedBrand } from './brand';
 import { FeedbackProvider } from '../ui/FeedbackDialog';
 import { clearImageCache } from '../ui/imageCache';
 import { applyThemeVars } from '../ui/tokens.css';
@@ -115,9 +115,12 @@ export function Providers({
   me,
   themePreference,
   sessionKey,
+  brand,
   children,
 }: {
   me?: LocaleSource | null | undefined;
+  /** The look on show (brandOf, D459); without it, the PC's remembered look. */
+  brand?: Brand | undefined;
   themePreference?: ThemePreference | undefined;
   /** The signed-in account id, or null: a change closes the summary window and empties the image cache. */
   sessionKey?: string | null | undefined;
@@ -130,7 +133,7 @@ export function Providers({
     clearImageCache();
   }
   return (
-    <ThemeProvider preference={themePreference} brand={brandOf(sessionKey != null)}>
+    <ThemeProvider preference={themePreference} brand={brand ?? rememberedBrand()}>
       <LocaleProvider me={me}>
         <FeedbackProvider sessionKey={sessionKey}>{children}</FeedbackProvider>
       </LocaleProvider>

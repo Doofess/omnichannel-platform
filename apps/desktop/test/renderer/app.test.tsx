@@ -11,7 +11,11 @@ beforeEach(() => {
   setNavigatorLanguage('en-US');
   stubMatchMedia(() => false);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // The brand tests set the PC's remembered look; a failing one must not hand it to the next test.
+  window.localStorage.removeItem('omni.desktop.brand');
+});
 
 const staffMe = {
   account_id: 'acc-dana',
@@ -64,7 +68,49 @@ describe('signed-in window', () => {
     expect(host.querySelector('nav')).not.toBeNull();
     expect(window.localStorage.getItem('omni.desktop.brand')).toBe('golds');
     expect(document.documentElement.dataset.brand).toBe('golds');
+  });
+
+  it('a fresh install follows the device: a dark device opens the window dark (D458)', async () => {
+    window.localStorage.removeItem('omni.desktop.theme');
+    stubMatchMedia((q) => q === '(prefers-color-scheme: dark)');
+    installApi({ me: () => staffMe });
+    installAuth({}, [dana]);
+    render(<App />);
+    await flush(5);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('a sign-in with no role at the branch keeps the GymBro look and the PC does not remember golds (D459)', async () => {
     window.localStorage.removeItem('omni.desktop.brand');
+    installApi({ me: () => ({ ...staffMe, branches: [] }) });
+    installAuth({}, [dana]);
+    const host = render(<App />);
+    await flush(5);
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    await pasteInto(host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')[0]!, '123456');
+    await vi.waitFor(async () => {
+      await flush(1);
+      if (!host.textContent?.includes('Your account is awaiting approval')) throw new Error('not on the pending screen yet');
+    });
+    expect(window.localStorage.getItem('omni.desktop.brand')).toBeNull();
+    expect(document.documentElement.dataset.brand).toBe('gymbro');
+  });
+
+  it('a PC that remembers golds shows GymBro while a person with no role at the branch is signed in (D459)', async () => {
+    window.localStorage.setItem('omni.desktop.brand', 'golds');
+    installApi({ me: () => ({ ...staffMe, branches: [] }) });
+    installAuth({}, [dana]);
+    const host = render(<App />);
+    await flush(5);
+    expect(document.documentElement.dataset.brand).toBe('golds');
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    await pasteInto(host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')[0]!, '123456');
+    await vi.waitFor(async () => {
+      await flush(1);
+      if (!host.textContent?.includes('Your account is awaiting approval')) throw new Error('not on the pending screen yet');
+    });
+    expect(document.documentElement.dataset.brand).toBe('gymbro');
+    expect(window.localStorage.getItem('omni.desktop.brand')).toBe('golds');
   });
 
   it('shows the unread count from main on the inbox badge', async () => {

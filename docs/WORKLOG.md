@@ -4696,3 +4696,45 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** review round 4 of PR 138 on the new head, the local CI run, then the user's choice of how it merges.
 
 **Commit or PR / uncommitted work:** branch `feat/sign-in-branch-name`, PR 138.
+
+## November 18, 2026 — Claude — D458-D459: the theme follows the device on a fresh install; Gold's look on Windows needs a role at the branch
+
+**Changed:** Windows: `renderer/app/brand.ts` (`brandOf({ me, pilotBranchId })`: Gold's exactly when the signed-in person holds a role at the pilot branch, the phone's `brandFor` rule; with no `me` the PC's remembered look), `renderer/app/Providers.tsx` (takes the look as a `brand` prop, else the remembered one), `renderer/app/App.tsx` (works out the look from `me` and remembers Gold's for the PC only once a person with a role is signed in, no longer at every sign-in). Tests: `test/renderer/brand.test.ts`, `test/renderer/app.test.tsx` (a sign-in with no role keeps GymBro and the PC remembers nothing; a PC that remembers Gold's shows GymBro while such a person is signed in), new `test/renderer/account/themePreference.test.ts` (a fresh install follows the device; an unknown or unreadable value too). Docs: D458 and D459 rows, a pointer at the end of D452, STATUS. Android: no change; it already starts on "match device" (`PrefsTest` "theme defaults to system and round-trips") and uses the same brand rule (`brandFor`), so this is Windows catching up with the phone (D431: nothing left to pair).
+
+**Decision source:** D458, the user, 2026-11-18: "for the theme -> follow device is the default the app comes with" (already built; now pinned by tests). D459, the user's answer the same day (AskUserQuestion, after PR 138's review round 4 noticed the gap): "GymBro until a role (Recommended)". Claude's ruling in D459: while the account loads after a sign-in, the PC's remembered look stays, so a PC that knows Gold's does not flash GymBro.
+
+**Verification:** the four D459 tests failed first (the app-level ones on "expected 'golds' to be null" and "expected 'golds' to be 'gymbro'"), the theme default tests passed before and after (the default was already right). After the change `pnpm test:desktop`: 1394 passed (100 files); `pnpm typecheck` exit 0.
+
+**Open questions / blockers:** none.
+
+**Next action:** the pre-merge review of this PR, the local CI run, then the user's choice of how it merges; then L20.
+
+**Commit or PR / uncommitted work:** branch `feat/theme-follow-device`.
+
+## November 18, 2026 — Claude — PR 139 review round 1 (D459)
+
+**Changed:** `apps/desktop/src/renderer/app/App.tsx` (the brand reads `me` directly: `useMe` is keyed on the account and disabled without one, so the extra account guards went), `apps/desktop/test/renderer/app.test.tsx` (the file's `afterEach` removes the PC's remembered look after every test, so a failing brand test cannot leak it). Three findings left unchanged with reasons in the PR's review record: the look while the account loads (D459's ruling), a stale key from D452's rule (never shipped), and the `Providers` fallback (the sign-in page tests use it).
+
+**Decision source:** no new decision.
+
+**Verification:** `pnpm test:desktop` 1394 passed (100 files); `pnpm typecheck` exit 0.
+
+**Open questions / blockers:** none.
+
+**Next action:** review the new head, then the user's choice of how PR 139 merges.
+
+**Commit or PR / uncommitted work:** branch `feat/theme-follow-device`, PR 139.
+
+## November 18, 2026 — Claude — PR 139 review round 2 (D458, D459)
+
+**Changed:** `apps/desktop/test/renderer/app.test.tsx` (a fresh install on a dark device opens the window dark: pins D458 through `Root`, not only `readThemePreference`; checked by making `Root` start on light, when it failed), `apps/desktop/src/renderer/app/brand.ts` (the comment names every PC that shows GymBro). Five findings left unchanged with reasons in the PR's review record; among them, an inactive member keeps Gold's look, because inactivity is a separate flag and their admission stays `admitted`.
+
+**Decision source:** no new decision.
+
+**Verification:** `pnpm test:desktop` 1395 passed (100 files); `pnpm typecheck` exit 0. One earlier full run had one failure in `test/main/auth.test.ts` (`a_tile_without_a_sign_in_phone_uses_the_verified_phone_of_me`): the log shows the tile write failing ("could not name the remembered user"), the known EPERM on the remembered store's temp-file rename (third time; it ran beside the local CI's database tests). Three runs of that file passed (77 each), then the full run above.
+
+**Open questions / blockers:** none new. The remembered store's rename still wants a retry on EPERM/EBUSY (a separate follow-up).
+
+**Next action:** review the new head, then the user's choice of how PR 139 merges.
+
+**Commit or PR / uncommitted work:** branch `feat/theme-follow-device`, PR 139.
