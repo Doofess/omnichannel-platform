@@ -11,6 +11,9 @@ export const en = {
 
   'signIn.title': 'Sign in',
   'signIn.phoneInstead': 'Sign in with a phone number',
+  'legal.agree': 'By continuing you agree to the {terms} and the {privacy}.',
+  'legal.terms': 'Terms of use',
+  'legal.privacy': 'Privacy policy',
 
   'formOfAddress.title': 'How should we address you?',
   'formOfAddress.subtitle':

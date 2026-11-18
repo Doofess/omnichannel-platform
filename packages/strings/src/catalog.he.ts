@@ -29,6 +29,10 @@ export const he: Record<StringKey, HeEntry> = {
 
   'signIn.title': 'כניסה', // verbatim (S-01 title)
   'signIn.phoneInstead': 'כניסה עם מספר טלפון',
+  // D453: the line under "Send code" and the Settings entries; wording approved by the user 2026-11-18.
+  'legal.agree': 'המשך הכניסה מהווה הסכמה ל{terms} ול{privacy}.',
+  'legal.terms': 'תנאי השימוש',
+  'legal.privacy': 'מדיניות הפרטיות',
 
   'formOfAddress.title': 'איך לפנות אליך?', // verbatim (S-08 title)
   'formOfAddress.subtitle': 'הבחירה קובעת רק את הניסוח בעברית. ניתן לשנות אותה בכל עת במסך "הגדרות".',

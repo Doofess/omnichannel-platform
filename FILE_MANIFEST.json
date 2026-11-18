@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 344013,
-      "sha256": "6d8c46dea7e2fe4f5996d7a6a35d51e846acacfa8756bd6c19358156a33efe6b"
+      "bytes": 347165,
+      "sha256": "c74e76d7eadf9bbb7b7c3862c1b2588bbdeb3db02904427bddb8f7bd4d08f86e"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 43341,
-      "sha256": "f40b8826f2325ac0608622c9303cde2bd58b7e4713030158fa5724a6c75c5edc"
+      "bytes": 43489,
+      "sha256": "ab71850653b23e233cb351fa8ed78a6fb58a61823aef45d5a6e56478814b89fc"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 56198,
-      "sha256": "c0779b288d8d332109ccda47c1bf14418ffb580061c1c03958e669abb4e89439"
+      "bytes": 56486,
+      "sha256": "0879854700670c9bf7951d430c76594858ae7843c2b14b9c9dd93f833779b441"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1585,8 +1585,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 10664,
-      "sha256": "d57525fea9b74c26b8e59516058e07ef4f8c79ee0bec09fee1c7aae90b416cc8"
+      "bytes": 15820,
+      "sha256": "bbf733f2009818564f1e6306d022bdfd47e38b5b67b55eb5e92f2a9c4a1fb7a1"
     },
     {
       "path": "packages/strings/tsconfig.json",
@@ -3227,6 +3227,11 @@
       "path": "docs/superpowers/plans/2026-11-17-android-change-list-4.md",
       "bytes": 17641,
       "sha256": "6142264611ea1d6efde7d6d1063b961a814deeef8c4894e6a733ae527052feee"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-18-android-change-list-5.md",
+      "bytes": 18972,
+      "sha256": "b679b26c57b76a297df6cd3eb23c8d86f56be48a23ebe3ec2e8a2e8c8cd0eac4"
     }
   ]
 }
