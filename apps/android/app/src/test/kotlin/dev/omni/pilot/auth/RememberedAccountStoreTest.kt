@@ -1,6 +1,7 @@
 package dev.omni.pilot.auth
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -96,6 +97,62 @@ class RememberedAccountStoreTest {
         s.remember("a2", "+972509700002", "Eli")
         assertNotEquals(before, prefs.getString("remembered.sealed.v1", null))
         assertEquals("a2", store().account.value!!.accountId)
+    }
+
+    /** Delegates to [real]; while [failCommit] is set an editor's commit() returns false and writes nothing. */
+    private class FailingCommitPrefs(private val real: SharedPreferences) : SharedPreferences by real {
+        var failCommit = false
+
+        override fun edit(): SharedPreferences.Editor {
+            val editor = real.edit()
+            return object : SharedPreferences.Editor by editor {
+                override fun commit(): Boolean = if (failCommit) false else editor.commit()
+            }
+        }
+    }
+
+    @Test fun forgetWhoseCommitFailsLeavesTheStateMatchingTheDisk() = runBlocking {
+        val failing = FailingCommitPrefs(prefs)
+        val s = SealedRememberedAccountStore(failing, FakeSecretBox())
+        s.remember("a1", "+972509700001", "Dana")
+        val before = s.account.value
+        failing.failCommit = true
+        s.forget()
+        assertEquals(before, s.account.value)
+        assertEquals("a1", store().account.value!!.accountId)
+    }
+
+    @Test fun rememberWhoseCommitFailsLeavesTheStateMatchingTheDisk() = runBlocking {
+        val failing = FailingCommitPrefs(prefs)
+        val s = SealedRememberedAccountStore(failing, FakeSecretBox())
+        s.remember("a1", "+972509700001", "Dana")
+        val before = s.account.value
+        failing.failCommit = true
+        s.remember("a2", "+972509700002", "Eli")
+        assertEquals(before, s.account.value)
+        assertEquals("a1", store().account.value!!.accountId)
+    }
+
+    @Test fun rememberOnlyIfFalseWritesNothing() = runBlocking {
+        val s = store()
+        s.remember("a1", "+972509700001", "Dana", onlyIf = { false })
+        assertNull(s.account.value)
+        assertFalse(prefs.contains("remembered.sealed.v1"))
+        s.remember("a1", "+972509700001", "Dana")
+        val before = prefs.getString("remembered.sealed.v1", null)
+        s.remember("a2", "+972509700002", "Eli", onlyIf = { false })
+        assertEquals("a1", s.account.value!!.accountId)
+        assertEquals(before, prefs.getString("remembered.sealed.v1", null))
+        assertEquals("a1", store().account.value!!.accountId)
+    }
+
+    @Test fun inMemoryRememberOnlyIfFalseWritesNothing() = runBlocking {
+        val s = InMemoryRememberedAccountStore()
+        s.remember("a1", "+972509700001", "Dana", onlyIf = { false })
+        assertNull(s.account.value)
+        s.remember("a1", "+972509700001", "Dana")
+        s.remember("a2", "+972509700002", "Eli", onlyIf = { false })
+        assertEquals("a1", s.account.value!!.accountId)
     }
 
     @Test fun equalityComparesPhotoBytes() {

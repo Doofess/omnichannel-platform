@@ -52,10 +52,14 @@ class RememberedAccountKeeperTest {
 
     private class Rig(val gate: MutableStateFlow<GateState>, val store: InMemoryRememberedAccountStore, val photos: FakePhotos)
 
-    private fun kotlinx.coroutines.test.TestScope.rig(photos: FakePhotos = FakePhotos(), stored: ActingRole? = null): Rig {
+    private fun kotlinx.coroutines.test.TestScope.rig(
+        photos: FakePhotos = FakePhotos(),
+        stored: ActingRole? = null,
+        sessionEnded: () -> Boolean = { false },
+    ): Rig {
         val gate = MutableStateFlow(state(null))
         val store = InMemoryRememberedAccountStore()
-        RememberedAccountKeeper(gate, store, photos, { stored }, "b1", backgroundScope).also {
+        RememberedAccountKeeper(gate, store, photos, { stored }, "b1", backgroundScope, sessionEnded).also {
             it.start()
             it.start()
         }
@@ -69,6 +73,19 @@ class RememberedAccountKeeperTest {
         assertEquals("a1", a.accountId)
         assertEquals("+972509700001", a.phoneE164)
         assertEquals("Dana", a.name)
+    }
+
+    @Test fun answerWhileTheSessionHasEndedRemembersNothingAndFetchesNoPhoto() = runTest(UnconfinedTestDispatcher()) {
+        var ended = true
+        val photos = FakePhotos { PhotoAnswer.Found(byteArrayOf(9, 8)) }
+        val r = rig(photos, sessionEnded = { ended })
+        r.gate.value = state(me())
+        assertNull(r.store.account.value)
+        assertEquals(0, photos.calls)
+        ended = false
+        r.gate.value = state(me(staffName = "Dana Levi"))
+        assertEquals("a1", r.store.account.value!!.accountId)
+        assertEquals(1, photos.calls)
     }
 
     @Test fun meWithoutVerifiedPhoneChangesNothing() = runTest(UnconfinedTestDispatcher()) {
@@ -203,12 +220,12 @@ class RememberedAccountKeeperTest {
     /** A store that refuses to write (the Keystore failing to seal) a set number of times, then works. */
     private class FailingStore(var failures: Int, private val inner: InMemoryRememberedAccountStore = InMemoryRememberedAccountStore()) :
         RememberedAccountStore by inner {
-        override suspend fun remember(accountId: String, phoneE164: String, name: String?) {
+        override suspend fun remember(accountId: String, phoneE164: String, name: String?, onlyIf: () -> Boolean) {
             if (failures > 0) {
                 failures--
                 throw IllegalStateException("seal failed")
             }
-            inner.remember(accountId, phoneE164, name)
+            inner.remember(accountId, phoneE164, name, onlyIf)
         }
 
         override suspend fun setPhoto(accountId: String, jpeg: ByteArray?) {

@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
  * Keeps the [store] current from the gate's `/me` answers (L19, D455): every answer with a verified number updates the
  * entry; an answer without one, and a signed-out state, change nothing. For staff it also keeps a small copy of the card
  * photo, fetched at most once per app process per account (a failed fetch is tried again on the next answer), and drops
- * it once an answer shows no staff role there. Started once by the app graph, never from a screen.
+ * it once an answer shows no staff role there. While [sessionEnded] is true it does none of this, so an answer in flight
+ * when a session ends cannot undo the forgetting. Started once by the app graph, never from a screen.
  */
 class RememberedAccountKeeper(
     private val gate: StateFlow<GateState>,
@@ -27,6 +28,7 @@ class RememberedAccountKeeper(
     private val storedRole: suspend () -> ActingRole?,
     private val pilotBranchId: String,
     private val scope: CoroutineScope,
+    private val sessionEnded: () -> Boolean = { false },
 ) {
     private val started = AtomicBoolean(false)
     private val fetched: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -46,7 +48,9 @@ class RememberedAccountKeeper(
                 try {
                     val roles = rolesAt(me, pilotBranchId)
                     val name = displayNameFor(me, pilotBranchId, resolveActingRole(roles, storedRole()))
-                    store.remember(me.account_id, phone, name)
+                    // A session the server ended is being forgotten: this answer, already in flight, must not put the person back.
+                    store.remember(me.account_id, phone, name, onlyIf = { !sessionEnded() })
+                    if (sessionEnded()) return@collect
                     val staffRole = roles.firstOrNull { it.isStaff() }
                     val hasStaffId = me.branches.firstOrNull { it.branch_id == pilotBranchId }?.staff_id != null
                     if (hasStaffId && staffRole != null) {

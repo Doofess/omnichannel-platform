@@ -4640,3 +4640,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the user's check of L19 on the emulator, then L20.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-7`, PR 137.
+
+## November 18, 2026 — Claude — L19 review round 2 (PR 137, D455)
+
+**Changed:** `apps/android/app/src/main/kotlin/dev/omni/pilot/auth/RememberedAccount.kt` (the state changes only when the write reaches the disk; `remember` takes an `onlyIf` checked under the store's lock), `onboarding/RememberedAccountKeeper.kt` (no remembering while the session has ended), `AppGraph.kt` (passes `AuthRepository.sessionEnded`). Tests: `RememberedAccountStoreTest`, `RememberedAccountKeeperTest`. Documents: D455 implementation note 7 (what Windows does instead, D431).
+
+**Decision source:** the `/code-review high` findings of PR 137 round 2; the triage is the PR comment. No new user decision.
+
+**Verification:** `bash scripts/android-gate.sh` exit 0: 2285 tests passed, the debug APK built, the drift checks ok. The new tests were seen failing before their fixes.
+
+**Open questions / blockers:** none new.
+
+**Next action:** the user's check of L19 on the emulator, then L20.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-7`, PR 137.

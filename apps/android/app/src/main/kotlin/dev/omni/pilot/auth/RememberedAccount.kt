@@ -31,8 +31,12 @@ class RememberedAccount(val accountId: String, val phoneE164: String, val name: 
 interface RememberedAccountStore {
     val account: StateFlow<RememberedAccount?>
 
-    /** Another account replaces the entry (and drops its photo); the same account keeps the photo. */
-    suspend fun remember(accountId: String, phoneE164: String, name: String?)
+    /**
+     * Another account replaces the entry (and drops its photo); the same account keeps the photo. [onlyIf] is evaluated
+     * under the store's own lock, right before the write, and nothing is written when it returns false: a caller that
+     * decided earlier (a `/me` answer) uses it to withdraw if the world changed meanwhile (a session that ended).
+     */
+    suspend fun remember(accountId: String, phoneE164: String, name: String?, onlyIf: () -> Boolean = { true })
 
     /** Ignored unless [accountId] is the remembered one, so a late download for the previous account lands nowhere; null removes the photo. */
     suspend fun setPhoto(accountId: String, jpeg: ByteArray?)
@@ -76,12 +80,13 @@ class SealedRememberedAccountStore(private val prefs: SharedPreferences, private
             val sealed = box.seal(json.encodeToString(Blob.serializer(), blob).toByteArray(Charsets.UTF_8))
             editor.putString(KEY, Base64.encodeToString(sealed, Base64.NO_WRAP))
         }
-        editor.commit()
-        state.value = entry
+        // A failed commit leaves the disk as it was, so the screen keeps matching it (a forget that did not land must not hide the card).
+        if (editor.commit()) state.value = entry
     }
 
-    override suspend fun remember(accountId: String, phoneE164: String, name: String?) = lock.withLock {
+    override suspend fun remember(accountId: String, phoneE164: String, name: String?, onlyIf: () -> Boolean) = lock.withLock {
         withContext(Dispatchers.IO) {
+            if (!onlyIf()) return@withContext
             val current = state.value
             val photo = if (current?.accountId == accountId) current.photo else null
             val next = RememberedAccount(accountId, phoneE164, name, photo)
@@ -113,7 +118,8 @@ class InMemoryRememberedAccountStore(initial: RememberedAccount? = null) : Remem
     private val state = MutableStateFlow(initial)
     override val account: StateFlow<RememberedAccount?> = state.asStateFlow()
 
-    override suspend fun remember(accountId: String, phoneE164: String, name: String?) {
+    override suspend fun remember(accountId: String, phoneE164: String, name: String?, onlyIf: () -> Boolean) {
+        if (!onlyIf()) return
         val current = state.value
         val photo = if (current?.accountId == accountId) current.photo else null
         state.value = RememberedAccount(accountId, phoneE164, name, photo)
