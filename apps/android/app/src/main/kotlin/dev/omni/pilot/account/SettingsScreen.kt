@@ -178,7 +178,7 @@ fun SettingsScreen(
     }
 }
 
-private fun roleKey(role: ActingRole): String = when (role) {
+internal fun roleKey(role: ActingRole): String = when (role) {
     ActingRole.member -> K.ACCOUNT_ROLE_MEMBER
     ActingRole.trainer -> K.ACCOUNT_ROLE_TRAINER
     ActingRole.consultant -> K.ACCOUNT_ROLE_CONSULTANT

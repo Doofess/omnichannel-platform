@@ -3,7 +3,6 @@ package dev.omni.pilot.onboarding
 import dev.omni.pilot.api.model.Locale
 import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.auth.SessionStatus
-import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
@@ -68,7 +67,6 @@ class PhoneViewModelTest {
             calls = IdempotentCall(),
             clock = { now },
             installationId = { installId },
-            pilotBranchId = "b1",
             finisher = SignInFinisher(env.auth, checker, env.gate, env.scope),
             desk = desk,
             scope = scope,
@@ -434,26 +432,5 @@ class PhoneViewModelTest {
         assertNull(s.challengeId)
         assertEquals(0, s.countdownSeconds)
         assertNotEquals("", s.phone)
-    }
-
-    @Test fun `branch_link_comes_from_the_public_branch`() = runTest {
-        val path = "/public/branches/b1"
-        val https = BranchFixtures.json().replace(""""whatsapp_url":null""", """"whatsapp_url":"https://wa.me/972500000000"""")
-        env.fake.on("GET", path, Answer.ok(https))
-        val vm = vm(backgroundScope)
-        assertNull(vm.state.value.whatsappUrl)
-        vm.loadBranchLink()
-        assertEquals("https://wa.me/972500000000", vm.state.value.whatsappUrl)
-
-        env.fake.on("GET", path, Answer.NetworkFailure)
-        val failed = vm(backgroundScope)
-        failed.loadBranchLink()
-        assertNull(failed.state.value.whatsappUrl)
-
-        val http = BranchFixtures.json().replace(""""whatsapp_url":null""", """"whatsapp_url":"http://wa.me/972500000000"""")
-        env.fake.on("GET", path, Answer.ok(http))
-        val insecure = vm(backgroundScope)
-        insecure.loadBranchLink()
-        assertNull(insecure.state.value.whatsappUrl)
     }
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { STAFF_ORDER } from '@omni/client-core/roles';
 import type { RememberedUser } from '../shared/bridge';
 
 export const MAX_REMEMBERED = 4;
@@ -12,7 +13,14 @@ export interface RememberedCrypto {
   decrypt(encrypted: Buffer): Promise<string>;
 }
 
-export type RememberedProfile = Pick<RememberedUser, 'accountId' | 'displayName' | 'photoDataUrl'>;
+/** The branch names are optional: `undefined` keeps what the record holds, a value or null replaces it (D456). */
+export type RememberedProfile = Pick<RememberedUser, 'accountId' | 'displayName' | 'photoDataUrl'> & {
+  branchNameHe?: string | null | undefined;
+  branchNameEn?: string | null | undefined;
+  /** Same rule: `undefined` keeps the stored value (D457). */
+  staffRoles?: string[] | undefined;
+  formOfAddress?: RememberedUser['formOfAddress'] | undefined;
+};
 
 type Entry = RememberedUser & { deviceToken: string; expiresAt: string };
 type Contents = { installId: string; users: Entry[] };
@@ -31,6 +39,10 @@ export interface RememberedStore {
 }
 
 const isString = (v: unknown): v is string => typeof v === 'string';
+const FORMS: readonly string[] = ['masculine', 'feminine', 'prefer_not_to_say'];
+const parseForm = (v: unknown): RememberedUser['formOfAddress'] => (isString(v) && FORMS.includes(v) ? (v as RememberedUser['formOfAddress']) : null);
+const parseRoles = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((r): r is string => isString(r) && (STAFF_ORDER as readonly string[]).includes(r)) : [];
 
 function parseEntry(raw: unknown): Entry | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -39,10 +51,18 @@ function parseEntry(raw: unknown): Entry | null {
   if (!isString(e.deviceToken) || !isString(e.expiresAt) || Number.isNaN(Date.parse(e.expiresAt))) return null;
   const photo = e.photoDataUrl;
   if (photo !== null && !isString(photo)) return null;
+  // Records written before D456 have no branch names; they load with none. A name of any other type is dropped on its
+  // own: it only labels the tile, so it never costs the person their quick sign-in.
+  const branchNameHe = isString(e.branchNameHe) ? e.branchNameHe : null;
+  const branchNameEn = isString(e.branchNameEn) ? e.branchNameEn : null;
   return {
     accountId: e.accountId,
     displayName: e.displayName,
     photoDataUrl: photo ?? null,
+    branchNameHe,
+    branchNameEn,
+    staffRoles: parseRoles(e.staffRoles),
+    formOfAddress: parseForm(e.formOfAddress),
     lastUsedAt: e.lastUsedAt,
     deviceToken: e.deviceToken,
     expiresAt: e.expiresAt,
@@ -125,7 +145,19 @@ export function createRememberedStore(
     upsert: (user, deviceToken, expiresAt) =>
       serial(async () => {
         const { contents } = await load();
-        const entry: Entry = { ...user, lastUsedAt: new Date(now()).toISOString(), deviceToken, expiresAt };
+        const old = contents.users.find((u) => u.accountId === user.accountId);
+        const entry: Entry = {
+          accountId: user.accountId,
+          displayName: user.displayName,
+          photoDataUrl: user.photoDataUrl,
+          branchNameHe: user.branchNameHe === undefined ? (old?.branchNameHe ?? null) : user.branchNameHe,
+          branchNameEn: user.branchNameEn === undefined ? (old?.branchNameEn ?? null) : user.branchNameEn,
+          staffRoles: user.staffRoles === undefined ? (old?.staffRoles ?? []) : user.staffRoles,
+          formOfAddress: user.formOfAddress === undefined ? (old?.formOfAddress ?? null) : user.formOfAddress,
+          lastUsedAt: new Date(now()).toISOString(),
+          deviceToken,
+          expiresAt,
+        };
         contents.users = front(contents.users, entry);
         await write(contents);
       }),

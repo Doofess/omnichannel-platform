@@ -2,6 +2,9 @@ package dev.omni.pilot.auth
 
 import android.content.SharedPreferences
 import android.util.Base64
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.FormOfAddress
+import dev.omni.pilot.strings.Lang
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,17 +17,46 @@ import kotlinx.serialization.json.Json
 
 /**
  * The account the sign-in screen offers again (L19, D455): who it was, the verified number, the name Settings shows and,
- * for staff, a small JPEG of the card photo. [equals] compares [photo] by content; [toString] never shows the entry.
+ * for staff, a small JPEG of the card photo. [role] is the staff role the person last worked as (null for a member) and
+ * [form] their own form of address, which the card's role label follows (D457). [equals] compares [photo] by content;
+ * [toString] never shows the entry.
  */
-class RememberedAccount(val accountId: String, val phoneE164: String, val name: String?, val photo: ByteArray?) {
+class RememberedAccount(
+    val accountId: String,
+    val phoneE164: String,
+    val name: String?,
+    val photo: ByteArray?,
+    val branch: BranchName? = null,
+    val role: ActingRole? = null,
+    val form: FormOfAddress? = null,
+) {
+    /**
+     * A copy with the given fields changed: each keeps the current value unless passed, so null clears it. The identity,
+     * number, name and form never change here.
+     */
+    internal fun with(
+        photo: ByteArray? = this.photo,
+        branch: BranchName? = this.branch,
+        role: ActingRole? = this.role,
+    ): RememberedAccount = RememberedAccount(accountId, phoneE164, name, photo, branch, role, form)
+
     override fun equals(other: Any?): Boolean =
         other is RememberedAccount && accountId == other.accountId && phoneE164 == other.phoneE164 &&
-            name == other.name && photo.contentEquals(other.photo)
+            name == other.name && photo.contentEquals(other.photo) && branch == other.branch && role == other.role && form == other.form
 
-    override fun hashCode(): Int = ((accountId.hashCode() * 31 + phoneE164.hashCode()) * 31 + (name?.hashCode() ?: 0)) * 31 +
-        (photo?.contentHashCode() ?: 0)
+    override fun hashCode(): Int = ((((accountId.hashCode() * 31 + phoneE164.hashCode()) * 31 + (name?.hashCode() ?: 0)) * 31 +
+        (photo?.contentHashCode() ?: 0)) * 31 + (branch?.hashCode() ?: 0)).let { (it * 31 + (role?.hashCode() ?: 0)) * 31 + (form?.hashCode() ?: 0) }
 
     override fun toString(): String = "RememberedAccount(<redacted>)"
+}
+
+/** The pilot branch's names in both languages, as the public branch page gives them (D456). */
+data class BranchName(val he: String, val en: String)
+
+/** The name in the screen's language; a blank one falls back to the other, both blank gives null. */
+fun BranchName.shownIn(lang: Lang): String? {
+    val (first, second) = if (lang == Lang.he) he to en else en to he
+    return first.takeIf { it.isNotBlank() } ?: second.takeIf { it.isNotBlank() }
 }
 
 /** The one remembered account of this phone. */
@@ -32,22 +64,41 @@ interface RememberedAccountStore {
     val account: StateFlow<RememberedAccount?>
 
     /**
-     * Another account replaces the entry (and drops its photo); the same account keeps the photo. [onlyIf] is evaluated
+     * Another account replaces the entry (and drops its photo and branch); the same account keeps them. [role] and [form]
+     * are always written from the call. [onlyIf] is evaluated
      * under the store's own lock, right before the write, and nothing is written when it returns false: a caller that
      * decided earlier (a `/me` answer) uses it to withdraw if the world changed meanwhile (a session that ended).
      */
-    suspend fun remember(accountId: String, phoneE164: String, name: String?, onlyIf: () -> Boolean = { true })
+    suspend fun remember(
+        accountId: String, phoneE164: String, name: String?, role: ActingRole? = null, form: FormOfAddress? = null,
+        onlyIf: () -> Boolean = { true },
+    )
 
     /** Ignored unless [accountId] is the remembered one, so a late download for the previous account lands nowhere; null removes the photo. */
     suspend fun setPhoto(accountId: String, jpeg: ByteArray?)
+
+    /** As [setPhoto], for the branch name; null removes it. */
+    suspend fun setBranch(accountId: String, branch: BranchName?)
+
+    /** As [setPhoto], for the role the card shows (a staff role; null for a member). */
+    suspend fun setRole(accountId: String, role: ActingRole?)
 
     suspend fun forget()
 }
 
 @Serializable
-private class Blob(val accountId: String, val phoneE164: String, val name: String? = null, val photo: String? = null)
+private class Blob(
+    val accountId: String, val phoneE164: String, val name: String? = null, val photo: String? = null,
+    val branchHe: String? = null, val branchEn: String? = null, val role: String? = null, val form: String? = null,
+)
 
-private fun Blob.toAccount() = RememberedAccount(accountId, phoneE164, name, photo?.let { Base64.decode(it, Base64.NO_WRAP) })
+private fun Blob.toAccount() = RememberedAccount(
+    accountId, phoneE164, name, photo?.let { Base64.decode(it, Base64.NO_WRAP) },
+    if (branchHe == null && branchEn == null) null else BranchName(branchHe.orEmpty(), branchEn.orEmpty()),
+    // An unknown or missing value loads as null: the entry is never dropped for it.
+    ActingRole.entries.firstOrNull { it.wire == role }?.takeIf { role != null },
+    FormOfAddress.entries.firstOrNull { it.name == form }?.takeIf { form != null },
+)
 
 /**
  * Sealed by a [SecretBox] before it reaches [prefs] (the `omni.remembered` file). The blob is read once, synchronously,
@@ -76,7 +127,8 @@ class SealedRememberedAccountStore(private val prefs: SharedPreferences, private
         if (entry == null) {
             editor.remove(KEY)
         } else {
-            val blob = Blob(entry.accountId, entry.phoneE164, entry.name, entry.photo?.let { Base64.encodeToString(it, Base64.NO_WRAP) })
+            val blob = Blob(entry.accountId, entry.phoneE164, entry.name, entry.photo?.let { Base64.encodeToString(it, Base64.NO_WRAP) },
+                entry.branch?.he, entry.branch?.en, entry.role?.wire, entry.form?.name)
             val sealed = box.seal(json.encodeToString(Blob.serializer(), blob).toByteArray(Charsets.UTF_8))
             editor.putString(KEY, Base64.encodeToString(sealed, Base64.NO_WRAP))
         }
@@ -84,12 +136,14 @@ class SealedRememberedAccountStore(private val prefs: SharedPreferences, private
         if (editor.commit()) state.value = entry
     }
 
-    override suspend fun remember(accountId: String, phoneE164: String, name: String?, onlyIf: () -> Boolean) = lock.withLock {
+    override suspend fun remember(
+        accountId: String, phoneE164: String, name: String?, role: ActingRole?, form: FormOfAddress?, onlyIf: () -> Boolean,
+    ) = lock.withLock {
         withContext(Dispatchers.IO) {
             if (!onlyIf()) return@withContext
             val current = state.value
-            val photo = if (current?.accountId == accountId) current.photo else null
-            val next = RememberedAccount(accountId, phoneE164, name, photo)
+            val same = current?.accountId == accountId
+            val next = RememberedAccount(accountId, phoneE164, name, if (same) current.photo else null, if (same) current.branch else null, role, form)
             if (next != current) write(next)
         }
     }
@@ -98,7 +152,27 @@ class SealedRememberedAccountStore(private val prefs: SharedPreferences, private
         withContext(Dispatchers.IO) {
             val current = state.value
             if (current != null && current.accountId == accountId) {
-                val next = RememberedAccount(current.accountId, current.phoneE164, current.name, jpeg)
+                val next = current.with(photo = jpeg)
+                if (next != current) write(next)
+            }
+        }
+    }
+
+    override suspend fun setBranch(accountId: String, branch: BranchName?) = lock.withLock {
+        withContext(Dispatchers.IO) {
+            val current = state.value
+            if (current != null && current.accountId == accountId) {
+                val next = current.with(branch = branch)
+                if (next != current) write(next)
+            }
+        }
+    }
+
+    override suspend fun setRole(accountId: String, role: ActingRole?) = lock.withLock {
+        withContext(Dispatchers.IO) {
+            val current = state.value
+            if (current != null && current.accountId == accountId) {
+                val next = current.with(role = role)
                 if (next != current) write(next)
             }
         }
@@ -118,16 +192,28 @@ class InMemoryRememberedAccountStore(initial: RememberedAccount? = null) : Remem
     private val state = MutableStateFlow(initial)
     override val account: StateFlow<RememberedAccount?> = state.asStateFlow()
 
-    override suspend fun remember(accountId: String, phoneE164: String, name: String?, onlyIf: () -> Boolean) {
+    override suspend fun remember(
+        accountId: String, phoneE164: String, name: String?, role: ActingRole?, form: FormOfAddress?, onlyIf: () -> Boolean,
+    ) {
         if (!onlyIf()) return
         val current = state.value
-        val photo = if (current?.accountId == accountId) current.photo else null
-        state.value = RememberedAccount(accountId, phoneE164, name, photo)
+        val same = current?.accountId == accountId
+        state.value = RememberedAccount(accountId, phoneE164, name, if (same) current.photo else null, if (same) current.branch else null, role, form)
     }
 
     override suspend fun setPhoto(accountId: String, jpeg: ByteArray?) {
         val current = state.value ?: return
-        if (current.accountId == accountId) state.value = RememberedAccount(current.accountId, current.phoneE164, current.name, jpeg)
+        if (current.accountId == accountId) state.value = current.with(photo = jpeg)
+    }
+
+    override suspend fun setBranch(accountId: String, branch: BranchName?) {
+        val current = state.value ?: return
+        if (current.accountId == accountId) state.value = current.with(branch = branch)
+    }
+
+    override suspend fun setRole(accountId: String, role: ActingRole?) {
+        val current = state.value ?: return
+        if (current.accountId == accountId) state.value = current.with(role = role)
     }
 
     override suspend fun forget() {

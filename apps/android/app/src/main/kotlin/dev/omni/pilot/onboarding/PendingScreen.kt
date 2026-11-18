@@ -6,7 +6,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.model.AdmissionResultState
@@ -36,7 +35,7 @@ data class PendingState(
     val countdownSeconds: Int = 0,
 )
 
-/** S-03. The verified phone is not registered at the branch yet: wait, message the branch, or check again. */
+/** S-03. The verified phone is not registered at the branch yet: wait or check again (no branch links, D456). */
 class PendingViewModel(
     private val checker: AdmissionChecker,
     clock: () -> Long,
@@ -44,9 +43,6 @@ class PendingViewModel(
 ) {
     private val _state = MutableStateFlow(PendingState())
     val state: StateFlow<PendingState> = _state.asStateFlow()
-
-    /** The branch's WhatsApp link exists only in an admission answer. */
-    val lastAdmission = checker.last
 
     private val countdown = Countdown(scope, clock) { s -> _state.update { it.copy(countdownSeconds = s) } }
     private val inFlight = AtomicBoolean(false)
@@ -69,16 +65,11 @@ class PendingViewModel(
 }
 
 @Composable
-fun PendingScreen(vm: PendingViewModel, onSignOut: () -> Unit, modifier: Modifier = Modifier, onOpenBranch: () -> Unit = {}) {
+fun PendingScreen(vm: PendingViewModel, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
-    val admission by vm.lastAdmission.collectAsState()
     val ctx = LocalStrings.current
     val scope = rememberCoroutineScope()
-    val uriHandler = LocalUriHandler.current
     val running = state.countdownSeconds > 0
-
-    // Only a web link to the branch is opened: anything else (http, another scheme, nothing) is not offered.
-    val whatsapp = admission?.branch_whatsapp_url?.takeIf { it.startsWith("https://") }
 
     Screen(title = str(K.PENDING_TITLE), modifier = modifier) {
         Text(str(K.PENDING_BODY), color = LocalOmniColors.current.text)
@@ -87,14 +78,6 @@ fun PendingScreen(vm: PendingViewModel, onSignOut: () -> Unit, modifier: Modifie
         }
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
         if (running) MutedText(str(K.COMMON_TRY_AGAIN_IN, "seconds" to state.countdownSeconds), Modifier.testTag("countdown"))
-        if (whatsapp != null) {
-            OmniButton(
-                str(K.PENDING_WHATSAPP),
-                onClick = { uriHandler.openUri(whatsapp) },
-                variant = ButtonVariant.Secondary,
-                modifier = Modifier.testTag("whatsapp"),
-            )
-        }
         OmniButton(
             str(K.PENDING_CHECK_AGAIN),
             onClick = { scope.launch { vm.checkAgain() } },
@@ -102,7 +85,6 @@ fun PendingScreen(vm: PendingViewModel, onSignOut: () -> Unit, modifier: Modifie
             enabled = !running,
             modifier = Modifier.testTag("check-again"),
         )
-        OmniButton(str(K.BRANCH_OPEN), onClick = onOpenBranch, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("branch-open"))
         OmniButton(str(K.ACCOUNT_SIGN_OUT), onClick = onSignOut, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("sign-out"))
     }
 }

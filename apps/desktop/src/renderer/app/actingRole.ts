@@ -24,6 +24,12 @@ function write(accountId: string, role: StaffRole): void {
   }
 }
 
+/** The role a tile shows for an account: the stored choice while still held, else the highest (as `useActingRole`). */
+export function storedActingRole(accountId: string, staffRoles: readonly string[]): StaffRole | null {
+  const held = STAFF_ORDER.filter((r) => staffRoles.includes(r));
+  return resolveActingRole(held, read(accountId)) as StaffRole | null;
+}
+
 /**
  * The role this window acts as. The desktop is staff-only, so `member` is left out; with several staff roles the
  * stored choice is used while it is still held, otherwise the highest (STAFF_ORDER).

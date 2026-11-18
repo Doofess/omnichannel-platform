@@ -182,6 +182,13 @@ export type RememberedUser = {
   photoDataUrl: string | null;
   /** ISO 8601 instant of the last full or quick sign-in. */
   lastUsedAt: string;
+  /** The pilot branch's names for the tile's branch line (D456); null when not known or no role there. */
+  branchNameHe: string | null;
+  branchNameEn: string | null;
+  /** The staff roles held at the pilot branch, in rank order ([] for none); the tile shows the one last worked as (D457). */
+  staffRoles: string[];
+  /** The person's own form of address, which words their role on the tile (D457). */
+  formOfAddress: 'masculine' | 'feminine' | 'prefer_not_to_say' | null;
 };
 
 export type SessionEndReason = 'signed_out' | 'idle' | 'revoked';

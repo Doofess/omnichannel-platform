@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import type { RememberedUser } from '../../shared/bridge';
+import { storedActingRole } from '../app/actingRole';
 import { useLocale } from '../app/Providers';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
+
+/** The branch name in the screen's language; a missing one falls back to the other, none gives null (D456). */
+function branchLine(u: RememberedUser, lang: 'he' | 'en'): string | null {
+  const [first, second] = lang === 'he' ? [u.branchNameHe, u.branchNameEn] : [u.branchNameEn, u.branchNameHe];
+  return first || second || null;
+}
 
 /**
  * The people this PC remembers (D255): a round 72 px photo with the name under it. A tap starts the quick sign-in;
@@ -21,7 +28,7 @@ export function Remembered({
   onPick: (user: RememberedUser) => void;
   onForget: (user: RememberedUser) => Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, tAbout, lang } = useLocale();
   const [asking, setAsking] = useState<RememberedUser | null>(null);
   const [removing, setRemoving] = useState(false);
 
@@ -41,35 +48,49 @@ export function Remembered({
         {t('auth.remembered.heading')}
       </h2>
       <div className="remembered-row">
-        {users.map((u) => (
-          <div key={u.accountId} className="remembered-item">
-            <button
-              type="button"
-              className="remembered-pick"
-              data-testid="remembered-pick"
-              aria-label={t('auth.remembered.pick', { name: u.displayName })}
-              disabled={busyId !== null}
-              onClick={() => onPick(u)}
-            >
-              {u.photoDataUrl ? (
-                <img className="remembered-photo" src={u.photoDataUrl} alt="" />
-              ) : (
-                <Avatar name={u.displayName} size={72} />
-              )}
-              <span className="remembered-name" dir="auto">{u.displayName}</span>
-            </button>
-            <button
-              type="button"
-              className="remembered-forget"
-              data-testid="remembered-forget"
-              aria-label={t('auth.remembered.forget', { name: u.displayName })}
-              disabled={busyId !== null}
-              onClick={() => setAsking(u)}
-            >
-              <Icon name="x" size={14} />
-            </button>
-          </div>
-        ))}
+        {users.map((u) => {
+          const branch = branchLine(u, lang);
+          const role = storedActingRole(u.accountId, u.staffRoles);
+          return (
+            <div key={u.accountId} className="remembered-item">
+              <button
+                type="button"
+                className="remembered-pick"
+                data-testid="remembered-pick"
+                aria-label={t('auth.remembered.pick', { name: u.displayName })}
+                disabled={busyId !== null}
+                onClick={() => onPick(u)}
+              >
+                {u.photoDataUrl ? (
+                  <img className="remembered-photo" src={u.photoDataUrl} alt="" />
+                ) : (
+                  <Avatar name={u.displayName} size={72} />
+                )}
+                <span className="remembered-name" dir="auto">{u.displayName}</span>
+                {branch ? (
+                  <span className="remembered-branch" data-testid="remembered-branch" dir="auto">
+                    {branch}
+                  </span>
+                ) : null}
+                {role ? (
+                  <span className="remembered-role" data-testid="remembered-role" dir="auto">
+                    {tAbout(u.formOfAddress, `account.role.${role}` as const)}
+                  </span>
+                ) : null}
+              </button>
+              <button
+                type="button"
+                className="remembered-forget"
+                data-testid="remembered-forget"
+                aria-label={t('auth.remembered.forget', { name: u.displayName })}
+                disabled={busyId !== null}
+                onClick={() => setAsking(u)}
+              >
+                <Icon name="x" size={14} />
+              </button>
+            </div>
+          );
+        })}
       </div>
       <Dialog
         open={asking !== null}

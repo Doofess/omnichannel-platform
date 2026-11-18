@@ -5,9 +5,8 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { AuthCard } from './AuthCard';
 import { isFailure, problemCode, retryAfter, useFailureText, useIdempotentCall, useSingleFlight } from './support';
-import { useBranchWhatsApp } from './useBranchWhatsApp';
 
-/** S-03. The verified phone is not registered at the branch yet: wait, message the branch, or check again. */
+/** S-03. The verified phone is not registered at the branch yet: wait or check again (no branch links, D456). */
 export function Pending() {
   const { t } = useLocale();
   const bridge = useBridge();
@@ -17,9 +16,6 @@ export function Pending() {
   const { pending, run } = useSingleFlight();
   const [error, setError] = useState<string | null>(null);
   const [stillPending, setStillPending] = useState(false);
-
-  // Only a web link to the branch is offered; it comes from the public branch page.
-  const whatsapp = useBranchWhatsApp(bridge.branch.pilotBranchId);
 
   const checkAgain = () =>
     run(async () => {
@@ -50,11 +46,6 @@ export function Pending() {
           <Button variant="primary" busy={pending} onClick={() => void checkAgain()}>
             {t('pending.checkAgain')}
           </Button>
-          {whatsapp ? (
-            <a className="btn btn-secondary" href={whatsapp} target="_blank" rel="noreferrer">
-              {t('pending.whatsapp')}
-            </a>
-          ) : null}
           <Button variant="quiet" disabled={pending} onClick={() => void bridge.auth.signOut()}>
             {t('account.signOut')}
           </Button>

@@ -7,7 +7,7 @@ Updated October 19, 2026. **Building is authorized with one plan per subsystem; 
 ## Current pilot access
 
 - History: D091 allowed public account creation through Google or email + password with verification/reset email, Apple later, and dropped magic links; D376 and plan R removed all of it, and sign-in is the WhatsApp code or desk approval only.
-- Every user verifies a phone once by six-digit SMS. Admission requires a staff-pre-registered phone; link by verified phone, never names/emails (D092). Unlisted accounts stay pending with branch WhatsApp and re-check (D093).
+- Every user verifies a phone once by six-digit SMS. Admission requires a staff-pre-registered phone; link by verified phone, never names/emails (D092). Unlisted accounts stay pending with re-check (D093; no branch WhatsApp since D456).
 - Any staff member registers member phones; managers revoke admission and set manual active/inactive status in the app. First manager is seeded directly; changes are audited (D094). One member per E.164 phone, no shared profiles; international numbers/delivery supported (D095).
 - Staff SMS on every sign-in, replaceable by a registered passkey (D096); optional passkey enrollment. Lost phone/all credentials requires in-person manager ID verification, audited record update and old-session/passkey revocation (D097). There is no password or reset email (D376).
 - Inactive members retain existing appointments/history/notices and a rejoin prompt; no new bookings by anyone until reactivated, no automatic cancellation (D098).

@@ -19,6 +19,7 @@ import dev.omni.pilot.media.DiskImageCache
 import dev.omni.pilot.media.PdfFile
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.media.clearPicturesOnSessionEnd
+import dev.omni.pilot.onboarding.ApiRememberedBranchSource
 import dev.omni.pilot.onboarding.ApiRememberedPhotoSource
 import dev.omni.pilot.onboarding.DeskTicketStore
 import dev.omni.pilot.onboarding.RememberedAccountKeeper
@@ -158,10 +159,12 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
                 gate = g.state,
                 store = remembered,
                 photos = ApiRememberedPhotoSource(api, storage),
+                branches = ApiRememberedBranchSource(api),
                 storedRole = { prefs.actingRole.first() },
                 pilotBranchId = BuildInfo.pilotBranchId,
                 scope = scope,
                 sessionEnded = { authRepository.sessionEnded.value },
+                roleChanges = prefs.actingRole,
             ).start()
         }
     }

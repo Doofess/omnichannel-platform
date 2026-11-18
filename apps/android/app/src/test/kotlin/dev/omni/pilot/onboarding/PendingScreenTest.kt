@@ -57,29 +57,15 @@ class PendingScreenTest {
         rule.onNodeWithTag("still-pending").assertTextEquals(hebrew(K.PENDING_STILL_PENDING))
     }
 
-    @Test fun `the WhatsApp button shows only for an https branch_whatsapp_url`() {
+    @Test fun `the waiting screen offers no branch links`() {
         env.fake.on("POST", "/me/admission-checks", admission("pending", "https://wa.me/972500000000"))
         show()
         assertEquals(false, exists("whatsapp"))
-        rule.onNodeWithTag("check-again").performClick()
-        rule.waitUntil(5_000) { exists("whatsapp") }
-        rule.onNodeWithTag("whatsapp").assertTextEquals(hebrew(K.PENDING_WHATSAPP))
-    }
-
-    @Test fun `an http or missing url hides the WhatsApp button`() {
-        env.fake.on("POST", "/me/admission-checks", admission("pending", "http://wa.me/972500000000"))
-        show()
+        assertEquals(false, exists("branch-open"))
         rule.onNodeWithTag("check-again").performClick()
         rule.waitUntil(5_000) { exists("still-pending") }
         assertEquals(false, exists("whatsapp"))
-    }
-
-    @Test fun `no url at all hides the WhatsApp button`() {
-        env.fake.on("POST", "/me/admission-checks", admission("pending", null))
-        show()
-        rule.onNodeWithTag("check-again").performClick()
-        rule.waitUntil(5_000) { exists("still-pending") }
-        assertEquals(false, exists("whatsapp"))
+        assertEquals(false, exists("branch-open"))
     }
 
     @Test fun `RATE_LIMITED on check again shows a countdown`() {

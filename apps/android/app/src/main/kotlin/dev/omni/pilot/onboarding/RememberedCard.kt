@@ -39,9 +39,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.account.roleKey
 import dev.omni.pilot.auth.RememberedAccount
+import dev.omni.pilot.auth.shownIn
 import dev.omni.pilot.branch.Avatar
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.strings.formFor
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.formatPhone
@@ -55,9 +60,10 @@ internal fun RememberedAccount.shownName(): String = name?.takeIf { it.isNotBlan
  * The remembered account on the sign-in screen (L19, D455): one full-width surface with the photo (56 dp, round), the
  * initials of the name or a person icon, the name and the number, and an x at the end that asks to forget it. A tap on
  * the card calls [onPick]; [enabled] false (a request runs, or the resend wait counts down) makes it do nothing, and
- * [forgetEnabled] false does the same for the x. The name ends in an ellipsis after one line, the number always reads
- * left to right (D439), and the x keeps its 48 dp target inside the card at any font size.
- * Tags: `remembered-card` (the tap area), `remembered-name`, `remembered-phone`, `remembered-forget`.
+ * [forgetEnabled] false does the same for the x. The name ends in an ellipsis after one line, the branch line after two
+ * (so a long branch name cannot push the role out of view), the number always reads left to right (D439), and the x
+ * keeps its 48 dp target inside the card at any font size.
+ * Tags: `remembered-card` (the tap area), `remembered-name`, `remembered-branch` (the branch in the screen's language, then for staff a bullet and their role in their own form of address, D456, D457), `remembered-phone`, `remembered-forget`.
  */
 @Composable
 fun RememberedCard(
@@ -109,6 +115,23 @@ fun RememberedCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val strings = LocalStrings.current
+                // The branch, then a bullet and the role the person last worked as in their own form of address (D457); a member
+                // has no role, so no bullet; an unread branch leaves the role alone.
+                val branchLine = listOfNotNull(
+                    account.branch?.shownIn(strings.lang),
+                    account.role?.let { Strings.tAbout(formFor(account.form?.name), roleKey(it), strings) },
+                ).joinToString(" • ").takeIf { it.isNotEmpty() }
+                if (branchLine != null) {
+                    Text(
+                        branchLine,
+                        modifier = Modifier.testTag("remembered-branch"),
+                        color = c.muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

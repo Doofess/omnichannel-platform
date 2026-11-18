@@ -130,3 +130,100 @@ describe('remembered store', () => {
     expect((await store.list()).length).toBe(3);
   });
 });
+
+describe('remembered store branch names', () => {
+  it('a record without branch names still loads', async () => {
+    const store = open();
+    await store.upsert(user(1), 'token-1', inDays(30));
+    const file = join(dir, 'remembered.bin');
+    const raw = JSON.parse(await fakeCrypto.decrypt(readFileSync(file)));
+    for (const u of raw.users) {
+      delete u.branchNameHe;
+      delete u.branchNameEn;
+    }
+    writeFileSync(file, await fakeCrypto.encrypt(JSON.stringify(raw)));
+    expect(await open().list()).toMatchObject([{ accountId: 'acct-1', branchNameHe: null, branchNameEn: null }]);
+    expect(await open().token('acct-1')).toBe('token-1');
+  });
+
+  it('a branch name of the wrong type drops only that name, never the person', async () => {
+    const store = open();
+    await store.upsert({ ...user(1), branchNameHe: 'לנדמרק', branchNameEn: 'Landmark' }, 'token-1', inDays(30));
+    const file = join(dir, 'remembered.bin');
+    const raw = JSON.parse(await fakeCrypto.decrypt(readFileSync(file)));
+    for (const u of raw.users) {
+      u.branchNameHe = 5;
+      u.branchNameEn = { name: 'Landmark' };
+    }
+    writeFileSync(file, await fakeCrypto.encrypt(JSON.stringify(raw)));
+    expect(await open().list()).toMatchObject([{ accountId: 'acct-1', branchNameHe: null, branchNameEn: null }]);
+    expect(await open().token('acct-1')).toBe('token-1');
+  });
+
+  it('upsert without branch names keeps the stored ones', async () => {
+    const store = open();
+    await store.upsert({ ...user(1), branchNameHe: 'לנדמרק', branchNameEn: 'Landmark' }, 'token-1', inDays(30));
+    await store.upsert(user(1), 'token-1b', inDays(30));
+    expect(await store.list()).toMatchObject([{ branchNameHe: 'לנדמרק', branchNameEn: 'Landmark' }]);
+    await store.upsert({ ...user(1), branchNameHe: null, branchNameEn: 'Landmark 2' }, 'token-1c', inDays(30));
+    expect(await store.list()).toMatchObject([{ branchNameHe: null, branchNameEn: 'Landmark 2' }]);
+  });
+
+  it('a new account starts with no branch names', async () => {
+    const store = open();
+    await store.upsert({ ...user(1), branchNameHe: 'לנדמרק', branchNameEn: 'Landmark' }, 'token-1', inDays(30));
+    await store.upsert(user(2), 'token-2', inDays(30));
+    expect((await store.list())[0]).toMatchObject({ accountId: 'acct-2', branchNameHe: null, branchNameEn: null });
+  });
+});
+
+describe('remembered store staff roles and form of address', () => {
+  const rewrite = async (edit: (u: Record<string, unknown>) => void) => {
+    const file = join(dir, 'remembered.bin');
+    const raw = JSON.parse(await fakeCrypto.decrypt(readFileSync(file)));
+    for (const u of raw.users) edit(u);
+    writeFileSync(file, await fakeCrypto.encrypt(JSON.stringify(raw)));
+  };
+
+  it('staff roles and the form round trip', async () => {
+    const store = open();
+    await store.upsert({ ...user(1), staffRoles: ['manager', 'trainer'], formOfAddress: 'feminine' }, 'token-1', inDays(30));
+    expect(await open().list()).toMatchObject([{ staffRoles: ['manager', 'trainer'], formOfAddress: 'feminine' }]);
+  });
+
+  it('an old record loads with no roles and no form', async () => {
+    const store = open();
+    await store.upsert(user(1), 'token-1', inDays(30));
+    await rewrite((u) => {
+      delete u.staffRoles;
+      delete u.formOfAddress;
+    });
+    expect(await open().list()).toMatchObject([{ accountId: 'acct-1', staffRoles: [], formOfAddress: null }]);
+    expect(await open().token('acct-1')).toBe('token-1');
+  });
+
+  it('bad values drop only themselves, never the person', async () => {
+    const store = open();
+    await store.upsert({ ...user(1), staffRoles: ['manager'], formOfAddress: 'feminine' }, 'token-1', inDays(30));
+    await rewrite((u) => {
+      u.staffRoles = ['manager', 'wizard', 5];
+      u.formOfAddress = 'robot';
+    });
+    expect(await open().list()).toMatchObject([{ accountId: 'acct-1', staffRoles: ['manager'], formOfAddress: null }]);
+    await rewrite((u) => {
+      u.staffRoles = 'manager';
+      u.formOfAddress = 7;
+    });
+    expect(await open().list()).toMatchObject([{ accountId: 'acct-1', staffRoles: [], formOfAddress: null }]);
+    expect(await open().token('acct-1')).toBe('token-1');
+  });
+
+  it('upsert without them keeps the stored ones, a value or null replaces them', async () => {
+    const store = open();
+    await store.upsert({ ...user(1), staffRoles: ['trainer'], formOfAddress: 'masculine' }, 'token-1', inDays(30));
+    await store.upsert(user(1), 'token-1b', inDays(30));
+    expect(await store.list()).toMatchObject([{ staffRoles: ['trainer'], formOfAddress: 'masculine' }]);
+    await store.upsert({ ...user(1), staffRoles: [], formOfAddress: null }, 'token-1c', inDays(30));
+    expect(await store.list()).toMatchObject([{ staffRoles: [], formOfAddress: null }]);
+  });
+});

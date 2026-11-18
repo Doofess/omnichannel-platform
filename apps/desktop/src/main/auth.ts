@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createApiClient, type ApiClientOptions } from '@omni/api-client';
-import { defaultRole, rolesAt } from '@omni/client-core/roles';
+import { defaultRole, rolesAt, STAFF_ORDER } from '@omni/client-core/roles';
 import type {
   BridgeResult,
   DeskState,
@@ -17,6 +17,8 @@ import type { RememberedStore } from './remembered';
 export const TEARDOWN_CAP_MS = 3000;
 const PHOTO_CAP_MS = 5000;
 const PHOTO_MAX_BYTES = 5_000_000;
+/** The tile's branch read gives up after this long: a sign-in waits for the tile, never for a slow branch page. */
+const BRANCH_CAP_MS = 5000;
 
 // ---- the slice of the Supabase client this module uses (the real client satisfies it) -----------------------------
 
@@ -97,8 +99,6 @@ export interface AuthService {
   signOut(): Promise<BridgeResult<null>>;
   /** The API client of the signed-in session, for the API bridge. Null when nobody is signed in. */
   client(): ApiClientLike | null;
-  /** A client with no session, for the few API routes that need none (see `createApiBridge`). */
-  publicClient(): ApiClientLike;
   touch(): void;
   stay(): void;
   setIdleMinutes(minutes: number): void;
@@ -277,9 +277,54 @@ export function createAuthService(deps: AuthDeps): AuthService {
    * The name and photo for a tile. `complete` is false when a read threw (me, the card or the photo fetch), so the
    * caller can tell a degraded profile from a genuine answer; no role at the branch and a hidden photo are genuine.
    */
-  type Profile = { displayName: string; photoDataUrl: string | null; complete: boolean };
+  type Profile = {
+    displayName: string;
+    photoDataUrl: string | null;
+    complete: boolean;
+    /** The pilot branch's names: null with no role there, undefined when the read failed (the record keeps its own). */
+    branchNameHe?: string | null | undefined;
+    branchNameEn?: string | null | undefined;
+    /** The staff roles at the pilot branch and the person's form of address; undefined when the read failed (D457). */
+    staffRoles?: string[] | undefined;
+    formOfAddress?: RememberedUser['formOfAddress'] | undefined;
+  };
   /** The part of a profile that is stored: the `complete` flag never reaches the record. */
-  const stored = ({ displayName, photoDataUrl }: Profile) => ({ displayName, photoDataUrl });
+  const stored = ({ displayName, photoDataUrl, branchNameHe, branchNameEn, staffRoles, formOfAddress }: Profile) => ({
+    displayName,
+    photoDataUrl,
+    branchNameHe,
+    branchNameEn,
+    staffRoles,
+    formOfAddress,
+  });
+
+  type BranchNames = { branchNameHe?: string | null; branchNameEn?: string | null };
+
+  /**
+   * The pilot branch's Hebrew and English names from the public branch page; a blank name is null. A failed read, or
+   * none within [BRANCH_CAP_MS], gives no names, so the record keeps its own. Never rejects.
+   */
+  async function branchNamesOf(s: Session): Promise<BranchNames> {
+    const read = async (): Promise<BranchNames> => {
+      try {
+        const branch = await s.api.publicBranch(config.pilotBranchId);
+        const clean = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+        return { branchNameHe: clean(branch.name_he), branchNameEn: clean(branch.name_en) };
+      } catch (error) {
+        logFailure('could not read the branch name', error);
+        return {};
+      }
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const capped = new Promise<BranchNames>((resolve) => {
+      timer = setTimeout(() => resolve({}), BRANCH_CAP_MS);
+    });
+    try {
+      return await Promise.race([read(), capped]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   async function profileOf(s: Session): Promise<Profile> {
     let me: Awaited<ReturnType<Session['api']['me']>>;
@@ -290,11 +335,18 @@ export function createAuthService(deps: AuthDeps): AuthService {
       return { displayName: maskedPhone(s.phone), photoDataUrl: null, complete: false };
     }
     const fallback = { displayName: maskedPhone(s.phone ?? me.verified_phone_e164), photoDataUrl: null, complete: true };
-    const role = defaultRole(rolesAt(me, config.pilotBranchId));
-    if (!role) return fallback;
+    const held = rolesAt(me, config.pilotBranchId);
+    const role = defaultRole(held);
+    const who = {
+      staffRoles: STAFF_ORDER.filter((r) => held.includes(r)) as string[],
+      formOfAddress: (me.form_of_address ?? null) as RememberedUser['formOfAddress'],
+    };
+    if (!role) return { ...fallback, branchNameHe: null, branchNameEn: null, ...who };
+    // Read beside the card and the photo: it adds no wait when the branch page answers first, but a branch page slower
+    // than the card and photo holds the sign-in for up to BRANCH_CAP_MS.
+    const namesRead = branchNamesOf(s);
     // The branch entry names the staff member even when the card cannot be read.
     const branchName = me.branches.find((b) => b.branch_id === config.pilotBranchId)?.staff_display_name;
-    const named = { displayName: branchName || fallback.displayName, photoDataUrl: null, complete: false };
     try {
       const card = await s.api.myCard(config.pilotBranchId, role);
       let photoDataUrl: string | null = null;
@@ -308,10 +360,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
         // A visible photo that gave no picture (thrown, an error answer, an unusable body) is a failed read, not a removal.
         complete = photoDataUrl !== null;
       }
-      return { displayName: branchName || card.display_name, photoDataUrl, complete };
+      return { displayName: branchName || card.display_name, photoDataUrl, complete, ...who, ...(await namesRead) };
     } catch (error) {
       logFailure('could not read the staff card', error);
-      return named;
+      return { displayName: branchName || fallback.displayName, photoDataUrl: null, complete: false, ...who, ...(await namesRead) };
     }
   }
 
@@ -427,7 +479,17 @@ export function createAuthService(deps: AuthDeps): AuthService {
   ): Promise<void> {
     try {
       const profile = await profileOf(s);
-      if (mode === 'refresh' && !profile.complete) return;
+      if (mode === 'refresh' && !profile.complete) {
+        // A partial read keeps the stored name and photo but still writes what it did read (undefined keeps the stored value).
+        const kept = (await remembered.list()).find((u) => u.accountId === accountId);
+        if (!kept) return;
+        await remembered.upsert(
+          { accountId, ...stored(profile), displayName: kept.displayName, photoDataUrl: kept.photoDataUrl },
+          device.device_token,
+          device.expires_at,
+        );
+        return;
+      }
       if (profile.displayName) {
         await remembered.upsert({ accountId, ...stored(profile) }, device.device_token, device.expires_at);
       }
@@ -619,8 +681,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
           abandon();
           return { ok: false, auth: 'no_session' };
         }
-        establish(supabase, data.session);
+        const started = establish(supabase, data.session);
         deps.onSignedIn?.();
+        // Like the PIN sign-in: the tile follows the profile once the session is open (never fails the sign-in).
+        await renameTile(started, accountId, { device_token: quick.device_token, expires_at: quick.device_expires_at }, 'refresh');
         return { ok: true, data: null };
       } catch (error) {
         abandon();
@@ -686,7 +750,6 @@ export function createAuthService(deps: AuthDeps): AuthService {
       return { ok: true, data: null };
     },
 
-    publicClient: () => anonymous as unknown as ApiClientLike,
     client: () => (current ? (current.api as unknown as ApiClientLike) : null),
     touch: () => current?.idle.touch(),
     stay: () => current?.idle.stay(),

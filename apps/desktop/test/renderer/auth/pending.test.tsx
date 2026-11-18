@@ -24,17 +24,9 @@ async function mount(link: string | null | 'fail') {
 }
 
 describe('pending admission', () => {
-  it('the_branch_whatsapp_button_shows_the_link_from_the_public_branch_read', async () => {
-    const { host, read } = await mount('https://wa.me/972501234567');
-    expect(read).toHaveBeenCalledWith('publicBranch', 'b1');
-    const link = host.querySelector<HTMLAnchorElement>('.auth-actions a.btn-secondary');
-    expect(link?.getAttribute('href')).toBe('https://wa.me/972501234567');
-    expect(link?.getAttribute('target')).toBe('_blank');
-  });
-
-  it('no_whatsapp_button_and_no_error_when_the_branch_read_fails', async () => {
-    const { host } = await mount('fail');
+  it('the waiting screen has no WhatsApp link', async () => {
+    const { host } = await mount('https://wa.me/972501234567');
+    expect(host.querySelector('a[href^="https://wa.me"], a[href*="whatsapp"]')).toBeNull();
     expect(host.querySelector('.auth-actions a')).toBeNull();
-    expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 });

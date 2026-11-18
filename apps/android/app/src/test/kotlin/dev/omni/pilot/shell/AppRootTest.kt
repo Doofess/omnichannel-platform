@@ -229,56 +229,6 @@ class AppRootTest {
     private fun cardModels(s: AppServices, role: String? = null) =
         s.retainedKeys().filter { ":card:" in it && (role == null || ":card:$role:" in it) }
 
-    @Test fun `signed out, the branch button on sign-in shows the public page with the hours and no team, with no credentials, and Back returns`() {
-        val s = services(SessionStatus.NotAuthenticated)
-        val fake = env!!.fake
-        fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
-        rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("branch-open") }
-        tap("branch-open")
-        rule.waitUntil(5_000) { rule.onAllTags("branch-public") && rule.onAllTags("branch-hours") }
-        assertTrue(!rule.onAllTags("team-list"))
-        assertTrue(!rule.onAllTags("email"))
-        assertTrue(fake.requestsTo("GET", BranchFixtures.PATH).isNotEmpty())
-        // The fake adds a token to every call; the public read must not use it.
-        for (r in fake.requestsTo("GET", BranchFixtures.PATH)) {
-            assertEquals(r.route, null, r.headers["authorization"])
-            assertEquals(r.route, null, r.headers["x-acting-role"])
-        }
-        assertTrue(fake.requests.none { "/team" in it.path || "/card" in it.path })
-        assertTrue(!rule.onAllTags("branch-public-back"))
-        rule.systemBack()
-        rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
-        assertTrue(!rule.onAllTags("branch-public"))
-    }
-
-    @Test fun `from the pending screen too, and a gate refresh that answers the same route does not leave the page`() {
-        val s = services(SessionStatus.Authenticated("u1"))
-        val fake = env!!.fake
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "pending")))
-        fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
-        rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("branch-open") }
-        tap("branch-open")
-        rule.waitUntil(5_000) { rule.onAllTags("branch-public") && rule.onAllTags("branch-hours") }
-        assertTrue(!rule.onAllTags("team-list"))
-        for (r in fake.requestsTo("GET", BranchFixtures.PATH)) {
-            assertEquals(r.route, null, r.headers["authorization"])
-            assertEquals(r.route, null, r.headers["x-acting-role"])
-        }
-        assertTrue(fake.requests.none { "/team" in it.path || "/card" in it.path })
-        val meReads = fake.requestsTo("GET", "/me").size
-        runBlocking { s.gate.refreshMe() }
-        rule.waitUntil(5_000) { fake.requestsTo("GET", "/me").size > meReads }
-        rule.waitForIdle()
-        assertTrue(rule.onAllTags("branch-public"))
-        assertTrue(!rule.onAllTags("check-again"))
-        assertTrue(!rule.onAllTags("branch-public-back"))
-        rule.systemBack()
-        rule.waitUntil(5_000) { rule.onAllTags("check-again") }
-        assertTrue(!rule.onAllTags("branch-public"))
-    }
-
     private fun memberTab(memberId: String? = null, memberActive: Boolean? = null): AppServices {
         val s = services(SessionStatus.Authenticated("u1"))
         val fake = env!!.fake
