@@ -182,6 +182,9 @@ export type RememberedUser = {
   photoDataUrl: string | null;
   /** ISO 8601 instant of the last full or quick sign-in. */
   lastUsedAt: string;
+  /** The pilot branch's names for the tile's branch line (D456); null when not known or no role there. */
+  branchNameHe: string | null;
+  branchNameEn: string | null;
 };
 
 export type SessionEndReason = 'signed_out' | 'idle' | 'revoked';

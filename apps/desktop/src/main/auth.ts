@@ -277,9 +277,33 @@ export function createAuthService(deps: AuthDeps): AuthService {
    * The name and photo for a tile. `complete` is false when a read threw (me, the card or the photo fetch), so the
    * caller can tell a degraded profile from a genuine answer; no role at the branch and a hidden photo are genuine.
    */
-  type Profile = { displayName: string; photoDataUrl: string | null; complete: boolean };
+  type Profile = {
+    displayName: string;
+    photoDataUrl: string | null;
+    complete: boolean;
+    /** The pilot branch's names: null with no role there, undefined when the read failed (the record keeps its own). */
+    branchNameHe?: string | null | undefined;
+    branchNameEn?: string | null | undefined;
+  };
   /** The part of a profile that is stored: the `complete` flag never reaches the record. */
-  const stored = ({ displayName, photoDataUrl }: Profile) => ({ displayName, photoDataUrl });
+  const stored = ({ displayName, photoDataUrl, branchNameHe, branchNameEn }: Profile) => ({
+    displayName,
+    photoDataUrl,
+    branchNameHe,
+    branchNameEn,
+  });
+
+  /** The pilot branch's Hebrew and English names from the public branch page; a blank name is null, a failed read undefined. */
+  async function branchNamesOf(s: Session): Promise<{ branchNameHe?: string | null; branchNameEn?: string | null }> {
+    try {
+      const branch = await s.api.publicBranch(config.pilotBranchId);
+      const clean = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+      return { branchNameHe: clean(branch.name_he), branchNameEn: clean(branch.name_en) };
+    } catch (error) {
+      logFailure('could not read the branch name', error);
+      return {};
+    }
+  }
 
   async function profileOf(s: Session): Promise<Profile> {
     let me: Awaited<ReturnType<Session['api']['me']>>;
@@ -291,10 +315,11 @@ export function createAuthService(deps: AuthDeps): AuthService {
     }
     const fallback = { displayName: maskedPhone(s.phone ?? me.verified_phone_e164), photoDataUrl: null, complete: true };
     const role = defaultRole(rolesAt(me, config.pilotBranchId));
-    if (!role) return fallback;
+    if (!role) return { ...fallback, branchNameHe: null, branchNameEn: null };
+    const names = await branchNamesOf(s);
     // The branch entry names the staff member even when the card cannot be read.
     const branchName = me.branches.find((b) => b.branch_id === config.pilotBranchId)?.staff_display_name;
-    const named = { displayName: branchName || fallback.displayName, photoDataUrl: null, complete: false };
+    const named = { displayName: branchName || fallback.displayName, photoDataUrl: null, complete: false, ...names };
     try {
       const card = await s.api.myCard(config.pilotBranchId, role);
       let photoDataUrl: string | null = null;
@@ -308,7 +333,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
         // A visible photo that gave no picture (thrown, an error answer, an unusable body) is a failed read, not a removal.
         complete = photoDataUrl !== null;
       }
-      return { displayName: branchName || card.display_name, photoDataUrl, complete };
+      return { displayName: branchName || card.display_name, photoDataUrl, complete, ...names };
     } catch (error) {
       logFailure('could not read the staff card', error);
       return named;

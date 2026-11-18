@@ -164,4 +164,55 @@ class RememberedAccountStoreTest {
         assertNotEquals(a, RememberedAccount("a1", "+972509700001", "Dana", null))
         assertEquals(RememberedAccount("a1", "p", null, null), RememberedAccount("a1", "p", null, null))
     }
+
+    private val branch = BranchName("סניף", "Branch")
+
+    @Test fun branchSurvivesANewStore() = runBlocking {
+        val s = store()
+        s.remember("a1", "+972509700001", "Dana")
+        s.setBranch("a1", branch)
+        assertEquals(branch, store().account.value!!.branch)
+        // The same account keeps it through a new remember().
+        s.remember("a1", "+972509700001", "Dana L")
+        assertEquals(branch, store().account.value!!.branch)
+        s.setBranch("a1", null)
+        assertNull(store().account.value!!.branch)
+    }
+
+    @Test fun oldEntryWithoutBranchLoads() = runBlocking {
+        val box = FakeSecretBox()
+        val old = """{"accountId":"a1","phoneE164":"+972509700001","name":"Dana"}"""
+        prefs.edit().putString("remembered.sealed.v1", android.util.Base64.encodeToString(box.seal(old.toByteArray()), android.util.Base64.NO_WRAP)).commit()
+        val loaded = SealedRememberedAccountStore(prefs, box).account.value!!
+        assertEquals("Dana", loaded.name)
+        assertNull(loaded.branch)
+    }
+
+    @Test fun anotherAccountStartsWithoutABranch() = runBlocking {
+        val s = store()
+        s.remember("a1", "+972509700001", "Dana")
+        s.setBranch("a1", branch)
+        s.remember("a2", "+972509700002", "Eli")
+        assertNull(s.account.value!!.branch)
+        assertNull(store().account.value!!.branch)
+        val m = InMemoryRememberedAccountStore()
+        m.remember("a1", "+972509700001", "Dana")
+        m.setBranch("a1", branch)
+        m.remember("a2", "+972509700002", "Eli")
+        assertNull(m.account.value!!.branch)
+    }
+
+    @Test fun setBranchForAnotherAccountIsIgnored() = runBlocking {
+        val s = store()
+        s.setBranch("a1", branch)
+        assertNull(s.account.value)
+        s.remember("a1", "+972509700001", "Dana")
+        s.setBranch("a2", branch)
+        assertNull(s.account.value!!.branch)
+        assertNull(store().account.value!!.branch)
+        val m = InMemoryRememberedAccountStore()
+        m.remember("a1", "+972509700001", "Dana")
+        m.setBranch("a2", branch)
+        assertNull(m.account.value!!.branch)
+    }
 }

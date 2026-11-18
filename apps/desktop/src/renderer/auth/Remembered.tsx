@@ -6,6 +6,12 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
 
+/** The branch name in the screen's language; a missing one falls back to the other, none gives null (D456). */
+function branchLine(u: RememberedUser, lang: 'he' | 'en'): string | null {
+  const [first, second] = lang === 'he' ? [u.branchNameHe, u.branchNameEn] : [u.branchNameEn, u.branchNameHe];
+  return first || second || null;
+}
+
 /**
  * The people this PC remembers (D255): a round 72 px photo with the name under it. A tap starts the quick sign-in;
  * the small × removes the person after a confirmation. No code is needed to remove a photo.
@@ -21,7 +27,7 @@ export function Remembered({
   onPick: (user: RememberedUser) => void;
   onForget: (user: RememberedUser) => Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, lang } = useLocale();
   const [asking, setAsking] = useState<RememberedUser | null>(null);
   const [removing, setRemoving] = useState(false);
 
@@ -57,6 +63,11 @@ export function Remembered({
                 <Avatar name={u.displayName} size={72} />
               )}
               <span className="remembered-name" dir="auto">{u.displayName}</span>
+              {branchLine(u, lang) ? (
+                <span className="remembered-branch" data-testid="remembered-branch" dir="auto">
+                  {branchLine(u, lang)}
+                </span>
+              ) : null}
             </button>
             <button
               type="button"

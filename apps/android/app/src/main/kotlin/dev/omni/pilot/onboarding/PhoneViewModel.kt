@@ -11,7 +11,6 @@ import dev.omni.pilot.api.model.Client
 import dev.omni.pilot.api.model.Locale
 import dev.omni.pilot.api.model.SignInCodeBody
 import dev.omni.pilot.api.model.SignInVerifyBody
-import dev.omni.pilot.api.publicBranch
 import dev.omni.pilot.api.signInStartCode
 import dev.omni.pilot.api.signInVerify
 import dev.omni.pilot.auth.IdempotentCall
@@ -68,8 +67,7 @@ enum class PhoneStep { Enter, Code }
 
 /**
  * [error] and [phoneError] are stored as an [errorRef] (an API code or a catalog key), so the text follows the
- * language when shown. [phoneError] is the number-field message; [error] is everything else. [whatsappUrl] is the
- * branch's https WhatsApp link, for a number that has no account (D093), or null.
+ * language when shown. [phoneError] is the number-field message; [error] is everything else.
  */
 data class PhoneState(
     val step: PhoneStep = PhoneStep.Enter,
@@ -79,7 +77,6 @@ data class PhoneState(
     val error: String? = null,
     val phoneError: String? = null,
     val busy: Boolean = false,
-    val whatsappUrl: String? = null,
 ) {
     /** D201: reception verifies a person whose code never came, but only once the resend wait is over. */
     val deskOffered: Boolean get() = step == PhoneStep.Code && countdownSeconds == 0
@@ -96,7 +93,6 @@ class PhoneViewModel(
     private val calls: IdempotentCall,
     private val clock: () -> Long,
     private val installationId: suspend () -> String,
-    private val pilotBranchId: String,
     private val finisher: SignInFinisher,
     val desk: DeskSignInModel,
     private val scope: CoroutineScope,
@@ -223,17 +219,5 @@ class PhoneViewModel(
         answerLost = false
         countdown.stop()
         _state.update { it.copy(step = PhoneStep.Enter, challengeId = null, error = null, phoneError = null) }
-    }
-
-    /** The branch's WhatsApp link, from the public branch page; null (no button) when it cannot be read or is not https. */
-    suspend fun loadBranchLink() {
-        val url = try {
-            api.publicBranch(pilotBranchId).whatsapp_url
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-        _state.update { it.copy(whatsappUrl = url?.takeIf { u -> u.startsWith("https://") }) }
     }
 }

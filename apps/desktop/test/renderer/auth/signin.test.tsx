@@ -59,6 +59,28 @@ describe('sign-in', () => {
     expect(host.querySelector('.remembered-name')?.getAttribute('dir')).toBe('auto');
   });
 
+  it('the tile shows the branch in the screen\'s language', async () => {
+    const named = { ...dana, branchNameHe: 'לנדמרק', branchNameEn: 'Landmark TLV' };
+    const { host } = await mount([named]);
+    expect(host.querySelector('[data-testid="remembered-branch"]')?.textContent).toBe('Landmark TLV');
+    expect(host.querySelector('[data-testid="remembered-branch"]')?.getAttribute('dir')).toBe('auto');
+    cleanup();
+    setNavigatorLanguage('he-IL');
+    const he = await mount([named]);
+    expect(he.host.querySelector('[data-testid="remembered-branch"]')?.textContent).toBe('לנדמרק');
+    cleanup();
+    const onlyEn = await mount([{ ...named, branchNameHe: null }]);
+    expect(onlyEn.host.querySelector('[data-testid="remembered-branch"]')?.textContent).toBe('Landmark TLV');
+    cleanup();
+    const onlyHe = await mount([{ ...named, branchNameEn: null }]);
+    expect(onlyHe.host.querySelector('[data-testid="remembered-branch"]')?.textContent).toBe('לנדמרק');
+  });
+
+  it('a tile without a branch shows no branch line', async () => {
+    const { host } = await mount([dana]);
+    expect(host.querySelector('[data-testid="remembered-branch"]')).toBeNull();
+  });
+
   it('x asks for confirmation before forgetting', async () => {
     const { host, auth } = await mount();
     expect(host.querySelector('[data-testid="remembered-forget"] svg')?.getAttribute('data-icon')).toBe('x');

@@ -39,7 +39,6 @@ export const en = {
   'pending.title': 'Your account is awaiting approval',
   'pending.body':
     'Your number is not registered at the branch yet. Please contact reception to complete registration.',
-  'pending.whatsapp': 'Message the branch on WhatsApp',
   'pending.checkAgain': 'Check again',
   'pending.stillPending': 'Your number is still not registered.',
 
@@ -136,7 +135,6 @@ export const en = {
   'crop.hint': 'Drag and pinch to choose what shows in the frame.',
   'crop.apply': 'Use this crop',
   'crop.skip': 'Use the whole picture',
-  'branch.open': 'Branch details and opening hours',
   'branch.title': 'Branch',
   'branch.customerService': 'Customer service',
   'branch.contactWhatsApp': 'Message us on WhatsApp',

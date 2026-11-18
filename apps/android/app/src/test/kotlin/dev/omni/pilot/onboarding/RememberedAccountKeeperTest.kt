@@ -6,6 +6,7 @@ import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.auth.InMemoryRememberedAccountStore
 import dev.omni.pilot.auth.RememberedAccount
 import dev.omni.pilot.auth.RememberedAccountStore
+import dev.omni.pilot.auth.BranchName
 import dev.omni.pilot.gate.GateRoute
 import dev.omni.pilot.gate.GateState
 import dev.omni.pilot.testing.meJson
@@ -34,6 +35,14 @@ class RememberedAccountKeeperTest {
         }
     }
 
+    private class FakeBranches(var answer: () -> BranchAnswer = { BranchAnswer.Found(BranchName("סניף", "Branch")) }) : RememberedBranchSource {
+        var calls = 0
+        override suspend fun fetch(branchId: String): BranchAnswer {
+            calls++
+            return answer()
+        }
+    }
+
     private fun me(
         account: String = "a1",
         phone: String? = "+972509700001",
@@ -50,20 +59,21 @@ class RememberedAccountKeeperTest {
 
     private fun state(me: Me?) = GateState(if (me == null) GateRoute.PhoneSignIn else GateRoute.Home, me, loading = false)
 
-    private class Rig(val gate: MutableStateFlow<GateState>, val store: InMemoryRememberedAccountStore, val photos: FakePhotos)
+    private class Rig(val gate: MutableStateFlow<GateState>, val store: InMemoryRememberedAccountStore, val photos: FakePhotos, val branches: FakeBranches)
 
     private fun kotlinx.coroutines.test.TestScope.rig(
         photos: FakePhotos = FakePhotos(),
+        branches: FakeBranches = FakeBranches(),
         stored: ActingRole? = null,
         sessionEnded: () -> Boolean = { false },
     ): Rig {
         val gate = MutableStateFlow(state(null))
         val store = InMemoryRememberedAccountStore()
-        RememberedAccountKeeper(gate, store, photos, { stored }, "b1", backgroundScope, sessionEnded).also {
+        RememberedAccountKeeper(gate, store, photos, branches, { stored }, "b1", backgroundScope, sessionEnded).also {
             it.start()
             it.start()
         }
-        return Rig(gate, store, photos)
+        return Rig(gate, store, photos, branches)
     }
 
     @Test fun meWithVerifiedPhoneIsRemembered() = runTest(UnconfinedTestDispatcher()) {
@@ -228,6 +238,8 @@ class RememberedAccountKeeperTest {
             inner.remember(accountId, phoneE164, name, onlyIf)
         }
 
+        override suspend fun setBranch(accountId: String, branch: BranchName?) = inner.setBranch(accountId, branch)
+
         override suspend fun setPhoto(accountId: String, jpeg: ByteArray?) {
             if (failures > 0) {
                 failures--
@@ -241,7 +253,7 @@ class RememberedAccountKeeperTest {
     @Test fun aStoreFailureNeitherEscapesNorStopsTheKeeper() = runTest(UnconfinedTestDispatcher()) {
         val gate = MutableStateFlow(state(null))
         val store = FailingStore(failures = 1)
-        RememberedAccountKeeper(gate, store, FakePhotos(), { null }, "b1", backgroundScope).start()
+        RememberedAccountKeeper(gate, store, FakePhotos(), FakeBranches(), { null }, "b1", backgroundScope).start()
         gate.value = state(me())
         assertNull(store.account.value)
         gate.value = state(me(staffName = "Dana Levi"))
@@ -253,11 +265,63 @@ class RememberedAccountKeeperTest {
         val store = FailingStore(failures = 0)
         val photos = FakePhotos { PhotoAnswer.Found(byteArrayOf(1)) }
         photos.gate = CompletableDeferred()
-        RememberedAccountKeeper(gate, store, photos, { null }, "b1", backgroundScope).start()
+        RememberedAccountKeeper(gate, store, photos, FakeBranches(), { null }, "b1", backgroundScope).start()
         gate.value = state(me())
         store.failures = 1
         photos.gate!!.complete(Unit)
         assertEquals("a1", store.account.value!!.accountId)
         assertNull(store.account.value!!.photo)
+    }
+
+    private val named = BranchName("סניף", "Branch")
+
+    @Test fun aMemberGetsTheBranchName() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig()
+        r.gate.value = state(me(staff = emptyList(), staffId = null, staffName = null, memberName = "Eli"))
+        assertEquals(named, r.store.account.value!!.branch)
+        assertEquals(1, r.branches.calls)
+    }
+
+    @Test fun aStaffMemberGetsTheBranchName() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig()
+        r.gate.value = state(me())
+        assertEquals(named, r.store.account.value!!.branch)
+    }
+
+    @Test fun anAnswerWithoutARoleThereDropsTheBranch() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig()
+        r.store.remember("a1", "+972509700001", "Dana")
+        r.store.setBranch("a1", named)
+        r.gate.value = state(me(staff = emptyList(), staffId = null, staffName = null).let { m -> m.copy(branches = emptyList()) })
+        assertNull(r.store.account.value!!.branch)
+        assertEquals(0, r.branches.calls)
+    }
+
+    @Test fun aFailedBranchReadKeepsTheStoredNameAndTriesAgain() = runTest(UnconfinedTestDispatcher()) {
+        var n = 0
+        val branches = FakeBranches { if (n++ == 0) BranchAnswer.Failed else BranchAnswer.Found(BranchName("חדש", "New")) }
+        val r = rig(branches = branches)
+        r.store.remember("a1", "+972509700001", "Dana")
+        r.store.setBranch("a1", named)
+        r.gate.value = state(me())
+        assertEquals(named, r.store.account.value!!.branch)
+        r.gate.value = state(me(staffName = "Dana Levi"))
+        assertEquals(2, branches.calls)
+        assertEquals(BranchName("חדש", "New"), r.store.account.value!!.branch)
+    }
+
+    @Test fun theBranchIsReadOncePerProcess() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig()
+        r.gate.value = state(me())
+        r.gate.value = state(me(staffName = "Dana Levi"))
+        r.gate.value = state(me(staffName = "Dana L"))
+        assertEquals(1, r.branches.calls)
+    }
+
+    @Test fun noBranchReadWhileTheSessionHasEnded() = runTest(UnconfinedTestDispatcher()) {
+        val r = rig(sessionEnded = { true })
+        r.gate.value = state(me())
+        assertEquals(0, r.branches.calls)
+        assertNull(r.store.account.value)
     }
 }

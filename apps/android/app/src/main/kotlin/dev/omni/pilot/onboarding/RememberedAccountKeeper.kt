@@ -25,6 +25,7 @@ class RememberedAccountKeeper(
     private val gate: StateFlow<GateState>,
     private val store: RememberedAccountStore,
     private val photos: RememberedPhotoSource,
+    private val branches: RememberedBranchSource,
     private val storedRole: suspend () -> ActingRole?,
     private val pilotBranchId: String,
     private val scope: CoroutineScope,
@@ -32,12 +33,17 @@ class RememberedAccountKeeper(
 ) {
     private val started = AtomicBoolean(false)
     private val fetched: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val branchRead: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     fun start() {
         if (!started.compareAndSet(false, true)) return
         // An account the store no longer holds may fetch again when it returns, so its mark goes (replaced or forgotten).
         scope.launch {
-            store.account.collect { fetched.retainAll { id -> id == store.account.value?.accountId } }
+            store.account.collect {
+                val id = store.account.value?.accountId
+                fetched.retainAll { it == id }
+                branchRead.retainAll { it == id }
+            }
         }
         scope.launch {
             gate.collect { state ->
@@ -51,6 +57,12 @@ class RememberedAccountKeeper(
                     // A session the server ended is being forgotten: this answer, already in flight, must not put the person back.
                     store.remember(me.account_id, phone, name, onlyIf = { !sessionEnded() })
                     if (sessionEnded()) return@collect
+                    if (roles.isEmpty()) {
+                        store.setBranch(me.account_id, null)
+                    } else if (branchRead.add(me.account_id)) {
+                        val accountId = me.account_id
+                        scope.launch { fetchBranch(accountId) }
+                    }
                     val staffRole = roles.firstOrNull { it.isStaff() }
                     val hasStaffId = me.branches.firstOrNull { it.branch_id == pilotBranchId }?.staff_id != null
                     if (hasStaffId && staffRole != null) {
@@ -69,6 +81,21 @@ class RememberedAccountKeeper(
                 }
             }
         }
+    }
+
+    private suspend fun fetchBranch(accountId: String) {
+        try {
+            when (val answer = branches.fetch(pilotBranchId)) {
+                is BranchAnswer.Found -> store.setBranch(accountId, answer.name)
+                // No answer: the stored name stays and the next `/me` answer tries again.
+                BranchAnswer.Failed -> branchRead.remove(accountId)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            branchRead.remove(accountId)
+        }
+        if (store.account.value?.accountId != accountId) branchRead.remove(accountId)
     }
 
     private suspend fun fetchPhoto(accountId: String, role: ActingRole) {

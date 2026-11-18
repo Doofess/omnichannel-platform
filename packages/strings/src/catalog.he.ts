@@ -67,7 +67,6 @@ export const he: Record<StringKey, HeEntry> = {
     'המספר שלך עדיין לא רשום בסניף. פני לקבלה כדי להשלים את ההרשמה.',
     'המספר שלך עדיין לא רשום בסניף. פנה/י לקבלה כדי להשלים את ההרשמה.',
   ), // verbatim (slash form is the SCREEN_JOURNEYS text; masculine/feminine derived per brief)
-  'pending.whatsapp': 'שליחת הודעה לסניף בוואטסאפ', // verbatim
   'pending.checkAgain': 'בדיקה חוזרת', // verbatim
   'pending.stillPending': 'המספר שלך עדיין לא רשום בסניף.',
 
@@ -169,7 +168,6 @@ export const he: Record<StringKey, HeEntry> = {
   'crop.hint': 'ניתן לגרור ולהגדיל כדי לבחור מה יופיע במסגרת.',
   'crop.apply': 'שימוש בחיתוך',
   'crop.skip': 'שימוש בתמונה המלאה',
-  'branch.open': 'פרטי הסניף ושעות הפעילות',
   'branch.title': 'הסניף',
   'branch.customerService': 'שירות לקוחות',
   'branch.contactWhatsApp': 'שליחת הודעה בוואטסאפ',

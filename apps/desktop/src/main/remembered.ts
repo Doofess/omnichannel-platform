@@ -12,7 +12,11 @@ export interface RememberedCrypto {
   decrypt(encrypted: Buffer): Promise<string>;
 }
 
-export type RememberedProfile = Pick<RememberedUser, 'accountId' | 'displayName' | 'photoDataUrl'>;
+/** The branch names are optional: `undefined` keeps what the record holds, a value or null replaces it (D456). */
+export type RememberedProfile = Pick<RememberedUser, 'accountId' | 'displayName' | 'photoDataUrl'> & {
+  branchNameHe?: string | null | undefined;
+  branchNameEn?: string | null | undefined;
+};
 
 type Entry = RememberedUser & { deviceToken: string; expiresAt: string };
 type Contents = { installId: string; users: Entry[] };
@@ -39,10 +43,16 @@ function parseEntry(raw: unknown): Entry | null {
   if (!isString(e.deviceToken) || !isString(e.expiresAt) || Number.isNaN(Date.parse(e.expiresAt))) return null;
   const photo = e.photoDataUrl;
   if (photo !== null && !isString(photo)) return null;
+  // Records written before D456 have no branch names; they load with none.
+  const branchNameHe = e.branchNameHe ?? null;
+  const branchNameEn = e.branchNameEn ?? null;
+  if ((branchNameHe !== null && !isString(branchNameHe)) || (branchNameEn !== null && !isString(branchNameEn))) return null;
   return {
     accountId: e.accountId,
     displayName: e.displayName,
     photoDataUrl: photo ?? null,
+    branchNameHe,
+    branchNameEn,
     lastUsedAt: e.lastUsedAt,
     deviceToken: e.deviceToken,
     expiresAt: e.expiresAt,
@@ -125,7 +135,17 @@ export function createRememberedStore(
     upsert: (user, deviceToken, expiresAt) =>
       serial(async () => {
         const { contents } = await load();
-        const entry: Entry = { ...user, lastUsedAt: new Date(now()).toISOString(), deviceToken, expiresAt };
+        const old = contents.users.find((u) => u.accountId === user.accountId);
+        const entry: Entry = {
+          accountId: user.accountId,
+          displayName: user.displayName,
+          photoDataUrl: user.photoDataUrl,
+          branchNameHe: user.branchNameHe === undefined ? (old?.branchNameHe ?? null) : user.branchNameHe,
+          branchNameEn: user.branchNameEn === undefined ? (old?.branchNameEn ?? null) : user.branchNameEn,
+          lastUsedAt: new Date(now()).toISOString(),
+          deviceToken,
+          expiresAt,
+        };
         contents.users = front(contents.users, entry);
         await write(contents);
       }),

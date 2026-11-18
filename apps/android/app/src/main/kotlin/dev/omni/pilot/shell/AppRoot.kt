@@ -5,15 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -38,14 +34,12 @@ import dev.omni.pilot.auth.InMemoryRememberedAccountStore
 import dev.omni.pilot.auth.RememberedAccountStore
 import dev.omni.pilot.branch.BranchModel
 import dev.omni.pilot.branch.CardModel
-import dev.omni.pilot.branch.PublicBranchScreen
 import dev.omni.pilot.branch.TeamModel
 import dev.omni.pilot.branch.edit.BranchInfoEditModel
 import dev.omni.pilot.branch.edit.CardEditModel
 import dev.omni.pilot.branch.edit.GalleryEditModel
 import dev.omni.pilot.branch.edit.LocationEditModel
 import dev.omni.pilot.branch.edit.VisibilityModel
-import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.desk.DeskApprovalsModel
 import dev.omni.pilot.gate.GateRoute
 import dev.omni.pilot.gate.GateViewModel
@@ -148,7 +142,7 @@ class AppServices(
     val finisher: SignInFinisher by lazy { SignInFinisher(auth, checker, gate, scope) }
 
     fun desk() = DeskSignInModel(api, deskTickets, installationId, pilotBranchId, finisher, scope, Dispatchers.IO)
-    fun phone(desk: DeskSignInModel = desk()) = PhoneViewModel(api, IdempotentCall(), clock, installationId, pilotBranchId, finisher, desk, scope)
+    fun phone(desk: DeskSignInModel = desk()) = PhoneViewModel(api, IdempotentCall(), clock, installationId, finisher, desk, scope)
     fun pending() = PendingViewModel(checker, clock, scope)
     fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
@@ -286,43 +280,33 @@ private fun Routed(services: AppServices) {
     // The app scope, not this composition's: the session ending removes this very screen.
     val signOut: () -> Unit = { services.scope.launch { services.auth.signOut() } }
 
-    // The public branch page (D208) is local state: the signed-out screens are `when` branches, not a NavHost. It ends with
-    // the route, so a gate that moves on (a sign-in, an admission) never leaves it showing.
-    var showPublicBranch by rememberSaveable(gate.route) { mutableStateOf(false) }
-
     // Models of screens the gate has left are dropped; nothing changes while it is still loading.
     SideEffect { if (!gate.loading) services.retainOnly(gate.route.name) }
 
     when {
         gate.loading -> Box(Modifier.fillMaxSize().background(LocalOmniColors.current.bg).testTag("splash"))
         else -> when (gate.route) {
-            GateRoute.PhoneSignIn ->
-                if (showPublicBranch) PublicBranch(services, gate.route, onBack = { showPublicBranch = false })
-                else {
-                    // Both are kept under the route's key (the desk model under "PhoneSignIn:desk"), so retainOnly keeps them.
-                    val desk = services.retained("${gate.route.name}:desk") { services.desk() }
-                    val phone = services.retained(gate.route.name) { services.phone(desk) }
-                    val deskState by desk.state.collectAsState()
-                    if (deskState.ticket != null) {
-                        DeskSignInScreen(desk)
-                    } else {
-                        val sessionEnded by services.auth.sessionEnded.collectAsState()
-                        LaunchedEffect(Unit) { phone.loadBranchLink() }
-                        val remembered by services.remembered.account.collectAsState()
-                        PhoneScreen(
-                            phone,
-                            sessionEnded,
-                            onNoticeSeen = services.auth::consumeSessionEnded,
-                            onOpenBranch = { showPublicBranch = true },
-                            remembered = remembered,
-                            onForgetRemembered = services.remembered::forget,
-                        )
-                    }
+            GateRoute.PhoneSignIn -> {
+                // Both are kept under the route's key (the desk model under "PhoneSignIn:desk"), so retainOnly keeps them.
+                val desk = services.retained("${gate.route.name}:desk") { services.desk() }
+                val phone = services.retained(gate.route.name) { services.phone(desk) }
+                val deskState by desk.state.collectAsState()
+                if (deskState.ticket != null) {
+                    DeskSignInScreen(desk)
+                } else {
+                    val sessionEnded by services.auth.sessionEnded.collectAsState()
+                    val remembered by services.remembered.account.collectAsState()
+                    PhoneScreen(
+                        phone,
+                        sessionEnded,
+                        onNoticeSeen = services.auth::consumeSessionEnded,
+                        remembered = remembered,
+                        onForgetRemembered = services.remembered::forget,
+                    )
                 }
+            }
             GateRoute.FormOfAddress -> FormOfAddressScreen(services.retained(gate.route.name) { services.formOfAddress() }, signOut)
-            GateRoute.Pending ->
-                if (showPublicBranch) PublicBranch(services, gate.route, onBack = { showPublicBranch = false })
-                else PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut, onOpenBranch = { showPublicBranch = true })
+            GateRoute.Pending -> PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut)
             GateRoute.Retry -> Screen(title = null) {
                 Banner(str(K.COMMON_NETWORK_ERROR), tone = BannerTone.Danger, modifier = Modifier.testTag("retry-banner"))
                 OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { services.gate.refreshMe() } }, modifier = Modifier.testTag("retry"))
@@ -337,17 +321,4 @@ private fun Routed(services: AppServices) {
             }
         }
     }
-}
-
-/** The branch page without the team, for the signed-out screens. Its model is kept under the route's key, so [AppServices.retainOnly] keeps it. */
-@Composable
-private fun PublicBranch(services: AppServices, route: GateRoute, onBack: () -> Unit) {
-    PublicBranchScreen(
-        model = services.retained("${route.name}:publicBranch") { services.branch() },
-        lang = LocalStrings.current.lang,
-        today = JerusalemTime.today(java.time.Instant.ofEpochMilli(services.clock())),
-        images = services.images,
-        links = services.external,
-        onBack = onBack,
-    )
 }

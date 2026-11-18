@@ -40,8 +40,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.auth.RememberedAccount
+import dev.omni.pilot.auth.shownIn
 import dev.omni.pilot.branch.Avatar
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.formatPhone
@@ -57,7 +59,7 @@ internal fun RememberedAccount.shownName(): String = name?.takeIf { it.isNotBlan
  * the card calls [onPick]; [enabled] false (a request runs, or the resend wait counts down) makes it do nothing, and
  * [forgetEnabled] false does the same for the x. The name ends in an ellipsis after one line, the number always reads
  * left to right (D439), and the x keeps its 48 dp target inside the card at any font size.
- * Tags: `remembered-card` (the tap area), `remembered-name`, `remembered-phone`, `remembered-forget`.
+ * Tags: `remembered-card` (the tap area), `remembered-name`, `remembered-branch` (the branch in the screen's language, D456), `remembered-phone`, `remembered-forget`.
  */
 @Composable
 fun RememberedCard(
@@ -108,6 +110,17 @@ fun RememberedCard(
                         color = c.text,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val branchLine = account.branch?.shownIn(LocalStrings.current.lang)
+                if (branchLine != null) {
+                    Text(
+                        branchLine,
+                        modifier = Modifier.testTag("remembered-branch"),
+                        color = c.muted,
+                        style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

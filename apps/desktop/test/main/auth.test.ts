@@ -78,6 +78,24 @@ const card = (photoUrl: string | null = null) => ({
   },
 });
 
+/** A full public branch page (the client validates the whole body), with the two names a test cares about. */
+const branchBody = (nameHe: string, nameEn: string) => ({
+  branch_id: BRANCH,
+  name_he: nameHe,
+  name_en: nameEn,
+  address_he: 'כתובת',
+  address_en: '1 Example St',
+  location: null,
+  map_links: null,
+  phones: { customer_service: null, whatsapp: null },
+  whatsapp_url: null,
+  background: null,
+  gallery: [],
+  hours: { timezone: 'Asia/Jerusalem', days: [] },
+  version: 1,
+  media_complete: true,
+});
+
 type Handler = (req: { url: string; method: string; headers: Headers; body: unknown }) => Response | Promise<Response>;
 function fakeNetwork(routes: Record<string, Handler>) {
   const calls: { key: string; headers: Headers; body: unknown }[] = [];
@@ -1132,6 +1150,46 @@ describe('PIN sign-in, set and change', () => {
       expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
     });
 
+    const branchRoute = `GET /public/branches/${BRANCH}`;
+
+    it('the profile carries both branch names', async () => {
+      const routes = baseRoutes();
+      routes['GET /me'] = meWithPhone;
+      routes[branchRoute] = () => ok(200, { branch: branchBody('לנדמרק', ' ') });
+      const h = harness(routes);
+      await seedWithPhoto();
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([{ branchNameHe: 'לנדמרק', branchNameEn: null }]);
+    });
+
+    it('a failed branch read keeps the tile branch', async () => {
+      await remembered.upsert(
+        { accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: STORED_PHOTO, branchNameHe: 'ישן', branchNameEn: 'Old' },
+        DEVICE_1,
+        FUTURE_ISO,
+      );
+      const routes = baseRoutes();
+      routes['GET /me'] = meWithPhone;
+      routes[branchRoute] = () => problem(500, 'INTERNAL');
+      const h = harness(routes);
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([{ displayName: 'Dana Levi', branchNameHe: 'ישן', branchNameEn: 'Old' }]);
+    });
+
+    it('no role at the branch clears the branch', async () => {
+      await remembered.upsert(
+        { accountId: ACCOUNT, displayName: OLD_NAME, photoDataUrl: null, branchNameHe: 'ישן', branchNameEn: 'Old' },
+        DEVICE_1,
+        FUTURE_ISO,
+      );
+      const routes = baseRoutes();
+      routes['GET /me'] = () => ok(200, { ...me([]), branches: [], verified_phone_e164: PHONE });
+      routes[branchRoute] = () => ok(200, { branch: branchBody('לנדמרק', 'Landmark') });
+      const h = harness(routes);
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(await remembered.list()).toMatchObject([{ branchNameHe: null, branchNameEn: null }]);
+    });
+
     it('a_pin_sign_in_refreshes_the_tile_from_a_full_profile', async () => {
       const routes = baseRoutes();
       routes['GET /me'] = meWithPhone;
@@ -1143,7 +1201,7 @@ describe('PIN sign-in, set and change', () => {
       const [tile] = await remembered.list();
       expect(tile).toMatchObject({ accountId: ACCOUNT, displayName: 'Dana Levi', photoDataUrl: 'data:image/jpeg;base64,PHOTO' });
       // The bookkeeping flag of a profile read never reaches the stored record.
-      expect(Object.keys(tile ?? {}).sort()).toEqual(['accountId', 'displayName', 'lastUsedAt', 'photoDataUrl']);
+      expect(Object.keys(tile ?? {}).sort()).toEqual(['accountId', 'branchNameEn', 'branchNameHe', 'displayName', 'lastUsedAt', 'photoDataUrl']);
       expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
     });
   });

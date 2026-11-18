@@ -15,7 +15,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -47,9 +46,9 @@ private const val CODE_LENGTH = 6
 
 /**
  * S-02, the signed-out screen. Enter a phone number, receive a six-digit WhatsApp code and verify it. [sessionEnded]
- * shows the "you were signed out" notice until a code is sent ([onNoticeSeen]). The branch WhatsApp button is the
- * information for a number that has no account (D093); [onOpenBranch] opens the public branch page. With a [remembered]
- * account the number step shows its card instead of the field until the person picks the field (D455); the card's tap
+ * shows the "you were signed out" notice until a code is sent ([onNoticeSeen]). The line under the field points to
+ * reception and the screen has no branch links (D456). With a [remembered] account the number step shows its card
+ * instead of the field until the person picks the field (D455); the card's tap
  * sends the code like "Send code", and its x asks to forget the entry ([onForgetRemembered]). On the code step
  * Android's back returns to the number step (waiting while the code is checked); the number step leaves back to the system.
  */
@@ -58,7 +57,6 @@ fun PhoneScreen(
     vm: PhoneViewModel,
     sessionEnded: Boolean,
     onNoticeSeen: () -> Unit,
-    onOpenBranch: () -> Unit,
     modifier: Modifier = Modifier,
     remembered: RememberedAccount? = null,
     onForgetRemembered: suspend () -> Unit = {},
@@ -67,7 +65,6 @@ fun PhoneScreen(
     val ctx = LocalStrings.current
     val locale = if (ctx.lang == Lang.he) Locale.he else Locale.en
     val scope = rememberCoroutineScope()
-    val uriHandler = LocalUriHandler.current
     val desk by vm.desk.state.collectAsState()
     // The number of the last desk request comes back when that request closed, so the person need not type it again.
     var input by rememberSaveable { mutableStateOf(desk.lastPhone ?: "+972") }
@@ -75,7 +72,7 @@ fun PhoneScreen(
     val countdownRunning = state.countdownSeconds > 0
     // The person chose the number field over the remembered card. It starts true when a closed reception request was for
     // another number than the remembered one, so that number (pre-filled) is what the person sees.
-    // The pick is kept in the view model (it survives the branch page); until then the default applies.
+    // The pick is kept in the view model; until then the default applies.
     val picked by vm.numberChosen.collectAsState()
     val numberChosen = picked ?: (desk.lastPhone != null && desk.lastPhone != remembered?.phoneE164)
     // Keyed by the account, so the confirmation never carries over to another account or a forgotten one.
@@ -97,16 +94,6 @@ fun PhoneScreen(
         modifier = modifier,
         bottom = {
             MutedText(str(K.PHONE_NEUTRAL))
-            // Only a web link to the branch is offered (the view model keeps https links only).
-            state.whatsappUrl?.let { url ->
-                OmniButton(
-                    str(K.PENDING_WHATSAPP),
-                    onClick = { uriHandler.openUri(url) },
-                    variant = ButtonVariant.Secondary,
-                    modifier = Modifier.testTag("whatsapp"),
-                )
-            }
-            OmniButton(str(K.BRANCH_OPEN), onClick = onOpenBranch, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("branch-open"))
         },
     ) {
         // Air above the name: it is the one heavy element and should not sit against the status bar.

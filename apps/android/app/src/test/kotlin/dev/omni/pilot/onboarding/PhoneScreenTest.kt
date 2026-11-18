@@ -22,7 +22,6 @@ import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.auth.InMemoryRememberedAccountStore
 import dev.omni.pilot.auth.RememberedAccount
 import dev.omni.pilot.auth.SessionStatus
-import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
@@ -61,7 +60,6 @@ class PhoneScreenTest {
     private val now = 1_700_000_000_000L
     private val sessionEnded = mutableStateOf(false)
     private var noticeSeen = 0
-    private var branchOpened = 0
     private var outerBacks = 0
 
     @Before fun setUp() {
@@ -94,7 +92,7 @@ class PhoneScreenTest {
         rule.waitForIdle()
     }
 
-    private fun screen(whatsapp: String? = null, lang: Lang = Lang.he, shown: androidx.compose.runtime.State<RememberedAccount?>? = null) {
+    private fun screen(lang: Lang = Lang.he, shown: androidx.compose.runtime.State<RememberedAccount?>? = null) {
         val checker = AdmissionChecker(env.fake.api, IdempotentCall(), "b1") { env.gate.refreshMe() }
         desk = DeskSignInModel(
             env.fake.api, tickets, { "11111111-2222-4333-8444-555555555555" }, "b1",
@@ -105,15 +103,10 @@ class PhoneScreenTest {
             calls = IdempotentCall(),
             clock = { now },
             installationId = { "11111111-2222-4333-8444-555555555555" },
-            pilotBranchId = "b1",
             finisher = SignInFinisher(env.auth, checker, env.gate, env.scope),
             desk = desk,
             scope = env.scope,
         )
-        if (whatsapp != null) {
-            env.fake.on("GET", "/public/branches/b1", Answer.ok(BranchFixtures.json().replace(""""whatsapp_url":null""", """"whatsapp_url":"$whatsapp"""")))
-            runBlocking { vm.loadBranchLink() }
-        }
         rule.setOmni(lang) {
             // What the host does with a back nobody above has taken; the screen's own handler is added after it and wins while enabled.
             val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
@@ -127,7 +120,7 @@ class PhoneScreenTest {
             val stored by remembered.account.collectAsState()
             val entry = shown?.value ?: stored
             if (!hidden.value) PhoneScreen(
-                vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, onOpenBranch = { branchOpened++ },
+                vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ },
                 remembered = entry, onForgetRemembered = { remembered.forget() },
             )
         }
@@ -209,24 +202,21 @@ class PhoneScreenTest {
         assertEquals(1, noticeSeen)
     }
 
-    @Test fun `branch-open calls onOpenBranch`() {
-        screen()
-        rule.onNodeWithTag("branch-open").performClick()
-        assertEquals(1, branchOpened)
-    }
-
-    @Test fun `the whatsapp button shows on both steps only when the branch link is set`() {
+    @Test fun `the sign-in screen offers no branch links`() {
         screen()
         assertEquals(false, exists("whatsapp"))
+        assertEquals(false, exists("branch-open"))
         sendCode()
         assertEquals(false, exists("whatsapp"))
+        assertEquals(false, exists("branch-open"))
     }
 
-    @Test fun `with a branch link the whatsapp button shows on the number and on the code step`() {
-        screen(whatsapp = "https://wa.me/972500000000")
-        rule.onNodeWithTag("whatsapp").assertTextEquals(hebrew(K.PENDING_WHATSAPP))
-        sendCode()
-        rule.onNodeWithTag("whatsapp").assertTextEquals(hebrew(K.PENDING_WHATSAPP))
+    @Test fun `the sign-in screen offers no branch links with a remembered card`() {
+        remember()
+        screen()
+        assertTrue(exists("remembered-card"))
+        assertEquals(false, exists("whatsapp"))
+        assertEquals(false, exists("branch-open"))
     }
 
     @Test fun `the desk notice banner shows deskSignIn_expired and the next send consumes it`() {
