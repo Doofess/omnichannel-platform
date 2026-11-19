@@ -1,5 +1,6 @@
 package dev.omni.pilot.members
 
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -7,14 +8,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Member
-import dev.omni.pilot.appointments.staff.MemberSearch
+import dev.omni.pilot.appointments.staff.MemberRow
+import dev.omni.pilot.appointments.staff.MemberSearchField
+import dev.omni.pilot.onboarding.resolveError
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.ui.Banner
+import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.LazyScreen
+import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.OmniButton
-import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
 import kotlinx.coroutines.launch
 
@@ -22,7 +31,7 @@ import kotlinx.coroutines.launch
  * The members search. A trainer's list opens on their own trainees with a switch to search everyone. No row is disabled:
  * an inactive member's page opens too (D098 only blocks new bookings). Every staff role gets Register; roles with
  * `members.activity` also get the inactive-only switch (plan 38). Tags: `members`, `members-all`, `members-register`,
- * `members-inactive`, plus the `member-*` tags of [MemberSearch].
+ * `members-inactive`, plus the `member-*` tags of the member search (`member-search`, `member-<id>`, `member-error`, `member-none`), `members-list`, `members-more`.
  */
 @Composable
 fun MembersScreen(vm: MembersViewModel, role: ActingRole, onOpen: (Member) -> Unit, modifier: Modifier = Modifier) {
@@ -35,27 +44,41 @@ fun MembersScreen(vm: MembersViewModel, role: ActingRole, onOpen: (Member) -> Un
     // The fixed reason of "activate now" is the catalog text in the language on screen when the window opens.
     val activationReason = str(K.MEMBER_ADMIN_ACTIVATED_ON_REGISTER)
 
-    Screen(title = str(K.MEMBERS_TITLE), icon = AppIcons.Users, modifier = modifier.testTag("members")) {
+    // Items in a fixed order: register, switches, search, error, none, then the rows and load more. Rows keep the
+    // booking search's bordered surfaces, 8 dp apart.
+    LazyScreen(title = str(K.MEMBERS_TITLE), icon = AppIcons.Users, spacing = 8.dp, listTag = "members-list", modifier = modifier.testTag("members")) {
         // Register is for every staff role, a trainer with no own card included.
         if (role.isStaff()) {
-            OmniButton(str(K.MEMBER_ADMIN_REGISTER), onClick = { vm.openRegister { activationReason } }, modifier = Modifier.testTag("members-register"), icon = AppIcons.Plus)
+            item(key = "register") {
+                OmniButton(str(K.MEMBER_ADMIN_REGISTER), onClick = { vm.openRegister { activationReason } }, modifier = Modifier.testTag("members-register"), icon = AppIcons.Plus)
+            }
         }
         if (role == ActingRole.trainer) {
-            SwitchRow(str(K.MEMBERS_ALL_MEMBERS), state.all, "members-all") { on -> scope.launch { vm.setAll(on) } }
+            item(key = "switch-all") { SwitchRow(str(K.MEMBERS_ALL_MEMBERS), state.all, "members-all") { on -> scope.launch { vm.setAll(on) } } }
         }
         if (vm.mayFilterInactive) {
-            SwitchRow(str(K.MEMBERS_INACTIVE_ONLY), state.inactiveOnly, "members-inactive") { on -> scope.launch { vm.setInactiveOnly(on) } }
+            item(key = "switch-inactive") { SwitchRow(str(K.MEMBERS_INACTIVE_ONLY), state.inactiveOnly, "members-inactive") { on -> scope.launch { vm.setInactiveOnly(on) } } }
         }
         if (state.listed) {
-            MemberSearch(
-                text = state.text,
-                results = state.results,
-                searched = state.searched,
-                error = state.error,
-                onSearch = { text -> scope.launch { vm.search(text) } },
-                onPick = onOpen,
-                disabledReason = { null },
-            )
+            item(key = "search") { MemberSearchField(state.text, onSearch = { text -> scope.launch { vm.search(text) } }) }
+            state.error?.let { err ->
+                item(key = "error") { Banner(resolveError(err, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("member-error")) }
+            }
+            if (state.searched && state.error == null && state.results.isEmpty()) {
+                item(key = "none") { MutedText(str(K.APPOINTMENTS_NO_MEMBERS), Modifier.testTag("member-none")) }
+            }
+            items(state.results, key = { it.id }) { m -> MemberRow(m, null, false, onOpen) }
+            if (state.nextCursor != null) {
+                item(key = "more") {
+                    OmniButton(
+                        str(K.APPOINTMENTS_LOAD_MORE),
+                        onClick = { scope.launch { vm.loadMore() } },
+                        variant = ButtonVariant.Secondary,
+                        busy = state.loadingMore,
+                        modifier = Modifier.testTag("members-more"),
+                    )
+                }
+            }
         }
     }
 

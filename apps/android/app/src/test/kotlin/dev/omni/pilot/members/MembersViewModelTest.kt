@@ -28,18 +28,22 @@ class MembersViewModelTest {
     private val fake = FakeApi()
     private val members = "/branches/b1/members"
 
-    private fun vm(role: ActingRole, debounceMs: Long = 0) =
-        MembersViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), debounceMs)
+    private fun meWithStaff(role: ActingRole) =
+        MemberFixtures.meFor(role).let { m -> m.copy(branches = m.branches.map { it.copy(staff_id = "s1") }) }
+
+    private fun vm(role: ActingRole, debounceMs: Long = 0, withStaffId: Boolean = true) =
+        MembersViewModel(fake.api, ActingContext(fake.api, "b1", role, if (withStaffId) meWithStaff(role) else MemberFixtures.meFor(role)), appScope(), debounceMs)
 
     private fun asked() = fake.requestsTo("GET", members).map { query(it.query) }
 
-    @Test fun `a trainer starts on their own trainees`() = runBlocking {
+    @Test fun `a trainer starts on their own trainees without reading the card`() = runBlocking {
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
         fake.on("GET", members, page(listOf(MemberFixtures.member())))
         val v = vm(ActingRole.trainer)
         v.load()
         assertEquals("s1", asked().single()["assigned_trainer_id"])
         assertEquals(1, v.state.value.results.size)
+        assertTrue(fake.requestsTo("GET", "/branches/b1/me/card").isEmpty())
     }
 
     @Test fun `all members drops the trainer filter`() = runBlocking {
@@ -53,7 +57,7 @@ class MembersViewModelTest {
 
     @Test fun `a trainer with no card sees no list`() = runBlocking {
         fake.on("GET", "/branches/b1/me/card", Answer.problem(404, "NOT_FOUND"))
-        val v = vm(ActingRole.trainer)
+        val v = vm(ActingRole.trainer, withStaffId = false)
         v.load()
         assertTrue(!v.state.value.listed)
         assertTrue(asked().isEmpty())
@@ -141,5 +145,75 @@ class MembersViewModelTest {
             job.cancel()
         }
         assertEquals(2, asked().size)
+    }
+
+    @Test fun `has_more keeps the cursor and loadMore appends the next page with it`() = runBlocking {
+        fake.on("GET", members, page(listOf(MemberFixtures.member(id = "m1")), next = "c1"), page(listOf(MemberFixtures.member(id = "m2")), next = null))
+        val v = vm(ActingRole.manager)
+        v.load()
+        assertEquals("c1", v.state.value.nextCursor)
+        v.loadMore()
+        assertEquals(listOf("m1", "m2"), v.state.value.results.map { it.id })
+        assertEquals("c1", asked().last()["cursor"])
+        assertNull(v.state.value.nextCursor)
+        assertTrue(!v.state.value.loadingMore)
+    }
+
+    @Test fun `loadMore after a newer search is dropped`() = runBlocking {
+        fake.on("GET", members) { r ->
+            when {
+                r.query.isEmpty() -> page(listOf(MemberFixtures.member(id = "m1")), next = "c1")
+                "cursor=c1" in r.query -> page(listOf(MemberFixtures.member(id = "late")), next = null)
+                else -> page(listOf(MemberFixtures.member(id = "found")), next = null)
+            }
+        }
+        val v = vm(ActingRole.manager)
+        v.load()
+        // The handler runs under the fake's lock, so the page-2 request is held after it is answered instead.
+        val hold = fake.hold("GET", members, once = true)
+        val more = launch(Dispatchers.Default) { v.loadMore() }
+        withTimeout(5_000) { while (fake.requestsTo("GET", members).size < 2) delay(10) }
+        v.search("x")
+        hold.release()
+        more.join()
+        assertEquals(listOf("found"), v.state.value.results.map { it.id })
+        assertTrue(!v.state.value.loadingMore)
+    }
+
+    @Test fun `no cursor means no more pages`() = runBlocking {
+        fake.on("GET", members, page(listOf(MemberFixtures.member())))
+        val v = vm(ActingRole.manager)
+        v.load()
+        assertNull(v.state.value.nextCursor)
+        v.loadMore()
+        assertEquals(1, asked().size)
+    }
+
+    @Test fun `a member already on the first page is not added twice by loadMore`() = runBlocking {
+        fake.on("GET", members, page(listOf(MemberFixtures.member(id = "m1")), next = "c1"), page(listOf(MemberFixtures.member(id = "m1"), MemberFixtures.member(id = "m2")), next = null))
+        val v = vm(ActingRole.manager)
+        v.load()
+        v.loadMore()
+        assertEquals(listOf("m1", "m2"), v.state.value.results.map { it.id })
+    }
+
+    @Test fun `a failed newer search clears loadingMore`() = runBlocking {
+        fake.on("GET", members) { r ->
+            when {
+                r.query.isEmpty() -> page(listOf(MemberFixtures.member(id = "m1")), next = "c1")
+                "cursor=c1" in r.query -> page(listOf(MemberFixtures.member(id = "late")), next = null)
+                else -> Answer.problem(500, "INTERNAL")
+            }
+        }
+        val v = vm(ActingRole.manager)
+        v.load()
+        val hold = fake.hold("GET", members, once = true)
+        val more = launch(Dispatchers.Default) { v.loadMore() }
+        withTimeout(5_000) { while (fake.requestsTo("GET", members).size < 2) delay(10) }
+        v.search("x")
+        hold.release()
+        more.join()
+        assertTrue(v.state.value.error != null)
+        assertTrue(!v.state.value.loadingMore)
     }
 }

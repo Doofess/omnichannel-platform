@@ -1,5 +1,6 @@
 package dev.omni.pilot.members
 
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
@@ -150,5 +152,42 @@ class MembersScreenTest {
         rule.waitUntil(5_000) { opened == listOf("m1") }
         rule.waitUntil(5_000) { !exists("register-dialog") }
         assertEquals(1, fake.requestsTo("POST", "/branches/b1/members").size)
+    }
+
+    private fun rows(from: Int, n: Int) = (from until from + n).map { MemberFixtures.member(id = "m$it", name = "Dana $it") }
+
+    private fun showPages(first: List<String>, next: String?, second: List<String> = emptyList()) {
+        val answers = buildList {
+            add(page(first, next = next))
+            if (next != null) add(page(second, next = null))
+        }
+        fake.on("GET", "/branches/b1/members", *answers.toTypedArray())
+        val vm = MembersViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(), 0)
+        rule.setOmni { MembersScreen(vm, ActingRole.manager, onOpen = { opened += it.id }) }
+        rule.waitUntil(5_000) { exists("member-m0") }
+    }
+
+    @Test fun `the list is lazy and shows load more when there are more`() {
+        showPages(rows(0, 60), next = "c1")
+        assertFalse("only the first rows are composed", exists("member-m59"))
+        rule.onNodeWithTag("members-list").performScrollToNode(hasTestTag("members-more"))
+        rule.onNodeWithTag("members-more").assertExists().assertTextContains(hebrew(K.APPOINTMENTS_LOAD_MORE))
+    }
+
+    @Test fun `load more adds rows`() {
+        showPages(rows(0, 3), next = "c1", second = rows(3, 2))
+        rule.onNodeWithTag("members-more").performScrollTo().performClick()
+        rule.waitUntil(5_000) { !exists("members-more") }
+        assertEquals(2, fake.requestsTo("GET", "/branches/b1/members").size)
+        rule.onNodeWithTag("members-list").performScrollToNode(hasTestTag("member-m4"))
+        rule.onNodeWithTag("member-m4").assertExists()
+    }
+
+    @Test fun `the register button, switches and search field stay above the rows`() {
+        showPages(rows(0, 3), next = null)
+        val top = { tag: String -> rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("members-register") < top("members-inactive"))
+        assertTrue(top("members-inactive") < top("member-search"))
+        assertTrue(top("member-search") < top("member-m0"))
     }
 }

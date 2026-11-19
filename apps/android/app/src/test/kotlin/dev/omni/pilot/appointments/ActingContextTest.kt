@@ -37,6 +37,30 @@ class ActingContextTest {
         assertEquals("trainer", fake.requestsTo("GET", cardPath).single().headers["x-acting-role"])
     }
 
+    private fun meWithStaff(id: String = "s1"): Me = me.copy(branches = me.branches.map { it.copy(staff_id = id) })
+
+    @Test fun `ownStaffId uses me's staff_id and reads no card`() = runBlocking {
+        fake.on("GET", cardPath, card)
+        assertEquals("s7", ActingContext(fake.api, "b1", ActingRole.trainer, meWithStaff("s7")).ownStaffId())
+        assertEquals("s7", ActingContext(fake.api, "b1", ActingRole.consultant, meWithStaff("s7")).ownStaffId())
+        assertEquals(0, fake.requestsTo("GET", cardPath).size)
+    }
+
+    @Test fun `without staff_id in me the card is read once`() = runBlocking {
+        fake.on("GET", cardPath, card)
+        val ctx = context(ActingRole.trainer)
+        assertEquals("s1", ctx.ownStaffId())
+        assertEquals("s1", ctx.ownStaffId())
+        assertEquals(1, fake.requestsTo("GET", cardPath).size)
+    }
+
+    @Test fun `a member or receptionist role gets null and no call`() = runBlocking {
+        fake.on("GET", cardPath, card)
+        assertNull(ActingContext(fake.api, "b1", ActingRole.member, meWithStaff()).ownStaffId())
+        assertNull(ActingContext(fake.api, "b1", ActingRole.receptionist, meWithStaff()).ownStaffId())
+        assertEquals(0, fake.requestsTo("GET", cardPath).size)
+    }
+
     @Test fun `a receptionist has no own staff id and makes no card call`() = runBlocking {
         fake.on("GET", cardPath, card)
         assertNull(context(ActingRole.receptionist).ownStaffId())
