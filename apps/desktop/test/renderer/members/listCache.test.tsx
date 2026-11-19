@@ -77,6 +77,49 @@ describe('the kept member list', () => {
     expect(readMemberList(key)?.map((m) => m.id)).toEqual(['M1']);
   });
 
+  it('a refusal of the refresh drops the kept rows and the cache entry; a network failure keeps them', async () => {
+    keepMemberList(key, [dana]);
+    const refused = mount({}, () => ({ ok: false, problem: { status: 403, code: 'STAFF_GRANT_REQUIRED', fieldErrors: [] } }));
+    await flush();
+    expect(names(refused.host)).toEqual([]);
+    expect(refused.host.querySelector('.banner, [role="alert"]')).not.toBeNull();
+    expect(mark(refused.host)).toBeNull();
+    expect(readMemberList(key)).toBeUndefined();
+    cleanup();
+    const next = mount({}, () => ({ ok: false, network: true }));
+    await flush();
+    expect(names(next.host)).toEqual([]);
+    cleanup();
+    keepMemberList(key, [dana]);
+    const offline = mount({}, () => ({ ok: false, network: true }));
+    await flush();
+    expect(names(offline.host)).toEqual(['Dana Levi']);
+    expect(readMemberList(key)?.map((m) => m.id)).toEqual(['M1']);
+  });
+
+  it('the kept rows never offer the previous query load more', async () => {
+    const opening = defer<unknown>();
+    let openingCalls = 0;
+    const { host } = mount({}, (q) => {
+      if (q.assigned_trainer_id === undefined) return { data: [omer], page: { has_more: true, next_cursor: 'c1' } };
+      openingCalls += 1;
+      return openingCalls === 1 ? { data: [dana], page: null } : opening.promise;
+    });
+    await flush();
+    await click(host.querySelector('.ml-all:not(.ml-inactive) input'));
+    await flush();
+    const more = () => [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Load more'));
+    expect(more()).toBeDefined();
+    await click(host.querySelector('.ml-all:not(.ml-inactive) input'));
+    await flush();
+    expect(names(host)).toEqual(['Dana Levi']);
+    expect(mark(host)).not.toBeNull();
+    expect(more()).toBeUndefined();
+    await act(async () => opening.resolve({ data: [dana], page: null }));
+    await flush();
+    expect(mark(host)).toBeNull();
+  });
+
   it('a search, All, inactive only and load more are not kept', async () => {
     const { host } = mount({}, (q) => {
       if (q.cursor) return { data: [omer], page: null };

@@ -2,6 +2,7 @@ package dev.omni.pilot.members
 
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.members
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.appointments.ActingContext
@@ -173,7 +174,12 @@ class MembersViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (mine == gen.get()) _state.update { it.copy(listed = true, error = errorRef(e), loadingMore = false, refreshing = false) }
+            if (mine == gen.get()) {
+                // A refusal (4xx other than 408 and 429) drops the kept rows; offline, timeouts and 5xx keep them.
+                val refused = e is ApiProblem && e.status in 400..499 && e.status != 408 && e.status != 429
+                if (refused && opening(s)) lists.remove(listKey)
+                _state.update { it.copy(listed = true, results = if (refused) emptyList() else it.results, error = errorRef(e), loadingMore = false, refreshing = false) }
+            }
         }
     }
 }

@@ -8,7 +8,7 @@ import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { fetchMembers } from '../appointments/api';
 import type { ActingRole } from './api';
-import { keepMemberList, memberListGeneration, memberListKey, readMemberList } from './listCache';
+import { keepMemberList, memberListGeneration, memberListKey, readMemberList, removeMemberList } from './listCache';
 
 const DEBOUNCE_MS = 250;
 
@@ -83,6 +83,7 @@ export function MemberList({
     const kept = keptKey ? readMemberList(keptKey) : undefined;
     const startedIn = memberListGeneration();
     setFailure(null);
+    setNext(null);
     setPaging(false);
     setRefreshing(kept !== undefined);
     if (kept) setMembers(kept);
@@ -90,11 +91,18 @@ export function MemberList({
       if (mine !== seq.current) return;
       setRefreshing(false);
       setFailure(failureOf(r));
-      // A failed refresh keeps the kept rows; without any it shows an empty list as before.
+      // A failed refresh keeps the kept rows (offline, timeout, 408, 429, 5xx); a refusal (other 4xx) drops them and the
+      // kept entry; without any kept rows it shows an empty list as before.
       if (r.ok) {
         setMembers(r.data.data);
         if (keptKey) keepMemberList(keptKey, r.data.data, startedIn);
-      } else if (!kept) setMembers([]);
+      } else {
+        const s = 'problem' in r ? r.problem.status : 0;
+        if (s >= 400 && s < 500 && s !== 408 && s !== 429) {
+          if (keptKey) removeMemberList(keptKey);
+          setMembers([]);
+        } else if (!kept) setMembers([]);
+      }
       setNext(r.ok && r.data.page?.has_more ? (r.data.page.next_cursor ?? null) : null);
       setActive(-1);
     });
@@ -113,6 +121,7 @@ export function MemberList({
   const loadMore = async () => {
     if (!next) return;
     const mine = ++seq.current;
+    setRefreshing(false);
     setPaging(true);
     const r = await fetchMembers(branchId, role, { ...query, cursor: next });
     if (mine !== seq.current) return;

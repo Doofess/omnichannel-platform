@@ -282,6 +282,33 @@ class MembersViewModelTest {
         assertTrue(!v.state.value.refreshing)
     }
 
+    @Test fun `a refusal of the refresh drops the kept rows`() = runBlocking {
+        val lists = MemberListCache()
+        seeded(lists, "m1")
+        fake.on("GET", members, Answer.problem(403, "STAFF_GRANT_REQUIRED"))
+        val v = vm(ActingRole.manager, lists = lists)
+        v.load()
+        assertTrue(v.state.value.results.isEmpty())
+        assertTrue(v.state.value.error != null)
+        assertTrue(!v.state.value.refreshing)
+        assertNull(lists.get(key(ActingRole.manager)))
+        fake.on("GET", members, Answer.NetworkFailure)
+        val third = vm(ActingRole.manager, lists = lists)
+        third.load()
+        assertTrue("nothing kept for the next open", third.state.value.results.isEmpty())
+    }
+
+    @Test fun `an offline refresh keeps the kept rows`() = runBlocking {
+        val lists = MemberListCache()
+        seeded(lists, "m1")
+        fake.on("GET", members, Answer.NetworkFailure)
+        val v = vm(ActingRole.manager, lists = lists)
+        v.load()
+        assertEquals(listOf("m1"), ids(v.state.value.results))
+        assertTrue(v.state.value.error != null)
+        assertEquals(listOf("m1"), ids(lists.get(key(ActingRole.manager))!!))
+    }
+
     @Test fun `a search, all members, inactive only and load more do not write the kept list`() = runBlocking {
         val lists = MemberListCache()
         fake.on("GET", members) { r ->

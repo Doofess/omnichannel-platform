@@ -29,6 +29,11 @@ class MemberListCache {
         synchronized(lock) { if (generation == this.generation) lists[key] = rows.toList() }
     }
 
+    /** Drops one key (the server refused the refresh: the rows are no longer this person's to see). */
+    fun remove(key: MemberListKey) {
+        synchronized(lock) { lists.remove(key) }
+    }
+
     fun clear() {
         synchronized(lock) {
             generation += 1

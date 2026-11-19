@@ -22,6 +22,11 @@ export function keepMemberList(key: string, rows: Member[], startedIn: number = 
   lists.set(key, rows);
 }
 
+/** Drops one kept list (the server refused the refresh). */
+export function removeMemberList(key: string): void {
+  lists.delete(key);
+}
+
 export function clearMemberLists(): void {
   generation += 1;
   lists.clear();
