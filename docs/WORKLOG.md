@@ -4782,3 +4782,73 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** push, open the pull request and run the pre-merge review (CI billing: ask the user, bypass or stack); then the trainer member-first booking plan (L30). D474 is now taken: later branches start at D475.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-9`, not pushed yet.
+
+## November 19, 2026 — Claude — L30 built: the trainer books member first, and couples greying follows the member (D472)
+
+**Changed:**
+- API:
+  - `apps/api/src/routes/members.ts`: `with_workouts=true` filters in SQL. A trainer gets only their own current trainees; a role that does not see workout credit gets `FORBIDDEN`; the role check goes through `ROLE.trainer`.
+  - `apps/api/src/members/project.ts`: `partner.couples_available` on staff bodies.
+  - `apps/api/test/members-with-workouts.test.ts`.
+- Contract and client: `packages/api-contract` (`MemberListQuery.with_workouts`, the partner field, `openapi.json`) and `packages/api-client` (`withWorkouts`, with a test).
+- Strings: `booking.onlyWithWorkouts` and `booking.partnerNoCouples` in `packages/strings`, plus the generated Android `strings/Generated.kt`.
+- Android:
+  - `appointments/MemberTypes.kt`: the type rule, `TypeBlock` and its reasons.
+  - `appointments/staff/BookingViewModel.kt`, `BookingScreen.kt`, `MemberSearch.kt`: the trainer's member-first form; other staff's couples greying in a couples search and, after the review, for a known member (`couplesBlocked`).
+  - `appointments/member/SelfBookingViewModel.kt`, `SelfBookingScreen.kt`.
+  - `members/SeriesFormViewModel.kt`, `SeriesFormScreen.kt`, `members/ChoiceChip.kt`.
+  - `ui/OmniDropdown.kt`, `ui/Segmented.kt`: disabled entries.
+  - `api/Endpoints.kt`, `api/model/CouplePartner.kt`.
+  - Tests and fixtures.
+- Windows:
+  - `appointments/choices.ts`, `ChoiceSelect.tsx`, `MemberSearch.tsx`, `BookDialog.tsx`, `appointments.css`.
+  - `ui/Dialog.tsx`: focuses `[data-autofocus]` after `showModal()`.
+  - `members/SeriesDialog.tsx`.
+  - Tests: `trainerMemberFirst.test.tsx`, `seriesType.test.tsx`, `book.test.tsx`, `choices.test.ts`.
+- Docs:
+  - the DECISIONS implementation note;
+  - the members row in `docs/pilot/DATA_MODEL_AND_API.md`;
+  - `docs/FRONTEND_PLAN.md`;
+  - the L30 row of the change list;
+  - `docs/STATUS.md`;
+  - the plan's partner text.
+
+**Decision source:** D472, from the user's answers. The user's answers of 2026-11-19 on the plan:
+- "מוצגים רק מתאמנים שנשארו להם אימונים." is approved as written.
+- The grey reasons reuse the count lines.
+- The partner reason is a new staff line, "לבן/בת הזוג לא נשארו אימונים זוגיים.".
+
+Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-confirmed. So is the final-review fix, which stays inside D410's wording: once staff know the member (from the member page, or picked under a trainer session), the couples type is greyed with its reason when the member or their partner has no couples workouts, and it cannot be chosen. A member given to the Windows member search when it opens is no longer searched as typed text.
+
+**Not paired (D431):**
+- A member's self-booking is phone only (D145), so it has no Windows counterpart.
+- When no type step is needed, Windows names the type and Android shows none before the confirm window. This is deferred as a minor.
+
+**Verification:**
+- Local CI run (`ci_local.sh`): typecheck 0; `test:hooks` 0; `test` 1027 of 1028 (the known worktree-only `paths.test.ts` failure); `test:db` 1496/1496; `test:api` 1863 of 1864. The failure was `role-literals.test.ts` on `routes/members.ts:79`; it was fixed in `dd78bcf9`, and `role-literals` plus `members-with-workouts` then passed 13/13.
+- Final whole-branch review: Opus, fresh context. "Ready to merge: with fixes", no Critical findings.
+  - Its Important finding (D410 not met for a known member on other staff's forms) was fixed on both apps test-first. The Windows tests failed with `expected false to be true` and now pass. The Android tests failed with `expected:<{t3=PARTNER_NO_COUPLES_WORKOUTS}> but was:<{}>` and `(is not enabled)` and now pass.
+  - Its Minor 1, re-graded Important (a preset trainee shown "No results" under their own name on Windows), was fixed with a test that failed first.
+- After the fixes:
+  - `test:desktop` 1442/1442 and typecheck 0, run by Claude.
+  - `BookingScreenTest` 24/24, twice alone.
+  - `bash scripts/android-gate.sh` exit 0 (`android: tests ok`; 2378 tests, 1 skipped, 0 failures in the result files).
+  - Two earlier full runs, made while the emulator and other builds were running, each failed one test the branch did not change: `StaffCardScreenTest` with an `ArrayIndexOutOfBoundsException`, and `BookingScreenTest` "choosing tour calls onTour with the day" with "addObserver must be called on the main thread". Both look like the load-only off-main-thread flake class described in the 2026-11 harness fix entry. Neither recurred alone or in the quiet rerun.
+- By hand, local synthetic data:
+  - Windows dev build: shots w1-w7.
+  - Android emulator `omni_pixel`, Hebrew, light and dark: shots a1-a7.
+  - The trainer's list opens before typing, with the inactive trainee greyed. A trainee at zero couples gets "אימון אישי" chosen, and "אימון זוגי" is greyed with "אימונים זוגיים שנותרו: 0". A trainee whose partner is at zero shows "לבן/בת הזוג לא נשארו אימונים זוגיים.". A trainee with both types usable gets "בחירה" with no times. An unlinked trainee gets no type step and the times. A linked member at zero couples sees the couples segment greyed on self-booking.
+  - Local database changes from the hand check, all synthetic: the L30 members, one corrected phone and its registry row, and 10 deleted `app.phone_challenges` rows for the synthetic phones. The seeded trainer's form of address is now "prefer not to say".
+
+**Open questions / blockers:**
+- The user checks the Hebrew and the screens before the merge.
+- Deferred minors:
+  - the trainer's opening list stops at 50 rows with no note;
+  - `api-client` lets `with_workouts: false` through, which the server answers with 400;
+  - the lone-type name difference above;
+  - four missing tests: `couples_available` null for a trainer who is not the current trainer; a linked-to-unlinked switch with couples chosen; Windows keeping member and type on a `PARTNER_NO_CREDIT` refusal; a seeded member in `tenant_isolation`'s second branch.
+- Found during the hand check, older than this branch: a member search by a local phone number (`050…`) finds nobody, because the server matches the stored `+972…` form by prefix and neither app converts the typed number.
+
+**Next action:** push, open the pull request and run the pre-merge review; ask the user: bypass or stack (CI billing). Then L28 (trainee list speed).
+
+**Commit or PR / uncommitted work:** branch `feat/trainer-books-member-first`, not pushed yet.
