@@ -37,6 +37,7 @@ import { Providers, useBridge, useLocale, type ThemePreference } from './Provide
 import { useActingRole } from './actingRole';
 import { brandOf, rememberBrand } from './brand';
 import { Shell } from './Shell';
+import { endSessionInMemory } from './sessionEnd';
 import type { Section } from './routes';
 
 /** The signed-in account, read through the bridge and kept per account id. Refetches when the window regains focus. */
@@ -177,6 +178,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   else if (shown === 'members')
     page = (
       <MembersPage
+        accountId={me.account_id}
         branchId={branchId}
         role={role}
         ownStaffId={ownStaffId}
@@ -359,7 +361,7 @@ function Root() {
         setAccountId(null);
         setPinReset(false);
         setEnded(reason);
-        queryClient.clear(); // nothing of the last session stays in memory
+        endSessionInMemory(queryClient); // nothing of the last session stays in memory
       }),
     [bridge, queryClient],
   );

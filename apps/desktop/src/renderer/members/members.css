@@ -302,3 +302,19 @@
   color: var(--muted);
   font-size: 0.9em;
 }
+
+/* The kept list's refreshing mark: the slot keeps its height whether or not the mark shows, so the rows never jump. */
+.ml-status {
+  flex: none;
+  min-block-size: 1.5rem;
+  display: flex;
+  align-items: center;
+}
+.ml-refreshing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85em;
+}

@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { fetchMembers } from '../appointments/api';
 import type { ActingRole } from './api';
+import { keepMemberList, memberListGeneration, memberListKey, readMemberList } from './listCache';
 
 const DEBOUNCE_MS = 250;
 
@@ -17,6 +18,7 @@ const DEBOUNCE_MS = 250;
  * Enter opens; an inactive member is listed and marked (D098) and can still be opened.
  */
 export function MemberList({
+  accountId,
   branchId,
   role,
   ownStaffId,
@@ -26,6 +28,8 @@ export function MemberList({
   refreshKey = 0,
   onPick,
 }: {
+  /** With the branch and role, keys the kept opening list; without it nothing is kept. */
+  accountId?: string | null | undefined;
   branchId: string;
   role: ActingRole;
   ownStaffId: string | null | undefined;
@@ -48,6 +52,7 @@ export function MemberList({
   const [members, setMembers] = useState<Member[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [paging, setPaging] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [active, setActive] = useState(-1);
   const seq = useRef(0);
@@ -68,23 +73,35 @@ export function MemberList({
     ...(inactiveFilter && inactiveOnly ? { active: false } : {}),
   };
   const queryKey = JSON.stringify(query);
+  // Only the opening query is kept: no search text, a trainer's own trainees (or everyone for other roles), inactive filter off.
+  const opening = !search && !(role === 'trainer' && all) && !(inactiveFilter && inactiveOnly);
+  const keptKey = accountId && opening ? memberListKey(accountId, branchId, role) : null;
 
   useEffect(() => {
     if (waiting) return;
     const mine = ++seq.current;
+    const kept = keptKey ? readMemberList(keptKey) : undefined;
+    const startedIn = memberListGeneration();
     setFailure(null);
     setPaging(false);
+    setRefreshing(kept !== undefined);
+    if (kept) setMembers(kept);
     void fetchMembers(branchId, role, query).then((r) => {
       if (mine !== seq.current) return;
+      setRefreshing(false);
       setFailure(failureOf(r));
-      setMembers(r.ok ? r.data.data : []);
+      // A failed refresh keeps the kept rows; without any it shows an empty list as before.
+      if (r.ok) {
+        setMembers(r.data.data);
+        if (keptKey) keepMemberList(keptKey, r.data.data, startedIn);
+      } else if (!kept) setMembers([]);
       setNext(r.ok && r.data.page?.has_more ? (r.data.page.next_cursor ?? null) : null);
       setActive(-1);
     });
     return () => {
       seq.current += 1;
     };
-  }, [branchId, role, queryKey, waiting, refreshKey]);
+  }, [branchId, role, queryKey, waiting, refreshKey, keptKey]);
 
   // A newer read of one member replaces its row; whether it still belongs in the query is settled by the next read.
   useEffect(() => {
@@ -151,6 +168,14 @@ export function MemberList({
         ) : null}
       </div>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+      <div className="ml-status">
+        {refreshing && members !== null ? (
+          <p role="status" className="ml-refreshing">
+            <Spinner size={14} />
+            {t('members.refreshing')}
+          </p>
+        ) : null}
+      </div>
       {members === null && !waiting && !failure ? <Spinner /> : null}
       {members !== null && list.length === 0 && !failure ? <p className="appt-note">{t('appointments.noMembers')}</p> : null}
       <ul
