@@ -5022,3 +5022,48 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-8` (worktree `.claude/worktrees/brand-buttons`).
 - Commits `e8695851`, `a6fb8ba0`, `9322e3c2`, `61423b57`, `7775a1da`, `74e17f34` and `44438c7c`.
 - This docs commit.
+
+## November 19, 2026 — Claude — PR 144 review, round 1 (L20, D476-D479)
+
+**Changed:**
+- `apps/android/.../ui/Feedback.kt`: `FeedbackHost` puts the caller's modifier on its outer box. The sign-in routes' note ("a link nothing can open", issue 135) now sits at the bottom of the screen, not the top. Test: `FeedbackTest` `a note hosted at the bottom of a box sits at its bottom`.
+- `apps/android/.../tours/TourDetailViewModel.kt` and `TourDetailScreen.kt`, plus `members/RegisterMemberDialog.kt` (`SwitchRow` gains `enabled`):
+  - The two tour switches are disabled while a mark request is out, as on Windows (D431). Before, a second tap during the request was dropped without a word.
+  - Test: `TourDetailTest` `the switches are disabled while a mark is being sent`.
+- `apps/desktop/src/renderer/tours/TourDetail.tsx`:
+  - A viewer who cannot mark (someone else's tour, the fitness manager, any upcoming tour) no longer reads "Didn't come" and "Didn't join" for a tour nobody marked.
+  - The read-only rows show only a recorded mark; the Joined row also shows for an automatic join. The switches keep D478's reading.
+  - Tests: three in `tours.test.tsx` replace the old one.
+- `apps/desktop/src/main/links.ts`: the comment now says in place why Windows shows no note.
+
+**Decision source:** the review's findings, checked against the code. Not changed, with the reason:
+- A mark cannot be cleared back to "not marked": D478, the user's answer "Off, reads לא הגיע".
+- The switch label states the state ("Came" / "Didn't come"): the user's wording (D478, "As you wrote: נרשם, הגיע"). The label stays inside the accessible name.
+- The unused-looking icons stay: `titleIcon.test.tsx` requires both apps to list the same icons and compares each Windows shape with the Kotlin one. So Windows keeps `device-mobile` beside Android's `DeviceMobile`, and Android keeps `Desktop` beside Windows' `desktop`.
+
+**Not paired (D431):** a link nothing can open shows a note on Android (issue 135) but none on Windows.
+- The renderer opens links with `window.open`. The window's open handler answers `deny` at once and hands the address to `shell.openExternal` (`window.ts`), so nothing carries a later failure back.
+- On Windows the failure is now only kept from becoming an unhandled rejection (`openExternalSafely`).
+
+**Verification:**
+- Each new test failed first:
+  - `note bottom 68.0 root bottom 800.0`;
+  - `(is not enabled)` on `tour-attended`;
+  - `expected [ 'Name', 'Phone', 'Time', …(4) ] to not include 'Attendance'`, on two of the three.
+- Worker:
+  - `bash scripts/android-gate.sh` exit 0, 2422 tests;
+  - `test:desktop` 104 files, 1489 passed;
+  - `typecheck` exit 0.
+- Claude: the Windows tours tests 60/60; the Android `tours.*`, `FeedbackTest` and `RegisterMember*` classes, 86 tests, 0 failures.
+- The local CI run on `5ca923ee` failed `test:db` on `roles-permissions` (77 role literals, expected 74). That is the shared local stack, which holds L28's migration `20261119000100`; it is not this branch. The run on the new head starts after a reset to this branch's migrations.
+
+**Open questions / blockers:** the user's answers before the merge:
+- The Hebrew of `common.linkUnavailable`, "אין במכשיר אפליקציה שיכולה לפתוח את הקישור." (commit `24b2649a`), has no recorded approval.
+- Bypass or stack (Actions minutes).
+
+**Next action:**
+1. A local CI run on the new head.
+2. A pre-merge review of the new head.
+3. The user's answers.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-8`, PR #144. Commits `5ee98054` and `d9abe867`, and this docs commit.
