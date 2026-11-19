@@ -5067,3 +5067,39 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 3. The user's answers.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-8`, PR #144. Commits `5ee98054` and `d9abe867`, and this docs commit.
+
+## November 19, 2026 — Claude — PR 144 review, round 2 (L20, D479)
+
+**Changed:**
+- `apps/desktop/src/renderer/tours/TourDialog.tsx` and `apps/android/.../tours/TourDetailViewModel.kt`: after a version conflict the edit window reads the tour again. The fields the viewer did not touch now follow the newer tour; a typed one stays:
+  - the date and time (Android: the slot);
+  - the giver (already so on Windows);
+  - the guest's name and phone.
+- Before, a receptionist correcting only the phone while a manager moved the tour sent the old time back on the next Save, and undid the move.
+- Android also closes the guest part when the re-read guest was erased (D398), and no longer sends a guest request without a guest.
+- Tests: `tours.test.tsx` and `TourDetailTest.kt`: `an edit after a conflict keeps a colleague's move and sends only the guest`, `a time the viewer typed/chose stays after a conflict`, and on Android `a guest erased meanwhile is not sent`.
+
+**Decision source:** the review's finding, checked against the code; D479 (one edit window). Not changed, with the reason:
+- Save with an empty date or time: Save is disabled then (`TourDialog.tsx` `canSend` requires a start, and both the button and Enter check it).
+- An off-mark stored start: the server refuses tour starts off a 5-minute mark (`packages/booking-domain/src/tours.ts:81`).
+- The rest repeat round 1.
+
+**Not paired (D431):** nothing; both apps changed alike.
+
+**Verification:**
+- The new tests failed first:
+  - Windows `expected '10:00' to be '11:00'`;
+  - Android `expected:<2026-11-02T09:00:00Z> but was:<2026-11-02T08:00:00Z>`;
+  - Android, the erased guest: an `AssertionError` on `guest == false`.
+  - The two "stays" tests guard the typed value and passed before.
+- Worker:
+  - `test:desktop` 104 files, 1491 passed;
+  - `typecheck` exit 0;
+  - `bash scripts/android-gate.sh` exit 0.
+- Claude: Windows tours 62/62; Android `tours.*` 62 tests, 0 failures.
+
+**Open questions / blockers:** as in round 1: the Hebrew of `common.linkUnavailable`, and bypass or stack.
+
+**Next action:** review the new head; run local CI after resetting the local database to this branch's migrations.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-8`, PR #144, the fix commit and this docs commit.
