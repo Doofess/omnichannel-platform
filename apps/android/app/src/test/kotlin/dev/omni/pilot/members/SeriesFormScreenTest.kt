@@ -135,4 +135,17 @@ class SeriesFormScreenTest {
         rule.onNodeWithTag("time-06:00").assertIsNotDisplayed()
         rule.onNodeWithTag("time-20:30").assertIsNotSelected()
     }
+
+    @Test fun `blocked chip is disabled with reason`() {
+        show(member = MemberPageFixtures.json(partner = "m2" to "Lior", couples = 0))
+        rule.onNodeWithTag("series-type-t2").assertIsNotEnabled()
+        rule.onNodeWithTag("series-type-t1").assertIsEnabled()
+        rule.onNodeWithTag("series-type-reason-t2").assertTextContains("אימונים זוגיים שנותרו: 0")
+    }
+
+    @Test fun `partner blocked chip shows the partner reason`() {
+        show(member = MemberPageFixtures.json(partner = "m2" to "Lior", couples = 3, partnerCouples = 0))
+        rule.onNodeWithTag("series-type-t2").assertIsNotEnabled()
+        rule.onNodeWithTag("series-type-reason-t2").assertTextContains("לבן/בת הזוג לא נשארו אימונים זוגיים.")
+    }
 }

@@ -351,3 +351,107 @@ describe('tour copy (D396-D404)', () => {
     }
   });
 });
+
+describe('direct guidance (D462)', () => {
+  // The review file's "Kept as is" section: statements, rules and refusals where "ניתן" is not guidance.
+  const KEPT_KEYS = [
+    'booking.counsellingExpired',
+    'appointments.trainerMissing',
+    'memberAdmin.activateBody',
+    'memberAdmin.deactivateBody',
+    'standing.noProfile',
+    'cardEdit.mediaNeedsRole',
+    'auth.staffOnly.body',
+    'sessions.revokeConfirm',
+    'purchases.givenBy',
+    'update.failed',
+  ];
+  const KEPT_ERRORS = [
+    'REQUEST_OWN',
+    'LAST_OWN_MANAGER_ROLE',
+    'PHONE_CHANGE_NEEDS_RECOVERY',
+    'AVAILABILITY_HAS_BOOKINGS',
+    'COUPLE_REQUIRED',
+    'COUPLE_HAS_FUTURE_SESSIONS',
+    'COUPLE_MEMBER_INACTIVE',
+    'CERTIFICATE_LIMIT',
+    'PARTNER_INACTIVE',
+    'MEMBER_INACTIVE',
+    'TRAINER_NOT_ASSIGNED',
+    'PACKAGE_EXPIRED',
+    'PARTNER_PACKAGE_EXPIRED',
+    'TOUR_GIVER_INVALID',
+  ];
+  // The slash form keeps "ניתן" where the direct verb ends in a final letter (.claude/rules/strings.md).
+  const STAR_KEYS = ['booking.noCounselling', 'visibility.unchanged', 'branch.location.clickHint', 'auth.setPin.body'];
+  const GUIDANCE = /(?<!לא )ניתן ל/;
+
+  it('"ניתן ל" appears only in the kept keys', () => {
+    for (const [key, value] of Object.entries(he)) {
+      if (KEPT_KEYS.includes(key)) continue;
+      const forms = typeof value === 'string' ? { masculine: value, feminine: value, slash: value } : value;
+      for (const f of FORMS) {
+        if (STAR_KEYS.includes(key) && f === 'slash') {
+          expect(GUIDANCE.test(forms[f]), `${key}.${f} keeps it`).toBe(true);
+          continue;
+        }
+        expect(GUIDANCE.test(forms[f]), `${key}.${f}`).toBe(false);
+      }
+    }
+    for (const code of Object.keys(ERROR_HTTP_STATUS)) {
+      if (KEPT_ERRORS.includes(code)) continue;
+      for (const f of FORMS) {
+        expect(GUIDANCE.test(errorMessage(code as ErrorCode, { lang: 'he', form: f })), `${code}.${f}`).toBe(false);
+      }
+    }
+  });
+
+  it('the approved rows read as approved', () => {
+    const rows: Record<string, [string, string, string]> = {
+      'phone.neutral': [
+        'אם המספר רשום אצלנו, נשלח אליו קוד. לא קיבלת? פנה לקבלה בסניף.',
+        'אם המספר רשום אצלנו, נשלח אליו קוד. לא קיבלת? פני לקבלה בסניף.',
+        'אם המספר רשום אצלנו, נשלח אליו קוד. לא קיבלת? פנה/י לקבלה בסניף.',
+      ],
+      'appointments.noTrainer': [
+        'עדיין לא שויך אליך מאמן. כתוב לנו בוואטסאפ.',
+        'עדיין לא שויך אליך מאמן. כתבי לנו בוואטסאפ.',
+        'עדיין לא שויך אליך מאמן. כתוב/י לנו בוואטסאפ.',
+      ],
+      'branchEdit.phoneInvalid': [
+        'הקלד מספר טלפון תקין, למשל 050-1234567.',
+        'הקלידי מספר טלפון תקין, למשל 050-1234567.',
+        'הקלד/י מספר טלפון תקין, למשל 050-1234567.',
+      ],
+      'booking.noCounselling': [
+        'לא נשארו פגישות ייעוץ בחבילה. הוסף חבילה בכרטיס המנוי.',
+        'לא נשארו פגישות ייעוץ בחבילה. הוסיפי חבילה בכרטיס המנוי.',
+        'לא נשארו פגישות ייעוץ בחבילה. ניתן להוסיף חבילה בכרטיס המנוי.',
+      ],
+    };
+    for (const [key, texts] of Object.entries(rows)) {
+      const value = he[key as StringKey] as Record<Form, string>;
+      expect([value.masculine, value.feminine, value.slash], key).toEqual(texts);
+    }
+  });
+});
+
+describe('a wrong code reads the one hint for everyone (D463)', () => {
+  it('CHALLENGE_INVALID is the same hint on every path', () => {
+    expect(errorMessage('CHALLENGE_INVALID', { lang: 'he', form: 'masculine' })).toBe('הקוד שגוי, או שהמספר לא רשום אצלנו. נסה שוב או פנה לקבלה.');
+    expect(errorMessage('CHALLENGE_INVALID', { lang: 'he', form: 'feminine' })).toBe('הקוד שגוי, או שהמספר לא רשום אצלנו. נסי שוב או פני לקבלה.');
+    expect(errorMessage('CHALLENGE_INVALID', { lang: 'he', form: 'slash' })).toBe('הקוד שגוי, או שהמספר לא רשום אצלנו. נסה/י שוב או פנה/י לקבלה.');
+    expect(errorMessage('CHALLENGE_INVALID', { lang: 'en', form: 'slash' })).toBe(
+      'The code is wrong, or the number is not registered with us. Try again or ask at reception.',
+    );
+  });
+
+  it('phone.wrongCode stays, unchanged, for the known-number screens', () => {
+    expect(en['phone.wrongCode']).toBe('The code is wrong. Check it and try again.');
+    expect(he['phone.wrongCode']).toEqual({
+      masculine: 'הקוד שגוי. נסה שוב.',
+      feminine: 'הקוד שגוי. נסי שוב.',
+      slash: 'הקוד שגוי. נסה/י שוב.',
+    });
+  });
+});

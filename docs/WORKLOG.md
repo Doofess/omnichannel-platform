@@ -4739,6 +4739,153 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 
 **Commit or PR / uncommitted work:** branch `feat/theme-follow-device`, PR 139.
 
+## November 19, 2026 — Claude — Change list L22-L30: decisions and plans (D461-D473)
+
+**Changed:** `docs/DECISIONS.md` (D461-D473), `docs/superpowers/plans/2026-11-11-android-change-list.md` (L22-L30 marked decided, with links), five new plans: `2026-11-19-android-change-list-9.md` (L22-L24), `2026-11-19-first-sign-in-details.md` (L25, L27, L29, D473), `2026-11-19-trainee-colours.md` (L26), `2026-11-19-trainee-list-speed.md` (L28), `2026-11-19-trainer-books-member-first.md` (L30); `docs/STATUS.md`.
+
+**Decision source:** the user's AskUserQuestion answers and own words of 2026-11-19, quoted in each row; Claude's rulings are marked as such in the rows and the plans. An analysis workflow mapped each item to the code and the ledger first; each plan was written by an Opus planner and checked against the code by a second Opus agent, then revised for the user's follow-up answers.
+
+**Verification:** documentation only; plan paths, symbols and commands were checked against the code by the plan checkers. Nothing built or tested.
+
+**Open questions / blockers:** the new Hebrew in each plan's review list (L23's direct-instruction list, the wrong-code hint, the details form, the L29 card words, the eleven colour names and the couple colour labels, the D473 error texts) waits for the user's approval before each PR merges. The L29 counts wording ("אישיים: 3 · זוגיים: 1") and "an expired package with workouts left reads needs to renew" are Claude's rulings for the user's check. L20 still waits for WhatsApp's logo package; the screenshots 094022 and 104220 were asked for.
+
+**Next action:** build the five plans with worker agents, each in its own worktree off this branch (one piece at a time on the local database), then review and open the pull requests.
+
+**Commit or PR / uncommitted work:** branch `docs/change-list-9-decisions`.
+
+## November 19, 2026 — Claude — Change list L22-L24 built: the code screen, direct Hebrew, one wrong-code hint (D461-D463)
+
+**Changed:** Android `onboarding/PhoneViewModel.kt` and `PhoneScreen.kt` (codes counted per number on the sign-in attempt; "send again" until the second code, then reception after its wait); Windows `auth/support.ts` (`codeScreenActions`, `useSendCounts`), `CodeEntry.tsx` (`sends`, `onSent`, `knownNumber`), `PhoneSignIn.tsx`, `SignIn.tsx` (owns the count), `SetPin.tsx` (`knownNumber` only); `packages/strings` (`catalog.he.ts`, `errors.ts`, regenerated `Generated.kt`); `packages/booking-domain/src/messages.ts` (seven notices); tests in each; `docs/superpowers/plans/2026-11-19-android-change-list-9-hebrew-review.md` (new, approved); `docs/DECISIONS.md` (implementation note), `docs/pilot/AUTHENTICATION.md`, `docs/FRONTEND_PLAN.md`, `.claude/rules/strings.md`, `docs/superpowers/plans/2026-11-11-android-change-list.md` (L22-L24 done), `docs/STATUS.md`.
+
+**Decision source:** D461-D463 (the user's answers of 2026-11-19). The Hebrew was approved by the user on 2026-11-19 ("Approve as written (Recommended)"; the four final-letter rows keep "ניתן" in the slash form, "Keep 'ניתן' in slash (Recommended)"). Claude's rulings: the count belongs to the sign-in attempt and a refused send does not count; the Windows countdown after the second code reads `common.tryAgainIn`; "expired" and "check failed" texts are unchanged (going back sends again).
+
+**Verification:** on the branch head: `pnpm test` 1026 of 1027 (the one failure, `packages/member-import` `a_sibling_folder_with_the_same_prefix_is_outside`, also fails on the untouched base commit in any worktree nested under the main checkout, because the importer refuses paths inside every checkout); `test:desktop` 1409 of 1409; `typecheck` exit 0; `bash scripts/android-gate.sh` exit 0 (`android: tests ok`, 2330 tests, lint, drift, strings ok). The 129 rewritten Hebrew forms were compared by script with the approved file: no difference. By hand against the local API (`VERIFY_MODE=dev`, synthetic numbers, nothing sent): on the emulator, the first wait offered only "שליחה חוזרת", the second code removed it and its wait ended with only "לא קיבלת קוד? אימות בקבלה"; a wrong code read the new hint in the slash form; the member's booking read "בחרי סוג אימון." (feminine) and the manager's new appointment "בחר מתאמן/ת." (masculine). On Windows (the built app driven by Playwright, in Hebrew) the same sequence on the phone sign-in, with "נסה/י שוב בעוד" after the second code. The plain "wrong code" on the Windows quick code and the code before a PIN was checked by tests only, not by hand.
+
+**Open questions / blockers:** none for this piece. The user's own look at the screens.
+
+**Next action:** the whole-branch review, then a pull request (CI billing: ask the user, bypass or stack); then the next plan, trainer member-first booking (L30).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-9` (off `docs/change-list-9-decisions`), not pushed yet.
+
+## November 19, 2026 — Claude — L22-L24 review fixes: a refused second code opens reception (D474)
+
+**Changed:** Android `onboarding/PhoneViewModel.kt` (a "send again" refused with `RATE_LIMITED` counts as the second try, no wait) and `PhoneViewModelTest.kt`; Windows `auth/support.ts` (`SendCounts.refused`), `CodeEntry.tsx` (`onRefusedSend`), `SignIn.tsx`, `PhoneSignIn.tsx` and tests in `code.test.tsx`, `phone.test.tsx`, `pin.test.tsx` (the Windows part by a Sonnet worker, its diff read and its suites rerun by me); `docs/DECISIONS.md` (D474 and the implementation note's item 1), `docs/pilot/AUTHENTICATION.md`, `docs/pilot/WHATSAPP_SETUP.md` (still described D388), `docs/FRONTEND_PLAN.md`, `docs/superpowers/plans/2026-11-11-android-change-list.md` (L22 row; a stale clause on L23), `docs/STATUS.md`.
+
+**Decision source:** D474, the user's answer of 2026-11-19 to the one Important finding of the whole-branch review (Opus, fresh context): "Refused resend opens reception (Recommended)". Claude's rulings: a refused first send keeps its wait (D474 covers "send again"); two minor Windows differences stay (a lost verify answer after the second code shows reception before the 60 s end; the quick code reopened after two codes shows the reception button, disabled, while its start runs).
+
+**Not paired (D431):** the Windows code before a PIN (`SetPin`) keeps "send again" and never offers reception, by D461. The Android remembered card has no Windows twin (D379), so it has no counterpart change; the Windows quick code is the nearest screen and follows the same rule. This also holds for the entry above.
+
+**Verification:** Android `PhoneViewModelTest` new test failed first (expected 2, was 1) and passes; `PhoneViewModelTest` 31 and `PhoneScreenTest` 36 pass; `bash scripts/android-gate.sh` exit 0 (`android: tests ok`, 2330 tests, drift, kotlin models, strings and calendar vectors ok). Windows: 5 new tests failed first and pass; `test:desktop` 1415 of 1415; `typecheck` exit 0. Not rerun by hand on the emulator or the Windows app (the refusal needs the server's limit; the tests drive it).
+
+**Open questions / blockers:** none for this piece.
+
+**Next action:** push, open the pull request and run the pre-merge review (CI billing: ask the user, bypass or stack); then the trainer member-first booking plan (L30). D474 is now taken: later branches start at D475.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-9`, not pushed yet.
+
+## November 19, 2026 — Claude — L30 built: the trainer books member first, and couples greying follows the member (D472)
+
+**Changed:**
+- API:
+  - `apps/api/src/routes/members.ts`: `with_workouts=true` filters in SQL. A trainer gets only their own current trainees; a role that does not see workout credit gets `FORBIDDEN`; the role check goes through `ROLE.trainer`.
+  - `apps/api/src/members/project.ts`: `partner.couples_available` on staff bodies.
+  - `apps/api/test/members-with-workouts.test.ts`.
+- Contract and client: `packages/api-contract` (`MemberListQuery.with_workouts`, the partner field, `openapi.json`) and `packages/api-client` (`withWorkouts`, with a test).
+- Strings: `booking.onlyWithWorkouts` and `booking.partnerNoCouples` in `packages/strings`, plus the generated Android `strings/Generated.kt`.
+- Android:
+  - `appointments/MemberTypes.kt`: the type rule, `TypeBlock` and its reasons.
+  - `appointments/staff/BookingViewModel.kt`, `BookingScreen.kt`, `MemberSearch.kt`: the trainer's member-first form; other staff's couples greying in a couples search and, after the review, for a known member (`couplesBlocked`).
+  - `appointments/member/SelfBookingViewModel.kt`, `SelfBookingScreen.kt`.
+  - `members/SeriesFormViewModel.kt`, `SeriesFormScreen.kt`, `members/ChoiceChip.kt`.
+  - `ui/OmniDropdown.kt`, `ui/Segmented.kt`: disabled entries.
+  - `api/Endpoints.kt`, `api/model/CouplePartner.kt`.
+  - Tests and fixtures.
+- Windows:
+  - `appointments/choices.ts`, `ChoiceSelect.tsx`, `MemberSearch.tsx`, `BookDialog.tsx`, `appointments.css`.
+  - `ui/Dialog.tsx`: focuses `[data-autofocus]` after `showModal()`.
+  - `members/SeriesDialog.tsx`.
+  - Tests: `trainerMemberFirst.test.tsx`, `seriesType.test.tsx`, `book.test.tsx`, `choices.test.ts`.
+- Docs:
+  - the DECISIONS implementation note;
+  - the members row in `docs/pilot/DATA_MODEL_AND_API.md`;
+  - `docs/FRONTEND_PLAN.md`;
+  - the L30 row of the change list;
+  - `docs/STATUS.md`;
+  - the plan's partner text.
+
+**Decision source:** D472, from the user's answers. The user's answers of 2026-11-19 on the plan:
+- "מוצגים רק מתאמנים שנשארו להם אימונים." is approved as written.
+- The grey reasons reuse the count lines.
+- The partner reason is a new staff line, "לבן/בת הזוג לא נשארו אימונים זוגיים.".
+
+Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-confirmed. So is the final-review fix, which stays inside D410's wording: once staff know the member (from the member page, or picked under a trainer session), the couples type is greyed with its reason when the member or their partner has no couples workouts, and it cannot be chosen. A member given to the Windows member search when it opens is no longer searched as typed text.
+
+**Not paired (D431):**
+- A member's self-booking is phone only (D145), so it has no Windows counterpart.
+- When no type step is needed, Windows names the type and Android shows none before the confirm window. This is deferred as a minor.
+
+**Verification:**
+- Local CI run (`ci_local.sh`): typecheck 0; `test:hooks` 0; `test` 1027 of 1028 (the known worktree-only `paths.test.ts` failure); `test:db` 1496/1496; `test:api` 1863 of 1864. The failure was `role-literals.test.ts` on `routes/members.ts:79`; it was fixed in `dd78bcf9`, and `role-literals` plus `members-with-workouts` then passed 13/13.
+- Final whole-branch review: Opus, fresh context. "Ready to merge: with fixes", no Critical findings.
+  - Its Important finding (D410 not met for a known member on other staff's forms) was fixed on both apps test-first. The Windows tests failed with `expected false to be true` and now pass. The Android tests failed with `expected:<{t3=PARTNER_NO_COUPLES_WORKOUTS}> but was:<{}>` and `(is not enabled)` and now pass.
+  - Its Minor 1, re-graded Important (a preset trainee shown "No results" under their own name on Windows), was fixed with a test that failed first.
+- After the fixes:
+  - `test:desktop` 1442/1442 and typecheck 0, run by Claude.
+  - `BookingScreenTest` 24/24, twice alone.
+  - `bash scripts/android-gate.sh` exit 0 (`android: tests ok`; 2378 tests, 1 skipped, 0 failures in the result files).
+  - Two earlier full runs, made while the emulator and other builds were running, each failed one test the branch did not change: `StaffCardScreenTest` with an `ArrayIndexOutOfBoundsException`, and `BookingScreenTest` "choosing tour calls onTour with the day" with "addObserver must be called on the main thread". Both look like the load-only off-main-thread flake class described in the 2026-11 harness fix entry. Neither recurred alone or in the quiet rerun.
+- By hand, local synthetic data:
+  - Windows dev build: shots w1-w7.
+  - Android emulator `omni_pixel`, Hebrew, light and dark: shots a1-a7.
+  - The trainer's list opens before typing, with the inactive trainee greyed. A trainee at zero couples gets "אימון אישי" chosen, and "אימון זוגי" is greyed with "אימונים זוגיים שנותרו: 0". A trainee whose partner is at zero shows "לבן/בת הזוג לא נשארו אימונים זוגיים.". A trainee with both types usable gets "בחירה" with no times. An unlinked trainee gets no type step and the times. A linked member at zero couples sees the couples segment greyed on self-booking.
+  - Local database changes from the hand check, all synthetic: the L30 members, one corrected phone and its registry row, and 10 deleted `app.phone_challenges` rows for the synthetic phones. The seeded trainer's form of address is now "prefer not to say".
+
+**Open questions / blockers:**
+- The user checks the Hebrew and the screens before the merge.
+- Deferred minors:
+  - the trainer's opening list stops at 50 rows with no note;
+  - `api-client` lets `with_workouts: false` through, which the server answers with 400;
+  - the lone-type name difference above;
+  - four missing tests: `couples_available` null for a trainer who is not the current trainer; a linked-to-unlinked switch with couples chosen; Windows keeping member and type on a `PARTNER_NO_CREDIT` refusal; a seeded member in `tenant_isolation`'s second branch.
+- Found during the hand check, older than this branch: a member search by a local phone number (`050…`) finds nobody, because the server matches the stored `+972…` form by prefix and neither app converts the typed number.
+
+**Next action:** push, open the pull request and run the pre-merge review; ask the user: bypass or stack (CI billing). Then L28 (trainee list speed).
+
+**Commit or PR / uncommitted work:** branch `feat/trainer-books-member-first`, not pushed yet.
+
+## November 19, 2026 — Claude — PR #141 review round 1: the expired-package reason when no type is usable (D472, D142)
+
+**Changed:**
+- Android:
+  - `appointments/MemberTypes.kt` (`noCreditCode`);
+  - `member/SelfBookingViewModel.kt` (the member's own `credit` in its state) and `SelfBookingScreen.kt`;
+  - `staff/BookingViewModel.kt` (`notices`);
+  - tests and fixtures.
+- Windows: `appointments/choices.ts` (`noCreditCode`), `BookDialog.tsx`, and tests.
+- `packages/api-contract/src/members.ts`: the `CouplePartner` comment.
+
+**Decision source:** the pre-merge review (`/code-review high`) of PR #141. Claude's rulings:
+- When every type is blocked, the banner and the notice now give the server's own reason. `PACKAGE_EXPIRED` is used when the workouts left are only in expired packages (`available 0`, `expired_unused > 0`), and `NO_CREDIT` otherwise. On main, the member's self-booking showed the eligibility read's reason, and this branch had replaced it with a fixed `NO_CREDIT`. D142 asks that trainers see the expired-package state.
+- The staff notice no longer adds `NO_CREDIT` next to a `PACKAGE_EXPIRED` the server already gave.
+
+**Not changed, with the reason from the code:**
+- A Windows preset member on the trainer's form: the member page's Book button shows a trainer only their own bookable trainees (`MemberPane.tsx:264`), and `initialTypeId` is set only on the way back from the tour form, which trainers never get.
+- The partner's couples count for a trainer: partners always share the trainer (D224, `couples/link.ts`, `members/assignments.ts`). Only the comment was stale.
+- No way to book a trainee at zero: D472 lists trainees with workouts left. There has been no override booking since D303; a free workout comes first.
+- The 50-row opening list and the string-compare count line stay deferred, as in the L30 entry.
+- `auth/CodeEntry.tsx` (from PR #140, outside this PR): after a refused resend on the PIN code screen, the wait resets to 0 although the server still refuses. The refusal text names the wait. This is left for a later change.
+
+**Not paired (D431):** member self-booking is phone only (D145).
+
+**Verification:**
+- Android: the new tests failed against a stub returning `NO_CREDIT` (`expected:<[PACKAGE_EXPIRED]> but was:<[NO_CREDIT]>`) and now pass. `bash scripts/android-gate.sh` exit 0 (`android: tests ok`; 2382 tests, 1 skipped, 0 failures).
+- Windows: the new tests failed (`noCreditCode is not a function`; the dialog text without the expired-package message) and now pass. `test:desktop` 1445/1445, typecheck 0, and `openapi:check` 0 after the comment change.
+
+**Open questions / blockers:** the user's check of the Hebrew and the screens before the merge.
+
+**Next action:** review the new head and record it; ask the user: bypass or stack.
+
+**Commit or PR / uncommitted work:** branch `feat/trainer-books-member-first`, PR #141.
 ## November 19, 2026 — Claude — L20 WhatsApp buttons, built and waiting for the logo (D460)
 
 **Changed:** `docs/DECISIONS.md` (D460), `docs/superpowers/plans/2026-11-18-android-change-list-7.md` (new, part 7), `docs/pilot/MAP_BRAND_REQUESTS.md` (new, the Google Maps and Waze request drafts), the L20 row of `docs/superpowers/plans/2026-11-11-android-change-list.md`. Android: `ui/Button.kt` (`WhatsAppColors`, `WhatsAppButton`), the seven WhatsApp buttons in `branch/ContactButtons.kt`, `branch/StaffCardScreen.kt`, `appointments/detail/AppointmentDetailScreen.kt`, `appointments/member/MemberAppointmentsScreen.kt` and `tours/TourDetailScreen.kt`, with `ui/WhatsAppButtonTest.kt` and one assertion in each screen test. Windows: `ui/WhatsAppButton.tsx` (`WhatsAppButton`, `WhatsAppLink`), `ui/ui.css`, the buttons in `branch/ContactActions.tsx`, `branch/StaffCard.tsx`, `tours/TourDetail.tsx` and `calendar/DetailPane.tsx`, with `test/renderer/ui/whatsAppButton.test.tsx` and assertions in the branch, tours and actions tests. Built by two Sonnet workers; I read both diffs.

@@ -15,7 +15,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Spinner } from '../ui/Spinner';
 import { ChoiceSelect, type Choice } from './ChoiceSelect';
-import { sortTypes, staffForType, startChoice, TOUR_TYPE_ID } from './choices';
+import { memberTypeOptions, noCreditCode, preselectedType, sortTypes, staffForType, startChoice, TOUR_TYPE_ID, type TypeBlock } from './choices';
 import { ConsultantDialog } from './ConsultantDialog';
 import { MemberSearch } from './MemberSearch';
 import { OtherConsultantDialog } from './OtherConsultantDialog';
@@ -164,8 +164,12 @@ function BookForm({
   const ready = types !== null && (locked ? ownStaffId !== null : providers !== null);
   const [choice, setChoice] = useState<{ typeId: string | null; providerId: string | null } | null>(null);
   if (ready && choice === null) {
+    const start = startChoice({ types: typeList, providers: people, role, ownStaffId, initialProviderId: initial?.providerId, member: presetMember, typeId: initialTypeId });
+    // A trainer's type follows the member (D472): the preset member's preselection, or none until one is picked.
     setChoice(
-      startChoice({ types: typeList, providers: people, role, ownStaffId, initialProviderId: initial?.providerId, member: presetMember, typeId: initialTypeId }),
+      locked
+        ? { providerId: start.providerId, typeId: presetMember ? (preselectedType(memberTypeOptions(typeList, presetMember))?.id ?? null) : null }
+        : start,
     );
   }
   const type = typeList.find((x) => x.id === choice?.typeId) ?? null;
@@ -191,8 +195,8 @@ function BookForm({
       : type?.kind === 'trainer_session'
         ? m.assigned_trainer?.staff_id === providerId
         : true;
-  const member = pickedMember && fits(pickedMember) ? pickedMember : null;
-  const dropped = pickedMember && !member ? pickedMember : null;
+  const member = locked ? pickedMember : pickedMember && fits(pickedMember) ? pickedMember : null;
+  const dropped = locked ? null : pickedMember && !member ? pickedMember : null;
 
   // ---- time
   const [time, setTime] = useState<string | null>(initial?.minutes !== undefined ? slotInstant(initial.date, initial.minutes) : null);
@@ -212,12 +216,31 @@ function BookForm({
       return;
     }
     if (id === type?.id) return;
+    if (couplesBlocked.has(id)) return;
     const next = typeList.find((x) => x.id === id) ?? null;
     // The staff member stays when they also give the new type; otherwise only a lone candidate is chosen.
     const keep = !locked && next && providerId !== null && staffForType(next, providers ?? []).some((p) => p.id === providerId) ? providerId : null;
     setChoice({ typeId: id, providerId: keep });
     // The first pick keeps a time that was opened with the form (an empty calendar time); changing a pick drops it.
     if (type !== null) dropTime();
+  };
+  // A trainer picks the member first; the type step, the preselection and the time follow from that member.
+  const blockNote = (b: TypeBlock): string =>
+    b === 'no_workouts' ? t('appointments.workoutsLeft', { n: 0 }) : b === 'no_couples_workouts' ? t('member.couplesLeft', { n: 0 }) : t('booking.partnerNoCouples');
+  // Other staff: once the member is known, the couples type is greyed when they cannot take it (D410, D472).
+  const couplesBlocked = useMemo(() => {
+    const m = new Map<string, TypeBlock>();
+    if (!locked && member)
+      for (const o of memberTypeOptions(typeList, member)) if (o.type.kind === 'couples_session' && o.block) m.set(o.type.id, o.block);
+    return m;
+  }, [locked, member, typeList]);
+  const memberOptions = useMemo(() => (locked && member ? memberTypeOptions(typeList, member) : []), [locked, member, typeList]);
+  const pickMemberFirst = (m: Member) => {
+    const first = pickedMember === null;
+    setPickedMember(m);
+    setChoice({ typeId: preselectedType(memberTypeOptions(typeList, m))?.id ?? null, providerId: choice?.providerId ?? null });
+    // A time opened with the form (an empty calendar time) survives the first pick; a changed member never keeps one.
+    if (!first) dropTime();
   };
   const pickStaff = (id: string) => {
     if (id === providerId) return;
@@ -311,10 +334,19 @@ function BookForm({
         })
       : '';
   const loading = !ready;
-  const typeEntries: Choice[] = [
-    ...typeList.map((x) => ({ id: x.id, text: typeName(x) })),
-    ...(tourOffered ? [{ id: TOUR_TYPE_ID, text: t('tours.label') }] : []),
-  ];
+  const typeEntries: Choice[] = locked
+    ? memberOptions.map((o) => ({ id: o.type.id, text: typeName(o.type), ...(o.block ? { disabled: true, note: blockNote(o.block) } : {}) }))
+    : [...typeList.map((x) => ({ id: x.id, text: typeName(x), ...(couplesBlocked.has(x.id) ? { disabled: true, note: blockNote(couplesBlocked.get(x.id)!) } : {}) })), ...(tourOffered ? [{ id: TOUR_TYPE_ID, text: t('tours.label') }] : [])];
+  const noTypeUsable = locked && member !== null && memberOptions.length > 0 && memberOptions.every((o) => o.block !== null);
+  // Other staff: a couples search greys a member who cannot be booked for couples, with the reason (D410, D472).
+  const reasonFor = (m: Member): string | null => {
+    if (!m.active || !m.bookable) return t('appointments.memberInactive');
+    if (!couples) return null;
+    if (m.couple_id == null) return tAbout(m.form_of_address, 'couples.notLinked');
+    if (m.couples_credit?.available === 0) return t('member.couplesLeft', { n: 0 });
+    if (m.partner?.couples_available === 0) return t('booking.partnerNoCouples');
+    return null;
+  };
 
   return (
     <>
@@ -340,15 +372,40 @@ function BookForm({
           {step === 'form' ? banner : null}
           {loading && !loadFailure ? <Spinner /> : null}
 
-          {typeEntries.length > 1 ? (
+          {locked ? (
+            <>
+              {providerName ? <p className="book-meta">{providerName}</p> : null}
+              {ownStaffId !== null ? (
+                <div className="book-group">
+                  <MemberSearch
+                    branchId={branchId}
+                    role={role}
+                    value={member}
+                    onChange={pickMemberFirst}
+                    trainerId={ownStaffId}
+                    withWorkouts
+                    listWhenEmpty
+                    emptyHint={t('booking.onlyWithWorkouts')}
+                    autoFocus={member === null}
+                  />
+                  {member ? <bdi className="book-meta" dir="ltr">{formatPhone(member.phone_e164)}</bdi> : null}
+                  {leftText ? <p className="book-meta">{leftText}</p> : null}
+                </div>
+              ) : null}
+              {noTypeUsable ? <Banner tone="info">{codeText(noCreditCode(member.credit))}</Banner> : null}
+              {typeEntries.length > 1 ? (
+                <ChoiceSelect label={t('appointments.typeLabel')} testId="book-type" value={type?.id ?? ''} options={typeEntries} onPick={pickType} />
+              ) : type ? (
+                <p className="book-meta">{typeName(type)}</p>
+              ) : null}
+            </>
+          ) : typeEntries.length > 1 ? (
             <ChoiceSelect label={t('appointments.typeLabel')} testId="book-type" value={type?.id ?? ''} options={typeEntries} onPick={pickType} />
           ) : type ? (
             <p className="book-meta">{typeName(type)}</p>
           ) : null}
 
-          {locked ? (
-            providerName ? <p className="book-meta">{providerName}</p> : null
-          ) : type !== null && candidates.length === 1 ? (
+          {locked ? null : type !== null && candidates.length === 1 ? (
             <p className="book-meta">{candidates[0]!.display_name}</p>
           ) : ready ? (
             <ChoiceSelect
@@ -361,11 +418,11 @@ function BookForm({
             />
           ) : null}
 
-          {!chosen && pickedMember ? <p className="book-meta">{pickedMember.display_name}</p> : null}
+          {!locked && !chosen && pickedMember ? <p className="book-meta">{pickedMember.display_name}</p> : null}
 
           {chosen ? (
           <>
-          <div className="book-group">
+          {locked ? null : <div className="book-group">
             {dropped ? (
               <p className="appt-note" role="status">
                 {tAbout(dropped.form_of_address, couples && dropped.couple_id == null ? 'booking.memberNotCouple' : 'booking.memberNotTrainee', {
@@ -378,10 +435,11 @@ function BookForm({
               role={role}
               value={member}
               onChange={setPickedMember}
+              disabledReason={reasonFor}
             />
             {member ? <bdi className="book-meta" dir="ltr">{formatPhone(member.phone_e164)}</bdi> : null}
             {leftText ? <p className="book-meta">{leftText}</p> : null}
-          </div>
+          </div>}
 
           {needsConsultant ? (
             <div className="book-group">

@@ -24,6 +24,11 @@ import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.providers
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
+import dev.omni.pilot.appointments.TypeBlock
+import dev.omni.pilot.appointments.TypeOption
+import dev.omni.pilot.appointments.memberTypeOptions
+import dev.omni.pilot.appointments.noCreditCode
+import dev.omni.pilot.appointments.preselectedType
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.startsByDay
 import dev.omni.pilot.members.ConsultantModel
@@ -89,6 +94,12 @@ data class BookingState(
     val locked: Boolean = false,
     /** Whether the type dropdown has a Tour entry: the role may book tours (D450) and the form was not opened for a member (a tour is for a guest). */
     val tourOffered: Boolean = false,
+    /** The trainer's form: the member first, then the type the member can be booked into (D472). */
+    val memberFirst: Boolean = false,
+    /** The types offered for the picked member, blocked ones included; empty until a member is picked on a member-first form. */
+    val typeOptions: List<TypeOption> = emptyList(),
+    /** On the other roles' form: the couples types the known member cannot take, with why; they are greyed and ignored by setType (D410). */
+    val couplesBlocked: Map<String, TypeBlock> = emptyMap(),
     val member: Member? = null,
     /** The member who was picked before a type or provider change they no longer fit. */
     val dropped: Member? = null,
@@ -150,11 +161,14 @@ data class BookingState(
 
     /**
      * The refusals to show above the times (errorRefs): the server's reasons for this member, and a member at zero credit
-     * even when the server did not refuse (the same words as NO_CREDIT). Nobody can book without a credit (D311).
+     * even when the server did not refuse: [noCreditCode] says NO_CREDIT, or PACKAGE_EXPIRED when the workouts left are only
+     * in expired packages (D142); never added when it is already among the reasons. Nobody can book without a credit (D311).
      */
     val notices: List<String> get() {
         val list = reasons.map { fundingRef(it, counselling) }.toMutableList()
-        if (member != null && credit?.available == 0 && "NO_CREDIT" !in reasons) list += fundingRef("NO_CREDIT", counselling)
+        val noType = memberFirst && member != null && typeOptions.isNotEmpty() && typeOptions.all { it.block != null }
+        val code = noCreditCode(credit ?: if (noType) member?.credit else null) // no type is set when none is usable: the personal count
+        if (member != null && (credit?.available == 0 || noType) && code !in reasons) list += fundingRef(code, counselling)
         return list
     }
 
@@ -239,15 +253,21 @@ class BookingViewModel(
             val start = startChoice(types, preset)
             val day = args.day ?: args.start?.let { runCatching { JerusalemTime.localDate(it) }.getOrNull() }
             presetMember = preset?.takeIf { it.bookable }
+            val memberFirst = role == ActingRole.trainer
             _state.update {
-                val settled = withChoices(
-                    it.copy(types = types, locked = locked, tourOffered = offersTour(acting.staff) && args.member == null, shown = day ?: it.today, day = day, loaded = true, error = null),
-                    start.first, start.second,
-                )
+                val base = it.copy(types = types, locked = locked, memberFirst = memberFirst, tourOffered = offersTour(acting.staff) && args.member == null, shown = day ?: it.today, day = day, loaded = true, error = null)
+                if (memberFirst) {
+                    // The member comes first: the provider is the trainer, the type waits for the member (D472). A preset member
+                    // goes through the same path as a pick, when they are this trainer's trainee.
+                    val own = choices.firstOrNull { c -> c.id == ownStaffId }
+                    val m = presetMember?.takeIf { p -> p.assigned_trainer?.staff_id == own?.id }
+                    return@update (if (m != null) pickedFirst(base.copy(provider = own, providers = choices), m) else base.copy(provider = own, providers = choices))
+                }
+                val settled = withChoices(base, start.first, start.second)
                 // Picked once the type and staff have settled, and only when bookable and fitting them (D098); a member who
                 // does not fit yet is kept and picked as soon as the choices fit.
                 val m = presetMember
-                if (m != null && fits(m, settled)) settled.copy(member = m) else settled
+                (if (m != null && fits(m, settled)) settled.copy(member = m) else settled).let(::withBlocks)
             }
             if (_state.value.member != null) presetMember = null
             refreshResults()
@@ -310,6 +330,9 @@ class BookingViewModel(
         val s = _state.value
         val type = s.types.firstOrNull { it.id == id } ?: return
         if (type.id == s.type?.id) return
+        // A blocked type is never taken (D472); on the member-first form a type waits for a picked member's options.
+        if (s.memberFirst && s.typeOptions.none { it.type.id == id && it.block == null }) return
+        if (id in s.couplesBlocked) return
         changed { withChoices(it, type, it.provider) }
     }
 
@@ -332,7 +355,7 @@ class BookingViewModel(
                 m == null -> presetMember?.takeIf { fits(it, next) }?.let { next.copy(member = it) } ?: next
                 fits(m, next) -> next.copy(member = m, dropped = null)
                 else -> next.copy(member = null, dropped = m)
-            }
+            }.let(::withBlocks)
         }
         if (_state.value.member != null) presetMember = null
         refreshResults()
@@ -340,7 +363,7 @@ class BookingViewModel(
     }
 
     /** A trainer session is for the provider's own trainees, a couples session for a linked trainee; a consultant meeting takes any member. */
-    private fun fits(m: Member, s: BookingState): Boolean = if (s.type == null || s.provider == null) false else when (s.type.kind) {
+    private fun fits(m: Member, s: BookingState): Boolean = if (s.memberFirst && s.type == null) true else if (s.type == null || s.provider == null) false else when (s.type.kind) {
         AppointmentTypeKind.TRAINER_SESSION -> m.assigned_trainer?.staff_id == s.provider?.id
         AppointmentTypeKind.COUPLES_SESSION -> m.couple_id != null && m.assigned_trainer?.staff_id == s.provider?.id
         else -> true
@@ -360,11 +383,11 @@ class BookingViewModel(
     private suspend fun queryMembers(mine: Int) {
         val s = _state.value
         val provider = s.provider ?: return
-        if (s.type == null) return
-        val trainerFilter = if (s.type?.kind == AppointmentTypeKind.TRAINER_SESSION || s.type?.kind == AppointmentTypeKind.COUPLES_SESSION) provider.id else null
+        if (s.type == null && !s.memberFirst) return
+        val trainerFilter = if (s.memberFirst || s.type?.kind == AppointmentTypeKind.TRAINER_SESSION || s.type?.kind == AppointmentTypeKind.COUPLES_SESSION) provider.id else null
         val term = s.search.trim().ifEmpty { null }
         try {
-            val page = api.members(acting.branchId, role, term, trainerFilter, null)
+            val page = api.members(acting.branchId, role, term, trainerFilter, null, withWorkouts = s.memberFirst)
             if (mine == searchGen.get()) _state.update { it.copy(results = page.data, searched = true, searchError = null) }
         } catch (e: CancellationException) {
             throw e
@@ -376,18 +399,53 @@ class BookingViewModel(
     /** Picks the member to book for. An inactive member cannot be picked (D098), nor an unlinked one for a couples session. */
     suspend fun pickMember(m: Member) {
         if (!m.bookable) return
-        if (_state.value.type?.kind == AppointmentTypeKind.COUPLES_SESSION && m.couple_id == null) return
+        val current = _state.value
+        if (current.type?.kind == AppointmentTypeKind.COUPLES_SESSION &&
+            (m.couple_id == null || m.couples_credit?.available == 0 || m.partner?.couples_available == 0)
+        ) {
+            return
+        }
         resetExtras()
         presetMember = null
-        _state.update { it.copy(member = m, dropped = null, confirm = null, error = null) }
+        if (current.memberFirst) {
+            timesGen.incrementAndGet()
+            _state.update { pickedFirst(it, m) }
+        } else {
+            _state.update { withBlocks(it.copy(member = m, dropped = null, confirm = null, error = null)) }
+        }
         readTimes()
+    }
+
+    /** The couples types [s]'s member cannot take (D410); none on the member-first form or with no member. */
+    private fun withBlocks(s: BookingState): BookingState {
+        val m = s.member
+        val blocked = if (s.memberFirst || m == null) emptyMap() else memberTypeOptions(s.types, m)
+            .filter { it.type.kind == AppointmentTypeKind.COUPLES_SESSION && it.block != null }
+            .associate { it.type.id to it.block!! }
+        return s.copy(couplesBlocked = blocked)
+    }
+
+    /** The member-first pick: the types the member can be booked into, and the type when only one is usable (D472). */
+    private fun pickedFirst(s: BookingState, m: Member): BookingState {
+        val options = memberTypeOptions(s.types, m)
+        val type = preselectedType(options)
+        val next = s.copy(
+            member = m, dropped = null, typeOptions = options, chosen = null, confirm = null, error = null,
+            reasons = emptyList(), starts = emptyMap(), timesLoaded = false,
+        )
+        return if (type != null) withChoices(next, type, next.provider) else next.copy(type = null)
     }
 
     /** Back to the search; the list shows again. */
     fun changeMember() {
         resetExtras()
         presetMember = null
-        _state.update { it.copy(member = null, dropped = null, reasons = emptyList(), confirm = null, consultant = null, consultantError = null) }
+        if (_state.value.memberFirst) timesGen.incrementAndGet()
+        _state.update {
+            val cleared = withBlocks(it.copy(member = null, dropped = null, reasons = emptyList(), confirm = null, consultant = null, consultantError = null))
+            // The member-first form works the type out again for the next member.
+            if (it.memberFirst) cleared.copy(type = null, typeOptions = emptyList(), chosen = null, starts = emptyMap(), timesLoaded = false) else cleared
+        }
     }
 
     /** Opens the change-consultant window with the consultant providers; a failed read shows the error and opens nothing. */
@@ -434,7 +492,7 @@ class BookingViewModel(
         val current = _state.value.member ?: return false
         try {
             val fresh = api.member(acting.branchId, role, current.id)
-            _state.update { if (it.member?.id == fresh.id) it.copy(member = fresh) else it }
+            _state.update { if (it.member?.id == fresh.id) withBlocks(it.copy(member = fresh)) else it }
             return true
         } catch (e: CancellationException) {
             throw e

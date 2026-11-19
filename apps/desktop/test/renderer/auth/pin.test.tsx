@@ -89,6 +89,15 @@ describe('PIN sign-in', () => {
     expect(done).toEqual([[ACCOUNT, { pinReset: true }]]);
   });
 
+  it('a_wrong_quick_code_reads_the_plain_wrong_code', async () => {
+    const { host, auth } = await mount({ quickVerify: async () => problem('CHALLENGE_INVALID', 400) });
+    await click(buttonByText(host, 'Forgot your PIN?'));
+    await pasteInto(host.querySelector('input[inputmode="numeric"]'), '483920');
+    expect(auth.quickVerify).toHaveBeenCalled();
+    expect(host.textContent).toContain('The code is wrong. Check it and try again.');
+    expect(host.textContent).not.toContain('or the number is not registered');
+  });
+
   it('a_forgotten_or_locked_pin_is_reset_through_reception', async () => {
     // D391 and D383: a person who cannot get the WhatsApp code resets the PIN by reception approval.
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
@@ -105,11 +114,18 @@ describe('PIN sign-in', () => {
           await pasteInto(boxes()[0], '8642');
           await click(buttonByText(host, 'Send code by WhatsApp'));
         }
-        // The resend wait passes, so the code screen offers reception (D388).
+        // D461: the first wait offers "send again"; the second code's wait offers reception.
         await act(async () => {
           vi.advanceTimersByTime(61_000);
         });
         await flush();
+        expect(buttonByText(host, "Didn't get a code? Verify at reception")).toBeNull();
+        await click(buttonByText(host, 'Resend code'));
+        await act(async () => {
+          vi.advanceTimersByTime(61_000);
+        });
+        await flush();
+        expect({ how, starts: auth.quickStart.mock.calls.length }).toEqual({ how, starts: 2 });
         await click(buttonByText(host, "Didn't get a code? Verify at reception"));
         // A reception request needs the number; no second WhatsApp code is sent for it, and the form does not promise one.
         expect({ how, promisesCode: host.textContent?.includes("we'll send it a code") }).toEqual({ how, promisesCode: false });
@@ -128,6 +144,40 @@ describe('PIN sign-in', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('the_quick_code_keeps_its_count_across_the_pin_screen', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      const { host, auth } = await mount();
+      await click(buttonByText(host, 'Forgot your PIN?'));
+      await act(async () => {
+        vi.advanceTimersByTime(61_000);
+      });
+      await flush();
+      await click(buttonByText(host, 'Resend code'));
+      expect(auth.quickStart).toHaveBeenCalledTimes(2);
+      await click(buttonByText(host, 'Back'));
+      auth.quickStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429));
+      await click(buttonByText(host, 'Forgot your PIN?'));
+      expect(auth.quickStart).toHaveBeenCalledTimes(3);
+      expect(buttonByText(host, "Didn't get a code? Verify at reception")).not.toBeNull();
+      expect(buttonByText(host, 'Resend code')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a_refused_quick_code_after_one_code_offers_reception_at_once', async () => {
+    const { host, auth } = await mount();
+    await click(buttonByText(host, 'Forgot your PIN?'));
+    expect(auth.quickStart).toHaveBeenCalledTimes(1);
+    await click(buttonByText(host, 'Back'));
+    auth.quickStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429));
+    await click(buttonByText(host, 'Forgot your PIN?'));
+    expect(auth.quickStart).toHaveBeenCalledTimes(2);
+    expect(buttonByText(host, "Didn't get a code? Verify at reception")).not.toBeNull();
+    expect(buttonByText(host, 'Resend code')).toBeNull();
   });
 
   it('pin_not_set_goes_to_the_code_without_a_reset_flag', async () => {

@@ -552,7 +552,7 @@ export function createApiClient(o: ApiClientOptions) {
     members: async (
       branchId: string,
       role: ActingRole,
-      q?: { search?: string; assigned_trainer_id?: string; phone_e164?: string; active?: boolean; limit?: number; cursor?: string },
+      q?: { search?: string; assigned_trainer_id?: string; phone_e164?: string; active?: boolean; with_workouts?: boolean; limit?: number; cursor?: string },
     ): Promise<OkList<Member>> =>
       (await call('GET', `/branches/${e(branchId)}/members`, OkList(Member), { role, query: qs(q) })) as OkList<Member>,
     member: (branchId: string, id: string, role: ActingRole): Promise<Member> =>

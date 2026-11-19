@@ -6,7 +6,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { AuthCard } from './AuthCard';
 import { CodeBoxes } from './CodeBoxes';
-import { isFailure, problemCode, retryAfter, secondsUntil, useFailureText } from './support';
+import { codeScreenActions, isFailure, problemCode, retryAfter, secondsUntil, useFailureText } from './support';
 
 const LENGTH = 6;
 
@@ -26,8 +26,12 @@ export function CodeEntry({
   onUnknownDevice,
   onRefused,
   onDesk,
+  sends = 0,
+  onSent,
+  onRefusedSend,
   onBack,
   backLabel,
+  knownNumber = false,
 }: {
   /** A challenge that was already started (quick sign-in). Without it the screen starts one on mount. */
   initial?: DesktopChallenge | undefined;
@@ -38,10 +42,18 @@ export function CodeEntry({
   onUnknownDevice?: (() => void) | undefined;
   /** The server refused this sign-in for good (the code is spent); the caller decides where the person goes. */
   onRefused?: ((code: Refusal) => void) | undefined;
-  /** Reception instead of a code, offered once the resend wait has passed (D388). */
+  /** Reception instead of a code, offered once the second code's wait is over, or at once after a further send refused for too many attempts (D461, D474). */
   onDesk?: (() => void) | undefined;
+  /** Codes sent so far to this number on this sign-in attempt, including the one this screen opened with (D461). */
+  sends?: number;
+  /** Called after each code this screen itself starts successfully (mount and "send again"). */
+  onSent?: (() => void) | undefined;
+  /** Called when a further send (`sends >= 1`) is refused for too many attempts: it counts as the second try (D474). */
+  onRefusedSend?: (() => void) | undefined;
   onBack?: (() => void) | undefined;
   backLabel?: string | undefined;
+  /** The number is known to be registered (D463): a wrong code reads "the code is wrong", not the one hint. */
+  knownNumber?: boolean;
 }) {
   const { t } = useLocale();
   const failureText = useFailureText();
@@ -62,6 +74,10 @@ export function CodeEntry({
       const c = problemCode(r);
       if (c === 'RATE_LIMITED') {
         setError(t('auth.code.rateLimited', { count: Math.max(1, Math.ceil(retryAfter(r) / 60)) }));
+        if (sends >= 1) {
+          setResendLeft(0); // no code can arrive during the server's wait, so reception shows at once (D474)
+          onRefusedSend?.();
+        }
       } else if (c === 'DESKTOP_DEVICE_UNKNOWN' && onUnknownDevice) {
         onUnknownDevice();
       } else if (isRefusal(c) && onRefused) {
@@ -74,7 +90,8 @@ export function CodeEntry({
     setChallenge(r.data);
     setValue('');
     setResendLeft(secondsUntil(r.data.resendAfter));
-  }, [start, t, failureText, onUnknownDevice, onRefused]);
+    onSent?.();
+  }, [start, t, failureText, onUnknownDevice, onRefused, onSent, sends, onRefusedSend]);
 
   useEffect(() => {
     if (started.current) return;
@@ -129,25 +146,33 @@ export function CodeEntry({
     } else if (c === 'CODE_UNAVAILABLE') {
       setResendLeft(0);
       setError(t('phone.checkFailed'));
+    } else if (c === 'CHALLENGE_INVALID' && knownNumber) {
+      setError(t('phone.wrongCode'));
     } else {
       setError(failureText(r));
     }
   };
+
+  const actions = codeScreenActions({ sends, waitLeft: resendLeft, deskAvailable: Boolean(onDesk) });
 
   return (
     <AuthCard title={t('auth.code.title')} lead={t('auth.code.sent')}>
       <div className="auth-form">
         <CodeBoxes length={LENGTH} value={value} disabled={busy || !challenge} onChange={setValue} onComplete={(v) => void submit(v)} />
         {error ? <Banner tone="danger">{error}</Banner> : null}
-        {resendLeft > 0 ? <p className="auth-text">{t('auth.code.resendIn', { seconds: resendLeft })}</p> : null}
+        {resendLeft > 0 ? (
+          <p className="auth-text">{t(actions.resend ? 'auth.code.resendIn' : 'common.tryAgainIn', { seconds: resendLeft })}</p>
+        ) : null}
         <div className="auth-actions">
           <Button variant="primary" busy={busy} disabled={value.length < LENGTH} onClick={() => void submit(value)}>
             {t('phone.verify')}
           </Button>
-          <Button disabled={busy || resendLeft > 0} onClick={() => void begin()}>
-            {t('phone.resend')}
-          </Button>
-          {onDesk && challenge && resendLeft <= 0 ? (
+          {actions.resend ? (
+            <Button disabled={busy || resendLeft > 0} onClick={() => void begin()}>
+              {t('phone.resend')}
+            </Button>
+          ) : null}
+          {onDesk && actions.desk ? (
             <Button variant="quiet" disabled={busy} onClick={onDesk}>
               {t('phone.deskInstead')}
             </Button>

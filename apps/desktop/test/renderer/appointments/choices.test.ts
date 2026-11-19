@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppointmentType, Member, Provider } from '@omni/api-contract';
-import { sortTypes, staffForType, startChoice } from '../../../src/renderer/appointments/choices';
+import { memberTypeOptions, noCreditCode, preselectedType, sortTypes, staffForType, startChoice } from '../../../src/renderer/appointments/choices';
 
 const type = (id: string, kind: string, name: string): AppointmentType =>
   ({ id, branch_id: 'b1', kind, name_he: name, name_en: name, color: '#000', default_duration_minutes: 60, enabled: true, version: 1 }) as AppointmentType;
@@ -63,5 +63,67 @@ describe('choices', () => {
 
   it('a_single_type_is_chosen_alone', () => {
     expect(startChoice({ ...base, types: [MEETING] })).toEqual({ typeId: 'T2', providerId: null });
+  });
+});
+
+describe('member types', () => {
+  const m = (over: Record<string, unknown>) => ({ couple_id: null, credit: null, couples_credit: null, partner: null, ...over }) as unknown as Member;
+  const cr = (available: number) => ({ available, total: 10, used: 0, expires_on: null });
+  const linked = { couple_id: 'K1' };
+  const blocks = (o: ReturnType<typeof memberTypeOptions>) => o.map((x) => [x.type.id, x.block]);
+
+  it('unlinked_member_gets_one_option_and_no_step', () => {
+    expect(blocks(memberTypeOptions([SESSION, COUPLES], m({})))).toEqual([['T1', null]]);
+  });
+  it('linked_member_gets_both_in_type_order', () => {
+    expect(blocks(memberTypeOptions([SESSION, COUPLES], m(linked)))).toEqual([['T1', null], ['T3', null]]);
+  });
+  it('zero_personal_blocks_the_session_and_preselects_couples', () => {
+    const o = memberTypeOptions([SESSION, COUPLES], m({ ...linked, credit: cr(0), couples_credit: cr(2) }));
+    expect(blocks(o)).toEqual([['T1', 'no_workouts'], ['T3', null]]);
+    expect(preselectedType(o)?.id).toBe('T3');
+  });
+  it('zero_couples_blocks_couples_and_preselects_the_session', () => {
+    const o = memberTypeOptions([SESSION, COUPLES], m({ ...linked, credit: cr(3), couples_credit: cr(0) }));
+    expect(blocks(o)).toEqual([['T1', null], ['T3', 'no_couples_workouts']]);
+    expect(preselectedType(o)?.id).toBe('T1');
+  });
+  it('both_usable_preselects_nothing', () => {
+    expect(preselectedType(memberTypeOptions([SESSION, COUPLES], m({ ...linked, credit: cr(3), couples_credit: cr(2) })))).toBeNull();
+  });
+  it('both_zero_blocks_both_and_preselects_nothing', () => {
+    const o = memberTypeOptions([SESSION, COUPLES], m({ ...linked, credit: cr(0), couples_credit: cr(0) }));
+    expect(o.every((x) => x.block !== null)).toBe(true);
+    expect(preselectedType(o)).toBeNull();
+  });
+  it('partner_at_zero_couples_blocks_couples_with_the_partner_block', () => {
+    const o = memberTypeOptions([SESSION, COUPLES], m({ ...linked, credit: cr(3), couples_credit: cr(2), partner: { couples_available: 0 } }));
+    expect(blocks(o)).toEqual([['T1', null], ['T3', 'partner_no_couples_workouts']]);
+    expect(preselectedType(o)?.id).toBe('T1');
+  });
+  it('own_zero_couples_wins_over_the_partner_block', () => {
+    const o = memberTypeOptions([SESSION, COUPLES], m({ ...linked, couples_credit: cr(0), partner: { couples_available: 0 } }));
+    expect(o[1]!.block).toBe('no_couples_workouts');
+  });
+  it('null_credit_never_blocks', () => {
+    for (const partner of [null, { couples_available: null }, {}]) {
+      expect(memberTypeOptions([SESSION, COUPLES], m({ ...linked, partner })).every((x) => x.block === null)).toBe(true);
+    }
+  });
+  it('consultant_meeting_passes_unblocked', () => {
+    expect(blocks(memberTypeOptions([SESSION, MEETING], m({ credit: cr(0) })))).toEqual([['T1', 'no_workouts'], ['T2', null]]);
+  });
+});
+
+describe('noCreditCode', () => {
+  const c = (available: number, expired_unused: number) => ({ available, expired_unused, override_consumptions: 0 });
+  it('noCreditCode_is_PACKAGE_EXPIRED_when_workouts_are_left_only_in_expired_packages', () => {
+    expect(noCreditCode(c(0, 2))).toBe('PACKAGE_EXPIRED');
+  });
+  it('noCreditCode_is_NO_CREDIT_at_zero_and_for_null', () => {
+    expect(noCreditCode(c(0, 0))).toBe('NO_CREDIT');
+    expect(noCreditCode(c(1, 2))).toBe('NO_CREDIT');
+    expect(noCreditCode(null)).toBe('NO_CREDIT');
+    expect(noCreditCode(undefined)).toBe('NO_CREDIT');
   });
 });

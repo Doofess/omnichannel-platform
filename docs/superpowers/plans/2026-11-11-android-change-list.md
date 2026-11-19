@@ -57,15 +57,15 @@
 | L19 | The sign-in screen remembers the last account that signed in, like the desktop app | done, D455 ([part 6](2026-11-18-android-change-list-6.md)), waiting for the user's check. A card with the last account's name, number and (staff) photo; a tap sends the WhatsApp code to that number; one account per phone; only the card's × or a session the server ends (a revoke, 90 days unused) forgets it (user, 2026-11-18). Android only: Windows already remembers people (D379) |
 | L20 | Other brands (WhatsApp, Google Maps, Waze) styled in their colours and logo | D460 ([part 7](2026-11-18-android-change-list-7.md)): every WhatsApp button WhatsApp green with the official logo and dark words, Android and Windows; the map buttons stay words while the user sends the approval requests (drafts in `docs/pilot/MAP_BRAND_REQUESTS.md`) (user, 2026-11-18). In progress: waiting for the logo package the user downloads |
 | L21 | Code screen: no "change number"; Android's back button does it | in task 2 (D412): built; the user approved it 2026-11-12 |
-| L22 | Code screen: "verify at the reception" appears only after a second send, in place of "send again" | open (the user's screenshot 094022) |
-| L23 | Hebrew guiding text more direct ("כתוב לנו בוואטסאפ" rather than "ניתן לכתוב לנו בוואטסאפ") | open |
-| L24 | "Phone isn't registered" instead of "wrong code" for an unknown phone | open (conflicts with D181; ask) |
-| L25 | Ask for gender at registration instead of the form of address | open |
-| L26 | Trainers set a custom colour per trainee, seen in their calendar | open |
-| L27 | More member fields: gender, both-language names, email (contact only), birth date and age, membership plan (three plans); required in the pilot: a name in one language, phone, gender, birth date | open |
-| L28 | A trainer's trainee list takes 8-10 s locally; at most 3-4 s on real Supabase | open (measure first) |
-| L29 | Member list cards: personal and couples counts in short words, round picture on the other side, active badge, gender icon, age | open (the user's screenshot 104220) |
-| L30 | Trainer booking: pick the member first (only members with any workouts, or linked to one who has couples workouts), then the type only when both are possible; same on the trainee side | open (with D410) |
+| L22 | Code screen: "verify at the reception" appears only after a second send, in place of "send again" | done, D461 ([part 9](2026-11-19-android-change-list-9.md)) and D474 (a refused second code opens reception), waiting for the user's check |
+| L23 | Hebrew guiding text more direct ("כתוב לנו בוואטסאפ" rather than "ניתן לכתוב לנו בוואטסאפ") | done, D462 ([part 9](2026-11-19-android-change-list-9.md)), Hebrew approved by the user 2026-11-19, waiting for the user's check |
+| L24 | "Phone isn't registered" instead of "wrong code" for an unknown phone | done, D463 ([part 9](2026-11-19-android-change-list-9.md)): one hint for everyone, D181 kept; waiting for the user's check |
+| L25 | Ask for gender at registration instead of the form of address | decided D464, D465 ([details form plan](2026-11-19-first-sign-in-details.md)): gender replaces the form of address on a first-sign-in details form |
+| L26 | Trainers set a custom colour per trainee, seen in their calendar | decided D469 ([trainee colours plan](2026-11-19-trainee-colours.md)) |
+| L27 | More member fields: gender, both-language names, email (contact only), birth date and age, membership plan (three plans); required in the pilot: a name in one language, phone, gender, birth date | decided D464 to D468 ([details form plan](2026-11-19-first-sign-in-details.md)); the three plans wait until the user names them |
+| L28 | A trainer's trainee list takes 8-10 s locally; at most 3-4 s on real Supabase | decided D470 ([trainee list plan](2026-11-19-trainee-list-speed.md)): measure, cut the server work, show the last list at once |
+| L29 | Member list cards: personal and couples counts in short words, round picture on the other side, active badge, gender icon, age | decided D471 ([details form plan](2026-11-19-first-sign-in-details.md)), after L27 |
+| L30 | Trainer booking: pick the member first (only members with any workouts, or linked to one who has couples workouts), then the type only when both are possible; same on the trainee side | done, D472 ([trainer booking plan](2026-11-19-trainer-books-member-first.md)), Hebrew approved by the user 2026-11-19, waiting for the user's check |
 | L31 | Dark mode's black becomes a dark grey (user, 2026-11-16: "can you turn the black in dark mode to be a dark grey instead ?"; not one of the 30) | Task 10 below (D424): charcoal `#1F1F1F`, Android and Windows; built; the user approved it 2026-11-16 |
 
 Also waiting, not from the list: D410's greyed-out couples type (fold into L30), and a possible check that refuses a `+972` number that is too short (offered to the user 2026-11-11, not answered).

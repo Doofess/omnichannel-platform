@@ -177,31 +177,97 @@ class PhoneViewModelTest {
         testScheduler.advanceTimeBy(1_001)
         testScheduler.runCurrent()
         assertEquals(0, vm.state.value.countdownSeconds)
-        assertTrue(vm.state.value.deskOffered)
+        assertTrue(vm.state.value.resendOffered)
+        assertFalse(vm.state.value.deskOffered)
     }
 
-    @Test fun `desk_instead_only_after_the_wait`() = runTest {
+    private suspend fun TestScope.waitOut(ms: Long = 91_000) {
+        now += ms
+        testScheduler.advanceTimeBy(1_001)
+        testScheduler.runCurrent()
+    }
+
+    @Test fun `the first wait offers send again, not reception`() = runTest {
         env.fake.on("POST", challenge, issued(90_000))
         env.fake.on("POST", deskOpen, deskOpened)
         val vm = vm(backgroundScope)
-        // Before a code was sent, and during the wait, there is no desk.
         vm.deskInstead()
         assertTrue(env.fake.requestsTo("POST", deskOpen).isEmpty())
         vm.send("0500009999", Locale.he)
+        waitOut()
+        assertTrue(vm.state.value.resendOffered)
         assertFalse(vm.state.value.deskOffered)
         vm.deskInstead()
         assertTrue(env.fake.requestsTo("POST", deskOpen).isEmpty())
-        assertNull(vm.desk.state.value.ticket)
+    }
 
-        now += 91_000
-        testScheduler.advanceTimeBy(1_001)
-        testScheduler.runCurrent()
+    @Test fun `after the second code only reception follows its wait`() = runTest {
+        env.fake.on("POST", challenge, issued(90_000))
+        env.fake.on("POST", deskOpen, deskOpened)
+        val vm = vm(backgroundScope)
+        vm.send("0500009999", Locale.he)
+        waitOut()
+        vm.resend(Locale.he)
+        assertEquals(2, vm.state.value.sends)
+        assertFalse(vm.state.value.resendOffered)
+        assertTrue(vm.state.value.countdownSeconds > 0)
+        assertFalse(vm.state.value.deskOffered)
+        vm.deskInstead()
+        assertTrue(env.fake.requestsTo("POST", deskOpen).isEmpty())
+        waitOut()
         assertTrue(vm.state.value.deskOffered)
         vm.deskInstead()
         val sent = env.fake.requestsTo("POST", deskOpen).single()
         assertEquals("""{"branch_id":"b1","phone_e164":"+972500009999","install_id":"$installId","client":"android"}""", sent.body)
         assertEquals("A1B2C3", vm.desk.state.value.ticket?.reference)
         assertNull(vm.desk.state.value.reason)
+    }
+
+    @Test fun `resend is ignored once two codes were sent`() = runTest {
+        env.fake.on("POST", challenge, issued(90_000))
+        val vm = vm(backgroundScope)
+        vm.send("0500009999", Locale.he)
+        waitOut()
+        vm.resend(Locale.he)
+        waitOut()
+        vm.resend(Locale.he)
+        assertEquals(2, env.fake.requestsTo("POST", challenge).size)
+        assertEquals(2, vm.state.value.sends)
+    }
+
+    @Test fun `going back and sending to the same number again counts`() = runTest {
+        env.fake.on("POST", challenge, issued(90_000))
+        val vm = vm(backgroundScope)
+        vm.send("0500009999", Locale.he)
+        waitOut()
+        vm.changeNumber()
+        vm.send("0500009999", Locale.he)
+        assertEquals(2, vm.state.value.sends)
+        assertFalse(vm.state.value.resendOffered)
+    }
+
+    @Test fun `another number starts the count again`() = runTest {
+        env.fake.on("POST", challenge, issued(90_000))
+        val vm = vm(backgroundScope)
+        vm.send("0500009999", Locale.he)
+        waitOut()
+        vm.changeNumber()
+        vm.send("0500008888", Locale.he)
+        assertEquals(1, vm.state.value.sends)
+        waitOut()
+        assertTrue(vm.state.value.resendOffered)
+    }
+
+    @Test fun `a rate-limited resend counts as the second try and offers reception at once`() = runTest {
+        env.fake.on("POST", challenge, issued(90_000), Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":120"))
+        val vm = vm(backgroundScope)
+        vm.send("0500009999", Locale.he)
+        waitOut()
+        vm.resend(Locale.he)
+        assertEquals(2, vm.state.value.sends)
+        assertEquals(0, vm.state.value.countdownSeconds)
+        assertFalse(vm.state.value.resendOffered)
+        assertTrue(vm.state.value.deskOffered)
     }
 
     @Test fun `account_disabled_on_verify_then_challenge_invalid_reads_as_check_failed`() = runTest {
@@ -353,6 +419,9 @@ class PhoneViewModelTest {
         env.fake.on("POST", deskOpen, deskOpened)
         val vm = vm(env.scope)
         vm.send("0500009999", Locale.he)
+        now += 91_000
+        withTimeout(10_000) { while (vm.state.value.countdownSeconds != 0) delay(10) }
+        vm.resend(Locale.he)
         now += 91_000
         withTimeout(10_000) { while (!vm.state.value.deskOffered) delay(10) }
         val held = env.fake.hold("POST", deskOpen)

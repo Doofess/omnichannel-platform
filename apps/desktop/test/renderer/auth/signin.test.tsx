@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formFor, t } from '@omni/strings';
 import { BRAND_KEY } from '../../../src/renderer/app/brand';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { SignIn } from '../../../src/renderer/auth/SignIn';
-import { buttonByText, click, cleanup, flush, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
+import { buttonByText, click, cleanup, flush, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
 import { dana, installAuth, okResult, problem } from './fakeAuth';
 
 const he = (key: Parameters<typeof t>[0]) => t(key, { lang: 'he', form: formFor(null) });
@@ -37,6 +38,38 @@ describe('sign-in', () => {
     expect(host.querySelector('input[type="tel"]')).not.toBeNull();
     expect(host.querySelector('input[type="email"]')).toBeNull();
     expect(host.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it('the_count_survives_a_trip_to_reception', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      const { host } = await mount([], {
+        signInStart: async () => okResult({ challengeId: 'sc-1', resendAfter: new Date(Date.now() + 30_000).toISOString() }),
+      });
+      const send = async () => {
+        await typeInto(host.querySelector('input[type="tel"]'), '0509700001');
+        await click(host.querySelector('.auth-actions .btn-primary'));
+      };
+      const wait = async (ms: number) => {
+        await act(async () => {
+          vi.advanceTimersByTime(ms);
+        });
+        await flush();
+      };
+      const RECEPTION = "Didn't get a code? Verify at reception";
+      await send();
+      await wait(31_000);
+      await click(buttonByText(host, 'Resend code'));
+      await wait(61_000);
+      await click(buttonByText(host, RECEPTION));
+      await click(buttonByText(host, 'Try a WhatsApp code again'));
+      await send();
+      expect(buttonByText(host, 'Resend code')).toBeNull();
+      await wait(61_000);
+      expect(buttonByText(host, RECEPTION)).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a_tile_opens_the_pin_boxes', async () => {

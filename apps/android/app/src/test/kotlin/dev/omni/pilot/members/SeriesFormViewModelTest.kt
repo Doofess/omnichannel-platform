@@ -365,4 +365,36 @@ class SeriesFormViewModelTest {
         assertTrue(lines[2].contains("למתאמנת"))
         assertEquals(3, lines.size)
     }
+
+    @Test fun `new series for linked member at zero couples disables couples and starts on the session`() = runBlocking {
+        program(MemberPageFixtures.json(partner = "m2" to "Lior", couples = 0))
+        val v = vm()
+        v.load()
+        assertEquals(mapOf("t2" to dev.omni.pilot.appointments.TypeBlock.NO_COUPLES_WORKOUTS), v.state.value.blocked)
+        assertEquals("t1", v.state.value.chosenType?.id)
+    }
+
+    @Test fun `new series for linked member whose partner is at zero disables couples`() = runBlocking {
+        program(MemberPageFixtures.json(partner = "m2" to "Lior", couples = 4, partnerCouples = 0))
+        val v = vm()
+        v.load()
+        assertEquals(mapOf("t2" to dev.omni.pilot.appointments.TypeBlock.PARTNER_NO_COUPLES_WORKOUTS), v.state.value.blocked)
+        assertEquals("t1", v.state.value.chosenType?.id)
+    }
+
+    @Test fun `setType ignores blocked couples`() = runBlocking {
+        program(MemberPageFixtures.json(partner = "m2" to "Lior", couples = 0))
+        val v = vm()
+        v.load()
+        v.setType("t2")
+        assertEquals("t1", v.state.value.chosenType?.id)
+    }
+
+    @Test fun `a changed series keeps its fixed type`() = runBlocking {
+        program(MemberPageFixtures.json(partner = "m2" to "Lior", couples = 0), StandingFixtures.seriesJson(typeId = "t2"))
+        val v = vm(seriesId = "sr1")
+        v.load()
+        assertTrue(v.state.value.blocked.isEmpty())
+        assertEquals("t2", v.state.value.chosenType?.id)
+    }
 }

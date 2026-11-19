@@ -36,7 +36,12 @@ export function Dialog({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) el.showModal?.();
+    if (open && !el.open) {
+      el.showModal?.();
+      // showModal() moves the focus to the first control, after React's autoFocus already ran: a field marked
+      // `data-autofocus` takes it back (the trainer's member search, D472).
+      el.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    }
     if (!open && el.open) {
       closing.current = true;
       el.close?.();

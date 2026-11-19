@@ -7,6 +7,7 @@ paths:
 # User-facing copy (Hebrew first, English second)
 
 - Hebrew wording follows D204. When the user knows the form of address, every instruction uses `g(male, female, slash)` in that order (D149, D152). Neutral text uses the impersonal "ניתן / צריך + infinitive" or the past tense ("קיבלת"). Never use plural imperatives.
+- Guidance lines are direct instructions in the reader's form, `g(male, female, slash)` (D462, 2026-11-19, revising D319 and D204 for guidance lines): "בחר שעה", not "ניתן לבחור שעה". "ניתן" stays in statements, rules ("ניתן ... רק ...") and refusals ("לא ניתן"); "צריך ל..." lines stay. Where the direct verb's masculine form ends in a final letter (הוסף, לחץ, החלף), the slash form keeps "ניתן ל..." (user, 2026-11-19).
 - Slash forms skip words whose masculine form ends in a final letter (המתן/י, רענן/י). Use an impersonal phrase there instead.
 - Buttons use the action noun (gerund): ניסיון חוזר, שליחה חוזרת, אישור. Titles, labels and buttons take no period. Sentences end with one.
 - Fixed terms:

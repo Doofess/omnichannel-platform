@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -25,11 +26,12 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 
 /** A pick chip (at least 48 dp tall); the chosen one is filled and carries a check mark. */
 @Composable
-internal fun ChoiceChip(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+internal fun ChoiceChip(label: String, selected: Boolean, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
     val c = LocalOmniColors.current
     Surface(
         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.6f)
             .testTag(tag),
         shape = RoundedCornerShape(24.dp),
         color = if (selected) c.accent else c.bg,

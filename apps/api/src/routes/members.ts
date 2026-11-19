@@ -17,7 +17,7 @@ import {
   UpdateMemberNamesBody,
   type SessionsRevoked,
 } from '@omni/api-contract';
-import { DomainError, PILOT_TIME_ZONE, localDateOf, STAFF_ROLES, type Permission } from '@omni/booking-domain';
+import { DomainError, PILOT_TIME_ZONE, localDateOf, ROLE, STAFF_ROLES, type Permission } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
@@ -37,7 +37,7 @@ import { loadMemberView, loadMemberViews } from '../members/project.js';
 import { registerMember } from '../members/register.js';
 import { revokeAdmission, setActivity, setMembershipExpiry } from '../members/status.js';
 import { nowOf, ts } from './booking-read.js';
-import { hasPermission, requirePermission, mayHandleConsultants } from '../auth/permissions.js';
+import { hasPermission, requirePermission, mayHandleConsultants, seesWorkoutCredit } from '../auth/permissions.js';
 import type { ActingRole } from '../db/client.js';
 
 // Member list, member card and phone registration (plan 14, Task 4; DATA_MODEL_AND_API.md section 5.5), and package
@@ -74,6 +74,25 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
       if (query.phone_e164 !== undefined) where.push(sql`m.phone_e164 = ${query.phone_e164}`);
       if (query.assigned_trainer_id !== undefined) where.push(sql`ta.trainer_staff_id = ${query.assigned_trainer_id}::uuid`);
       if (query.active !== undefined) where.push(sql`m.active = ${query.active === 'true'}`);
+      if (query.with_workouts === 'true') {
+        // D472: a trainer is narrowed to their own current trainees; a receptionist may not ask.
+        if (actor.role === ROLE.trainer) where.push(sql`ta.trainer_staff_id = app.actor_staff_id()`);
+        else if (!seesWorkoutCredit(actor.role)) throw new DomainError('FORBIDDEN');
+        const day = today.toString();
+        where.push(sql`(exists (select 1 from app.workout_packages p
+               where p.organization_id = m.organization_id and p.branch_id = m.branch_id and p.member_id = m.id
+                 and p.kind = 'personal' and p.used < p.count and (p.expires_on is null or p.expires_on >= ${day}::date))
+       or (m.couple_id is not null
+           and exists (select 1 from app.workout_packages p
+               where p.organization_id = m.organization_id and p.branch_id = m.branch_id and p.member_id = m.id
+                 and p.kind = 'couples' and p.used < p.count and (p.expires_on is null or p.expires_on >= ${day}::date))
+           and exists (select 1 from app.member_records pm
+               join app.workout_packages p
+                 on p.organization_id = pm.organization_id and p.branch_id = pm.branch_id and p.member_id = pm.id
+               where pm.organization_id = m.organization_id and pm.branch_id = m.branch_id
+                 and pm.couple_id = m.couple_id and pm.id <> m.id
+                 and p.kind = 'couples' and p.used < p.count and (p.expires_on is null or p.expires_on >= ${day}::date))))`);
+      }
       if (after !== null) where.push(sql`(app.shown_name(c.name_he, c.name_en), m.id) > (${after[0]!}::text, ${after[1]!}::uuid)`);
       const fetched = await loadMemberViews(
         tx,
