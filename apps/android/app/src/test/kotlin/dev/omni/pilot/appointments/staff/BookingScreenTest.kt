@@ -372,7 +372,7 @@ class BookingScreenTest {
         serveMixed()
         val vm = vmAs(ActingRole.trainer, ToursFixtures.trainer("s1"))
         rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
-        rule.waitUntil(5_000) { exists("book-type") }
+        rule.waitUntil(5_000) { exists("member-m1") }
         assertTrue(!exists("book-staff"))
     }
 
@@ -416,5 +416,73 @@ class BookingScreenTest {
         rule.onNodeWithTag("book-staff").performClick()
         rule.onNodeWithTag("book-staff-s1").performClick()
         rule.waitUntil(5_000) { exists("member-m1") && exists("time-$mon9") }
+    }
+
+    // ---- the trainer books member first (D472)
+
+    private fun serveTrainer(vararg members: String) {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer", "Noa"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"), typeJson("t3", "couples_session"))))
+        fake.on("GET", "/branches/b1/members", page(members.toList()))
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+    }
+
+    private fun trainerVm() = vmAs(ActingRole.trainer, ToursFixtures.trainer("s1"))
+
+    @Test fun `trainer sees member search first and the hint when empty`() {
+        serveTrainer()
+        val vm = trainerVm()
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("member-none") }
+        assertTrue("the member search comes before any type", exists("member-search") && !exists("book-type"))
+        rule.onNodeWithTag("member-none").assertTextEquals(hebrew(K.APPOINTMENTS_NO_MEMBERS))
+        rule.onNodeWithTag("member-hint").assertTextEquals(hebrew(K.BOOKING_ONLY_WITH_WORKOUTS))
+    }
+
+    @Test fun `an inactive trainee with workouts is listed greyed and cannot be picked`() {
+        serveTrainer(MemberFixtures.member(bookable = false))
+        val vm = trainerVm()
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        assertTrue(rule.onAllNodesWithText(hebrew(K.APPOINTMENTS_MEMBER_INACTIVE)).fetchSemanticsNodes().isNotEmpty())
+        rule.onNodeWithTag("member-m1").assertIsNotEnabled()
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitForIdle()
+        assertTrue(!exists("member-picked"))
+    }
+
+    @Test fun `blocked type entry shows its reason`() {
+        serveTrainer(MemberFixtures.member(partner = "Eli", couplesCredit = 0))
+        val vm = trainerVm()
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("book-type") }
+        rule.onNodeWithTag("book-type").performClick()
+        rule.onNodeWithTag("book-type-t3").assertIsNotEnabled()
+        assertTrue(rule.onAllNodesWithText(hebrew(K.MEMBER_COUPLES_LEFT, "n" to 0)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun `partner blocked type entry shows the partner reason`() {
+        serveTrainer(MemberFixtures.member(partner = "Eli", couplesCredit = 2, partnerCouples = 0))
+        val vm = trainerVm()
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("book-type") }
+        rule.onNodeWithTag("book-type").performClick()
+        rule.onNodeWithTag("book-type-t3").assertIsNotEnabled()
+        assertTrue(rule.onAllNodesWithText(hebrew(K.BOOKING_PARTNER_NO_COUPLES)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun `no type step for an unlinked trainee`() {
+        serveTrainer(MemberFixtures.member())
+        val vm = trainerVm()
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") && exists("time-$mon9") }
+        assertTrue(!exists("book-type"))
     }
 }

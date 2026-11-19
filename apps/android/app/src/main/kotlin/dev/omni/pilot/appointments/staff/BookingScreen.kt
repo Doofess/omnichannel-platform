@@ -18,6 +18,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.AppointmentTypeKind
 import dev.omni.pilot.appointments.TimeChips
+import dev.omni.pilot.appointments.TypeBlock
+import dev.omni.pilot.appointments.reason
 import dev.omni.pilot.appointments.WeekStrip
 import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
@@ -77,8 +79,14 @@ fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, onTour: (Lo
         if (state.confirm == null) {
             state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("book-error")) }
         }
-        if (state.loaded) Choices(vm, state, scope, onTour)
-        if (state.provider != null && state.type != null) MemberPart(vm, state, scope)
+        if (state.memberFirst) {
+            // The trainer picks the trainee first; the type follows under the member when there is a choice (D472).
+            if (state.loaded && state.provider != null) MemberPart(vm, state, scope)
+            if (state.member != null && state.typeOptions.size > 1) TypeStep(vm, state, scope)
+        } else {
+            if (state.loaded) Choices(vm, state, scope, onTour)
+            if (state.provider != null && state.type != null) MemberPart(vm, state, scope)
+        }
         if (state.needsConsultant) ConsultantPart(vm, state, scope)
         CreditPart(state)
         if (state.provider != null && state.type != null && state.timesLoaded) Times(vm, state, scope)
@@ -130,6 +138,21 @@ private fun Choices(vm: BookingViewModel, state: BookingState, scope: CoroutineS
     }
 }
 
+/** The type dropdown of the member-first form: a type the member cannot be booked into is disabled, with its reason beside it. */
+@Composable
+private fun TypeStep(vm: BookingViewModel, state: BookingState, scope: CoroutineScope) {
+    val lang = LocalStrings.current.lang
+    OmniDropdown(
+        label = str(K.APPOINTMENTS_TYPE_LABEL),
+        options = state.typeOptions.map { o ->
+            DropdownOption(o.type.id, typeName(lang, o.type.name_he, o.type.name_en), note = o.block?.reason(), enabled = o.block == null)
+        },
+        selected = state.type?.id,
+        onPick = { id -> scope.launch { vm.setType(id) } },
+        tag = "book-type",
+    )
+}
+
 @Composable
 private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: CoroutineScope) {
     val c = LocalOmniColors.current
@@ -161,10 +184,15 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
             error = state.searchError,
             onSearch = { text -> scope.launch { vm.search(text) } },
             onPick = { m -> scope.launch { vm.pickMember(m) } },
+            hint = if (state.memberFirst) str(K.BOOKING_ONLY_WITH_WORKOUTS) else null,
             disabledReason = { m ->
                 when {
                     !m.bookable -> str(K.APPOINTMENTS_MEMBER_INACTIVE)
+                    // The trainer's form lists any trainee with workouts; its type step greys what cannot be booked.
+                    state.memberFirst -> null
                     couples && m.couple_id == null -> Strings.tAbout(formFor(m.form_of_address), K.COUPLES_NOT_LINKED, ctx)
+                    couples && m.couples_credit?.available == 0 -> str(K.MEMBER_COUPLES_LEFT, "n" to 0)
+                    couples && m.partner?.couples_available == 0 -> TypeBlock.PARTNER_NO_COUPLES_WORKOUTS.reason()
                     else -> null
                 }
             },
@@ -175,13 +203,17 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
 @Composable
 private fun CreditPart(state: BookingState) {
     val ctx = LocalStrings.current
-    val credit = state.credit ?: return
-    val line = when {
-        state.counselling -> str(K.MEMBER_COUNSELLING_LEFT, "n" to credit.available)
-        state.type?.kind == AppointmentTypeKind.COUPLES_SESSION -> str(K.MEMBER_COUPLES_LEFT, "n" to credit.available)
-        else -> str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to credit.available)
+    val credit = state.credit
+    // Member first with no type yet: the notices (no usable type) still show.
+    if (credit == null && !state.memberFirst) return
+    if (credit != null) {
+        val line = when {
+            state.counselling -> str(K.MEMBER_COUNSELLING_LEFT, "n" to credit.available)
+            state.type?.kind == AppointmentTypeKind.COUPLES_SESSION -> str(K.MEMBER_COUPLES_LEFT, "n" to credit.available)
+            else -> str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to credit.available)
+        }
+        MutedText(line, Modifier.testTag("book-sessions-left"))
     }
-    MutedText(line, Modifier.testTag("book-sessions-left"))
     for (n in state.notices) Banner(resolveError(n, ctx), modifier = Modifier.testTag("book-notice"))
 }
 

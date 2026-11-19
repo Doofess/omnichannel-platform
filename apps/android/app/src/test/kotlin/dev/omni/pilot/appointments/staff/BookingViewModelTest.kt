@@ -59,6 +59,7 @@ class BookingViewModelTest {
         bookable: Boolean = true,
         partner: String? = null,
         couplesCredit: Int? = null,
+        partnerCouples: Int? = null,
     ): String {
         fun credit(n: Int?) = n?.let { """{"available":$it,"expired_unused":0,"override_consumptions":0}""" } ?: "null"
         return """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":null,"phone_e164":"+972501234567","active":true,
@@ -66,7 +67,7 @@ class BookingViewModelTest {
             |"assigned_trainer":${trainer?.let { """{"staff_id":"$it","display_name":"Noa"}""" } ?: "null"},
             |"credit":${credit(credit)},"couples_credit":${credit(couplesCredit)},"counselling_credit":${credit(counselling)},
             |"assigned_consultant":${consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"},
-            |"couple_id":${partner?.let { "\"cp1\"" } ?: "null"},"partner":${partner?.let { """{"member_id":"m2","display_name":"$it"}""" } ?: "null"},"version":1}""".trimMargin().replace("\n", "")
+            |"couple_id":${partner?.let { "\"cp1\"" } ?: "null"},"partner":${partner?.let { """{"member_id":"m2","display_name":"$it"${partnerCouples?.let { n -> ""","couples_available":$n""" } ?: ""}}""" } ?: "null"},"version":1}""".trimMargin().replace("\n", "")
     }
 
     private fun member(
@@ -77,7 +78,11 @@ class BookingViewModelTest {
         consultant: String? = null,
         partner: String? = null,
         couplesCredit: Int? = null,
-    ): Member = OmniJson.json.decodeFromString(Member.serializer(), memberJson(id, "Dana", trainer, credit, counselling, consultant, partner = partner, couplesCredit = couplesCredit))
+        partnerCouples: Int? = null,
+    ): Member = OmniJson.json.decodeFromString(
+        Member.serializer(),
+        memberJson(id, "Dana", trainer, credit, counselling, consultant, partner = partner, couplesCredit = couplesCredit, partnerCouples = partnerCouples),
+    )
 
     /** Providers, types, members and the same two Monday starts for every availability question. */
     private fun program(f: FakeApi = fake, starts: List<String> = listOf(start(mon9), start(mon10))) {
@@ -280,12 +285,21 @@ class BookingViewModelTest {
         vm.pickMember(member(credit = 0))
         assertEquals("the zero-credit line is NO_CREDIT's message", listOf("NO_CREDIT"), vm.state.value.notices)
         assertNotNull(Strings.errorMessage("NO_CREDIT", StringContext(Lang.he, Form.slash)))
+        assertNull("no usable type: none is set and no times are read", vm.state.value.type)
+        assertEquals(0, fake.requestsTo("GET", availability).size)
+        vm.openConfirm()
+        assertNull(vm.state.value.confirm)
+        // A count the viewer cannot see never blocks: the server answers, and it is only an error.
+        vm.changeMember()
+        vm.pickMember(member(credit = null))
+        assertEquals("t1", vm.state.value.type?.id)
         vm.choose(vm.state.value.starts.getValue(monday).first())
         vm.openConfirm()
         vm.confirm()
         assertEquals("NO_CREDIT", vm.state.value.error)
         assertEquals("no override window for a trainer", ConfirmStep.Summary, vm.state.value.confirm)
         assertNull(vm.state.value.done)
+        fake.requestsTo("POST", book).forEach { assertFalse(it.body, "credit_override" in it.body) }
     }
 
     @Test fun `slot gone resets the time`() = runBlocking {
@@ -847,11 +861,172 @@ class BookingViewModelTest {
         fake.on("POST", book, Answer.problem(409, "PARTNER_NO_CREDIT"))
         val vm = vm(role = ActingRole.trainer)
         vm.load()
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
         vm.setType("t3")
-        ready(vm, member(partner = "Eli", couplesCredit = 2))
+        vm.choose(vm.state.value.starts.getValue(monday).first())
+        vm.openConfirm()
         vm.confirm()
         assertEquals(ConfirmStep.Summary, vm.state.value.confirm)
         assertEquals("PARTNER_NO_CREDIT", vm.state.value.error)
+    }
+
+    // ---- the trainer books member first (D472)
+
+    private fun trainerVm(args: BookArgs = BookArgs()) = vm(role = ActingRole.trainer, args = args)
+
+    @Test fun `a trainer lists trainees before any type`() = runBlocking {
+        program()
+        val vm = trainerVm()
+        vm.load()
+        val q = query(fake.requestsTo("GET", members).first().query)
+        assertEquals("s1", q["assigned_trainer_id"])
+        assertEquals("true", q["with_workouts"])
+        assertFalse(q.containsKey("search"))
+        assertNull(vm.state.value.type)
+        assertTrue(vm.state.value.memberFirst)
+        assertEquals(listOf("m1"), vm.state.value.results.map { it.id })
+        assertEquals("no times are read before a type", 0, fake.requestsTo("GET", availability).size)
+    }
+
+    @Test fun `picking an unlinked trainee sets the session and reads times`() = runBlocking {
+        program()
+        val vm = trainerVm()
+        vm.load()
+        vm.pickMember(member())
+        assertEquals("t1", vm.state.value.type?.id)
+        assertEquals(1, vm.state.value.typeOptions.size)
+        val asked = query(fake.requestsTo("GET", availability).single().query)
+        assertEquals("t1", asked["appointment_type_id"])
+        assertEquals("m1", asked["member_id"])
+        assertTrue(vm.state.value.starts.isNotEmpty())
+    }
+
+    @Test fun `picking a linked trainee with both usable waits for the type`() = runBlocking {
+        program()
+        val vm = trainerVm()
+        vm.load()
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
+        assertNull(vm.state.value.type)
+        assertEquals(listOf("t1", "t3"), vm.state.value.typeOptions.map { it.type.id })
+        assertEquals(0, fake.requestsTo("GET", availability).size)
+        vm.setType("t3")
+        assertEquals("t3", vm.state.value.type?.id)
+        assertEquals(1, fake.requestsTo("GET", availability).size)
+    }
+
+    @Test fun `zero couples preselects the session and setType refuses couples`() = runBlocking {
+        program()
+        val vm = trainerVm()
+        vm.load()
+        vm.pickMember(member(partner = "Eli", couplesCredit = 0))
+        assertEquals("t1", vm.state.value.type?.id)
+        assertEquals(dev.omni.pilot.appointments.TypeBlock.NO_COUPLES_WORKOUTS, vm.state.value.typeOptions.single { it.type.id == "t3" }.block)
+        vm.setType("t3")
+        assertEquals("t1", vm.state.value.type?.id)
+    }
+
+    @Test fun `partner at zero couples preselects the session and setType refuses couples`() = runBlocking {
+        program()
+        val vm = trainerVm()
+        vm.load()
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2, partnerCouples = 0))
+        assertEquals("t1", vm.state.value.type?.id)
+        assertEquals(dev.omni.pilot.appointments.TypeBlock.PARTNER_NO_COUPLES_WORKOUTS, vm.state.value.typeOptions.single { it.type.id == "t3" }.block)
+        vm.setType("t3")
+        assertEquals("t1", vm.state.value.type?.id)
+    }
+
+    @Test fun `changing member drops type, time and options`() = runBlocking {
+        program()
+        val vm = trainerVm()
+        vm.load()
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
+        vm.setType("t3")
+        vm.choose(vm.state.value.starts.getValue(monday).first())
+        vm.changeMember()
+        val s = vm.state.value
+        assertNull(s.member)
+        assertNull(s.type)
+        assertNull(s.chosen)
+        assertTrue(s.typeOptions.isEmpty())
+        assertTrue(s.starts.isEmpty())
+    }
+
+    @Test fun `a preset member with nothing usable shows NO_CREDIT and reads no times`() = runBlocking {
+        presetProgram(memberJson(credit = 0))
+        val vm = trainerVm(BookArgs(member = "m1"))
+        vm.load()
+        val s = vm.state.value
+        assertEquals("m1", s.member?.id)
+        assertNull(s.type)
+        assertEquals(listOf("NO_CREDIT"), s.notices)
+        assertEquals(0, fake.requestsTo("GET", availability).size)
+    }
+
+    @Test fun `partner no credit from the server keeps member and type`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(422, "PARTNER_NO_CREDIT"))
+        val vm = trainerVm()
+        vm.load()
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2, partnerCouples = 1))
+        vm.setType("t3")
+        vm.choose(vm.state.value.starts.getValue(monday).first())
+        vm.openConfirm()
+        vm.confirm()
+        val s = vm.state.value
+        assertEquals("PARTNER_NO_CREDIT", s.error)
+        assertEquals("m1", s.member?.id)
+        assertEquals("t3", s.type?.id)
+        assertEquals(ConfirmStep.Summary, s.confirm)
+    }
+
+    @Test fun `a times answer for the old member is dropped after a change`() = runBlocking {
+        program()
+        val hold = fake.hold("GET", availability, once = true)
+        val vm = trainerVm()
+        vm.load()
+        val first = async(Dispatchers.Default) { vm.pickMember(member(id = "m1")) }
+        awaitUntil { hold.isReached }
+        vm.changeMember()
+        hold.release()
+        first.await()
+        assertTrue("the old member's times do not show", vm.state.value.starts.isEmpty())
+        assertNull(vm.state.value.member)
+        vm.pickMember(member(id = "m2", partner = "Eli", couplesCredit = 2))
+        assertEquals("m2", vm.state.value.member?.id)
+        assertEquals(listOf("t1", "t3"), vm.state.value.typeOptions.map { it.type.id })
+        assertTrue(vm.state.value.starts.isEmpty())
+    }
+
+    @Test fun `manager order is unchanged`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        val s = vm.state.value
+        assertFalse(s.memberFirst)
+        assertEquals("t1", s.type?.id)
+        assertTrue(s.typeOptions.isEmpty())
+        val q = query(fake.requestsTo("GET", members).first().query)
+        assertEquals("s1", q["assigned_trainer_id"])
+        assertFalse(q.containsKey("with_workouts"))
+    }
+
+    @Test fun `couples type refuses a linked member at zero couples`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.setType("t3")
+        vm.pickMember(member(partner = "Eli", couplesCredit = 0))
+        assertNull(vm.state.value.member)
+    }
+
+    @Test fun `couples type refuses a linked member whose partner is at zero`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.setType("t3")
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2, partnerCouples = 0))
+        assertNull(vm.state.value.member)
     }
 
     @Test fun `a dropped member who fits again is restored with no dropped line`() = runBlocking {
