@@ -65,6 +65,7 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
                     selected = state.type?.id ?: "",
                     onSelect = { id -> scope.launch { vm.pickType(id) } },
                     testTag = "type",
+                    disabled = state.typeOptions.filter { it.block != null }.map { it.type.id }.toSet(),
                 )
             }
         }
@@ -74,6 +75,8 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
         val eligibility = state.eligibility
         when {
             state.noTrainer -> MutedText(str(K.APPOINTMENTS_TRAINER_MISSING), Modifier.testTag("book-no-trainer"))
+            state.typeOptions.isNotEmpty() && state.typeOptions.all { it.block != null } ->
+                Banner(resolveError("NO_CREDIT", ctx), modifier = Modifier.testTag("book-ineligible"))
             eligibility == null -> Unit
             !eligibility.bookable -> Banner(
                 resolveError(eligibility.reason_codes.firstOrNull() ?: "NO_CREDIT", ctx),

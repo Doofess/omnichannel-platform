@@ -20,6 +20,10 @@ import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.providers
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
+import dev.omni.pilot.appointments.TypeOption
+import dev.omni.pilot.appointments.memberTypeOptions
+import dev.omni.pilot.appointments.preselectedType
+import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.startsByDay
 import dev.omni.pilot.onboarding.errorRef
@@ -57,6 +61,8 @@ data class SelfBookingState(
     val provider: Provider? = null,
     val type: AppointmentType? = null,
     val types: List<AppointmentType> = emptyList(),
+    /** [types] with the reason each cannot be booked (D472); a blocked one is shown disabled. */
+    val typeOptions: List<TypeOption> = emptyList(),
     val workoutsLeft: Int? = null,
     val couplesLeft: Int? = null,
     val loaded: Boolean = false,
@@ -101,6 +107,14 @@ class SelfBookingViewModel(
     /** True once the member's own record has been read; [linked] is then whether it belongs to a couple. */
     private var ownRead = false
     private var linked = false
+    private var own: Member? = null
+
+    /** The offered types with their blocks: only a linked member with a readable record is judged (an unlinked one is unchanged). */
+    private fun options(): List<TypeOption> {
+        val m = own
+        val types = offered()
+        return if (linked && m != null) memberTypeOptions(types, m) else types.map { TypeOption(it, null) }
+    }
 
     /** Trainer sessions, and couples sessions for a linked member (an unreadable record counts as unlinked). */
     private fun offered(): List<AppointmentType> =
@@ -115,7 +129,7 @@ class SelfBookingViewModel(
             // Keeps the choices; only an own-member read that was cut off or failed is made again.
             if (!ownRead) {
                 readOwn()
-                _state.update { it.copy(types = offered()) }
+                _state.update { it.copy(types = offered(), typeOptions = options()) }
             }
             return
         }
@@ -129,7 +143,20 @@ class SelfBookingViewModel(
             val readFirst = allTypes.any { it.enabled && it.kind == AppointmentTypeKind.COUPLES_SESSION }
             if (readFirst) readOwn()
             val types = offered()
-            _state.update { it.copy(types = types) }
+            val options = options()
+            _state.update { it.copy(types = types, typeOptions = options) }
+            if (linked && readFirst) {
+                // A linked member is judged by their own counts (D472): a lone usable type opens, otherwise they choose or none is usable.
+                val pre = preselectedType(options)
+                if (pre == null) {
+                    _state.update { it.copy(loaded = true) }
+                    loadedOnce = true
+                    return
+                }
+                if (!openType(pre)) return
+                loadedOnce = readTimes(jump = true)
+                return
+            }
             if (types.size > 1) {
                 // The member picks a type first; nothing else is read until then.
                 _state.update { it.copy(loaded = true) }
@@ -155,6 +182,7 @@ class SelfBookingViewModel(
     suspend fun pickType(id: String) {
         val s = _state.value
         val type = s.types.firstOrNull { it.id == id } ?: return
+        if (s.typeOptions.firstOrNull { it.type.id == id }?.block != null) return
         // The same chip again is a no-op while its times are on show; after a failed times read (no eligibility yet) or with no
         // trainer it reads again.
         if (type.id == s.type?.id && !s.noTrainer && s.eligibility != null) return
@@ -323,6 +351,7 @@ class SelfBookingViewModel(
         try {
             val m = api.member(acting.branchId, acting.role, id)
             linked = m.couple_id != null
+            own = m
             ownRead = true
             _state.update { it.copy(workoutsLeft = m.credit?.available, couplesLeft = if (linked) m.couples_credit?.available else null) }
         } catch (e: CancellationException) {

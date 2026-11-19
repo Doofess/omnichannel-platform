@@ -486,4 +486,87 @@ class SelfBookingViewModelTest {
         awaitUntil { vm.state.value.done != null && !vm.state.value.busy }
         assertEquals("a9", vm.state.value.done?.id)
     }
+
+    // ---- the type rule (D472, Task 5)
+
+    private fun linked(credit: Int, couples: Int) = MemberFixtures.member(credit = credit, partner = "Eli", couplesCredit = couples)
+
+    private fun twoTypes(member: String) = programTypes(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"), member = member)
+
+    @Test fun `linked member with zero couples opens on the session`() = runBlocking {
+        twoTypes(linked(3, 0))
+        val vm = vm()
+        vm.load()
+        val s = vm.state.value
+        assertEquals("t1", s.type?.id)
+        assertEquals(listOf("t1" to null, "t3" to dev.omni.pilot.appointments.TypeBlock.NO_COUPLES_WORKOUTS), s.typeOptions.map { it.type.id to it.block })
+        assertEquals("t1", query(fake.requestsTo("GET", availability).single().query)["appointment_type_id"])
+    }
+
+    @Test fun `linked member with zero personal opens on couples`() = runBlocking {
+        twoTypes(linked(0, 4))
+        val vm = vm()
+        vm.load()
+        assertEquals("t3", vm.state.value.type?.id)
+        assertEquals(dev.omni.pilot.appointments.TypeBlock.NO_WORKOUTS, vm.state.value.typeOptions.first().block)
+        assertEquals("t3", query(fake.requestsTo("GET", availability).single().query)["appointment_type_id"])
+    }
+
+    @Test fun `linked member with both usable preselects nothing`() = runBlocking {
+        twoTypes(linked(3, 4))
+        val vm = vm()
+        vm.load()
+        assertNull(vm.state.value.type)
+        assertTrue(vm.state.value.loaded)
+        assertTrue(fake.requestsTo("GET", availability).isEmpty())
+        assertTrue(fake.requestsTo("GET", "/branches/b1/providers").isEmpty())
+    }
+
+    @Test fun `linked member with nothing usable sees both disabled and NO_CREDIT`() = runBlocking {
+        twoTypes(linked(0, 0))
+        val vm = vm()
+        vm.load()
+        val s = vm.state.value
+        assertNull(s.type)
+        assertTrue(s.loaded)
+        assertTrue(s.typeOptions.all { it.block != null })
+        assertTrue(fake.requestsTo("GET", availability).isEmpty())
+    }
+
+    @Test fun `own record without a partner count never blocks couples`() = runBlocking {
+        twoTypes(linked(0, 4)) // partner has no couples_available, as a member viewer gets it (D225)
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(emptyList(), false, listOf("PARTNER_NO_CREDIT"))))
+        val vm = vm()
+        vm.load()
+        assertNull(vm.state.value.typeOptions.last().block)
+        assertEquals("t3", vm.state.value.type?.id)
+        assertEquals("PARTNER_NO_CREDIT", vm.state.value.eligibility?.reason_codes?.firstOrNull())
+    }
+
+    @Test fun `pickType ignores a blocked type`() = runBlocking {
+        twoTypes(linked(3, 0))
+        val vm = vm()
+        vm.load()
+        val reads = fake.requestsTo("GET", availability).size
+        vm.pickType("t3")
+        assertEquals("t1", vm.state.value.type?.id)
+        assertEquals(reads, fake.requestsTo("GET", availability).size)
+    }
+
+    @Test fun `unlinked member is unchanged`() = runBlocking {
+        programTypes(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"), member = MemberFixtures.member(credit = 0))
+        val vm = vm()
+        vm.load()
+        assertEquals("t1", vm.state.value.type?.id)
+        assertTrue(vm.state.value.typeOptions.all { it.block == null })
+    }
+
+    @Test fun `a failed own read offers the session only`() = runBlocking {
+        programTypes(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"))
+        fake.on("GET", "/branches/b1/members/m1", Answer.problem(404, "NOT_FOUND"))
+        val vm = vm()
+        vm.load()
+        assertEquals(listOf("t1"), vm.state.value.types.map { it.id })
+        assertEquals("t1", vm.state.value.type?.id)
+    }
 }

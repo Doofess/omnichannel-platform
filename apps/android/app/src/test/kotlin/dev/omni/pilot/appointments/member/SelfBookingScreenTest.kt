@@ -4,6 +4,7 @@ import org.robolectric.shadows.ShadowDialog
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -286,5 +287,16 @@ class SelfBookingScreenTest {
         assertTrue("the window stays while the write is out", rule.onAllNodes(hasTestTag("book-dialog")).fetchSemanticsNodes().isNotEmpty())
         hold.release()
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("book-dialog")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun `blocked segment is disabled`() {
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"))))
+        fake.on("GET", "/branches/b1/providers", page(listOf(MemberFixtures.provider())))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(credit = 3, partner = "Eli", couplesCredit = 0)))
+        val vm = SelfBookingViewModel(fake.api, MemberFixtures.acting(fake), today = { MemberFixtures.today })
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("type-t3")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("type-t3").assertIsNotEnabled()
     }
 }
