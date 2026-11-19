@@ -7,4 +7,5 @@ import kotlinx.serialization.Serializable
 data class CouplePartner(
     val member_id: String,
     val display_name: String,
+    val couples_available: Int? = null,
 )

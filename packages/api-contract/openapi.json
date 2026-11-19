@@ -3368,6 +3368,17 @@
             }
           },
           {
+            "name": "with_workouts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -8775,6 +8786,16 @@
           },
           "display_name": {
             "type": "string"
+          },
+          "couples_available": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

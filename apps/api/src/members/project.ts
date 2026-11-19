@@ -151,8 +151,10 @@ export async function loadMemberViews(
     for (const r of visible) if (r.trainer_id !== null && r.trainer_name === null) r.trainer_name = names.get(r.trainer_id) ?? null;
   }
   const withCredit = visible.filter((r) => seesCredit(viewer, r) || seesCounselling(viewer, r));
-  const credit = await creditOf(tx, withCredit.map((r) => r.id), today);
   const partners = await partnersOf(tx, viewer, visible);
+  // A staff viewer who sees a member's credit also gets the partner's couples count (D472): one creditOf call over both.
+  const partnerIds = viewer.role === 'member' ? [] : visible.filter((r) => seesCredit(viewer, r)).flatMap((r) => partners.get(r.id)?.member_id ?? []);
+  const credit = await creditOf(tx, [...new Set([...withCredit.map((r) => r.id), ...partnerIds])], today);
   return visible.map((r) => {
     const all = credit.get(r.id);
     const pair: CreditPair =
@@ -163,7 +165,15 @@ export async function loadMemberViews(
             couplesCredit: seesCredit(viewer, r) ? all.couplesCredit : null,
             counsellingCredit: seesCounselling(viewer, r) ? all.counsellingCredit : null,
           };
-    return projectMember(r, today, pair, partners.get(r.id) ?? null, viewerOf(viewer.role));
+    const partner = partners.get(r.id) ?? null;
+    const shown =
+      partner === null || viewer.role === 'member'
+        ? partner
+        : {
+            ...partner,
+            couples_available: seesCredit(viewer, r) ? (credit.get(partner.member_id)?.couplesCredit?.available ?? null) : null,
+          };
+    return projectMember(r, today, pair, shown, viewerOf(viewer.role));
   });
 }
 
