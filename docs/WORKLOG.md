@@ -4752,3 +4752,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** build the five plans with worker agents, each in its own worktree off this branch (one piece at a time on the local database), then review and open the pull requests.
 
 **Commit or PR / uncommitted work:** branch `docs/change-list-9-decisions`.
+
+## November 19, 2026 — Claude — Change list L22-L24 built: the code screen, direct Hebrew, one wrong-code hint (D461-D463)
+
+**Changed:** Android `onboarding/PhoneViewModel.kt` and `PhoneScreen.kt` (codes counted per number on the sign-in attempt; "send again" until the second code, then reception after its wait); Windows `auth/support.ts` (`codeScreenActions`, `useSendCounts`), `CodeEntry.tsx` (`sends`, `onSent`, `knownNumber`), `PhoneSignIn.tsx`, `SignIn.tsx` (owns the count), `SetPin.tsx` (`knownNumber` only); `packages/strings` (`catalog.he.ts`, `errors.ts`, regenerated `Generated.kt`); `packages/booking-domain/src/messages.ts` (seven notices); tests in each; `docs/superpowers/plans/2026-11-19-android-change-list-9-hebrew-review.md` (new, approved); `docs/DECISIONS.md` (implementation note), `docs/pilot/AUTHENTICATION.md`, `docs/FRONTEND_PLAN.md`, `.claude/rules/strings.md`, `docs/superpowers/plans/2026-11-11-android-change-list.md` (L22-L24 done), `docs/STATUS.md`.
+
+**Decision source:** D461-D463 (the user's answers of 2026-11-19). The Hebrew was approved by the user on 2026-11-19 ("Approve as written (Recommended)"; the four final-letter rows keep "ניתן" in the slash form, "Keep 'ניתן' in slash (Recommended)"). Claude's rulings: the count belongs to the sign-in attempt and a refused send does not count; the Windows countdown after the second code reads `common.tryAgainIn`; "expired" and "check failed" texts are unchanged (going back sends again).
+
+**Verification:** on the branch head: `pnpm test` 1026 of 1027 (the one failure, `packages/member-import` `a_sibling_folder_with_the_same_prefix_is_outside`, also fails on the untouched base commit in any worktree nested under the main checkout, because the importer refuses paths inside every checkout); `test:desktop` 1409 of 1409; `typecheck` exit 0; `bash scripts/android-gate.sh` exit 0 (`android: tests ok`, 2330 tests, lint, drift, strings ok). The 129 rewritten Hebrew forms were compared by script with the approved file: no difference. By hand against the local API (`VERIFY_MODE=dev`, synthetic numbers, nothing sent): on the emulator, the first wait offered only "שליחה חוזרת", the second code removed it and its wait ended with only "לא קיבלת קוד? אימות בקבלה"; a wrong code read the new hint in the slash form; the member's booking read "בחרי סוג אימון." (feminine) and the manager's new appointment "בחר מתאמן/ת." (masculine). On Windows (the built app driven by Playwright, in Hebrew) the same sequence on the phone sign-in, with "נסה/י שוב בעוד" after the second code. The plain "wrong code" on the Windows quick code and the code before a PIN was checked by tests only, not by hand.
+
+**Open questions / blockers:** none for this piece. The user's own look at the screens.
+
+**Next action:** the whole-branch review, then a pull request (CI billing: ask the user, bypass or stack); then the next plan, trainer member-first booking (L30).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-9` (off `docs/change-list-9-decisions`), not pushed yet.
