@@ -282,7 +282,7 @@ A row whose reason is that couples line does not print the couples line a second
     - `trainer_sees_member_search_first_and_the_hint_when_empty`, in Hebrew: "לא נמצאו תוצאות." and then the new hint;
     - `an_inactive_trainee_with_workouts_is_listed_greyed_and_cannot_be_picked` ("לא פעיל" on the row; a click picks nothing);
     - `blocked_type_entry_shows_its_reason`, with "אימונים זוגיים שנותרו: 0" beside the couples entry;
-    - `partner_blocked_type_entry_shows_the_partner_reason`, with "לבן/בת הזוג לא נשאר אימון זוגי בחבילה." beside the couples entry;
+    - `partner_blocked_type_entry_shows_the_partner_reason`, with "לבן/בת הזוג לא נשארו אימונים זוגיים." beside the couples entry;
     - `no_type_step_for_an_unlinked_trainee`.
   - Update the existing trainer tests whose expectation was type first: `a trainer session searches only the trainer's trainees` and `a trainer at zero credit sees NO_CREDIT and no override`. Keep their intent: own trainees only, and no `credit_override`.
 - [ ] **Step 2: Run** `--tests 'dev.omni.pilot.appointments.staff.*'`. Expected: the new tests FAIL.
@@ -394,7 +394,7 @@ A row whose reason is that couples line does not print the couples line a second
   - `new_series_for_linked_member_whose_partner_is_at_zero_disables_couples` (`partner.couples_available` 0);
   - `setType_ignores_blocked_couples`;
   - `a_changed_series_keeps_its_fixed_type`;
-  - in the screen test, `blocked_chip_is_disabled_with_reason` ("אימונים זוגיים שנותרו: 0" under the chips) and `partner_blocked_chip_shows_the_partner_reason` ("לבן/בת הזוג לא נשאר אימון זוגי בחבילה.").
+  - in the screen test, `blocked_chip_is_disabled_with_reason` ("אימונים זוגיים שנותרו: 0" under the chips) and `partner_blocked_chip_shows_the_partner_reason` ("לבן/בת הזוג לא נשארו אימונים זוגיים.").
 - [ ] **Step 2: Run** `--tests 'dev.omni.pilot.members.SeriesForm*'`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Only the couples block applies here; a blocked personal option is treated as unblocked (Behaviour). The start choice is the first unblocked type. Load `frontend-design` first.
 - [ ] **Step 4: Run** `--tests 'dev.omni.pilot.members.*'`. Expected: exit 0.
