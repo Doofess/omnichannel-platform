@@ -71,6 +71,14 @@ class OmniDropdownTest {
         rule.onNodeWithText("busy").assertExists()
     }
 
+    @Test fun `a disabled entry shows its note and cannot be picked`() {
+        show(options = listOf(DropdownOption("a", "Alpha"), DropdownOption("b", "Beta", note = "none left", enabled = false)))
+        rule.onNodeWithTag("dd").performClick()
+        rule.onNodeWithText("none left").assertExists()
+        rule.onNodeWithTag("dd-b").performClick()
+        assertTrue(picked.isEmpty())
+    }
+
     @Test fun `the field says its label and value`() {
         show(selected = "a")
         val config = rule.onNodeWithTag("dd").fetchSemanticsNode().config

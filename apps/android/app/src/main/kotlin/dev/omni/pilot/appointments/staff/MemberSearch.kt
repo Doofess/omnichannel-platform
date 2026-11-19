@@ -53,6 +53,8 @@ fun MemberSearch(
     disabledReason: @Composable (Member) -> String? = { if (it.bookable) null else str(K.APPOINTMENTS_MEMBER_INACTIVE) },
     /** The row drawn as picked. */
     selectedId: String? = null,
+    /** A line drawn under the empty-result text (tag `member-hint`). */
+    hint: String? = null,
 ) {
     val c = LocalOmniColors.current
     var typed by rememberSaveable { mutableStateOf(text) }
@@ -67,7 +69,10 @@ fun MemberSearch(
             modifier = Modifier.testTag("member-search"),
         )
         error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("member-error")) }
-        if (searched && error == null && results.isEmpty()) MutedText(str(K.APPOINTMENTS_NO_MEMBERS), Modifier.testTag("member-none"))
+        if (searched && error == null && results.isEmpty()) {
+            MutedText(str(K.APPOINTMENTS_NO_MEMBERS), Modifier.testTag("member-none"))
+            hint?.let { MutedText(it, Modifier.testTag("member-hint")) }
+        }
         for (m in results) {
             val reason = disabledReason(m)
             val blocked = reason != null
@@ -86,7 +91,7 @@ fun MemberSearch(
                     if (reason != null) Text(reason, color = c.muted)
                     m.credit?.let { Text(str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to it.available), color = c.muted) }
                     val couples = m.couples_credit
-                    if (m.couple_id != null && couples != null) Text(str(K.MEMBER_COUPLES_LEFT, "n" to couples.available), color = c.muted)
+                    if (m.couple_id != null && couples != null && reason != str(K.MEMBER_COUPLES_LEFT, "n" to couples.available)) Text(str(K.MEMBER_COUPLES_LEFT, "n" to couples.available), color = c.muted)
                 }
             }
         }

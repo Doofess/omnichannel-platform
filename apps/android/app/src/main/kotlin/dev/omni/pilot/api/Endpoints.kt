@@ -369,6 +369,7 @@ suspend fun ApiClient.members(
     cursor: String?,
     phoneE164: String? = null,
     active: Boolean? = null,
+    withWorkouts: Boolean = false,
 ): Paged<Member> =
     list(
         "GET",
@@ -381,6 +382,7 @@ suspend fun ApiClient.members(
             cursor?.let { put("cursor", it) }
             phoneE164?.let { put("phone_e164", it) }
             active?.let { put("active", it.toString()) }
+            if (withWorkouts) put("with_workouts", "true")
         },
     )
 

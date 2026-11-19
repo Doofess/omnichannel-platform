@@ -39,8 +39,11 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
-/** One entry of an [OmniDropdown]: [note] is said after the [text] of its menu entry (a busy mark, in words). */
-data class DropdownOption(val id: String, val text: String, val note: String? = null)
+/**
+ * One entry of an [OmniDropdown]: [note] is said after the [text] of its menu entry (a busy mark, in words). A not [enabled]
+ * entry is drawn muted, cannot be picked and still shows its note (the reason).
+ */
+data class DropdownOption(val id: String, val text: String, val note: String? = null, val enabled: Boolean = true)
 
 /**
  * A read-only field that opens a menu, drawn like [OmniTextField] (outlined, the label on the border, one line with an
@@ -126,20 +129,22 @@ fun OmniDropdown(
         ) {
             for (o in options) {
                 val on = o.id == selected
+                val textColor = if (o.enabled) c.text else c.muted
                 DropdownMenuItem(
                     text = {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                o.text, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                o.text, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             o.note?.let { Text(it, color = c.muted, maxLines = 1) }
                         }
                     },
+                    enabled = o.enabled,
                     onClick = { open = false; onPick(o.id) },
                     trailingIcon = if (on) ({ Icon(AppIcons.Check, contentDescription = null, tint = c.text) }) else null,
-                    modifier = Modifier.heightIn(min = 48.dp).semantics { this.selected = on }.testTag("$tag-${o.id}"),
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { this.selected = on; if (!o.enabled) disabled() }.testTag("$tag-${o.id}"),
                 )
             }
         }
