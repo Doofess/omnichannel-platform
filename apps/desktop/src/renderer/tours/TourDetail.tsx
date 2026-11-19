@@ -8,6 +8,7 @@ import { useDateText } from '../calendar/dates';
 import type { ActingRole } from '../calendar/api';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { Switch } from '../ui/Switch';
 import { WhatsAppButton } from '../ui/WhatsAppButton';
 import { CancelTourDialog } from './CancelTourDialog';
 import { GuestDialog } from './GuestDialog';
@@ -120,9 +121,11 @@ export function TourDetail({
     setOpened(true);
   };
 
-  const attendance = a.attended === true ? t('tours.attendance.came') : a.attended === false ? t('tours.attendance.didnt') : t('tours.attendance.unmarked');
+  // Not marked reads like "didn't come": the arrival switch is on only for "came".
+  const attendance = a.attended === true ? t('tours.attendance.came') : t('tours.attendance.didnt');
   const joined = a.joined ? t('tours.joined.yes') : t('tours.joined.no');
   const canMark = allowed.includes('mark') && !cancelled;
+  const autoJoined = a.joined && a.joined_source === 'auto';
 
   return (
     <aside className="detail tour-detail" data-testid="tour-detail" aria-labelledby="tour-detail-title" lang={lang}>
@@ -157,13 +160,17 @@ export function TourDetail({
         <dd>{a.giver_name}</dd>
         <dt>{t('calendar.detail.status')}</dt>
         <dd>{cancelled ? t('appointments.cancelled') : t('calendar.status.confirmed')}</dd>
-        <dt>{t('tours.attendance')}</dt>
-        <dd>{attendance}</dd>
-        <dt>{t('tours.joined')}</dt>
-        <dd>
-          {joined}
-          {a.joined && a.joined_source === 'auto' ? <span className="tour-auto">{t('tours.joined.auto')}</span> : null}
-        </dd>
+        {canMark ? null : (
+          <>
+            <dt>{t('tours.attendance')}</dt>
+            <dd>{attendance}</dd>
+            <dt>{t('tours.joined')}</dt>
+            <dd>
+              {joined}
+              {autoJoined ? <span className="tour-auto">{t('tours.joined.auto')}</span> : null}
+            </dd>
+          </>
+        )}
       </dl>
       <ul className="detail-notes">
         {a.outside_branch_hours ? <li className="detail-note-warn">{t('appointments.outsideHours')}</li> : null}
@@ -173,22 +180,13 @@ export function TourDetail({
       {actionFailure ? <Banner tone="danger">{failureText(actionFailure)}</Banner> : null}
       {canMark ? (
         <div className="tour-marks" data-testid="tour-marks">
-          <div className="tour-markrow" role="group" aria-label={t('tours.attendance')}>
-            {(
-              [
-                [true, 'tours.attendance.came'],
-                [false, 'tours.attendance.didnt'],
-                [null, 'tours.attendance.unmarked'],
-              ] as const
-            ).map(([value, key]) => (
-              <Button key={key} aria-pressed={a.attended === value} disabled={busy} onClick={() => void mark({ attended: value })}>
-                {t(key)}
-              </Button>
-            ))}
-          </div>
-          <Button aria-pressed={a.joined} disabled={busy} onClick={() => void mark({ joined: !a.joined })}>
-            {t('tours.joined.yes')}
-          </Button>
+          <Switch checked={a.attended === true} disabled={busy} onChange={(next) => void mark({ attended: next })}>
+            {attendance}
+          </Switch>
+          <Switch checked={a.joined} disabled={busy} onChange={(next) => void mark({ joined: next })}>
+            {joined}
+          </Switch>
+          {autoJoined ? <span className="tour-auto">{t('tours.joined.auto')}</span> : null}
         </div>
       ) : null}
       {fresh ? (

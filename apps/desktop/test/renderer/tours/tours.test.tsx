@@ -379,16 +379,54 @@ describe('the tour detail', () => {
     expect(callsOf(call, 'cancelTour')[0]![3]).toEqual({ expected_version: 1, reason: 'other', note: 'changed her mind' });
   });
 
+  const sw = (pane: HTMLElement, name: string) => [...pane.querySelectorAll<HTMLButtonElement>('button[role="switch"]')].find((b) => b.textContent?.trim() === name) ?? null;
+
+  it('arrival and joined are switches named by their state', async () => {
+    const { pane } = await openDetail(tour({ allowed_actions: ['mark'] }));
+    const came = must(sw(pane(), "Didn't come"), 'arrival switch');
+    const joined = must(sw(pane(), "Didn't join"), 'joined switch');
+    expect(came.getAttribute('aria-checked')).toBe('false');
+    expect(joined.getAttribute('aria-checked')).toBe('false');
+    expect(pane().querySelector('[data-testid="tour-marks"]')?.contains(came)).toBe(true);
+  });
+
+  it('turning arrival off after Came sends attended false', async () => {
+    const { call, pane } = await openDetail(tour({ attended: true, allowed_actions: ['mark'] }), { markTour: () => tour({ attended: false }) });
+    expect(must(sw(pane(), 'Came'), 'on').getAttribute('aria-checked')).toBe('true');
+    await click(sw(pane(), 'Came'));
+    expect(callsOf(call, 'markTour')[0]![3]).toEqual({ attended: false, expected_version: 1 });
+  });
+
+  it('with the switches shown, the facts list has no attendance or joined rows and the auto-detected note sits under the joined switch', async () => {
+    const { pane } = await openDetail(tour({ joined: true, joined_source: 'auto', attended: true, allowed_actions: ['mark'] }));
+    const facts = [...pane().querySelectorAll('dt')].map((d) => d.textContent);
+    expect(facts).not.toContain('Attendance');
+    expect(facts).not.toContain('Joined');
+    const joined = must(sw(pane(), 'Joined'), 'joined switch');
+    const note = must(pane().querySelector('.tour-auto'), 'auto note');
+    expect(note.textContent).toBe('Detected automatically');
+    expect(pane().querySelector('dl')?.contains(note)).toBe(false);
+    expect(joined.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('a viewer who cannot mark sees Didn\'t come for an unmarked tour', async () => {
+    const { pane } = await openDetail(tour({ attended: null, allowed_actions: [] }));
+    expect(pane().querySelector('button[role="switch"]')).toBeNull();
+    const dds = [...pane().querySelectorAll('dd')].map((d) => d.textContent);
+    expect(dds).toContain("Didn't come");
+    expect(dds).toContain("Didn't join");
+  });
+
   it('correct details and the marks follow allowed_actions', async () => {
     const marks = await openDetail(tour({ allowed_actions: ['mark'] }), { markTour: () => tour({ attended: true }) });
     expect(buttonByText(marks.pane(), 'Correct details')).toBeNull();
-    await click(must(buttonByText(marks.pane(), 'Came'), 'came'));
+    await click(must(sw(marks.pane(), "Didn't come"), 'came'));
     expect(callsOf(marks.call, 'markTour')[0]![3]).toEqual({ attended: true, expected_version: 1 });
-    await click(must(buttonByText(marks.pane(), 'Joined'), 'joined'));
+    await click(must(sw(marks.pane(), "Didn't join"), 'joined'));
     expect(callsOf(marks.call, 'markTour')[1]![3]).toEqual({ joined: true, expected_version: 1 });
     cleanup();
     const edit = await openDetail(tour({ allowed_actions: ['edit_guest'] }), { editTourGuest: () => tour() });
-    expect(buttonByText(edit.pane(), 'Came')).toBeNull();
+    expect(edit.pane().querySelector('button[role="switch"]')).toBeNull();
     await click(must(buttonByText(edit.pane(), 'Correct details'), 'correct'));
     await typeInto(field('input[type="tel"]'), '052 765 4321');
     await click(must(buttonByText(dialog()!, 'Save'), 'save'));

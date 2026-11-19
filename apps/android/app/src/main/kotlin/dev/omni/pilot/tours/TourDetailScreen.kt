@@ -35,6 +35,7 @@ import dev.omni.pilot.api.model.Tour
 import dev.omni.pilot.api.model.TourAllowedAction
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.members.SwitchRow
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
@@ -57,7 +58,7 @@ import kotlinx.coroutines.launch
  * and phone are shown while they exist, and the erased line replaces them afterwards (D398). WhatsApp opens a prepared
  * message in Hebrew or English; there is no call button (D403). Both WhatsApp buttons are WhatsApp-green with WhatsApp's logo (D460). Tags: `tour-detail`, `tour-detail-time`, `tour-gone`,
  * `tour-erased`, `tour-whatsapp-he`, `tour-whatsapp-en`, `tour-move-open`, `tour-cancel-open`, `tour-correct-open`,
- * `tour-attended-came`/`-didnt`/`-unmarked`, `tour-joined-yes`/`-no`, `tour-joined-auto`, and the windows `tour-cancel-dialog`,
+ * the switches `tour-attended` and `tour-joined`, `tour-joined-auto`, and the windows `tour-cancel-dialog`,
  * `tour-move-dialog`, `tour-correct-dialog` with `tour-reason-<wire>`, `tour-cancel-note`.
  */
 @Composable
@@ -90,16 +91,10 @@ fun TourDetailScreen(vm: TourDetailViewModel, modifier: Modifier = Modifier) {
                     }
                 }
                 if (vm.offers(TourAllowedAction.MARK)) {
-                    MutedText(str(K.TOURS_ATTENDANCE))
-                    ChoiceRow {
-                        Choice(str(K.TOURS_ATTENDANCE_CAME), t.attended == true, "tour-attended-came") { scope.launch { vm.setAttended(if (t.attended == true) null else true) } }
-                        Choice(str(K.TOURS_ATTENDANCE_DIDNT), t.attended == false, "tour-attended-didnt") { scope.launch { vm.setAttended(if (t.attended == false) null else false) } }
-                    }
-                    MutedText(str(K.TOURS_JOINED))
-                    ChoiceRow {
-                        Choice(str(K.TOURS_JOINED_YES), t.joined, "tour-joined-yes") { scope.launch { vm.setJoined(true) } }
-                        Choice(str(K.TOURS_JOINED_NO), !t.joined, "tour-joined-no") { scope.launch { vm.setJoined(false) } }
-                    }
+                    // Arrival is on only when it was marked "came"; unmarked reads like "didn't come", and turning it off sends false.
+                    val came = t.attended == true
+                    SwitchRow(str(if (came) K.TOURS_ATTENDANCE_CAME else K.TOURS_ATTENDANCE_DIDNT), came, "tour-attended") { on -> scope.launch { vm.setAttended(on) } }
+                    SwitchRow(str(if (t.joined) K.TOURS_JOINED_YES else K.TOURS_JOINED_NO), t.joined, "tour-joined") { on -> scope.launch { vm.setJoined(on) } }
                 }
                 if (t.joined && t.joined_source == JoinedSource.AUTO) {
                     MutedText(str(K.TOURS_JOINED_AUTO), Modifier.testTag("tour-joined-auto"))

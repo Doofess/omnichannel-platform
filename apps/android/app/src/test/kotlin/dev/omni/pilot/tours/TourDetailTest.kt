@@ -1,6 +1,10 @@
 package dev.omni.pilot.tours
 
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -207,14 +211,14 @@ class TourDetailTest {
     @Test fun `the buttons follow allowed_actions, and there is no call button`() {
         show(tour(actions = listOf("cancel")))
         assertTrue(exists("tour-cancel-open"))
-        for (tag in listOf("tour-move-open", "tour-correct-open", "tour-whatsapp-he", "tour-whatsapp-en", "tour-attended-came", "tour-call")) {
+        for (tag in listOf("tour-move-open", "tour-correct-open", "tour-whatsapp-he", "tour-whatsapp-en", "tour-attended", "tour-joined", "tour-call")) {
             assertFalse(tag, exists(tag))
         }
     }
 
     @Test fun `a full set of actions shows everything but a call`() {
         show(tour())
-        for (tag in listOf("tour-move-open", "tour-cancel-open", "tour-correct-open", "tour-whatsapp-he", "tour-whatsapp-en", "tour-attended-came", "tour-attended-didnt", "tour-joined-yes")) {
+        for (tag in listOf("tour-move-open", "tour-cancel-open", "tour-correct-open", "tour-whatsapp-he", "tour-whatsapp-en", "tour-attended", "tour-joined")) {
             assertTrue(tag, exists(tag))
         }
         assertFalse(exists("tour-call"))
@@ -225,10 +229,60 @@ class TourDetailTest {
     @Test fun `an erased tour shows the erased line and its marks, but no WhatsApp or correct button`() {
         show(tour(guest = null, attended = false, joined = true, joinedSource = "auto", cancelReason = null))
         assertTrue(exists("tour-erased"))
-        assertTrue(exists("tour-attended-came"))
+        assertTrue(exists("tour-attended"))
+        rule.onNodeWithTag("tour-attended").assertIsOff().assertTextEquals("לא הגיע")
+        rule.onNodeWithTag("tour-joined").assertIsOn().assertTextEquals("נרשם")
         assertFalse(exists("tour-whatsapp-he"))
         assertFalse(exists("tour-correct-open"))
         assertTrue("an auto-joined tour says so", exists("tour-joined-auto"))
+    }
+
+    // ---- the arrival and joined switches
+
+    @Test fun `an unmarked tour's arrival switch is off and reads לא הגיע`() {
+        show(tour(attended = null))
+        rule.onNodeWithTag("tour-attended").performScrollTo().assertIsOff().assertTextEquals("לא הגיע")
+        rule.onNodeWithTag("tour-joined").performScrollTo().assertIsOff().assertTextEquals("לא נרשם")
+    }
+
+    @Test fun `turning arrival on sends attended true and the label reads הגיע`() {
+        show(tour(attended = null))
+        // a write tells the screen to re-read, so the server now answers with the marked tour
+        fake.on("POST", "$path/marks", Answer.ok(tour(attended = true, version = 2)))
+        fake.on("GET", path, Answer.ok(tour(attended = true, version = 2)))
+        rule.onNodeWithTag("tour-attended").performScrollTo().performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("POST", "$path/marks").isNotEmpty() }
+        assertEquals("true", body("marks").getValue("attended").jsonPrimitive.content)
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tour-attended") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tour-attended").assertTextEquals("הגיע")
+    }
+
+    @Test fun `turning arrival off after on sends attended false, not null`() {
+        show(tour(attended = true))
+        fake.on("POST", "$path/marks", Answer.ok(tour(attended = false, version = 2)))
+        rule.onNodeWithTag("tour-attended").performScrollTo().assertIsOn().assertTextEquals("הגיע").performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("POST", "$path/marks").isNotEmpty() }
+        assertEquals("false", body("marks").getValue("attended").jsonPrimitive.content)
+    }
+
+    @Test fun `the joined switch reads נרשם or לא נרשם and sends joined`() {
+        show(tour(joined = false))
+        fake.on("POST", "$path/marks", Answer.ok(tour(joined = true, version = 2)))
+        fake.on("GET", path, Answer.ok(tour(joined = true, version = 2)))
+        rule.onNodeWithTag("tour-joined").performScrollTo().assertIsOff().assertTextEquals("לא נרשם").performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("POST", "$path/marks").isNotEmpty() }
+        val b = body("marks")
+        assertEquals("true", b.getValue("joined").jsonPrimitive.content)
+        assertFalse(b.containsKey("attended"))
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tour-joined") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tour-joined").assertTextEquals("נרשם")
+    }
+
+    @Test fun `the old arrival and joined choices are gone`() {
+        show(tour())
+        for (tag in listOf("tour-attended-came", "tour-attended-didnt", "tour-attended-unmarked", "tour-joined-yes", "tour-joined-no")) {
+            assertFalse(tag, exists(tag))
+        }
     }
 
     @Test fun `the screen opens the cancel window and the reason chips show the note only for Other`() {

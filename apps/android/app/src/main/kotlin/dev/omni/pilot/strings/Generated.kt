@@ -857,7 +857,6 @@ object K {
     const val TOURS_ATTENDANCE = "tours.attendance"
     const val TOURS_ATTENDANCE_CAME = "tours.attendance.came"
     const val TOURS_ATTENDANCE_DIDNT = "tours.attendance.didnt"
-    const val TOURS_ATTENDANCE_UNMARKED = "tours.attendance.unmarked"
     const val TOURS_JOINED = "tours.joined"
     const val TOURS_JOINED_YES = "tours.joined.yes"
     const val TOURS_JOINED_NO = "tours.joined.no"
@@ -1765,10 +1764,9 @@ internal object CatalogEn {
         "tours.attendance" to "Attendance",
         "tours.attendance.came" to "Came",
         "tours.attendance.didnt" to "Didn't come",
-        "tours.attendance.unmarked" to "Not marked",
         "tours.joined" to "Joined",
         "tours.joined.yes" to "Joined",
-        "tours.joined.no" to "Did not join",
+        "tours.joined.no" to "Didn't join",
         "tours.joined.auto" to "Detected automatically",
         "tours.whatsapp" to "WhatsApp",
         "tours.whatsappHe" to "Message in Hebrew",
@@ -2674,12 +2672,11 @@ internal object CatalogHe {
         "tours.note" to HeEntry.Plain("הערה (לא חובה)"),
         "tours.correct" to HeEntry.Plain("תיקון פרטים"),
         "tours.attendance" to HeEntry.Plain("הגעה"),
-        "tours.attendance.came" to HeEntry.Plain("הייתה הגעה"),
-        "tours.attendance.didnt" to HeEntry.Plain("לא הייתה הגעה"),
-        "tours.attendance.unmarked" to HeEntry.Plain("לא סומן"),
+        "tours.attendance.came" to HeEntry.Plain("הגיע"),
+        "tours.attendance.didnt" to HeEntry.Plain("לא הגיע"),
         "tours.joined" to HeEntry.Plain("הצטרפות"),
-        "tours.joined.yes" to HeEntry.Plain("יש הצטרפות"),
-        "tours.joined.no" to HeEntry.Plain("אין הצטרפות"),
+        "tours.joined.yes" to HeEntry.Plain("נרשם"),
+        "tours.joined.no" to HeEntry.Plain("לא נרשם"),
         "tours.joined.auto" to HeEntry.Plain("זוהה אוטומטית"),
         "tours.whatsapp" to HeEntry.Plain("וואטסאפ"),
         "tours.whatsappHe" to HeEntry.Plain("הודעה בעברית"),
