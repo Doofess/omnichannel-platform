@@ -51,14 +51,22 @@ Method: Task 2's commands, with an explicit `ANALYZE` after every seed (Ruling, 
 
 | Measure | Before, 120 | Before, 2000 | After, 120 | After, 2000 | After, Frankfurt |
 |---|---|---|---|---|---|
-| Members in branch / trainees of the trainer | 120 / 15 | 2000 / 250 | | | |
-| GET members (trainer filter): total ms | 499 [697] | 4912 [4987] | | | |
-| verify JWT / pre-route (3 tx before, 1 after) ms | 0.5 / 33.9 | 0.3 / 30.7 | | | |
-| route tx: viewer / main query / credit / partners ms | 1.4 / 353.5 / 46.3 / 24.3 | 1.4 / 4759.4 / 118.7 / 0.0 | | | |
-| statements per request (pre-route + route) | 27 | 26 | | | |
-| GET /me/card: total / readCard / signing ms | 41.9 [43.9] / 12.4 / 0.0 | 32.9 [47.5] / 9.9 / 0.0 | | | |
-| EXPLAIN main query exec ms: as app_api / as owner (no RLS) | 359.1 / 1.1 | 6183.9 / 8.7 | | | |
-| Android tap to first rows, server answer (cold / warm) ms | 521 / 514 (emulator; first rows are the server's) | 5733 / 5641 (emulator) | | | |
+| Members in branch / trainees of the trainer | 120 / 15 | 2000 / 250 | 120 / 15 | 2000 / 250 | |
+| GET members (trainer filter): total ms | 499 [697] | 4912 [4987] | 44.3 [47.5] | 44.8 [48.5] | |
+| verify JWT / pre-route (3 tx before, 1 after) ms | 0.5 / 33.9 | 0.3 / 30.7 | 0.3 / 6.8 | 0.3 / 7.5 | |
+| route tx: viewer / main query / credit / partners ms | 1.4 / 353.5 / 46.3 / 24.3 | 1.4 / 4759.4 / 118.7 / 0.0 | - / 18.9 / 4.3 / 10.3 | - / 27.8 / 5.4 / 0.0 | |
+| statements per request (pre-route + route) | 27 | 26 | 17 | 16 | |
+| GET /me/card: total / readCard / signing ms | 41.9 [43.9] / 12.4 / 0.0 | 32.9 [47.5] / 9.9 / 0.0 | 13.9 [16.1] / 5.3 / 0.0 | 16.1 [19.0] / 5.8 / 0.0 | |
+| EXPLAIN main query exec ms: as app_api / as owner (no RLS) | 359.1 / 1.1 | 6183.9 / 8.7 | 20.3 / 0.7 | 29.8 / 5.0 | |
+| Android tap to first rows, server answer (cold / warm) ms | 521 / 514 (emulator; first rows are the server's) | 5733 / 5641 (emulator) | cold 70 / 70; later opens 0 (kept) / 65.5 (emulator, app log) | cold 81.5 / 81.5; later opens 0 (kept) / 67 (emulator, app log) | |
+
+**After (Task 10, 2026-11-19, 20 runs, after ANALYZE; Android: 10 cold and 10 later opens, medians).**
+- **Main query:** Task 5's once-per-statement visibility check cut it from 353.5 to 18.9 ms at 120 members, and from 4759.4 to 27.8 ms at 2000.
+- **Pre-route:** Task 3's single transaction cut it from about 31-34 ms to 7 ms.
+- **Statements and credit:** with Task 4, a request runs 16-17 statements instead of 26-27, and credit takes 4-5 ms instead of 46-119.
+- **Android timing differs from Before.** The After numbers come from the app's own log (Task 7b): from the start of the list's load to rows in its state, which leaves out the tap and the paint that Task 2's screen recordings included.
+- **Kept list (Task 8):** later opens show their rows at 0 ms. On a cold open, the first rows are the server's.
+- **Not observable locally:** the refreshing line lasts as long as the server answer, about 67 ms here, too short to see by hand. The screen tests cover it.
 
 **What the Task 2 EXPLAIN shows.** As `app_api` the member_records policy calls `app.staff_sees_member(m.id)` for every member of the branch (`loops=120` at 120 members, `loops=2000` at 2000) and its filter removes the rest (101 of 120; 1746 of 2000). The check runs again on the visible rows in four more places (the customers policy repeats the member_records scan; `loops=19` at 120, `loops=254` at 2000). Each call runs the SECURITY DEFINER helper chain (`actor_is_staff`, `actor_has_role`, `actor_session_ok`, `actor_staff_phone_ok`, `actor_staff_id`, `actor_trains_member`), about 1.1-1.9 ms per call. As owner the same query takes 1.1 ms (120) and 8.7 ms (2000).
 
