@@ -7,6 +7,7 @@ import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
 import { fetchAppointmentTypes } from '../appointments/api';
+import { memberTypeOptions, type TypeBlock } from '../appointments/choices';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -135,7 +136,16 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
 
   // A personal type always; couples only for a linked member (the server refuses it otherwise).
   const offered = types.filter((x) => x.enabled && (x.kind === 'trainer_session' || (x.kind === 'couples_session' && !!member.couple_id)));
-  const chosenTypeId = mode === 'change' ? (series?.appointment_type_id ?? null) : (typeId ?? offered[0]?.id ?? null);
+  // Couples at zero, the member's own count first and then the partner's, is offered disabled with the reason (D410,
+  // D472). Only the couples block applies here: a personal type stays open, and the server judges its count.
+  const couplesBlock = new Map(
+    memberTypeOptions(offered, member).flatMap((o) => (o.type.kind === 'couples_session' && o.block !== null ? [[o.type.id, o.block] as const] : [])),
+  );
+  const blockText = (b: TypeBlock) => (b === 'partner_no_couples_workouts' ? t('booking.partnerNoCouples') : t('member.couplesLeft', { n: 0 }));
+  const reasonId = useId();
+  const firstOpen = offered.find((x) => !couplesBlock.has(x.id))?.id ?? null;
+  const chosenTypeId =
+    mode === 'change' ? (series?.appointment_type_id ?? null) : typeId !== null && !couplesBlock.has(typeId) ? typeId : firstOpen;
   const chosenType = types.find((x) => x.id === chosenTypeId);
   const typeName = (x: AppointmentType) => (lang === 'he' ? x.name_he : (x.name_en ?? x.name_he));
   const defaultMinutes = clampMinutes(chosenType?.default_duration_minutes ?? 60);
@@ -228,13 +238,34 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
           {mode === 'change' ? (
             <p data-testid="series-type-fixed">{chosenType ? typeName(chosenType) : ''}</p>
           ) : (
-            <div className="chip-row">
-              {offered.map((x) => (
-                <button key={x.id} type="button" className="chip" aria-pressed={x.id === chosenTypeId} onClick={() => setTypeId(x.id)}>
-                  {typeName(x)}
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="chip-row">
+                {offered.map((x) => {
+                  const blocked = couplesBlock.has(x.id);
+                  return (
+                    <button
+                      key={x.id}
+                      type="button"
+                      className="chip"
+                      aria-pressed={x.id === chosenTypeId}
+                      disabled={blocked}
+                      aria-describedby={blocked ? `${reasonId}-${x.id}` : undefined}
+                      onClick={() => setTypeId(x.id)}
+                    >
+                      {typeName(x)}
+                    </button>
+                  );
+                })}
+              </div>
+              {offered.map((x) => {
+                const b = couplesBlock.get(x.id);
+                return b ? (
+                  <p key={x.id} id={`${reasonId}-${x.id}`} className="book-meta">
+                    {blockText(b)}
+                  </p>
+                ) : null;
+              })}
+            </>
           )}
         </div>
 

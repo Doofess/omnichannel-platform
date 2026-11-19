@@ -21,8 +21,19 @@ export const MemberCredit = z.object({
 });
 export type MemberCredit = z.output<typeof MemberCredit>;
 
-/** The other member of a couple, by name only (D225): a member never reads the partner's card. */
-export const CouplePartner = z.object({ member_id: z.string(), display_name: z.string() });
+/**
+ * The other member of a couple. A member viewer gets the name only and never reads the partner's card (D225); staff
+ * also get the partner's usable couples workouts (D472), and partners always share the trainer (D224).
+ */
+export const CouplePartner = z.object({
+  member_id: z.string(),
+  display_name: z.string(),
+  /**
+   * Staff viewers only: the partner's usable couples workouts on the request's local date (D472); null where the viewer
+   * does not see the member's credit (D133). Left out for a member viewer (D225) and in couple-link results.
+   */
+  couples_available: z.number().int().nullable().optional(),
+});
 export type CouplePartner = z.output<typeof CouplePartner>;
 
 /**
@@ -95,6 +106,12 @@ export const MemberListQuery = z.strictObject({
   phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.').optional(),
   assigned_trainer_id: z.guid().optional(),
   active: z.enum(['true', 'false'], { error: 'Must be true or false.' }).optional(),
+  /**
+   * Only members who can be booked for a workout now (D472): usable personal workouts, or a linked member whose partner
+   * and who themselves hold usable couples workouts, on the request's local date. A trainer gets only their own current
+   * trainees; consultants and managers may use it too, a receptionist may not.
+   */
+  with_workouts: z.enum(['true'], { error: 'Must be true.' }).optional(),
   cursor: z.string().optional(),
   limit: z.string().regex(/^[0-9]{1,4}$/, 'Must be an integer.').optional(),
 });

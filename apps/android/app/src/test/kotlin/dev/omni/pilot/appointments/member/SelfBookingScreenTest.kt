@@ -4,6 +4,7 @@ import org.robolectric.shadows.ShadowDialog
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -225,6 +226,13 @@ class SelfBookingScreenTest {
         rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/availability").last().query.contains("appointment_type_id=t3") }
     }
 
+    @Test fun `every option blocked by expired packages shows PACKAGE_EXPIRED`() {
+        val vm = couplesVm(MemberFixtures.member(credit = 0, partner = "Eli", couplesCredit = 0, expiredUnused = 3))
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("book-ineligible") }
+        rule.onNodeWithTag("book-ineligible").assertTextEquals(Strings.errorMessage("PACKAGE_EXPIRED", StringContext(Lang.he, Form.slash))!!)
+    }
+
     @Test fun `an unlinked member sees no type step and no couples line`() {
         val vm = couplesVm(MemberFixtures.member(credit = 3))
         rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
@@ -286,5 +294,16 @@ class SelfBookingScreenTest {
         assertTrue("the window stays while the write is out", rule.onAllNodes(hasTestTag("book-dialog")).fetchSemanticsNodes().isNotEmpty())
         hold.release()
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("book-dialog")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun `blocked segment is disabled`() {
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"))))
+        fake.on("GET", "/branches/b1/providers", page(listOf(MemberFixtures.provider())))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(credit = 3, partner = "Eli", couplesCredit = 0)))
+        val vm = SelfBookingViewModel(fake.api, MemberFixtures.acting(fake), today = { MemberFixtures.today })
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("type-t3")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("type-t3").assertIsNotEnabled()
     }
 }

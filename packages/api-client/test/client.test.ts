@@ -877,6 +877,14 @@ describe('appointment action client (plan 19)', () => {
     expect(q).toContain('active=false');
   });
 
+  it('members sends with_workouts=true (D472)', async () => {
+    const { client, calls } = setup(() => json({ data: [], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' }));
+    await client.members('b1', 'trainer', { assigned_trainer_id: 't1', with_workouts: true });
+    expect(new URL(calls[0]!.url).searchParams.get('with_workouts')).toBe('true');
+    await client.members('b1', 'trainer', { assigned_trainer_id: 't1' });
+    expect(new URL(calls[1]!.url).searchParams.has('with_workouts')).toBe(false);
+  });
+
   it('consultantAssignments GETs the list and reassignConsultant POSTs consultant-assignments', async () => {
     const row = {
       id: ID, member_id: ID, consultant_staff_id: ID, consultant_display_name: 'C', valid_from: '2027-01-03', valid_until: null, reason: 'r',

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.onboarding.resolveError
+import dev.omni.pilot.appointments.reason
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.Strings
@@ -131,9 +132,10 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (t in s.types) {
                             val name = typeName(ctx.lang, t.name_he, t.name_en)
-                            ChoiceChip(name, t.id == s.chosenType?.id, "series-type-${t.id}") { vm.setType(t.id) }
+                            ChoiceChip(name, t.id == s.chosenType?.id, "series-type-${t.id}", enabled = t.id !in s.blocked) { vm.setType(t.id) }
                         }
                     }
+                    for ((id, block) in s.blocked) MutedText(block.reason(), Modifier.testTag("series-type-reason-$id"))
                 }
 
                 Text(str(K.STANDING_SLOTS), color = c.text)

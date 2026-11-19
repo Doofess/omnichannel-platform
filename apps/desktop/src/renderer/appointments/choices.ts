@@ -1,4 +1,4 @@
-import type { AppointmentType, Member, Provider } from '@omni/api-contract';
+import type { AppointmentType, Member, MemberCredit, Provider } from '@omni/api-contract';
 import type { StaffPowers } from '@omni/client-core/staff';
 import type { StaffRole } from '../app/actingRole';
 
@@ -78,4 +78,38 @@ export function startChoice(input: StartInput): { typeId: string | null; provide
   }
   if (type === null && types.length === 1) type = types[0]!;
   return { typeId: type?.id ?? null, providerId };
+}
+
+export type TypeBlock = 'no_workouts' | 'no_couples_workouts' | 'partner_no_couples_workouts';
+export type TypeOption = { type: AppointmentType; block: TypeBlock | null };
+
+/**
+ * The types this member may be booked into (D449, D472), in the order of `types`. A trainer session is blocked at zero
+ * workouts. Couples is offered only to a linked member and is blocked at zero couples workouts, the member's own count
+ * first and then the partner's. Other kinds pass. A count that is null or absent never blocks: the server decides.
+ */
+export function memberTypeOptions(types: readonly AppointmentType[], member: Member): TypeOption[] {
+  const out: TypeOption[] = [];
+  for (const type of types) {
+    if (type.kind === 'couples_session' && member.couple_id == null) continue;
+    let block: TypeBlock | null = null;
+    if (type.kind === 'trainer_session' && member.credit?.available === 0) block = 'no_workouts';
+    else if (type.kind === 'couples_session') {
+      if (member.couples_credit?.available === 0) block = 'no_couples_workouts';
+      else if (member.partner?.couples_available === 0) block = 'partner_no_couples_workouts';
+    }
+    out.push({ type, block });
+  }
+  return out;
+}
+
+/** The only unblocked option, or none: with several usable types the person chooses (D449, D472). */
+export function preselectedType(options: readonly TypeOption[]): AppointmentType | null {
+  const open = options.filter((o) => o.block === null);
+  return open.length === 1 ? open[0]!.type : null;
+}
+
+/** Why a member with no usable workouts is blocked: workouts left only in expired packages is the server's PACKAGE_EXPIRED (D142). */
+export function noCreditCode(credit: MemberCredit | null | undefined): 'PACKAGE_EXPIRED' | 'NO_CREDIT' {
+  return credit != null && credit.available === 0 && credit.expired_unused > 0 ? 'PACKAGE_EXPIRED' : 'NO_CREDIT';
 }

@@ -205,12 +205,13 @@ describe('book dialog', () => {
     await clickColumn(host, '2026-10-26', NINE);
     const d = must(dialogOf(host), 'book dialog');
     await flush();
-    expect(optionTexts(d, 'book-type')).toEqual(['Choose', 'Personal session', 'Couples session']);
+    // The trainer picks the member first (D472): no type step until a linked member is chosen.
+    expect(d.querySelector('[data-testid="book-type"]')).toBeNull();
     expect(d.querySelector('[data-testid="book-staff"]')).toBeNull();
     expect(d.textContent).toContain('Dana Trainer');
     expect(call.mock.calls.some((c) => c[0] === 'providers')).toBe(false);
-    await chooseTypeAndStaff(host, 'T1');
     await pickMember(host);
+    expect(d.querySelector('[data-testid="book-type"]')).toBeNull();
     await confirmBook(host);
     expect(bookCalls(call)).toHaveLength(1);
     expect((bookCalls(call)[0]![2] as { provider_staff_id: string }).provider_staff_id).toBe('S1');

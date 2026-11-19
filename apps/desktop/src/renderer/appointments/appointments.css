@@ -138,6 +138,8 @@
   display: none;
 }
 .member-empty {
+  display: grid;
+  gap: var(--space-xs);
   padding: var(--space-m);
   color: var(--muted);
 }

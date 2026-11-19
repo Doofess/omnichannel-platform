@@ -225,6 +225,8 @@ export const en = {
   'booking.noneSoon': 'No free times in the coming month.',
   'booking.chooseConsultant': 'Choose a consultant',
   'booking.noCounselling': 'No counselling sessions left in the package. A package can be added on the member card.',
+  'booking.onlyWithWorkouts': 'Only trainees with workouts left are listed.',
+  'booking.partnerNoCouples': 'Their partner has no couples workouts left.',
   'booking.counsellingExpired': 'The counselling package has expired, so no new counselling meeting can be booked.',
   'booking.otherConsultantTitle': 'Not the regular consultant',
   'booking.otherConsultantBody': "{member}'s regular consultant is {assigned}. Book with {chosen} anyway?",

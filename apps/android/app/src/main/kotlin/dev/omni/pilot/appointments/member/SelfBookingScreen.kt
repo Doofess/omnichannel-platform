@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.appointments.TimeChips
 import dev.omni.pilot.appointments.WeekStrip
+import dev.omni.pilot.appointments.noCreditCode
 import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.PeriodHeader
@@ -65,6 +66,7 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
                     selected = state.type?.id ?: "",
                     onSelect = { id -> scope.launch { vm.pickType(id) } },
                     testTag = "type",
+                    disabled = state.typeOptions.filter { it.block != null }.map { it.type.id }.toSet(),
                 )
             }
         }
@@ -74,6 +76,8 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
         val eligibility = state.eligibility
         when {
             state.noTrainer -> MutedText(str(K.APPOINTMENTS_TRAINER_MISSING), Modifier.testTag("book-no-trainer"))
+            state.typeOptions.isNotEmpty() && state.typeOptions.all { it.block != null } ->
+                Banner(resolveError(noCreditCode(state.credit), ctx), modifier = Modifier.testTag("book-ineligible"))
             eligibility == null -> Unit
             !eligibility.bookable -> Banner(
                 resolveError(eligibility.reason_codes.firstOrNull() ?: "NO_CREDIT", ctx),

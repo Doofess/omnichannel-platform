@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 374043,
-      "sha256": "5624499c45351550158d1a92422ba7cdcd921ebdee7b3d4a24f52f456a67e653"
+      "bytes": 375808,
+      "sha256": "7cfabf8dbf33c42a977ae705ae67af767b329b00920b2ce9f980c63bdd2d19fc"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 78625,
-      "sha256": "bd50c669b87c696ee90dec997be8cd7c5cfc2fc7333f5ec38dee640961581567"
+      "bytes": 79738,
+      "sha256": "fdabee2846da166db613bb15bce75553c9bbf0c74d829d83bd143b3b48c27f8a"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 248983,
-      "sha256": "9e7f75dcca6bdb0f7c39896a672bc9976a4a1836cdf3887dbd42998017ae58af"
+      "bytes": 249417,
+      "sha256": "38166246a0bc4eeffe326f162114f58b38db569704cf9a0a33c91ef652eb1d10"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 94761,
-      "sha256": "ecfd2eb0e6a0bdec870301cbd5ea0d7a6d6ea62db67ec566776af24edb06890a"
+      "bytes": 95023,
+      "sha256": "f1e10eba3108c7629117339a17f226f2dab72591d091d9d48a5c558df881e272"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 753532,
-      "sha256": "f6349f8d010ac195d8b5756cc9c5afb6a69b1c2c98803de1847e83124baebac2"
+      "bytes": 763061,
+      "sha256": "658c051662a783fcaa41ee6013d8ae72af6b3e2499d61b49c8d307d09e320a78"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 68253,
-      "sha256": "4d7b0e5fc6c5fed0ccd1c04c1655998810c76e24c854e4dd6d772d67b05da752"
+      "bytes": 68321,
+      "sha256": "eccd93e58d8a810c8f88eb506e920230b85bfee8ac180ef250a8def2b9eca9d9"
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
@@ -3265,8 +3265,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-19-trainer-books-member-first.md",
-      "bytes": 52126,
-      "sha256": "dbd0801720a179a4a8967bf8ff900b428e50a43482fc012f35993d7fac82e064"
+      "bytes": 52350,
+      "sha256": "c8fe6087766da51a12e29767c83da1331d88801e183d8241808e014d0278c08c"
     },
     {
       "path": "docs/superpowers/plans/2026-11-19-android-change-list-9-hebrew-review.md",
