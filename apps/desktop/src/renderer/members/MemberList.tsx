@@ -76,8 +76,15 @@ export function MemberList({
   // Only the opening query is kept: no search text, a trainer's own trainees (or everyone for other roles), inactive filter off.
   const opening = !search && !(role === 'trainer' && all) && !(inactiveFilter && inactiveOnly);
   const keptKey = accountId && opening ? memberListKey(accountId, branchId, role) : null;
+  // Whose rows are on screen: another account, branch or acting role never sees them while its own answer is out (D380).
+  const owner = `${accountId ?? ''}|${branchId}|${role}`;
+  const shownFor = useRef(owner);
 
   useEffect(() => {
+    if (shownFor.current !== owner) {
+      shownFor.current = owner;
+      setMembers(null);
+    }
     if (waiting) {
       // Nothing is asked for until the own staff id is known, so no refresh is under way.
       setRefreshing(false);
@@ -113,7 +120,7 @@ export function MemberList({
     return () => {
       seq.current += 1;
     };
-  }, [branchId, role, queryKey, waiting, refreshKey, keptKey]);
+  }, [branchId, role, queryKey, waiting, refreshKey, keptKey, owner]);
 
   // A newer read of one member replaces its row; whether it still belongs in the query is settled by the next read.
   useEffect(() => {

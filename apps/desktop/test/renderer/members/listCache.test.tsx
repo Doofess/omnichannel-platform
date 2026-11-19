@@ -142,6 +142,30 @@ describe('the kept member list', () => {
     expect(mark(host)).toBeNull();
   });
 
+  it('a role switch never shows the previous role rows while the new answer is out (D380)', async () => {
+    const gate = defer<unknown>();
+    installApi({ members: (_b, role) => (role === 'manager' ? { data: [dana, omer], page: null } : gate.promise) });
+    let toTrainer!: () => void;
+    function Switching() {
+      const [role, setRole] = useState<'manager' | 'trainer'>('manager');
+      toTrainer = () => setRole('trainer');
+      return (
+        <Providers me={en as never}>
+          <MemberList accountId="A1" branchId="b1" role={role} ownStaffId="S1" selectedId={null} inactiveFilter onPick={() => {}} />
+        </Providers>
+      );
+    }
+    const host = render(<Switching />);
+    await flush();
+    expect(names(host)).toEqual(['Dana Levi', 'Omer Bar']);
+    await act(async () => toTrainer());
+    await flush();
+    expect(names(host)).toEqual([]);
+    await act(async () => gate.resolve({ data: [dana], page: null }));
+    await flush();
+    expect(names(host)).toEqual(['Dana Levi']);
+  });
+
   it('a search, All, inactive only and load more are not kept', async () => {
     const { host } = mount({}, (q) => {
       if (q.cursor) return { data: [omer], page: null };
