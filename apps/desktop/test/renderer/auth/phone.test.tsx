@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { PhoneSignIn } from '../../../src/renderer/auth/PhoneSignIn';
+import { useSendCounts } from '../../../src/renderer/auth/support';
 import { buttonByText, click, cleanup, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
 import { branchLink, installAuth, okResult, problem } from './fakeAuth';
 
@@ -17,6 +18,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** SignIn owns the one count in the app; the test harness does the same. */
+function Harness({ onSignedIn, onDesk }: { onSignedIn: (id: string) => void; onDesk: (p: string, why: 'asked' | 'required') => void }) {
+  const counts = useSendCounts();
+  return <PhoneSignIn counts={counts} onSignedIn={onSignedIn} onDesk={onDesk} />;
+}
+
 async function mount(over: Record<string, unknown> = {}, link: string | null | 'fail' = null) {
   const fake = installAuth(over);
   const read = branchLink(link);
@@ -24,7 +31,7 @@ async function mount(over: Record<string, unknown> = {}, link: string | null | '
   const desk: unknown[] = [];
   const host = render(
     <Providers>
-      <PhoneSignIn onSignedIn={(id) => signedIn.push(id)} onDesk={(p, why) => desk.push([p, why])} />
+      <Harness onSignedIn={(id) => signedIn.push(id)} onDesk={(p, why) => desk.push([p, why])} />
     </Providers>,
   );
   await flush(3);
@@ -50,20 +57,63 @@ describe('phone sign-in', () => {
     expect(signedIn).toEqual(['acc-1']);
   });
 
-  it('reception_is_offered_after_the_resend_wait', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
-    const resendAfter = new Date(Date.now() + 30_000).toISOString();
-    const { host, desk } = await mount({ signInStart: async () => okResult({ challengeId: 'sc-1', resendAfter }) });
-    await sendCode(host);
-    expect(buttonByText(host, "Didn't get a code? Verify at reception")).toBeNull();
+  const wait = async (ms: number) => {
     await act(async () => {
-      vi.advanceTimersByTime(31_000);
+      vi.advanceTimersByTime(ms);
     });
     await flush();
-    const button = buttonByText(host, "Didn't get a code? Verify at reception");
+  };
+  const RECEPTION = "Didn't get a code? Verify at reception";
+  // Every code asks for a 30 s wait, counted from the moment it is sent.
+  const shortWait = () => ({
+    signInStart: async () => okResult({ challengeId: 'sc-1', resendAfter: new Date(Date.now() + 30_000).toISOString() }),
+  });
+
+  it('reception_replaces_resend_after_the_second_code_wait', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const { host, desk, auth } = await mount(shortWait());
+    await sendCode(host);
+    expect(buttonByText(host, RECEPTION)).toBeNull();
+    await wait(31_000);
+    expect(buttonByText(host, 'Resend code')?.disabled).toBe(false);
+    expect(buttonByText(host, RECEPTION)).toBeNull();
+    await click(buttonByText(host, 'Resend code'));
+    expect(auth.signInStart).toHaveBeenCalledTimes(2);
+    expect(buttonByText(host, 'Resend code')).toBeNull();
+    expect(host.textContent).toContain('You can try again in');
+    expect(buttonByText(host, RECEPTION)).toBeNull();
+    await wait(61_000);
+    const button = buttonByText(host, RECEPTION);
     expect(button).not.toBeNull();
+    expect(buttonByText(host, 'Resend code')).toBeNull();
     await click(button);
     expect(desk).toEqual([[PHONE, 'asked']]);
+  });
+
+  it('change_number_and_the_same_number_counts', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const { host } = await mount(shortWait());
+    await sendCode(host);
+    await wait(31_000);
+    await click(buttonByText(host, 'Change number'));
+    await sendCode(host);
+    expect(buttonByText(host, 'Resend code')).toBeNull();
+    await wait(61_000);
+    expect(buttonByText(host, RECEPTION)).not.toBeNull();
+  });
+
+  it('another_number_starts_over', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const { host } = await mount(shortWait());
+    await sendCode(host);
+    await wait(31_000);
+    await click(buttonByText(host, 'Change number'));
+    await typeInto(host.querySelector('input[type="tel"]'), '0509700002');
+    await click(host.querySelector('.auth-actions .btn-primary'));
+    expect(buttonByText(host, 'Resend code')).not.toBeNull();
+    await wait(31_000);
+    expect(buttonByText(host, 'Resend code')?.disabled).toBe(false);
+    expect(buttonByText(host, RECEPTION)).toBeNull();
   });
 
   it('desk_required_opens_reception_at_once', async () => {

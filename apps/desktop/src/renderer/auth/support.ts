@@ -87,3 +87,22 @@ export function useIdempotentCall(): <T>(
     return result;
   }, []);
 }
+
+/**
+ * D461: "send again" until two codes went to the number; then reception once the wait is over. Without a reception
+ * option (SetPin) "send again" always stays.
+ */
+export function codeScreenActions(o: { sends: number; waitLeft: number; deskAvailable: boolean }): { resend: boolean; desk: boolean } {
+  return { resend: !o.deskAvailable || o.sends < 2, desk: o.deskAvailable && o.sends >= 2 && o.waitLeft <= 0 };
+}
+
+/**
+ * D461: codes sent per key on this sign-in attempt. `SignIn` owns the one instance, so the count outlives remounts of
+ * PhoneSignIn and CodeEntry. Keys: `phone:${e164}` (PhoneSignIn), `account:${accountId}` (the quick code).
+ */
+export type SendCounts = { sendsTo: (key: string) => number; sent: (key: string) => void };
+export function useSendCounts(): SendCounts {
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const sent = useCallback((key: string) => setCounts((c) => ({ ...c, [key]: (c[key] ?? 0) + 1 })), []);
+  return { sendsTo: (key) => counts[key] ?? 0, sent };
+}

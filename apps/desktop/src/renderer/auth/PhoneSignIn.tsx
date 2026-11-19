@@ -7,7 +7,7 @@ import { TextField } from '../ui/TextField';
 import { AuthCard } from './AuthCard';
 import { LegalLine } from './LegalLine';
 import { CodeEntry, type Refusal } from './CodeEntry';
-import { isFailure, normalizePhone, problemCode, retryAfter, useFailureText, useSingleFlight } from './support';
+import { isFailure, normalizePhone, problemCode, retryAfter, useFailureText, useSingleFlight, type SendCounts } from './support';
 
 /**
  * Phone number plus WhatsApp code, the one way in for a person this PC does not remember (D376). The code screen is
@@ -20,6 +20,7 @@ export function PhoneSignIn({
   notice,
   onBack,
   deskOnly = false,
+  counts,
 }: {
   onSignedIn: (accountId: string) => void;
   onDesk: (phoneE164: string, why: 'asked' | 'required') => void;
@@ -28,6 +29,8 @@ export function PhoneSignIn({
   /** Back to the remembered photos, when there are any. */
   onBack?: (() => void) | undefined;
   deskOnly?: boolean;
+  /** D461: codes sent per number on this attempt; `SignIn` owns it so it survives this screen remounting. */
+  counts: SendCounts;
 }) {
   const { t, lang } = useLocale();
   const bridge = useBridge();
@@ -56,6 +59,7 @@ export function PhoneSignIn({
       }
       const r = await bridge.auth.signInStart(e164, lang);
       if (!isFailure(r)) {
+        counts.sent(`phone:${e164}`);
         setPhone(e164);
         setChallenge(r.data);
         return;
@@ -87,6 +91,8 @@ export function PhoneSignIn({
     return (
       <CodeEntry
         initial={challenge}
+        sends={counts.sendsTo(`phone:${phone}`)}
+        onSent={() => counts.sent(`phone:${phone}`)}
         start={() => bridge.auth.signInStart(phone, lang)}
         verify={verify}
         onVerified={() => {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { CodeBoxes } from '../../../src/renderer/auth/CodeBoxes';
 import { CodeEntry } from '../../../src/renderer/auth/CodeEntry';
+import { codeScreenActions } from '../../../src/renderer/auth/support';
 import { cleanup, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
 import { okResult, problem } from './fakeAuth';
 
@@ -63,5 +64,17 @@ describe('code entry', () => {
     const { host, boxes } = await mount(async () => problem('RATE_LIMITED', 429, { retryAfterSeconds: 600 }));
     await pasteInto(boxes()[0], '222222');
     expect(host.textContent).toContain('10 min');
+  });
+});
+
+describe('codeScreenActions', () => {
+  it.each([
+    [{ sends: 1, waitLeft: 30, deskAvailable: true }, { resend: true, desk: false }],
+    [{ sends: 1, waitLeft: 0, deskAvailable: true }, { resend: true, desk: false }],
+    [{ sends: 2, waitLeft: 30, deskAvailable: true }, { resend: false, desk: false }],
+    [{ sends: 2, waitLeft: 0, deskAvailable: true }, { resend: false, desk: true }],
+    [{ sends: 5, waitLeft: 0, deskAvailable: false }, { resend: true, desk: false }],
+  ])('%j gives %j', (input, expected) => {
+    expect(codeScreenActions(input)).toEqual(expected);
   });
 });

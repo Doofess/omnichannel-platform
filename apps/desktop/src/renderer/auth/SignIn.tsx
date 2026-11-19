@@ -10,7 +10,7 @@ import { DeskSignIn } from './DeskSignIn';
 import { PhoneSignIn } from './PhoneSignIn';
 import { PinEntry, type CodeWhy } from './PinEntry';
 import { Remembered } from './Remembered';
-import { isFailure } from './support';
+import { isFailure, useSendCounts } from './support';
 
 type View = 'tiles' | 'pin' | 'quick' | 'phone' | 'desk';
 
@@ -38,6 +38,8 @@ export function SignIn({
   const [dropped, setDropped] = useState(false);
   // The quick code of a remembered person did not come, so reception approves them instead and a new PIN follows.
   const [resetByDesk, setResetByDesk] = useState(false);
+  // D461: codes sent per number on this attempt; it lives here so reception and the PIN screen do not reset it.
+  const counts = useSendCounts();
 
   const refresh = useCallback(async () => {
     const r = await bridge.auth.remembered();
@@ -90,6 +92,8 @@ export function SignIn({
         verify={(challengeId, code) => bridge.auth.quickVerify(picked.accountId, challengeId, code)}
         onVerified={() => onSignedIn(picked.accountId, { pinReset: why === 'forgot' })}
         onUnknownDevice={() => void unknownDevice()}
+        sends={counts.sendsTo(`account:${picked.accountId}`)}
+        onSent={() => counts.sent(`account:${picked.accountId}`)}
         onDesk={() => {
           setResetByDesk(true);
           setView('phone');
@@ -113,6 +117,7 @@ export function SignIn({
     return (
       <PhoneSignIn
         notice={banners}
+        counts={counts}
         deskOnly={resetByDesk}
         onBack={
           users.length > 0
