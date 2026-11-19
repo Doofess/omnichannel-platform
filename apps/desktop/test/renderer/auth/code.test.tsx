@@ -15,12 +15,12 @@ afterEach(cleanup);
 
 const initial = { challengeId: 'ch-1', resendAfter: new Date(Date.now() + 60_000).toISOString() };
 
-async function mount(verify: (id: string, code: string) => Promise<unknown>) {
+async function mount(verify: (id: string, code: string) => Promise<unknown>, knownNumber = false) {
   const onVerified = vi.fn();
   const v = vi.fn(verify);
   const host = render(
     <Providers>
-      <CodeEntry initial={initial} start={vi.fn()} verify={v as never} onVerified={onVerified} />
+      <CodeEntry initial={initial} start={vi.fn()} verify={v as never} onVerified={onVerified} knownNumber={knownNumber} />
     </Providers>,
   );
   await flush();
@@ -57,7 +57,26 @@ describe('code entry', () => {
     const { host, boxes } = await mount(async () => problem('CHALLENGE_INVALID'));
     await pasteInto(boxes()[0], '111111');
     expect(boxes().every((b) => b.value === '')).toBe(true);
-    expect(host.textContent).toContain('The code is wrong');
+    expect(host.textContent).toContain('The code is wrong, or the number is not registered with us. Try again or ask at reception.');
+  });
+
+  it('a_known_number_reads_the_plain_wrong_code', async () => {
+    const hint = 'The code is wrong, or the number is not registered with us. Try again or ask at reception.';
+    const plain = 'The code is wrong. Check it and try again.';
+    const known = await mount(async () => problem('CHALLENGE_INVALID'), true);
+    await pasteInto(known.boxes()[0], '111111');
+    expect(known.host.textContent).toContain(plain);
+    expect(known.host.textContent).not.toContain(hint);
+    cleanup();
+    const unknown = await mount(async () => problem('CHALLENGE_INVALID'));
+    await pasteInto(unknown.boxes()[0], '111111');
+    expect(unknown.host.textContent).toContain(hint);
+    expect(unknown.host.textContent).not.toContain(plain);
+    cleanup();
+    const limited = await mount(async () => problem('RATE_LIMITED', 429, { retryAfterSeconds: 600 }), true);
+    await pasteInto(limited.boxes()[0], '222222');
+    expect(limited.host.textContent).toContain('10 min');
+    expect(limited.host.textContent).not.toContain(plain);
   });
 
   it('rate limited shows the wait in minutes', async () => {

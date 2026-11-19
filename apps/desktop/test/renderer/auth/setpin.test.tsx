@@ -100,6 +100,18 @@ describe('set PIN', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it('a_wrong_code_before_a_pin_reads_the_plain_wrong_code', async () => {
+    const { host, auth, enter, boxes } = await mount({ quickVerify: async () => problem('CHALLENGE_INVALID', 400) });
+    auth.setPin.mockResolvedValueOnce(problem('DESKTOP_CODE_REQUIRED', 401));
+    await enter(PIN);
+    await enter(PIN);
+    await click(buttonByText(host, 'Send code by WhatsApp'));
+    await pasteInto(boxes()[0], CODE);
+    expect(auth.quickVerify).toHaveBeenCalled();
+    expect(host.textContent).toContain('The code is wrong. Check it and try again.');
+    expect(host.textContent).not.toContain('or the number is not registered');
+  });
+
   it('the_code_before_a_pin_keeps_resend_and_offers_no_reception', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     try {

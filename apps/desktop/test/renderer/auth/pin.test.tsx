@@ -89,6 +89,15 @@ describe('PIN sign-in', () => {
     expect(done).toEqual([[ACCOUNT, { pinReset: true }]]);
   });
 
+  it('a_wrong_quick_code_reads_the_plain_wrong_code', async () => {
+    const { host, auth } = await mount({ quickVerify: async () => problem('CHALLENGE_INVALID', 400) });
+    await click(buttonByText(host, 'Forgot your PIN?'));
+    await pasteInto(host.querySelector('input[inputmode="numeric"]'), '483920');
+    expect(auth.quickVerify).toHaveBeenCalled();
+    expect(host.textContent).toContain('The code is wrong. Check it and try again.');
+    expect(host.textContent).not.toContain('or the number is not registered');
+  });
+
   it('a_forgotten_or_locked_pin_is_reset_through_reception', async () => {
     // D391 and D383: a person who cannot get the WhatsApp code resets the PIN by reception approval.
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });

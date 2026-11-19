@@ -30,6 +30,7 @@ export function CodeEntry({
   onSent,
   onBack,
   backLabel,
+  knownNumber = false,
 }: {
   /** A challenge that was already started (quick sign-in). Without it the screen starts one on mount. */
   initial?: DesktopChallenge | undefined;
@@ -48,6 +49,8 @@ export function CodeEntry({
   onSent?: (() => void) | undefined;
   onBack?: (() => void) | undefined;
   backLabel?: string | undefined;
+  /** The number is known to be registered (D463): a wrong code reads "the code is wrong", not the one hint. */
+  knownNumber?: boolean;
 }) {
   const { t } = useLocale();
   const failureText = useFailureText();
@@ -136,6 +139,8 @@ export function CodeEntry({
     } else if (c === 'CODE_UNAVAILABLE') {
       setResendLeft(0);
       setError(t('phone.checkFailed'));
+    } else if (c === 'CHALLENGE_INVALID' && knownNumber) {
+      setError(t('phone.wrongCode'));
     } else {
       setError(failureText(r));
     }

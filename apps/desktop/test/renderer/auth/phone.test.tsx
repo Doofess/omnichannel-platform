@@ -47,6 +47,14 @@ async function sendCode(host: HTMLElement) {
 const boxes = (host: HTMLElement) => [...host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')];
 
 describe('phone sign-in', () => {
+  it('a_wrong_code_on_the_phone_step_reads_the_one_hint', async () => {
+    const { host } = await mount({ signInVerify: async () => problem('CHALLENGE_INVALID', 400) });
+    await sendCode(host);
+    await pasteInto(boxes(host)[0], '483920');
+    expect(host.textContent).toContain('The code is wrong, or the number is not registered with us. Try again or ask at reception.');
+    expect(host.textContent).not.toContain('Check it and try again');
+  });
+
   it('a_code_signs_in', async () => {
     setNavigatorLanguage('he-IL');
     const { host, auth, signedIn } = await mount();

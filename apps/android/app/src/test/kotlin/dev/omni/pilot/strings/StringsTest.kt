@@ -40,7 +40,7 @@ class StringsTest {
 
     @Test fun `does not isolate other args`() {
         val text = Strings.t(K.COMMON_TRY_AGAIN_IN, he, mapOf("seconds" to 30))
-        assertEquals("ניתן לנסות שוב בעוד 30 שנ׳", text)
+        assertEquals("נסה/י שוב בעוד 30 שנ׳", text)
     }
 
     @Test fun `a missing arg throws when strict`() {
@@ -57,7 +57,7 @@ class StringsTest {
     }
 
     @Test fun `errorMessage picks the Hebrew form`() {
-        assertEquals("הקוד שגוי. נסי שוב.", Strings.errorMessage("CHALLENGE_INVALID", StringContext(Lang.he, Form.feminine)))
+        assertEquals("הקוד שגוי, או שהמספר לא רשום אצלנו. נסי שוב או פני לקבלה.", Strings.errorMessage("CHALLENGE_INVALID", StringContext(Lang.he, Form.feminine)))
     }
 
     @Test fun `tAbout uses the subject form`() {
