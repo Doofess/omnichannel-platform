@@ -63,7 +63,8 @@ class LocationEditScreenTest {
     private var done = 0
     private var back = 0
     private val opened = CopyOnWriteArrayList<String>()
-    private val links = ExternalLinks { url -> opened += url; true }
+    private var linkResult = true
+    private val links = ExternalLinks { url -> opened += url; linkResult }
     private val stored = BranchInfoLocation(32.0853, 34.7818, "cid:77")
 
     /** What the fake map slot was last given, and how often it was composed. */
@@ -208,6 +209,15 @@ class LocationEditScreenTest {
         show(info(location = stored))
         rule.onNodeWithTag("location-check").performScrollTo().performClick()
         assertEquals(listOf("https://maps.google.com/?cid=77"), opened.toList())
+    }
+
+    @Test fun `Check in Maps shows the note when nothing can open it`() {
+        dev.omni.pilot.ui.Feedback.clear()
+        linkResult = false
+        show(info(location = stored))
+        rule.onNodeWithTag("location-check").performScrollTo().performClick()
+        assertEquals(dev.omni.pilot.strings.K.COMMON_LINK_UNAVAILABLE, dev.omni.pilot.ui.Feedback.message.value)
+        dev.omni.pilot.ui.Feedback.clear()
     }
 
     @Test fun `Check in Maps opens the typed pin once the place is cleared, and is off with no pin`() {

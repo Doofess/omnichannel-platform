@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 378134,
-      "sha256": "c77a6caf8c081b526096441441b90b215dfa46afa7537af5b44e584a0ffb6300"
+      "bytes": 386658,
+      "sha256": "4fe6ea9481f3e41083be5b3bda64c95699a96c61b44e31d97d0cf19fbf34b57c"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 79921,
-      "sha256": "495b563133a46c1ccadda281bcf20eb8233d872a2d90062b2bee47be9938d861"
+      "bytes": 81864,
+      "sha256": "45889e7fd88e03d1ec1cc6c92d1201f1589eddc5409ec27829a040a36724ba29"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 95293,
-      "sha256": "b408994c08d0f5ac432a0255bad05613efc517a48fb98d9ad6bfb646bb358137"
+      "bytes": 96100,
+      "sha256": "1547a8e5b695811119ac4515fe85e4ee7b6d6e0de77aed2591fb957af203425f"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 766511,
-      "sha256": "e6a92c0fe02b90c3806b0f2e58efedc50bdd08e84da91891f0975574650e7204"
+      "bytes": 783132,
+      "sha256": "3bb79430863872ba08ac2681950e2cb5b431eff22af3ee96192fd02a680439bf"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 43671,
-      "sha256": "74a46660ec3b5b90dd2e09c42d3c60e7b1e9454335ddaeecd6b0972daf638dd4"
+      "bytes": 43852,
+      "sha256": "77c1a64db8b9bbccad69dd8af541a7002e1b67fb6586b1a73397c6c458a94e71"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 56692,
-      "sha256": "01f37a040d11161ace72af0f825b5906e485f74ebb59c1cf0748f2c1d0a580c9"
+      "bytes": 62740,
+      "sha256": "11e6e110a2d2939f4e8c336f44bd72a8f28364c2019a544acee1273e1a8a844a"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1585,8 +1585,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 15820,
-      "sha256": "bbf733f2009818564f1e6306d022bdfd47e38b5b67b55eb5e92f2a9c4a1fb7a1"
+      "bytes": 21281,
+      "sha256": "d7b0ffadeb5dffa34c42a7423f1061947194a80696e7d3c83b66174c2b226a63"
     },
     {
       "path": "packages/strings/tsconfig.json",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 68321,
-      "sha256": "eccd93e58d8a810c8f88eb506e920230b85bfee8ac180ef250a8def2b9eca9d9"
+      "bytes": 68877,
+      "sha256": "7ecf9fd7cf429ca8f78f82c682a5ee238ad906e813527b7e397b996c55241ff0"
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
@@ -3302,6 +3302,11 @@
       "path": "docs/superpowers/plans/2026-11-19-gymbro-logo.md",
       "bytes": 10972,
       "sha256": "a751448960636063a23554fcbfbc3488e759a9a0b6e072492ebe334edca57482"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-19-tour-screen-edits.md",
+      "bytes": 12052,
+      "sha256": "0ad87cb7c6379561afc57abed267ad2f09c9829c7883d9ace5175f32bb6a9856"
     }
   ]
 }

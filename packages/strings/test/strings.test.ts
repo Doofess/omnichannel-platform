@@ -335,10 +335,17 @@ describe('tour copy (D396-D404)', () => {
 
   it('Hebrew never names the guest with a gendered noun or verb', () => {
     const GENDERED = /מבקר|אורח|מתעניין|הגיע|הצטרף/;
+    // The arrival switch reads "הגיע" / "לא הגיע", masculine as the user wrote it on 2026-11-19 (D478).
+    const WRITTEN_BY_USER = ['tours.attendance.came', 'tours.attendance.didnt'];
     for (const k of KEYS) {
+      if (WRITTEN_BY_USER.includes(k)) continue;
       const v = he[k];
       for (const text of typeof v === 'string' ? [v] : Object.values(v)) expect(GENDERED.test(text), k).toBe(false);
     }
+    expect(he['tours.attendance.came']).toBe('הגיע');
+    expect(he['tours.attendance.didnt']).toBe('לא הגיע');
+    expect(he['tours.joined.yes']).toBe('נרשם');
+    expect(he['tours.joined.no']).toBe('לא נרשם');
     expect(he['tours.erased']).toBe('פרטי הקשר נמחקו');
     expect(he['tours.label']).toBe('סיור');
   });

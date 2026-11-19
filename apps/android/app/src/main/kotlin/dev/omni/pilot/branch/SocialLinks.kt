@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.StaffCardSocialLink
 import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.detail.openOrNote
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.ButtonVariant
@@ -57,7 +58,7 @@ fun SocialLinks(links: List<StaffCardSocialLink>, external: ExternalLinks, clipb
             if (platform == "website") {
                 WebsiteRow(name, link.url, clipboard, Modifier.testTag("social-website"))
             } else if (isHttps(link.url)) {
-                OmniButton(name, onClick = { external.open(link.url) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("social-$platform"))
+                OmniButton(name, onClick = { external.openOrNote(link.url) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("social-$platform"))
             }
         }
     }

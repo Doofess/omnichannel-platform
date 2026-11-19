@@ -14,7 +14,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.R
 import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.ui.Feedback
+import org.junit.Before
 import dev.omni.pilot.testing.english
 import dev.omni.pilot.testing.setOmni
 import org.junit.Assert.assertEquals
@@ -32,7 +35,13 @@ import org.robolectric.annotation.Config
 class ContactButtonsTest {
     @get:Rule val rule = createComposeRule()
     private val opened = mutableListOf<String>()
-    private val links = ExternalLinks { url -> opened += url; true }
+    private var linkResult = true
+    private val links = object : ExternalLinks {
+        override fun open(url: String): Boolean { opened += url; return linkResult }
+        override fun dial(telUrl: String): Boolean { opened += telUrl; return linkResult }
+    }
+
+    @Before fun cleanNote() = Feedback.clear()
     private val standIn = R.drawable.ic_stat_notice
 
     private fun show(marks: MapMarks? = null) = rule.setOmni(Lang.en) {
@@ -64,6 +73,20 @@ class ContactButtonsTest {
         // side by side in one row, Google Maps first in the reading direction
         assertEquals(node("branch-map-google").positionInRoot.y, node("branch-map-waze").positionInRoot.y)
         assertTrue(node("branch-map-google").positionInRoot.x < node("branch-map-waze").positionInRoot.x)
+    }
+
+    @Test fun `every contact button shows the note when nothing can open it, and none when it opens`() {
+        show(MapMarks(google = standIn, waze = null))
+        val tags = listOf("branch-whatsapp", "branch-call-customer-service", "branch-map-google", "branch-map-waze")
+        for (tag in tags) {
+            linkResult = true
+            rule.onNodeWithTag(tag).performClick()
+            assertNull(tag, Feedback.message.value)
+            linkResult = false
+            rule.onNodeWithTag(tag).performClick()
+            assertEquals(tag, K.COMMON_LINK_UNAVAILABLE, Feedback.message.value)
+            Feedback.clear()
+        }
     }
 
     @Test fun `the round buttons open the same links`() {

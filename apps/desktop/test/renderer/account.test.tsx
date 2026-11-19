@@ -137,6 +137,23 @@ describe('settings page (D425, D426)', () => {
     expect(follows(host.querySelector('[data-language]'))).toBe(true);
   });
 
+  it('each appearance choice shows its icon before the words', async () => {
+    install();
+    const host = mount('trainer');
+    await flush();
+    const want: Record<string, [string, string]> = { light: ['sun', 'Light'], dark: ['moon', 'Dark'], system: ['desktop', 'Device setting'] };
+    const buttons = [...host.querySelectorAll<HTMLElement>('[data-theme-choice]')];
+    expect(buttons).toHaveLength(3);
+    for (const b of buttons) {
+      const [icon, label] = want[b.dataset.themeChoice!]!;
+      const svg = b.querySelector('svg')!;
+      expect(svg.getAttribute('data-icon')).toBe(icon);
+      expect(svg.getAttribute('aria-hidden')).toBe('true');
+      expect(b.firstElementChild).toBe(svg);
+      expect(b.textContent).toBe(label);
+    }
+  });
+
   it('sections_are_in_order', async () => {
     install();
     const host = render(

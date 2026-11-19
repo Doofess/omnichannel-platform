@@ -61,34 +61,53 @@ data class TourCancelForm(
     val error: String? = null,
 )
 
-/** The move window: a new start, and for a role that books any tour the giver (the tour own giver first). */
-data class TourMoveForm(
+/**
+ * The edit window, filled with what the tour holds: the guest's name and phone ([guest], only with `edit_guest` and a guest
+ * who is not erased) and the start with, for a role that books any tour, the giver ([moves], only with `move`). [timeSaved]
+ * is set when the move was saved and the guest request then failed: the window stays, and the next Save sends only the guest.
+ */
+data class TourEditForm(
+    val moves: Boolean,
+    val guest: Boolean,
     val slot: TourSlot,
     val giverId: String? = null,
     val givers: List<TourGiver> = emptyList(),
-    val busy: Boolean = false,
-    val error: String? = null,
-)
-
-/** The correct-details window, filled with what the tour holds. */
-data class TourCorrectForm(
-    val name: String,
-    val phone: String,
+    val name: String = "",
+    val phone: String = "",
     val nameMissing: Boolean = false,
     val phoneError: String? = null,
+    val timeSaved: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
-)
+) {
+    /**
+     * The form after a re-read brought [after] in place of [before]: every field the viewer has not touched (still equal to
+     * [before]'s value) follows [after]; a changed one keeps its typed value. A guest erased meanwhile, or no longer
+     * editable ([guestAllowed] false), closes the guest part and clears it.
+     */
+    fun following(before: Tour, after: Tour, guestAllowed: Boolean): TourEditForm {
+        var f = this
+        if (f.slot == TourSlot.of(before.starts_at)) f = f.copy(slot = TourSlot.of(after.starts_at))
+        if (f.giverId == before.giver_staff_id) f = f.copy(giverId = after.giver_staff_id)
+        if (!guestAllowed || after.guest == null) return f.copy(guest = false, name = "", phone = "", nameMissing = false, phoneError = null)
+        if (f.guest) {
+            if (f.name == before.guest?.name.orEmpty()) f = f.copy(name = after.guest.name)
+            if (f.phone == before.guest?.phone_e164.orEmpty()) f = f.copy(phone = after.guest.phone_e164)
+        }
+        return f
+    }
+}
 
-/** What surrounds the tour: the last error, the WhatsApp notes, the three windows (non-null while open). */
+/** What surrounds the tour: the last error, the WhatsApp notes, the two windows (non-null while open). */
 data class TourExtras(
     val error: String? = null,
     /** WhatsApp was opened with the prepared text. Opening is not delivery. */
     val whatsappOpened: Boolean = false,
     val whatsappMissing: Boolean = false,
     val cancel: TourCancelForm? = null,
-    val move: TourMoveForm? = null,
-    val correct: TourCorrectForm? = null,
+    val edit: TourEditForm? = null,
+    /** A mark request is out: the switches wait, as on Windows. */
+    val marking: Boolean = false,
 )
 
 private const val VERSION_CONFLICT = "VERSION_CONFLICT"
@@ -97,7 +116,7 @@ private const val VERSION_CONFLICT = "VERSION_CONFLICT"
  * One tour with the actions the server lists for this viewer (`allowed_actions`; the app derives nothing from role names).
  * WhatsApp opens a prepared message in the chosen language: only an https link is handed on, nothing is sent from here
  * and there is no call button (D403). Each write has its own key, reused after an answer that may have been lost and
- * renewed when its body changes; a VERSION_CONFLICT reads the tour again and keeps the window.
+ * renewed when its body changes; a VERSION_CONFLICT reads the tour again and keeps the window. The edit window sends the move and the guest correction as two requests, each under its own key.
  */
 class TourDetailViewModel(
     private val api: ApiClient,
@@ -119,11 +138,11 @@ class TourDetailViewModel(
 
     private val cancelIntent = WriteIntent(newKey)
     private val moveIntent = WriteIntent(newKey)
-    private val correctIntent = WriteIntent(newKey)
+    private val guestIntent = WriteIntent(newKey)
     private val markIntent = WriteIntent(newKey)
     private val sending = Mutex()
 
-    /** Whether the move window may change the giver (a role that books any tour). */
+    /** Whether the edit window may change the giver (a role that books any tour). */
     val mayChangeGiver: Boolean get() = acting.staff.booksAnyTour
 
     private fun current(): Tour? = (_state.value as? TourDetailState.Loaded)?.tour
@@ -147,7 +166,7 @@ class TourDetailViewModel(
         } catch (e: ApiProblem) {
             if (e.code == "NOT_FOUND") {
                 _state.value = TourDetailState.Gone
-                _extras.update { it.copy(cancel = null, move = null, correct = null) }
+                _extras.update { it.copy(cancel = null, edit = null) }
             } else if (_state.value !is TourDetailState.Loaded) {
                 _state.value = TourDetailState.Failed(errorRef(e))
             }
@@ -225,94 +244,142 @@ class TourDetailViewModel(
         }
     }
 
-    // ---- move
+    // ---- edit: the time (and giver) and the guest's details in one window
 
-    /** Opens the move window on the tour start; a role that changes the giver also reads the receptionists. */
-    suspend fun openMove() {
+    /** Whether the tour has something the viewer may edit: its time (`move`) or its guest (`edit_guest`, guest not erased). */
+    private fun editableOf(tour: Tour): Pair<Boolean, Boolean> =
+        tour.allowed_actions.contains(TourAllowedAction.MOVE) to (tour.allowed_actions.contains(TourAllowedAction.EDIT_GUEST) && tour.guest != null)
+
+    /** Opens the edit window on the tour's own values; a role that changes the giver also reads the receptionists. Nothing to edit opens nothing. */
+    suspend fun openEdit() {
         val tour = current() ?: return
-        _extras.update { it.copy(move = TourMoveForm(slot = TourSlot.of(tour.starts_at), giverId = tour.giver_staff_id), error = null) }
-        if (mayChangeGiver) loadMoveGivers()
+        val (moves, guest) = editableOf(tour)
+        if (!moves && !guest) return
+        _extras.update {
+            it.copy(
+                edit = TourEditForm(
+                    moves = moves, guest = guest, slot = TourSlot.of(tour.starts_at), giverId = tour.giver_staff_id,
+                    name = if (guest) tour.guest?.name.orEmpty() else "", phone = if (guest) tour.guest?.phone_e164.orEmpty() else "",
+                ),
+                error = null,
+            )
+        }
+        if (moves && mayChangeGiver) loadEditGivers()
     }
 
-    private suspend fun loadMoveGivers() {
-        val form = _extras.value.move ?: return
+    private suspend fun loadEditGivers() {
+        val form = _extras.value.edit ?: return
         try {
             val givers = api.tourGivers(branchId, role, form.slot.startsAt().toString(), current()?.id)
-            _extras.update { e -> e.move?.let { e.copy(move = it.copy(givers = givers)) } ?: e }
+            _extras.update { e -> e.edit?.let { e.copy(edit = it.copy(givers = givers)) } ?: e }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _extras.update { x -> x.move?.let { x.copy(move = it.copy(error = errorRef(e))) } ?: x }
+            _extras.update { x -> x.edit?.let { x.copy(edit = it.copy(error = errorRef(e))) } ?: x }
         }
     }
 
-    fun closeMove() = _extras.update { it.copy(move = null) }
+    fun closeEdit() = _extras.update { it.copy(edit = null) }
 
-    private fun moveSlot(change: (TourSlot) -> TourSlot) {
-        _extras.update { e -> e.move?.let { e.copy(move = it.copy(slot = change(it.slot), error = null)) } ?: e }
-        if (mayChangeGiver) scope.launch { loadMoveGivers() }
+    private fun editSlot(change: (TourSlot) -> TourSlot) {
+        _extras.update { e -> e.edit?.let { e.copy(edit = it.copy(slot = change(it.slot), error = null)) } ?: e }
+        if (mayChangeGiver) scope.launch { loadEditGivers() }
     }
 
-    fun moveStep(marks: Int) = moveSlot { it.step(marks) }
+    fun editStep(marks: Int) = editSlot { it.step(marks) }
 
-    fun moveDay(day: LocalDate) = moveSlot { it.onDay(day) }
+    fun editDay(day: LocalDate) = editSlot { it.onDay(day) }
 
     /** The current five-minute mark (the server refuses an earlier start). */
-    fun moveNow(clock: () -> java.time.Instant = java.time.Instant::now) = moveSlot { TourSlot.ofMark(clock()) }
+    fun editNow(clock: () -> java.time.Instant = java.time.Instant::now) = editSlot { TourSlot.ofMark(clock()) }
 
-    fun moveGiver(giverId: String) = _extras.update { e -> e.move?.let { e.copy(move = it.copy(giverId = giverId, error = null)) } ?: e }
+    fun editGiver(giverId: String) = _extras.update { e -> e.edit?.let { e.copy(edit = it.copy(giverId = giverId, error = null)) } ?: e }
 
-    suspend fun confirmMove() {
-        val form = _extras.value.move ?: return
-        val tour = current() ?: return
-        val giver = form.giverId?.takeIf { mayChangeGiver && it != tour.giver_staff_id }
-        val body = MoveTourBody(starts_at = form.slot.startsAt().toString(), giver_staff_id = giver, expected_version = tour.version)
-        write(
-            intent = moveIntent, body = body,
-            busy = { b -> _extras.update { e -> e.move?.let { e.copy(move = it.copy(busy = b)) } ?: e } },
-            fail = { ref -> _extras.update { e -> e.move?.let { e.copy(move = it.copy(error = ref)) } ?: e } },
-            call = { key -> api.moveTour(branchId, role, id, body, Mutation(key)) },
-        ) {
-            _extras.update { it.copy(move = null) }
-            Feedback.show(K.FEEDBACK_MOVED)
-        }
-    }
+    fun setEditName(text: String) =
+        _extras.update { e -> e.edit?.let { e.copy(edit = it.copy(name = text.take(TOUR_NAME_MAX), nameMissing = false)) } ?: e }
 
-    // ---- correct the guest
+    fun setEditPhone(text: String) =
+        _extras.update { e -> e.edit?.let { e.copy(edit = it.copy(phone = text, phoneError = null)) } ?: e }
 
-    fun openCorrect() {
-        val guest = current()?.guest ?: return
-        _extras.update { it.copy(correct = TourCorrectForm(name = guest.name, phone = guest.phone_e164), error = null) }
-    }
-
-    fun closeCorrect() = _extras.update { it.copy(correct = null) }
-
-    fun setCorrectName(text: String) =
-        _extras.update { e -> e.correct?.let { e.copy(correct = it.copy(name = text.take(TOUR_NAME_MAX), nameMissing = false)) } ?: e }
-
-    fun setCorrectPhone(text: String) =
-        _extras.update { e -> e.correct?.let { e.copy(correct = it.copy(phone = text, phoneError = null)) } ?: e }
-
-    /** A blank name and a phone that is no number send nothing and keep what was typed. */
-    suspend fun confirmCorrect() {
-        val form = _extras.value.correct ?: return
-        val tour = current() ?: return
+    /**
+     * Saves what changed against the tour as it stands now: the move first (a changed start or giver), then the guest's
+     * details with the version the move returned. A blank name or a phone that is no number sends nothing, the move
+     * included. Nothing changed sends nothing and closes. When the move is saved and the guest request fails the window
+     * stays with [TourEditForm.timeSaved]; the tour then holds the new time, so the next Save sends only the guest.
+     * The two requests run one after the other under one lock, each with its own key.
+     */
+    suspend fun confirmEdit() {
+        val form = _extras.value.edit ?: return
+        val start = current() ?: return
         val name = form.name.trim()
         val phone = normalizePhone(form.phone)
-        if (name.isEmpty() || phone == null) {
-            _extras.update { e -> e.correct?.let { e.copy(correct = it.copy(nameMissing = name.isEmpty(), phoneError = if (phone == null) K.TOURS_PHONE_INVALID else null)) } ?: e }
+        if (form.guest && (name.isEmpty() || phone == null)) {
+            _extras.update { e -> e.edit?.let { e.copy(edit = it.copy(nameMissing = name.isEmpty(), phoneError = if (phone == null) K.TOURS_PHONE_INVALID else null)) } ?: e }
             return
         }
-        val body = EditTourGuestBody(guest_name = name, guest_phone_e164 = phone, expected_version = tour.version)
-        write(
-            intent = correctIntent, body = body,
-            busy = { b -> _extras.update { e -> e.correct?.let { e.copy(correct = it.copy(busy = b)) } ?: e } },
-            fail = { ref -> _extras.update { e -> e.correct?.let { e.copy(correct = it.copy(error = ref)) } ?: e } },
-            call = { key -> api.editTourGuest(branchId, role, id, body, Mutation(key)) },
-        ) {
-            _extras.update { it.copy(correct = null) }
-            Feedback.show(K.FEEDBACK_SAVED)
+        val starts = form.slot.startsAt()
+        val giver = form.giverId?.takeIf { form.moves && mayChangeGiver && it != start.giver_staff_id }
+        val moveChanged = form.moves && (starts != java.time.Instant.parse(start.starts_at) || giver != null)
+        val guestChanged = form.guest && start.guest.let { g -> g != null && (g.name != name || g.phone_e164 != phone) }
+        if (!moveChanged && !guestChanged) {
+            closeEdit()
+            return
         }
+        if (!sending.tryLock()) return
+        try {
+            editState { it.copy(busy = true, error = null) }
+            _extras.update { it.copy(error = null) }
+            var tour = start
+            if (moveChanged) {
+                val body = MoveTourBody(starts_at = starts.toString(), giver_staff_id = giver, expected_version = start.version)
+                try {
+                    tour = request(moveIntent, body) { key -> api.moveTour(branchId, role, id, body, Mutation(key)) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    editFailed(e)
+                    return
+                }
+                editState { it.copy(timeSaved = true) }
+            }
+            if (guestChanged) {
+                // The version is the one the move returned; after a conflict the tour was read again and `current()` is that one.
+                val body = EditTourGuestBody(guest_name = name, guest_phone_e164 = phone!!, expected_version = tour.version)
+                try {
+                    request(guestIntent, body) { key -> api.editTourGuest(branchId, role, id, body, Mutation(key)) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    editFailed(e)
+                    return
+                }
+            }
+            _extras.update { it.copy(edit = null) }
+            Feedback.show(K.FEEDBACK_SAVED)
+        } finally {
+            editState { it.copy(busy = false) }
+            sending.unlock()
+        }
+    }
+
+    private fun editState(change: (TourEditForm) -> TourEditForm) = _extras.update { e -> e.edit?.let { e.copy(edit = change(it)) } ?: e }
+
+    private suspend fun editFailed(e: Exception) {
+        editState { it.copy(error = errorRef(e)) }
+        if ((e as? ApiProblem)?.code == VERSION_CONFLICT || (e as? ApiProblem)?.code == "NOT_FOUND") {
+            val before = current()
+            read()
+            val after = current()
+            if (before != null && after != null && after.version > before.version) followTour(before, after)
+        }
+    }
+
+    /** The edit window is open and the tour was read again, newer: the untouched fields follow it. */
+    private suspend fun followTour(before: Tour, after: Tour) {
+        val form = _extras.value.edit ?: return
+        val followed = form.following(before, after, guestAllowed = editableOf(after).second)
+        _extras.update { x -> x.edit?.let { x.copy(edit = followed) } ?: x }
+        if (followed.slot != form.slot && followed.moves && mayChangeGiver) loadEditGivers()
     }
 
     // ---- marks
@@ -326,12 +393,30 @@ class TourDetailViewModel(
         val tour = current() ?: return
         write(
             intent = markIntent, body = tour.version to mark,
-            busy = {}, fail = { ref -> _extras.update { it.copy(error = ref) } },
+            busy = { b -> _extras.update { it.copy(marking = b) } }, fail = { ref -> _extras.update { it.copy(error = ref) } },
             call = { key -> api.markTour(branchId, role, id, tour.version, mark, Mutation(key)) },
         ) {}
     }
 
     // ---- the shared write
+
+    /**
+     * One request under [intent]'s key: the key is kept after an answer that may have been lost (the same press again is
+     * answered once by the server) and renewed otherwise. The answer is applied to the page; a failure is rethrown.
+     */
+    private suspend fun request(intent: WriteIntent, body: Any, call: suspend (key: String) -> Tour): Tour {
+        try {
+            val tour = call(intent.keyFor(body))
+            intent.settle()
+            applied(tour)
+            return tour
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!answerMayBeLost(e)) intent.settle()
+            throw e
+        }
+    }
 
     private suspend fun write(
         intent: WriteIntent,
@@ -346,15 +431,11 @@ class TourDetailViewModel(
             busy(true)
             _extras.update { it.copy(error = null) }
             try {
-                val tour = call(intent.keyFor(body))
-                intent.settle()
-                applied(tour)
+                request(intent, body, call)
                 done()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // A lost answer keeps the key: the same press again is answered once by the server.
-                if (!answerMayBeLost(e)) intent.settle()
                 fail(errorRef(e))
                 if ((e as? ApiProblem)?.code == VERSION_CONFLICT || (e as? ApiProblem)?.code == "NOT_FOUND") read()
             }

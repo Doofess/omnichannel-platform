@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import dev.omni.pilot.ui.assertWhatsAppLogo
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.Lang
@@ -81,6 +82,7 @@ class BranchPageTest {
     @Test fun `the branch has a WhatsApp button first, then customer service, and no reception call button (D411)`() {
         show(BranchState.Ready(BranchFixtures.info()))
         assertTrue(exists("branch-whatsapp"))
+        rule.assertWhatsAppLogo("branch-whatsapp")
         assertTrue(exists("branch-call-customer-service"))
         assertFalse(exists("branch-call-reception"))
         val tags = listOf("branch-whatsapp", "branch-call-customer-service", "branch-map-google", "branch-map-waze")

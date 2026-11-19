@@ -8,13 +8,15 @@ import { useDateText } from '../calendar/dates';
 import type { ActingRole } from '../calendar/api';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { Icon } from '../ui/Icon';
+import { Switch } from '../ui/Switch';
+import { WhatsAppButton } from '../ui/WhatsAppButton';
 import { CancelTourDialog } from './CancelTourDialog';
-import { GuestDialog } from './GuestDialog';
 import { TourDialog } from './TourDialog';
 import { fetchTour, markTour, preparedTourWhatsapp } from './api';
 import './tours.css';
 
-type DialogName = 'move' | 'cancel' | 'guest';
+type DialogName = 'edit' | 'cancel';
 
 /** The tour's own re-read: the row it opened from stands in until the answer, and the actions come only from the answer. */
 function useFreshTour(branchId: string, id: string, role: ActingRole) {
@@ -84,6 +86,11 @@ export function TourDetail({
     void reread();
     onChanged?.(t2);
   };
+  // The move was saved and the guest correction then failed: the window stays; the pane and the calendar show the new time.
+  const savedInPart = (t2: Tour) => {
+    void reread();
+    onChanged?.(t2);
+  };
   const conflict = () => {
     void reread();
     onChanged?.();
@@ -119,9 +126,13 @@ export function TourDetail({
     setOpened(true);
   };
 
-  const attendance = a.attended === true ? t('tours.attendance.came') : a.attended === false ? t('tours.attendance.didnt') : t('tours.attendance.unmarked');
+  // Not marked reads like "didn't come": the arrival switch is on only for "came".
+  const attendance = a.attended === true ? t('tours.attendance.came') : t('tours.attendance.didnt');
   const joined = a.joined ? t('tours.joined.yes') : t('tours.joined.no');
   const canMark = allowed.includes('mark') && !cancelled;
+  // The pencil edits the time (`move`) and the guest's details (`edit_guest`, a guest not yet erased) in one window.
+  const canEdit = allowed.includes('move') || (allowed.includes('edit_guest') && a.guest !== null);
+  const autoJoined = a.joined && a.joined_source === 'auto';
 
   return (
     <aside className="detail tour-detail" data-testid="tour-detail" aria-labelledby="tour-detail-title" lang={lang}>
@@ -129,9 +140,16 @@ export function TourDetail({
         <h3 id="tour-detail-title" className="detail-title" tabIndex={-1} ref={heading}>
           <span className="tour-tag">{t('tours.label')}</span>
         </h3>
-        <Button variant="quiet" onClick={onClose}>
-          {t('common.close')}
-        </Button>
+        <div className="detail-head-end">
+          {fresh && canEdit ? (
+            <Button variant="secondary" className="btn-icon" aria-label={t('tours.edit')} onClick={() => setDialog('edit')}>
+              <Icon name="pencil-simple" size={20} />
+            </Button>
+          ) : null}
+          <Button variant="quiet" onClick={onClose}>
+            {t('common.close')}
+          </Button>
+        </div>
       </div>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       <dl className="detail-list">
@@ -156,13 +174,25 @@ export function TourDetail({
         <dd>{a.giver_name}</dd>
         <dt>{t('calendar.detail.status')}</dt>
         <dd>{cancelled ? t('appointments.cancelled') : t('calendar.status.confirmed')}</dd>
-        <dt>{t('tours.attendance')}</dt>
-        <dd>{attendance}</dd>
-        <dt>{t('tours.joined')}</dt>
-        <dd>
-          {joined}
-          {a.joined && a.joined_source === 'auto' ? <span className="tour-auto">{t('tours.joined.auto')}</span> : null}
-        </dd>
+        {canMark ? null : (
+          <>
+            {a.attended !== null ? (
+              <>
+                <dt>{t('tours.attendance')}</dt>
+                <dd>{attendance}</dd>
+              </>
+            ) : null}
+            {a.joined || a.attended !== null ? (
+              <>
+                <dt>{t('tours.joined')}</dt>
+                <dd>
+                  {joined}
+                  {autoJoined ? <span className="tour-auto">{t('tours.joined.auto')}</span> : null}
+                </dd>
+              </>
+            ) : null}
+          </>
+        )}
       </dl>
       <ul className="detail-notes">
         {a.outside_branch_hours ? <li className="detail-note-warn">{t('appointments.outsideHours')}</li> : null}
@@ -172,38 +202,29 @@ export function TourDetail({
       {actionFailure ? <Banner tone="danger">{failureText(actionFailure)}</Banner> : null}
       {canMark ? (
         <div className="tour-marks" data-testid="tour-marks">
-          <div className="tour-markrow" role="group" aria-label={t('tours.attendance')}>
-            {(
-              [
-                [true, 'tours.attendance.came'],
-                [false, 'tours.attendance.didnt'],
-                [null, 'tours.attendance.unmarked'],
-              ] as const
-            ).map(([value, key]) => (
-              <Button key={key} aria-pressed={a.attended === value} disabled={busy} onClick={() => void mark({ attended: value })}>
-                {t(key)}
-              </Button>
-            ))}
-          </div>
-          <Button aria-pressed={a.joined} disabled={busy} onClick={() => void mark({ joined: !a.joined })}>
-            {t('tours.joined.yes')}
-          </Button>
+          <Switch checked={a.attended === true} disabled={busy} onChange={(next) => void mark({ attended: next })}>
+            {attendance}
+          </Switch>
+          <Switch checked={a.joined} disabled={busy} onChange={(next) => void mark({ joined: next })}>
+            {joined}
+          </Switch>
+          {autoJoined ? <span className="tour-auto">{t('tours.joined.auto')}</span> : null}
         </div>
       ) : null}
       {fresh ? (
         <div className="detail-actions" data-testid="detail-actions">
           {allowed.includes('prepared_whatsapp') && !cancelled ? (
-            <>
-              <Button disabled={busy} onClick={() => void whatsapp('he')}>
+            // The buttons say only "Message in Hebrew/English" beside the logo; the group's name says where it goes, as
+            // the phone's "WhatsApp" label above the same two buttons does.
+            <div className="detail-actions" role="group" aria-label={t('tours.whatsapp')}>
+              <WhatsAppButton disabled={busy} onClick={() => void whatsapp('he')}>
                 {t('tours.whatsappHe')}
-              </Button>
-              <Button disabled={busy} onClick={() => void whatsapp('en')}>
+              </WhatsAppButton>
+              <WhatsAppButton disabled={busy} onClick={() => void whatsapp('en')}>
                 {t('tours.whatsappEn')}
-              </Button>
-            </>
+              </WhatsAppButton>
+            </div>
           ) : null}
-          {allowed.includes('edit_guest') ? <Button onClick={() => setDialog('guest')}>{t('tours.correct')}</Button> : null}
-          {allowed.includes('move') ? <Button onClick={() => setDialog('move')}>{t('tours.move')}</Button> : null}
           {allowed.includes('cancel') ? (
             <Button variant="danger" onClick={() => setDialog('cancel')}>
               {t('tours.cancel')}
@@ -217,11 +238,10 @@ export function TourDetail({
         </p>
       ) : null}
 
-      {fresh && dialog === 'move' ? (
-        <TourDialog branchId={branchId} role={role} staff={staff} ownStaffId={ownStaffId} tour={fresh} onDone={changed} onConflict={conflict} onClose={close} />
+      {fresh && dialog === 'edit' ? (
+        <TourDialog branchId={branchId} role={role} staff={staff} ownStaffId={ownStaffId} tour={fresh} onDone={changed} onPartial={savedInPart} onConflict={conflict} onClose={close} />
       ) : null}
       {fresh && dialog === 'cancel' ? <CancelTourDialog branchId={branchId} role={role} tour={fresh} onDone={changed} onConflict={conflict} onClose={close} /> : null}
-      {fresh && dialog === 'guest' ? <GuestDialog branchId={branchId} role={role} tour={fresh} onDone={changed} onConflict={conflict} onClose={close} /> : null}
     </aside>
   );
 }

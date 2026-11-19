@@ -290,6 +290,30 @@ object AppIcons {
         )
     }
 
+    val Moon: ImageVector by lazy {
+        duotone(
+            "Moon",
+            tone = "M227.89,147.89A96,96,0,1,1,108.11,28.11,96.09,96.09,0,0,0,227.89,147.89Z",
+            line = "M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z",
+        )
+    }
+
+    val DeviceMobile: ImageVector by lazy {
+        duotone(
+            "DeviceMobile",
+            tone = "M192,56V200H64V56Z",
+            line = "M176,16H80A24,24,0,0,0,56,40V216a24,24,0,0,0,24,24h96a24,24,0,0,0,24-24V40A24,24,0,0,0,176,16ZM72,64H184V192H72Zm8-32h96a8,8,0,0,1,8,8v8H72V40A8,8,0,0,1,80,32Zm96,192H80a8,8,0,0,1-8-8v-8H184v8A8,8,0,0,1,176,224Z",
+        )
+    }
+
+    val Desktop: ImageVector by lazy {
+        duotone(
+            "Desktop",
+            tone = "M224,64v88H32V64A16,16,0,0,1,48,48H208A16,16,0,0,1,224,64Z",
+            line = "M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40ZM48,56H208a8,8,0,0,1,8,8v80H40V64A8,8,0,0,1,48,56ZM208,184H48a8,8,0,0,1-8-8V160H216v16A8,8,0,0,1,208,184Z",
+        )
+    }
+
     private val outlines = java.util.concurrent.ConcurrentHashMap<String, ImageVector>()
 
     /** The icon's outline alone, for an icon on its own filled accent disc, where the tone layer shows as a darker patch (D445). Built once per icon name from the icon's second path; refused unless the icon is exactly two paths. */

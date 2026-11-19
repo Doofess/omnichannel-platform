@@ -45,6 +45,7 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
+import dev.omni.pilot.ui.Feedback
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -82,6 +83,33 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
         rule.onNodeWithTag("phone-input").assertIsDisplayed()
         assertTrue(!rule.onAllTags("email"))
+    }
+
+    @Test fun `a note from before sign-out is gone on the sign-in screen`() {
+        Feedback.clear()
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
+        fake.on("POST", "/auth/signout", Answer.ok("""{"signed_out":true}"""))
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        Feedback.show(K.MEMBER_COUPLES_LEFT, mapOf("n" to 4))
+        rule.waitUntil(5_000) { rule.onAllTags("feedback") }
+        runBlocking { s.auth.signOut() }
+        rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
+        rule.waitForIdle()
+        assertTrue(!rule.onAllTags("feedback"))
+        Feedback.clear()
+    }
+
+    @Test fun `a note raised on the sign-in screen shows`() {
+        Feedback.clear()
+        val s = services(SessionStatus.NotAuthenticated)
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
+        Feedback.show(K.MEMBER_COUPLES_LEFT, mapOf("n" to 4))
+        rule.waitUntil(5_000) { rule.onAllTags("feedback") }
+        Feedback.clear()
     }
 
     @Test fun `a stored desk ticket with no session shows the desk screen, not the phone screen`() {

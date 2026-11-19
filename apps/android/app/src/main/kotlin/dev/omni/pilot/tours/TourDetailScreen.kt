@@ -35,15 +35,19 @@ import dev.omni.pilot.api.model.Tour
 import dev.omni.pilot.api.model.TourAllowedAction
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.members.SwitchRow
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.OmniIconButton
+import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.formatPhone
@@ -54,10 +58,11 @@ import kotlinx.coroutines.launch
 /**
  * One tour. The buttons are exactly the server's `allowed_actions`; a role that may only read sees none. The guest's name
  * and phone are shown while they exist, and the erased line replaces them afterwards (D398). WhatsApp opens a prepared
- * message in Hebrew or English; there is no call button (D403). Tags: `tour-detail`, `tour-detail-time`, `tour-gone`,
- * `tour-erased`, `tour-whatsapp-he`, `tour-whatsapp-en`, `tour-move-open`, `tour-cancel-open`, `tour-correct-open`,
- * `tour-attended-came`/`-didnt`/`-unmarked`, `tour-joined-yes`/`-no`, `tour-joined-auto`, and the windows `tour-cancel-dialog`,
- * `tour-move-dialog`, `tour-correct-dialog` with `tour-reason-<wire>`, `tour-cancel-note`.
+ * message in Hebrew or English; there is no call button (D403). Both WhatsApp buttons are WhatsApp-green with WhatsApp's logo (D460). Tags: `tour-detail`, `tour-detail-time`, `tour-gone`,
+ * `tour-erased`, `tour-whatsapp-he`, `tour-whatsapp-en`, `tour-title`, `tour-edit-open` (the pencil), `tour-cancel-open`,
+ * the switches `tour-attended` and `tour-joined`, `tour-joined-auto`, and the windows
+ * `tour-edit-dialog` with `tour-edit-name`/`-phone`, the time fields and giver chips under `tour-edit`, `tour-edit-confirm`,
+ * `tour-edit-error`, `tour-edit-saved`; `tour-cancel-dialog` with `tour-reason-<wire>`, `tour-cancel-note`.
  */
 @Composable
 fun TourDetailScreen(vm: TourDetailViewModel, modifier: Modifier = Modifier) {
@@ -76,7 +81,13 @@ fun TourDetailScreen(vm: TourDetailViewModel, modifier: Modifier = Modifier) {
             is TourDetailState.Failed -> Banner(resolveError(s.error, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-load-error"))
             is TourDetailState.Loaded -> {
                 val t = s.tour
-                Text(str(K.TOURS_LABEL), style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
+                // The pencil sits at the end of the title row (the left in Hebrew): it edits the guest's details and the time together.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(str(K.TOURS_LABEL), style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.weight(1f).semantics { heading() }.testTag("tour-title"))
+                    if (vm.offers(TourAllowedAction.MOVE) || (vm.offers(TourAllowedAction.EDIT_GUEST) && t.guest != null)) {
+                        OmniIconButton(AppIcons.PencilSimple, str(K.TOURS_EDIT), onClick = { scope.launch { vm.openEdit() } }, modifier = Modifier.testTag("tour-edit-open"))
+                    }
+                }
                 extras.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-error")) }
                 if (extras.whatsappOpened) Banner(str(K.APPOINTMENTS_REMINDER_OPENED), modifier = Modifier.testTag("tour-whatsapp-opened"))
                 if (extras.whatsappMissing) Banner(str(K.APPOINTMENTS_WHATSAPP_MISSING), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-whatsapp-missing"))
@@ -84,37 +95,24 @@ fun TourDetailScreen(vm: TourDetailViewModel, modifier: Modifier = Modifier) {
                 if (vm.offers(TourAllowedAction.PREPARED_WHATSAPP) && t.guest != null) {
                     MutedText(str(K.TOURS_WHATSAPP))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OmniButton(str(K.TOURS_WHATSAPP_HE), onClick = { scope.launch { vm.whatsapp("he") } }, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("tour-whatsapp-he"))
-                        OmniButton(str(K.TOURS_WHATSAPP_EN), onClick = { scope.launch { vm.whatsapp("en") } }, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("tour-whatsapp-en"))
+                        WhatsAppButton(str(K.TOURS_WHATSAPP_HE), onClick = { scope.launch { vm.whatsapp("he") } }, modifier = Modifier.weight(1f).testTag("tour-whatsapp-he"))
+                        WhatsAppButton(str(K.TOURS_WHATSAPP_EN), onClick = { scope.launch { vm.whatsapp("en") } }, modifier = Modifier.weight(1f).testTag("tour-whatsapp-en"))
                     }
                 }
                 if (vm.offers(TourAllowedAction.MARK)) {
-                    MutedText(str(K.TOURS_ATTENDANCE))
-                    ChoiceRow {
-                        Choice(str(K.TOURS_ATTENDANCE_CAME), t.attended == true, "tour-attended-came") { scope.launch { vm.setAttended(if (t.attended == true) null else true) } }
-                        Choice(str(K.TOURS_ATTENDANCE_DIDNT), t.attended == false, "tour-attended-didnt") { scope.launch { vm.setAttended(if (t.attended == false) null else false) } }
-                    }
-                    MutedText(str(K.TOURS_JOINED))
-                    ChoiceRow {
-                        Choice(str(K.TOURS_JOINED_YES), t.joined, "tour-joined-yes") { scope.launch { vm.setJoined(true) } }
-                        Choice(str(K.TOURS_JOINED_NO), !t.joined, "tour-joined-no") { scope.launch { vm.setJoined(false) } }
-                    }
+                    // Arrival is on only when it was marked "came"; unmarked reads like "didn't come", and turning it off sends false.
+                    val came = t.attended == true
+                    SwitchRow(str(if (came) K.TOURS_ATTENDANCE_CAME else K.TOURS_ATTENDANCE_DIDNT), came, "tour-attended", enabled = !extras.marking) { on -> scope.launch { vm.setAttended(on) } }
+                    SwitchRow(str(if (t.joined) K.TOURS_JOINED_YES else K.TOURS_JOINED_NO), t.joined, "tour-joined", enabled = !extras.marking) { on -> scope.launch { vm.setJoined(on) } }
                 }
                 if (t.joined && t.joined_source == JoinedSource.AUTO) {
                     MutedText(str(K.TOURS_JOINED_AUTO), Modifier.testTag("tour-joined-auto"))
-                }
-                if (vm.offers(TourAllowedAction.MOVE)) {
-                    OmniButton(str(K.TOURS_MOVE), onClick = { scope.launch { vm.openMove() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("tour-move-open"))
-                }
-                if (vm.offers(TourAllowedAction.EDIT_GUEST) && t.guest != null) {
-                    OmniButton(str(K.TOURS_CORRECT), onClick = vm::openCorrect, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("tour-correct-open"))
                 }
                 if (vm.offers(TourAllowedAction.CANCEL)) {
                     OmniButton(str(K.TOURS_CANCEL), onClick = vm::openCancel, variant = ButtonVariant.Danger, modifier = Modifier.testTag("tour-cancel-open"))
                 }
                 extras.cancel?.let { CancelWindow(vm, t, it) }
-                extras.move?.let { MoveWindow(vm, t, it) }
-                extras.correct?.let { CorrectWindow(vm, t, it) }
+                extras.edit?.let { EditWindow(vm, it) }
             }
         }
     }
@@ -195,31 +193,24 @@ private fun CancelWindow(vm: TourDetailViewModel, t: Tour, form: TourCancelForm)
 }
 
 @Composable
-private fun MoveWindow(vm: TourDetailViewModel, t: Tour, form: TourMoveForm) {
+private fun EditWindow(vm: TourDetailViewModel, form: TourEditForm) {
     val ctx = LocalStrings.current
     val scope = rememberCoroutineScope()
-    OmniDialog(title = str(K.TOURS_CONFIRM_MOVE, "time" to JerusalemTime.formatTime(form.slot.startsAt().toString())), onDismiss = vm::closeMove, dismissEnabled = !form.busy, testTag = "tour-move-dialog") {
+    OmniDialog(title = str(K.TOURS_EDIT), onDismiss = vm::closeEdit, dismissEnabled = !form.busy, testTag = "tour-edit-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            form.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-move-error")) }
-            TourTimeFields(slot = form.slot, onDay = vm::moveDay, onStep = vm::moveStep, onNow = { vm.moveNow() }, tag = "tour-move")
-            if (vm.mayChangeGiver && form.givers.isNotEmpty()) {
-                TourGiverChips(form.givers, form.giverId, onPick = vm::moveGiver, tag = "tour-move")
+            if (form.timeSaved) Banner(str(K.TOURS_EDIT_TIME_SAVED), modifier = Modifier.testTag("tour-edit-saved"))
+            form.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-edit-error")) }
+            if (form.guest) {
+                OmniTextField(form.name, onValueChange = vm::setEditName, label = str(K.TOURS_GUEST_NAME), error = if (form.nameMissing) str(K.COMMON_REASON_REQUIRED) else null, maxLength = TOUR_NAME_MAX, modifier = Modifier.testTag("tour-edit-name"))
+                OmniTextField(form.phone, onValueChange = vm::setEditPhone, label = str(K.TOURS_GUEST_PHONE), keyboard = KeyboardType.Phone, ltr = true, error = form.phoneError?.let { resolveError(it, ctx) }, modifier = Modifier.testTag("tour-edit-phone"))
             }
-            OmniButton(str(K.TOURS_MOVE), onClick = { scope.launch { vm.confirmMove() } }, busy = form.busy, modifier = Modifier.testTag("tour-move-confirm"))
-        }
-    }
-}
-
-@Composable
-private fun CorrectWindow(vm: TourDetailViewModel, t: Tour, form: TourCorrectForm) {
-    val ctx = LocalStrings.current
-    val scope = rememberCoroutineScope()
-    OmniDialog(title = str(K.TOURS_CORRECT), onDismiss = vm::closeCorrect, dismissEnabled = !form.busy, testTag = "tour-correct-dialog") {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            form.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-correct-error")) }
-            OmniTextField(form.name, onValueChange = vm::setCorrectName, label = str(K.TOURS_GUEST_NAME), error = if (form.nameMissing) str(K.COMMON_REASON_REQUIRED) else null, maxLength = TOUR_NAME_MAX, modifier = Modifier.testTag("tour-correct-name"))
-            OmniTextField(form.phone, onValueChange = vm::setCorrectPhone, label = str(K.TOURS_GUEST_PHONE), keyboard = KeyboardType.Phone, ltr = true, error = form.phoneError?.let { resolveError(it, ctx) }, modifier = Modifier.testTag("tour-correct-phone"))
-            OmniButton(str(K.TOURS_SAVE), onClick = { scope.launch { vm.confirmCorrect() } }, busy = form.busy, modifier = Modifier.testTag("tour-correct-confirm"))
+            if (form.moves) {
+                TourTimeFields(slot = form.slot, onDay = vm::editDay, onStep = vm::editStep, onNow = { vm.editNow() }, tag = "tour-edit")
+                if (vm.mayChangeGiver && form.givers.isNotEmpty()) {
+                    TourGiverChips(form.givers, form.giverId, onPick = vm::editGiver, tag = "tour-edit")
+                }
+            }
+            OmniButton(str(K.TOURS_SAVE), onClick = { scope.launch { vm.confirmEdit() } }, busy = form.busy, modifier = Modifier.testTag("tour-edit-confirm"))
         }
     }
 }
