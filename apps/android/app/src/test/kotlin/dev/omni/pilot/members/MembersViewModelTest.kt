@@ -216,4 +216,29 @@ class MembersViewModelTest {
         assertTrue(v.state.value.error != null)
         assertTrue(!v.state.value.loadingMore)
     }
+
+    @Test fun `timing reports firstRows and serverRows`() = runBlocking {
+        fake.on("GET", members, page(listOf(MemberFixtures.member())))
+        var t = -7_000_000L
+        val seen = mutableListOf<Pair<String, Long>>()
+        val v = MembersViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, meWithStaff(ActingRole.manager)), appScope(), 0,
+            timing = { k, ms -> seen += k to ms }, nanoTime = { t += 7_000_000L; t },
+        )
+        v.load()
+        assertEquals(listOf("members.firstRows" to 7L, "members.serverRows" to 7L), seen)
+    }
+
+    @Test fun `a search does not report timing`() = runBlocking {
+        fake.on("GET", members, page(listOf(MemberFixtures.member())))
+        val seen = mutableListOf<Pair<String, Long>>()
+        val v = MembersViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, meWithStaff(ActingRole.manager)), appScope(), 0,
+            timing = { k, ms -> seen += k to ms },
+        )
+        v.search("x")
+        v.setAll(true)
+        v.setInactiveOnly(true)
+        assertTrue(seen.isEmpty())
+    }
 }

@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.TimingInterceptor
 import dev.omni.pilot.appointments.detail.AndroidExternalLinks
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.KeystoreSecretBox
@@ -71,7 +72,11 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
     private val pendingTap = MutableStateFlow<NotificationTap?>(null)
 
     /** One HTTP client for the API and for picture downloads. */
-    private val http by lazy { okhttp3.OkHttpClient() }
+    private val http by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .apply { if (BuildInfo.debug) addInterceptor(TimingInterceptor { android.util.Log.i("omni-timing", it) }) }
+            .build()
+    }
 
     /**
      * Stored pictures: decoded in memory, and the downloaded bytes also in `cacheDir/images/`, at most 50 MB, for the
@@ -177,6 +182,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             remembered = remembered,
             push = push.takeIf { pushEnabled }, pendingTap = pendingTap,
             external = AndroidExternalLinks(app), images = images, pdf = pdf, prep = prep, storage = storage,
+            timingLog = if (BuildInfo.debug) { k, ms -> android.util.Log.i("omni-timing", "$k ${ms}ms") } else { _, _ -> },
         )
     }
 }

@@ -127,6 +127,8 @@ class AppServices(
     prep: MediaPrep? = null,
     /** The credential-free client for Storage uploads. Null builds the real one on first use. */
     storage: okhttp3.OkHttpClient? = null,
+    /** Debug-only timing sink (key, ms); a release build passes none. */
+    val timingLog: (String, Long) -> Unit = { _, _ -> },
 ) {
     val images: RemoteImages by lazy { images ?: RemoteImages(okhttp3.OkHttpClient()) }
     val pdf: PdfFile by lazy { pdf ?: PdfFile(okhttp3.OkHttpClient(), java.io.File(System.getProperty("java.io.tmpdir"), "pdf-view")) }
@@ -159,7 +161,7 @@ class AppServices(
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
     fun handoff(acting: ActingContext, id: String) = MoveViewModel(api, acting, id, MoveMode.Handoff)
     fun purchases(acting: ActingContext, memberId: String) = PurchasesModel(api, acting, memberId)
-    fun members(acting: ActingContext) = MembersViewModel(api, acting, scope)
+    fun members(acting: ActingContext) = MembersViewModel(api, acting, scope, timing = timingLog)
     fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, scope, id)
     fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)
     fun seriesForm(acting: ActingContext, memberId: String, seriesId: String?) = SeriesFormViewModel(api, acting, scope, memberId, seriesId)

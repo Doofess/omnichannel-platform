@@ -42,6 +42,9 @@ class MembersViewModel(
     private val acting: ActingContext,
     private val scope: CoroutineScope,
     private val debounceMs: Long = 300,
+    /** Debug timing sink (key, ms); `members.firstRows` and `members.serverRows`, from the start of [load] only. */
+    private val timing: (String, Long) -> Unit = { _, _ -> },
+    private val nanoTime: () -> Long = System::nanoTime,
 ) {
     private val role: ActingRole = acting.role
     private val _state = MutableStateFlow(MembersState())
@@ -68,6 +71,7 @@ class MembersViewModel(
     /** Reads the trainer's own card (once) and the first page. */
     suspend fun load() {
         val mine = gen.incrementAndGet()
+        val started = nanoTime()
         try {
             val own = acting.ownStaffId().takeIf { role == ActingRole.trainer }
             _state.update { it.copy(ownStaffId = own) }
@@ -77,7 +81,7 @@ class MembersViewModel(
             if (mine == gen.get()) _state.update { it.copy(error = errorRef(e)) }
             return
         }
-        query(mine)
+        query(mine, started)
     }
 
     /** Types [text]; the list follows [debounceMs] after the last key. A newer key supersedes this call. */
@@ -127,7 +131,7 @@ class MembersViewModel(
         MemberChanges.events.collect { query(gen.incrementAndGet()) }
     }
 
-    private suspend fun query(mine: Int) {
+    private suspend fun query(mine: Int, started: Long? = null) {
         val s = _state.value
         val trainerOnly = role == ActingRole.trainer && !s.all
         if (trainerOnly && s.ownStaffId == null) {
@@ -137,6 +141,11 @@ class MembersViewModel(
         val term = s.text.trim().ifEmpty { null }
         try {
             val page = api.members(acting.branchId, role, term, if (trainerOnly) s.ownStaffId else null, null, active = if (s.inactiveOnly) false else null)
+            if (mine == gen.get() && started != null) {
+                val ms = (nanoTime() - started) / 1_000_000
+                timing("members.firstRows", ms)
+                timing("members.serverRows", ms)
+            }
             if (mine == gen.get()) _state.update { it.copy(listed = true, results = page.data, searched = true, error = null, nextCursor = page.page?.takeIf { p -> p.has_more }?.next_cursor, loadingMore = false) }
         } catch (e: CancellationException) {
             throw e
