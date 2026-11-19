@@ -8,6 +8,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import dev.omni.pilot.ui.WORDMARK
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -133,9 +137,10 @@ class PhoneScreenTest {
         rule.waitUntil(5_000) { exists("code-input") }
     }
 
-    @Test fun `the screen shows the name in type, the heading and the legal line, and there is no sign-out button`() {
+    @Test fun `the screen shows the logo, the heading and the legal line, and there is no sign-out button`() {
         screen()
-        rule.onNodeWithTag("wordmark").assertTextEquals("GymBro")
+        rule.onNodeWithTag("wordmark").assertContentDescriptionEquals(WORDMARK)
+        rule.onNodeWithTag("wordmark").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
         assertTrue(rule.onAllNodesWithText(hebrew(K.SIGN_IN_PHONE_INSTEAD)).fetchSemanticsNodes().isNotEmpty())
         assertEquals(false, rule.onAllNodesWithText(hebrew(K.SIGN_IN_TITLE)).fetchSemanticsNodes().isNotEmpty())
         assertTrue(exists("legal-line"))
@@ -144,7 +149,7 @@ class PhoneScreenTest {
         assertEquals(false, exists("sign-out"))
     }
 
-    @Test fun `on the code step the name stays and the heading and the legal line go`() {
+    @Test fun `on the code step the logo stays and the heading and the legal line go`() {
         screen()
         sendCode()
         assertTrue(exists("wordmark"))

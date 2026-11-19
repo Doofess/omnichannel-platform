@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect id="mat" width="1024" height="1024" fill="#111111"/>
+  <g id="back-plate">
+    <circle cx="480" cy="544" r="352" fill="#4D4D4D"/>
+    <path id="back-glint" fill="none" stroke="#8C8C8C" stroke-width="24" stroke-linecap="round" d="M368 852 A328 328 0 0 1 172 656"/>
+  </g>
+  <circle id="front-ink" cx="536" cy="488" r="364" fill="#111111"/>
+  <circle id="rim" cx="536" cy="488" r="348" fill="#8C8C8C"/>
+  <circle id="face" cx="536" cy="488" r="284" fill="#4D4D4D"/>
+  <g id="spokes" stroke="#111111" stroke-width="64">
+    <line x1="627" y1="397" x2="737" y2="287"/>
+    <line x1="627" y1="579" x2="737" y2="689"/>
+    <line x1="445" y1="579" x2="335" y2="689"/>
+    <line x1="445" y1="397" x2="335" y2="287"/>
+  </g>
+  <g id="spoke-glints" stroke="#8C8C8C" stroke-width="16">
+    <line x1="610" y1="380" x2="720" y2="270"/>
+    <line x1="644" y1="562" x2="754" y2="672"/>
+    <line x1="428" y1="562" x2="318" y2="672"/>
+    <line x1="462" y1="380" x2="352" y2="270"/>
+  </g>
+  <circle id="lip-ink" cx="536" cy="488" r="284" fill="none" stroke="#111111" stroke-width="32"/>
+  <path id="rim-glint" fill="none" stroke="#FFFFFF" stroke-width="48" stroke-linecap="round" d="M232 377 A324 324 0 0 1 425 184"/>
+  <g id="hub">
+    <circle id="hub-chrome" cx="536" cy="488" r="128" fill="#8C8C8C"/>
+    <circle id="hole" cx="536" cy="488" r="64" fill="#111111"/>
+    <path id="hub-glint" fill="none" stroke="#FFFFFF" stroke-width="32" stroke-linecap="round" d="M446 455 A96 96 0 0 1 503 398"/>
+  </g>
+</svg>

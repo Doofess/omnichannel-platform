@@ -282,3 +282,4 @@ D129–D146 recorded and propagated. [SCREEN_JOURNEYS.md](pilot/SCREEN_JOURNEYS.
   - The Frankfurt staging run waits for the user: staging is 10 migrations behind, and issue #132 is open.
   - Plan `docs/superpowers/plans/2026-11-19-trainee-list-speed.md`, branch `feat/trainee-list-speed`.
 - D472 built (2026-11-19): a trainer books member first, with the type following the member, and couples greying on the phone and on Windows; the member's self-booking and standing times follow the same type rule (L30). Branch `feat/trainer-books-member-first`.
+- D475 built (2026-11-19): the user's barbell plate is the app's logo and icon: the Android launcher, round and themed icons, the Windows exe and installer icon, and the sign-in screens' logo under the GymBro look on the phone and on Windows. Branch `feat/gymbro-logo`.

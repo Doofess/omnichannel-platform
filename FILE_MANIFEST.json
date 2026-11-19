@@ -5,8 +5,8 @@
   "files": [
     {
       "path": ".gitattributes",
-      "bytes": 216,
-      "sha256": "ea38f44f2ef27f20a6789cf451cd981cec743cb5a812ef9a5270660da4b52a93"
+      "bytes": 380,
+      "sha256": "681badd81e45ec24e68e9c909b1d24548ecbb7b658ed19fa8c84e23433a8b936"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 39705,
-      "sha256": "a597ca921fd42bc81e3649c0088ba7163efac16456a2d07f2b518a2281fc3cd5"
+      "bytes": 37897,
+      "sha256": "8f23045795c6014e5fd6d2287e4e8c19c706cc155ca394196894918faae95ffe"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 30395,
-      "sha256": "e78f0637a99a4f3dac778687485306ee8548e88c44f0e8e2ff539aef31f3b185"
+      "bytes": 28554,
+      "sha256": "52a7f67713a569ca829bf0eff48ec13f95c3c8d0e7eaa7385edf880c0729700c"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 376931,
-      "sha256": "75ea8430baf9c78b9b41b5032663e8777b239c41ea77698a87094b9135031583"
+      "bytes": 379257,
+      "sha256": "ab25e7ce20f42ebf4d38f373dbccf2e58b5e1bb260148712eea62167db059e3c"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 80639,
-      "sha256": "42d6f141cc847e37b8837259585b0e7aa568d9cab0537b1e9f989c5374e30706"
+      "bytes": 80822,
+      "sha256": "fd7db623a572e3657e098d0994db45960c7d568dbeb5a9539c19148d7e92e83e"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 72459,
-      "sha256": "e9aed67b792f5fa62688be1579a57849327ca0fddff7284b5b1bc17f7e6e862a"
+      "bytes": 72623,
+      "sha256": "6a4e912c26a97c570ced08da484ad3de6a95726fae8b677d74930a1de69d733b"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 95706,
-      "sha256": "2f54fd62da6a05b9d92fd0748f2ba905cdd06cb3da3c2199cfdea42482a04fa8"
+      "bytes": 95976,
+      "sha256": "6ec1357cdac6f0419e304910c919554d7b661bbced584c732a6fbb688e870532"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 763061,
-      "sha256": "658c051662a783fcaa41ee6013d8ae72af6b3e2499d61b49c8d307d09e320a78"
+      "bytes": 766511,
+      "sha256": "e6a92c0fe02b90c3806b0f2e58efedc50bdd08e84da91891f0975574650e7204"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 68468,
-      "sha256": "6ac30bd111e09b0ab18588c2f30a0cd2ab0cc8409d8546705ffcaa73121476ea"
+      "bytes": 68321,
+      "sha256": "eccd93e58d8a810c8f88eb506e920230b85bfee8ac180ef250a8def2b9eca9d9"
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
@@ -3260,8 +3260,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-19-trainee-list-speed.md",
-      "bytes": 51817,
-      "sha256": "fb7670cff7b0575ce83fb205666b96dab320807f9d4bac3fa5bae979a770d36c"
+      "bytes": 47929,
+      "sha256": "db3989b99bf2628ac2a856cdb2bb1778e0789a0a5bcc369820ac3db39a2162d1"
     },
     {
       "path": "docs/superpowers/plans/2026-11-19-trainer-books-member-first.md",
@@ -3272,6 +3272,36 @@
       "path": "docs/superpowers/plans/2026-11-19-android-change-list-9-hebrew-review.md",
       "bytes": 27472,
       "sha256": "fd904d001ad16e4e1f3d9d3b98a3ff78db1854ff259a4ebffa7a75d69bda5fbf"
+    },
+    {
+      "path": "docs/assets/gymbro/icon-1024.png",
+      "bytes": 101512,
+      "sha256": "e8607ba04d1148a75e58fab13cf080db697d45135c28af87a25829dd40e8a839"
+    },
+    {
+      "path": "docs/assets/gymbro/icon-ios-1024.png",
+      "bytes": 111458,
+      "sha256": "4bcc069540320e97de8cb14e5bc5fba78ddf7face08fb15ee062ed32e47dcbd1"
+    },
+    {
+      "path": "docs/assets/gymbro/icon-small.svg",
+      "bytes": 1571,
+      "sha256": "26e45ad3f5092abbb71926e894b57ed8d614cb343a211ae2dbfad9f24920d191"
+    },
+    {
+      "path": "docs/assets/gymbro/icon.svg",
+      "bytes": 13297,
+      "sha256": "89804d5a2124cb225ccecc78c517dab2425a463e0f258e21595870d00e244810"
+    },
+    {
+      "path": "docs/assets/gymbro/logo.svg",
+      "bytes": 13296,
+      "sha256": "10e012bb95d1d37dfbdb95b3e0abe300c9ce378ce33c5699785379da68afb406"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-19-gymbro-logo.md",
+      "bytes": 10972,
+      "sha256": "a751448960636063a23554fcbfbc3488e759a9a0b6e072492ebe334edca57482"
     }
   ]
 }
