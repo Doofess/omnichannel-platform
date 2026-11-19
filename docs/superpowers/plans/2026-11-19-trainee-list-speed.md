@@ -47,18 +47,24 @@ Fallback if the user prefers no new Hebrew: reuse `common.loading` ("טוען…
 
 ## Measurements (filled in by Tasks 2 and 10)
 
-Method: Task 2's commands. Medians of 10 runs after 2 warm-up runs; p95 in brackets. Trainer 050-970-0002.
+Method: Task 2's commands, with an explicit `ANALYZE` after every seed (Ruling, Task 2: right after a seed, before autovacuum had analyzed the new rows, the same trainee list took a median 870 ms at 120 members; the planner statistics, not the code, made the difference). Medians of 20 runs after 2 warm-up runs; p95 in brackets. Trainer 050-970-0002. Local medians drift by about a third between runs on an idle PC (354, 468 and 499 ms for the same 120-member list), so compare before and after from runs taken in the same session. Android: the emulator (`omni_pixel`, local API), timed from raw `screenrecord --output-format=frames` frames stamped as they reach the PC, from the frame where the show-touches dot appears to the first frame whose first row matches the settled list; median of three cold-start first opens / second opens at 120 members (433, 521, 613 / 405, 530, 514) and of two at 2000 (5702, 5763 / 5616, 5666). No phone was connected; the phone column waits for Task 10.
 
 | Measure | Before, 120 | Before, 2000 | After, 120 | After, 2000 | After, Frankfurt |
 |---|---|---|---|---|---|
-| Members in branch / trainees of the trainer | | | | | |
-| GET members (trainer filter): total ms | | | | | |
-| verify JWT / pre-route (3 tx before, 1 after) ms | | | | | |
-| route tx: viewer / main query / credit / partners ms | | | | | |
-| statements per request (pre-route + route) | | | | | |
-| GET /me/card: total / readCard / signing ms | | | | | |
-| EXPLAIN main query exec ms: as app_api / as owner (no RLS) | | | | | |
-| Android tap to first rows, server answer (cold / warm) ms | | | | | |
+| Members in branch / trainees of the trainer | 120 / 15 | 2000 / 250 | | | |
+| GET members (trainer filter): total ms | 499 [697] | 4912 [4987] | | | |
+| verify JWT / pre-route (3 tx before, 1 after) ms | 0.5 / 33.9 | 0.3 / 30.7 | | | |
+| route tx: viewer / main query / credit / partners ms | 1.4 / 353.5 / 46.3 / 24.3 | 1.4 / 4759.4 / 118.7 / 0.0 | | | |
+| statements per request (pre-route + route) | 27 | 26 | | | |
+| GET /me/card: total / readCard / signing ms | 41.9 [43.9] / 12.4 / 0.0 | 32.9 [47.5] / 9.9 / 0.0 | | | |
+| EXPLAIN main query exec ms: as app_api / as owner (no RLS) | 359.1 / 1.1 | 6183.9 / 8.7 | | | |
+| Android tap to first rows, server answer (cold / warm) ms | 521 / 514 (emulator; first rows are the server's) | 5733 / 5641 (emulator) | | | |
+
+**What the Task 2 EXPLAIN shows.** As `app_api` the member_records policy calls `app.staff_sees_member(m.id)` for every member of the branch (`loops=120` at 120 members, `loops=2000` at 2000) and its filter removes the rest (101 of 120; 1746 of 2000). The check runs again on the visible rows in four more places (the customers policy repeats the member_records scan; `loops=19` at 120, `loops=254` at 2000). Each call runs the SECURITY DEFINER helper chain (`actor_is_staff`, `actor_has_role`, `actor_session_ok`, `actor_staff_phone_ok`, `actor_staff_id`, `actor_trains_member`), about 1.1-1.9 ms per call. As owner the same query takes 1.1 ms (120) and 8.7 ms (2000).
+
+**Gates (Task 2, from the Before columns).**
+- Task 5 runs: at 2000 members the main query takes 6183.9 ms as `app_api` against 8.7 ms as owner (over 50 ms, and about 700 times the owner time; the gate is 3 times).
+- Task 5's index step does not run: the appointments lookup inside `staff_sees_member` uses `appointments_member_start_idx` and its filter removes 2 rows; no plan scans `app.appointments` by `provider_staff_id` filtering more than 1000 rows.
 
 ## Review Focus
 
