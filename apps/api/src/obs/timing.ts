@@ -40,7 +40,9 @@ export function timingMiddleware(enabled: boolean): MiddlewareHandler<AppEnv> {
     const start = performance.now();
     await als.run(store, next);
     const total = performance.now() - start;
-    c.header('Server-Timing', serverTimingHeader(store.phases, store.statements, total));
+    // Only a request that passed authentication sees its timing: on a public route the statement count and the phase
+    // times could tell a registered phone from an unknown one (D181). Every request still gets the server-side log line.
+    if (c.get('actor') !== undefined) c.header('Server-Timing', serverTimingHeader(store.phases, store.statements, total));
     const phases: Record<string, number> = {};
     for (const p of store.phases) phases[p.name] = round((phases[p.name] ?? 0) + p.ms);
     console.log(

@@ -74,6 +74,29 @@ describe('timing', () => {
     }
   });
 
+  // The header is a side channel: on a public route its statement count could tell a registered phone from an
+  // unknown one (D181). Only a request that passed authentication gets it; the log line stays on the server.
+  it('a public sign-in request gets no Server-Timing header with timing on', async () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      const res = await timed.app.request('/api/v1/auth/sign-in/codes', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+        body: JSON.stringify({ phone_e164: '+972500000999', install_id: crypto.randomUUID(), locale: 'he', client: 'android' }),
+      });
+      expect(res.headers.get('server-timing')).toBeNull();
+      expect(spy.mock.calls.map((c) => c.join(' ')).join('\n')).toContain('"t":"timing"');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('a branch request without a session gets no Server-Timing header with timing on', async () => {
+    const res = await timed.app.request(`/api/v1/branches/${b.branchId}/members`, { headers: { 'x-acting-role': 'trainer' } });
+    expect(res.status).toBe(401);
+    expect(res.headers.get('server-timing')).toBeNull();
+  });
+
   it('two concurrent timed requests each report only their own phases', async () => {
     const token = await tokenFor(trainer);
     const [me, list] = await Promise.all([
