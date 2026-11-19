@@ -4738,3 +4738,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** review the new head, then the user's choice of how PR 139 merges.
 
 **Commit or PR / uncommitted work:** branch `feat/theme-follow-device`, PR 139.
+
+## November 19, 2026 — Claude — Change list L22-L30: decisions and plans (D461-D473)
+
+**Changed:** `docs/DECISIONS.md` (D461-D473), `docs/superpowers/plans/2026-11-11-android-change-list.md` (L22-L30 marked decided, with links), five new plans: `2026-11-19-android-change-list-9.md` (L22-L24), `2026-11-19-first-sign-in-details.md` (L25, L27, L29, D473), `2026-11-19-trainee-colours.md` (L26), `2026-11-19-trainee-list-speed.md` (L28), `2026-11-19-trainer-books-member-first.md` (L30); `docs/STATUS.md`.
+
+**Decision source:** the user's AskUserQuestion answers and own words of 2026-11-19, quoted in each row; Claude's rulings are marked as such in the rows and the plans. An analysis workflow mapped each item to the code and the ledger first; each plan was written by an Opus planner and checked against the code by a second Opus agent, then revised for the user's follow-up answers.
+
+**Verification:** documentation only; plan paths, symbols and commands were checked against the code by the plan checkers. Nothing built or tested.
+
+**Open questions / blockers:** the new Hebrew in each plan's review list (L23's direct-instruction list, the wrong-code hint, the details form, the L29 card words, the eleven colour names and the couple colour labels, the D473 error texts) waits for the user's approval before each PR merges. The L29 counts wording ("אישיים: 3 · זוגיים: 1") and "an expired package with workouts left reads needs to renew" are Claude's rulings for the user's check. L20 still waits for WhatsApp's logo package; the screenshots 094022 and 104220 were asked for.
+
+**Next action:** build the five plans with worker agents, each in its own worktree off this branch (one piece at a time on the local database), then review and open the pull requests.
+
+**Commit or PR / uncommitted work:** branch `docs/change-list-9-decisions`.
