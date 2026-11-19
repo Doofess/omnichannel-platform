@@ -4948,3 +4948,77 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** PR, then the pre-merge review. Then ask the user: bypass or stack (Actions minutes).
 
 **Commit or PR / uncommitted work:** branch `feat/gymbro-logo`, commits `ad82b352` (Android) and `b5b6045c` (Windows), and the docs commit.
+
+## November 19, 2026 — Claude — L20 finished: the tour buttons, the appearance icons, the tour switches and the pencil (D476-D479)
+
+**Changed:**
+- Strings (`packages/strings/src/catalog.he.ts`, `catalog.en.ts`, the generated Android `Generated.kt`):
+  - the tour buttons read "הודעה בעברית / הודעה באנגלית" ("Message in Hebrew / English") beside the WhatsApp logo (D476);
+  - the marks read הגיע / לא הגיע and נרשם / לא נרשם (D478), with the new `tours.edit` and `tours.edit.timeSaved`;
+  - `tours.unmarked`, `tours.move`, `tours.correct` and `tours.confirmMove` are removed;
+  - `packages/strings/test/strings.test.ts` exempts the two arrival words from the guest-gender guard, citing D478.
+- Android:
+  - `account/SettingsScreen.kt` and `ui/AppIcons.kt`: a sun, a moon and a phone before the appearance choices (D477);
+  - `tours/TourDetailScreen.kt`: two switch rows (`tour-attended`, `tour-joined`), and a pencil (`tour-edit-open`) opposite the title that opens one edit window;
+  - `tours/TourDetailViewModel.kt`: `TourEditForm`, `openEdit`, `confirmEdit` (the move first, then the guest details with the move's version);
+  - tests: `SettingsScreenTest.kt`, `AppIconsTest.kt`, `TourDetailTest.kt`.
+- Windows:
+  - `account/AccountPage.tsx`, `account.css` and `ui/icons.ts`: the appearance icons;
+  - `ui/Switch.tsx` (new) and `ui/ui.css`: a `role="switch"` button;
+  - `tours/TourDetail.tsx`, `tours/TourDialog.tsx` and `tours.css`: the WhatsApp group, the switches, the pencil beside Close and one edit window;
+  - `tours/GuestDialog.tsx` is deleted;
+  - tests: `account.test.tsx`, `ui/titleIcon.test.tsx`, `ui/switch.test.tsx` (new) and `tours/tours.test.tsx`.
+- Docs:
+  - `DECISIONS.md` (D476-D479);
+  - `FRONTEND_PLAN.md`, `STATUS.md` and `THIRD_PARTY_NOTICES.md` (the icons);
+  - the change-list L20 row;
+  - the plan `docs/superpowers/plans/2026-11-19-tour-screen-edits.md`.
+
+**Decision source:**
+- The user's words, 2026-11-19:
+  - "Message in English" or Hebrew (D476);
+  - "sun for light mode and you get the idea" (D477);
+  - נרשם / לא נרשם and a switch "do the same to the arrived part" (D478);
+  - "a pencil icon for editin the tour that will sit on the oppisite side of the title" (D479).
+- AskUserQuestion answers:
+  - phone or monitor for "system";
+  - the switches sit with the WhatsApp buttons;
+  - off reads לא הגיע;
+  - the words as written (נרשם, הגיע);
+  - one edit window.
+- The masculine הגיע / נרשם set aside Claude's 2026-11-10 rule against gendered guest verbs, for these two switches only (recorded in D478).
+
+**Not paired (D431):** nothing. Both apps have the button wording, the icons, the switches and the pencil.
+- The phone shows "system" as a phone and Windows as a monitor, each the device it runs on (D477).
+- Windows keeps its native date and time inputs inside the edit window; the phone keeps its day arrows and ±5 steps.
+
+**Verification:**
+- Red first, from the worker reports:
+  - Windows: `switch.test.tsx` failed on the missing import; then 18 tour tests failed (for example `pencil not found`).
+  - Android: `TourDetailTest` failed on `tour-attended`, then failed to compile on 86 lines such as `Unresolved reference 'openEdit'`.
+- Final:
+  - Android: `bash scripts/android-gate.sh` exit 0, 2420 tests, lint included.
+  - Windows: `test:desktop` 1487/1487, `test:hooks` 0 and typecheck 0.
+  - `test`: 1027/1028. The one failure is `packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`, which fails only inside a worktree folder.
+- By hand, on the emulator (local stack, the manager on a started tour):
+  - The pencil sits opposite the title.
+  - Both switches start off, reading לא הגיע and לא נרשם.
+  - Turning arrival on shows הגיע and saves `attended = true`.
+  - In the edit window, a move to 08:45 that day was refused with the server's error inside the window.
+  - A name-only change saved, closed the window and left the time as it was.
+  - Dark mode looks right.
+  - A receptionist sees no switches and no pencil on another receptionist's tour.
+- By hand, in the built Windows app (screenshots, manager, a started tour):
+  - The pencil sits beside Close.
+  - The two switches show in light and dark.
+  - The pencil opens one window with name, phone, date, time and giver.
+
+**Open questions / blockers:**
+- The user's look at both apps before the merge.
+- Not changed here: moving a tour into the past shows `APPOINTMENT_IN_PAST`, "התור כבר עבר.", which speaks of an appointment. A tour-specific wording is a separate item.
+
+**Next action:** PR, the pre-merge review and a local CI run. Then ask the user: bypass or stack (Actions minutes).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-8` (worktree `.claude/worktrees/brand-buttons`).
+- Commits `e8695851`, `a6fb8ba0`, `9322e3c2`, `61423b57`, `7775a1da`, `74e17f34` and `44438c7c`.
+- This docs commit.

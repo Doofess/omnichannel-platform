@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 80916,
-      "sha256": "a6ad1deaa5f883022b4ffe1d2d5dddea0cf539e1158630691723f0a4925973a6"
+      "bytes": 81864,
+      "sha256": "45889e7fd88e03d1ec1cc6c92d1201f1589eddc5409ec27829a040a36724ba29"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 95687,
-      "sha256": "152e294aee70a6d508a920c3dabbea664cef5d9612ea47e7996f61db7a772b88"
+      "bytes": 96100,
+      "sha256": "1547a8e5b695811119ac4515fe85e4ee7b6d6e0de77aed2591fb957af203425f"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 769095,
-      "sha256": "a6b096c4ea4b5ff5203f0d00871f0dda72769ba1d09dda50b1108b6ff03bbadf"
+      "bytes": 774075,
+      "sha256": "7ffd3771a433587a3d6f790e55d401afea69d0c03eacf0056a43c8956f465928"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 68756,
-      "sha256": "54f6549b1c02044e76bb6116f7e31ee34c53307351659e3386cdfa4a192efe99"
+      "bytes": 68877,
+      "sha256": "7ecf9fd7cf429ca8f78f82c682a5ee238ad906e813527b7e397b996c55241ff0"
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
