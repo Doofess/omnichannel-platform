@@ -290,6 +290,8 @@ export const he: Record<StringKey, HeEntry> = {
     'לא נשארו פגישות ייעוץ בחבילה. הוסיפי חבילה בכרטיס המנוי.',
     'לא נשארו פגישות ייעוץ בחבילה. ניתן להוסיף חבילה בכרטיס המנוי.',
   ),
+  'booking.onlyWithWorkouts': 'מוצגים רק מתאמנים שנשארו להם אימונים.',
+  'booking.partnerNoCouples': 'לבן/בת הזוג לא נשארו אימונים זוגיים.',
   'booking.counsellingExpired': 'תוקף חבילת הייעוץ פג, ולכן לא ניתן לקבוע פגישת ייעוץ חדשה.',
   'booking.otherConsultantTitle': 'לא היועץ הקבוע',
   'booking.otherConsultantBody': 'היועץ הקבוע של {member}: {assigned}. לקבוע עם {chosen} בכל זאת?',
