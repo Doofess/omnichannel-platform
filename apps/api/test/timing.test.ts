@@ -50,12 +50,12 @@ describe('timing', () => {
     expect(res.headers.get('server-timing')).toBeNull();
   });
 
-  it('GET members as a trainer with timing on returns verify, session, branch, role, viewer, main, credit phases and a statement count above 0', async () => {
+  it('GET members as a trainer with timing on returns verify, pre, viewer, main, credit phases and a statement count above 0', async () => {
     const res = await getMembers(timed.app);
     expect(res.status).toBe(200);
     const header = res.headers.get('server-timing') ?? '';
     const names = phasesOf(header);
-    for (const n of ['verify', 'session', 'branch', 'role', 'viewer', 'main', 'credit', 'total']) expect(names).toContain(n);
+    for (const n of ['verify', 'pre', 'viewer', 'main', 'credit', 'total']) expect(names).toContain(n);
     const stmts = /stmts;desc="(\d+)/.exec(header);
     expect(Number(stmts?.[1])).toBeGreaterThan(0);
   });

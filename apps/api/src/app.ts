@@ -4,7 +4,7 @@ import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { clientVersionMiddleware } from './http/client-version.js';
 import { toProblem } from './http/problem.js';
-import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
+import { authAndActorMiddleware } from './auth/actor.js';
 import { operationsRoutes } from './ops/routes.js';
 import { admissionRoutes } from './routes/admission.js';
 import { cardRoutes } from './routes/cards.js';
@@ -131,16 +131,13 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 
   // One guard in front of everything under /api/v1: a route mounted later is authenticated by default.
   // The only way out is the explicit allowlist below; adding to it is a deliberate act.
-  const authenticate = authMiddleware(deps);
-  const resolveActor = actingRoleMiddleware(deps);
+  const authenticate = authAndActorMiddleware(deps);
   app.use('/api/v1/*', async (c, next) => {
     if (isPublicRoute(c.req.method, c.req.path)) {
       await next();
       return;
     }
-    await authenticate(c, async () => {
-      await resolveActor(c, next);
-    });
+    await authenticate(c, next);
   });
   app.route('/api/v1/operations', operationsRoutes(deps));
   app.route('/api/v1/auth/desktop', desktopAuthRoutes(deps));

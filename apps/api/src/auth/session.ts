@@ -1,7 +1,19 @@
-import { DomainError } from '@omni/booking-domain';
+import { DomainError, STAFF_ROLES, type ErrorCode } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
-import { withAccount, type Db } from '../db/client.js';
+import { withAccount, type ActingRole, type ActorContext, type Db, type Tx } from '../db/client.js';
 import type { VerifiedToken } from './jwt.js';
+
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type BranchRole = Exclude<ActingRole, 'account'>;
+export const BRANCH_ROLES: ReadonlySet<string> = new Set<BranchRole>(['member', ...STAFF_ROLES]);
+
+/** While recovery locks an account, only reading `/me` and signing out are allowed. */
+export function isRecoveryAllowed(method: string, path: string): boolean {
+  return (
+    (method === 'GET' && path === '/api/v1/me') || (method === 'POST' && path === '/api/v1/auth/signout')
+  );
+}
 
 export interface SessionInfo {
   accountId: string;
@@ -28,39 +40,132 @@ interface SessionRow extends Record<string, unknown> {
  * created before the account's last epoch bump, and a first-seen session on a recovery-locked account.
  */
 export async function resolveSession(db: Db, token: VerifiedToken): Promise<SessionInfo> {
+  return withAccount(db, token.sub, async (tx) => {
+    const info = await fence(tx, token);
+    // A session that passed the fence slides back to 90 days once it was last seen over a day ago (a no-op otherwise).
+    await tx.execute(sql`select app.session_touch(${token.sessionId}::uuid)`);
+    return info;
+  });
+}
+
+/** The liveness check, registration and fence read; throws `SESSION_REVOKED`. */
+async function fence(tx: Tx, token: VerifiedToken): Promise<SessionInfo> {
   const accountId = token.sub;
   const sessionId = token.sessionId;
+  const live = await tx.execute<{ live: boolean | null }>(
+    sql`select app.auth_session_is_live(${sessionId}::uuid, ${accountId}::uuid) as live`,
+  );
+  if (live[0]?.live !== true) throw new DomainError('SESSION_REVOKED');
+
+  // Registration runs inside app.register_session: the API role cannot insert session or account rows itself,
+  // so every security column takes its canonical value there. The function registers a session only if it is
+  // new to a live, enabled account AND was created after the account's last epoch bump (a session from before
+  // a bump or recovery lock that the API never saw would otherwise take the post-bump epoch and become valid).
+  // Already registered sessions keep their row and are judged by the epoch comparison below.
+  await tx.execute(sql`select app.register_session(${sessionId}::uuid)`);
+
+  const rows = await tx.execute<SessionRow>(sql`
+    select s.state, s.security_epoch::text as session_epoch, a.security_epoch::text as account_epoch,
+           s.expires_at > now() as unexpired, a.access_state, a.preferred_language as language
+    from app.session_access s
+    join app.app_accounts a on a.id = s.account_id
+    where s.id = ${sessionId}::uuid and s.account_id = ${accountId}::uuid`);
+  const row = rows[0];
+  if (
+    row === undefined ||
+    row.state !== 'valid' ||
+    row.session_epoch !== row.account_epoch ||
+    !row.unexpired ||
+    (row.access_state !== 'enabled' && row.access_state !== 'recovery_locked')
+  ) {
+    throw new DomainError('SESSION_REVOKED');
+  }
+  return { accountId, sessionId, accessState: row.access_state, language: row.language === 'en' ? 'en' : 'he' };
+}
+
+/** What the request claims: an account route, or a branch route with the raw `X-Acting-Role` value. */
+export type BranchClaim = { kind: 'account' } | { kind: 'branch'; branchId: string; role: string | undefined };
+
+/**
+ * The whole pre-route in one transaction: the session fence (`SESSION_REVOKED` throws, so it rolls back as it always
+ * did), the sliding touch, the branch organization and the role check. A refusal after the fence is returned, not
+ * thrown, so the registration and the touch still commit; the caller throws it. Refusal order: recovery, claim errors,
+ * unknown branch, then the role check's reasons.
+ */
+export async function resolveRequest(
+  db: Db,
+  token: VerifiedToken,
+  claim: BranchClaim,
+  method: string,
+  path: string,
+): Promise<{ session: SessionInfo; actor: ActorContext; refused: ErrorCode | null }> {
+  const { sub: accountId, sessionId } = token;
   return withAccount(db, accountId, async (tx) => {
-    const live = await tx.execute<{ live: boolean | null }>(
-      sql`select app.auth_session_is_live(${sessionId}::uuid, ${accountId}::uuid) as live`,
-    );
-    if (live[0]?.live !== true) throw new DomainError('SESSION_REVOKED');
+    const session = await fence(tx, token);
+    const viewerLang = session.language;
+    const accountActor: ActorContext = { accountId, sessionId, role: 'account', viewerLang };
 
-    // Registration runs inside app.register_session: the API role cannot insert session or account rows itself,
-    // so every security column takes its canonical value there. The function registers a session only if it is
-    // new to a live, enabled account AND was created after the account's last epoch bump (a session from before
-    // a bump or recovery lock that the API never saw would otherwise take the post-bump epoch and become valid).
-    // Already registered sessions keep their row and are judged by the epoch comparison below.
-    await tx.execute(sql`select app.register_session(${sessionId}::uuid)`);
-
-    const rows = await tx.execute<SessionRow>(sql`
-      select s.state, s.security_epoch::text as session_epoch, a.security_epoch::text as account_epoch,
-             s.expires_at > now() as unexpired, a.access_state, a.preferred_language as language
-      from app.session_access s
-      join app.app_accounts a on a.id = s.account_id
-      where s.id = ${sessionId}::uuid and s.account_id = ${accountId}::uuid`);
-    const row = rows[0];
-    if (
-      row === undefined ||
-      row.state !== 'valid' ||
-      row.session_epoch !== row.account_epoch ||
-      !row.unexpired ||
-      (row.access_state !== 'enabled' && row.access_state !== 'recovery_locked')
-    ) {
-      throw new DomainError('SESSION_REVOKED');
+    const role =
+      claim.kind === 'branch' && claim.role !== undefined && BRANCH_ROLES.has(claim.role)
+        ? (claim.role as BranchRole)
+        : undefined;
+    // branch_org casts to uuid, and a failing cast would abort the transaction and roll the registration back:
+    // only ask for the organization when the id is a UUID and the role is valid (as before, nothing else called it).
+    let orgId: string | null = null;
+    if (claim.kind === 'branch' && role !== undefined && UUID.test(claim.branchId)) {
+      const rows = await tx.execute<{ org: string | null }>(
+        sql`select app.session_touch(${sessionId}::uuid), app.branch_org(${claim.branchId}::uuid) as org`,
+      );
+      orgId = rows[0]?.org ?? null;
+    } else {
+      await tx.execute(sql`select app.session_touch(${sessionId}::uuid)`);
     }
-    // A session that passed the fence slides back to 90 days once it was last seen over a day ago (a no-op otherwise).
-    await tx.execute(sql`select app.session_touch(${sessionId}::uuid)`);
-    return { accountId, sessionId, accessState: row.access_state, language: row.language === 'en' ? 'en' : 'he' };
+
+    const refuse = (code: ErrorCode, actor: ActorContext = accountActor) => ({ session, actor, refused: code });
+    if (session.accessState === 'recovery_locked' && !isRecoveryAllowed(method, path)) {
+      return refuse('RECOVERY_IN_PROGRESS');
+    }
+    if (claim.kind === 'account') return { session, actor: accountActor, refused: null };
+    if (role === undefined) return refuse('ACTING_ROLE_REQUIRED');
+    if (!UUID.test(claim.branchId) || orgId === null) return refuse('NOT_FOUND');
+
+    const actor: ActorContext = { accountId, sessionId, role, orgId, branchId: claim.branchId, viewerLang };
+    await tx.execute(sql`
+      select set_config('app.session_id', ${sessionId}, true),
+             set_config('app.acting_role', ${role}, true),
+             set_config('app.org_id', ${orgId}, true),
+             set_config('app.branch_id', ${claim.branchId}, true),
+             set_config('app.viewer_lang', ${viewerLang}, true)`);
+    const denied = await roleRefusal(tx, role);
+    return denied === null ? { session, actor, refused: null } : refuse(denied, actor);
   });
+}
+
+/**
+ * The allow decision is the Task 2 helpers (`actor_has_role`, `actor_member_id`). The extra read only
+ * picks the error code for a denied staff role. Null means allowed.
+ */
+async function roleRefusal(tx: Tx, role: BranchRole): Promise<ErrorCode | null> {
+  if (role === 'member') {
+    const rows = await tx.execute<{ ok: boolean }>(sql`select app.actor_member_id() is not null as ok`);
+    return rows[0]?.ok === true ? null : 'ADMISSION_REQUIRED';
+  }
+  const allowed = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_has_role(${role}) as ok`);
+  if (allowed[0]?.ok === true) return null;
+  // With a live grant the reason is the phone (D202): none verified, then a different one; otherwise a missing grant.
+  const why = await tx.execute<{ has_grant: boolean; account_phone: string | null; staff_phone: string | null }>(sql`
+    select exists (
+             select 1 from app.staff_role_grants g
+             where g.staff_id = app.actor_staff_id()
+               and g.organization_id = app.ctx_org() and g.branch_id = app.ctx_branch()
+               and g.role = ${role} and g.revoked_at is null and g.can_read
+           ) as has_grant,
+           (select a.verified_phone_e164 from app.app_accounts a where a.id = app.ctx_account()) as account_phone,
+           (select sm.phone_e164 from app.staff_members sm where sm.id = app.actor_staff_id()) as staff_phone`);
+  const r = why[0];
+  if (r?.has_grant === true) {
+    if (r.account_phone == null) return 'PHONE_NOT_VERIFIED';
+    if (r.staff_phone !== r.account_phone) return 'STAFF_PHONE_MISMATCH';
+  }
+  return 'STAFF_GRANT_REQUIRED';
 }
