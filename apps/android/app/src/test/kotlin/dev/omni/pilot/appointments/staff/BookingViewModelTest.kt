@@ -936,6 +936,47 @@ class BookingViewModelTest {
         assertEquals("t1", vm.state.value.type?.id)
     }
 
+    @Test fun `a preset member greys couples when the partner is at zero`() = runBlocking {
+        presetProgram(memberJson(partner = "Eli", couplesCredit = 2, partnerCouples = 0))
+        val vm = vm(args = BookArgs(member = "m1", provider = "s1"))
+        vm.load()
+        assertEquals("m1", vm.state.value.member?.id)
+        assertEquals(mapOf("t3" to dev.omni.pilot.appointments.TypeBlock.PARTNER_NO_COUPLES_WORKOUTS), vm.state.value.couplesBlocked)
+        vm.setType("t3")
+        assertEquals("t1", vm.state.value.type?.id)
+    }
+
+    @Test fun `a member picked under a session at zero couples blocks the switch to couples`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.setType("t1")
+        vm.pickMember(member(partner = "Eli", couplesCredit = 0))
+        assertEquals(mapOf("t3" to dev.omni.pilot.appointments.TypeBlock.NO_COUPLES_WORKOUTS), vm.state.value.couplesBlocked)
+        vm.setType("t3")
+        assertEquals("t1", vm.state.value.type?.id)
+    }
+
+    @Test fun `a member with usable couples leaves couples open`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.setType("t1")
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2, partnerCouples = 2))
+        assertTrue(vm.state.value.couplesBlocked.isEmpty())
+    }
+
+    @Test fun `changing the member clears the couples block`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.setType("t1")
+        vm.pickMember(member(partner = "Eli", couplesCredit = 0))
+        assertTrue(vm.state.value.couplesBlocked.isNotEmpty())
+        vm.changeMember()
+        assertTrue(vm.state.value.couplesBlocked.isEmpty())
+    }
+
     @Test fun `changing member drops type, time and options`() = runBlocking {
         program()
         val vm = trainerVm()

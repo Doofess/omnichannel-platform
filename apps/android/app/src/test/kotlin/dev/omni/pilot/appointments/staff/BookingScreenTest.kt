@@ -239,6 +239,17 @@ class BookingScreenTest {
         rule.onNode(hasTestTag("member-picked-name") and hasAnyChild(hasText("Dana + Eli"))).assertExists()
     }
 
+    @Test fun `manager couples entry shows the partner reason for a preset member`() {
+        serveCouples()
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(id = "m1", name = "Dana", partner = "Eli", couplesCredit = 2, partnerCouples = 0)))
+        val vm = manager(BookArgs(provider = "s1", member = "m1"))
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("book-type") }
+        rule.onNodeWithTag("book-type").performClick()
+        rule.onNodeWithTag("book-type-t3").assertIsNotEnabled()
+        assertTrue(rule.onAllNodesWithText(hebrew(K.BOOKING_PARTNER_NO_COUPLES)).fetchSemanticsNodes().isNotEmpty())
+    }
+
     @Test fun `the couples count shows and the dropped line says not a couple`() {
         serveCouples(MemberFixtures.member(id = "m1", name = "Dana", partner = "Eli", couplesCredit = 2), unlinked)
         val vm = manager()

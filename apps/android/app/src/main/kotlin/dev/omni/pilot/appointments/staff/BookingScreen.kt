@@ -117,7 +117,10 @@ private fun ConsultantPart(vm: BookingViewModel, state: BookingState, scope: Cor
 @Composable
 private fun Choices(vm: BookingViewModel, state: BookingState, scope: CoroutineScope, onTour: (LocalDate?) -> Unit) {
     val lang = LocalStrings.current.lang
-    val types = state.types.map { DropdownOption(it.id, typeName(lang, it.name_he, it.name_en)) } +
+    val types = state.types.map { t ->
+        val block = state.couplesBlocked[t.id]
+        DropdownOption(t.id, typeName(lang, t.name_he, t.name_en), note = block?.reason(), enabled = block == null)
+    } +
         if (state.tourOffered) listOf(DropdownOption(TOUR_TYPE_ID, str(K.TOURS_LABEL))) else emptyList()
     OmniDropdown(
         label = str(K.APPOINTMENTS_TYPE_LABEL),

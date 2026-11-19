@@ -24,6 +24,7 @@ import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.providers
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
+import dev.omni.pilot.appointments.TypeBlock
 import dev.omni.pilot.appointments.TypeOption
 import dev.omni.pilot.appointments.memberTypeOptions
 import dev.omni.pilot.appointments.preselectedType
@@ -96,6 +97,8 @@ data class BookingState(
     val memberFirst: Boolean = false,
     /** The types offered for the picked member, blocked ones included; empty until a member is picked on a member-first form. */
     val typeOptions: List<TypeOption> = emptyList(),
+    /** On the other roles' form: the couples types the known member cannot take, with why; they are greyed and ignored by setType (D410). */
+    val couplesBlocked: Map<String, TypeBlock> = emptyMap(),
     val member: Member? = null,
     /** The member who was picked before a type or provider change they no longer fit. */
     val dropped: Member? = null,
@@ -261,7 +264,7 @@ class BookingViewModel(
                 // Picked once the type and staff have settled, and only when bookable and fitting them (D098); a member who
                 // does not fit yet is kept and picked as soon as the choices fit.
                 val m = presetMember
-                if (m != null && fits(m, settled)) settled.copy(member = m) else settled
+                (if (m != null && fits(m, settled)) settled.copy(member = m) else settled).let(::withBlocks)
             }
             if (_state.value.member != null) presetMember = null
             refreshResults()
@@ -326,6 +329,7 @@ class BookingViewModel(
         if (type.id == s.type?.id) return
         // A blocked type is never taken (D472); on the member-first form a type waits for a picked member's options.
         if (s.memberFirst && s.typeOptions.none { it.type.id == id && it.block == null }) return
+        if (id in s.couplesBlocked) return
         changed { withChoices(it, type, it.provider) }
     }
 
@@ -348,7 +352,7 @@ class BookingViewModel(
                 m == null -> presetMember?.takeIf { fits(it, next) }?.let { next.copy(member = it) } ?: next
                 fits(m, next) -> next.copy(member = m, dropped = null)
                 else -> next.copy(member = null, dropped = m)
-            }
+            }.let(::withBlocks)
         }
         if (_state.value.member != null) presetMember = null
         refreshResults()
@@ -404,9 +408,18 @@ class BookingViewModel(
             timesGen.incrementAndGet()
             _state.update { pickedFirst(it, m) }
         } else {
-            _state.update { it.copy(member = m, dropped = null, confirm = null, error = null) }
+            _state.update { withBlocks(it.copy(member = m, dropped = null, confirm = null, error = null)) }
         }
         readTimes()
+    }
+
+    /** The couples types [s]'s member cannot take (D410); none on the member-first form or with no member. */
+    private fun withBlocks(s: BookingState): BookingState {
+        val m = s.member
+        val blocked = if (s.memberFirst || m == null) emptyMap() else memberTypeOptions(s.types, m)
+            .filter { it.type.kind == AppointmentTypeKind.COUPLES_SESSION && it.block != null }
+            .associate { it.type.id to it.block!! }
+        return s.copy(couplesBlocked = blocked)
     }
 
     /** The member-first pick: the types the member can be booked into, and the type when only one is usable (D472). */
@@ -426,7 +439,7 @@ class BookingViewModel(
         presetMember = null
         if (_state.value.memberFirst) timesGen.incrementAndGet()
         _state.update {
-            val cleared = it.copy(member = null, dropped = null, reasons = emptyList(), confirm = null, consultant = null, consultantError = null)
+            val cleared = withBlocks(it.copy(member = null, dropped = null, reasons = emptyList(), confirm = null, consultant = null, consultantError = null))
             // The member-first form works the type out again for the next member.
             if (it.memberFirst) cleared.copy(type = null, typeOptions = emptyList(), chosen = null, starts = emptyMap(), timesLoaded = false) else cleared
         }
@@ -476,7 +489,7 @@ class BookingViewModel(
         val current = _state.value.member ?: return false
         try {
             val fresh = api.member(acting.branchId, role, current.id)
-            _state.update { if (it.member?.id == fresh.id) it.copy(member = fresh) else it }
+            _state.update { if (it.member?.id == fresh.id) withBlocks(it.copy(member = fresh)) else it }
             return true
         } catch (e: CancellationException) {
             throw e
