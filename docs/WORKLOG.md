@@ -5344,3 +5344,32 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** a fifth review of this merge commit, the local CI run, the record, then merge by admin bypass.
 
 **Commit or PR / uncommitted work:** PR 144 merged as `c8927852`. Branch `feat/trainee-list-speed`, PR #145: this merge commit.
+
+## November 20, 2026 — Claude — PR 145 review, round 5; the generated Android strings after the merge (L28)
+
+**Changed:**
+- `apps/android/.../strings/Generated.kt`: written again with `pnpm strings:kotlin`. The merge of `main` joined the two sides of this file line by line. Each side had added strings, so in the true output seven keys sit one part later (`part4()` onwards, English and Hebrew). The keys and texts are the same; only the split between the parts differs.
+
+**Decision source:** none new. The user's "Admin bypass after local CI" (2026-11-20 00:20) stands for PR 145.
+
+**Round 5 (head `2b186e87`, the merge commit):** six findings, all minor; nothing changed. Four repeat earlier rounds (the visibility array's cost, the old pre-route middlewares in issue #146, the strict `API_TIMING`, the emptied list after a refusal). Two are new:
+- Windows `MemberList.tsx`: an error banner can stay when the list turns to waiting for the own staff id. `main` does the same, and on Windows the id comes straight from `me`, so waiting does not end by itself.
+- Android `MembersScreen.kt`: the search field is a list item, as the plan says. The typed text lives in the view model, so nothing typed is lost when the field leaves the screen.
+
+**Verification:**
+- Local run of the CI `check` steps on head `2b186e87` after `supabase db reset`:
+  - typecheck and `test:hooks` exit 0;
+  - `test` 1026/1028;
+  - `test:desktop` 1504/1504;
+  - `test:db` 1503/1503;
+  - `test:api` 1893/1893.
+- The two failures: the known worktree-only `paths.test.ts` case, and `packages/strings/test/generated-kotlin.test.ts > the committed Generated.kt is current`, which this commit fixes.
+- After the fix: `generated-kotlin.test.ts` 4/4.
+- `scripts/android-gate.sh` on this tree: exit 0, `android: tests ok`, 2462 tests with 1 skipped and 0 failures in the result files, the debug APK built, and the drift checks ok (`android: strings ok` among them).
+- The full local run on this commit comes after it and is posted on the PR; it is not in this entry.
+
+**Open questions / blockers:** as in the entry above.
+
+**Next action:** a sixth review of this head, the local CI run, the record, then merge by admin bypass.
+
+**Commit or PR / uncommitted work:** branch `feat/trainee-list-speed`, PR #145, this commit.
