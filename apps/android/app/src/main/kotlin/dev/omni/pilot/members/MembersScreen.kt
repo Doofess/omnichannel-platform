@@ -1,12 +1,21 @@
 package dev.omni.pilot.members
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
@@ -31,7 +40,7 @@ import kotlinx.coroutines.launch
  * The members search. A trainer's list opens on their own trainees with a switch to search everyone. No row is disabled:
  * an inactive member's page opens too (D098 only blocks new bookings). Every staff role gets Register; roles with
  * `members.activity` also get the inactive-only switch (plan 38). Tags: `members`, `members-all`, `members-register`,
- * `members-inactive`, plus the `member-*` tags of the member search (`member-search`, `member-<id>`, `member-error`, `member-none`), `members-list`, `members-more`.
+ * `members-inactive`, `members-refreshing` (the kept list's polite live line, D470), plus the `member-*` tags of the member search (`member-search`, `member-<id>`, `member-error`, `member-none`), `members-list`, `members-more`.
  */
 @Composable
 fun MembersScreen(vm: MembersViewModel, role: ActingRole, onOpen: (Member) -> Unit, modifier: Modifier = Modifier) {
@@ -66,6 +75,21 @@ fun MembersScreen(vm: MembersViewModel, role: ActingRole, onOpen: (Member) -> Un
             }
             if (state.searched && state.error == null && state.results.isEmpty()) {
                 item(key = "none") { MutedText(str(K.APPOINTMENTS_NO_MEMBERS), Modifier.testTag("member-none")) }
+            }
+            // The slot keeps its height whether or not the line shows, so the rows never jump when the answer lands.
+            item(key = "status") {
+                Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.refreshing) {
+                        Row(
+                            Modifier.testTag("members-refreshing").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                            MutedText(str(K.MEMBERS_REFRESHING))
+                        }
+                    }
+                }
             }
             items(state.results, key = { it.id }) { m -> MemberRow(m, null, false, onOpen) }
             if (state.nextCursor != null) {

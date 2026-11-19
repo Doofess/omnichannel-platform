@@ -1,7 +1,10 @@
 package dev.omni.pilot.members
 
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextContains
@@ -189,5 +192,45 @@ class MembersScreenTest {
         assertTrue(top("members-register") < top("members-inactive"))
         assertTrue(top("members-inactive") < top("member-search"))
         assertTrue(top("member-search") < top("member-m0"))
+    }
+
+    /** An earlier open of the screen leaves the first page kept; the next open then answers only when its held request is released. */
+    private fun showKept(): dev.omni.pilot.testing.Hold {
+        val lists = MemberListCache()
+        val acting = ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me)
+        fake.on("GET", "/branches/b1/members", page(listOf(MemberFixtures.member(id = "m1"))))
+        kotlinx.coroutines.runBlocking { MembersViewModel(fake.api, acting, appScope(), 0, lists = lists).load() }
+        fake.on("GET", "/branches/b1/members", page(listOf(MemberFixtures.member(id = "m2"))))
+        val hold = fake.hold("GET", "/branches/b1/members", once = true)
+        val vm = MembersViewModel(fake.api, acting, appScope(), 0, lists = lists)
+        rule.setOmni { MembersScreen(vm, ActingRole.manager, onOpen = { opened += it.id }) }
+        return hold
+    }
+
+    @Test fun `the refreshing line shows while refreshing`() {
+        val hold = showKept()
+        rule.waitUntil(5_000) { exists("members-refreshing") }
+        rule.onNodeWithTag("members-refreshing")
+            .assertTextContains(hebrew(K.MEMBERS_REFRESHING), substring = true)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        assertTrue("the kept rows show under it", exists("member-m1"))
+        val top = { tag: String -> rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("member-search") < top("members-refreshing"))
+        assertTrue(top("members-refreshing") < top("member-m1"))
+        hold.release()
+        rule.waitUntil(5_000) { exists("member-m2") && !exists("members-refreshing") }
+        assertFalse(exists("member-m1"))
+    }
+
+    @Test fun `no refreshing line without a kept list`() {
+        val hold = fake.hold("GET", "/branches/b1/members", once = true)
+        fake.on("GET", "/branches/b1/members", page(listOf(MemberFixtures.member())))
+        val vm = MembersViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), 0)
+        rule.setOmni { MembersScreen(vm, ActingRole.manager, onOpen = { opened += it.id }) }
+        rule.waitUntil(5_000) { hold.isReached }
+        assertFalse(exists("members-refreshing"))
+        hold.release()
+        rule.waitUntil(5_000) { exists("member-m1") }
+        assertFalse(exists("members-refreshing"))
     }
 }

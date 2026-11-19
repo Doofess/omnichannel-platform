@@ -31,8 +31,12 @@ class MembersViewModelTest {
     private fun meWithStaff(role: ActingRole) =
         MemberFixtures.meFor(role).let { m -> m.copy(branches = m.branches.map { it.copy(staff_id = "s1") }) }
 
-    private fun vm(role: ActingRole, debounceMs: Long = 0, withStaffId: Boolean = true) =
-        MembersViewModel(fake.api, ActingContext(fake.api, "b1", role, if (withStaffId) meWithStaff(role) else MemberFixtures.meFor(role)), appScope(), debounceMs)
+    private fun vm(role: ActingRole, debounceMs: Long = 0, withStaffId: Boolean = true, lists: MemberListCache = MemberListCache()) =
+        MembersViewModel(fake.api, ActingContext(fake.api, "b1", role, if (withStaffId) meWithStaff(role) else MemberFixtures.meFor(role)), appScope(), debounceMs, lists = lists)
+
+    private fun key(role: ActingRole, account: String = "a1") = MemberListKey(account, "b1", role)
+
+    private fun ids(rows: List<dev.omni.pilot.api.model.Member>) = rows.map { it.id }
 
     private fun asked() = fake.requestsTo("GET", members).map { query(it.query) }
 
@@ -240,5 +244,172 @@ class MembersViewModelTest {
         v.setAll(true)
         v.setInactiveOnly(true)
         assertTrue(seen.isEmpty())
+    }
+
+    /** A manager's opening answer kept under account a1, as an earlier open of the screen leaves it. */
+    private fun seeded(lists: MemberListCache, vararg rows: String) = runBlocking {
+        fake.on("GET", members, page(rows.map { MemberFixtures.member(id = it) }))
+        vm(ActingRole.manager, lists = lists).load()
+    }
+
+    private suspend fun waitReached(hold: dev.omni.pilot.testing.Hold) = withTimeout(5_000) { while (!hold.isReached) delay(10) }
+
+    @Test fun `the kept list shows at once, marked refreshing, then the answer replaces it`() = runBlocking {
+        val lists = MemberListCache()
+        seeded(lists, "m1")
+        fake.on("GET", members, page(listOf(MemberFixtures.member(id = "m2"))))
+        val hold = fake.hold("GET", members, once = true)
+        val v = vm(ActingRole.manager, lists = lists)
+        val job = launch(Dispatchers.Default) { v.load() }
+        waitReached(hold)
+        assertEquals(listOf("m1"), ids(v.state.value.results))
+        assertTrue(v.state.value.refreshing)
+        hold.release()
+        job.join()
+        assertEquals(listOf("m2"), ids(v.state.value.results))
+        assertTrue(!v.state.value.refreshing)
+        assertEquals(listOf("m2"), ids(lists.get(key(ActingRole.manager))!!))
+    }
+
+    @Test fun `a failed refresh keeps the kept rows, shows the error and stops refreshing`() = runBlocking {
+        val lists = MemberListCache()
+        seeded(lists, "m1")
+        fake.on("GET", members, Answer.problem(500, "INTERNAL"))
+        val v = vm(ActingRole.manager, lists = lists)
+        v.load()
+        assertEquals(listOf("m1"), ids(v.state.value.results))
+        assertTrue(v.state.value.error != null)
+        assertTrue(!v.state.value.refreshing)
+    }
+
+    @Test fun `a search, all members, inactive only and load more do not write the kept list`() = runBlocking {
+        val lists = MemberListCache()
+        fake.on("GET", members) { r ->
+            when {
+                "cursor=c1" in r.query -> page(listOf(MemberFixtures.member(id = "m2")))
+                r.query.isEmpty() -> page(listOf(MemberFixtures.member(id = "m1")), next = "c1")
+                else -> page(listOf(MemberFixtures.member(id = "other")))
+            }
+        }
+        val manager = vm(ActingRole.manager, lists = lists)
+        manager.search("x")
+        manager.setInactiveOnly(true)
+        assertNull(lists.get(key(ActingRole.manager)))
+        val opened = vm(ActingRole.manager, lists = lists)
+        opened.load()
+        assertEquals(listOf("m1"), ids(lists.get(key(ActingRole.manager))!!))
+        opened.loadMore()
+        assertEquals(listOf("m1", "m2"), ids(opened.state.value.results))
+        assertEquals(listOf("m1"), ids(lists.get(key(ActingRole.manager))!!))
+        val trainer = vm(ActingRole.trainer, lists = lists)
+        trainer.setAll(true)
+        assertEquals("the all-members answer shows", listOf("m1"), ids(trainer.state.value.results))
+        assertNull(lists.get(key(ActingRole.trainer)))
+    }
+
+    @Test fun `a late opening answer does not replace a search typed meanwhile`() = runBlocking {
+        val lists = MemberListCache()
+        fake.on("GET", members) { r ->
+            if (r.query.isEmpty()) page(listOf(MemberFixtures.member(id = "opening"))) else page(listOf(MemberFixtures.member(id = "found")))
+        }
+        val hold = fake.hold("GET", members, once = true)
+        val v = vm(ActingRole.manager, lists = lists)
+        val job = launch(Dispatchers.Default) { v.load() }
+        waitReached(hold)
+        v.search("x")
+        hold.release()
+        job.join()
+        assertEquals(listOf("found"), ids(v.state.value.results))
+        assertTrue(!v.state.value.refreshing)
+        assertNull("a superseded opening answer is not kept", lists.get(key(ActingRole.manager)))
+    }
+
+    @Test fun `another role does not see the kept list`() = runBlocking {
+        val lists = MemberListCache()
+        seeded(lists, "m1")
+        fake.on("GET", members, page(listOf(MemberFixtures.member(id = "m2"))))
+        val hold = fake.hold("GET", members, once = true)
+        val v = vm(ActingRole.receptionist, lists = lists)
+        val job = launch(Dispatchers.Default) { v.load() }
+        waitReached(hold)
+        assertTrue(v.state.value.results.isEmpty())
+        assertTrue(!v.state.value.refreshing)
+        hold.release()
+        job.join()
+    }
+
+    @Test fun `another account on the same branch and role does not see it`() = runBlocking {
+        val lists = MemberListCache()
+        seeded(lists, "m1")
+        fake.on("GET", members, page(listOf(MemberFixtures.member(id = "m2"))))
+        val hold = fake.hold("GET", members, once = true)
+        val me = meWithStaff(ActingRole.manager).copy(account_id = "a2")
+        val v = MembersViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, me), appScope(), 0, lists = lists)
+        val job = launch(Dispatchers.Default) { v.load() }
+        waitReached(hold)
+        assertTrue(v.state.value.results.isEmpty())
+        assertTrue(!v.state.value.refreshing)
+        hold.release()
+        job.join()
+        assertEquals(listOf("m2"), ids(lists.get(key(ActingRole.manager, "a2"))!!))
+        assertEquals(listOf("m1"), ids(lists.get(key(ActingRole.manager))!!))
+    }
+
+    @Test fun `an opening answer that lands after sign-out is not kept`() = runBlocking {
+        val lists = MemberListCache()
+        seeded(lists, "m1")
+        fake.on("GET", members, page(listOf(MemberFixtures.member(id = "m2"))))
+        val hold = fake.hold("GET", members, once = true)
+        val v = vm(ActingRole.manager, lists = lists)
+        val job = launch(Dispatchers.Default) { v.load() }
+        waitReached(hold)
+        lists.clear()
+        hold.release()
+        job.join()
+        assertNull(lists.get(key(ActingRole.manager)))
+    }
+
+    @Test fun `a member change re-reads and updates the kept list`() = runBlocking {
+        val lists = MemberListCache()
+        fake.on("GET", members) { r ->
+            if (r.query.isEmpty()) page(listOf(MemberFixtures.member(id = "m1"))) else page(listOf(MemberFixtures.member(id = "x")))
+        }
+        val v = vm(ActingRole.manager, lists = lists)
+        v.load()
+        val before = MemberChanges.subscribers.value
+        val job = launch(Dispatchers.Default) { v.watch() }
+        try {
+            withTimeout(5_000) {
+                MemberChanges.subscribers.first { it > before }
+                fake.on("GET", members) { r ->
+                    if (r.query.isEmpty()) page(listOf(MemberFixtures.member(id = "m2"), MemberFixtures.member(id = "m3"))) else page(listOf(MemberFixtures.member(id = "x")))
+                }
+                MemberChanges.changed("m2")
+                while (lists.get(key(ActingRole.manager))?.map { it.id } != listOf("m2", "m3")) delay(10)
+            }
+            // With a search showing, a change re-reads that search and leaves the kept list alone.
+            v.search("x")
+            val asked = asked().size
+            MemberChanges.changed("m2")
+            withTimeout(5_000) { while (asked().size <= asked) delay(10) }
+            delay(200)
+            assertEquals(listOf("m2", "m3"), ids(lists.get(key(ActingRole.manager))!!))
+        } finally {
+            job.cancel()
+        }
+    }
+
+    @Test fun `a kept list reports firstRows when it shows and serverRows when the server answers`() = runBlocking {
+        val lists = MemberListCache()
+        seeded(lists, "m1")
+        fake.on("GET", members, page(listOf(MemberFixtures.member(id = "m2"))))
+        var t = -7_000_000L
+        val seen = mutableListOf<Pair<String, Long>>()
+        val v = MembersViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, meWithStaff(ActingRole.manager)), appScope(), 0,
+            timing = { k, ms -> seen += k to ms }, nanoTime = { t += 7_000_000L; t }, lists = lists,
+        )
+        v.load()
+        assertEquals(listOf("members.firstRows" to 7L, "members.serverRows" to 14L), seen)
     }
 }

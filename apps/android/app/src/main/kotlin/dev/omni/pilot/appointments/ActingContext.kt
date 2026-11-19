@@ -22,6 +22,9 @@ class ActingContext(
     val role: ActingRole,
     me: Me,
 ) {
+    /** The signed-in account's id; the kept Members list is keyed by it (L28). */
+    val accountId: String = me.account_id
+
     /** The member id of this account at this branch, when it has one. */
     val memberId: String? = me.branches.firstOrNull { it.branch_id == branchId }?.member_id
 

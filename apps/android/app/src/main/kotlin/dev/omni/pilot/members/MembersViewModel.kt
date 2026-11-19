@@ -34,6 +34,8 @@ data class MembersState(
     /** The cursor of the next page, or null when there is none (has_more false). */
     val nextCursor: String? = null,
     val loadingMore: Boolean = false,
+    /** True while the kept rows show and the server's answer is still on its way (D470). */
+    val refreshing: Boolean = false,
 )
 
 /** Port of `MembersScreen.tsx`: a trainer starts on their own trainees, every other staff role searches everyone. */
@@ -45,6 +47,8 @@ class MembersViewModel(
     /** Debug timing sink (key, ms); `members.firstRows` and `members.serverRows`, from the start of [load] only. */
     private val timing: (String, Long) -> Unit = { _, _ -> },
     private val nanoTime: () -> Long = System::nanoTime,
+    /** The last opening rows, in memory only (D470). */
+    private val lists: MemberListCache = MemberListCache(),
 ) {
     private val role: ActingRole = acting.role
     private val _state = MutableStateFlow(MembersState())
@@ -72,35 +76,49 @@ class MembersViewModel(
     suspend fun load() {
         val mine = gen.incrementAndGet()
         val started = nanoTime()
+        // A read that began before a sign-out must not be kept (the cache ignores a put from an older generation).
+        val startedIn = lists.generation()
+        val kept = if (opening(_state.value)) lists.get(listKey) else null
+        if (kept != null) {
+            // The last opening rows show at once, marked refreshing; the server's answer replaces them.
+            _state.update { it.copy(listed = true, results = kept, searched = true, error = null, nextCursor = null, loadingMore = false, refreshing = true) }
+            timing("members.firstRows", (nanoTime() - started) / 1_000_000)
+        }
         try {
             val own = acting.ownStaffId().takeIf { role == ActingRole.trainer }
             _state.update { it.copy(ownStaffId = own) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (mine == gen.get()) _state.update { it.copy(error = errorRef(e)) }
+            if (mine == gen.get()) _state.update { it.copy(error = errorRef(e), refreshing = false) }
             return
         }
-        query(mine, started)
+        query(mine, started, startedIn, shownKept = kept != null)
     }
+
+    /** The key of the kept list: this account, this branch, this acting role (D380). */
+    private val listKey = MemberListKey(acting.accountId, acting.branchId, role)
+
+    /** Only the opening query is kept: no search text, a trainer's own trainees (everyone for other roles), inactive filter off. */
+    private fun opening(s: MembersState) = s.text.trim().isEmpty() && !(role == ActingRole.trainer && s.all) && !s.inactiveOnly
 
     /** Types [text]; the list follows [debounceMs] after the last key. A newer key supersedes this call. */
     suspend fun search(text: String) {
         val mine = gen.incrementAndGet()
-        _state.update { it.copy(text = text) }
+        _state.update { it.copy(text = text, refreshing = false) }
         if (debounceMs > 0) delay(debounceMs)
         if (mine != gen.get()) return
         query(mine)
     }
 
     suspend fun setAll(on: Boolean) {
-        _state.update { it.copy(all = on) }
+        _state.update { it.copy(all = on, refreshing = false) }
         query(gen.incrementAndGet())
     }
 
     suspend fun setInactiveOnly(on: Boolean) {
         if (on && !mayFilterInactive) return
-        _state.update { it.copy(inactiveOnly = on) }
+        _state.update { it.copy(inactiveOnly = on, refreshing = false) }
         query(gen.incrementAndGet())
     }
 
@@ -131,11 +149,11 @@ class MembersViewModel(
         MemberChanges.events.collect { query(gen.incrementAndGet()) }
     }
 
-    private suspend fun query(mine: Int, started: Long? = null) {
+    private suspend fun query(mine: Int, started: Long? = null, startedIn: Long = lists.generation(), shownKept: Boolean = false) {
         val s = _state.value
         val trainerOnly = role == ActingRole.trainer && !s.all
         if (trainerOnly && s.ownStaffId == null) {
-            _state.update { it.copy(listed = false, results = emptyList(), searched = false, error = null, nextCursor = null, loadingMore = false) }
+            _state.update { it.copy(listed = false, results = emptyList(), searched = false, error = null, nextCursor = null, loadingMore = false, refreshing = false) }
             return
         }
         val term = s.text.trim().ifEmpty { null }
@@ -143,14 +161,19 @@ class MembersViewModel(
             val page = api.members(acting.branchId, role, term, if (trainerOnly) s.ownStaffId else null, null, active = if (s.inactiveOnly) false else null)
             if (mine == gen.get() && started != null) {
                 val ms = (nanoTime() - started) / 1_000_000
-                timing("members.firstRows", ms)
+                // With kept rows, firstRows was reported when they showed; the server's answer is only serverRows.
+                if (!shownKept) timing("members.firstRows", ms)
                 timing("members.serverRows", ms)
             }
-            if (mine == gen.get()) _state.update { it.copy(listed = true, results = page.data, searched = true, error = null, nextCursor = page.page?.takeIf { p -> p.has_more }?.next_cursor, loadingMore = false) }
+            if (mine == gen.get()) {
+                _state.update { it.copy(listed = true, results = page.data, searched = true, error = null, nextCursor = page.page?.takeIf { p -> p.has_more }?.next_cursor, loadingMore = false, refreshing = false) }
+                // Only the first page of the opening query, and only while it is the query on screen, is kept (the cache drops a read begun before a sign-out).
+                if (opening(s)) lists.put(listKey, page.data, startedIn)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (mine == gen.get()) _state.update { it.copy(listed = true, error = errorRef(e), loadingMore = false) }
+            if (mine == gen.get()) _state.update { it.copy(listed = true, error = errorRef(e), loadingMore = false, refreshing = false) }
         }
     }
 }
