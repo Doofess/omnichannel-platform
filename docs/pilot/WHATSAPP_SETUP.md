@@ -64,7 +64,7 @@ Claude Code can read the template's review status and the account's phone number
 ## 3. Limits to know
 
 - A new portfolio can message **250 unique recipients per rolling 24 hours**. The pilot launch loads the whole branch (D119), so many members verifying in the first days can reach this cap. Business verification, or 2,000 delivered high-quality template messages in 30 days, raises it to 2,000. Plan the launch day around this.
-- **Error 131026** means Meta could not deliver the message: typically the number has no WhatsApp, or the person has not accepted WhatsApp's updated terms. The API treats it like any failed send (the member is not told whether the number is registered, D181). After the resend wait the app offers "Didn't get a code? Verify at the desk", and a receptionist or manager approves the member in person (D201).
+- **Error 131026** means Meta could not deliver the message: typically the number has no WhatsApp, or the person has not accepted WhatsApp's updated terms. The API treats it like any failed send (the member is not told whether the number is registered, D181). After a second code and its wait (or at once when that second code is refused for too many attempts) the app offers "Didn't get a code? Verify at reception", and a receptionist or manager approves the member in person (D201, D461, D474).
 - WhatsApp proves control of a WhatsApp account on that number, not of the SIM.
 
 ## 4. 1Password: what to fill in

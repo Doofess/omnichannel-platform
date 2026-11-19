@@ -4766,3 +4766,19 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** the whole-branch review, then a pull request (CI billing: ask the user, bypass or stack); then the next plan, trainer member-first booking (L30).
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-9` (off `docs/change-list-9-decisions`), not pushed yet.
+
+## November 19, 2026 — Claude — L22-L24 review fixes: a refused second code opens reception (D474)
+
+**Changed:** Android `onboarding/PhoneViewModel.kt` (a "send again" refused with `RATE_LIMITED` counts as the second try, no wait) and `PhoneViewModelTest.kt`; Windows `auth/support.ts` (`SendCounts.refused`), `CodeEntry.tsx` (`onRefusedSend`), `SignIn.tsx`, `PhoneSignIn.tsx` and tests in `code.test.tsx`, `phone.test.tsx`, `pin.test.tsx` (the Windows part by a Sonnet worker, its diff read and its suites rerun by me); `docs/DECISIONS.md` (D474 and the implementation note's item 1), `docs/pilot/AUTHENTICATION.md`, `docs/pilot/WHATSAPP_SETUP.md` (still described D388), `docs/FRONTEND_PLAN.md`, `docs/superpowers/plans/2026-11-11-android-change-list.md` (L22 row; a stale clause on L23), `docs/STATUS.md`.
+
+**Decision source:** D474, the user's answer of 2026-11-19 to the one Important finding of the whole-branch review (Opus, fresh context): "Refused resend opens reception (Recommended)". Claude's rulings: a refused first send keeps its wait (D474 covers "send again"); two minor Windows differences stay (a lost verify answer after the second code shows reception before the 60 s end; the quick code reopened after two codes shows the reception button, disabled, while its start runs).
+
+**Not paired (D431):** the Windows code before a PIN (`SetPin`) keeps "send again" and never offers reception, by D461. The Android remembered card has no Windows twin (D379), so it has no counterpart change; the Windows quick code is the nearest screen and follows the same rule. This also holds for the entry above.
+
+**Verification:** Android `PhoneViewModelTest` new test failed first (expected 2, was 1) and passes; `PhoneViewModelTest` 31 and `PhoneScreenTest` 36 pass; `bash scripts/android-gate.sh` exit 0 (`android: tests ok`, 2330 tests, drift, kotlin models, strings and calendar vectors ok). Windows: 5 new tests failed first and pass; `test:desktop` 1415 of 1415; `typecheck` exit 0. Not rerun by hand on the emulator or the Windows app (the refusal needs the server's limit; the tests drive it).
+
+**Open questions / blockers:** none for this piece.
+
+**Next action:** push, open the pull request and run the pre-merge review (CI billing: ask the user, bypass or stack); then the trainer member-first booking plan (L30). D474 is now taken: later branches start at D475.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-9`, not pushed yet.
