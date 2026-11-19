@@ -5,8 +5,8 @@
   "files": [
     {
       "path": ".gitattributes",
-      "bytes": 216,
-      "sha256": "ea38f44f2ef27f20a6789cf451cd981cec743cb5a812ef9a5270660da4b52a93"
+      "bytes": 380,
+      "sha256": "681badd81e45ec24e68e9c909b1d24548ecbb7b658ed19fa8c84e23433a8b936"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -3295,8 +3295,8 @@
     },
     {
       "path": "docs/assets/gymbro/logo.svg",
-      "bytes": 13236,
-      "sha256": "84d20aa863920b77d28647f17bc0d0aa7e7ad70aeb962120d4fffc5e5e7ccb49"
+      "bytes": 13296,
+      "sha256": "10e012bb95d1d37dfbdb95b3e0abe300c9ce378ce33c5699785379da68afb406"
     },
     {
       "path": "docs/superpowers/plans/2026-11-19-gymbro-logo.md",

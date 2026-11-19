@@ -9,3 +9,5 @@ deploy/** text eol=lf
 apps/android/gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
+# The user's design files are kept byte for byte as delivered (D475).
+docs/assets/gymbro/** -text
