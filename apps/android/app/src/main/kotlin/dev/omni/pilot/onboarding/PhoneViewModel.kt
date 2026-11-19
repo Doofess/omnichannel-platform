@@ -72,9 +72,14 @@ data class PhoneState(
     val error: String? = null,
     val phoneError: String? = null,
     val busy: Boolean = false,
+    /** Codes sent to [phone] on this sign-in attempt (D461). */
+    val sends: Int = 0,
 ) {
-    /** D201: reception verifies a person whose code never came, but only once the resend wait is over. */
-    val deskOffered: Boolean get() = step == PhoneStep.Code && countdownSeconds == 0
+    /** D461: "send again" until a second code went to this number. */
+    val resendOffered: Boolean get() = step == PhoneStep.Code && sends < 2
+
+    /** D201, D461 (revises D388): reception verifies a person whose codes never came, only once the second code's wait is over. */
+    val deskOffered: Boolean get() = step == PhoneStep.Code && sends >= 2 && countdownSeconds == 0
 }
 
 /**
@@ -137,7 +142,7 @@ class PhoneViewModel(
             val body = SignInCodeBody(phone_e164 = e164, install_id = installationId(), locale = locale, client = Client.android)
             val issued = calls.run("start:$e164") { key -> api.signInStartCode(body, Mutation(key)) }
             answerLost = false
-            _state.update { it.copy(step = PhoneStep.Code, phone = e164, challengeId = issued.challenge_id) }
+            _state.update { it.copy(step = PhoneStep.Code, phone = e164, challengeId = issued.challenge_id, sends = if (it.phone == e164) it.sends + 1 else 1) }
             countdown.start(secondsUntil(issued.resend_after, clock()))
         } catch (e: CancellationException) {
             throw e
@@ -150,8 +155,11 @@ class PhoneViewModel(
         }
     }
 
-    /** Sends a new code to the same number. */
-    suspend fun resend(locale: Locale) = send(_state.value.phone, locale)
+    /** Sends a new code to the same number, once (D461): ignored after the second code. */
+    suspend fun resend(locale: Locale) {
+        if (!_state.value.resendOffered) return
+        send(_state.value.phone, locale)
+    }
 
     /**
      * Checks [code]. One shot: a good code signs in through [SignInFinisher]; both run in the app scope, so leaving the

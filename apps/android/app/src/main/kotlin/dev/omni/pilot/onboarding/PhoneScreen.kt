@@ -180,18 +180,20 @@ fun PhoneScreen(
                 enabled = code.length == CODE_LENGTH,
                 modifier = Modifier.testTag("verify"),
             )
-            OmniButton(
-                text = str(K.PHONE_RESEND),
-                onClick = {
-                    code = ""
-                    onNoticeSeen()
-                    vm.desk.consumeNotice()
-                    scope.launch { vm.resend(locale) }
-                },
-                variant = ButtonVariant.Secondary,
-                enabled = !state.busy && !countdownRunning,
-                modifier = Modifier.testTag("resend"),
-            )
+            if (state.resendOffered) {
+                OmniButton(
+                    text = str(K.PHONE_RESEND),
+                    onClick = {
+                        code = ""
+                        onNoticeSeen()
+                        vm.desk.consumeNotice()
+                        scope.launch { vm.resend(locale) }
+                    },
+                    variant = ButtonVariant.Secondary,
+                    enabled = !state.busy && !countdownRunning,
+                    modifier = Modifier.testTag("resend"),
+                )
+            }
             if (state.deskOffered) {
                 OmniButton(
                     text = str(K.PHONE_DESK_INSTEAD),

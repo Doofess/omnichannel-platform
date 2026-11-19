@@ -57,7 +57,7 @@ import org.robolectric.RobolectricTestRunner
 class PhoneScreenTest {
     @get:Rule val rule = createComposeRule()
     private lateinit var env: TestEnv
-    private val now = 1_700_000_000_000L
+    private var now = 1_700_000_000_000L
     private val sessionEnded = mutableStateOf(false)
     private var noticeSeen = 0
     private var outerBacks = 0
@@ -295,6 +295,32 @@ class PhoneScreenTest {
         screen()
         sendCode()
         assertEquals(false, exists("desk-instead"))
+    }
+
+    private fun resendEnabled() = exists("resend") && runCatching { rule.onNodeWithTag("resend").assertIsEnabled() }.isSuccess
+
+    private fun deskEnabled() = exists("desk-instead") && runCatching { rule.onNodeWithTag("desk-instead").assertIsEnabled() }.isSuccess
+
+    @Test fun `the first wait ends with send again and no reception`() {
+        screen()
+        sendCode()
+        now += 91_000
+        rule.waitUntil(5_000) { resendEnabled() }
+        assertEquals(false, exists("desk-instead"))
+    }
+
+    @Test fun `the second code replaces send again with reception after its wait`() {
+        screen()
+        sendCode()
+        now += 91_000
+        rule.waitUntil(5_000) { resendEnabled() }
+        rule.onNodeWithTag("resend").performClick()
+        rule.waitUntil(5_000) { !exists("resend") }
+        assertTrue(exists("countdown"))
+        assertEquals(false, exists("desk-instead"))
+        now += 91_000
+        rule.waitUntil(5_000) { deskEnabled() }
+        assertEquals(false, exists("resend"))
     }
 
     private val gal = RememberedAccount("a1", "+972509700001", "גל כהן", null)
