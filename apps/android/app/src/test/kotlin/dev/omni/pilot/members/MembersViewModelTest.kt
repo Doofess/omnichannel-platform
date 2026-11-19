@@ -252,6 +252,48 @@ class MembersViewModelTest {
         vm(ActingRole.manager, lists = lists).load()
     }
 
+    private fun trainerPages() = fake.on("GET", members) { r ->
+        when {
+            "cursor=c1" in r.query -> page(listOf(MemberFixtures.member(id = "late")), next = "c9")
+            "assigned_trainer_id" !in r.query -> page(listOf(MemberFixtures.member(id = "found")), next = "c2")
+            else -> page(listOf(MemberFixtures.member(id = "m1")), next = "c1")
+        }
+    }
+
+    @Test fun `changing the query hides load more until the new answer`() = runBlocking {
+        trainerPages()
+        val v = vm(ActingRole.trainer)
+        v.load()
+        assertEquals("c1", v.state.value.nextCursor)
+        val hold = fake.hold("GET", members, once = true)
+        val job = launch(Dispatchers.Default) { v.setAll(true) }
+        waitReached(hold)
+        assertNull(v.state.value.nextCursor)
+        assertTrue(!v.state.value.loadingMore)
+        hold.release()
+        job.join()
+        assertEquals("c2", v.state.value.nextCursor)
+    }
+
+    @Test fun `a load more that lands after the query changed is dropped`() = runBlocking {
+        trainerPages()
+        val v = vm(ActingRole.trainer)
+        v.load()
+        val hold = fake.hold("GET", members)
+        val all = launch(Dispatchers.Default) { v.setAll(true) }
+        waitReached(hold)
+        // The new answer lands first; the load more (if it goes out at all) lands after it.
+        val moreHold = fake.hold("GET", members)
+        val more = launch(Dispatchers.Default) { v.loadMore() }
+        delay(300)
+        hold.release()
+        all.join()
+        moreHold.release()
+        more.join()
+        assertEquals(listOf("found"), v.state.value.results.map { it.id })
+        assertEquals("c2", v.state.value.nextCursor)
+    }
+
     private suspend fun waitReached(hold: dev.omni.pilot.testing.Hold) = withTimeout(5_000) { while (!hold.isReached) delay(10) }
 
     @Test fun `the kept list shows at once, marked refreshing, then the answer replaces it`() = runBlocking {

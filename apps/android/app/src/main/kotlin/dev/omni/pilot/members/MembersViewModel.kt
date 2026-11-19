@@ -106,20 +106,20 @@ class MembersViewModel(
     /** Types [text]; the list follows [debounceMs] after the last key. A newer key supersedes this call. */
     suspend fun search(text: String) {
         val mine = gen.incrementAndGet()
-        _state.update { it.copy(text = text, refreshing = false) }
+        _state.update { it.copy(text = text, refreshing = false, nextCursor = null, loadingMore = false) }
         if (debounceMs > 0) delay(debounceMs)
         if (mine != gen.get()) return
         query(mine)
     }
 
     suspend fun setAll(on: Boolean) {
-        _state.update { it.copy(all = on, refreshing = false) }
+        _state.update { it.copy(all = on, refreshing = false, nextCursor = null, loadingMore = false) }
         query(gen.incrementAndGet())
     }
 
     suspend fun setInactiveOnly(on: Boolean) {
         if (on && !mayFilterInactive) return
-        _state.update { it.copy(inactiveOnly = on, refreshing = false) }
+        _state.update { it.copy(inactiveOnly = on, refreshing = false, nextCursor = null, loadingMore = false) }
         query(gen.incrementAndGet())
     }
 
@@ -134,7 +134,9 @@ class MembersViewModel(
         _state.update { it.copy(loadingMore = true) }
         try {
             val page = api.members(acting.branchId, role, s.text.trim().ifEmpty { null }, if (trainerOnly) s.ownStaffId else null, cursor, active = if (s.inactiveOnly) false else null)
-            if (mine == gen.get()) {
+            // Belt and braces: a page of another query (text, all, inactive) is dropped even when the generation matches.
+            val sameQuery = _state.value.let { n -> n.text == s.text && n.all == s.all && n.inactiveOnly == s.inactiveOnly }
+            if (mine == gen.get() && sameQuery) {
                 _state.update { it.copy(results = it.results + page.data.filter { m -> it.results.none { r -> r.id == m.id } }, nextCursor = page.page?.takeIf { p -> p.has_more }?.next_cursor, loadingMore = false, error = null) }
             }
         } catch (e: CancellationException) {
