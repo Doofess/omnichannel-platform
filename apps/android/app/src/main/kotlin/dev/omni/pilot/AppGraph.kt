@@ -80,13 +80,13 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             .build()
     }
 
+    /** The kept Members list (D470): memory only, so it is never on disk. Sign-out and session end empty it. */
+    val memberLists = MemberListCache()
+
     /**
      * Stored pictures: decoded in memory, and the downloaded bytes also in `cacheDir/images/`, at most 50 MB, for the
      * signed-in user only (D430). The signed links need no bearer.
      */
-    /** The kept Members list (D470): memory only, so it is never on disk. Sign-out and session end empty it. */
-    val memberLists = MemberListCache()
-
     val images: RemoteImages by lazy {
         RemoteImages(
             http,
