@@ -20,8 +20,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -30,6 +32,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.R
 import dev.omni.pilot.ui.glass.TitleIconName
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
@@ -200,5 +203,50 @@ private fun RoundButton(
             border = BorderStroke(1.dp, if (enabled) c.text else c.border),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text, disabledContentColor = c.muted),
         ) { content() }
+    }
+}
+
+/** WhatsApp's brand colours (D460): its green container and the ink of the words on it. They never follow the organisation's theme. */
+object WhatsAppColors {
+    val Green = Color(0xFF25D366)
+    val Ink = Color(0xFF111111)
+}
+
+/**
+ * Every button that opens WhatsApp (D460): WhatsApp green with WhatsApp's logo (20 dp, never tinted, no description, so a
+ * screen reader reads only the words) before the words, in ink. Sized, elevated and pressed like the primary [OmniButton].
+ * Disabled keeps the same green and ink and fades the whole button instead (a brand logo may not be recoloured).
+ */
+@Composable
+fun WhatsAppButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    busy: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val source = remember { MutableInteractionSource() }
+    val active = enabled && !busy
+    Button(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).pressDepth(source).alpha(if (enabled) 1f else 0.55f),
+        enabled = active,
+        interactionSource = source,
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
+        border = if (active) BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)) else null,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = WhatsAppColors.Green,
+            contentColor = WhatsAppColors.Ink,
+            disabledContainerColor = WhatsAppColors.Green,
+            disabledContentColor = WhatsAppColors.Ink,
+        ),
+    ) {
+        if (busy) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = WhatsAppColors.Ink)
+        } else {
+            Image(painterResource(R.drawable.brand_whatsapp), contentDescription = null, modifier = Modifier.size(20.dp).testTag("button-logo"))
+            Spacer(Modifier.width(8.dp))
+            Text(text, textAlign = TextAlign.Center)
+        }
     }
 }

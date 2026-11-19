@@ -50,6 +50,7 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.glass.OmniDialog
@@ -59,7 +60,7 @@ import kotlinx.coroutines.launch
 /**
  * One appointment, with only the buttons the server allows this viewer (port of `AppointmentDetail.tsx`). Move leaves
  * through [onMove]; cancel and a couple's which-member question are centred pop-ups (D236). Opening WhatsApp is not
- * delivery, so the page only ever says it was opened.
+ * delivery, so the page only ever says it was opened. The contact and reminder buttons are WhatsApp buttons (green, WhatsApp's logo, D460).
  * Tags: `appointment-detail`, `appt-title`, `appt-gone`, `appt-error`, `appt-cancelled`, `appt-member-link`,
  * `appt-partner-link` (staff only; both open the member page), `appt-credit`, `appt-credit-expired`, `appt-outside-hours`, `appt-cancel-reason`, `whatsapp-missing`,
  * `contact-open`, `reminder-open`, `reminder-dialog`, `reminder-member`, `reminder-partner`, `reminder-note`,
@@ -221,12 +222,12 @@ private fun Body(
         when (action) {
             DetailAction.Contact -> extras.contact?.let { contact ->
                 val label = if (contact.destination.value == "branch") K.APPOINTMENTS_MESSAGE_BRANCH else K.APPOINTMENTS_MESSAGE_TRAINER
-                OmniButton(str(label), onClick = { scope.launch { vm.contact() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("contact-open"))
+                WhatsAppButton(str(label), onClick = { scope.launch { vm.contact() } }, modifier = Modifier.testTag("contact-open"))
             }
             DetailAction.Reminder -> {
-                OmniButton(
+                WhatsAppButton(
                     str(K.APPOINTMENTS_REMINDER), onClick = { scope.launch { vm.remind(ctx.lang.name) } },
-                    variant = ButtonVariant.Secondary, modifier = Modifier.testTag("reminder-open"),
+                    modifier = Modifier.testTag("reminder-open"),
                 )
                 // Opening WhatsApp shows the prepared text; nothing here knows whether it was sent.
                 if (extras.reminderOpened) Text(str(K.APPOINTMENTS_REMINDER_OPENED), color = c.text, modifier = Modifier.testTag("reminder-note"))

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import dev.omni.pilot.ui.assertWhatsAppLogo
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.ActingContext
@@ -217,6 +218,8 @@ class TourDetailTest {
             assertTrue(tag, exists(tag))
         }
         assertFalse(exists("tour-call"))
+        rule.assertWhatsAppLogo("tour-whatsapp-he")
+        rule.assertWhatsAppLogo("tour-whatsapp-en")
     }
 
     @Test fun `an erased tour shows the erased line and its marks, but no WhatsApp or correct button`() {

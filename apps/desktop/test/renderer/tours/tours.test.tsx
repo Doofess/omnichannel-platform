@@ -334,6 +334,8 @@ describe('the tour detail', () => {
     const win = vi.spyOn(window, 'open').mockReturnValue(null);
     const { call, pane } = await openDetail(tour(), { preparedTourWhatsapp: () => ({ whatsapp_url: 'https://wa.me/972501234567?text=hi', prepared_text: 'hi', delivery_status: 'not_tracked' }) });
     expect(buttonByText(pane(), 'WhatsApp in Hebrew')).not.toBeNull();
+    expect(buttonByText(pane(), 'WhatsApp in Hebrew')!.classList.contains('btn-whatsapp')).toBe(true); // D460
+    expect(buttonByText(pane(), 'WhatsApp in English')!.classList.contains('btn-whatsapp')).toBe(true);
     await click(must(buttonByText(pane(), 'WhatsApp in English'), 'english'));
     expect(callsOf(call, 'preparedTourWhatsapp')[0]!.slice(1, 4)).toEqual(['b1', 'T1', 'receptionist']);
     expect(callsOf(call, 'preparedTourWhatsapp')[0]![4]).toEqual({ language: 'en' });

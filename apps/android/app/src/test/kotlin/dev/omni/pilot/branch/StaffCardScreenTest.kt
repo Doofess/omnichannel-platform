@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import dev.omni.pilot.ui.assertWhatsAppLogo
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.branch.BranchFixtures.cardPath
@@ -142,6 +143,7 @@ class StaffCardScreenTest {
     @Test fun `with a phone Call dials the tel link and WhatsApp opens the https link`() {
         showCard(BranchFixtures.cardJson(phone = true))
         assertTrue(shown(isolate("050-123-4567")))
+        rule.assertWhatsAppLogo("card-whatsapp")
         tap("card-call")
         tap("card-whatsapp")
         assertEquals(listOf("tel:+972501234567"), dialled)

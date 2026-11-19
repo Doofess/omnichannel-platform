@@ -8,6 +8,7 @@ import { useDateText } from '../calendar/dates';
 import type { ActingRole } from '../calendar/api';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { WhatsAppButton } from '../ui/WhatsAppButton';
 import { CancelTourDialog } from './CancelTourDialog';
 import { GuestDialog } from './GuestDialog';
 import { TourDialog } from './TourDialog';
@@ -194,12 +195,12 @@ export function TourDetail({
         <div className="detail-actions" data-testid="detail-actions">
           {allowed.includes('prepared_whatsapp') && !cancelled ? (
             <>
-              <Button disabled={busy} onClick={() => void whatsapp('he')}>
+              <WhatsAppButton disabled={busy} onClick={() => void whatsapp('he')}>
                 {t('tours.whatsappHe')}
-              </Button>
-              <Button disabled={busy} onClick={() => void whatsapp('en')}>
+              </WhatsAppButton>
+              <WhatsAppButton disabled={busy} onClick={() => void whatsapp('en')}>
                 {t('tours.whatsappEn')}
-              </Button>
+              </WhatsAppButton>
             </>
           ) : null}
           {allowed.includes('edit_guest') ? <Button onClick={() => setDialog('guest')}>{t('tours.correct')}</Button> : null}

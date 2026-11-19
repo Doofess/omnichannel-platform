@@ -142,6 +142,7 @@ describe('branch section', () => {
     expect(hrefs).toContain('https://waze.com/ul?ll=32.07,34.78&navigate=yes');
     expect(hrefs).toContain('https://www.google.com/maps/search/?api=1&query=32.07,34.78');
     expect(hrefs).toContain('https://wa.me/97235550101');
+    expect(host.querySelector('a[href="https://wa.me/97235550101"]')!.classList.contains('btn-whatsapp')).toBe(true); // D460
     expect(hrefs.some((h) => h?.includes('apple'))).toBe(false);
   });
 
@@ -157,6 +158,7 @@ describe('branch section', () => {
     expect(row(host, 'S2')).not.toBeNull(); // the list stays
     expect(pane.textContent).toContain('050-123-4567');
     expect(pane.querySelector('a[href="https://instagram.com/dana"]')).not.toBeNull();
+    expect(pane.querySelector('a[href="https://wa.me/972501234567"]')!.classList.contains('btn-whatsapp')).toBe(true); // D460
     expect(pane.querySelector('a[href^="tel:"]')).toBeNull();
     // Back to the branch page.
     await click(buttonByText(host, 'Branch'));

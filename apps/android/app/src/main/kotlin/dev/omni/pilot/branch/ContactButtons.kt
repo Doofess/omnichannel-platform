@@ -17,6 +17,7 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.OmniMarkButton
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.isolate
@@ -36,7 +37,7 @@ data class MapMarks(@DrawableRes val google: Int? = null, @DrawableRes val waze:
 }
 
 /**
- * WhatsApp (the branch's own number, D411), the customer-service call (dialler, the number isolated), and Google Maps / Waze.
+ * WhatsApp (the branch's own number, D411; a WhatsApp-green button with WhatsApp's logo, D460), the customer-service call (dialler, the number isolated), and Google Maps / Waze.
  * A button shows only when its data is there and, for links, is `https://`. A map app with a mark in [marks] is a round
  * button with that mark and no words, its name as the label, in one row with the other round one; a map app without a mark
  * keeps its word button. Tags `branch-whatsapp`, `branch-call-customer-service`, `branch-map-google`, `branch-map-waze`.
@@ -49,7 +50,7 @@ fun ContactButtons(info: BranchInfo, links: ExternalLinks, modifier: Modifier = 
     )
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         info.whatsapp_url?.takeIf { isHttps(it) }?.let { url ->
-            OmniButton(str(K.BRANCH_CONTACT_WHATS_APP), onClick = { links.open(url) }, modifier = Modifier.testTag("branch-whatsapp"))
+            WhatsAppButton(str(K.BRANCH_CONTACT_WHATS_APP), onClick = { links.open(url) }, modifier = Modifier.testTag("branch-whatsapp"))
         }
         info.phones.customer_service?.let { p ->
             OmniButton(

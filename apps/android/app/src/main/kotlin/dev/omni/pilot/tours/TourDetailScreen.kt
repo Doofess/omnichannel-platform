@@ -44,6 +44,7 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.formatPhone
@@ -54,7 +55,7 @@ import kotlinx.coroutines.launch
 /**
  * One tour. The buttons are exactly the server's `allowed_actions`; a role that may only read sees none. The guest's name
  * and phone are shown while they exist, and the erased line replaces them afterwards (D398). WhatsApp opens a prepared
- * message in Hebrew or English; there is no call button (D403). Tags: `tour-detail`, `tour-detail-time`, `tour-gone`,
+ * message in Hebrew or English; there is no call button (D403). Both WhatsApp buttons are WhatsApp-green with WhatsApp's logo (D460). Tags: `tour-detail`, `tour-detail-time`, `tour-gone`,
  * `tour-erased`, `tour-whatsapp-he`, `tour-whatsapp-en`, `tour-move-open`, `tour-cancel-open`, `tour-correct-open`,
  * `tour-attended-came`/`-didnt`/`-unmarked`, `tour-joined-yes`/`-no`, `tour-joined-auto`, and the windows `tour-cancel-dialog`,
  * `tour-move-dialog`, `tour-correct-dialog` with `tour-reason-<wire>`, `tour-cancel-note`.
@@ -84,8 +85,8 @@ fun TourDetailScreen(vm: TourDetailViewModel, modifier: Modifier = Modifier) {
                 if (vm.offers(TourAllowedAction.PREPARED_WHATSAPP) && t.guest != null) {
                     MutedText(str(K.TOURS_WHATSAPP))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OmniButton(str(K.TOURS_WHATSAPP_HE), onClick = { scope.launch { vm.whatsapp("he") } }, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("tour-whatsapp-he"))
-                        OmniButton(str(K.TOURS_WHATSAPP_EN), onClick = { scope.launch { vm.whatsapp("en") } }, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("tour-whatsapp-en"))
+                        WhatsAppButton(str(K.TOURS_WHATSAPP_HE), onClick = { scope.launch { vm.whatsapp("he") } }, modifier = Modifier.weight(1f).testTag("tour-whatsapp-he"))
+                        WhatsAppButton(str(K.TOURS_WHATSAPP_EN), onClick = { scope.launch { vm.whatsapp("en") } }, modifier = Modifier.weight(1f).testTag("tour-whatsapp-en"))
                     }
                 }
                 if (vm.offers(TourAllowedAction.MARK)) {

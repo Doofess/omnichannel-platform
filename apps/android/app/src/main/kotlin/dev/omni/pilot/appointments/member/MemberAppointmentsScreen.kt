@@ -59,6 +59,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.Segmented
 import dev.omni.pilot.ui.contentBottomPadding
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -148,10 +149,9 @@ private fun MemberTop(state: MemberAppointmentsState, onBookSelf: () -> Unit) {
         } else {
             MutedText(str(K.APPOINTMENTS_NO_TRAINER), Modifier.testTag("no-trainer"))
             state.branchWhatsapp?.let { url ->
-                OmniButton(
+                WhatsAppButton(
                     str(K.APPOINTMENTS_MESSAGE_BRANCH),
                     onClick = { runCatching { uri.openUri(url) } },
-                    variant = ButtonVariant.Secondary,
                     modifier = Modifier.testTag("message-branch"),
                 )
             }

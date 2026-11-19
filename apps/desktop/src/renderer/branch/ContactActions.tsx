@@ -1,6 +1,7 @@
 import type { BranchInfo, BranchPhone } from '@omni/api-contract';
 import { formatPhone } from '@omni/client-core';
 import { useT } from '../app/Providers';
+import { WhatsAppLink } from '../ui/WhatsAppButton';
 import { CopyButton } from './CopyButton';
 
 function PhoneRow({ label, phone }: { label: string; phone: BranchPhone }) {
@@ -38,9 +39,7 @@ export function ContactActions({ info }: { info: BranchInfo }) {
       {customer_service ? <PhoneRow label={t('branch.customerService')} phone={customer_service} /> : null}
       {info.whatsapp_url ? (
         <div className="ca-row">
-          <a className="btn btn-primary" href={info.whatsapp_url} target="_blank" rel="noreferrer">
-            {t('branch.contactWhatsApp')}
-          </a>
+          <WhatsAppLink href={info.whatsapp_url}>{t('branch.contactWhatsApp')}</WhatsAppLink>
         </div>
       ) : null}
     </div>

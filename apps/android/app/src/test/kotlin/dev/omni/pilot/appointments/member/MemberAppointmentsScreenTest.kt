@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.omni.pilot.ui.assertWhatsAppLogo
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.page
@@ -95,6 +96,7 @@ class MemberAppointmentsScreenTest {
     @Test fun `without a trainer the note shows and the message button only for an https link`() {
         show(trainer = false, whatsapp = "https://wa.me/972501234567")
         rule.waitUntil(5_000) { exists("no-trainer") && exists("message-branch") }
+        rule.assertWhatsAppLogo("message-branch")
         assertTrue(!exists("book-self"))
     }
 

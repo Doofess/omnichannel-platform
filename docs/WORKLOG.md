@@ -4738,3 +4738,17 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** review the new head, then the user's choice of how PR 139 merges.
 
 **Commit or PR / uncommitted work:** branch `feat/theme-follow-device`, PR 139.
+
+## November 19, 2026 — Claude — L20 WhatsApp buttons, built and waiting for the logo (D460)
+
+**Changed:** `docs/DECISIONS.md` (D460), `docs/superpowers/plans/2026-11-18-android-change-list-7.md` (new, part 7), `docs/pilot/MAP_BRAND_REQUESTS.md` (new, the Google Maps and Waze request drafts), the L20 row of `docs/superpowers/plans/2026-11-11-android-change-list.md`. Android: `ui/Button.kt` (`WhatsAppColors`, `WhatsAppButton`), the seven WhatsApp buttons in `branch/ContactButtons.kt`, `branch/StaffCardScreen.kt`, `appointments/detail/AppointmentDetailScreen.kt`, `appointments/member/MemberAppointmentsScreen.kt` and `tours/TourDetailScreen.kt`, with `ui/WhatsAppButtonTest.kt` and one assertion in each screen test. Windows: `ui/WhatsAppButton.tsx` (`WhatsAppButton`, `WhatsAppLink`), `ui/ui.css`, the buttons in `branch/ContactActions.tsx`, `branch/StaffCard.tsx`, `tours/TourDetail.tsx` and `calendar/DetailPane.tsx`, with `test/renderer/ui/whatsAppButton.test.tsx` and assertions in the branch, tours and actions tests. Built by two Sonnet workers; I read both diffs.
+
+**Decision source:** the user's answers of 2026-11-18, quoted in D460. The brands' rules come from their own pages, read on 2026-11-18. That is research, not a decision.
+
+**Verification:** the workers' runs only; I have not rerun them myself. Android: the six touched test classes, 82 passed; `bash scripts/android-gate.sh` passed (2328 tests, debug APK, drift checks). Windows: `pnpm --filter @omni/desktop test` 1398 passed (101 files); `tsc -p apps/desktop/tsconfig.web.json` clean; `pnpm --filter @omni/desktop build` built. All of these ran with the placeholder logo.
+
+**Open questions / blockers:** the logo. The user downloads WhatsApp's logo package from https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/ (accepting WhatsApp's brand terms is the user's) and names its path. Until then two untracked placeholders, marked "STAND-IN, NOT FOR COMMIT", sit in the worktree: `apps/android/app/src/main/res/drawable/brand_whatsapp.xml` and `apps/desktop/src/renderer/ui/brand/whatsapp.svg`. The commit below does not compile without them. The user sends the map requests (the drafts).
+
+**Next action:** plan part 7, task 2 (the official files in place of the placeholders, the green read from the file, a trademark line in `docs/THIRD_PARTY_NOTICES.md`), then task 5 (my own checks, the emulator and the Windows dev app, docs, PR).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-8` in the worktree `.claude/worktrees/brand-buttons`, local commits only (not pushed).

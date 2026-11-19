@@ -29,6 +29,23 @@ svg[data-mirror='rtl']:dir(rtl) {
 .btn-primary:focus-visible {
   outline-color: var(--text);
 }
+/* D460: WhatsApp's own green with ink text, fixed under every theme and in dark mode. */
+:root {
+  --whatsapp-green: #25d366;
+  --whatsapp-ink: #111111;
+}
+.btn-whatsapp {
+  background: var(--whatsapp-green);
+  color: var(--whatsapp-ink);
+}
+.btn-whatsapp:focus-visible {
+  outline-color: var(--text);
+}
+.btn-logo {
+  inline-size: 18px;
+  block-size: 18px;
+  flex: none;
+}
 .btn-secondary {
   background: transparent;
   border-color: var(--text);
@@ -42,6 +59,9 @@ svg[data-mirror='rtl']:dir(rtl) {
   }
   .btn-primary:hover:not(:disabled) {
     background: color-mix(in oklch, var(--accent), black 10%);
+  }
+  .btn-whatsapp:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--whatsapp-green), black 10%);
   }
   .btn-secondary:hover:not(:disabled),
   .btn-quiet:hover:not(:disabled) {
