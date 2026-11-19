@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 37897,
-      "sha256": "8f23045795c6014e5fd6d2287e4e8c19c706cc155ca394196894918faae95ffe"
+      "bytes": 39889,
+      "sha256": "23adcc8eb44427390baf273ba6e9d86ed6b79919ee53296a899fc54cf07842e9"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 766511,
-      "sha256": "e6a92c0fe02b90c3806b0f2e58efedc50bdd08e84da91891f0975574650e7204"
+      "bytes": 773822,
+      "sha256": "87720505c60ff4e44956d3a7d6d52d03e3d68f629062f24fe81ce74bf9941922"
     },
     {
       "path": "FILE_MANIFEST.json",
