@@ -4886,3 +4886,52 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** review the new head and record it; ask the user: bypass or stack.
 
 **Commit or PR / uncommitted work:** branch `feat/trainer-books-member-first`, PR #141.
+
+## November 19, 2026 — Claude — The GymBro plate: logo and app icons (D475)
+
+**Changed:**
+- Android:
+  - `res/mipmap-*/ic_launcher_foreground.png` (the user's files, unchanged), `mipmap-anydpi-v26/ic_launcher.xml` and the new `ic_launcher_round.xml` (background `#111111`, the foreground, a monochrome layer);
+  - `drawable/ic_launcher_monochrome.xml` (the one-colour plate for themed icons);
+  - `drawable-*/brand_gymbro_logo.png` (112 dp, resized from `logo-1024.png`);
+  - `AndroidManifest.xml` (`roundIcon`), `ui/Wordmark.kt` (the plate, accessible name `GymBro`);
+  - tests: `LauncherIconTest.kt` (new) and `PhoneScreenTest.kt`;
+  - the stand-in `drawable-nodpi/android_icon_*.png` are removed.
+- Windows:
+  - `build/icon.ico` (the user's file, unchanged) and `electron-builder.yml` (`win.icon`, the NSIS installer, uninstaller and header icons);
+  - `.gitignore` (re-includes `build/`, which the root ignores);
+  - `ui/brand/gymbro-logo.svg` (the user's `logo.svg`), `auth/AuthCard.tsx` and `auth/auth.css` (the plate, 112 px, `alt="GymBro"`);
+  - tests: `signin.test.tsx`, `packaging.test.ts` and `e2e/launch.spec.ts`.
+- Docs:
+  - `docs/assets/gymbro/` (`logo.svg`, `icon.svg`, `icon-small.svg`, `icon-1024.png`, `icon-ios-1024.png`, unchanged);
+  - `DECISIONS.md` (D475 and its implementation note), `FRONTEND_PLAN.md`, `pilot/LAUNCH_READINESS.md` (O19), `STATUS.md`;
+  - the plan `docs/superpowers/plans/2026-11-19-gymbro-logo.md`.
+
+**Decision source:** the user supplied the logo and icons and pointed to the project folder (2026-11-19). AskUserQuestion answers: the plate replaces the word on sign-in, a one-colour plate for themed icons, and the work now beside L28. The sizes, the one-colour layer's geometry and the Windows window icon are Claude's rulings, listed in D475's implementation note.
+
+**Not paired (D431):** nothing. Both apps show the plate on sign-in. Android has the launcher, round and themed icons; Windows has the exe and installer icons.
+
+**Verification:**
+- Android: `bash scripts/android-gate.sh` exit 0 (`android: 2384 tests passed`).
+  - The new tests failed first: `Unresolved reference 'ic_launcher_round'`, and `PhoneScreenTest` expected the image and found the text.
+- Windows:
+  - `test:desktop` 1446/1446 and typecheck 0.
+  - The new tests failed first: `expected 'P' to be 'IMG'` and `expected undefined to be 'build/icon.ico'`.
+  - The e2e `launch.spec.ts` passes.
+  - A packaged `electron-builder --win --dir` build shows the plate as the exe icon. The installer and the Start menu shortcut were not checked.
+- By hand, on the emulator:
+  - The launcher icon shows the plate.
+  - With themed icons on, the one-colour plate shows.
+  - The Hebrew sign-in screen shows the plate in light and dark, not mirrored.
+  - At 360 x 640 dp and 200% font, the phone field and the button stay on screen.
+- By hand, in the built Windows app (screenshots at 1024 x 640):
+  - The GymBro look shows the plate in light and dark.
+  - The card is 448 px tall.
+  - Gold's look shows no plate and no gap.
+- Not checked: English on the phone, because the language before sign-in follows the device.
+
+**Open questions / blockers:** the user's look at both apps before the merge.
+
+**Next action:** PR, then the pre-merge review. Then ask the user: bypass or stack (Actions minutes).
+
+**Commit or PR / uncommitted work:** branch `feat/gymbro-logo`, commits `ad82b352` (Android) and `b5b6045c` (Windows), and the docs commit.

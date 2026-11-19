@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 375808,
-      "sha256": "7cfabf8dbf33c42a977ae705ae67af767b329b00920b2ce9f980c63bdd2d19fc"
+      "bytes": 378134,
+      "sha256": "c77a6caf8c081b526096441441b90b215dfa46afa7537af5b44e584a0ffb6300"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 79738,
-      "sha256": "fdabee2846da166db613bb15bce75553c9bbf0c74d829d83bd143b3b48c27f8a"
+      "bytes": 79921,
+      "sha256": "495b563133a46c1ccadda281bcf20eb8233d872a2d90062b2bee47be9938d861"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 72459,
-      "sha256": "e9aed67b792f5fa62688be1579a57849327ca0fddff7284b5b1bc17f7e6e862a"
+      "bytes": 72623,
+      "sha256": "6a4e912c26a97c570ced08da484ad3de6a95726fae8b677d74930a1de69d733b"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 95023,
-      "sha256": "f1e10eba3108c7629117339a17f226f2dab72591d091d9d48a5c558df881e272"
+      "bytes": 95293,
+      "sha256": "b408994c08d0f5ac432a0255bad05613efc517a48fb98d9ad6bfb646bb358137"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 763061,
-      "sha256": "658c051662a783fcaa41ee6013d8ae72af6b3e2499d61b49c8d307d09e320a78"
+      "bytes": 766511,
+      "sha256": "e6a92c0fe02b90c3806b0f2e58efedc50bdd08e84da91891f0975574650e7204"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3272,6 +3272,36 @@
       "path": "docs/superpowers/plans/2026-11-19-android-change-list-9-hebrew-review.md",
       "bytes": 27472,
       "sha256": "fd904d001ad16e4e1f3d9d3b98a3ff78db1854ff259a4ebffa7a75d69bda5fbf"
+    },
+    {
+      "path": "docs/assets/gymbro/icon-1024.png",
+      "bytes": 101512,
+      "sha256": "e8607ba04d1148a75e58fab13cf080db697d45135c28af87a25829dd40e8a839"
+    },
+    {
+      "path": "docs/assets/gymbro/icon-ios-1024.png",
+      "bytes": 111458,
+      "sha256": "4bcc069540320e97de8cb14e5bc5fba78ddf7face08fb15ee062ed32e47dcbd1"
+    },
+    {
+      "path": "docs/assets/gymbro/icon-small.svg",
+      "bytes": 1571,
+      "sha256": "26e45ad3f5092abbb71926e894b57ed8d614cb343a211ae2dbfad9f24920d191"
+    },
+    {
+      "path": "docs/assets/gymbro/icon.svg",
+      "bytes": 13297,
+      "sha256": "89804d5a2124cb225ccecc78c517dab2425a463e0f258e21595870d00e244810"
+    },
+    {
+      "path": "docs/assets/gymbro/logo.svg",
+      "bytes": 13236,
+      "sha256": "84d20aa863920b77d28647f17bc0d0aa7e7ad70aeb962120d4fffc5e5e7ccb49"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-19-gymbro-logo.md",
+      "bytes": 10972,
+      "sha256": "a751448960636063a23554fcbfbc3488e759a9a0b6e072492ebe334edca57482"
     }
   ]
 }
