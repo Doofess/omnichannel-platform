@@ -117,13 +117,13 @@ fun AppointmentDetailScreen(
         OmniDialog(title = str(K.APPOINTMENTS_REMINDER), onDismiss = vm::dismissChoosing, testTag = "reminder-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(str(K.APPOINTMENTS_REMINDER_WHO), color = LocalOmniColors.current.text)
-                OmniButton(
+                WhatsAppButton(
                     loaded.member.display_name.orEmpty(), onClick = { scope.launch { vm.reminder(loaded.member.id, language) } },
-                    variant = ButtonVariant.Secondary, modifier = Modifier.testTag("reminder-member"),
+                    modifier = Modifier.testTag("reminder-member"),
                 )
-                OmniButton(
+                WhatsAppButton(
                     loaded.partner_display_name.orEmpty(), onClick = { scope.launch { vm.reminder(loaded.partner_member_id, language) } },
-                    variant = ButtonVariant.Secondary, modifier = Modifier.testTag("reminder-partner"),
+                    modifier = Modifier.testTag("reminder-partner"),
                 )
             }
         }

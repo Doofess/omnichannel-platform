@@ -246,12 +246,12 @@ export function DetailPane({
       {choosing && fresh?.partner_member_id ? (
         <div className="detail-choose">
           <p className="appt-note">{t('appointments.reminderWho')}</p>
-          <Button disabled={reminding} onClick={() => void remind(fresh.member.id)}>
+          <WhatsAppButton disabled={reminding} onClick={() => void remind(fresh.member.id)}>
             {fresh.member.display_name ?? ''}
-          </Button>
-          <Button disabled={reminding} onClick={() => void remind(fresh.partner_member_id!)}>
+          </WhatsAppButton>
+          <WhatsAppButton disabled={reminding} onClick={() => void remind(fresh.partner_member_id!)}>
             {fresh.partner_display_name ?? ''}
-          </Button>
+          </WhatsAppButton>
         </div>
       ) : null}
       {opened ? (

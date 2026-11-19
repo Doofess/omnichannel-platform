@@ -162,6 +162,8 @@ class AppointmentDetailScreenTest {
         rule.waitUntil(5_000) { exists("reminder-dialog") }
         rule.onNodeWithTag("reminder-member").assertTextContains("Dana")
         rule.onNodeWithTag("reminder-partner").assertTextContains("Gal")
+        rule.assertWhatsAppLogo("reminder-member") // D460
+        rule.assertWhatsAppLogo("reminder-partner")
         rule.onNodeWithTag("reminder-partner").performClick()
         rule.waitUntil(5_000) { exists("reminder-note") }
         rule.onNodeWithTag("reminder-note").assertTextContains(hebrew(K.APPOINTMENTS_REMINDER_OPENED))
