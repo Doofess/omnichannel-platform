@@ -243,6 +243,41 @@ describe('the kept member list', () => {
     expect(readMemberList(key)?.[0]?.display_name).toBe('Dana Levi');
   });
 
+  it('a refresh after an edit keeps the edited row, not the kept copy', async () => {
+    const changed = { ...dana, display_name: 'Dana Changed' } as Member;
+    keepMemberList(key, [dana]);
+    let gate = defer<unknown>();
+    let calls = 0;
+    installApi({ members: () => (++calls === 1 ? { data: [dana], page: null } : gate.promise) });
+    let edit!: () => void;
+    let bump!: () => void;
+    function Editing() {
+      const [fresh, setFresh] = useState<Member | null>(null);
+      const [refreshKey, setRefreshKey] = useState(0);
+      edit = () => setFresh(changed);
+      bump = () => setRefreshKey(1);
+      return (
+        <Providers me={en as never}>
+          <MemberList accountId="A1" branchId="b1" role="trainer" ownStaffId="S1" selectedId={null} fresh={fresh} refreshKey={refreshKey} onPick={() => {}} />
+        </Providers>
+      );
+    }
+    const host = render(<Editing />);
+    await flush();
+    expect(names(host)).toEqual(['Dana Levi']);
+    await act(async () => edit());
+    await flush();
+    expect(names(host)).toEqual(['Dana Changed']);
+    await act(async () => bump());
+    await flush();
+    expect(names(host)).toEqual(['Dana Changed']);
+    expect(mark(host)).not.toBeNull();
+    await act(async () => gate.resolve({ data: [changed, omer], page: null }));
+    await flush();
+    expect(names(host)).toEqual(['Dana Changed', 'Omer Bar']);
+    expect(mark(host)).toBeNull();
+  });
+
   it('the Hebrew mark reads הרשימה מתעדכנת…', async () => {
     keepMemberList(key, [dana]);
     const gate = defer<unknown>();

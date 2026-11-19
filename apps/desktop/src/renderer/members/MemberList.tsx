@@ -79,10 +79,14 @@ export function MemberList({
   // Whose rows are on screen: another account, branch or acting role never sees them while its own answer is out (D380).
   const owner = `${accountId ?? ''}|${branchId}|${role}`;
   const shownFor = useRef(owner);
+  // The list (owner and query) the rows on screen belong to; a re-run for the same list (an edit's refresh) keeps them instead of the kept copy.
+  const shownList = useRef<string | null>(null);
+  const rowsOf = `${owner}|${queryKey}`;
 
   useEffect(() => {
     if (shownFor.current !== owner) {
       shownFor.current = owner;
+      shownList.current = null;
       setMembers(null);
     }
     if (waiting) {
@@ -97,7 +101,10 @@ export function MemberList({
     setNext(null);
     setPaging(false);
     setRefreshing(kept !== undefined);
-    if (kept) setMembers(kept);
+    if (kept && shownList.current !== rowsOf) {
+      setMembers(kept);
+      shownList.current = rowsOf;
+    }
     void fetchMembers(branchId, role, query).then((r) => {
       if (mine !== seq.current) return;
       setRefreshing(false);
@@ -106,6 +113,7 @@ export function MemberList({
       // kept entry; without any kept rows it shows an empty list as before.
       if (r.ok) {
         setMembers(r.data.data);
+        shownList.current = rowsOf;
         if (keptKey) keepMemberList(keptKey, r.data.data, startedIn);
       } else {
         const s = 'problem' in r ? r.problem.status : 0;
