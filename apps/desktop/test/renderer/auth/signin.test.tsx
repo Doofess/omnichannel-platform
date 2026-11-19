@@ -180,11 +180,13 @@ describe('sign-in', () => {
     expect(host.textContent).toContain('no longer remembers you');
   });
 
-  it('without the brand key the page shows the GymBro name on a GymBro document', async () => {
+  it('without the brand key the page shows the GymBro logo on a GymBro document', async () => {
     const { host } = await mount();
     const logo = host.querySelector('.auth-wordmark');
     expect(logo?.tagName).toBe('IMG');
     expect(logo?.getAttribute('alt')).toBe('GymBro');
+    // A picture in Electron can be dragged out as a file; the logo is not something to take away.
+    expect(logo?.getAttribute('draggable')).toBe('false');
     expect(document.documentElement.dataset.brand).toBe('gymbro');
   });
 

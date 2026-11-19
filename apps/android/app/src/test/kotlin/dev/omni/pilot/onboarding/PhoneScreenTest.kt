@@ -149,7 +149,7 @@ class PhoneScreenTest {
         assertEquals(false, exists("sign-out"))
     }
 
-    @Test fun `on the code step the name stays and the heading and the legal line go`() {
+    @Test fun `on the code step the logo stays and the heading and the legal line go`() {
         screen()
         sendCode()
         assertTrue(exists("wordmark"))

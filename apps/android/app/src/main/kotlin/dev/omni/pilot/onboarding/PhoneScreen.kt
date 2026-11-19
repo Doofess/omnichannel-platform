@@ -96,7 +96,7 @@ fun PhoneScreen(
             MutedText(str(K.PHONE_NEUTRAL))
         },
     ) {
-        // Air above the name: it is the one heavy element and should not sit against the status bar.
+        // Air above the logo: it is the one heavy element and should not sit against the status bar.
         Wordmark(Modifier.padding(top = 40.dp))
         if (state.step == PhoneStep.Enter) {
             Text(
