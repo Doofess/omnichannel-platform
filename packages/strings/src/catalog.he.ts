@@ -418,6 +418,7 @@ export const he: Record<StringKey, HeEntry> = {
   'members.title': 'מתאמנים',
   'members.allMembers': 'כל המתאמנים',
   'members.inactiveOnly': 'רק לא פעילים',
+  'members.refreshing': 'הרשימה מתעדכנת…',
   'memberAdmin.register': 'רישום מתאמן',
   'memberAdmin.registerTitle': 'רישום מתאמן חדש',
   'memberAdmin.clientNumber': 'מספר לקוח',
