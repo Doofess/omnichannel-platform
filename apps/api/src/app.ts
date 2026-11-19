@@ -4,7 +4,7 @@ import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { clientVersionMiddleware } from './http/client-version.js';
 import { toProblem } from './http/problem.js';
-import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
+import { authAndActorMiddleware } from './auth/actor.js';
 import { operationsRoutes } from './ops/routes.js';
 import { admissionRoutes } from './routes/admission.js';
 import { cardRoutes } from './routes/cards.js';
@@ -39,6 +39,7 @@ import type { JwtVerifier } from './auth/jwt.js';
 import type { SessionMinter } from './auth/session-minter.js';
 import type { SessionInfo } from './auth/session.js';
 import type { ObjectStore } from './media/store.js';
+import { timingMiddleware } from './obs/timing.js';
 import type { CodeSender } from './verification/code-sender.js';
 import type { PublicLimit, PublicLimitName } from './verification/public-limits.js';
 
@@ -113,6 +114,8 @@ function isPublicRoute(method: string, path: string): boolean {
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
+  app.use('*', timingMiddleware(deps.env.API_TIMING === '1'));
+
   app.use('*', async (c, next) => {
     const inbound = c.req.header('x-request-id');
     const requestId = inbound !== undefined && UUID.test(inbound) ? inbound : crypto.randomUUID();
@@ -128,16 +131,13 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 
   // One guard in front of everything under /api/v1: a route mounted later is authenticated by default.
   // The only way out is the explicit allowlist below; adding to it is a deliberate act.
-  const authenticate = authMiddleware(deps);
-  const resolveActor = actingRoleMiddleware(deps);
+  const authenticate = authAndActorMiddleware(deps);
   app.use('/api/v1/*', async (c, next) => {
     if (isPublicRoute(c.req.method, c.req.path)) {
       await next();
       return;
     }
-    await authenticate(c, async () => {
-      await resolveActor(c, next);
-    });
+    await authenticate(c, next);
   });
   app.route('/api/v1/operations', operationsRoutes(deps));
   app.route('/api/v1/auth/desktop', desktopAuthRoutes(deps));

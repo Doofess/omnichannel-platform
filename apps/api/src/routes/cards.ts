@@ -19,6 +19,7 @@ import { withActor } from '../db/client.js';
 import { UUID, jsonObject, parseBody } from '../http/body.js';
 import { LinkInvalidError } from '../http/problem.js';
 import { ok, okList } from '../http/respond.js';
+import { timed } from '../obs/timing.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { nowOf, ts } from './booking-read.js';
 
@@ -66,21 +67,23 @@ export function cardRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.get(base, async (c) => {
     const actor = c.get('actor');
     const staffId = param(c, 'staff_id');
-    const data = await withActor(deps.db, actor, (tx) => readCard(tx, actor, staffId));
+    const data = await timed('card', () => withActor(deps.db, actor, (tx) => readCard(tx, actor, staffId)));
     if (data === null) throw new DomainError('NOT_FOUND');
-    return ok(c, { card: await renderCard(deps.store, data, now(deps)) });
+    return ok(c, { card: await timed('sign', () => renderCard(deps.store, data, now(deps))) });
   });
 
   // The caller's own card in the owner view, whatever the acting role (plan 17, ruling 1). An account with no live
   // trainer or consultant grant here has no card: NOT_FOUND, same as a member. Registered before :staff_id routes.
   routes.get('/branches/:branch_id/me/card', async (c) => {
     const actor = c.get('actor');
-    const data = await withActor(deps.db, actor, async (tx) => {
-      const staffId = (await loadViewer(tx, actor)).staffId;
-      return staffId === null ? null : readCard(tx, actor, staffId);
-    });
+    const data = await timed('card', () =>
+      withActor(deps.db, actor, async (tx) => {
+        const staffId = (await loadViewer(tx, actor)).staffId;
+        return staffId === null ? null : readCard(tx, actor, staffId);
+      }),
+    );
     if (data === null) throw new DomainError('NOT_FOUND');
-    return ok(c, { card: await renderCard(deps.store, data, now(deps)) });
+    return ok(c, { card: await timed('sign', () => renderCard(deps.store, data, now(deps))) });
   });
 
   routes.patch(base, async (c) => {

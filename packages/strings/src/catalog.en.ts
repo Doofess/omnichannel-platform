@@ -330,6 +330,7 @@ export const en = {
   'members.title': 'Members',
   'members.allMembers': 'All members',
   'members.inactiveOnly': 'Inactive only',
+  'members.refreshing': 'Updating the list…',
   'memberAdmin.register': 'Register member',
   'memberAdmin.registerTitle': 'Register a member',
   'memberAdmin.clientNumber': 'Client number',

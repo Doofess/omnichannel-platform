@@ -4,7 +4,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
 import type { ActingRole, ActorContext, Tx } from '../db/client.js';
-import { loadViewer, memberDirectory, packageKindOf, type Viewer } from '../booking/load.js';
+import { memberDirectory, packageKindOf, type Viewer } from '../booking/load.js';
+import { timed } from '../obs/timing.js';
 
 // The Member card (plan 14, section 5.5). Every query runs inside withActor, so RLS decides which members and which
 // packages the actor sees; this file only decides what part of a visible member is shown (credit, D133).
@@ -138,11 +139,19 @@ export async function loadMemberViews(
   tail: SQL,
   today: Temporal.PlainDate,
 ): Promise<Member[]> {
-  const viewer = await loadViewer(tx, actor);
-  const rows = await tx.execute<MemberCardRow>(sql`
-    select ${MEMBER_COLUMNS} from ${MEMBER_FROM}
+  // The viewer's own id rides on the main query (one initplan, no statement of its own); the pre-route has set the actor.
+  const viewerColumn = actor.role === 'member' ? sql`(select app.actor_member_id()::text)` : sql`(select app.actor_staff_id()::text)`;
+  const rows = await timed('main', () => tx.execute<MemberCardRow & { viewer_id: string | null }>(sql`
+    select ${MEMBER_COLUMNS}, ${viewerColumn} as viewer_id from ${MEMBER_FROM}
     where ${where.length === 0 ? sql`true` : sql.join([...where], sql` and `)}
-    ${tail}`);
+    ${tail}`));
+  if (rows.length === 0) return [];
+  const role = actor.role as Viewer['role'];
+  const viewerId = rows[0]?.viewer_id ?? null;
+  const viewer: Viewer =
+    role === 'member'
+      ? { role, accountId: actor.accountId, staffId: null, memberId: viewerId }
+      : { role, accountId: actor.accountId, staffId: viewerId, memberId: null };
   // A member reads only themselves, whatever the row policies show.
   const visible = rows.filter((r) => viewer.role !== 'member' || viewer.memberId === r.id);
   // A member cannot read staff rows; their own trainer's name comes from the member provider directory (definer).
@@ -151,10 +160,10 @@ export async function loadMemberViews(
     for (const r of visible) if (r.trainer_id !== null && r.trainer_name === null) r.trainer_name = names.get(r.trainer_id) ?? null;
   }
   const withCredit = visible.filter((r) => seesCredit(viewer, r) || seesCounselling(viewer, r));
-  const partners = await partnersOf(tx, viewer, visible);
+  const partners = await timed('partners', () => partnersOf(tx, viewer, visible));
   // A staff viewer who sees a member's credit also gets the partner's couples count (D472): one creditOf call over both.
   const partnerIds = viewer.role === 'member' ? [] : visible.filter((r) => seesCredit(viewer, r)).flatMap((r) => partners.get(r.id)?.member_id ?? []);
-  const credit = await creditOf(tx, [...new Set([...withCredit.map((r) => r.id), ...partnerIds])], today);
+  const credit = await timed('credit', () => creditOf(tx, [...new Set([...withCredit.map((r) => r.id), ...partnerIds])], today));
   return visible.map((r) => {
     const all = credit.get(r.id);
     const pair: CreditPair =
@@ -209,41 +218,49 @@ async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDat
   const out = new Map<string, CreditPair>();
   if (ids.length === 0) return out;
   const list = sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `);
-  const packages = await tx.execute<{
+  // One statement, two CTEs, rows tagged by source: 'package' rows are workout packages, 'override' rows count a kind's
+  // net override debits. An override belongs to the kind of its appointment (a couples session, or a consultant meeting
+  // for counselling); a hidden or missing appointment counts as personal.
+  const found = await tx.execute<{
+    src: 'package' | 'override';
     member_id: string;
-    id: string;
+    id: string | null;
     kind: string;
-    count: number;
-    used: number;
+    count: number | null;
+    used: number | null;
     expires_on: string | null;
+    n: number | null;
   }>(sql`
-    select p.member_id::text as member_id, p.id::text as id, p.kind, p.count::int as count, p.used::int as used,
-           p.expires_on::text as expires_on
-    from app.workout_packages p where p.member_id in (${list})`);
-  // An override belongs to the kind of its appointment (a couples session, or a consultant meeting for counselling); a
-  // hidden or missing appointment counts as personal.
-  const overrides = await tx.execute<{ member_id: string; kind: string; n: number }>(sql`
-    select l.member_id::text as member_id,
-           case a.kind when 'couples_session' then 'couples' when 'consultant_meeting' then 'counselling' else 'personal' end as kind,
-           (count(*) filter (where l.entry_kind = 'override_consume')
-            - count(*) filter (where l.entry_kind = 'override_return'))::int as n
-    from app.credit_ledger l
-    left join app.appointments a on a.id = l.appointment_id
-    where l.member_id in (${list}) and l.entry_kind in ('override_consume', 'override_return')
-    group by l.member_id, case a.kind when 'couples_session' then 'couples' when 'consultant_meeting' then 'counselling' else 'personal' end`);
+    with pk as (
+      select 'package'::text as src, p.member_id::text as member_id, p.id::text as id, p.kind::text as kind,
+             p.count::int as count, p.used::int as used, p.expires_on::text as expires_on, null::int as n
+      from app.workout_packages p where p.member_id in (${list})),
+    ov as (
+      select 'override'::text as src, l.member_id::text as member_id, null::text as id,
+             case a.kind when 'couples_session' then 'couples' when 'consultant_meeting' then 'counselling' else 'personal' end as kind,
+             null::int as count, null::int as used, null::text as expires_on,
+             (count(*) filter (where l.entry_kind = 'override_consume')
+              - count(*) filter (where l.entry_kind = 'override_return'))::int as n
+      from app.credit_ledger l
+      left join app.appointments a on a.id = l.appointment_id
+      where l.member_id in (${list}) and l.entry_kind in ('override_consume', 'override_return')
+      group by l.member_id, case a.kind when 'couples_session' then 'couples' when 'consultant_meeting' then 'counselling' else 'personal' end)
+    select * from pk union all select * from ov`);
+  const packages = found.filter((r) => r.src === 'package');
+  const overrides = found.filter((r) => r.src === 'override');
   const byMember = new Map<string, FundingPackage[]>();
   for (const p of packages) {
     const entry: FundingPackage = {
-      id: p.id,
+      id: p.id ?? '',
       kind: packageKindOf(p.kind),
-      count: p.count,
-      used: p.used,
+      count: p.count ?? 0,
+      used: p.used ?? 0,
       expiresOn: p.expires_on === null ? null : Temporal.PlainDate.from(p.expires_on),
       purchasedAt: null,
     };
     byMember.set(p.member_id, [...(byMember.get(p.member_id) ?? []), entry]);
   }
-  const overrideCount = new Map(overrides.map((o) => [`${o.member_id}:${o.kind}`, o.n]));
+  const overrideCount = new Map(overrides.map((o) => [`${o.member_id}:${o.kind}`, o.n ?? 0]));
   for (const id of ids) {
     const owned = byMember.get(id) ?? [];
     const figures = (kind: 'personal' | 'couples' | 'counselling'): NonNullable<Member['credit']> => {

@@ -22,6 +22,9 @@ class ActingContext(
     val role: ActingRole,
     me: Me,
 ) {
+    /** The signed-in account's id; the kept Members list is keyed by it (L28). */
+    val accountId: String = me.account_id
+
     /** The member id of this account at this branch, when it has one. */
     val memberId: String? = me.branches.firstOrNull { it.branch_id == branchId }?.member_id
 
@@ -56,10 +59,15 @@ class ActingContext(
     private var card: StaffCard? = null
 
     /**
-     * The staff id of the acting trainer or consultant, from their own card, read once. Other roles have none and make
-     * no call; a missing card (NOT_FOUND) gives null, which is remembered. Any other failure is thrown and not cached.
+     * The staff id of the acting trainer or consultant: `/me` carries it ([staffId]), so no card is read. An older server
+     * without it falls back to their own card, read once. Other roles have none and make no call; a missing card
+     * (NOT_FOUND) gives null, which is remembered. Any other failure is thrown and not cached.
      */
-    suspend fun ownStaffId(): String? = ownCard()?.staff_id
+    suspend fun ownStaffId(): String? {
+        if (role != ActingRole.trainer && role != ActingRole.consultant) return null
+        staffId?.let { return it }
+        return ownCard()?.staff_id
+    }
 
     /** The acting trainer's or consultant's own name, from the same card read as [ownStaffId]. */
     suspend fun ownName(): String? = ownCard()?.display_name

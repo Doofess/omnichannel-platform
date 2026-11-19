@@ -200,3 +200,17 @@ Implemented. Details of behaviour are in `docs/pilot/DATA_MODEL_AND_API.md` sect
 - `app.set_member_names(p_member_id, p_expected_version, p_name_he, p_name_en) returns bigint` (SECURITY DEFINER, `search_path = ''`, `app_api` only): the one write of a member's names. It needs `members.edit_names` (a trainer only for their own current trainees), checks the member record's version, locks `member_records` then `customers`, and returns the new version. The API writes the audit row. Staff names are a plain update under the existing policies.
 - Permission `members.edit_names` is inserted into `app.role_permissions` for every staff role.
 - The viewer-facing functions read each person name through `app.shown_name`, with signatures, security and privileges unchanged: `app.me_branches()`, `app.branch_team()`, `app.member_provider_directory()`, `app.member_partner()`, `app.member_partner_names(uuid[])` and `app.desk_requests_open()`.
+
+## Member visibility once per statement (L28, D470; migration `20261119000100_member_visibility_once.sql`)
+
+- `app.actor_trainer_member_ids() returns uuid[]` (STABLE, SECURITY DEFINER, `search_path = ''`) returns the acting staff member's visible member ids in one array:
+  - their current trainees in the acting branch;
+  - members with an appointment where they are the provider in that branch, cancelled ones included.
+  - It returns an empty array for an actor who is not staff.
+- Changed SELECT policies: `member_records`, `customers`, `trainer_assignments`, `workout_packages` and `credit_ledger`.
+  - Before, they called `app.staff_sees_member(member)` once per row: two index scans per row for a trainer, repeated for `customers` on every visible `member_records` row.
+  - Now the trainer role tests `member_id = ANY ((SELECT app.actor_trainer_member_ids())::uuid[])`; the other staff roles see the branch's members as before. The cast makes the sub-select one array expression, which Postgres evaluates once per statement (an InitPlan).
+- Only the `staff_sees_member` call changed in each policy; every other condition is as `pg_policies` showed it at `20261117000100`. The visible rows are the same for every role (D380, D133); `tests/integration/db/member-visibility-once.test.ts` checks that.
+- `app.staff_sees_member` itself is unchanged, and so are the policies and definer functions that still call it. `customer_numbers_select` and `consultant_assignments_select` never called it.
+- Session, grant, role and branch checks still run in every statement (D162, D377); nothing is cached across statements or requests.
+- Measured: the trainer's list query as `app_api`, with 2000 members in the branch, went from 6184 ms to 30 ms (`EXPLAIN ANALYZE`; plan `docs/superpowers/plans/2026-11-19-trainee-list-speed.md`).

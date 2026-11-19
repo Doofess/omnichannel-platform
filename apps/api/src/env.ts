@@ -11,6 +11,8 @@ export type ReviewLogin = { phone_e164: string; code: string };
 const EnvSchema = z
   .object({
     API_DATABASE_URL: z.string().min(1),
+    // L28: '1' turns on the Server-Timing header and one timing log line per request (phases and counts only).
+    API_TIMING: z.enum(['0', '1']).optional(),
     SUPABASE_URL: z.url(),
     SUPABASE_JWT_ISSUER: z.string().min(1).optional(),
     REQUEST_DIGEST_KEY: z.string().min(32),

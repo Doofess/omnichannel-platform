@@ -21,6 +21,7 @@ export function MembersPage({
   role,
   staff,
   ownStaffId,
+  accountId,
   selectedId,
   noChargeCancel,
   mayCouples,
@@ -34,6 +35,8 @@ export function MembersPage({
   /** The acting role's staff powers (D335), for the booking dialog. */
   staff: StaffPowers;
   ownStaffId?: string | null | undefined;
+  /** Keys the kept member list (with the branch and role). */
+  accountId?: string | null | undefined;
   selectedId?: string | null | undefined;
   /** The acting role may cancel a workout without charge (`credits.cancel_no_charge`); without it, cancelling a series' booked sessions needs a reason (D311). */
   noChargeCancel?: boolean | undefined;
@@ -74,6 +77,7 @@ export function MembersPage({
       {role ? (
         <div className="members-body">
           <MemberList
+            accountId={accountId}
             branchId={branchId}
             role={role}
             ownStaffId={ownStaffId}

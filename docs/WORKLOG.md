@@ -5144,3 +5144,232 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** a fourth review of the new head, record, then merge by admin bypass after the local CI.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-8`, PR #144, commits `4da451e0` and `8bba813d` plus this entry.
+
+## November 19, 2026 — Claude — L28: the trainee list opens at once (D470); the Frankfurt run waits for the user
+
+**Changed:**
+- API:
+  - `obs/timing.ts` (new), `env.ts`, `app.ts`, `index.ts` and `db/client.ts`: `API_TIMING` request timing (Task 1a, `docs/API.md`).
+  - `auth/session.ts` and `auth/actor.ts`: one transaction before the route instead of three, same errors in the same order (Task 3).
+  - `members/project.ts` and `routes/members.ts`: a lighter list transaction, no separate viewer statement (Task 4).
+  - `routes/cards.ts`: its timing phases.
+  - `local-seed/cli.ts`: `--members N`.
+  - Tests: `timing.test.ts`, `pre-route.test.ts`, `members-list-speed.test.ts` and `local-seed/cli.test.ts`.
+- Database: migration `20261119000100_member_visibility_once.sql` (Task 5, `docs/DATABASE.md`). Tests: `tests/integration/db/member-visibility-once.test.ts`, and `roles-permissions.test.ts` (the three new trainer policies, with D470 as the reason).
+- `scripts/perf/member-list.mts` (new, Task 1b).
+- Android:
+  - `ActingContext.kt`: the staff id from `/me`, not `/me/card` (Task 7a).
+  - `MembersScreen.kt`, `MembersViewModel.kt` and `appointments/staff/MemberSearch.kt`: a lazy list with "טעינת עוד" (Task 7a).
+  - `api/TimingInterceptor.kt` (new) and `AppGraph.kt`: debug-only HTTP timing (Task 7b).
+  - `members/MemberListCache.kt` (new), `AppGraph.kt` and `shell/AppRoot.kt`: the kept list with "הרשימה מתעדכנת…" (Task 8).
+  - Tests: `TimingInterceptorTest`, `ActingContextTest`, `MemberListCacheTest`, `MembersScreenTest` and `MembersViewModelTest`.
+- Windows:
+  - `members/listCache.ts` (new), `MemberList.tsx`, `MembersPage.tsx`, `members.css`, `app/App.tsx` and `app/sessionEnd.ts`: the kept list and its mark (Task 9).
+  - Test: `listCache.test.tsx`.
+- Strings: `members.refreshing` (Hebrew "הרשימה מתעדכנת…", English "Updating the list…").
+- Docs:
+  - `DECISIONS.md` (an implementation note under D470), `API.md`, `DATABASE.md`, `FRONTEND_PLAN.md` and `STATUS.md`;
+  - the change-list L28 row;
+  - the plan `docs/superpowers/plans/2026-11-19-trainee-list-speed.md`, whose table holds the numbers.
+
+**Decision source:**
+- D470, the user's words and answers of 2026-11-19: "takes 8-10 s locally; at most 3-4 s on real Supabase"; "Yes, refresh in place"; "Memory only".
+- The user allowed the staging deploy for the measurement, and redeploying `main` after.
+- The copy `members.refreshing` was approved by the user on 2026-11-19.
+- The plan's rulings are Claude's, not user-confirmed. They are in the ledger and in DECISIONS' implementation note under D470. The main ones:
+  - Server-Timing only for authenticated requests (D181).
+  - The Android After numbers come from the app's own log.
+  - Measurements are taken after an explicit ANALYZE.
+  - The policies use an `= ANY ((SELECT …)::uuid[])` form.
+  - A status slot is always there, so the rows do not move.
+
+**Not paired (D431):**
+- Paired: the kept list and its refreshing mark (Android Task 8, Windows Task 9).
+- Not paired:
+  - The staff id from `/me`: Windows already took it from there (`App.tsx:93`).
+  - The lazy list and load more: Windows already pages and draws plain DOM rows.
+  - The debug HTTP timing log: Windows calls the API through its main process and is measured with the perf script.
+
+**Verification:**
+- Measured locally (20 runs after ANALYZE; Android: emulator, the app's log), at 120 and 2000 members:
+  - The trainer's list: 499 and 4912 ms before, 44.3 and 44.8 ms after.
+  - Statements per request: 27 and 26 before, 17 and 16 after.
+  - The main query as `app_api`: 359 and 6184 ms before, 20 and 30 ms after.
+  - Android: the cold first open shows rows after 70 and 82 ms; later opens show the kept rows at 0 ms, and the server's rows after 66 and 67 ms.
+- Gates:
+  - Local CI run on `c11e4b61` (`main` merged in):
+    - typecheck exit 0;
+    - `test:hooks` exit 0;
+    - `test` 1027/1028 (the known worktree-only `paths.test.ts` case);
+    - `test:desktop` 1454/1454;
+    - `test:db` 1503/1503;
+    - `test:api` 1893/1893.
+  - `bash scripts/android-gate.sh` exit 0, 2413 tests, lint included (on `3d01a80b`; `main`'s merge brought no Android change to the files this branch touches).
+- By hand on the emulator:
+  - Hebrew dark and English light lists.
+  - Load more fetched page 2 (2000 members).
+  - After a sign-out, the consultant's first open showed the server's rows (firstRows = serverRows = 119 ms), so nothing carried over.
+  - The refreshing mark lasts about 67 ms locally, too short to see by hand; the screen tests cover it.
+
+**Final review:** Opus, fresh context, on `42f3bc68..c11e4b61`: "Ready to merge: With fixes", no Critical findings.
+- It confirmed:
+  - the merged pre-route's refusal order;
+  - the policies' other conditions, against `20261019001400` and `20261027000100`;
+  - the definer function's safety;
+  - that timing output holds no personal data;
+  - that both kept lists are cleared on every session end.
+- Important, fixed test-first (commit `5847d823`):
+  - A refused refresh (a 4xx other than 408 and 429, for example a trainer whose trainer grant was removed without ending their sessions) now clears the rows and drops that kept list on both apps. Before, the old trainees showed on every reopen until the app closed. Offline, timeouts, 408, 429 and 5xx keep the rows.
+    - Android: `a refusal of the refresh drops the kept rows`.
+    - Windows: `a refusal of the refresh drops the kept rows and the cache entry; a network failure keeps them`.
+  - Windows clears the previous query's cursor when kept rows show, and a load more clears the refreshing mark. Test: `the kept rows never offer the previous query load more`.
+  - After the fixes:
+    - Android `members.*` 413 tests, 0 failures, and Windows members 250/250 (Claude);
+    - `bash scripts/android-gate.sh` exit 0, `test:desktop` exit 0 and typecheck 0 (worker).
+- Its third Important finding was this handoff.
+- Minors, deferred:
+  - `docs/API.md` overstated which refused requests lose `Server-Timing`; the wording is corrected here.
+  - The old `authMiddleware`/`actingRoleMiddleware`/`assertRole` stay only for `operations.test.ts`.
+  - Windows briefly shows the previous role's rows when the new role has no kept list (pre-existing; same person).
+  - Android "טעינת עוד" inside the 300 ms search debounce can take the previous query's cursor.
+
+**Open questions / blockers:** the Frankfurt staging run (Task 10 Step 2) waits for the user:
+- Staging's database is 10 migrations behind this branch: 9 from `main` since `20261109000100`, and Task 5's. The plan allowed pushing Task 5's migration only. Pushing them all is what `/staging-deploy` does, and only the user starts it.
+- Issue #132 (D448) is open "before staging is restored".
+- The measurement on a real phone needs the user's phone connected.
+- Staging answers: `GET /api/v1/auth/configuration` returned 200. Nothing was deployed or pushed.
+
+**Next action:**
+- PR and the pre-merge review.
+- Ask the user: bypass or stack, and how to run the staging measurement (before or after the merge).
+
+**Commit or PR / uncommitted work:** branch `feat/trainee-list-speed` (worktree `.claude/worktrees/trainee-list-speed`), base `8f1ecf04`, `main` merged in at `c11e4b61`, commits through this docs commit.
+
+## November 20, 2026 — Claude — PR 145 review, rounds 1 and 2 (L28, D470)
+
+**Changed:** `apps/desktop/src/renderer/members/MemberList.tsx`:
+- The refreshing mark goes when the list turns to waiting for the own staff id (round 1).
+- When the account, branch or acting role changes and nothing is kept for the new one, the previous rows go at once and the spinner shows (round 2, D380). Before, a person switching from manager to trainer saw the manager's whole list, unmarked, until the trainer's answer landed. This was the final review's deferred minor 3, now fixed.
+- Tests in `listCache.test.tsx`: `the mark goes when the list turns to waiting for the own staff id` and `a role switch never shows the previous role rows while the new answer is out (D380)`.
+
+**Decision source:** the reviews' findings, checked against the code. Not changed, with the reason:
+- The old middlewares: used only by `operations.test.ts`; follow-up.
+- `= ANY` cost: measured 30 ms at 2000 members.
+- Kept rows have no time limit: D470, the user's "refresh in place".
+- `branch_org` placement: pinned by `pre-route.test.ts:101` and `:144`.
+- `Server-Timing` when on: off unless `API_TIMING=1`.
+- `API_TIMING` is strict: `env.ts` checks every setting at boot.
+- A fresh single-member row is not kept: `listCache.test.tsx` pins it; the kept list holds only whole server answers.
+
+**Not paired (D431):** the role-switch reset is Windows only. Android builds a new members screen model for each acting role.
+
+**Verification:**
+- Both tests failed first: `expected <p role="status" …> to be null`, and `expected [ 'Dana Levi', 'Omer Bar' ] to deeply equal []`.
+- `test:desktop` 1458/1458 and typecheck exit 0, run by Claude.
+
+**Open questions / blockers:** as in the L28 entry: the Frankfurt run, and bypass or stack.
+
+**Next action:** review the new head.
+
+**Commit or PR / uncommitted work:** branch `feat/trainee-list-speed`, PR #145.
+
+## November 20, 2026 — Claude — PR 145 review, round 3 (L28, D470)
+
+**Changed:**
+- `apps/android/.../members/MembersViewModel.kt`: changing the query hides the "load more" button until the new answer arrives. This covers All members, inactive only and the search text. A "load more" page that lands after the query changed is dropped. Before, the old query's position went out with the new query, and its rows were added to the new list.
+- `apps/desktop/src/renderer/members/MemberList.tsx`: a refresh after an edit keeps the edited row on screen until the answer, instead of falling back to the kept copy from before the edit.
+- `apps/android/.../AppGraph.kt`: the picture cache's comment is back on `images`.
+- Tests:
+  - `MembersViewModelTest`: `changing the query hides load more until the new answer` and `a load more that lands after the query changed is dropped`.
+  - `listCache.test.tsx`: `a refresh after an edit keeps the edited row, not the kept copy`. It sends the edit and the refresh in separate renders, as the app does; in one render it passed before the fix.
+
+**Decision source:** the user, 2026-11-20 00:20, asked after round 3: "Fix all three, review again", and "Admin bypass after local CI" for PRs 144 and 145. Issue #146 holds the old pre-route middlewares (rounds 1-3).
+
+**Not changed, with the reason:**
+- `API_TIMING` stays strict: `env.ts` checks every setting at boot.
+- The statement count can miss a statement queued on a shared connection. It is a measurement aid, off unless `API_TIMING=1`. The measurement script sends one request at a time (`scripts/perf/member-list.mts:137-153`), so its numbers are not affected.
+
+**Not paired (D431):**
+- The load-more fix is Android only: Windows bumps `seq` on a query change, so a late page is dropped there already. Its effect also clears `next`.
+- The edited-row fix is Windows only: Android re-reads its kept list through `watch()`.
+
+**Verification:**
+- Run by the worker:
+  - the red runs: `expected null, but was:<c1>`, `expected:<[found]> but was:<[found, late]>`, and `expected [ 'Dana Levi' ] to deeply equal [ 'Dana Changed' ]`;
+  - `test:desktop` 1459/1459 and typecheck exit 0;
+  - `android-gate.sh` exit 0 with `android: tests ok`.
+- Checked by Claude from the Android result files: 2419 tests, 1 skipped, 0 failures.
+
+**Open questions / blockers:** the Frankfurt staging run (Task 10 Step 2) still needs `/staging-deploy`, issue #132 and a real phone.
+
+**Next action:** a fourth review of the new head, record, then merge by admin bypass after the local CI.
+
+**Commit or PR / uncommitted work:** branch `feat/trainee-list-speed`, PR #145, commits `f8d1adf0`, `f3db804f` and `dbfd44da` plus this entry.
+
+## November 20, 2026 — Claude — PR 144 and PR 145 review, round 4; PR 144 merged; `main` merged into L28
+
+**Changed:**
+- No code. `main` with PR 144 (merge `c8927852`) is merged into `feat/trainee-list-speed`, because PR 145 no longer merged cleanly. Two files conflicted:
+  - this log, where both sides had appended: main's entries come first, then L28's;
+  - `FILE_MANIFEST.json`: recomputed with `scripts/update-manifest.mjs`.
+
+**Decision source:** the user, 2026-11-20 00:20: "Admin bypass after local CI" for PRs 144 and 145. The user, 2026-11-20 about 00:50, asked how to handle the one real round-4 finding on PR 144: "Issue, then merge (Recommended)".
+
+**Round 4, PR 144 (head `f082789c`):** six findings, all minor; nothing changed.
+- Real, tracked as issue #147: on Android's sign-in screens the bottom note has no system-bar inset, so it is drawn into the navigation bar area. The only note raised there is the link nothing can open.
+- Not changed, with the reason:
+  - A tour Save pressed while a mark request is out sends nothing and leaves the window open; the next press sends. One write at a time is the page's rule.
+  - A tour edit window left with no fields needs a guest erased (D398) in the same moment as a version conflict; it then shows the conflict's error and Save closes it.
+  - The two re-reads after a partly saved tour edit on Windows cannot show an old time: only the newest answer is kept, and both start after the move was saved.
+  - Repeats: clearing a tour mark (D478), and no Windows note for a link nothing can open (not paired, round 1).
+
+**Round 4, PR 145 (head `319a84ca`):** five findings, all minor; nothing changed.
+- A refused members query (4xx other than 408 and 429) empties the list on both apps for every query: the rows of an earlier query are not the answer to the one on screen.
+- A failed own-id read leaves the same screen as a failed refresh: the kept rows and the error banner.
+- Both callers of `loadMemberViews` pass a plain row tail, so every row carries the viewer's id.
+- Repeats: the old pre-route middlewares (issue #146) and the statement count under concurrent requests.
+
+**Verification:**
+- PR 144, local run of the CI `check` steps on head `f082789c` after `supabase db reset`:
+  - typecheck and `test:hooks` exit 0;
+  - `test` 1027/1028;
+  - `test:desktop` 1491/1491;
+  - `test:db` 1496/1496;
+  - `test:api` 1864/1864.
+- The one failure is `packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`. It fails only in a worktree under the repository folder; the same file passes 6/6 in the root checkout.
+- PR 145: the local run on head `319a84ca` was stopped when PR 144 merged. The run on this merge commit comes after it and is posted on the PR; it is not in this entry.
+
+**Open questions / blockers:** the Frankfurt staging run (Task 10 Step 2) still needs `/staging-deploy`, issue #132 and a real phone. Issues #146 and #147 are open.
+
+**Next action:** a fifth review of this merge commit, the local CI run, the record, then merge by admin bypass.
+
+**Commit or PR / uncommitted work:** PR 144 merged as `c8927852`. Branch `feat/trainee-list-speed`, PR #145: this merge commit.
+
+## November 20, 2026 — Claude — PR 145 review, round 5; the generated Android strings after the merge (L28)
+
+**Changed:**
+- `apps/android/.../strings/Generated.kt`: written again with `pnpm strings:kotlin`. The merge of `main` joined the two sides of this file line by line. Each side had added strings, so in the true output seven keys sit one part later (`part4()` onwards, English and Hebrew). The keys and texts are the same; only the split between the parts differs.
+
+**Decision source:** none new. The user's "Admin bypass after local CI" (2026-11-20 00:20) stands for PR 145.
+
+**Round 5 (head `2b186e87`, the merge commit):** six findings, all minor; nothing changed. Four repeat earlier rounds (the visibility array's cost, the old pre-route middlewares in issue #146, the strict `API_TIMING`, the emptied list after a refusal). Two are new:
+- Windows `MemberList.tsx`: an error banner can stay when the list turns to waiting for the own staff id. `main` does the same, and on Windows the id comes straight from `me`, so waiting does not end by itself.
+- Android `MembersScreen.kt`: the search field is a list item, as the plan says. The typed text lives in the view model, so nothing typed is lost when the field leaves the screen.
+
+**Verification:**
+- Local run of the CI `check` steps on head `2b186e87` after `supabase db reset`:
+  - typecheck and `test:hooks` exit 0;
+  - `test` 1026/1028;
+  - `test:desktop` 1504/1504;
+  - `test:db` 1503/1503;
+  - `test:api` 1893/1893.
+- The two failures: the known worktree-only `paths.test.ts` case, and `packages/strings/test/generated-kotlin.test.ts > the committed Generated.kt is current`, which this commit fixes.
+- After the fix: `generated-kotlin.test.ts` 4/4.
+- `scripts/android-gate.sh` on this tree: exit 0, `android: tests ok`, 2462 tests with 1 skipped and 0 failures in the result files, the debug APK built, and the drift checks ok (`android: strings ok` among them).
+- The full local run on this commit comes after it and is posted on the PR; it is not in this entry.
+
+**Open questions / blockers:** as in the entry above.
+
+**Next action:** a sixth review of this head, the local CI run, the record, then merge by admin bypass.
+
+**Commit or PR / uncommitted work:** branch `feat/trainee-list-speed`, PR #145, this commit.

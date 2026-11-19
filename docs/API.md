@@ -315,3 +315,16 @@ Implemented in `apps/api/src/members/names.ts`, `routes/members.ts`, `routes/sta
 | PATCH | `/branches/{branch_id}/staff/{id}/names` | `staff.admin`, within reach | `{name_he,name_en,expected_version}` → `StaffRow` (200); audit row `staff.names` | `NAME_INVALID`,`VERSION_CONFLICT`,`NOT_FOUND`,`ROLE_GRANT_FORBIDDEN`,`FORBIDDEN` |
 
 `NAME_INVALID` (400): a name that is empty after trimming, longer than 120 characters, a Hebrew name without a Hebrew letter or with a Latin one, an English name without a Latin letter or with a Hebrew one, or both names missing (D443). Both PATCH routes need an `Idempotency-Key` and the `X-Acting-Role` of a role holding the permission.
+
+## Request timing (L28, D470)
+
+Implemented in `apps/api/src/obs/timing.ts`. `API_TIMING=1` turns it on; unset or `0`, nothing is timed or logged. Staging and production leave it unset except during a measurement.
+
+- **The log line:** with timing on, every request logs one JSON line: `{"t":"timing","rid","route","status","ms","stmts","phases"}`.
+  - `route` is the route pattern (for example `/api/v1/branches/:branch_id/members`), never the path's values or the query string.
+  - `stmts` counts the SQL statements the request ran, BEGIN and COMMIT included. The first query on a new pooled connection adds postgres-js's type fetch, so measurements need warm-up requests.
+- **The header:** a request that passed authentication and the role check also gets a `Server-Timing` header: one `name;dur=ms` per phase, then `stmts;desc="n"` and `total;dur=ms`.
+  - Public requests, and requests refused before the route (authentication, session, branch or role), get no header: their times and statement counts could tell a registered phone from an unknown one (D181). A refusal from the route itself, after those checks (for example a member page's NOT_FOUND), still carries it. The log line covers every request.
+- **Phases:** `verify` (the JWT) and `pre` (the one transaction before the route: session, branch and role), then the route's own. The member list has `main`, `credit` and `partners`; `/me/card` has `card` and `sign`.
+- **What it never holds:** timing output has phase names and numbers only, never tokens, codes, phone numbers, names or search text.
+- **Measuring:** `npx tsx scripts/perf/member-list.mts` times a trainer's member list against a local API host that runs with `VERIFY_MODE=dev` and `API_TIMING=1`. It reports medians and p95 of the phases; `--explain` adds the plans as `app_api` and as the owner. `pnpm seed:local -- --members N` seeds a larger branch. The numbers before and after L28 are in `docs/superpowers/plans/2026-11-19-trainee-list-speed.md`.

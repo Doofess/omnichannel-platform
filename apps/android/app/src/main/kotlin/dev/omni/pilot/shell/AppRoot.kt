@@ -55,6 +55,7 @@ import dev.omni.pilot.media.LocalRemoteImages
 import dev.omni.pilot.media.PdfFile
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.members.LinkPartnerViewModel
+import dev.omni.pilot.members.MemberListCache
 import dev.omni.pilot.members.MemberPageViewModel
 import dev.omni.pilot.members.MembersViewModel
 import dev.omni.pilot.members.PurchasesModel
@@ -126,12 +127,16 @@ class AppServices(
     val external: ExternalLinks = ExternalLinks { false },
     /** Stored pictures, in memory only; emptied on sign-out. Null builds a loader on first use, so a test pays nothing. */
     images: RemoteImages? = null,
+    /** The last opening rows of the Members list, in memory only (D470); emptied on sign-out and session end. */
+    val memberLists: MemberListCache = MemberListCache(),
     /** Downloads PDF certificates to a temp file for the viewer. Null builds one on first use, over the system temp folder. */
     pdf: PdfFile? = null,
     /** Prepares pictures and PDFs for upload. Null builds one on first use, over the system temp folder (tests). */
     prep: MediaPrep? = null,
     /** The credential-free client for Storage uploads. Null builds the real one on first use. */
     storage: okhttp3.OkHttpClient? = null,
+    /** Debug-only timing sink (key, ms); a release build passes none. */
+    val timingLog: (String, Long) -> Unit = { _, _ -> },
 ) {
     val images: RemoteImages by lazy { images ?: RemoteImages(okhttp3.OkHttpClient()) }
     val pdf: PdfFile by lazy { pdf ?: PdfFile(okhttp3.OkHttpClient(), java.io.File(System.getProperty("java.io.tmpdir"), "pdf-view")) }
@@ -164,7 +169,7 @@ class AppServices(
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
     fun handoff(acting: ActingContext, id: String) = MoveViewModel(api, acting, id, MoveMode.Handoff)
     fun purchases(acting: ActingContext, memberId: String) = PurchasesModel(api, acting, memberId)
-    fun members(acting: ActingContext) = MembersViewModel(api, acting, scope)
+    fun members(acting: ActingContext) = MembersViewModel(api, acting, scope, timing = timingLog, lists = memberLists)
     fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, scope, id)
     fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)
     fun seriesForm(acting: ActingContext, memberId: String, seriesId: String?) = SeriesFormViewModel(api, acting, scope, memberId, seriesId)

@@ -1,25 +1,24 @@
-import { DomainError, STAFF_ROLES } from '@omni/booking-domain';
+import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
-import { withAccount, withActor, type ActingRole, type ActorContext, type Db } from '../db/client.js';
-import { resolveSession } from './session.js';
+import { withAccount, withActor, type ActorContext, type Db } from '../db/client.js';
+import { timed } from '../obs/timing.js';
+import {
+  BRANCH_ROLES,
+  UUID,
+  isRecoveryAllowed,
+  resolveRequest,
+  resolveSession,
+  type BranchClaim,
+  type BranchRole,
+} from './session.js';
 
 export type { ActorContext } from '../db/client.js';
+export { isRecoveryAllowed };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BEARER = /^Bearer +(\S+)$/i;
 const BRANCH_ROUTE = /^\/api\/v1\/branches\/([^/]+)(?:\/|$)/;
-
-type BranchRole = Exclude<ActingRole, 'account'>;
-const BRANCH_ROLES: ReadonlySet<string> = new Set<BranchRole>(['member', ...STAFF_ROLES]);
-
-/** While recovery locks an account, only reading `/me` and signing out are allowed. */
-export function isRecoveryAllowed(method: string, path: string): boolean {
-  return (
-    (method === 'GET' && path === '/api/v1/me') || (method === 'POST' && path === '/api/v1/auth/signout')
-  );
-}
 
 /**
  * Verifies the bearer token, applies the session fence and sets `c.var.session`. Mount it on every
@@ -29,8 +28,8 @@ export function authMiddleware(deps: Pick<AppDeps, 'db' | 'verifyJwt'>): Middlew
   return async (c, next) => {
     const match = BEARER.exec(c.req.header('authorization') ?? '');
     if (match?.[1] === undefined) throw new DomainError('UNAUTHENTICATED');
-    const verified = await deps.verifyJwt(match[1]);
-    const session = await resolveSession(deps.db, verified);
+    const verified = await timed('verify', () => deps.verifyJwt(match[1] as string));
+    const session = await timed('session', () => resolveSession(deps.db, verified));
     if (session.accessState === 'recovery_locked' && !isRecoveryAllowed(c.req.method, c.req.path)) {
       throw new DomainError('RECOVERY_IN_PROGRESS');
     }
@@ -97,11 +96,36 @@ export function actingRoleMiddleware(deps: Pick<AppDeps, 'db'>): MiddlewareHandl
     const role = claimed as BranchRole;
     const branchId = branch[1];
     if (!UUID.test(branchId)) throw new DomainError('NOT_FOUND');
-    const orgId = await branchOrg(deps.db, accountId, branchId);
+    const orgId = await timed('branch', () => branchOrg(deps.db, accountId, branchId));
     if (orgId === null) throw new DomainError('NOT_FOUND');
     const actor = { accountId, sessionId, role, orgId, branchId, viewerLang };
-    await assertRole(deps.db, actor);
+    await timed('role', () => assertRole(deps.db, actor));
     c.set('actor', actor);
     return next();
+  };
+}
+
+/**
+ * The guard in front of every authenticated route: verifies the bearer token, then runs the session fence, the branch
+ * organization and the role check in one transaction (`resolveRequest`), and sets `c.var.session` and `c.var.actor`.
+ * It replaces `authMiddleware` + `actingRoleMiddleware` on the hot path with the same refusals in the same order.
+ */
+export function authAndActorMiddleware(deps: Pick<AppDeps, 'db' | 'verifyJwt'>): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const match = BEARER.exec(c.req.header('authorization') ?? '');
+    if (match?.[1] === undefined) throw new DomainError('UNAUTHENTICATED');
+    const verified = await timed('verify', () => deps.verifyJwt(match[1] as string));
+    const branch = BRANCH_ROUTE.exec(c.req.path);
+    const claim: BranchClaim =
+      branch?.[1] === undefined
+        ? { kind: 'account' }
+        : { kind: 'branch', branchId: branch[1], role: c.req.header('x-acting-role') };
+    const { session, actor, refused } = await timed('pre', () =>
+      resolveRequest(deps.db, verified, claim, c.req.method, c.req.path),
+    );
+    if (refused !== null) throw new DomainError(refused);
+    c.set('session', session);
+    c.set('actor', actor);
+    await next();
   };
 }

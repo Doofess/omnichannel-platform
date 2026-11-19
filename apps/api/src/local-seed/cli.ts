@@ -25,7 +25,16 @@ const WORKER_URL = 'postgresql://app_worker_authenticator:local-only-worker@127.
 const STORAGE_URL = 'http://127.0.0.1:54321';
 const STORAGE_BUCKET = 'media';
 const REPO_ROOT = resolve(fileURLToPath(import.meta.url), '../../../../..');
-const USAGE = 'Usage: npx -y pnpm@12.4.1 seed:local (no arguments; it only ever targets the local stack)';
+const USAGE =
+  'Usage: npx -y pnpm@12.4.1 seed:local [-- --members <1-5000>] (default 120 members; it only ever targets the local stack)';
+
+/** The seed's options: null for anything but nothing or `--members <whole number 1-5000>`. */
+export function parseSeedArgs(argv: string[]): { memberCount?: number } | null {
+  if (argv.length === 0) return {};
+  if (argv.length !== 2 || argv[0] !== '--members' || !/^\d+$/.test(argv[1]!)) return null;
+  const n = Number(argv[1]);
+  return n >= 1 && n <= 5000 ? { memberCount: n } : null;
+}
 const NOT_RUNNING = 'The local stack is not running. Start it with: npx -y pnpm@12.4.1 db:start';
 const NO_BRANCH = 'Run bash scripts/android-device.sh first (it creates the local Landmark branch).';
 
@@ -88,7 +97,8 @@ export async function localSeedMain(
   } = {},
   argv: string[] = [],
 ): Promise<number> {
-  if (argv.length !== 0) {
+  const options = parseSeedArgs(argv);
+  if (options === null) {
     out(USAGE);
     return 2;
   }
@@ -113,7 +123,7 @@ export async function localSeedMain(
     // One reading of the clock: the notices' days must be the same days as the roster's and the appointments'.
     const now = deps.now ?? Temporal.Now.instant();
     const today = now.toZonedDateTimeISO('Asia/Jerusalem').toPlainDate();
-    const roster = buildRoster({ today, phones: deps.phones ?? LOCAL_PHONES });
+    const roster = buildRoster({ today, phones: deps.phones ?? LOCAL_PHONES, ...options });
     const plan = planAppointments(roster, today);
     const target = deps.target ?? { orgId: LANDMARK.orgId, branchId: LANDMARK.branchId };
     const report = await seedPeopleAndAvailability(owner, worker, target, roster, today);
@@ -171,7 +181,12 @@ export async function localSeedMain(
 }
 
 const fold = (p: string): string => (process.platform === 'win32' ? p.toLowerCase() : p);
+// pnpm may pass the `--` of `pnpm seed:local -- --members 2000` through to the script: drop a leading one.
+const seedArgv = (): string[] => {
+  const a = process.argv.slice(2);
+  return a[0] === '--' ? a.slice(1) : a;
+};
 const entry = process.argv[1];
 if (entry !== undefined && fold(resolve(entry)) === fold(fileURLToPath(import.meta.url))) {
-  process.exitCode = await localSeedMain((line) => process.stdout.write(`${line}\n`), {}, process.argv.slice(2));
+  process.exitCode = await localSeedMain((line) => process.stdout.write(`${line}\n`), {}, seedArgv());
 }

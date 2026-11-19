@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.TimingInterceptor
 import dev.omni.pilot.appointments.detail.AndroidExternalLinks
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.KeystoreSecretBox
@@ -19,6 +20,8 @@ import dev.omni.pilot.media.DiskImageCache
 import dev.omni.pilot.media.PdfFile
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.media.clearPicturesOnSessionEnd
+import dev.omni.pilot.members.MemberListCache
+import dev.omni.pilot.members.clearMemberListsOnSessionEnd
 import dev.omni.pilot.onboarding.ApiRememberedBranchSource
 import dev.omni.pilot.onboarding.ApiRememberedPhotoSource
 import dev.omni.pilot.onboarding.DeskTicketStore
@@ -71,7 +74,14 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
     private val pendingTap = MutableStateFlow<NotificationTap?>(null)
 
     /** One HTTP client for the API and for picture downloads. */
-    private val http by lazy { okhttp3.OkHttpClient() }
+    private val http by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .apply { if (BuildInfo.debug) addInterceptor(TimingInterceptor { android.util.Log.i("omni-timing", it) }) }
+            .build()
+    }
+
+    /** The kept Members list (D470): memory only, so it is never on disk. Sign-out and session end empty it. */
+    val memberLists = MemberListCache()
 
     /**
      * Stored pictures: decoded in memory, and the downloaded bytes also in `cacheDir/images/`, at most 50 MB, for the
@@ -130,6 +140,9 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             repo.addOnSignedOut { images.clear() }
             // A session the auth kit ends by itself never runs the hooks above, but it raises this flag.
             clearPicturesOnSessionEnd(repo.sessionEnded, images, scope)
+            // The kept Members list (D470) goes the same ways: sign-out, and a session the kit ends by itself.
+            repo.addOnSignedOut { memberLists.clear() }
+            clearMemberListsOnSessionEnd(repo.sessionEnded, memberLists, scope)
             // So does the remembered account (D455): a revoked lost phone must not show who used it. A sign-out keeps it.
             forgetRememberedOnSessionEnd(repo.sessionEnded, remembered, scope)
         }
@@ -176,7 +189,8 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             scope = scope, clock = System::currentTimeMillis, installationId = installationId, deskTickets = deskTickets,
             remembered = remembered,
             push = push.takeIf { pushEnabled }, pendingTap = pendingTap,
-            external = AndroidExternalLinks(app), images = images, pdf = pdf, prep = prep, storage = storage,
+            external = AndroidExternalLinks(app), images = images, memberLists = memberLists, pdf = pdf, prep = prep, storage = storage,
+            timingLog = if (BuildInfo.debug) { k, ms -> android.util.Log.i("omni-timing", "$k ${ms}ms") } else { _, _ -> },
         )
     }
 }

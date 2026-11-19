@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { fetchMembers } from '../appointments/api';
 import type { ActingRole } from './api';
+import { keepMemberList, memberListGeneration, memberListKey, readMemberList, removeMemberList } from './listCache';
 
 const DEBOUNCE_MS = 250;
 
@@ -17,6 +18,7 @@ const DEBOUNCE_MS = 250;
  * Enter opens; an inactive member is listed and marked (D098) and can still be opened.
  */
 export function MemberList({
+  accountId,
   branchId,
   role,
   ownStaffId,
@@ -26,6 +28,8 @@ export function MemberList({
   refreshKey = 0,
   onPick,
 }: {
+  /** With the branch and role, keys the kept opening list; without it nothing is kept. */
+  accountId?: string | null | undefined;
   branchId: string;
   role: ActingRole;
   ownStaffId: string | null | undefined;
@@ -48,6 +52,7 @@ export function MemberList({
   const [members, setMembers] = useState<Member[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [paging, setPaging] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [active, setActive] = useState(-1);
   const seq = useRef(0);
@@ -68,23 +73,62 @@ export function MemberList({
     ...(inactiveFilter && inactiveOnly ? { active: false } : {}),
   };
   const queryKey = JSON.stringify(query);
+  // Only the opening query is kept: no search text, a trainer's own trainees (or everyone for other roles), inactive filter off.
+  const opening = !search && !(role === 'trainer' && all) && !(inactiveFilter && inactiveOnly);
+  const keptKey = accountId && opening ? memberListKey(accountId, branchId, role) : null;
+  // Whose rows are on screen: another account, branch or acting role never sees them while its own answer is out (D380).
+  const owner = `${accountId ?? ''}|${branchId}|${role}`;
+  const shownFor = useRef(owner);
+  // The list (owner and query) the rows on screen belong to; a re-run for the same list (an edit's refresh) keeps them instead of the kept copy.
+  const shownList = useRef<string | null>(null);
+  const rowsOf = `${owner}|${queryKey}`;
 
   useEffect(() => {
-    if (waiting) return;
+    if (shownFor.current !== owner) {
+      shownFor.current = owner;
+      shownList.current = null;
+      setMembers(null);
+    }
+    if (waiting) {
+      // Nothing is asked for until the own staff id is known, so no refresh is under way.
+      setRefreshing(false);
+      return;
+    }
     const mine = ++seq.current;
+    const kept = keptKey ? readMemberList(keptKey) : undefined;
+    const startedIn = memberListGeneration();
     setFailure(null);
+    setNext(null);
     setPaging(false);
+    setRefreshing(kept !== undefined);
+    if (kept && shownList.current !== rowsOf) {
+      setMembers(kept);
+      shownList.current = rowsOf;
+    }
     void fetchMembers(branchId, role, query).then((r) => {
       if (mine !== seq.current) return;
+      setRefreshing(false);
       setFailure(failureOf(r));
-      setMembers(r.ok ? r.data.data : []);
+      // A failed refresh keeps the kept rows (offline, timeout, 408, 429, 5xx); a refusal (other 4xx) drops them and the
+      // kept entry; without any kept rows it shows an empty list as before.
+      if (r.ok) {
+        setMembers(r.data.data);
+        shownList.current = rowsOf;
+        if (keptKey) keepMemberList(keptKey, r.data.data, startedIn);
+      } else {
+        const s = 'problem' in r ? r.problem.status : 0;
+        if (s >= 400 && s < 500 && s !== 408 && s !== 429) {
+          if (keptKey) removeMemberList(keptKey);
+          setMembers([]);
+        } else if (!kept) setMembers([]);
+      }
       setNext(r.ok && r.data.page?.has_more ? (r.data.page.next_cursor ?? null) : null);
       setActive(-1);
     });
     return () => {
       seq.current += 1;
     };
-  }, [branchId, role, queryKey, waiting, refreshKey]);
+  }, [branchId, role, queryKey, waiting, refreshKey, keptKey, owner]);
 
   // A newer read of one member replaces its row; whether it still belongs in the query is settled by the next read.
   useEffect(() => {
@@ -96,6 +140,7 @@ export function MemberList({
   const loadMore = async () => {
     if (!next) return;
     const mine = ++seq.current;
+    setRefreshing(false);
     setPaging(true);
     const r = await fetchMembers(branchId, role, { ...query, cursor: next });
     if (mine !== seq.current) return;
@@ -151,6 +196,14 @@ export function MemberList({
         ) : null}
       </div>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+      <div className="ml-status">
+        {refreshing && members !== null ? (
+          <p role="status" className="ml-refreshing">
+            <Spinner size={14} />
+            {t('members.refreshing')}
+          </p>
+        ) : null}
+      </div>
       {members === null && !waiting && !failure ? <Spinner /> : null}
       {members !== null && list.length === 0 && !failure ? <p className="appt-note">{t('appointments.noMembers')}</p> : null}
       <ul
