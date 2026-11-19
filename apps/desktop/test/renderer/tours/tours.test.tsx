@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
+import type { Tour } from '@omni/api-contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { DeskPage } from '../../../src/renderer/desk/DeskPage';
@@ -321,6 +322,46 @@ describe('the New tour dialog', () => {
 });
 
 describe('the tour detail', () => {
+  const pencil = (host: ParentNode) => host.querySelector<HTMLButtonElement>('button[aria-label="Edit tour"]');
+  const openEdit = async (host: ParentNode) => {
+    await click(must(pencil(host), 'pencil'));
+    await settle();
+  };
+  const save = async () => {
+    await click(must(buttonByText(dialog()!, 'Save'), 'save'));
+    await settle();
+  };
+  const endOf = (start: string) => new Date(Date.parse(start) + 10 * 60_000).toISOString().replace('.000Z', 'Z');
+  /** A server that remembers: a move and a guest correction each bump the version, as the real one does. */
+  const liveServer = (start: Tour, over: Record<string, (...a: unknown[]) => unknown> = {}) => {
+    let server = start;
+    const call = serve({
+      tours: [start],
+      handlers: {
+        tour: () => server,
+        moveTour: (...a: unknown[]) => {
+          const body = a[2] as { starts_at: string };
+          server = { ...server, starts_at: body.starts_at, ends_at: endOf(body.starts_at), version: server.version + 1 };
+          return server;
+        },
+        editTourGuest: (...a: unknown[]) => {
+          const body = a[2] as { guest_name: string; guest_phone_e164: string };
+          server = { ...server, guest: { name: body.guest_name, phone_e164: body.guest_phone_e164 }, version: server.version + 1 };
+          return server;
+        },
+        ...over,
+      },
+    });
+    return { call, current: () => server };
+  };
+  const openLive = async (live: { call: ReturnType<typeof serve> }, role: 'receptionist' | 'manager' = 'receptionist', id = 'T1') => {
+    const host = role === 'manager' ? mount('manager', 'M1') : mount();
+    await settle();
+    await click(must(block(host, id), 'block'));
+    await settle();
+    return host;
+  };
+
   const openDetail = async (t = tour(), handlers = {}) => {
     const call = serve({ tours: [t], handlers });
     const host = mount();
@@ -351,14 +392,207 @@ describe('the tour detail', () => {
     expect(group?.contains(buttonByText(pane(), 'Move'))).toBe(false);
   });
 
-  it('move and cancel follow allowed_actions', async () => {
+  it('the pencil and cancel follow allowed_actions', async () => {
     const none = await openDetail(tour({ allowed_actions: [] }));
-    expect(buttonByText(none.pane(), 'Move tour')).toBeNull();
+    expect(pencil(none.pane())).toBeNull();
     expect(buttonByText(none.pane(), 'Cancel tour')).toBeNull();
     cleanup();
     const some = await openDetail(tour({ allowed_actions: ['move'] }));
-    expect(buttonByText(some.pane(), 'Move tour')).not.toBeNull();
+    expect(pencil(some.pane())).not.toBeNull();
     expect(buttonByText(some.pane(), 'Cancel tour')).toBeNull();
+  });
+
+  it('the pencil sits opposite the title and opens the edit window', async () => {
+    const { pane } = await openDetail(tour());
+    const head = must(pane().querySelector('.detail-head'), 'head');
+    expect(head.firstElementChild?.tagName).toBe('H3');
+    const close = must(buttonByText(head, 'Close'), 'close');
+    const p = must(pencil(head), 'pencil in the head');
+    expect(p.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(p.querySelector('svg[data-icon="pencil-simple"]')).not.toBeNull();
+    await openEdit(pane());
+    expect(dialog()?.getAttribute('aria-label')).toBe('Edit tour');
+    expect(dialog()?.querySelector('input[data-tour-name]')).not.toBeNull();
+    expect(dialog()?.querySelector('input[type="time"]')).not.toBeNull();
+  });
+
+  it('the move and correct buttons are gone', async () => {
+    const { pane } = await openDetail(tour());
+    for (const label of ['Move tour', 'Correct details', 'Move']) expect(buttonByText(pane(), label)).toBeNull();
+  });
+
+  it('no pencil when neither move nor edit_guest is allowed', async () => {
+    const { pane } = await openDetail(tour({ allowed_actions: ['mark', 'cancel', 'prepared_whatsapp'] }));
+    expect(pencil(pane())).toBeNull();
+  });
+
+  it('an erased guest with move allowed: the pencil opens a window with only the time', async () => {
+    const { pane } = await openDetail(tour({ guest: null, guest_erased: true, allowed_actions: ['move', 'cancel', 'mark'] }));
+    await openEdit(pane());
+    expect(dialog()?.querySelector('input[type="time"]')).not.toBeNull();
+    expect(dialog()?.querySelector('input[data-tour-name]')).toBeNull();
+    expect(dialog()?.querySelector('input[type="tel"]')).toBeNull();
+  });
+
+  it('edit_guest without move: only the name and phone', async () => {
+    const { pane } = await openDetail(tour({ allowed_actions: ['edit_guest'] }));
+    await openEdit(pane());
+    expect(dialog()?.querySelector('input[data-tour-name]')).not.toBeNull();
+    expect(dialog()?.querySelector('input[type="tel"]')).not.toBeNull();
+    expect(dialog()?.querySelector('input[type="time"]')).toBeNull();
+    expect(dialog()?.querySelector('input[type="date"]')).toBeNull();
+  });
+
+  // ---- saving the edit window
+
+  it('only the name changed: one guest request, the window closes', async () => {
+    const live = liveServer(tour());
+    const host = await openLive(live);
+    await openEdit(host);
+    await typeInto(field('input[data-tour-name]'), 'Gil Cohen');
+    await save();
+    expect(callsOf(live.call, 'moveTour')).toHaveLength(0);
+    expect(callsOf(live.call, 'editTourGuest')).toHaveLength(1);
+    expect(callsOf(live.call, 'editTourGuest')[0]![3]).toEqual({ guest_name: 'Gil Cohen', guest_phone_e164: '+972501234567', expected_version: 1 });
+    expect(dialog()).toBeNull();
+  });
+
+  it('only the time changed: one move request with the giver unchanged', async () => {
+    const live = liveServer(tour());
+    const host = await openLive(live, 'manager');
+    await openEdit(host);
+    await typeInto(field('input[type="time"]'), '11:15');
+    await settle();
+    await save();
+    expect(callsOf(live.call, 'editTourGuest')).toHaveLength(0);
+    expect(callsOf(live.call, 'moveTour')).toHaveLength(1);
+    expect(callsOf(live.call, 'moveTour')[0]![3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', expected_version: 1 });
+    expect(dialog()).toBeNull();
+  });
+
+  it('both changed: the move first, then the guest with the version the move returned', async () => {
+    const live = liveServer(tour({ version: 3 }));
+    const host = await openLive(live);
+    await openEdit(host);
+    await typeInto(field('input[type="time"]'), '11:15');
+    await typeInto(field('input[data-tour-name]'), 'Gil Cohen');
+    await save();
+    const order = live.call.mock.calls.map((c) => c[0]).filter((n) => n === 'moveTour' || n === 'editTourGuest');
+    expect(order).toEqual(['moveTour', 'editTourGuest']);
+    expect(callsOf(live.call, 'moveTour')[0]![3]).toMatchObject({ expected_version: 3 });
+    expect(callsOf(live.call, 'editTourGuest')[0]![3]).toMatchObject({ guest_name: 'Gil Cohen', expected_version: 4 });
+    expect(dialog()).toBeNull();
+  });
+
+  it('nothing changed: Save sends nothing and closes', async () => {
+    const live = liveServer(tour());
+    const host = await openLive(live);
+    await openEdit(host);
+    await save();
+    expect(callsOf(live.call, 'moveTour')).toHaveLength(0);
+    expect(callsOf(live.call, 'editTourGuest')).toHaveLength(0);
+    expect(dialog()).toBeNull();
+  });
+
+  it('a blank name or a bad phone sends nothing, not even the move', async () => {
+    const live = liveServer(tour());
+    const host = await openLive(live);
+    await openEdit(host);
+    await typeInto(field('input[type="time"]'), '11:15');
+    await typeInto(field('input[data-tour-name]'), '   ');
+    expect(must(buttonByText(dialog()!, 'Save'), 'save').disabled).toBe(true);
+    await typeInto(field('input[data-tour-name]'), 'Gil Cohen');
+    await typeInto(field('input[type="tel"]'), '12');
+    await save();
+    expect(callsOf(live.call, 'moveTour')).toHaveLength(0);
+    expect(callsOf(live.call, 'editTourGuest')).toHaveLength(0);
+    expect(dialog()?.textContent).toContain('Enter a valid phone number.');
+  });
+
+  it('the move fails: nothing is saved, the window stays with the error', async () => {
+    const live = liveServer(tour(), { moveTour: () => problem('SLOT_UNAVAILABLE') });
+    const host = await openLive(live);
+    await openEdit(host);
+    await typeInto(field('input[type="time"]'), '11:15');
+    await typeInto(field('input[data-tour-name]'), 'Gil Cohen');
+    await save();
+    expect(callsOf(live.call, 'moveTour')).toHaveLength(1);
+    expect(callsOf(live.call, 'editTourGuest')).toHaveLength(0);
+    expect(dialog()).not.toBeNull();
+    expect(dialog()?.querySelector('.banner-danger')).not.toBeNull();
+    expect(dialog()?.textContent).not.toContain('The new time was saved.');
+  });
+
+  it('the move is saved and the guest fails: the window stays open, shows the new time was saved and the error, and the next Save sends only the guest', async () => {
+    let guestTries = 0;
+    const live = liveServer(tour({ version: 3 }), {
+      editTourGuest: (...a: unknown[]) => {
+        if (guestTries++ === 0) return problem('VALIDATION_FAILED');
+        const body = a[2] as { guest_name: string; guest_phone_e164: string };
+        return tour({ starts_at: '2026-10-26T09:15:00Z', ends_at: '2026-10-26T09:25:00Z', guest: { name: body.guest_name, phone_e164: body.guest_phone_e164 }, version: 5 });
+      },
+    });
+    const host = await openLive(live);
+    await openEdit(host);
+    await typeInto(field('input[type="time"]'), '11:15');
+    await typeInto(field('input[data-tour-name]'), 'Gil Cohen');
+    await save();
+    expect(dialog()).not.toBeNull();
+    expect(dialog()?.textContent).toContain('The new time was saved.');
+    expect(dialog()?.querySelector('.banner-danger')).not.toBeNull();
+    expect(callsOf(live.call, 'editTourGuest')[0]![3]).toMatchObject({ expected_version: 4 });
+    await save();
+    expect(callsOf(live.call, 'moveTour')).toHaveLength(1); // never twice
+    expect(callsOf(live.call, 'editTourGuest')).toHaveLength(2);
+    // the retry carries the version the move returned, never the one the window opened with
+    expect(callsOf(live.call, 'editTourGuest')[1]![3]).toMatchObject({ expected_version: 4 });
+    expect(dialog()).toBeNull();
+  });
+
+  it('a version conflict on the guest reads the tour again, and the next Save uses the re-read version', async () => {
+    let guestTries = 0;
+    let reread = 0;
+    const live = liveServer(tour({ version: 3 }), {
+      // someone else changed the tour after the move: the re-read has version 6 and the saved time
+      tour: () => (reread++ === 0 ? tour({ version: 3 }) : tour({ starts_at: '2026-10-26T09:15:00Z', ends_at: '2026-10-26T09:25:00Z', version: 6 })),
+      editTourGuest: () => {
+        if (guestTries++ === 0) return problem('VERSION_CONFLICT', { currentVersion: 6 });
+        return tour({ version: 7 });
+      },
+    });
+    const host = await openLive(live);
+    await openEdit(host);
+    await typeInto(field('input[type="time"]'), '11:15');
+    await typeInto(field('input[data-tour-name]'), 'Gil Cohen');
+    await save();
+    expect(dialog()?.textContent).toContain('The new time was saved.');
+    await save();
+    expect(callsOf(live.call, 'moveTour')).toHaveLength(1);
+    expect(callsOf(live.call, 'editTourGuest')).toHaveLength(2);
+    expect(callsOf(live.call, 'editTourGuest')[1]![3]).toMatchObject({ expected_version: 6 });
+  });
+
+  it("a retry after a lost move answer reuses the move's key; the guest request has its own key", async () => {
+    let moveTries = 0;
+    const live = liveServer(tour({ version: 3 }), {
+      moveTour: (...a: unknown[]) => {
+        if (moveTries++ === 0) return { ok: false, network: true };
+        const body = a[2] as { starts_at: string };
+        return tour({ starts_at: body.starts_at, ends_at: endOf(body.starts_at), version: 4 });
+      },
+    });
+    const host = await openLive(live);
+    await openEdit(host);
+    await typeInto(field('input[type="time"]'), '11:15');
+    await typeInto(field('input[data-tour-name]'), 'Gil Cohen');
+    await save();
+    expect(dialog()).not.toBeNull();
+    await save();
+    const moves = callsOf(live.call, 'moveTour');
+    expect(moves).toHaveLength(2);
+    const key = (c: unknown[]) => (c[5] as { idempotencyKey: string }).idempotencyKey;
+    expect(key(moves[0]!)).toBe(key(moves[1]!));
+    expect(key(callsOf(live.call, 'editTourGuest')[0]!)).not.toBe(key(moves[0]!));
   });
 
   it('cancel needs a reason, and the note field shows only for Other', async () => {
@@ -419,7 +653,7 @@ describe('the tour detail', () => {
 
   it('correct details and the marks follow allowed_actions', async () => {
     const marks = await openDetail(tour({ allowed_actions: ['mark'] }), { markTour: () => tour({ attended: true }) });
-    expect(buttonByText(marks.pane(), 'Correct details')).toBeNull();
+    expect(pencil(marks.pane())).toBeNull();
     await click(must(sw(marks.pane(), "Didn't come"), 'came'));
     expect(callsOf(marks.call, 'markTour')[0]![3]).toEqual({ attended: true, expected_version: 1 });
     await click(must(sw(marks.pane(), "Didn't join"), 'joined'));
@@ -427,7 +661,7 @@ describe('the tour detail', () => {
     cleanup();
     const edit = await openDetail(tour({ allowed_actions: ['edit_guest'] }), { editTourGuest: () => tour() });
     expect(edit.pane().querySelector('button[role="switch"]')).toBeNull();
-    await click(must(buttonByText(edit.pane(), 'Correct details'), 'correct'));
+    await click(must(pencil(edit.pane()), 'pencil'));
     await typeInto(field('input[type="tel"]'), '052 765 4321');
     await click(must(buttonByText(dialog()!, 'Save'), 'save'));
     expect(callsOf(edit.call, 'editTourGuest')[0]![3]).toEqual({ guest_name: 'Gal Cohen', guest_phone_e164: '+972527654321', expected_version: 1 });
@@ -444,7 +678,7 @@ describe('the tour detail', () => {
     expect(pane().textContent).toContain('Contact details erased');
     expect(pane().textContent).toContain("Didn't come");
     expect(buttonByText(pane(), 'Message in Hebrew')).toBeNull();
-    expect(buttonByText(pane(), 'Correct details')).toBeNull();
+    expect(pencil(pane())).toBeNull(); // only mark is allowed: no pencil
   });
 
   it('moving a tour sends the new start with the version, and a manager may change the giver', async () => {
@@ -453,15 +687,14 @@ describe('the tour detail', () => {
     await settle();
     await click(must(block(host), 'block'));
     await settle();
-    await click(must(buttonByText(host, 'Move tour'), 'move'));
-    await settle();
+    await openEdit(host);
     await typeInto(field('input[type="time"]'), '11:15');
     const call = (window as unknown as { desktop: { api: { call: { mock: { calls: unknown[][] } } } } }).desktop.api.call;
-    await click(must(buttonByText(dialog()!, 'Move tour'), 'confirm move'));
+    await click(must(buttonByText(dialog()!, 'Save'), 'save'));
     const sent = call.mock.calls.filter((c) => c[0] === 'moveTour')[0]!;
     expect(sent[3]).toMatchObject({ starts_at: '2026-10-26T09:15:00Z', expected_version: 1 });
     expect(dialog()?.querySelector('[data-testid="tour-giver"]')).not.toBeNull();
-    // the move dialog leaves the tour's own time out of its giver's busy flag; booking sends no tour_id
+    // the edit window leaves the tour's own time out of its giver's busy flag; booking sends no tour_id
     expect(call.mock.calls.filter((c) => c[0] === 'tourGivers').at(-1)![3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', tour_id: 'T1' });
   });
 
@@ -472,19 +705,18 @@ describe('the tour detail', () => {
     await settle();
     await click(must(block(host), 'block'));
     await settle();
-    await click(must(buttonByText(host, 'Move tour'), 'move'));
-    await settle();
+    await openEdit(host);
     await typeInto(field('input[type="time"]'), '11:15');
     await settle();
     const select = must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver');
     expect(select.value).toBe('R3');
     expect(select.selectedOptions[0]?.textContent).toBe('Rita');
-    await click(must(buttonByText(dialog()!, 'Move tour'), 'confirm move'));
+    await click(must(buttonByText(dialog()!, 'Save'), 'save'));
     const sent = callsOf(call, 'moveTour')[0]!;
     expect(sent[3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', expected_version: 1 });
   });
 
-  it('after a version conflict the move dialog follows a giver changed meanwhile, so a second press never hands the tour back', async () => {
+  it('after a version conflict the edit window follows a giver changed meanwhile, so a second press never hands the tour back', async () => {
     // someone hands R1's tour to R2 while this manager has the move dialog open
     let handedOff = false;
     let n = 0;
@@ -503,14 +735,13 @@ describe('the tour detail', () => {
     await settle();
     await click(must(block(host), 'block'));
     await settle();
-    await click(must(buttonByText(host, 'Move tour'), 'move'));
-    await settle();
+    await openEdit(host);
     await typeInto(field('input[type="time"]'), '11:15');
     await settle();
-    await click(must(buttonByText(dialog()!, 'Move tour'), 'confirm move'));
+    await click(must(buttonByText(dialog()!, 'Save'), 'save'));
     await settle();
     expect(must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver').value).toBe('R2');
-    await click(must(buttonByText(dialog()!, 'Move tour'), 'confirm move again'));
+    await click(must(buttonByText(dialog()!, 'Save'), 'save again'));
     await settle();
     const moves = callsOf(call, 'moveTour');
     expect(moves).toHaveLength(2);

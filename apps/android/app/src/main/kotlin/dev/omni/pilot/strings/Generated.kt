@@ -847,13 +847,11 @@ object K {
     const val TOURS_GIVER = "tours.giver"
     const val TOURS_GIVER_BUSY = "tours.giverBusy"
     const val TOURS_ERASED = "tours.erased"
-    const val TOURS_MOVE = "tours.move"
     const val TOURS_CANCEL = "tours.cancel"
     const val TOURS_REASON_GUEST_CANCELLED = "tours.reason.guest_cancelled"
     const val TOURS_REASON_GUEST_NO_ANSWER = "tours.reason.guest_no_answer"
     const val TOURS_REASON_OTHER = "tours.reason.other"
     const val TOURS_NOTE = "tours.note"
-    const val TOURS_CORRECT = "tours.correct"
     const val TOURS_ATTENDANCE = "tours.attendance"
     const val TOURS_ATTENDANCE_CAME = "tours.attendance.came"
     const val TOURS_ATTENDANCE_DIDNT = "tours.attendance.didnt"
@@ -865,7 +863,6 @@ object K {
     const val TOURS_WHATSAPP_HE = "tours.whatsappHe"
     const val TOURS_WHATSAPP_EN = "tours.whatsappEn"
     const val TOURS_CONFIRM_BOOK = "tours.confirmBook"
-    const val TOURS_CONFIRM_MOVE = "tours.confirmMove"
     const val TOURS_CONFIRM_CANCEL = "tours.confirmCancel"
     const val TOURS_EMPTY_TODAY = "tours.empty.today"
     const val TOURS_A11Y = "tours.a11y"
@@ -874,6 +871,8 @@ object K {
     const val TOURS_TIME = "tours.time"
     const val TOURS_BOOK = "tours.book"
     const val TOURS_SAVE = "tours.save"
+    const val TOURS_EDIT = "tours.edit"
+    const val TOURS_EDIT_TIME_SAVED = "tours.edit.timeSaved"
     const val TOURS_NO_FREE_TIME = "tours.noFreeTime"
     const val TOURS_OPEN = "tours.open"
     const val TOURS_NOTICE_TOUR_BOOKED_FOR_YOU = "tours.notice.tour_booked_for_you"
@@ -1754,13 +1753,11 @@ internal object CatalogEn {
         "tours.giver" to "Giver",
         "tours.giverBusy" to "Busy",
         "tours.erased" to "Contact details erased",
-        "tours.move" to "Move tour",
         "tours.cancel" to "Cancel tour",
         "tours.reason.guest_cancelled" to "Guest cancelled",
         "tours.reason.guest_no_answer" to "No answer",
         "tours.reason.other" to "Other",
         "tours.note" to "Note (optional)",
-        "tours.correct" to "Correct details",
         "tours.attendance" to "Attendance",
         "tours.attendance.came" to "Came",
         "tours.attendance.didnt" to "Didn't come",
@@ -1772,7 +1769,6 @@ internal object CatalogEn {
         "tours.whatsappHe" to "Message in Hebrew",
         "tours.whatsappEn" to "Message in English",
         "tours.confirmBook" to "Book a tour at {time}?",
-        "tours.confirmMove" to "Move the tour to {time}?",
         "tours.confirmCancel" to "Cancel the tour at {time}?",
         "tours.empty.today" to "No tours today",
         "tours.a11y" to "Tour, {name}, {time}, {giver}",
@@ -1781,6 +1777,8 @@ internal object CatalogEn {
         "tours.time" to "Time",
         "tours.book" to "Book tour",
         "tours.save" to "Save",
+        "tours.edit" to "Edit tour",
+        "tours.edit.timeSaved" to "The new time was saved.",
         "tours.noFreeTime" to "No time is free that day.",
         "tours.open" to "Open tour",
         "tours.notice.tour_booked_for_you" to "Tour booked for you",
@@ -2664,13 +2662,11 @@ internal object CatalogHe {
         "tours.giver" to HeEntry.Plain("הסיור עם"),
         "tours.giverBusy" to HeEntry.Plain("אין זמן פנוי"),
         "tours.erased" to HeEntry.Plain("פרטי הקשר נמחקו"),
-        "tours.move" to HeEntry.Plain("הזזת הסיור"),
         "tours.cancel" to HeEntry.Plain("ביטול הסיור"),
         "tours.reason.guest_cancelled" to HeEntry.Plain("ביטול לפי בקשה"),
         "tours.reason.guest_no_answer" to HeEntry.Plain("אין מענה"),
         "tours.reason.other" to HeEntry.Plain("אחר"),
         "tours.note" to HeEntry.Plain("הערה (לא חובה)"),
-        "tours.correct" to HeEntry.Plain("תיקון פרטים"),
         "tours.attendance" to HeEntry.Plain("הגעה"),
         "tours.attendance.came" to HeEntry.Plain("הגיע"),
         "tours.attendance.didnt" to HeEntry.Plain("לא הגיע"),
@@ -2682,7 +2678,6 @@ internal object CatalogHe {
         "tours.whatsappHe" to HeEntry.Plain("הודעה בעברית"),
         "tours.whatsappEn" to HeEntry.Plain("הודעה באנגלית"),
         "tours.confirmBook" to HeEntry.Plain("לקבוע סיור ב-{time}?"),
-        "tours.confirmMove" to HeEntry.Plain("להזיז את הסיור ל-{time}?"),
         "tours.confirmCancel" to HeEntry.Plain("לבטל את הסיור ב-{time}?"),
         "tours.empty.today" to HeEntry.Plain("אין סיורים היום"),
         "tours.a11y" to HeEntry.Plain("סיור, {name}, {time}, {giver}"),
@@ -2691,6 +2686,8 @@ internal object CatalogHe {
         "tours.time" to HeEntry.Plain("שעה"),
         "tours.book" to HeEntry.Plain("קביעת הסיור"),
         "tours.save" to HeEntry.Plain("שמירה"),
+        "tours.edit" to HeEntry.Plain("עריכת הסיור"),
+        "tours.edit.timeSaved" to HeEntry.Plain("השעה החדשה נשמרה."),
         "tours.noFreeTime" to HeEntry.Plain("אין שעה פנויה ביום זה."),
         "tours.open" to HeEntry.Plain("פתיחת הסיור"),
         "tours.notice.tour_booked_for_you" to HeEntry.Plain("נקבע לך סיור"),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AppointmentType, CreateTourBody, MoveTourBody, Tour, TourGiver } from '@omni/api-contract';
+import type { AppointmentType, CreateTourBody, EditTourGuestBody, MoveTourBody, Tour, TourGiver } from '@omni/api-contract';
 import { formatTime, todayLocal } from '@omni/client-core';
 import type { StaffPowers } from '@omni/client-core/staff';
 import { answerMayBeLost, failureOf, useFailureText, type Failure } from '../app/failure';
@@ -12,7 +12,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { ChoiceSelect } from '../appointments/ChoiceSelect';
 import { TOUR_TYPE_ID } from '../appointments/choices';
-import { bookTour, fetchTourGivers, moveTour } from './api';
+import { bookTour, editTourGuest, fetchTourGivers, moveTour } from './api';
 import { currentMark, dateOf, endOf, startOf, timeOf } from './clock';
 import { GuestFields } from './GuestFields';
 import './tours.css';
@@ -23,9 +23,14 @@ export type TourDialogProps = {
   staff: StaffPowers;
   /** The signed-in staff member: the giver unless a manager picks another. */
   ownStaffId?: string | undefined;
-  /** Present: the dialog moves this tour (date, time and, for a manager, the giver) instead of booking a new one. */
+  /**
+   * Present: the dialog edits this tour instead of booking a new one: the guest's name and phone (with `edit_guest` and a
+   * guest not yet erased) and the date, time and, for a manager, the giver (with `move`), all in one window.
+   */
   tour?: Tour | undefined;
   onDone: (tour: Tour) => void;
+  /** Edit only: the move was saved and the guest request then failed. The window stays; the owner shows the saved tour. */
+  onPartial?: ((tour: Tour) => void) | undefined;
   /** Someone else changed the tour first (VERSION_CONFLICT): reload what the owner shows. */
   onConflict?: (() => void) | undefined;
   onClose: () => void;
@@ -40,18 +45,23 @@ export type TourDialogProps = {
 };
 
 /**
- * Books a tour, or moves one (D382, D396-D404). A tour is ten minutes on a 5-minute mark: the person gives a date and
+ * Books a tour, or edits one (D382, D396-D404). A tour is ten minutes on a 5-minute mark: the person gives a date and
  * a time (5-minute steps) or presses Now, which is worked out when it is pressed, so a walk-in at 10:07 is 10:05
  * (never "in the past"). The range is shown before booking. A busy giver gets the giver's next free start as a
  * one-press booking. The phone is sent as E.164.
+ *
+ * Editing sends only what changed against the tour as it stands: the move first (the existing move request), then the
+ * guest correction (the existing guest request) with the version the move returned. When the move is saved and the guest
+ * request fails, the window stays and says so; its baseline is then the saved tour, so the next Save sends only the
+ * guest request. Each request keeps its own idempotency key.
  */
 export function TourDialog(props: TourDialogProps) {
   const { t } = useLocale();
   const { tour } = props;
-  return <TourForm key={tour?.id ?? 'new'} {...props} title={t(tour ? 'tours.move' : 'tours.new')} />;
+  return <TourForm key={tour?.id ?? 'new'} {...props} title={t(tour ? 'tours.edit' : 'tours.new')} />;
 }
 
-function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onConflict, onClose, types, onType, tourGiverId, initialDate }: TourDialogProps & { title: string }) {
+function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onPartial, onConflict, onClose, types, onType, tourGiverId, initialDate }: TourDialogProps & { title: string }) {
   const { t, lang } = useLocale();
   const failureText = useFailureText();
   const alive = useRef(true);
@@ -64,8 +74,19 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
 
   const moving = tour !== undefined;
   const tourId = tour?.id;
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  // What the viewer may edit: the time (`move`) and the guest (`edit_guest`, a guest not yet erased). A new tour has both.
+  const canMove = !moving || tour.allowed_actions.includes('move');
+  const editsGuest = moving && tour.allowed_actions.includes('edit_guest') && tour.guest !== null;
+  const showGuest = !moving || editsGuest;
+  // The tour as last known: the one the window opened with, then a saved move's answer, then any newer re-read.
+  const known = useRef<Tour | undefined>(tour);
+  useEffect(() => {
+    if (tour && (!known.current || tour.version >= known.current.version)) known.current = tour;
+  }, [tour]);
+  const [timeSaved, setTimeSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [name, setName] = useState(tour?.guest?.name ?? '');
+  const [phone, setPhone] = useState(tour?.guest?.phone_e164 ?? '');
   const [phoneError, setPhoneError] = useState(false);
   const [date, setDate] = useState(() => (tour ? dateOf(tour.starts_at) : (initialDate ?? todayLocal().toString())));
   const [time, setTime] = useState(() => (tour ? timeOf(tour.starts_at) : timeOf(currentMark().toString())));
@@ -87,7 +108,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
   const range = startsAt ? t('tours.range', { from: formatTime(startsAt), to: formatTime(endOf(startsAt)) }) : null;
 
   // A manager picks the giver from the branch's receptionists, each marked busy or free at the chosen time.
-  const picksGiver = staff.booksAnyTour;
+  const picksGiver = staff.booksAnyTour && canMove;
   useEffect(() => {
     if (!picksGiver) return;
     let live = true;
@@ -111,13 +132,77 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
     };
   }, [branchId, role, picksGiver, startsAt, ownStaffId, tourId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { submit, pending, failure } = useSubmit<CreateTourBody | MoveTourBody, Tour>(async (body, m) => {
+  const { submit, pending: submitting, failure: submitFailure, reset: resetSubmit } = useSubmit<CreateTourBody | MoveTourBody, Tour>(async (body, m) => {
     const r = tour ? await moveTour(branchId, tour.id, body as MoveTourBody, role, m) : await bookTour(branchId, body as CreateTourBody, role, m);
     if (alive.current && !r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') onConflict?.();
     return r;
   });
+  // The guest correction is its own request with its own idempotency key.
+  const guestSend = useSubmit<EditTourGuestBody, Tour>(async (body, m) => {
+    const r = await editTourGuest(branchId, tourId!, body, role, m);
+    if (alive.current && !r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') onConflict?.();
+    return r;
+  });
+  const pending = submitting || guestSend.pending || saving;
+  const failure = guestSend.failure ?? submitFailure;
+
+  // Edit: the move and then the guest request, only those that changed (see the component's note).
+  const saveEdit = async (override?: string) => {
+    const base = known.current;
+    if (!base || pending || !alive.current) return;
+    let e164: string | null = null;
+    if (editsGuest) {
+      if (name.trim() === '') return;
+      e164 = normalizePhone(phone.trim());
+      if (!e164) {
+        setPhoneError(true);
+        phoneRef.current?.focus();
+        return;
+      }
+    }
+    const start = canMove ? (override ?? startsAt) : null;
+    const giver = picksGiver && giverId && giverId !== base.giver_staff_id ? { giver_staff_id: giverId } : {};
+    const moveChanged = start !== null && (Date.parse(start) !== Date.parse(base.starts_at) || 'giver_staff_id' in giver);
+    const guestChanged = editsGuest && (name.trim() !== base.guest?.name || e164 !== base.guest?.phone_e164);
+    if (!moveChanged && !guestChanged) {
+      onClose();
+      return;
+    }
+    if (override) {
+      setDate(dateOf(override));
+      setTime(timeOf(override));
+    }
+    setSaving(true);
+    resetSubmit();
+    guestSend.reset();
+    try {
+      let latest = base;
+      if (moveChanged) {
+        const r = await submit({ starts_at: start!, expected_version: base.version, ...giver });
+        if (!r?.ok) return;
+        latest = r.data;
+        known.current = r.data;
+        if (alive.current) setTimeSaved(true);
+      }
+      if (guestChanged) {
+        const r = await guestSend.submit({ guest_name: name.trim(), guest_phone_e164: e164!, expected_version: latest.version });
+        if (!r?.ok) {
+          if (moveChanged && alive.current) onPartial?.(latest);
+          return;
+        }
+        latest = r.data;
+      }
+      if (alive.current) onDone(latest);
+    } finally {
+      if (alive.current) setSaving(false);
+    }
+  };
 
   const send = async (override?: string) => {
+    if (tour) {
+      await saveEdit(override);
+      return;
+    }
     if (pending || !alive.current) return;
     const start = override ?? (followNow ? currentMark().toString() : startsAt);
     if (!start) return;
@@ -126,19 +211,13 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
       setTime(timeOf(override));
       setFollowNow(false);
     }
-    const giver = picksGiver && giverId && giverId !== tour?.giver_staff_id ? { giver_staff_id: giverId } : {};
-    let body: CreateTourBody | MoveTourBody;
-    if (tour) {
-      body = { starts_at: start, expected_version: tour.version, ...giver };
-    } else {
-      const e164 = normalizePhone(phone.trim());
-      if (!e164) {
-        setPhoneError(true);
-        phoneRef.current?.focus();
-        return;
-      }
-      body = { starts_at: start, guest_name: name.trim(), guest_phone_e164: e164, ...(picksGiver && giverId ? { giver_staff_id: giverId } : {}) };
+    const e164 = normalizePhone(phone.trim());
+    if (!e164) {
+      setPhoneError(true);
+      phoneRef.current?.focus();
+      return;
     }
+    const body: CreateTourBody = { starts_at: start, guest_name: name.trim(), guest_phone_e164: e164, ...(picksGiver && giverId ? { giver_staff_id: giverId } : {}) };
     const r = await submit(body);
     // A lost answer may have booked it: the retry must send this very start, so a Now that crosses a mark stops following.
     if (r && answerMayBeLost(r) && followNow && alive.current) {
@@ -157,7 +236,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
   const slot = failure?.kind === 'problem' && failure.code === 'SLOT_UNAVAILABLE' ? failure.problem : null;
   const nextFree = slot?.nextFreeStartsAt ?? null;
   // A role that picks the giver books only once one is chosen.
-  const canSend = (moving || (name.trim() !== '' && (!picksGiver || giverId !== ''))) && (followNow || startsAt !== null);
+  const canSend = (moving ? !editsGuest || name.trim() !== '' : name.trim() !== '' && (!picksGiver || giverId !== '')) && (!canMove || followNow || startsAt !== null);
 
   const typeText = (x: AppointmentType) => (lang === 'he' ? x.name_he : (x.name_en ?? x.name_he));
   const typeField = moving ? null : types && types.length > 0 ? (
@@ -194,7 +273,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
       closeDisabled={pending}
       actions={
         <Button variant="primary" busy={pending} disabled={!canSend} onClick={() => void send()}>
-          {t(moving ? 'tours.move' : 'tours.book')}
+          {t(moving ? 'tours.save' : 'tours.book')}
         </Button>
       }
     >
@@ -208,6 +287,11 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
           if (canSend) void send();
         }}
       >
+        {timeSaved && moving ? (
+          <p className="appt-note" role="status">
+            {t('tours.edit.timeSaved')}
+          </p>
+        ) : null}
         {failure && !slot ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
         {slot && failure ? (
           <Banner tone="danger">
@@ -226,7 +310,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
           <Banner tone="danger">{failureText(giversFailure)}</Banner>
         ) : null}
         {moving ? null : giverField}
-        {moving ? null : (
+        {showGuest ? (
           <GuestFields
             name={name}
             phone={phone}
@@ -238,49 +322,51 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onCo
               setPhoneError(false);
             }}
           />
-        )}
-        <div className="tour-when">
-          <label className="field">
-            <span className="field-label">{t('tours.date')}</span>
-            <input
-              className="field-input"
-              type="date"
-              value={date}
-              onChange={(e) => {
-                setDate(e.target.value);
-                setFollowNow(false);
-              }}
-            />
-          </label>
-          <label className="field">
-            <span className="field-label">{t('tours.time')}</span>
-            <input
-              className="field-input"
-              type="time"
-              step={300}
-              dir="ltr"
-              value={time}
-              onChange={(e) => {
-                setTime(e.target.value);
-                setFollowNow(false);
-              }}
-            />
-          </label>
-          {moving ? null : (
-            <Button
-              className="tour-now"
-              aria-pressed={followNow}
-              onClick={() => {
-                setDate(todayLocal().toString());
-                setTime(timeOf(currentMark().toString()));
-                setFollowNow(true);
-              }}
-            >
-              {t('tours.now')}
-            </Button>
-          )}
-        </div>
-        {range ? (
+        ) : null}
+        {canMove ? (
+          <div className="tour-when">
+            <label className="field">
+              <span className="field-label">{t('tours.date')}</span>
+              <input
+                className="field-input"
+                type="date"
+                value={date}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setFollowNow(false);
+                }}
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">{t('tours.time')}</span>
+              <input
+                className="field-input"
+                type="time"
+                step={300}
+                dir="ltr"
+                value={time}
+                onChange={(e) => {
+                  setTime(e.target.value);
+                  setFollowNow(false);
+                }}
+              />
+            </label>
+            {moving ? null : (
+              <Button
+                className="tour-now"
+                aria-pressed={followNow}
+                onClick={() => {
+                  setDate(todayLocal().toString());
+                  setTime(timeOf(currentMark().toString()));
+                  setFollowNow(true);
+                }}
+              >
+                {t('tours.now')}
+              </Button>
+            )}
+          </div>
+        ) : null}
+        {range && canMove ? (
           <p className="tour-range" aria-live="polite">
             <bdi dir="ltr">{range}</bdi>
           </p>

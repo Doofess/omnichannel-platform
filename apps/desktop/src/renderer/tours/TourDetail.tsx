@@ -8,15 +8,15 @@ import { useDateText } from '../calendar/dates';
 import type { ActingRole } from '../calendar/api';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { Icon } from '../ui/Icon';
 import { Switch } from '../ui/Switch';
 import { WhatsAppButton } from '../ui/WhatsAppButton';
 import { CancelTourDialog } from './CancelTourDialog';
-import { GuestDialog } from './GuestDialog';
 import { TourDialog } from './TourDialog';
 import { fetchTour, markTour, preparedTourWhatsapp } from './api';
 import './tours.css';
 
-type DialogName = 'move' | 'cancel' | 'guest';
+type DialogName = 'edit' | 'cancel';
 
 /** The tour's own re-read: the row it opened from stands in until the answer, and the actions come only from the answer. */
 function useFreshTour(branchId: string, id: string, role: ActingRole) {
@@ -86,6 +86,11 @@ export function TourDetail({
     void reread();
     onChanged?.(t2);
   };
+  // The move was saved and the guest correction then failed: the window stays; the pane and the calendar show the new time.
+  const savedInPart = (t2: Tour) => {
+    void reread();
+    onChanged?.(t2);
+  };
   const conflict = () => {
     void reread();
     onChanged?.();
@@ -125,6 +130,8 @@ export function TourDetail({
   const attendance = a.attended === true ? t('tours.attendance.came') : t('tours.attendance.didnt');
   const joined = a.joined ? t('tours.joined.yes') : t('tours.joined.no');
   const canMark = allowed.includes('mark') && !cancelled;
+  // The pencil edits the time (`move`) and the guest's details (`edit_guest`, a guest not yet erased) in one window.
+  const canEdit = allowed.includes('move') || (allowed.includes('edit_guest') && a.guest !== null);
   const autoJoined = a.joined && a.joined_source === 'auto';
 
   return (
@@ -133,9 +140,16 @@ export function TourDetail({
         <h3 id="tour-detail-title" className="detail-title" tabIndex={-1} ref={heading}>
           <span className="tour-tag">{t('tours.label')}</span>
         </h3>
-        <Button variant="quiet" onClick={onClose}>
-          {t('common.close')}
-        </Button>
+        <div className="detail-head-end">
+          {fresh && canEdit ? (
+            <Button variant="secondary" className="btn-icon" aria-label={t('tours.edit')} onClick={() => setDialog('edit')}>
+              <Icon name="pencil-simple" size={20} />
+            </Button>
+          ) : null}
+          <Button variant="quiet" onClick={onClose}>
+            {t('common.close')}
+          </Button>
+        </div>
       </div>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       <dl className="detail-list">
@@ -203,8 +217,6 @@ export function TourDetail({
               </WhatsAppButton>
             </div>
           ) : null}
-          {allowed.includes('edit_guest') ? <Button onClick={() => setDialog('guest')}>{t('tours.correct')}</Button> : null}
-          {allowed.includes('move') ? <Button onClick={() => setDialog('move')}>{t('tours.move')}</Button> : null}
           {allowed.includes('cancel') ? (
             <Button variant="danger" onClick={() => setDialog('cancel')}>
               {t('tours.cancel')}
@@ -218,11 +230,10 @@ export function TourDetail({
         </p>
       ) : null}
 
-      {fresh && dialog === 'move' ? (
-        <TourDialog branchId={branchId} role={role} staff={staff} ownStaffId={ownStaffId} tour={fresh} onDone={changed} onConflict={conflict} onClose={close} />
+      {fresh && dialog === 'edit' ? (
+        <TourDialog branchId={branchId} role={role} staff={staff} ownStaffId={ownStaffId} tour={fresh} onDone={changed} onPartial={savedInPart} onConflict={conflict} onClose={close} />
       ) : null}
       {fresh && dialog === 'cancel' ? <CancelTourDialog branchId={branchId} role={role} tour={fresh} onDone={changed} onConflict={conflict} onClose={close} /> : null}
-      {fresh && dialog === 'guest' ? <GuestDialog branchId={branchId} role={role} tour={fresh} onDone={changed} onConflict={conflict} onClose={close} /> : null}
     </aside>
   );
 }

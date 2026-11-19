@@ -413,3 +413,10 @@ html:has(dialog:modal) {
     background: HighlightText;
   }
 }
+
+/* A square button holding one icon: the secondary outline at its smallest, the same 40px the other buttons stand at. The
+   label for a screen reader is its aria-label. */
+.btn.btn-icon {
+  inline-size: 40px;
+  padding-inline: 0;
+}
