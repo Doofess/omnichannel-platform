@@ -182,8 +182,9 @@ describe('sign-in', () => {
 
   it('without the brand key the page shows the GymBro name on a GymBro document', async () => {
     const { host } = await mount();
-    expect(host.querySelector('.auth-wordmark')?.textContent).toBe('GymBro');
-    expect(host.querySelector('.auth-wordmark')?.getAttribute('dir')).toBe('ltr');
+    const logo = host.querySelector('.auth-wordmark');
+    expect(logo?.tagName).toBe('IMG');
+    expect(logo?.getAttribute('alt')).toBe('GymBro');
     expect(document.documentElement.dataset.brand).toBe('gymbro');
   });
 

@@ -220,15 +220,14 @@
   flex-direction: column;
   gap: var(--space-l);
 }
-/* The name on the GymBro brand's sign-in card (D451): the one heavy element, always left to right. */
+/* The GymBro plate on the default look's sign-in card (D373, D475): a square mark, never mirrored in RTL.
+   112px, the phone's size: the plate fills about three quarters of the picture, so its lettering reads; the card
+   grows about 72px and still fits a 1024 x 640 window. */
 .auth-wordmark {
-  margin: 0;
-  text-align: center;
-  font-size: 2.5rem;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  unicode-bidi: isolate;
+  display: block;
+  margin-inline: auto;
+  inline-size: 112px;
+  block-size: 112px;
 }
 
 /* The agreement line under "Send code" (D453): small and muted, the two names underlined in the text colour. */

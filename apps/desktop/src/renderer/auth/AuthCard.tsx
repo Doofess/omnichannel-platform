@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useBrand } from '../app/Providers';
 import { Backdrop } from './Backdrop';
+import logoUrl from '../ui/brand/gymbro-logo.svg';
 import './auth.css';
 
 /**
@@ -26,9 +27,7 @@ export function AuthCard({
       <div className="auth-drag" />
       <main className={`auth-card${wide ? ' auth-card-wide' : ''}`}>
         {wordmark ? (
-          <p className="auth-wordmark" dir="ltr">
-            GymBro
-          </p>
+          <img className="auth-wordmark" src={logoUrl} alt="GymBro" />
         ) : null}
         <h1 className="auth-title">{title}</h1>
         {lead ? <p className="auth-lead">{lead}</p> : null}

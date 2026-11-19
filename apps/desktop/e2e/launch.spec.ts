@@ -53,7 +53,7 @@ test('first sign-in asks for a phone number, not an email', async () => {
 
 test('a PC that never signed in shows the GymBro name and the two legal links', async () => {
   await expect(page.locator('html')).toHaveAttribute('data-brand', 'gymbro');
-  await expect(page.locator('.auth-wordmark')).toHaveText('GymBro');
+  await expect(page.getByRole('img', { name: 'GymBro' })).toBeVisible();
   await expect(page.locator('.auth-legal a')).toHaveCount(2);
 });
 

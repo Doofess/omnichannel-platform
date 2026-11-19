@@ -8,8 +8,8 @@ type Builder = {
   appId: string;
   extraMetadata: { name: string };
   artifactName: string;
-  win: { target: unknown };
-  nsis: { oneClick: boolean; perMachine: boolean };
+  win: { target: unknown; icon: string };
+  nsis: { oneClick: boolean; perMachine: boolean; installerIcon: string; uninstallerIcon: string; installerHeaderIcon: string };
   publish: Record<string, unknown>;
   electronFuses: Record<string, boolean>;
 };
@@ -17,6 +17,13 @@ type Builder = {
 const builder = parse(readFileSync(join(__dirname, '../../electron-builder.yml'), 'utf8')) as Builder;
 
 describe('electron-builder.yml', () => {
+  it('the_exe_and_installer_carry_the_GymBro_plate_icon', () => {
+    expect(builder.win.icon).toBe('build/icon.ico');
+    expect(builder.nsis.installerIcon).toBe('build/icon.ico');
+    expect(builder.nsis.uninstallerIcon).toBe('build/icon.ico');
+    expect(builder.nsis.installerHeaderIcon).toBe('build/icon.ico');
+  });
+
   it('packaging_is_per_user_one_click_nsis', () => {
     expect(builder.nsis.oneClick).toBe(true);
     expect(builder.nsis.perMachine).toBe(false);
