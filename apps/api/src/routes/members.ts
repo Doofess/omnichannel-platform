@@ -17,7 +17,7 @@ import {
   UpdateMemberNamesBody,
   type SessionsRevoked,
 } from '@omni/api-contract';
-import { DomainError, PILOT_TIME_ZONE, localDateOf, STAFF_ROLES, type Permission } from '@omni/booking-domain';
+import { DomainError, PILOT_TIME_ZONE, localDateOf, ROLE, STAFF_ROLES, type Permission } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
@@ -76,7 +76,7 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
       if (query.active !== undefined) where.push(sql`m.active = ${query.active === 'true'}`);
       if (query.with_workouts === 'true') {
         // D472: a trainer is narrowed to their own current trainees; a receptionist may not ask.
-        if (actor.role === 'trainer') where.push(sql`ta.trainer_staff_id = app.actor_staff_id()`);
+        if (actor.role === ROLE.trainer) where.push(sql`ta.trainer_staff_id = app.actor_staff_id()`);
         else if (!seesWorkoutCredit(actor.role)) throw new DomainError('FORBIDDEN');
         const day = today.toString();
         where.push(sql`(exists (select 1 from app.workout_packages p
