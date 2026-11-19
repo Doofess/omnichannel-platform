@@ -31,6 +31,7 @@
 1. **An inactive trainee who has workouts** stays listed, greyed with "לא פעיל" (`appointments.memberInactive`) and not pickable, as `MemberSearch` already draws it (D098; "Greyed, 'inactive' (Recommended)").
 2. **A trainee is bookable for couples only when both partners hold usable couples workouts**, the check booking itself makes (`PARTNER_NO_CREDIT`; "Both have workouts (Recommended)"). Partners always share the current trainer (D224, enforced by the `trainer_assignments_couple_link_check` constraint trigger in `20261025000100_couples.sql`), so the trainer already reads the partner's packages under today's RLS: the server filter needs one more `exists` and no migration. The apps learn the partner's count from the new staff-only `CouplePartner.couples_available` (Task 1).
 3. **A linked trainee with both types usable:** nothing is preselected and the trainer chooses (D449). The same holds for a member's own self-booking.
+4. **Hebrew, the user's answers of 2026-11-19 (AskUserQuestion):** `booking.onlyWithWorkouts` "Approve as written (Recommended)"; the greyed-type reasons "Reuse the count lines (Recommended)"; the partner reason "New staff line (Recommended)", the new key `booking.partnerNoCouples` below. Both new strings are approved.
 
 ## Global Constraints
 
@@ -49,17 +50,18 @@
 - **Reasons reuse approved copy:**
   - Blocked trainer session: `appointments.workoutsLeft` with `n = 0` ("אימונים שנותרו: 0").
   - Blocked couples session, own block: `member.couplesLeft` with `n = 0` ("אימונים זוגיים שנותרו: 0").
-  - Blocked couples session, partner block: the `PARTNER_NO_CREDIT` error text ("לבן/בת הזוג לא נשאר אימון זוגי בחבילה."), through `resolveError("PARTNER_NO_CREDIT", LocalStrings.current)` on Android and `errorMessage('PARTNER_NO_CREDIT', { lang, form })` (`@omni/strings`) on Windows.
+  - Blocked couples session, partner block: the new staff line `booking.partnerNoCouples` ("לבן/בת הזוג לא נשארו אימונים זוגיים."), `str(K.BOOKING_PARTNER_NO_COUPLES)` on Android and `t('booking.partnerNoCouples')` on Windows (the user's answer, 2026-11-19: the `PARTNER_NO_CREDIT` error is worded for the member, "Your partner ..."). A refusal from the server and the member's own banner keep `PARTNER_NO_CREDIT`.
   - No usable type at all: the `NO_CREDIT` error text.
   - Unlinked under a couples type: `couples.notLinked`.
   - Inactive: `appointments.memberInactive` ("לא פעיל"), as `MemberSearch` already draws it on both apps.
-- **New Hebrew, for the user's approval before merge (D337 precedent; nothing ships without it):**
+- **New Hebrew, approved by the user on 2026-11-19 (Answered, item 4):**
 
   | Key | Hebrew (proposed) | English |
   |---|---|---|
   | `booking.onlyWithWorkouts` | מוצגים רק מתאמנים שנשארו להם אימונים. | Only trainees with workouts left are listed. |
+| `booking.partnerNoCouples` | לבן/בת הזוג לא נשארו אימונים זוגיים. | Their partner has no couples workouts left. |
 
-  It is a plain statement, so D462's direct-instruction rule does not apply. The user may instead ask for dedicated short reasons in place of the reused count lines. That would add two keys: "לא נשארו אימונים" and "לא נשארו אימונים זוגיים". The partner reason reuses the `PARTNER_NO_CREDIT` error, whose English reads "Your partner has no couples workout available for this date." (worded for the member); the user may ask for a staff-worded line instead.
+  It is a plain statement, so D462's direct-instruction rule does not apply. The user kept the reused count lines for the blocked types and chose the staff line `booking.partnerNoCouples` for the partner reason (Answered, item 4).
 - Generated files are never edited by hand. Regenerate them with `npx -y pnpm@12.4.1 openapi:generate`, `openapi:kotlin` and `strings:kotlin`. `apps/android/.../api/Endpoints.kt` is hand-written.
 - Load `frontend-design` before any styling or layout change: Tasks 3-7. Within D143/D144, yellow is never text on white. A greyed entry uses the existing muted colour or alpha 0.6, as `MemberSearch` already does. Touch targets are at least 48 dp. Check Hebrew RTL and English LTR.
 - **D431 pairing:**
@@ -91,7 +93,7 @@
 **Other staff roles:** the form order is unchanged (D449). Under a couples type the member list greys these members, and the form refuses to pick them:
 - an unlinked member, with `couples.notLinked` (Android already does this; Windows gains it);
 - a linked member at zero couples workouts, with `member.couplesLeft` n = 0;
-- a linked member whose partner is at zero couples workouts (`partner.couples_available == 0`), with the `PARTNER_NO_CREDIT` text.
+- a linked member whose partner is at zero couples workouts (`partner.couples_available == 0`), with `booking.partnerNoCouples`.
 
 A row whose reason is that couples line does not print the couples line a second time.
 
@@ -205,9 +207,9 @@ A row whose reason is that couples line does not print the couples line a second
 
 **Files:** `packages/strings/src/catalog.he.ts`, `packages/strings/src/catalog.en.ts`, `apps/android/app/src/main/kotlin/dev/omni/pilot/strings/Generated.kt` (generated)
 
-- [ ] **Step 1:** Add `booking.onlyWithWorkouts` beside `booking.noCounselling` in both catalogs, with the text from Global Constraints. Edit with the Edit tool, never a heredoc.
-- [ ] **Step 2:** Run `npx -y pnpm@12.4.1 strings:kotlin` and `npx -y pnpm@12.4.1 --filter @omni/strings test`. Expected: `K.BOOKING_ONLY_WITH_WORKOUTS` is generated and the tests pass.
-- [ ] **Step 3:** Put the Hebrew review list (Global Constraints) in the PR description as a checklist. The PR does not merge until the user approves it or gives new text.
+- [ ] **Step 1:** Add `booking.onlyWithWorkouts` and `booking.partnerNoCouples` beside `booking.noCounselling` in both catalogs, with the text from Global Constraints (plain strings: neither addresses the reader). Edit with the Edit tool, never a heredoc.
+- [ ] **Step 2:** Run `npx -y pnpm@12.4.1 strings:kotlin` and `npx -y pnpm@12.4.1 --filter @omni/strings test`. Expected: `K.BOOKING_ONLY_WITH_WORKOUTS` and `K.BOOKING_PARTNER_NO_COUPLES` are generated and the tests pass.
+- [ ] **Step 3:** Quote the two approved strings and the user's answers (Answered, item 4) in the PR description.
 
 ### Task 3 (Android worker): the type rule, the list call and greyable choices
 
@@ -223,7 +225,7 @@ A row whose reason is that couples line does not print the couples line a second
   - `data class TypeOption(val type: AppointmentType, val block: TypeBlock?)`
   - `fun memberTypeOptions(types: List<AppointmentType>, member: Member): List<TypeOption>`, keeping the order of `types`; the couples block reads `member.couples_credit?.available` first, then `member.partner?.couples_available` (Task 1's generated field)
   - `fun preselectedType(options: List<TypeOption>): AppointmentType?`
-  - `@Composable fun TypeBlock.reason(): String` (`str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to 0)`, `str(K.MEMBER_COUPLES_LEFT, "n" to 0)`, or `resolveError("PARTNER_NO_CREDIT", LocalStrings.current)` from `onboarding/ErrorText.kt`)
+  - `@Composable fun TypeBlock.reason(): String` (`str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to 0)`, `str(K.MEMBER_COUPLES_LEFT, "n" to 0)`, or `str(K.BOOKING_PARTNER_NO_COUPLES)`)
 - Produces, elsewhere:
   - `ApiClient.members(..., active: Boolean? = null, withWorkouts: Boolean = false)`, which sends `with_workouts=true` only when true.
   - `DropdownOption(id, text, note = null, enabled = true)`: `note` already exists (`ui/OmniDropdown.kt:43`); add only `enabled`. A disabled entry is drawn muted, cannot be picked, and shows its `note`.
@@ -365,7 +367,7 @@ A row whose reason is that couples line does not print the couples line a second
   - In `BookForm`, when `locked` (a trainer):
     - Render `MemberSearch` first with `trainerId={ownStaffId}`, `withWorkouts` and `listWhenEmpty`, and `emptyHint={t('booking.onlyWithWorkouts')}`.
     - Keep `MemberSearch`'s default `disabledReason` (inactive greyed with `appointments.memberInactive`, D098, D472).
-    - Then render the type `ChoiceSelect` from `memberTypeOptions(typeList, member)`, only when there is more than one option. Each blocked option is disabled, with its note `t('appointments.workoutsLeft', { n: 0 })`, `t('member.couplesLeft', { n: 0 })` or `errorMessage('PARTNER_NO_CREDIT', { lang, form })` (from `@omni/strings`, as `app/failure.ts:36` uses it).
+    - Then render the type `ChoiceSelect` from `memberTypeOptions(typeList, member)`, only when there is more than one option. Each blocked option is disabled, with its note `t('appointments.workoutsLeft', { n: 0 })`, `t('member.couplesLeft', { n: 0 })` or `t('booking.partnerNoCouples')`.
     - Then the `TimePicker` once the type is set.
   - A member change sets `choice.typeId = preselectedType(...)?.id ?? null` and calls `dropTime()`.
   - `startChoice` for a trainer with a preset member uses the same preselection.
@@ -374,7 +376,7 @@ A row whose reason is that couples line does not print the couples line a second
     - an inactive member, as today;
     - under couples, `couples.notLinked` through `tAbout(m.form_of_address, ...)`;
     - under couples, the zero-couples line;
-    - under couples, the partner line (`m.partner?.couples_available === 0`, the `PARTNER_NO_CREDIT` text).
+    - under couples, the partner line (`m.partner?.couples_available === 0`, `booking.partnerNoCouples`).
 - [ ] **Step 4: Run** `npx -y pnpm@12.4.1 --filter @omni/desktop test` and `npx -y pnpm@12.4.1 typecheck`. Expected: all pass.
 
 ### Task 7a (Android worker): standing times grey the couples type (D410)
@@ -406,7 +408,7 @@ A row whose reason is that couples line does not print the couples line a second
 **Interfaces:**
 - Consumes: `memberTypeOptions` from `apps/desktop/src/renderer/appointments/choices.ts` (Task 6).
 
-- [ ] **Step 1: Write the failing tests:** `couples_chip_is_disabled_with_reason_for_a_linked_member_at_zero` (the chip is `disabled`, the reason line reads `member.couplesLeft` with n = 0, and the start choice is the personal type), `couples_chip_is_disabled_with_the_partner_reason_when_the_partner_is_at_zero` (`partner.couples_available` 0; the reason line is the `PARTNER_NO_CREDIT` text) and `a_series_change_keeps_its_type`.
+- [ ] **Step 1: Write the failing tests:** `couples_chip_is_disabled_with_reason_for_a_linked_member_at_zero` (the chip is `disabled`, the reason line reads `member.couplesLeft` with n = 0, and the start choice is the personal type), `couples_chip_is_disabled_with_the_partner_reason_when_the_partner_is_at_zero` (`partner.couples_available` 0; the reason line is `booking.partnerNoCouples`) and `a_series_change_keeps_its_type`.
 - [ ] **Step 2: Run** `npx -y pnpm@12.4.1 --filter @omni/desktop test -- test/renderer/members/seriesType.test.tsx`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Only the couples block applies; a blocked personal option is treated as unblocked. The blocked chip is `disabled` with `aria-describedby` pointing at the reason line; `chosenTypeId` for a new series is the first unblocked offered type. Load `frontend-design` first.
 - [ ] **Step 4: Run** `npx -y pnpm@12.4.1 --filter @omni/desktop test -- test/renderer/members` and `npx -y pnpm@12.4.1 typecheck`. Expected: pass.
