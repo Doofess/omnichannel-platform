@@ -72,9 +72,14 @@ data class PhoneState(
     val error: String? = null,
     val phoneError: String? = null,
     val busy: Boolean = false,
+    /** Codes sent to [phone] on this sign-in attempt (D461). */
+    val sends: Int = 0,
 ) {
-    /** D201: reception verifies a person whose code never came, but only once the resend wait is over. */
-    val deskOffered: Boolean get() = step == PhoneStep.Code && countdownSeconds == 0
+    /** D461: "send again" until a second code went to this number. */
+    val resendOffered: Boolean get() = step == PhoneStep.Code && sends < 2
+
+    /** D201, D461 (revises D388): reception verifies a person whose codes never came, only once the second code's wait is over, or at once after a refused "send again" (D474). */
+    val deskOffered: Boolean get() = step == PhoneStep.Code && sends >= 2 && countdownSeconds == 0
 }
 
 /**
@@ -137,12 +142,17 @@ class PhoneViewModel(
             val body = SignInCodeBody(phone_e164 = e164, install_id = installationId(), locale = locale, client = Client.android)
             val issued = calls.run("start:$e164") { key -> api.signInStartCode(body, Mutation(key)) }
             answerLost = false
-            _state.update { it.copy(step = PhoneStep.Code, phone = e164, challengeId = issued.challenge_id) }
+            _state.update { it.copy(step = PhoneStep.Code, phone = e164, challengeId = issued.challenge_id, sends = if (it.phone == e164) it.sends + 1 else 1) }
             countdown.start(secondsUntil(issued.resend_after, clock()))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             when {
+                // D474: a "send again" refused for too many attempts counts as the second try,
+                // and reception is offered at once, because no code can come during the server's wait. A refused first send
+                // (the number screen) still waits.
+                e is ApiProblem && e.code == "RATE_LIMITED" && _state.value.step == PhoneStep.Code && _state.value.phone == e164 ->
+                    _state.update { it.copy(sends = maxOf(it.sends + 1, 2)) }
                 e is ApiProblem && e.code == "RATE_LIMITED" -> countdown.start(retryAfter(e))
                 e is ApiProblem && e.code == "PHONE_INVALID" -> _state.update { it.copy(phoneError = "PHONE_INVALID") }
                 else -> _state.update { it.copy(error = errorRef(e)) }
@@ -150,8 +160,11 @@ class PhoneViewModel(
         }
     }
 
-    /** Sends a new code to the same number. */
-    suspend fun resend(locale: Locale) = send(_state.value.phone, locale)
+    /** Sends a new code to the same number, once (D461): ignored after the second code. */
+    suspend fun resend(locale: Locale) {
+        if (!_state.value.resendOffered) return
+        send(_state.value.phone, locale)
+    }
 
     /**
      * Checks [code]. One shot: a good code signs in through [SignInFinisher]; both run in the app scope, so leaving the
@@ -194,7 +207,7 @@ class PhoneViewModel(
         }
     }
 
-    /** D201: asks reception to verify the number the code was sent to. Only offered once the resend wait is over ([PhoneState.deskOffered]). */
+    /** D201: asks reception to verify the number the code was sent to. Only offered once the second code's wait is over, or after a refused "send again" (D461, D474, [PhoneState.deskOffered]). */
     suspend fun deskInstead() = single {
         if (!_state.value.deskOffered) return@single
         desk.consumeError()

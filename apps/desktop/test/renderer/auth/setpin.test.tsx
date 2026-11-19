@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Providers } from '../../../src/renderer/app/Providers';
@@ -97,6 +98,45 @@ describe('set PIN', () => {
     expect(auth.quickVerify.mock.invocationCallOrder[0]).toBeGreaterThan(auth.setPin.mock.invocationCallOrder[0]!);
     expect(auth.quickVerify.mock.invocationCallOrder[0]).toBeLessThan(auth.setPin.mock.invocationCallOrder[1]!);
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('a_wrong_code_before_a_pin_reads_the_plain_wrong_code', async () => {
+    const { host, auth, enter, boxes } = await mount({ quickVerify: async () => problem('CHALLENGE_INVALID', 400) });
+    auth.setPin.mockResolvedValueOnce(problem('DESKTOP_CODE_REQUIRED', 401));
+    await enter(PIN);
+    await enter(PIN);
+    await click(buttonByText(host, 'Send code by WhatsApp'));
+    await pasteInto(boxes()[0], CODE);
+    expect(auth.quickVerify).toHaveBeenCalled();
+    expect(host.textContent).toContain('The code is wrong. Check it and try again.');
+    expect(host.textContent).not.toContain('or the number is not registered');
+  });
+
+  it('the_code_before_a_pin_keeps_resend_and_offers_no_reception', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      const { host, auth, enter } = await mount();
+      auth.setPin.mockResolvedValueOnce(problem('DESKTOP_CODE_REQUIRED', 401));
+      await enter(PIN);
+      await enter(PIN);
+      await click(buttonByText(host, 'Send code by WhatsApp'));
+      for (let i = 0; i < 2; i++) {
+        await act(async () => {
+          vi.advanceTimersByTime(61_000);
+        });
+        await flush();
+        await click(buttonByText(host, 'Resend code'));
+      }
+      expect(auth.quickStart).toHaveBeenCalledTimes(3);
+      await act(async () => {
+        vi.advanceTimersByTime(61_000);
+      });
+      await flush();
+      expect(buttonByText(host, 'Resend code')?.disabled).toBe(false);
+      expect(buttonByText(host, "Didn't get a code? Verify at reception")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('an_unknown_device_offers_only_sign_out', async () => {

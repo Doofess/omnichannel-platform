@@ -4738,3 +4738,47 @@ The same day the user asked why Vercel emails them on every PR. Vercel's preview
 **Next action:** review the new head, then the user's choice of how PR 139 merges.
 
 **Commit or PR / uncommitted work:** branch `feat/theme-follow-device`, PR 139.
+
+## November 19, 2026 — Claude — Change list L22-L30: decisions and plans (D461-D473)
+
+**Changed:** `docs/DECISIONS.md` (D461-D473), `docs/superpowers/plans/2026-11-11-android-change-list.md` (L22-L30 marked decided, with links), five new plans: `2026-11-19-android-change-list-9.md` (L22-L24), `2026-11-19-first-sign-in-details.md` (L25, L27, L29, D473), `2026-11-19-trainee-colours.md` (L26), `2026-11-19-trainee-list-speed.md` (L28), `2026-11-19-trainer-books-member-first.md` (L30); `docs/STATUS.md`.
+
+**Decision source:** the user's AskUserQuestion answers and own words of 2026-11-19, quoted in each row; Claude's rulings are marked as such in the rows and the plans. An analysis workflow mapped each item to the code and the ledger first; each plan was written by an Opus planner and checked against the code by a second Opus agent, then revised for the user's follow-up answers.
+
+**Verification:** documentation only; plan paths, symbols and commands were checked against the code by the plan checkers. Nothing built or tested.
+
+**Open questions / blockers:** the new Hebrew in each plan's review list (L23's direct-instruction list, the wrong-code hint, the details form, the L29 card words, the eleven colour names and the couple colour labels, the D473 error texts) waits for the user's approval before each PR merges. The L29 counts wording ("אישיים: 3 · זוגיים: 1") and "an expired package with workouts left reads needs to renew" are Claude's rulings for the user's check. L20 still waits for WhatsApp's logo package; the screenshots 094022 and 104220 were asked for.
+
+**Next action:** build the five plans with worker agents, each in its own worktree off this branch (one piece at a time on the local database), then review and open the pull requests.
+
+**Commit or PR / uncommitted work:** branch `docs/change-list-9-decisions`.
+
+## November 19, 2026 — Claude — Change list L22-L24 built: the code screen, direct Hebrew, one wrong-code hint (D461-D463)
+
+**Changed:** Android `onboarding/PhoneViewModel.kt` and `PhoneScreen.kt` (codes counted per number on the sign-in attempt; "send again" until the second code, then reception after its wait); Windows `auth/support.ts` (`codeScreenActions`, `useSendCounts`), `CodeEntry.tsx` (`sends`, `onSent`, `knownNumber`), `PhoneSignIn.tsx`, `SignIn.tsx` (owns the count), `SetPin.tsx` (`knownNumber` only); `packages/strings` (`catalog.he.ts`, `errors.ts`, regenerated `Generated.kt`); `packages/booking-domain/src/messages.ts` (seven notices); tests in each; `docs/superpowers/plans/2026-11-19-android-change-list-9-hebrew-review.md` (new, approved); `docs/DECISIONS.md` (implementation note), `docs/pilot/AUTHENTICATION.md`, `docs/FRONTEND_PLAN.md`, `.claude/rules/strings.md`, `docs/superpowers/plans/2026-11-11-android-change-list.md` (L22-L24 done), `docs/STATUS.md`.
+
+**Decision source:** D461-D463 (the user's answers of 2026-11-19). The Hebrew was approved by the user on 2026-11-19 ("Approve as written (Recommended)"; the four final-letter rows keep "ניתן" in the slash form, "Keep 'ניתן' in slash (Recommended)"). Claude's rulings: the count belongs to the sign-in attempt and a refused send does not count; the Windows countdown after the second code reads `common.tryAgainIn`; "expired" and "check failed" texts are unchanged (going back sends again).
+
+**Verification:** on the branch head: `pnpm test` 1026 of 1027 (the one failure, `packages/member-import` `a_sibling_folder_with_the_same_prefix_is_outside`, also fails on the untouched base commit in any worktree nested under the main checkout, because the importer refuses paths inside every checkout); `test:desktop` 1409 of 1409; `typecheck` exit 0; `bash scripts/android-gate.sh` exit 0 (`android: tests ok`, 2330 tests, lint, drift, strings ok). The 129 rewritten Hebrew forms were compared by script with the approved file: no difference. By hand against the local API (`VERIFY_MODE=dev`, synthetic numbers, nothing sent): on the emulator, the first wait offered only "שליחה חוזרת", the second code removed it and its wait ended with only "לא קיבלת קוד? אימות בקבלה"; a wrong code read the new hint in the slash form; the member's booking read "בחרי סוג אימון." (feminine) and the manager's new appointment "בחר מתאמן/ת." (masculine). On Windows (the built app driven by Playwright, in Hebrew) the same sequence on the phone sign-in, with "נסה/י שוב בעוד" after the second code. The plain "wrong code" on the Windows quick code and the code before a PIN was checked by tests only, not by hand.
+
+**Open questions / blockers:** none for this piece. The user's own look at the screens.
+
+**Next action:** the whole-branch review, then a pull request (CI billing: ask the user, bypass or stack); then the next plan, trainer member-first booking (L30).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-9` (off `docs/change-list-9-decisions`), not pushed yet.
+
+## November 19, 2026 — Claude — L22-L24 review fixes: a refused second code opens reception (D474)
+
+**Changed:** Android `onboarding/PhoneViewModel.kt` (a "send again" refused with `RATE_LIMITED` counts as the second try, no wait) and `PhoneViewModelTest.kt`; Windows `auth/support.ts` (`SendCounts.refused`), `CodeEntry.tsx` (`onRefusedSend`), `SignIn.tsx`, `PhoneSignIn.tsx` and tests in `code.test.tsx`, `phone.test.tsx`, `pin.test.tsx` (the Windows part by a Sonnet worker, its diff read and its suites rerun by me); `docs/DECISIONS.md` (D474 and the implementation note's item 1), `docs/pilot/AUTHENTICATION.md`, `docs/pilot/WHATSAPP_SETUP.md` (still described D388), `docs/FRONTEND_PLAN.md`, `docs/superpowers/plans/2026-11-11-android-change-list.md` (L22 row; a stale clause on L23), `docs/STATUS.md`.
+
+**Decision source:** D474, the user's answer of 2026-11-19 to the one Important finding of the whole-branch review (Opus, fresh context): "Refused resend opens reception (Recommended)". Claude's rulings: a refused first send keeps its wait (D474 covers "send again"); two minor Windows differences stay (a lost verify answer after the second code shows reception before the 60 s end; the quick code reopened after two codes shows the reception button, disabled, while its start runs).
+
+**Not paired (D431):** the Windows code before a PIN (`SetPin`) keeps "send again" and never offers reception, by D461. The Android remembered card has no Windows twin (D379), so it has no counterpart change; the Windows quick code is the nearest screen and follows the same rule. This also holds for the entry above.
+
+**Verification:** Android `PhoneViewModelTest` new test failed first (expected 2, was 1) and passes; `PhoneViewModelTest` 31 and `PhoneScreenTest` 36 pass; `bash scripts/android-gate.sh` exit 0 (`android: tests ok`, 2330 tests, drift, kotlin models, strings and calendar vectors ok). Windows: 5 new tests failed first and pass; `test:desktop` 1415 of 1415; `typecheck` exit 0. Not rerun by hand on the emulator or the Windows app (the refusal needs the server's limit; the tests drive it).
+
+**Open questions / blockers:** none for this piece.
+
+**Next action:** push, open the pull request and run the pre-merge review (CI billing: ask the user, bypass or stack); then the trainer member-first booking plan (L30). D474 is now taken: later branches start at D475.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-9`, not pushed yet.

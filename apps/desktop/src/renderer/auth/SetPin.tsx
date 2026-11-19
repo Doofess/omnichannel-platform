@@ -79,6 +79,7 @@ export function SetPin({ accountId, onDone, onSignOut }: { accountId: string; on
   if (phase === 'code') {
     return (
       <CodeEntry
+        knownNumber
         start={() => bridge.auth.quickStart(accountId, lang)}
         verify={(challengeId, code) => bridge.auth.quickVerify(accountId, challengeId, code)}
         onVerified={() => {

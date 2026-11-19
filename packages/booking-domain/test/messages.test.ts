@@ -64,7 +64,7 @@ describe('standing notices', () => {
     expect(en.title).toBe('Standing session not booked');
     expect(en.body).toBe("Avi's session on Tuesday 10/11 at 08:05 wasn't booked: no sessions left on the package. You can book another time from your availability.");
     const he = render('standing_occurrence_outside_hours', { member_name: 'Avi', starts_at: T }, { language: 'he', form: 'slash' });
-    expect(he.body).toBe('האימון של Avi ביום שלישי 10/11 בשעה 08:05 נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום, ניתן להזיז או לבטל אותו.');
+    expect(he.body).toBe('האימון של Avi ביום שלישי 10/11 בשעה 08:05 נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום. הזז/י או בטל/י אותו.');
   });
 });
 
@@ -348,6 +348,34 @@ describe('render', () => {
   });
 });
 
+describe('notice guidance is direct (D462)', () => {
+  const KEYS = [
+    'slots_published_consultant',
+    'provider_lock_reminder',
+    'standing_occurrence_skipped',
+    'standing_occurrence_outside_hours',
+    'couple_linked',
+    'credit_request_free_workout',
+    'credit_request_no_charge',
+  ] as const;
+  const FORMS = ['masculine', 'feminine', 'slash'] as const;
+  it('no_passive_guidance_in_any_form', () => {
+    for (const key of KEYS) {
+      for (const form of FORMS) {
+        expect(call(key, { language: 'he', form }).body).not.toContain('ניתן ל');
+      }
+    }
+  });
+  it('provider_lock_reminder_exact_in_all_forms', () => {
+    const head = 'הזמינות שלך לשבוע שמתחיל ב-10/01 תינעל ותפורסם ב-08/01 בשעה 12:00. ';
+    const args = { period_start: at('2027-01-10T00:00'), locks_at: at('2027-01-08T12:00') };
+    const want = { masculine: 'שנה אותה עד אז.', feminine: 'שני אותה עד אז.', slash: 'שנה/י אותה עד אז.' };
+    for (const form of FORMS) {
+      expect(call('provider_lock_reminder', { language: 'he', form }, args).body).toBe(head + want[form]);
+    }
+  });
+});
+
 describe('provider_lock_reminder', () => {
   const start = at('2027-01-10T00:00');
   const locks = at('2027-01-08T12:00');
@@ -355,7 +383,7 @@ describe('provider_lock_reminder', () => {
   it('he_weekly', () => {
     const c = render('provider_lock_reminder', { period_start: start, locks_at: locks }, HE);
     expect(c.title).toBe('תזכורת: הזמינות ננעלת ביום שישי');
-    expect(c.body).toBe('הזמינות שלך לשבוע שמתחיל ב-10/01 תינעל ותפורסם ב-08/01 בשעה 12:00. ניתן לעדכן אותה עד אז.');
+    expect(c.body).toBe('הזמינות שלך לשבוע שמתחיל ב-10/01 תינעל ותפורסם ב-08/01 בשעה 12:00. שנה אותה עד אז.');
   });
   it('en_weekly', () => {
     const c = render('provider_lock_reminder', { period_start: start, locks_at: locks }, EN);
@@ -365,7 +393,7 @@ describe('provider_lock_reminder', () => {
   it('weekly_ahead_reminder_names_both_dates', () => {
     const ahead = { period_start: at('2027-01-17T00:00'), locks_at: at('2027-01-08T12:00') };
     expect(render('provider_lock_reminder', ahead, HE).body).toBe(
-      'הזמינות שלך לשבוע שמתחיל ב-17/01 תינעל ותפורסם ב-08/01 בשעה 12:00. ניתן לעדכן אותה עד אז.',
+      'הזמינות שלך לשבוע שמתחיל ב-17/01 תינעל ותפורסם ב-08/01 בשעה 12:00. שנה אותה עד אז.',
     );
     expect(render('provider_lock_reminder', ahead, EN).body).toBe(
       'Your availability for the week starting 17/01 locks and is published on 08/01 at 12:00. You can change it until then.',
