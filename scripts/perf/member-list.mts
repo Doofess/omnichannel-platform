@@ -175,8 +175,13 @@ if (cfg.explain) {
     sql: (await import('../../apps/api/node_modules/drizzle-orm/index.js')).sql,
   }))) as any;
   const { MEMBER_COLUMNS, MEMBER_FROM } = await import('../../apps/api/src/members/project.js');
-  const list = sql`select ${MEMBER_COLUMNS} from ${MEMBER_FROM}
+  // Mirrors loadMemberViews (the viewer id column) and the route's trainer filter with its prefilter (L28 Task 4).
+  const list = sql`select ${MEMBER_COLUMNS}, (select app.actor_staff_id()::text) as viewer_id from ${MEMBER_FROM}
     where ta.trainer_staff_id = ${staffId}::uuid
+      and m.id in (select a.member_id from app.trainer_assignments a
+        where a.organization_id = (select app.ctx_org()) and a.branch_id = (select app.ctx_branch())
+          and a.trainer_staff_id = ${staffId}::uuid
+          and a.valid_from <= now() and (a.valid_until is null or a.valid_until > now()))
     order by app.shown_name(c.name_he, c.name_en), m.id limit 51`;
   const q = new PgDialect().sqlToQuery(list) as { sql: string; params: unknown[] };
 
@@ -196,16 +201,15 @@ if (cfg.explain) {
 
     const plan = async (label: string, asApiRole: boolean) => {
       const rows = await owner.begin(async (tx) => {
-        if (asApiRole) {
-          await tx.unsafe('set local role app_api');
-          // The same values the API sets per request (apps/api/src/db/client.ts), bound, never concatenated.
-          await tx.unsafe(
-            `select set_config('app.account_id', $1, true), set_config('app.session_id', $2, true),
-                    set_config('app.acting_role', $3, true), set_config('app.org_id', $4, true),
-                    set_config('app.branch_id', $5, true), set_config('app.viewer_lang', $6, true)`,
-            [claims.sub, claims.session_id, 'trainer', org!.organization_id, branchId, 'he'],
-          );
-        }
+        if (asApiRole) await tx.unsafe('set local role app_api');
+        // The same values the API sets per request (apps/api/src/db/client.ts), bound, never concatenated. The owner
+        // plan sets them too: the prefilter reads the branch context.
+        await tx.unsafe(
+          `select set_config('app.account_id', $1, true), set_config('app.session_id', $2, true),
+                  set_config('app.acting_role', $3, true), set_config('app.org_id', $4, true),
+                  set_config('app.branch_id', $5, true), set_config('app.viewer_lang', $6, true)`,
+          [claims.sub, claims.session_id, 'trainer', org!.organization_id, branchId, 'he'],
+        );
         return tx.unsafe<{ 'QUERY PLAN': string }[]>(`explain (analyze, buffers, verbose) ${q.sql}`, q.params as any[]);
       });
       console.log(`\nEXPLAIN ${label}`);

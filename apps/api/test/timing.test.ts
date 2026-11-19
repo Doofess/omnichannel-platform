@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { seedBranch, seedStaffActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
+import { assignTrainer, seedBranch, seedMember, seedStaffActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { createDb } from '../src/db/client.js';
 import { countStatement, serverTimingHeader } from '../src/obs/timing.js';
+import { addProfile } from './support/booking.js';
 import { API_DATABASE_URL, testApp, testEnv, tokenFor } from './support/harness.js';
 
 // L28 Task 1a: opt-in request timing (API_TIMING=1). Synthetic data only; the output never holds names, tokens or the query string.
@@ -14,6 +15,9 @@ let trainer: Actor;
 beforeAll(async () => {
   b = await seedBranch();
   trainer = await seedStaffActor(b, 'trainer');
+  // A trainee, so the list reaches its credit phase (an empty list returns before it).
+  await addProfile(b, trainer.staffId!, 'trainer');
+  await assignTrainer(b, (await seedMember(b)).memberId, trainer.staffId!);
 }, 120_000);
 afterAll(async () => {
   await timed.db.$client.end({ timeout: 1 });
@@ -50,12 +54,12 @@ describe('timing', () => {
     expect(res.headers.get('server-timing')).toBeNull();
   });
 
-  it('GET members as a trainer with timing on returns verify, pre, viewer, main, credit phases and a statement count above 0', async () => {
+  it('GET members as a trainer with timing on returns verify, pre, main, credit phases and a statement count above 0', async () => {
     const res = await getMembers(timed.app);
     expect(res.status).toBe(200);
     const header = res.headers.get('server-timing') ?? '';
     const names = phasesOf(header);
-    for (const n of ['verify', 'pre', 'viewer', 'main', 'credit', 'total']) expect(names).toContain(n);
+    for (const n of ['verify', 'pre', 'main', 'credit', 'total']) expect(names).toContain(n);
     const stmts = /stmts;desc="(\d+)/.exec(header);
     expect(Number(stmts?.[1])).toBeGreaterThan(0);
   });

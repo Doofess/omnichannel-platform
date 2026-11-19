@@ -72,7 +72,15 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
         );
       }
       if (query.phone_e164 !== undefined) where.push(sql`m.phone_e164 = ${query.phone_e164}`);
-      if (query.assigned_trainer_id !== undefined) where.push(sql`ta.trainer_staff_id = ${query.assigned_trainer_id}::uuid`);
+      if (query.assigned_trainer_id !== undefined) {
+        where.push(sql`ta.trainer_staff_id = ${query.assigned_trainer_id}::uuid`);
+        // A prefilter on the trainer's current assignments, scoped to this organization and branch so it can use the
+        // assignment index; the result set is unchanged (the line above still decides).
+        where.push(sql`m.id in (select a.member_id from app.trainer_assignments a
+          where a.organization_id = (select app.ctx_org()) and a.branch_id = (select app.ctx_branch())
+            and a.trainer_staff_id = ${query.assigned_trainer_id}::uuid
+            and a.valid_from <= now() and (a.valid_until is null or a.valid_until > now()))`);
+      }
       if (query.active !== undefined) where.push(sql`m.active = ${query.active === 'true'}`);
       if (query.with_workouts === 'true') {
         // D472: a trainer is narrowed to their own current trainees; a receptionist may not ask.
