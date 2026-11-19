@@ -643,12 +643,31 @@ describe('the tour detail', () => {
     expect(joined.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('a viewer who cannot mark sees Didn\'t come for an unmarked tour', async () => {
+  it('a viewer who cannot mark sees no attendance or joined row for an unmarked tour', async () => {
     const { pane } = await openDetail(tour({ attended: null, allowed_actions: [] }));
     expect(pane().querySelector('button[role="switch"]')).toBeNull();
+    const dts = [...pane().querySelectorAll('dt')].map((d) => d.textContent);
+    expect(dts).not.toContain('Attendance');
+    expect(dts).not.toContain('Joined');
+    expect(pane().textContent).not.toContain("Didn't come");
+  });
+
+  it("a viewer who cannot mark sees Didn't come once the tour was marked so", async () => {
+    const { pane } = await openDetail(tour({ attended: false, joined: false, allowed_actions: [] }));
+    const dts = [...pane().querySelectorAll('dt')].map((d) => d.textContent);
+    expect(dts).toContain('Attendance');
+    expect(dts).toContain('Joined');
     const dds = [...pane().querySelectorAll('dd')].map((d) => d.textContent);
     expect(dds).toContain("Didn't come");
     expect(dds).toContain("Didn't join");
+  });
+
+  it('a viewer who cannot mark sees only the joined row on an auto-joined tour nobody marked', async () => {
+    const { pane } = await openDetail(tour({ attended: null, joined: true, joined_source: 'auto', allowed_actions: [] }));
+    const dts = [...pane().querySelectorAll('dt')].map((d) => d.textContent);
+    expect(dts).not.toContain('Attendance');
+    expect(dts).toContain('Joined');
+    expect(pane().querySelector('.tour-auto')).not.toBeNull();
   });
 
   it('correct details and the marks follow allowed_actions', async () => {

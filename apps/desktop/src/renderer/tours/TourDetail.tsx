@@ -176,13 +176,21 @@ export function TourDetail({
         <dd>{cancelled ? t('appointments.cancelled') : t('calendar.status.confirmed')}</dd>
         {canMark ? null : (
           <>
-            <dt>{t('tours.attendance')}</dt>
-            <dd>{attendance}</dd>
-            <dt>{t('tours.joined')}</dt>
-            <dd>
-              {joined}
-              {autoJoined ? <span className="tour-auto">{t('tours.joined.auto')}</span> : null}
-            </dd>
+            {a.attended !== null ? (
+              <>
+                <dt>{t('tours.attendance')}</dt>
+                <dd>{attendance}</dd>
+              </>
+            ) : null}
+            {a.joined || a.attended !== null ? (
+              <>
+                <dt>{t('tours.joined')}</dt>
+                <dd>
+                  {joined}
+                  {autoJoined ? <span className="tour-auto">{t('tours.joined.auto')}</span> : null}
+                </dd>
+              </>
+            ) : null}
           </>
         )}
       </dl>

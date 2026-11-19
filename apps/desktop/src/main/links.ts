@@ -98,8 +98,9 @@ export function externalTarget(url: string): string | null {
 /**
  * Hands [url] (already checked by `externalTarget`) to the system browser through [open] (`shell.openExternal`), and
  * never lets a failure escape: with no browser to take it the promise rejects, which would be an unhandled rejection in
- * the main process. Resolves to whether it opened. The renderer is not told (the Android app shows a note; see the
- * handoff for why the Windows one does not).
+ * the main process. Resolves to whether it opened. The renderer is not told, so Windows shows no note where the Android
+ * app does (issue 135): the renderer opens links with `window.open`, which the window's open handler answers at once
+ * with `deny` (`window.ts`), and nothing carries the later failure back.
  */
 export async function openExternalSafely(url: string, open: (url: string) => Promise<void>): Promise<boolean> {
   try {
