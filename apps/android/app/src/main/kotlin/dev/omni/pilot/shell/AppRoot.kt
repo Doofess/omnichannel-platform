@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -89,6 +90,7 @@ import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.storageClient
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
@@ -286,6 +288,10 @@ private fun Routed(services: AppServices) {
 
     // Models of screens the gate has left are dropped; nothing changes while it is still loading.
     SideEffect { if (!gate.loading) services.retainOnly(gate.route.name) }
+
+    // A note raised before sign-out or a session end must not be drawn over the sign-in screens; one raised there shows.
+    val home = gate.route == GateRoute.Home
+    LaunchedEffect(home) { if (!home) Feedback.clear() }
 
     Box(Modifier.fillMaxSize()) {
         when {
