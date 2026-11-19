@@ -22,6 +22,8 @@ import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.providers
 import dev.omni.pilot.api.standingSeries
 import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.TypeBlock
+import dev.omni.pilot.appointments.memberTypeOptions
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.ui.ConfirmedWrite
 import kotlinx.coroutines.CancellationException
@@ -46,6 +48,8 @@ data class SeriesFormState(
     val types: List<AppointmentType> = emptyList(),
     val chosenType: AppointmentType? = null,
     val typeId: String? = null,
+    /** Couples types of a new series that cannot be chosen, with the reason (D410, D472); empty for a series being changed. */
+    val blocked: Map<String, TypeBlock> = emptyMap(),
     val rows: List<SlotRow> = listOf(SlotRow(null, null, null)),
     val booked: String = "keep",
     val reason: String = "",
@@ -168,8 +172,12 @@ class SeriesFormViewModel(
         val offered = allTypes.filter {
             it.enabled && (it.kind == AppointmentTypeKind.TRAINER_SESSION || (it.kind == AppointmentTypeKind.COUPLES_SESSION && member.couple_id != null))
         }
-        val chosenId = s.existing?.appointment_type_id ?: s.typeId?.takeIf { id -> offered.any { it.id == id } } ?: offered.firstOrNull()?.id
-        return s.copy(types = offered, chosenType = allTypes.firstOrNull { it.id == chosenId })
+        // Only the couples block applies here (D410); a series being changed keeps its fixed type.
+        val blocked = if (s.existing != null) emptyMap() else memberTypeOptions(offered, member)
+            .filter { it.block != null && it.type.kind == AppointmentTypeKind.COUPLES_SESSION }.associate { it.type.id to it.block!! }
+        val open = offered.filter { it.id !in blocked }
+        val chosenId = s.existing?.appointment_type_id ?: s.typeId?.takeIf { id -> open.any { it.id == id } } ?: open.firstOrNull()?.id ?: offered.firstOrNull()?.id
+        return s.copy(types = offered, blocked = blocked, chosenType = allTypes.firstOrNull { it.id == chosenId })
     }
 
     /** True while an input must be ignored: an edit before its stored series is read. */
