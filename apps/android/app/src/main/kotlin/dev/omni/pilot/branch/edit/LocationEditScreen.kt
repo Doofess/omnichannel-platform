@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.model.LatLng
 import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.detail.openOrNote
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
@@ -147,7 +148,7 @@ private fun Form(
     }
     OmniButton(
         str(K.BRANCH_LOCATION_CHECK),
-        onClick = { if (pin != null) links.open(googleMapsCheckHref(pin.lat, pin.lng, state.placeRef)) },
+        onClick = { if (pin != null) links.openOrNote(googleMapsCheckHref(pin.lat, pin.lng, state.placeRef)) },
         variant = ButtonVariant.Secondary,
         enabled = pin != null,
         modifier = Modifier.testTag("location-check"),

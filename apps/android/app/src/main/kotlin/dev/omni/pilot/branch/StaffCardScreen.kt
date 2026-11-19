@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.Certificate
 import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.detail.dialOrNote
+import dev.omni.pilot.appointments.detail.openOrNote
 import dev.omni.pilot.media.ImageViewer
 import dev.omni.pilot.media.LocalRemoteImages
 import dev.omni.pilot.media.PdfFile
@@ -54,6 +56,7 @@ import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
@@ -223,9 +226,9 @@ private fun CardBody(
         card.phone?.let { phone ->
             Column(Modifier.fillMaxWidth().testTag("card-phone"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(isolate(formatPhone(phone.e164)), color = c.text)
-                OmniButton(str(K.CARD_CALL), onClick = { links.dial("tel:" + phone.e164) }, modifier = Modifier.testTag("card-call"))
+                OmniButton(str(K.CARD_CALL), onClick = { links.dialOrNote("tel:" + phone.e164) }, modifier = Modifier.testTag("card-call"))
                 if (isHttps(phone.whatsapp_url)) {
-                    OmniButton(str(K.CARD_WHATSAPP), onClick = { links.open(phone.whatsapp_url) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-whatsapp"))
+                    WhatsAppButton(str(K.CARD_WHATSAPP), onClick = { links.openOrNote(phone.whatsapp_url) }, modifier = Modifier.testTag("card-whatsapp"))
                 }
             }
         }

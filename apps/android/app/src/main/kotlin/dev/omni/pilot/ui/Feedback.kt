@@ -52,8 +52,8 @@ object Feedback {
      * Shows [key] with its [args], then one [lines] row per extra line. Words are resolved when shown, so they follow
      * the language at that moment.
      */
-    fun show(key: String, args: Map<String, Any> = emptyMap(), lines: List<FeedbackLine> = emptyList()) {
-        _note.value = FeedbackNote(key, args, lines, seq.incrementAndGet())
+    fun show(key: String, args: Map<String, Any> = emptyMap(), lines: List<FeedbackLine> = emptyList(), tone: BannerTone = BannerTone.Success) {
+        _note.value = FeedbackNote(key, args, lines, seq.incrementAndGet(), tone)
         _message.value = key
     }
 
@@ -67,12 +67,12 @@ object Feedback {
 data class FeedbackLine(val key: String, val args: Map<String, Any> = emptyMap())
 
 /** [seq] is different for every [Feedback.show], so two equal notes in a row are two events. */
-data class FeedbackNote(val key: String, val args: Map<String, Any>, val lines: List<FeedbackLine>, val seq: Long = 0)
+data class FeedbackNote(val key: String, val args: Map<String, Any>, val lines: List<FeedbackLine>, val seq: Long = 0, val tone: BannerTone = BannerTone.Success)
 
 private const val SHOWN_MS = 4_000L
 
 /**
- * Shows the current [Feedback] as a success banner for four seconds. Sits in the Scaffold's snackbar slot, drawn over the
+ * Shows the current [Feedback] as a banner (success unless the note says otherwise) for four seconds. Sits in the Scaffold's snackbar slot, drawn over the
  * bottom of the page; a page with its own bottom action keeps clear of it with `Screen(clearNote = true)`.
  */
 @Composable
@@ -91,8 +91,8 @@ fun FeedbackHost(modifier: Modifier = Modifier) {
     DisposableEffect(Unit) { onDispose { Feedback.setHeight(0) } }
     note?.let { n ->
         val text = (listOf(Strings.t(n.key, ctx, n.args)) + n.lines.map { Strings.t(it.key, ctx, it.args) }).joinToString("\n")
-        Box(Modifier.onSizeChanged { Feedback.setHeight(it.height) }) {
-            Banner(text, tone = BannerTone.Success, modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("feedback"))
+        Box(modifier.onSizeChanged { Feedback.setHeight(it.height) }) {
+            Banner(text, tone = n.tone, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("feedback"))
         }
     }
 }

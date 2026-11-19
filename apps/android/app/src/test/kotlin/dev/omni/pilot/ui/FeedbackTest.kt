@@ -1,5 +1,10 @@
 package dev.omni.pilot.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -8,6 +13,7 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,5 +53,17 @@ class FeedbackTest {
         rule.mainClock.advanceTimeBy(1_500)
         rule.waitForIdle()
         rule.onNodeWithTag("feedback").assertDoesNotExist()
+    }
+
+    @Test fun `a note hosted at the bottom of a box sits at its bottom`() {
+        Feedback.show(K.COMMON_LINK_UNAVAILABLE)
+        rule.setOmni(Lang.en) {
+            Box(Modifier.fillMaxSize().testTag("feedback-root")) { FeedbackHost(Modifier.align(Alignment.BottomCenter)) }
+        }
+        val root = rule.onNodeWithTag("feedback-root").fetchSemanticsNode().boundsInRoot
+        val note = rule.onNodeWithTag("feedback").fetchSemanticsNode().boundsInRoot
+        val eightDp = 8f * rule.density.density
+        assertTrue("note bottom ${note.bottom} root bottom ${root.bottom}", note.bottom >= root.bottom - eightDp - 1f && note.bottom <= root.bottom + 1f)
+        assertTrue("note top ${note.top} root top ${root.top}", note.top > root.top + root.height / 2)
     }
 }

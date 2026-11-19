@@ -1,7 +1,7 @@
 import { whatsappUrl } from '@omni/booking-domain/profile';
 import { googleMapsCheckHref } from '@omni/client-core';
-import { describe, expect, it } from 'vitest';
-import { externalTarget, isExternalHref, isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
+import { describe, expect, it, vi } from 'vitest';
+import { externalTarget, isExternalHref, openExternalSafely, isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
 
 describe('isWhatsAppChatUrl', () => {
   it('accepts a wa.me chat link, with or without a text parameter', () => {
@@ -146,5 +146,25 @@ describe('externalTarget (what the window open handler opens)', () => {
     expect(externalTarget('tel:+972501234567')).toBeNull();
     expect(externalTarget('https://example.com/chat')).toBeNull();
     expect(externalTarget('https://wa.me/972501234567/extra')).toBeNull();
+  });
+});
+
+describe('openExternalSafely', () => {
+  it('opens through the given opener and says so', async () => {
+    const open = vi.fn().mockResolvedValue(undefined);
+    await expect(openExternalSafely('https://wa.me/972501234567', open)).resolves.toBe(true);
+    expect(open).toHaveBeenCalledWith('https://wa.me/972501234567');
+  });
+
+  it('swallows a rejection (no browser can take the address) and says it did not open', async () => {
+    const open = vi.fn().mockRejectedValue(new Error('Failed to open'));
+    await expect(openExternalSafely('https://wa.me/972501234567', open)).resolves.toBe(false);
+  });
+
+  it('swallows a synchronous throw too', async () => {
+    const open = vi.fn(() => {
+      throw new Error('boom');
+    });
+    await expect(openExternalSafely('https://wa.me/972501234567', open)).resolves.toBe(false);
   });
 });

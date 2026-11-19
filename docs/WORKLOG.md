@@ -4886,6 +4886,19 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** review the new head and record it; ask the user: bypass or stack.
 
 **Commit or PR / uncommitted work:** branch `feat/trainer-books-member-first`, PR #141.
+## November 19, 2026 — Claude — L20 WhatsApp buttons, built and waiting for the logo (D460)
+
+**Changed:** `docs/DECISIONS.md` (D460), `docs/superpowers/plans/2026-11-18-android-change-list-7.md` (new, part 7), `docs/pilot/MAP_BRAND_REQUESTS.md` (new, the Google Maps and Waze request drafts), the L20 row of `docs/superpowers/plans/2026-11-11-android-change-list.md`. Android: `ui/Button.kt` (`WhatsAppColors`, `WhatsAppButton`), the seven WhatsApp buttons in `branch/ContactButtons.kt`, `branch/StaffCardScreen.kt`, `appointments/detail/AppointmentDetailScreen.kt`, `appointments/member/MemberAppointmentsScreen.kt` and `tours/TourDetailScreen.kt`, with `ui/WhatsAppButtonTest.kt` and one assertion in each screen test. Windows: `ui/WhatsAppButton.tsx` (`WhatsAppButton`, `WhatsAppLink`), `ui/ui.css`, the buttons in `branch/ContactActions.tsx`, `branch/StaffCard.tsx`, `tours/TourDetail.tsx` and `calendar/DetailPane.tsx`, with `test/renderer/ui/whatsAppButton.test.tsx` and assertions in the branch, tours and actions tests. Built by two Sonnet workers; I read both diffs.
+
+**Decision source:** the user's answers of 2026-11-18, quoted in D460. The brands' rules come from their own pages, read on 2026-11-18. That is research, not a decision.
+
+**Verification:** the workers' runs only; I have not rerun them myself. Android: the six touched test classes, 82 passed; `bash scripts/android-gate.sh` passed (2328 tests, debug APK, drift checks). Windows: `pnpm --filter @omni/desktop test` 1398 passed (101 files); `tsc -p apps/desktop/tsconfig.web.json` clean; `pnpm --filter @omni/desktop build` built. All of these ran with the placeholder logo.
+
+**Open questions / blockers:** the logo. The user downloads WhatsApp's logo package from https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/ (accepting WhatsApp's brand terms is the user's) and names its path. Until then two untracked placeholders, marked "STAND-IN, NOT FOR COMMIT", sit in the worktree: `apps/android/app/src/main/res/drawable/brand_whatsapp.xml` and `apps/desktop/src/renderer/ui/brand/whatsapp.svg`. The commit below does not compile without them. The user sends the map requests (the drafts).
+
+**Next action:** plan part 7, task 2 (the official files in place of the placeholders, the green read from the file, a trademark line in `docs/THIRD_PARTY_NOTICES.md`), then task 5 (my own checks, the emulator and the Windows dev app, docs, PR).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-8` in the worktree `.claude/worktrees/brand-buttons`, local commits only (not pushed).
 
 ## November 19, 2026 — Claude — The GymBro plate: logo and app icons (D475)
 
@@ -4935,6 +4948,202 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** PR, then the pre-merge review. Then ask the user: bypass or stack (Actions minutes).
 
 **Commit or PR / uncommitted work:** branch `feat/gymbro-logo`, commits `ad82b352` (Android) and `b5b6045c` (Windows), and the docs commit.
+
+## November 19, 2026 — Claude — L20 finished: the tour buttons, the appearance icons, the tour switches and the pencil (D476-D479)
+
+**Changed:**
+- Strings (`packages/strings/src/catalog.he.ts`, `catalog.en.ts`, the generated Android `Generated.kt`):
+  - the tour buttons read "הודעה בעברית / הודעה באנגלית" ("Message in Hebrew / English") beside the WhatsApp logo (D476);
+  - the marks read הגיע / לא הגיע and נרשם / לא נרשם (D478), with the new `tours.edit` and `tours.edit.timeSaved`;
+  - `tours.unmarked`, `tours.move`, `tours.correct` and `tours.confirmMove` are removed;
+  - `packages/strings/test/strings.test.ts` exempts the two arrival words from the guest-gender guard, citing D478.
+- Android:
+  - `account/SettingsScreen.kt` and `ui/AppIcons.kt`: a sun, a moon and a phone before the appearance choices (D477);
+  - `tours/TourDetailScreen.kt`: two switch rows (`tour-attended`, `tour-joined`), and a pencil (`tour-edit-open`) opposite the title that opens one edit window;
+  - `tours/TourDetailViewModel.kt`: `TourEditForm`, `openEdit`, `confirmEdit` (the move first, then the guest details with the move's version);
+  - tests: `SettingsScreenTest.kt`, `AppIconsTest.kt`, `TourDetailTest.kt`.
+- Windows:
+  - `account/AccountPage.tsx`, `account.css` and `ui/icons.ts`: the appearance icons;
+  - `ui/Switch.tsx` (new) and `ui/ui.css`: a `role="switch"` button;
+  - `tours/TourDetail.tsx`, `tours/TourDialog.tsx` and `tours.css`: the WhatsApp group, the switches, the pencil beside Close and one edit window;
+  - `tours/GuestDialog.tsx` is deleted;
+  - tests: `account.test.tsx`, `ui/titleIcon.test.tsx`, `ui/switch.test.tsx` (new) and `tours/tours.test.tsx`.
+- Docs:
+  - `DECISIONS.md` (D476-D479);
+  - `FRONTEND_PLAN.md`, `STATUS.md` and `THIRD_PARTY_NOTICES.md` (the icons);
+  - the change-list L20 row;
+  - the plan `docs/superpowers/plans/2026-11-19-tour-screen-edits.md`.
+
+**Decision source:**
+- The user's words, 2026-11-19:
+  - "Message in English" or Hebrew (D476);
+  - "sun for light mode and you get the idea" (D477);
+  - נרשם / לא נרשם and a switch "do the same to the arrived part" (D478);
+  - "a pencil icon for editin the tour that will sit on the oppisite side of the title" (D479).
+- AskUserQuestion answers:
+  - phone or monitor for "system";
+  - the switches sit with the WhatsApp buttons;
+  - off reads לא הגיע;
+  - the words as written (נרשם, הגיע);
+  - one edit window.
+- The masculine הגיע / נרשם set aside Claude's 2026-11-10 rule against gendered guest verbs, for these two switches only (recorded in D478).
+
+**Not paired (D431):** nothing. Both apps have the button wording, the icons, the switches and the pencil.
+- The phone shows "system" as a phone and Windows as a monitor, each the device it runs on (D477).
+- Windows keeps its native date and time inputs inside the edit window; the phone keeps its day arrows and ±5 steps.
+
+**Verification:**
+- Red first, from the worker reports:
+  - Windows: `switch.test.tsx` failed on the missing import; then 18 tour tests failed (for example `pencil not found`).
+  - Android: `TourDetailTest` failed on `tour-attended`, then failed to compile on 86 lines such as `Unresolved reference 'openEdit'`.
+- Final:
+  - Android: `bash scripts/android-gate.sh` exit 0, 2420 tests, lint included.
+  - Windows: `test:desktop` 1487/1487, `test:hooks` 0 and typecheck 0.
+  - `test`: 1027/1028. The one failure is `packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`, which fails only inside a worktree folder.
+- By hand, on the emulator (local stack, the manager on a started tour):
+  - The pencil sits opposite the title.
+  - Both switches start off, reading לא הגיע and לא נרשם.
+  - Turning arrival on shows הגיע and saves `attended = true`.
+  - In the edit window, a move to 08:45 that day was refused with the server's error inside the window.
+  - A name-only change saved, closed the window and left the time as it was.
+  - Dark mode looks right.
+  - A receptionist sees no switches and no pencil on another receptionist's tour.
+- By hand, in the built Windows app (screenshots, manager, a started tour):
+  - The pencil sits beside Close.
+  - The two switches show in light and dark.
+  - The pencil opens one window with name, phone, date, time and giver.
+
+**Open questions / blockers:**
+- The user's look at both apps before the merge.
+- Not changed here: moving a tour into the past shows `APPOINTMENT_IN_PAST`, "התור כבר עבר.", which speaks of an appointment. A tour-specific wording is a separate item.
+
+**Next action:** PR, the pre-merge review and a local CI run. Then ask the user: bypass or stack (Actions minutes).
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-8` (worktree `.claude/worktrees/brand-buttons`).
+- Commits `e8695851`, `a6fb8ba0`, `9322e3c2`, `61423b57`, `7775a1da`, `74e17f34` and `44438c7c`.
+- This docs commit.
+
+## November 19, 2026 — Claude — PR 144 review, round 1 (L20, D476-D479)
+
+**Changed:**
+- `apps/android/.../ui/Feedback.kt`: `FeedbackHost` puts the caller's modifier on its outer box. The sign-in routes' note ("a link nothing can open", issue 135) now sits at the bottom of the screen, not the top. Test: `FeedbackTest` `a note hosted at the bottom of a box sits at its bottom`.
+- `apps/android/.../tours/TourDetailViewModel.kt` and `TourDetailScreen.kt`, plus `members/RegisterMemberDialog.kt` (`SwitchRow` gains `enabled`):
+  - The two tour switches are disabled while a mark request is out, as on Windows (D431). Before, a second tap during the request was dropped without a word.
+  - Test: `TourDetailTest` `the switches are disabled while a mark is being sent`.
+- `apps/desktop/src/renderer/tours/TourDetail.tsx`:
+  - A viewer who cannot mark (someone else's tour, the fitness manager, any upcoming tour) no longer reads "Didn't come" and "Didn't join" for a tour nobody marked.
+  - The read-only rows show only a recorded mark; the Joined row also shows for an automatic join. The switches keep D478's reading.
+  - Tests: three in `tours.test.tsx` replace the old one.
+- `apps/desktop/src/main/links.ts`: the comment now says in place why Windows shows no note.
+
+**Decision source:** the review's findings, checked against the code. Not changed, with the reason:
+- A mark cannot be cleared back to "not marked": D478, the user's answer "Off, reads לא הגיע".
+- The switch label states the state ("Came" / "Didn't come"): the user's wording (D478, "As you wrote: נרשם, הגיע"). The label stays inside the accessible name.
+- The unused-looking icons stay: `titleIcon.test.tsx` requires both apps to list the same icons and compares each Windows shape with the Kotlin one. So Windows keeps `device-mobile` beside Android's `DeviceMobile`, and Android keeps `Desktop` beside Windows' `desktop`.
+
+**Not paired (D431):** a link nothing can open shows a note on Android (issue 135) but none on Windows.
+- The renderer opens links with `window.open`. The window's open handler answers `deny` at once and hands the address to `shell.openExternal` (`window.ts`), so nothing carries a later failure back.
+- On Windows the failure is now only kept from becoming an unhandled rejection (`openExternalSafely`).
+
+**Verification:**
+- Each new test failed first:
+  - `note bottom 68.0 root bottom 800.0`;
+  - `(is not enabled)` on `tour-attended`;
+  - `expected [ 'Name', 'Phone', 'Time', …(4) ] to not include 'Attendance'`, on two of the three.
+- Worker:
+  - `bash scripts/android-gate.sh` exit 0, 2422 tests;
+  - `test:desktop` 104 files, 1489 passed;
+  - `typecheck` exit 0.
+- Claude: the Windows tours tests 60/60; the Android `tours.*`, `FeedbackTest` and `RegisterMember*` classes, 86 tests, 0 failures.
+- The local CI run on `5ca923ee` failed `test:db` on `roles-permissions` (77 role literals, expected 74). That is the shared local stack, which holds L28's migration `20261119000100`; it is not this branch. The run on the new head starts after a reset to this branch's migrations.
+
+**Open questions / blockers:** the user's answers before the merge:
+- The Hebrew of `common.linkUnavailable`, "אין במכשיר אפליקציה שיכולה לפתוח את הקישור." (commit `24b2649a`), has no recorded approval.
+- Bypass or stack (Actions minutes).
+
+**Next action:**
+1. A local CI run on the new head.
+2. A pre-merge review of the new head.
+3. The user's answers.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-8`, PR #144. Commits `5ee98054` and `d9abe867`, and this docs commit.
+
+## November 19, 2026 — Claude — PR 144 review, round 2 (L20, D479)
+
+**Changed:**
+- `apps/desktop/src/renderer/tours/TourDialog.tsx` and `apps/android/.../tours/TourDetailViewModel.kt`: after a version conflict the edit window reads the tour again. The fields the viewer did not touch now follow the newer tour; a typed one stays:
+  - the date and time (Android: the slot);
+  - the giver (already so on Windows);
+  - the guest's name and phone.
+- Before, a receptionist correcting only the phone while a manager moved the tour sent the old time back on the next Save, and undid the move.
+- Android also closes the guest part when the re-read guest was erased (D398), and no longer sends a guest request without a guest.
+- Tests: `tours.test.tsx` and `TourDetailTest.kt`: `an edit after a conflict keeps a colleague's move and sends only the guest`, `a time the viewer typed/chose stays after a conflict`, and on Android `a guest erased meanwhile is not sent`.
+
+**Decision source:** the review's finding, checked against the code; D479 (one edit window). Not changed, with the reason:
+- Save with an empty date or time: Save is disabled then (`TourDialog.tsx` `canSend` requires a start, and both the button and Enter check it).
+- An off-mark stored start: the server refuses tour starts off a 5-minute mark (`packages/booking-domain/src/tours.ts:81`).
+- The rest repeat round 1.
+
+**Not paired (D431):** nothing; both apps changed alike.
+
+**Verification:**
+- The new tests failed first:
+  - Windows `expected '10:00' to be '11:00'`;
+  - Android `expected:<2026-11-02T09:00:00Z> but was:<2026-11-02T08:00:00Z>`;
+  - Android, the erased guest: an `AssertionError` on `guest == false`.
+  - The two "stays" tests guard the typed value and passed before.
+- Worker:
+  - `test:desktop` 104 files, 1491 passed;
+  - `typecheck` exit 0;
+  - `bash scripts/android-gate.sh` exit 0.
+- Claude: Windows tours 62/62; Android `tours.*` 62 tests, 0 failures.
+
+**Open questions / blockers:** as in round 1: the Hebrew of `common.linkUnavailable`, and bypass or stack.
+
+**Next action:** review the new head; run local CI after resetting the local database to this branch's migrations.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-8`, PR #144, the fix commit and this docs commit.
+
+## November 20, 2026 — Claude — PR 144 review, round 3 (L20, D460, D476-D479)
+
+**Changed:**
+- `apps/desktop/src/renderer/calendar/DetailPane.tsx` and `apps/android/.../appointments/detail/AppointmentDetailScreen.kt`: when a trainer reminds a couple, both buttons that choose which member to message open WhatsApp, so they are now WhatsApp buttons: green fill, logo, the member's name as the words (D460).
+- `apps/android/.../shell/AppRoot.kt`: leaving Home (sign-out or session end) clears the bottom note, so a note raised just before sign-out no longer sits over the sign-in screen. A note raised on a sign-in screen still shows.
+- Not paired (D431): the note clearing is Android only. On Windows, `FeedbackProvider` (`ui/FeedbackDialog.tsx`) already clears its note when `sessionKey` changes (`Providers.tsx` passes it), so a sign-out already closes it.
+- Tests:
+  - `actions.test.tsx`, a couple asks who gets the reminder: the chooser now has 2 WhatsApp buttons. The old assertion of 0, with its comment that the chooser "does not open WhatsApp", came from the work-in-progress commit `af3c141b`; that same test shows the chooser press is the one that opens `wa.me`.
+  - `AppointmentDetailScreenTest`: `assertWhatsAppLogo` on `reminder-member` and `reminder-partner`.
+  - `AppRootTest`: `a note from before sign-out is gone on the sign-in screen` and `a note raised on the sign-in screen shows`.
+
+**Decision source:**
+- The user, 2026-11-20 00:20, asked after round 3: "Fix both, review again".
+- The Hebrew of `common.linkUnavailable`, "אין במכשיר אפליקציה שיכולה לפתוח את הקישור.", is approved as written. This closes the open question in the round 1 and round 2 entries.
+- PRs 144 and 145 merge by admin bypass after the local CI ("Admin bypass after local CI").
+
+**Not changed, with the reason:**
+- The switch label: the user's wording (D478).
+- Clearing a mark: D478.
+- The Windows mark makes a new idempotency key per press. This is already on main (`33c61288`). A second press waits for `busy`, and `expected_version` refuses a stale repeat.
+
+**Verification:**
+- Local CI on `dd8dbc5b`, the head before these fixes, after `supabase db reset` to this branch's migrations:
+  - typecheck exit 0;
+  - hooks exit 0;
+  - `test` 1027/1028: `paths.test.ts`, the sibling-folder case that fails in any worktree checkout;
+  - `test:desktop` 1491/1491;
+  - `test:db` 1496/1496;
+  - `test:api` 1864/1864.
+- After the fixes, run by the worker:
+  - the red runs: `expected  to have a length of 2 but got +0`; Compose `could not find any node … TestTag = 'button-logo' … 'reminder-member'`; a bare `AssertionError` for the sign-out note;
+  - `test:desktop` 1491/1491 and typecheck exit 0;
+  - `android-gate.sh` exit 0.
+- Checked by Claude from the Android result files: 2427 tests, 1 skipped, 0 failures.
+
+**Open questions / blockers:** none for this PR.
+
+**Next action:** a fourth review of the new head, record, then merge by admin bypass after the local CI.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-8`, PR #144, commits `4da451e0` and `8bba813d` plus this entry.
 
 ## November 19, 2026 — Claude — L28: the trainee list opens at once (D470); the Frankfurt run waits for the user
 
@@ -5096,3 +5305,42 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** a fourth review of the new head, record, then merge by admin bypass after the local CI.
 
 **Commit or PR / uncommitted work:** branch `feat/trainee-list-speed`, PR #145, commits `f8d1adf0`, `f3db804f` and `dbfd44da` plus this entry.
+
+## November 20, 2026 — Claude — PR 144 and PR 145 review, round 4; PR 144 merged; `main` merged into L28
+
+**Changed:**
+- No code. `main` with PR 144 (merge `c8927852`) is merged into `feat/trainee-list-speed`, because PR 145 no longer merged cleanly. Two files conflicted:
+  - this log, where both sides had appended: main's entries come first, then L28's;
+  - `FILE_MANIFEST.json`: recomputed with `scripts/update-manifest.mjs`.
+
+**Decision source:** the user, 2026-11-20 00:20: "Admin bypass after local CI" for PRs 144 and 145. The user, 2026-11-20 about 00:50, asked how to handle the one real round-4 finding on PR 144: "Issue, then merge (Recommended)".
+
+**Round 4, PR 144 (head `f082789c`):** six findings, all minor; nothing changed.
+- Real, tracked as issue #147: on Android's sign-in screens the bottom note has no system-bar inset, so it is drawn into the navigation bar area. The only note raised there is the link nothing can open.
+- Not changed, with the reason:
+  - A tour Save pressed while a mark request is out sends nothing and leaves the window open; the next press sends. One write at a time is the page's rule.
+  - A tour edit window left with no fields needs a guest erased (D398) in the same moment as a version conflict; it then shows the conflict's error and Save closes it.
+  - The two re-reads after a partly saved tour edit on Windows cannot show an old time: only the newest answer is kept, and both start after the move was saved.
+  - Repeats: clearing a tour mark (D478), and no Windows note for a link nothing can open (not paired, round 1).
+
+**Round 4, PR 145 (head `319a84ca`):** five findings, all minor; nothing changed.
+- A refused members query (4xx other than 408 and 429) empties the list on both apps for every query: the rows of an earlier query are not the answer to the one on screen.
+- A failed own-id read leaves the same screen as a failed refresh: the kept rows and the error banner.
+- Both callers of `loadMemberViews` pass a plain row tail, so every row carries the viewer's id.
+- Repeats: the old pre-route middlewares (issue #146) and the statement count under concurrent requests.
+
+**Verification:**
+- PR 144, local run of the CI `check` steps on head `f082789c` after `supabase db reset`:
+  - typecheck and `test:hooks` exit 0;
+  - `test` 1027/1028;
+  - `test:desktop` 1491/1491;
+  - `test:db` 1496/1496;
+  - `test:api` 1864/1864.
+- The one failure is `packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`. It fails only in a worktree under the repository folder; the same file passes 6/6 in the root checkout.
+- PR 145: the local run on head `319a84ca` was stopped when PR 144 merged. The run on this merge commit comes after it and is posted on the PR; it is not in this entry.
+
+**Open questions / blockers:** the Frankfurt staging run (Task 10 Step 2) still needs `/staging-deploy`, issue #132 and a real phone. Issues #146 and #147 are open.
+
+**Next action:** a fifth review of this merge commit, the local CI run, the record, then merge by admin bypass.
+
+**Commit or PR / uncommitted work:** PR 144 merged as `c8927852`. Branch `feat/trainee-list-speed`, PR #145: this merge commit.

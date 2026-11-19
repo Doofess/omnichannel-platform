@@ -10,6 +10,8 @@ import type { StaffRole } from '../app/actingRole';
 import { answerMayBeLost, failureOf, useFailureText, type Failure } from '../app/failure';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { Icon } from '../ui/Icon';
+import type { IconName } from '../ui/icons';
 import { AppointmentColours } from './AppointmentColours';
 import { ChangePin } from './ChangePin';
 import { saveThemePreference } from './themePreference';
@@ -40,6 +42,9 @@ export interface AccountPageProps {
 }
 
 const failureOfResult = (r: BridgeResult<unknown>): Failure => failureOf(r) ?? { kind: 'other' };
+
+/** The icon before each appearance choice; the device choice shows the device this app runs on, a monitor here. */
+const THEME_ICONS: Record<ThemePreference, IconName> = { light: 'sun', dark: 'moon', system: 'desktop' };
 
 /** Name, acting role, phone, form of address, role switch, PIN, idle time; then Display (appearance, language), the appointment colours and sign-out. */
 export function AccountPage({ me, branchId: _branchId, displayName, acting, themePreference, onThemePreferenceChange, onMeChanged }: AccountPageProps) {
@@ -280,6 +285,7 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
                 aria-pressed={themePreference === value}
                 onClick={() => chooseTheme(value)}
               >
+                <Icon name={THEME_ICONS[value]} size={16} />
                 {label}
               </button>
             ))}

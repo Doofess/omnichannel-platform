@@ -17,6 +17,7 @@ import { useFreshAppointment } from '../appointments/useFreshAppointment';
 import { useWhenLines } from '../appointments/useWhen';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { WhatsAppButton } from '../ui/WhatsAppButton';
 import { useFeedback } from '../ui/FeedbackDialog';
 import type { ActingRole } from './api';
 import { useDateText } from './dates';
@@ -228,9 +229,9 @@ export function DetailPane({
       {fresh ? (
         <div className="detail-actions" data-testid="detail-actions">
           {allowed.includes('prepared_reminder') ? (
-            <Button disabled={reminding} onClick={() => (fresh.partner_member_id ? setChoosing(true) : void remind())}>
+            <WhatsAppButton disabled={reminding} onClick={() => (fresh.partner_member_id ? setChoosing(true) : void remind())}>
               {t('appointments.reminder')}
-            </Button>
+            </WhatsAppButton>
           ) : null}
           {allowed.includes('move') ? <Button onClick={() => setDialog('move')}>{t('appointments.moveAction')}</Button> : null}
           {handoff ? <Button onClick={() => setDialog('handoff')}>{t('handoff.action')}</Button> : null}
@@ -245,12 +246,12 @@ export function DetailPane({
       {choosing && fresh?.partner_member_id ? (
         <div className="detail-choose">
           <p className="appt-note">{t('appointments.reminderWho')}</p>
-          <Button disabled={reminding} onClick={() => void remind(fresh.member.id)}>
+          <WhatsAppButton disabled={reminding} onClick={() => void remind(fresh.member.id)}>
             {fresh.member.display_name ?? ''}
-          </Button>
-          <Button disabled={reminding} onClick={() => void remind(fresh.partner_member_id!)}>
+          </WhatsAppButton>
+          <WhatsAppButton disabled={reminding} onClick={() => void remind(fresh.partner_member_id!)}>
             {fresh.partner_display_name ?? ''}
-          </Button>
+          </WhatsAppButton>
         </div>
       ) : null}
       {opened ? (

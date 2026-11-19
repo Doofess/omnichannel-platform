@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useLocale } from '../app/Providers';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
+import { WhatsAppLink } from '../ui/WhatsAppButton';
 import { RemoteImage } from '../ui/RemoteImage';
 import { CopyButton } from './CopyButton';
 
@@ -160,9 +161,7 @@ export function StaffCard({
             {formatPhone(card.phone.e164)}
           </bdi>
           <CopyButton text={card.phone.e164} />
-          <a className="btn btn-primary" href={card.phone.whatsapp_url} target="_blank" rel="noreferrer">
-            {t('card.whatsapp')}
-          </a>
+          <WhatsAppLink href={card.phone.whatsapp_url}>{t('card.whatsapp')}</WhatsAppLink>
         </div>
       ) : null}
       <Links links={card.social_links} />

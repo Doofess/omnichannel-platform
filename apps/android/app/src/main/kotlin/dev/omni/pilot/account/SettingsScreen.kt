@@ -6,8 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,7 +19,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import dev.omni.pilot.appointments.detail.LocalExternalLinks
+import dev.omni.pilot.appointments.detail.openOrNote
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -51,7 +55,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> ChipRow(label: String, options: List<Triple<String, String, T>>, selected: T?, onPick: (T) -> Unit) {
+private fun <T> ChipRow(label: String, options: List<Triple<String, String, T>>, selected: T?, icons: Map<String, ImageVector> = emptyMap(), onPick: (T) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MutedText(label)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -62,8 +66,16 @@ private fun <T> ChipRow(label: String, options: List<Triple<String, String, T>>,
                     onClick = { onPick(value) },
                     label = { Text(text, style = MaterialTheme.typography.bodyLarge) },
                     modifier = Modifier.heightIn(min = 48.dp).testTag(tag),
+                    leadingIcon = icons[tag]?.let { icon ->
+                        {
+                            // Decorative: the chip's text names the choice. Drawn in the label colour, so `onAccent` when selected.
+                            Icon(icon, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize).testTag("$tag-icon"))
+                        }
+                    },
                     colors = FilterChipDefaults.filterChipColors(
                         labelColor = c.text,
+                        iconColor = c.text,
+                        selectedLeadingIconColor = c.onAccent,
                         selectedContainerColor = c.accent,
                         selectedLabelColor = c.onAccent,
                     ),
@@ -152,6 +164,11 @@ fun SettingsScreen(
                     Triple("theme-system", str(K.ACCOUNT_THEME_SYSTEM), ThemePreference.system),
                 ),
                 theme,
+                icons = mapOf(
+                    "theme-light" to AppIcons.Sun,
+                    "theme-dark" to AppIcons.Moon,
+                    "theme-system" to AppIcons.DeviceMobile,
+                ),
             ) { scope.launch { vm.setTheme(it) } }
             ChipRow(
                 str(K.ACCOUNT_LANGUAGE_LABEL),
@@ -166,9 +183,9 @@ fun SettingsScreen(
             SectionHeading(str(K.COLOURS_TITLE), "settings-colours")
             AppointmentColoursSection(colours)
         }
-        val uriHandler = LocalUriHandler.current
-        OmniButton(str(K.LEGAL_PRIVACY), onClick = { uriHandler.openUri(LegalLinks.PRIVACY) }, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("settings-privacy"))
-        OmniButton(str(K.LEGAL_TERMS), onClick = { uriHandler.openUri(LegalLinks.TERMS) }, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("settings-terms"))
+        val links = LocalExternalLinks.current
+        OmniButton(str(K.LEGAL_PRIVACY), onClick = { links.openOrNote(LegalLinks.PRIVACY) }, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("settings-privacy"))
+        OmniButton(str(K.LEGAL_TERMS), onClick = { links.openOrNote(LegalLinks.TERMS) }, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("settings-terms"))
         OmniButton(
             str(K.ACCOUNT_SIGN_OUT),
             onClick = { vm.signOut() },

@@ -49,11 +49,11 @@ private val FORM_CHOICES = listOf(
  * Same look as the trainer's "all members" switch.
  */
 @Composable
-internal fun SwitchRow(label: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, tag: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val c = LocalOmniColors.current
     Row(
         Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .testTag(tag),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -62,6 +62,7 @@ internal fun SwitchRow(label: String, checked: Boolean, tag: String, onChange: (
         Switch(
             checked = checked,
             onCheckedChange = null,
+            enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = c.onAccent, checkedTrackColor = c.accent,
                 uncheckedThumbColor = c.text, uncheckedTrackColor = c.surface, uncheckedBorderColor = c.border,
@@ -135,7 +136,7 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                         for ((value, key) in FORM_CHOICES) ChoiceChip(str(key), s.form == value, "register-form-$value") { model.setForm(value) }
                     }
                     if (model.mayActivate) {
-                        SwitchRow(str(K.MEMBER_ADMIN_ACTIVATE_NOW), s.activateNow, "register-activate", model::setActivateNow)
+                        SwitchRow(str(K.MEMBER_ADMIN_ACTIVATE_NOW), s.activateNow, "register-activate", onChange = model::setActivateNow)
                     } else {
                         MutedText(str(K.MEMBER_ADMIN_STARTS_INACTIVE), Modifier.testTag("register-starts-inactive"))
                     }

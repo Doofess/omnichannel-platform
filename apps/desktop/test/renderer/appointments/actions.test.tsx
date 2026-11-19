@@ -518,9 +518,12 @@ describe('details pane actions', () => {
       });
       const host = mountCalendar();
       const pane = await openA1(host);
+      expect(must(buttonByText(pane, 'WhatsApp reminder'), 'reminder').classList.contains('btn-whatsapp')).toBe(true); // D460
       await press(pane, 'WhatsApp reminder');
       expect(callsOf(call, 'preparedReminder')).toHaveLength(0);
       expect(open).not.toHaveBeenCalled();
+      // The which-member buttons are the press that opens WhatsApp, so both are WhatsApp buttons (D460).
+      expect(must(pane.querySelector<HTMLElement>('.detail-choose'), 'chooser').querySelectorAll('.btn-whatsapp')).toHaveLength(2);
       // The partner's name is also a link to their page (D261): the chooser's button is the one inside .detail-choose.
       await press(must(pane.querySelector<HTMLElement>('.detail-choose'), 'reminder chooser'), 'Noa Cohen');
       expect(callsOf(call, 'preparedReminder')[0]!.slice(1)).toEqual(['b1', 'A1', 'manager', { language: 'en', member_id: 'M2' }]);

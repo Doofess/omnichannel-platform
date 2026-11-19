@@ -15,6 +15,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
+import dev.omni.pilot.appointments.detail.LocalExternalLinks
+import dev.omni.pilot.appointments.detail.openOrNote
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -29,7 +31,7 @@ object LegalLinks {
  * [sentence] is `legal.agree` already filled with the real [terms] and [privacy] names. Each name's one occurrence, in
  * whichever order they come, carries a link to its own address.
  */
-fun legalText(sentence: String, terms: String, privacy: String, linkStyle: TextLinkStyles): AnnotatedString {
+fun legalText(sentence: String, terms: String, privacy: String, linkStyle: TextLinkStyles, onOpen: ((String) -> Unit)? = null): AnnotatedString {
     val at = listOf(terms to LegalLinks.TERMS, privacy to LegalLinks.PRIVACY)
         .map { (name, url) -> Triple(sentence.indexOf(name), name, url) }
         .filter { it.first >= 0 }
@@ -39,7 +41,8 @@ fun legalText(sentence: String, terms: String, privacy: String, linkStyle: TextL
         for ((start, name, url) in at) {
             if (start < pos) continue
             append(sentence.substring(pos, start))
-            withLink(LinkAnnotation.Url(url, linkStyle)) { append(name) }
+            val link = if (onOpen == null) LinkAnnotation.Url(url, linkStyle) else LinkAnnotation.Url(url, linkStyle) { onOpen(url) }
+            withLink(link) { append(name) }
             pos = start + name.length
         }
         append(sentence.substring(pos))
@@ -54,7 +57,9 @@ fun LegalLine(modifier: Modifier = Modifier) {
     val privacy = str(K.LEGAL_PRIVACY)
     val sentence = str(K.LEGAL_AGREE, "terms" to terms, "privacy" to privacy)
     val style = TextLinkStyles(SpanStyle(color = c.text, textDecoration = TextDecoration.Underline))
-    val text = remember(sentence, terms, privacy, c.text) { legalText(sentence, terms, privacy, style) }
+    // Compose's own handling of a link is not relied on to survive an address no app can open: the page's links open it.
+    val links = LocalExternalLinks.current
+    val text = remember(sentence, terms, privacy, c.text, links) { legalText(sentence, terms, privacy, style) { links.openOrNote(it) } }
     Text(
         text,
         modifier = modifier.fillMaxWidth().testTag("legal-line"),

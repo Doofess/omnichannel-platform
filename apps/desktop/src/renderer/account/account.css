@@ -77,6 +77,14 @@
   color: inherit;
   cursor: pointer;
 }
+.account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+.account-chip svg {
+  flex: none;
+}
 .account-chip[aria-pressed='true'] {
   background: var(--text);
   border-color: var(--text);

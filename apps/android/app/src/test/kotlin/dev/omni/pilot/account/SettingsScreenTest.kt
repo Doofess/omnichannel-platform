@@ -1,10 +1,13 @@
 package dev.omni.pilot.account
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import dev.omni.pilot.ui.LegalLinks
+import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.detail.LocalExternalLinks
+import org.junit.Before
+import org.junit.Assert.assertNull
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -45,6 +48,8 @@ class SettingsScreenTest {
     private val file = File(System.getProperty("java.io.tmpdir"), "settings-${UUID.randomUUID()}.preferences_pb")
     private val prefs = Prefs(PreferenceDataStoreFactory.create(scope = env.scope) { file })
 
+    @Before fun cleanNote() = Feedback.clear()
+
     @After fun tearDown() {
         env.close()
         file.delete()
@@ -72,13 +77,28 @@ class SettingsScreenTest {
         val coloursVm = AppointmentColoursViewModel(env.fake.api, env.scope)
         val roles = rolesAt(me, env.branchId)
         rule.setOmni(lang) {
-            CompositionLocalProvider(LocalUriHandler provides object : UriHandler {
-                override fun openUri(uri: String) { opened += uri }
-            }) { SettingsScreen(vm, coloursVm, me, roles, env.branchId) }
+            CompositionLocalProvider(LocalExternalLinks provides ExternalLinks { url -> opened += url; linkResult }) { SettingsScreen(vm, coloursVm, me, roles, env.branchId) }
         }
     }
 
     private val opened = mutableListOf<String>()
+    private var linkResult = true
+
+    @Test fun `when no app can open a legal link the note shows and nothing crashes`() {
+        linkResult = false
+        show(emptyList())
+        rule.onNodeWithTag("settings-privacy").performScrollTo().performClick()
+        assertEquals(K.COMMON_LINK_UNAVAILABLE, Feedback.message.value)
+        Feedback.clear()
+        rule.onNodeWithTag("settings-terms").performScrollTo().performClick()
+        assertEquals(K.COMMON_LINK_UNAVAILABLE, Feedback.message.value)
+    }
+
+    @Test fun `an opened legal link shows no note`() {
+        show(emptyList())
+        rule.onNodeWithTag("settings-privacy").performScrollTo().performClick()
+        assertNull(Feedback.message.value)
+    }
 
     @Test fun `privacy then terms sit above sign out and open their addresses`() {
         show(emptyList())
@@ -108,6 +128,20 @@ class SettingsScreenTest {
         assertTrue(phone, phone.contains(0x2066.toChar() + "050-123-4567" + 0x2069.toChar()))
         for (t in listOf("theme-light", "theme-dark", "theme-system", "lang-he", "lang-en", "form-masculine", "form-feminine", "form-neutral", "sign-out")) {
             rule.onNodeWithTag(t).assertExists()
+        }
+    }
+
+    @Test fun `the appearance chips show a sun, a moon and a phone`() {
+        show(emptyList())
+        for (t in listOf("theme-light-icon", "theme-dark-icon", "theme-system-icon")) {
+            rule.onNodeWithTag(t, useUnmergedTree = true).assertExists()
+        }
+    }
+
+    @Test fun `the language chips have no icons`() {
+        show(emptyList())
+        for (t in listOf("lang-he-icon", "lang-en-icon")) {
+            rule.onNodeWithTag(t, useUnmergedTree = true).assertDoesNotExist()
         }
     }
 

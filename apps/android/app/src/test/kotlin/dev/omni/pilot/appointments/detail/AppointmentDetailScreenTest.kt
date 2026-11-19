@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.ui.assertWhatsAppLogo
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.detail.DetailFixtures.PATH
@@ -54,6 +55,7 @@ class AppointmentDetailScreenTest {
         show(ActingRole.member)
         rule.waitUntil(5_000) { exists("contact-open") }
         rule.onNodeWithTag("contact-open").assertTextContains(hebrew(K.APPOINTMENTS_MESSAGE_TRAINER))
+        rule.assertWhatsAppLogo("contact-open")
         assertFalse(exists("move-open"))
         assertFalse(exists("cancel-open"))
         assertFalse(exists("reminder-open"))
@@ -155,10 +157,13 @@ class AppointmentDetailScreenTest {
         fake.on("GET", PATH, Answer.ok(appt(actions = """["prepared_reminder"]""", partnerId = "m2", partner = "Gal")))
         fake.on("GET", "$PATH/prepared-whatsapp-reminder", DetailFixtures.reminder())
         show(ActingRole.trainer)
+        rule.assertWhatsAppLogo("reminder-open")
         rule.onNodeWithTag("reminder-open").performClick()
         rule.waitUntil(5_000) { exists("reminder-dialog") }
         rule.onNodeWithTag("reminder-member").assertTextContains("Dana")
         rule.onNodeWithTag("reminder-partner").assertTextContains("Gal")
+        rule.assertWhatsAppLogo("reminder-member") // D460
+        rule.assertWhatsAppLogo("reminder-partner")
         rule.onNodeWithTag("reminder-partner").performClick()
         rule.waitUntil(5_000) { exists("reminder-note") }
         rule.onNodeWithTag("reminder-note").assertTextContains(hebrew(K.APPOINTMENTS_REMINDER_OPENED))
