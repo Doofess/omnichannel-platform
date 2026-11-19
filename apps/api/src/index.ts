@@ -7,6 +7,7 @@ import { createDb } from './db/client.js';
 import { parseEnv, type Env } from './env.js';
 import { disabledObjectStore, memoryObjectStore, supabaseObjectStore, type ObjectStore } from './media/store.js';
 import { DevCodeSender, DisabledCodeSender, type CodeSender } from './verification/code-sender.js';
+import { countStatement } from './obs/timing.js';
 import { newCode } from './verification/codes.js';
 import { ISSUE_SEND_DEADLINE_MS } from './verification/limits.js';
 import { WhatsAppCodeSender } from './verification/whatsapp-sender.js';
@@ -54,7 +55,7 @@ const codeKey = env.VERIFY_CODE_KEY !== undefined ? Buffer.from(env.VERIFY_CODE_
 // Vercel entry.
 export default createApp({
   env,
-  db: createDb(env.API_DATABASE_URL),
+  db: createDb(env.API_DATABASE_URL, env.API_TIMING === '1' ? { onQuery: countStatement } : {}),
   verifyJwt: createJwtVerifier({
     issuer: env.SUPABASE_JWT_ISSUER,
     audience: 'authenticated',

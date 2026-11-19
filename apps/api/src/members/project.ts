@@ -5,6 +5,7 @@ import { Temporal } from 'temporal-polyfill';
 import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
 import type { ActingRole, ActorContext, Tx } from '../db/client.js';
 import { loadViewer, memberDirectory, packageKindOf, type Viewer } from '../booking/load.js';
+import { timed } from '../obs/timing.js';
 
 // The Member card (plan 14, section 5.5). Every query runs inside withActor, so RLS decides which members and which
 // packages the actor sees; this file only decides what part of a visible member is shown (credit, D133).
@@ -138,11 +139,11 @@ export async function loadMemberViews(
   tail: SQL,
   today: Temporal.PlainDate,
 ): Promise<Member[]> {
-  const viewer = await loadViewer(tx, actor);
-  const rows = await tx.execute<MemberCardRow>(sql`
+  const viewer = await timed('viewer', () => loadViewer(tx, actor));
+  const rows = await timed('main', () => tx.execute<MemberCardRow>(sql`
     select ${MEMBER_COLUMNS} from ${MEMBER_FROM}
     where ${where.length === 0 ? sql`true` : sql.join([...where], sql` and `)}
-    ${tail}`);
+    ${tail}`));
   // A member reads only themselves, whatever the row policies show.
   const visible = rows.filter((r) => viewer.role !== 'member' || viewer.memberId === r.id);
   // A member cannot read staff rows; their own trainer's name comes from the member provider directory (definer).
@@ -151,10 +152,10 @@ export async function loadMemberViews(
     for (const r of visible) if (r.trainer_id !== null && r.trainer_name === null) r.trainer_name = names.get(r.trainer_id) ?? null;
   }
   const withCredit = visible.filter((r) => seesCredit(viewer, r) || seesCounselling(viewer, r));
-  const partners = await partnersOf(tx, viewer, visible);
+  const partners = await timed('partners', () => partnersOf(tx, viewer, visible));
   // A staff viewer who sees a member's credit also gets the partner's couples count (D472): one creditOf call over both.
   const partnerIds = viewer.role === 'member' ? [] : visible.filter((r) => seesCredit(viewer, r)).flatMap((r) => partners.get(r.id)?.member_id ?? []);
-  const credit = await creditOf(tx, [...new Set([...withCredit.map((r) => r.id), ...partnerIds])], today);
+  const credit = await timed('credit', () => creditOf(tx, [...new Set([...withCredit.map((r) => r.id), ...partnerIds])], today));
   return visible.map((r) => {
     const all = credit.get(r.id);
     const pair: CreditPair =

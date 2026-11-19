@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import { withAccount, withActor, type ActingRole, type ActorContext, type Db } from '../db/client.js';
+import { timed } from '../obs/timing.js';
 import { resolveSession } from './session.js';
 
 export type { ActorContext } from '../db/client.js';
@@ -29,8 +30,8 @@ export function authMiddleware(deps: Pick<AppDeps, 'db' | 'verifyJwt'>): Middlew
   return async (c, next) => {
     const match = BEARER.exec(c.req.header('authorization') ?? '');
     if (match?.[1] === undefined) throw new DomainError('UNAUTHENTICATED');
-    const verified = await deps.verifyJwt(match[1]);
-    const session = await resolveSession(deps.db, verified);
+    const verified = await timed('verify', () => deps.verifyJwt(match[1] as string));
+    const session = await timed('session', () => resolveSession(deps.db, verified));
     if (session.accessState === 'recovery_locked' && !isRecoveryAllowed(c.req.method, c.req.path)) {
       throw new DomainError('RECOVERY_IN_PROGRESS');
     }
@@ -97,10 +98,10 @@ export function actingRoleMiddleware(deps: Pick<AppDeps, 'db'>): MiddlewareHandl
     const role = claimed as BranchRole;
     const branchId = branch[1];
     if (!UUID.test(branchId)) throw new DomainError('NOT_FOUND');
-    const orgId = await branchOrg(deps.db, accountId, branchId);
+    const orgId = await timed('branch', () => branchOrg(deps.db, accountId, branchId));
     if (orgId === null) throw new DomainError('NOT_FOUND');
     const actor = { accountId, sessionId, role, orgId, branchId, viewerLang };
-    await assertRole(deps.db, actor);
+    await timed('role', () => assertRole(deps.db, actor));
     c.set('actor', actor);
     return next();
   };

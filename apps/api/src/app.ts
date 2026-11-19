@@ -39,6 +39,7 @@ import type { JwtVerifier } from './auth/jwt.js';
 import type { SessionMinter } from './auth/session-minter.js';
 import type { SessionInfo } from './auth/session.js';
 import type { ObjectStore } from './media/store.js';
+import { timingMiddleware } from './obs/timing.js';
 import type { CodeSender } from './verification/code-sender.js';
 import type { PublicLimit, PublicLimitName } from './verification/public-limits.js';
 
@@ -112,6 +113,8 @@ function isPublicRoute(method: string, path: string): boolean {
 
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+
+  app.use('*', timingMiddleware(deps.env.API_TIMING === '1'));
 
   app.use('*', async (c, next) => {
     const inbound = c.req.header('x-request-id');

@@ -22,8 +22,15 @@ export interface ActorContext {
 export type ViewerLang = 'he' | 'en';
 
 /** `prepare: false` is required for the Supavisor transaction pooler. */
-export function createDb(url: string, opts: { max?: number } = {}): Db {
-  return drizzle({ client: postgres(url, { prepare: false, max: opts.max ?? 10 }) });
+export function createDb(url: string, opts: { max?: number; onQuery?: () => void } = {}): Db {
+  const { onQuery } = opts;
+  return drizzle({
+    client: postgres(url, {
+      prepare: false,
+      max: opts.max ?? 10,
+      ...(onQuery === undefined ? {} : { debug: () => onQuery() }),
+    }),
+  });
 }
 
 /**
