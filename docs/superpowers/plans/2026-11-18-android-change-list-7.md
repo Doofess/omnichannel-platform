@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - The user's answers, 2026-11-18: "Green, dark text (Recommended)"; "Every WhatsApp button (Recommended)"; "Not sent; draft them (Recommended)".
-- The logo is WhatsApp's own file, downloaded by the user, who accepts WhatsApp's brand terms. It is used unchanged: no redrawing or recolouring, never in place of the word "WhatsApp", and nothing that implies partnership. Android needs a vector-format conversion, which keeps every shape and colour.
+- The logo is WhatsApp's own file, downloaded by Claude on the user's instruction (2026-11-19, AskUserQuestion "You download it (Recommended)"); the user's answer accepts WhatsApp's brand terms for the business (D460 implementation note). It is used unchanged: no redrawing or recolouring, never in place of the word "WhatsApp", and nothing that implies partnership. Android needs a vector-format conversion, which keeps every shape and colour.
 - The green is the logo file's own green (expected `#25D366`; Task 2 reads it from the file). The words, the spinner and a one-colour logo use the app's ink, `#111111` (about 9.5:1 on the green). The look is the same in light and dark mode and under the Gold's and GymBro themes.
 - No new or changed strings: each button keeps its words. A screen reader reads only the words; the logo is decoration.
 - Workers do not commit, push or touch `docs/`; the session owner commits after running the checks.
