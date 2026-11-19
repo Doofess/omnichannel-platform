@@ -131,6 +131,20 @@ class SettingsScreenTest {
         }
     }
 
+    @Test fun `the appearance chips show a sun, a moon and a phone`() {
+        show(emptyList())
+        for (t in listOf("theme-light-icon", "theme-dark-icon", "theme-system-icon")) {
+            rule.onNodeWithTag(t, useUnmergedTree = true).assertExists()
+        }
+    }
+
+    @Test fun `the language chips have no icons`() {
+        show(emptyList())
+        for (t in listOf("lang-he-icon", "lang-en-icon")) {
+            rule.onNodeWithTag(t, useUnmergedTree = true).assertDoesNotExist()
+        }
+    }
+
     @Test fun `the title reads the Settings string in Hebrew and in English`() {
         show(emptyList())
         assertTrue(rule.onAllNodesWithText(hebrew(K.SETTINGS_TITLE)).fetchSemanticsNodes().isNotEmpty())
