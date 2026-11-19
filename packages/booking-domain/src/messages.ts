@@ -547,10 +547,11 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
   slots_published_consultant: {
     args: { consultant_name: 'string', period_start: 'instant' },
     agreement: 'reader',
-    he: allForms((a) => ({
-      title: 'פורסמה זמינות חדשה',
-      body: `פורסמה זמינות חדשה אצל ${a.consultant_name} החל מ-${D(a.period_start)}. ניתן להתחיל לקבוע פגישות.`,
-    })),
+    he: {
+      masculine: (a) => ({ title: 'פורסמה זמינות חדשה', body: `פורסמה זמינות חדשה אצל ${a.consultant_name} החל מ-${D(a.period_start)}. קבע פגישות כבר עכשיו.` }),
+      feminine: (a) => ({ title: 'פורסמה זמינות חדשה', body: `פורסמה זמינות חדשה אצל ${a.consultant_name} החל מ-${D(a.period_start)}. קבעי פגישות כבר עכשיו.` }),
+      slash: (a) => ({ title: 'פורסמה זמינות חדשה', body: `פורסמה זמינות חדשה אצל ${a.consultant_name} החל מ-${D(a.period_start)}. קבע/י פגישות כבר עכשיו.` }),
+    },
     en: (a) => ({
       title: 'New availability published',
       body: `${a.consultant_name} has new availability starting ${D(a.period_start)}. Bookings can be made now.`,
@@ -560,10 +561,11 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
   provider_lock_reminder: {
     args: { period_start: 'instant', locks_at: 'instant' },
     agreement: 'reader',
-    he: allForms((a) => ({
-      title: 'תזכורת: הזמינות ננעלת ביום שישי',
-      body: `הזמינות שלך לשבוע שמתחיל ב-${D(a.period_start)} תינעל ותפורסם ב-${dtHe(a.locks_at)}. ניתן לעדכן אותה עד אז.`,
-    })),
+    he: {
+      masculine: (a) => ({ title: 'תזכורת: הזמינות ננעלת ביום שישי', body: `הזמינות שלך לשבוע שמתחיל ב-${D(a.period_start)} תינעל ותפורסם ב-${dtHe(a.locks_at)}. שנה אותה עד אז.` }),
+      feminine: (a) => ({ title: 'תזכורת: הזמינות ננעלת ביום שישי', body: `הזמינות שלך לשבוע שמתחיל ב-${D(a.period_start)} תינעל ותפורסם ב-${dtHe(a.locks_at)}. שני אותה עד אז.` }),
+      slash: (a) => ({ title: 'תזכורת: הזמינות ננעלת ביום שישי', body: `הזמינות שלך לשבוע שמתחיל ב-${D(a.period_start)} תינעל ותפורסם ב-${dtHe(a.locks_at)}. שנה/י אותה עד אז.` }),
+    },
     en: (a) => ({
       title: 'Availability locks on Friday',
       body: `Your availability for the week starting ${D(a.period_start)} locks and is published on ${dtEn(a.locks_at)}. You can change it until then.`,
@@ -573,10 +575,11 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
   standing_occurrence_skipped: {
     args: { member_name: 'string', starts_at: 'instant', reason: 'skip_reason' },
     agreement: 'reader',
-    he: allForms((a) => ({
-      title: 'אימון קבוע לא נקבע',
-      body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} לא נקבע: ${SKIP_REASON_HE[a.reason]}. ניתן לקבוע מועד אחר דרך הזמינות.`,
-    })),
+    he: {
+      masculine: (a) => ({ title: 'אימון קבוע לא נקבע', body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} לא נקבע: ${SKIP_REASON_HE[a.reason]}. קבע מועד אחר דרך הזמינות.` }),
+      feminine: (a) => ({ title: 'אימון קבוע לא נקבע', body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} לא נקבע: ${SKIP_REASON_HE[a.reason]}. קבעי מועד אחר דרך הזמינות.` }),
+      slash: (a) => ({ title: 'אימון קבוע לא נקבע', body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} לא נקבע: ${SKIP_REASON_HE[a.reason]}. קבע/י מועד אחר דרך הזמינות.` }),
+    },
     en: (a) => ({
       title: 'Standing session not booked',
       body: `${a.member_name}'s session on ${dayEn(a.starts_at)} ${D(a.starts_at)} at ${T(a.starts_at)} wasn't booked: ${SKIP_REASON_EN[a.reason]}. You can book another time from your availability.`,
@@ -586,10 +589,11 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
   standing_occurrence_outside_hours: {
     args: { member_name: 'string', starts_at: 'instant' },
     agreement: 'reader',
-    he: allForms((a) => ({
-      title: 'אימון קבוע מחוץ לשעות הפעילות',
-      body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום, ניתן להזיז או לבטל אותו.`,
-    })),
+    he: {
+      masculine: (a) => ({ title: 'אימון קבוע מחוץ לשעות הפעילות', body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום. הזז או בטל אותו.` }),
+      feminine: (a) => ({ title: 'אימון קבוע מחוץ לשעות הפעילות', body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום. הזיזי או בטלי אותו.` }),
+      slash: (a) => ({ title: 'אימון קבוע מחוץ לשעות הפעילות', body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום. הזז/י או בטל/י אותו.` }),
+    },
     en: (a) => ({
       title: 'Standing session outside opening hours',
       body: `${a.member_name}'s session on ${dayEn(a.starts_at)} ${D(a.starts_at)} at ${T(a.starts_at)} is now outside the gym's hours. It's still booked; move or cancel it.`,
@@ -750,10 +754,11 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
   couple_linked: {
     args: { partner_name: 'string' },
     agreement: 'reader',
-    he: allForms((a) => ({
-      title: 'הקישור אושר',
-      body: `הקישור עם ${a.partner_name} לאימוני זוגות אושר. ניתן לקבוע אימוני זוגות.`,
-    })),
+    he: {
+      masculine: (a) => ({ title: 'הקישור אושר', body: `הקישור עם ${a.partner_name} לאימוני זוגות אושר. קבע אימוני זוגות כבר עכשיו.` }),
+      feminine: (a) => ({ title: 'הקישור אושר', body: `הקישור עם ${a.partner_name} לאימוני זוגות אושר. קבעי אימוני זוגות כבר עכשיו.` }),
+      slash: (a) => ({ title: 'הקישור אושר', body: `הקישור עם ${a.partner_name} לאימוני זוגות אושר. קבע/י אימוני זוגות כבר עכשיו.` }),
+    },
     en: (a) => ({
       title: 'Link confirmed',
       body: `Your link with ${a.partner_name} for couples workouts is confirmed. Couples workouts can be booked now.`,
@@ -776,10 +781,11 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
   credit_request_free_workout: {
     args: { member_name: 'string', requester_name: 'string' },
     agreement: 'reader',
-    he: allForms((a) => ({
-      title: 'בקשה לאימון מתנה',
-      body: `התקבלה בקשה מ${a.requester_name} לאימון מתנה עבור ${a.member_name}. ניתן לאשר או לדחות.`,
-    })),
+    he: {
+      masculine: (a) => ({ title: 'בקשה לאימון מתנה', body: `התקבלה בקשה מ${a.requester_name} לאימון מתנה עבור ${a.member_name}. אשר או דחה.` }),
+      feminine: (a) => ({ title: 'בקשה לאימון מתנה', body: `התקבלה בקשה מ${a.requester_name} לאימון מתנה עבור ${a.member_name}. אשרי או דחי.` }),
+      slash: (a) => ({ title: 'בקשה לאימון מתנה', body: `התקבלה בקשה מ${a.requester_name} לאימון מתנה עבור ${a.member_name}. אשר/י או דחה/י.` }),
+    },
     en: (a) => ({
       title: 'Free workout request',
       body: `${a.requester_name} asked for a free workout for ${a.member_name}. You can approve or reject it.`,
@@ -789,10 +795,11 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
   credit_request_no_charge: {
     args: { member_name: 'string', requester_name: 'string', starts_at: 'instant' },
     agreement: 'reader',
-    he: allForms((a) => ({
-      title: 'בקשה להחזרת אימון',
-      body: `התקבלה בקשה מ${a.requester_name} להחזיר את האימון של ${a.member_name} ב-${dtHe(a.starts_at)}, שבוטל בלי להחזיר אותו. ניתן לאשר או לדחות.`,
-    })),
+    he: {
+      masculine: (a) => ({ title: 'בקשה להחזרת אימון', body: `התקבלה בקשה מ${a.requester_name} להחזיר את האימון של ${a.member_name} ב-${dtHe(a.starts_at)}, שבוטל בלי להחזיר אותו. אשר או דחה.` }),
+      feminine: (a) => ({ title: 'בקשה להחזרת אימון', body: `התקבלה בקשה מ${a.requester_name} להחזיר את האימון של ${a.member_name} ב-${dtHe(a.starts_at)}, שבוטל בלי להחזיר אותו. אשרי או דחי.` }),
+      slash: (a) => ({ title: 'בקשה להחזרת אימון', body: `התקבלה בקשה מ${a.requester_name} להחזיר את האימון של ${a.member_name} ב-${dtHe(a.starts_at)}, שבוטל בלי להחזיר אותו. אשר/י או דחה/י.` }),
+    },
     en: (a) => ({
       title: 'Workout return request',
       body: `${a.requester_name} asked to return ${a.member_name}'s workout on ${dtEn(a.starts_at)}, which was cancelled without returning it. You can approve or reject it.`,
