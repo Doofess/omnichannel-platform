@@ -343,6 +343,14 @@ describe('the tour detail', () => {
     expect(pane().textContent).toContain('WhatsApp opened. Whether the message was sent is not checked.');
   });
 
+  it('the two message buttons sit in a group named WhatsApp, so a screen reader hears where the message goes', async () => {
+    const { pane } = await openDetail(tour());
+    const group = must(buttonByText(pane(), 'Message in Hebrew'), 'hebrew').closest('[role="group"]');
+    expect(group?.getAttribute('aria-label')).toBe('WhatsApp');
+    expect(group?.contains(buttonByText(pane(), 'Message in English'))).toBe(true);
+    expect(group?.contains(buttonByText(pane(), 'Move'))).toBe(false);
+  });
+
   it('move and cancel follow allowed_actions', async () => {
     const none = await openDetail(tour({ allowed_actions: [] }));
     expect(buttonByText(none.pane(), 'Move tour')).toBeNull();

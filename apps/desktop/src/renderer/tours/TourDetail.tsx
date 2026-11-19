@@ -194,14 +194,16 @@ export function TourDetail({
       {fresh ? (
         <div className="detail-actions" data-testid="detail-actions">
           {allowed.includes('prepared_whatsapp') && !cancelled ? (
-            <>
+            // The buttons say only "Message in Hebrew/English" beside the logo; the group's name says where it goes, as
+            // the phone's "WhatsApp" label above the same two buttons does.
+            <div className="detail-actions" role="group" aria-label={t('tours.whatsapp')}>
               <WhatsAppButton disabled={busy} onClick={() => void whatsapp('he')}>
                 {t('tours.whatsappHe')}
               </WhatsAppButton>
               <WhatsAppButton disabled={busy} onClick={() => void whatsapp('en')}>
                 {t('tours.whatsappEn')}
               </WhatsAppButton>
-            </>
+            </div>
           ) : null}
           {allowed.includes('edit_guest') ? <Button onClick={() => setDialog('guest')}>{t('tours.correct')}</Button> : null}
           {allowed.includes('move') ? <Button onClick={() => setDialog('move')}>{t('tours.move')}</Button> : null}
