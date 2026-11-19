@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-colour layer for Android 13+ themed icons: the front plate of icon-small.svg (rim ring, four spokes,
+     hub ring). The group puts it where android-foreground.svg puts the plate: that file scales the plate by
+     0.75 about (128,128) and centres its r360 rim on (512,512) of the 1024 canvas, so the r348 rim here is
+     scaled by 360/348 as well, scale 0.77586, and moved so its centre (536,488) lands on (512,512). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group
+        android:scaleX="0.77586"
+        android:scaleY="0.77586"
+        android:translateX="96.14"
+        android:translateY="133.38">
+        <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M188,488a348,348 0 1,0 696,0a348,348 0 1,0 -696,0zM252,488a284,284 0 1,0 568,0a284,284 0 1,0 -568,0z"/>
+        <path android:fillColor="#FF000000" android:fillType="nonZero" android:pathData="M649.63,419.63L759.63,309.63L714.37,264.37L604.37,374.37z"/>
+        <path android:fillColor="#FF000000" android:fillType="nonZero" android:pathData="M604.37,601.63L714.37,711.63L759.63,666.37L649.63,556.37z"/>
+        <path android:fillColor="#FF000000" android:fillType="nonZero" android:pathData="M422.37,556.37L312.37,666.37L357.63,711.63L467.63,601.63z"/>
+        <path android:fillColor="#FF000000" android:fillType="nonZero" android:pathData="M467.63,374.37L357.63,264.37L312.37,309.63L422.37,419.63z"/>
+        <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M408,488a128,128 0 1,0 256,0a128,128 0 1,0 -256,0zM472,488a64,64 0 1,0 128,0a64,64 0 1,0 -128,0z"/>
+    </group>
+</vector>

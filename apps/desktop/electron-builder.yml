@@ -12,6 +12,7 @@ files:
 asar: true
 artifactName: '${productName}-Setup-${version}.${ext}'
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
@@ -20,6 +21,9 @@ nsis:
   oneClick: true
   perMachine: false
   deleteAppDataOnUninstall: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
   include: installer/installer.nsh
 publish:
   provider: github

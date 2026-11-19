@@ -2,3 +2,5 @@ out/
 test-results/
 playwright-report/
 release/
+# The icon source for electron-builder (D373); the root .gitignore ignores build/.
+!build/
