@@ -29,3 +29,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## WhatsApp
+
+WhatsApp and the WhatsApp logo are trademarks of WhatsApp LLC. The Android app and the Windows app show WhatsApp's official one-colour glyph, unchanged, on the buttons that open WhatsApp, under WhatsApp's brand guidelines (https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/; D460). Source file: `Digital_Glyph_Black_RGB_2026.svg` from WhatsApp's brand resource package, in `apps/desktop/src/renderer/ui/brand/whatsapp.svg` and, as a vector drawable, `apps/android/app/src/main/res/drawable/brand_whatsapp.xml`. This app is not affiliated with or endorsed by WhatsApp.

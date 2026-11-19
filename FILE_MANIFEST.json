@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 361931,
-      "sha256": "057132272fc93e28f46fb2d1f5f506d098cde173608b7eae250ab1f40e7f6f0f"
+      "bytes": 362923,
+      "sha256": "4410bf38a5d2a3adb91d2b1e819f0fe72d1d025554cff8aa3a9a843c3582c7c4"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3210,8 +3210,8 @@
     },
     {
       "path": "docs/THIRD_PARTY_NOTICES.md",
-      "bytes": 1757,
-      "sha256": "fbb79589132cb606908d5637c86ad1f79a41d20723c2f2913f5f8efb6f0e4073"
+      "bytes": 2350,
+      "sha256": "9e872274de527b1a16ef3b642eee39ae91be8d39607de4452f8b54eb1acb051e"
     },
     {
       "path": "docs/superpowers/plans/2026-11-17-phosphor-icons.md",
