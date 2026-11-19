@@ -66,6 +66,8 @@ Method: Task 2's commands, with an explicit `ANALYZE` after every seed (Ruling, 
 - Task 5 runs: at 2000 members the main query takes 6183.9 ms as `app_api` against 8.7 ms as owner (over 50 ms, and about 700 times the owner time; the gate is 3 times).
 - Task 5's index step does not run: the appointments lookup inside `staff_sees_member` uses `appointments_member_start_idx` and its filter removes 2 rows; no plan scans `app.appointments` by `provider_staff_id` filtering more than 1000 rows.
 
+**Interim (Tasks 5 and 4, 120 members, after ANALYZE).** The main query's EXPLAIN: 18.3 ms as `app_api` and 2.0 ms as owner after Task 5 (Before: 359.1 / 1.1). After Task 4's prefilter it is 19.3 / 0.8 ms, the same within run-to-run drift. The After columns wait for Task 10, measured through an API restarted on the new code.
+
 ## Review Focus
 
 - A trainee reassigned away after the list was kept: the kept row shows until the refresh lands, then goes; opening it before then gets the server's normal refusal, no crash.
