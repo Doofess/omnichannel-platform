@@ -5103,3 +5103,44 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** review the new head; run local CI after resetting the local database to this branch's migrations.
 
 **Commit or PR / uncommitted work:** branch `feat/android-change-list-8`, PR #144, the fix commit and this docs commit.
+
+## November 20, 2026 — Claude — PR 144 review, round 3 (L20, D460, D476-D479)
+
+**Changed:**
+- `apps/desktop/src/renderer/calendar/DetailPane.tsx` and `apps/android/.../appointments/detail/AppointmentDetailScreen.kt`: when a trainer reminds a couple, both buttons that choose which member to message open WhatsApp, so they are now WhatsApp buttons: green fill, logo, the member's name as the words (D460).
+- `apps/android/.../shell/AppRoot.kt`: leaving Home (sign-out or session end) clears the bottom note, so a note raised just before sign-out no longer sits over the sign-in screen. A note raised on a sign-in screen still shows.
+- Not paired (D431): the note clearing is Android only. On Windows, `FeedbackProvider` (`ui/FeedbackDialog.tsx`) already clears its note when `sessionKey` changes (`Providers.tsx` passes it), so a sign-out already closes it.
+- Tests:
+  - `actions.test.tsx`, a couple asks who gets the reminder: the chooser now has 2 WhatsApp buttons. The old assertion of 0, with its comment that the chooser "does not open WhatsApp", came from the work-in-progress commit `af3c141b`; that same test shows the chooser press is the one that opens `wa.me`.
+  - `AppointmentDetailScreenTest`: `assertWhatsAppLogo` on `reminder-member` and `reminder-partner`.
+  - `AppRootTest`: `a note from before sign-out is gone on the sign-in screen` and `a note raised on the sign-in screen shows`.
+
+**Decision source:**
+- The user, 2026-11-20 00:20, asked after round 3: "Fix both, review again".
+- The Hebrew of `common.linkUnavailable`, "אין במכשיר אפליקציה שיכולה לפתוח את הקישור.", is approved as written. This closes the open question in the round 1 and round 2 entries.
+- PRs 144 and 145 merge by admin bypass after the local CI ("Admin bypass after local CI").
+
+**Not changed, with the reason:**
+- The switch label: the user's wording (D478).
+- Clearing a mark: D478.
+- The Windows mark makes a new idempotency key per press. This is already on main (`33c61288`). A second press waits for `busy`, and `expected_version` refuses a stale repeat.
+
+**Verification:**
+- Local CI on `dd8dbc5b`, the head before these fixes, after `supabase db reset` to this branch's migrations:
+  - typecheck exit 0;
+  - hooks exit 0;
+  - `test` 1027/1028: `paths.test.ts`, the sibling-folder case that fails in any worktree checkout;
+  - `test:desktop` 1491/1491;
+  - `test:db` 1496/1496;
+  - `test:api` 1864/1864.
+- After the fixes, run by the worker:
+  - the red runs: `expected  to have a length of 2 but got +0`; Compose `could not find any node … TestTag = 'button-logo' … 'reminder-member'`; a bare `AssertionError` for the sign-out note;
+  - `test:desktop` 1491/1491 and typecheck exit 0;
+  - `android-gate.sh` exit 0.
+- Checked by Claude from the Android result files: 2427 tests, 1 skipped, 0 failures.
+
+**Open questions / blockers:** none for this PR.
+
+**Next action:** a fourth review of the new head, record, then merge by admin bypass after the local CI.
+
+**Commit or PR / uncommitted work:** branch `feat/android-change-list-8`, PR #144, commits `4da451e0` and `8bba813d` plus this entry.
