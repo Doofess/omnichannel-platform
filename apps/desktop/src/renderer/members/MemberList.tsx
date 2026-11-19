@@ -78,7 +78,11 @@ export function MemberList({
   const keptKey = accountId && opening ? memberListKey(accountId, branchId, role) : null;
 
   useEffect(() => {
-    if (waiting) return;
+    if (waiting) {
+      // Nothing is asked for until the own staff id is known, so no refresh is under way.
+      setRefreshing(false);
+      return;
+    }
     const mine = ++seq.current;
     const kept = keptKey ? readMemberList(keptKey) : undefined;
     const startedIn = memberListGeneration();

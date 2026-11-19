@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, useState } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Member } from '@omni/api-contract';
@@ -116,6 +116,28 @@ describe('the kept member list', () => {
     expect(mark(host)).not.toBeNull();
     expect(more()).toBeUndefined();
     await act(async () => opening.resolve({ data: [dana], page: null }));
+    await flush();
+    expect(mark(host)).toBeNull();
+  });
+
+  it('the mark goes when the list turns to waiting for the own staff id', async () => {
+    keepMemberList(memberListKey('A1', 'b1', 'manager'), [dana]);
+    const gate = defer<unknown>();
+    installApi({ members: () => gate.promise });
+    let toTrainer!: () => void;
+    function Switching() {
+      const [role, setRole] = useState<'manager' | 'trainer'>('manager');
+      toTrainer = () => setRole('trainer');
+      return (
+        <Providers me={en as never}>
+          <MemberList accountId="A1" branchId="b1" role={role} ownStaffId={null} selectedId={null} inactiveFilter onPick={() => {}} />
+        </Providers>
+      );
+    }
+    const host = render(<Switching />);
+    await flush();
+    expect(mark(host)?.textContent).toContain('Updating the list…');
+    await act(async () => toTrainer());
     await flush();
     expect(mark(host)).toBeNull();
   });
