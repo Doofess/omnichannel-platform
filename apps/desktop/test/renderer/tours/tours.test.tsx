@@ -330,13 +330,13 @@ describe('the tour detail', () => {
     return { host, call, pane: () => must(host.querySelector<HTMLElement>('[data-testid="tour-detail"]'), 'detail') };
   };
 
-  it('offers WhatsApp in Hebrew and English and opens the returned chat link', async () => {
+  it('offers a WhatsApp message in Hebrew and English and opens the returned chat link', async () => {
     const win = vi.spyOn(window, 'open').mockReturnValue(null);
     const { call, pane } = await openDetail(tour(), { preparedTourWhatsapp: () => ({ whatsapp_url: 'https://wa.me/972501234567?text=hi', prepared_text: 'hi', delivery_status: 'not_tracked' }) });
-    expect(buttonByText(pane(), 'WhatsApp in Hebrew')).not.toBeNull();
-    expect(buttonByText(pane(), 'WhatsApp in Hebrew')!.classList.contains('btn-whatsapp')).toBe(true); // D460
-    expect(buttonByText(pane(), 'WhatsApp in English')!.classList.contains('btn-whatsapp')).toBe(true);
-    await click(must(buttonByText(pane(), 'WhatsApp in English'), 'english'));
+    expect(buttonByText(pane(), 'Message in Hebrew')).not.toBeNull();
+    expect(buttonByText(pane(), 'Message in Hebrew')!.classList.contains('btn-whatsapp')).toBe(true); // D460
+    expect(buttonByText(pane(), 'Message in English')!.classList.contains('btn-whatsapp')).toBe(true);
+    await click(must(buttonByText(pane(), 'Message in English'), 'english'));
     expect(callsOf(call, 'preparedTourWhatsapp')[0]!.slice(1, 4)).toEqual(['b1', 'T1', 'receptionist']);
     expect(callsOf(call, 'preparedTourWhatsapp')[0]![4]).toEqual({ language: 'en' });
     expect(win).toHaveBeenCalledWith('https://wa.me/972501234567?text=hi');
@@ -397,7 +397,7 @@ describe('the tour detail', () => {
     const { pane } = await openDetail(tour({ guest: null, guest_erased: true, attended: false, joined: true, joined_source: 'staff', allowed_actions: ['mark'] }));
     expect(pane().textContent).toContain('Contact details erased');
     expect(pane().textContent).toContain("Didn't come");
-    expect(buttonByText(pane(), 'WhatsApp in Hebrew')).toBeNull();
+    expect(buttonByText(pane(), 'Message in Hebrew')).toBeNull();
     expect(buttonByText(pane(), 'Correct details')).toBeNull();
   });
 
