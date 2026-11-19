@@ -102,8 +102,8 @@ fun TourDetailScreen(vm: TourDetailViewModel, modifier: Modifier = Modifier) {
                 if (vm.offers(TourAllowedAction.MARK)) {
                     // Arrival is on only when it was marked "came"; unmarked reads like "didn't come", and turning it off sends false.
                     val came = t.attended == true
-                    SwitchRow(str(if (came) K.TOURS_ATTENDANCE_CAME else K.TOURS_ATTENDANCE_DIDNT), came, "tour-attended") { on -> scope.launch { vm.setAttended(on) } }
-                    SwitchRow(str(if (t.joined) K.TOURS_JOINED_YES else K.TOURS_JOINED_NO), t.joined, "tour-joined") { on -> scope.launch { vm.setJoined(on) } }
+                    SwitchRow(str(if (came) K.TOURS_ATTENDANCE_CAME else K.TOURS_ATTENDANCE_DIDNT), came, "tour-attended", enabled = !extras.marking) { on -> scope.launch { vm.setAttended(on) } }
+                    SwitchRow(str(if (t.joined) K.TOURS_JOINED_YES else K.TOURS_JOINED_NO), t.joined, "tour-joined", enabled = !extras.marking) { on -> scope.launch { vm.setJoined(on) } }
                 }
                 if (t.joined && t.joined_source == JoinedSource.AUTO) {
                     MutedText(str(K.TOURS_JOINED_AUTO), Modifier.testTag("tour-joined-auto"))

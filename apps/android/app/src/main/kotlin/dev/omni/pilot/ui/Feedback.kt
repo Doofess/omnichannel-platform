@@ -91,8 +91,8 @@ fun FeedbackHost(modifier: Modifier = Modifier) {
     DisposableEffect(Unit) { onDispose { Feedback.setHeight(0) } }
     note?.let { n ->
         val text = (listOf(Strings.t(n.key, ctx, n.args)) + n.lines.map { Strings.t(it.key, ctx, it.args) }).joinToString("\n")
-        Box(Modifier.onSizeChanged { Feedback.setHeight(it.height) }) {
-            Banner(text, tone = n.tone, modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("feedback"))
+        Box(modifier.onSizeChanged { Feedback.setHeight(it.height) }) {
+            Banner(text, tone = n.tone, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("feedback"))
         }
     }
 }

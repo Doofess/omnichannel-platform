@@ -89,6 +89,8 @@ data class TourExtras(
     val whatsappMissing: Boolean = false,
     val cancel: TourCancelForm? = null,
     val edit: TourEditForm? = null,
+    /** A mark request is out: the switches wait, as on Windows. */
+    val marking: Boolean = false,
 )
 
 private const val VERSION_CONFLICT = "VERSION_CONFLICT"
@@ -361,7 +363,7 @@ class TourDetailViewModel(
         val tour = current() ?: return
         write(
             intent = markIntent, body = tour.version to mark,
-            busy = {}, fail = { ref -> _extras.update { it.copy(error = ref) } },
+            busy = { b -> _extras.update { it.copy(marking = b) } }, fail = { ref -> _extras.update { it.copy(error = ref) } },
             call = { key -> api.markTour(branchId, role, id, tour.version, mark, Mutation(key)) },
         ) {}
     }

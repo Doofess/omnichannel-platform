@@ -1,5 +1,7 @@
 package dev.omni.pilot.tours
 
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
@@ -424,6 +426,21 @@ class TourDetailTest {
         assertEquals("true", body("marks").getValue("attended").jsonPrimitive.content)
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tour-attended") and isOn()).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("tour-attended").assertTextEquals("הגיע")
+    }
+
+    @Test fun `the switches are disabled while a mark is being sent`() {
+        show(tour(attended = null))
+        fake.on("POST", "$path/marks", Answer.ok(tour(attended = true, version = 2)))
+        fake.on("GET", path, Answer.ok(tour(attended = true, version = 2)))
+        val hold = fake.hold("POST", "$path/marks", once = true)
+        rule.onNodeWithTag("tour-attended").performScrollTo().performClick()
+        rule.waitUntil(5_000) { hold.isReached }
+        rule.onNodeWithTag("tour-attended").assertIsNotEnabled()
+        rule.onNodeWithTag("tour-joined").assertIsNotEnabled()
+        hold.release()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("tour-attended") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tour-attended").assertIsEnabled()
+        rule.onNodeWithTag("tour-joined").assertIsEnabled()
     }
 
     @Test fun `turning arrival off after on sends attended false, not null`() {
