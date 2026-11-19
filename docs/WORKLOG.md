@@ -5063,3 +5063,36 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** review the new head.
 
 **Commit or PR / uncommitted work:** branch `feat/trainee-list-speed`, PR #145.
+
+## November 20, 2026 — Claude — PR 145 review, round 3 (L28, D470)
+
+**Changed:**
+- `apps/android/.../members/MembersViewModel.kt`: changing the query hides the "load more" button until the new answer arrives. This covers All members, inactive only and the search text. A "load more" page that lands after the query changed is dropped. Before, the old query's position went out with the new query, and its rows were added to the new list.
+- `apps/desktop/src/renderer/members/MemberList.tsx`: a refresh after an edit keeps the edited row on screen until the answer, instead of falling back to the kept copy from before the edit.
+- `apps/android/.../AppGraph.kt`: the picture cache's comment is back on `images`.
+- Tests:
+  - `MembersViewModelTest`: `changing the query hides load more until the new answer` and `a load more that lands after the query changed is dropped`.
+  - `listCache.test.tsx`: `a refresh after an edit keeps the edited row, not the kept copy`. It sends the edit and the refresh in separate renders, as the app does; in one render it passed before the fix.
+
+**Decision source:** the user, 2026-11-20 00:20, asked after round 3: "Fix all three, review again", and "Admin bypass after local CI" for PRs 144 and 145. Issue #146 holds the old pre-route middlewares (rounds 1-3).
+
+**Not changed, with the reason:**
+- `API_TIMING` stays strict: `env.ts` checks every setting at boot.
+- The statement count can miss a statement queued on a shared connection. It is a measurement aid, off unless `API_TIMING=1`. The measurement script sends one request at a time (`scripts/perf/member-list.mts:137-153`), so its numbers are not affected.
+
+**Not paired (D431):**
+- The load-more fix is Android only: Windows bumps `seq` on a query change, so a late page is dropped there already. Its effect also clears `next`.
+- The edited-row fix is Windows only: Android re-reads its kept list through `watch()`.
+
+**Verification:**
+- Run by the worker:
+  - the red runs: `expected null, but was:<c1>`, `expected:<[found]> but was:<[found, late]>`, and `expected [ 'Dana Levi' ] to deeply equal [ 'Dana Changed' ]`;
+  - `test:desktop` 1459/1459 and typecheck exit 0;
+  - `android-gate.sh` exit 0 with `android: tests ok`.
+- Checked by Claude from the Android result files: 2419 tests, 1 skipped, 0 failures.
+
+**Open questions / blockers:** the Frankfurt staging run (Task 10 Step 2) still needs `/staging-deploy`, issue #132 and a real phone.
+
+**Next action:** a fourth review of the new head, record, then merge by admin bypass after the local CI.
+
+**Commit or PR / uncommitted work:** branch `feat/trainee-list-speed`, PR #145, commits `f8d1adf0`, `f3db804f` and `dbfd44da` plus this entry.
