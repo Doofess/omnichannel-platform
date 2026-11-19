@@ -1,7 +1,8 @@
 import { useLocale } from '../app/Providers';
 import './appointments.css';
 
-export type Choice = { id: string; text: string };
+/** A `disabled` choice is drawn as a disabled option with its `note` after the text. */
+export type Choice = { id: string; text: string; disabled?: boolean; note?: string };
 
 /**
  * A labelled `<select>` in the look of the dialogs' fields. Nothing chosen (`value` empty) shows the disabled
@@ -33,8 +34,8 @@ export function ChoiceSelect({
           </option>
         ) : null}
         {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.text}
+          <option key={o.id} value={o.id} disabled={o.disabled}>
+            {o.disabled && o.note ? `${o.text} · ${o.note}` : o.text}
           </option>
         ))}
       </select>

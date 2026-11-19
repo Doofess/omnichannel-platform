@@ -23,6 +23,10 @@ export function MemberSearch({
   onChange,
   trainerId,
   disabledReason,
+  withWorkouts,
+  listWhenEmpty,
+  emptyHint,
+  autoFocus,
 }: {
   branchId: string;
   role: ActingRole;
@@ -30,6 +34,14 @@ export function MemberSearch({
   onChange: (member: Member) => void;
   trainerId?: string | null | undefined;
   disabledReason?: ((m: Member) => string | null) | undefined;
+  /** Lists only members with workouts left (`with_workouts`, D472). */
+  withWorkouts?: boolean | undefined;
+  /** Empty text lists the members too, and the list opens on focus. */
+  listWhenEmpty?: boolean | undefined;
+  /** Shown under "No results" when the list is empty. */
+  emptyHint?: string | undefined;
+  /** Focus the field when it or its dialog opens; with `listWhenEmpty` the list shows at once (D472, the trainer's member-first form). */
+  autoFocus?: boolean | undefined;
 }) {
   const t = useT();
   const reasonOf = disabledReason ?? ((m: Member) => (!m.active || !m.bookable ? t('appointments.memberInactive') : null));
@@ -53,22 +65,26 @@ export function MemberSearch({
     seq.current += 1;
     const mine = seq.current;
     // The text a pick wrote back into the box is not a new search.
-    if (search === '' || search === echo.current) {
+    if ((search === '' && !listWhenEmpty) || search === echo.current) {
       setMembers(null);
       setFailure(null);
       return;
     }
-    void fetchMembers(branchId, role, { search, ...(trainerId ? { assigned_trainer_id: trainerId } : {}) }).then((r) => {
+    void fetchMembers(branchId, role, {
+      ...(search ? { search } : {}),
+      ...(trainerId ? { assigned_trainer_id: trainerId } : {}),
+      ...(withWorkouts ? { with_workouts: true } : {}),
+    }).then((r) => {
       if (mine !== seq.current) return;
       setFailure(failureOf(r));
       setMembers(r.ok ? r.data.data : []);
       setActive(-1);
-      setOpen(true);
+      if (search !== '') setOpen(true);
     });
     return () => {
       seq.current += 1;
     };
-  }, [branchId, role, search, trainerId]);
+  }, [branchId, role, search, trainerId, withWorkouts, listWhenEmpty]);
 
   const pick = (m: Member) => {
     if (reasonOf(m) !== null) return;
@@ -113,16 +129,26 @@ export function MemberSearch({
         aria-autocomplete="list"
         aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
         autoComplete="off"
+        autoFocus={autoFocus}
+        data-autofocus={autoFocus ? '' : undefined}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
           setOpen(true);
         }}
         onKeyDown={onKey}
+        onFocus={() => {
+          if (listWhenEmpty) setOpen(true);
+        }}
       />
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       <ul id={listId} role="listbox" className="member-list" hidden={!open || members === null}>
-        {members !== null && list.length === 0 && !failure ? <li className="member-empty">{t('appointments.noMembers')}</li> : null}
+        {members !== null && list.length === 0 && !failure ? (
+          <li className="member-empty">
+            <span>{t('appointments.noMembers')}</span>
+            {emptyHint ? <span>{emptyHint}</span> : null}
+          </li>
+        ) : null}
         {list.map((m, i) => {
           const reason = reasonOf(m);
           const off = reason !== null;
