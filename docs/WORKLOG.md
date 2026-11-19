@@ -5035,3 +5035,31 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 - Ask the user: bypass or stack, and how to run the staging measurement (before or after the merge).
 
 **Commit or PR / uncommitted work:** branch `feat/trainee-list-speed` (worktree `.claude/worktrees/trainee-list-speed`), base `8f1ecf04`, `main` merged in at `c11e4b61`, commits through this docs commit.
+
+## November 20, 2026 — Claude — PR 145 review, rounds 1 and 2 (L28, D470)
+
+**Changed:** `apps/desktop/src/renderer/members/MemberList.tsx`:
+- The refreshing mark goes when the list turns to waiting for the own staff id (round 1).
+- When the account, branch or acting role changes and nothing is kept for the new one, the previous rows go at once and the spinner shows (round 2, D380). Before, a person switching from manager to trainer saw the manager's whole list, unmarked, until the trainer's answer landed. This was the final review's deferred minor 3, now fixed.
+- Tests in `listCache.test.tsx`: `the mark goes when the list turns to waiting for the own staff id` and `a role switch never shows the previous role rows while the new answer is out (D380)`.
+
+**Decision source:** the reviews' findings, checked against the code. Not changed, with the reason:
+- The old middlewares: used only by `operations.test.ts`; follow-up.
+- `= ANY` cost: measured 30 ms at 2000 members.
+- Kept rows have no time limit: D470, the user's "refresh in place".
+- `branch_org` placement: pinned by `pre-route.test.ts:101` and `:144`.
+- `Server-Timing` when on: off unless `API_TIMING=1`.
+- `API_TIMING` is strict: `env.ts` checks every setting at boot.
+- A fresh single-member row is not kept: `listCache.test.tsx` pins it; the kept list holds only whole server answers.
+
+**Not paired (D431):** the role-switch reset is Windows only. Android builds a new members screen model for each acting role.
+
+**Verification:**
+- Both tests failed first: `expected <p role="status" …> to be null`, and `expected [ 'Dana Levi', 'Omer Bar' ] to deeply equal []`.
+- `test:desktop` 1458/1458 and typecheck exit 0, run by Claude.
+
+**Open questions / blockers:** as in the L28 entry: the Frankfurt run, and bypass or stack.
+
+**Next action:** review the new head.
+
+**Commit or PR / uncommitted work:** branch `feat/trainee-list-speed`, PR #145.
