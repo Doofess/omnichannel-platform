@@ -216,6 +216,7 @@ function BookForm({
       return;
     }
     if (id === type?.id) return;
+    if (couplesBlocked.has(id)) return;
     const next = typeList.find((x) => x.id === id) ?? null;
     // The staff member stays when they also give the new type; otherwise only a lone candidate is chosen.
     const keep = !locked && next && providerId !== null && staffForType(next, providers ?? []).some((p) => p.id === providerId) ? providerId : null;
@@ -226,6 +227,13 @@ function BookForm({
   // A trainer picks the member first; the type step, the preselection and the time follow from that member.
   const blockNote = (b: TypeBlock): string =>
     b === 'no_workouts' ? t('appointments.workoutsLeft', { n: 0 }) : b === 'no_couples_workouts' ? t('member.couplesLeft', { n: 0 }) : t('booking.partnerNoCouples');
+  // Other staff: once the member is known, the couples type is greyed when they cannot take it (D410, D472).
+  const couplesBlocked = useMemo(() => {
+    const m = new Map<string, TypeBlock>();
+    if (!locked && member)
+      for (const o of memberTypeOptions(typeList, member)) if (o.type.kind === 'couples_session' && o.block) m.set(o.type.id, o.block);
+    return m;
+  }, [locked, member, typeList]);
   const memberOptions = useMemo(() => (locked && member ? memberTypeOptions(typeList, member) : []), [locked, member, typeList]);
   const pickMemberFirst = (m: Member) => {
     const first = pickedMember === null;
@@ -328,7 +336,7 @@ function BookForm({
   const loading = !ready;
   const typeEntries: Choice[] = locked
     ? memberOptions.map((o) => ({ id: o.type.id, text: typeName(o.type), ...(o.block ? { disabled: true, note: blockNote(o.block) } : {}) }))
-    : [...typeList.map((x) => ({ id: x.id, text: typeName(x) })), ...(tourOffered ? [{ id: TOUR_TYPE_ID, text: t('tours.label') }] : [])];
+    : [...typeList.map((x) => ({ id: x.id, text: typeName(x), ...(couplesBlocked.has(x.id) ? { disabled: true, note: blockNote(couplesBlocked.get(x.id)!) } : {}) })), ...(tourOffered ? [{ id: TOUR_TYPE_ID, text: t('tours.label') }] : [])];
   const noTypeUsable = locked && member !== null && memberOptions.length > 0 && memberOptions.every((o) => o.block !== null);
   // Other staff: a couples search greys a member who cannot be booked for couples, with the reason (D410, D472).
   const reasonFor = (m: Member): string | null => {

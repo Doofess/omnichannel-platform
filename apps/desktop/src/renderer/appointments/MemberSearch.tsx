@@ -54,7 +54,8 @@ export function MemberSearch({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const seq = useRef(0);
-  const echo = useRef<string | null>(null);
+  // A member given at mount (the member page) is already in the box; that text is not a search.
+  const echo = useRef<string | null>(value ? value.display_name.trim() : null);
 
   useEffect(() => {
     const id = setTimeout(() => setSearch(text.trim()), DEBOUNCE_MS);

@@ -177,6 +177,19 @@ describe('the trainer member-first form', () => {
     expect(call.mock.calls.some((c) => c[0] === 'availability')).toBe(false);
     expect(confirm(host).disabled).toBe(true);
   });
+
+  it('a_member_page_trainee_with_nothing_usable_shows_no_empty_list_line', async () => {
+    installBookApi({ members: () => ({ data: [], next_cursor: null }) });
+    const host = mountDialog('trainer', { initial: undefined, member: linked({ credit: credit(0), couples_credit: credit(0) }) });
+    await flush();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 320));
+    });
+    await flush();
+    expect(dlg(host).textContent).not.toContain('No results.');
+    expect(dlg(host).textContent).not.toContain('Only trainees with workouts left are listed.');
+    expect(dlg(host).textContent).toContain('No workouts left. Please contact reception.');
+  });
 });
 
 describe('couples greying for other staff', () => {
@@ -207,5 +220,37 @@ describe('couples greying for other staff', () => {
     expect(byName('Pia').getAttribute('aria-disabled')).toBe('true');
     expect(byName('Pia').textContent).toContain('Their partner has no couples workouts left.');
     expect(byName('Ora').getAttribute('aria-disabled')).toBeNull();
+  });
+
+  const t3 = (host: HTMLElement) => must(options(host).find((o) => o.value === 'T3'), 'T3 option');
+
+  it('a_manager_member_page_disables_couples_when_the_partner_is_at_zero', async () => {
+    installBookApi();
+    const host = mountDialog('manager', { initial: undefined, member: linked({ partner: { member_id: 'M3', display_name: 'X', couples_available: 0 } as never }) });
+    await flush();
+    expect(t3(host).disabled).toBe(true);
+    expect(t3(host).textContent).toContain('Their partner has no couples workouts left.');
+    expect(must(options(host).find((o) => o.value === 'T1'), 'T1').disabled).toBe(false);
+  });
+
+  it('a_manager_member_picked_under_a_session_cannot_switch_to_couples_at_zero', async () => {
+    installBookApi({ members: () => ({ data: [linked({ couples_credit: credit(0) })], next_cursor: null }) });
+    const host = mountDialog('manager', { initial: undefined });
+    await flush();
+    await selectOption(must(typeSelect(host), 'type'), 'T1');
+    await selectOption(must(dlg(host).querySelector<HTMLSelectElement>('[data-testid="book-staff"]'), 'staff'), 'S1');
+    await pickMember(dlg(host), 'Dana');
+    await flush();
+    expect(t3(host).disabled).toBe(true);
+    expect(t3(host).textContent).toContain('Couples workouts left: 0');
+    await selectOption(must(typeSelect(host), 'type'), 'T3');
+    expect(must(typeSelect(host), 'type').value).toBe('T1');
+  });
+
+  it('a_manager_member_page_leaves_couples_open_when_both_are_usable', async () => {
+    installBookApi();
+    const host = mountDialog('manager', { initial: undefined, member: linked() });
+    await flush();
+    expect(t3(host).disabled).toBe(false);
   });
 });
