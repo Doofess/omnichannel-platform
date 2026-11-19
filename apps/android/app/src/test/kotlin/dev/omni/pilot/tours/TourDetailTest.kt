@@ -332,6 +332,57 @@ class TourDetailTest {
         assertEquals(6, version(guests().last()))
     }
 
+    private val ELEVEN = "2026-11-02T09:00:00Z"
+    private val ELEVEN_END = "2026-11-02T09:10:00Z"
+
+    @Test fun `an edit after a conflict keeps a colleague's move and sends only the guest`() = runBlocking {
+        fake.on("GET", path, Answer.ok(tour(version = 1)), Answer.ok(tour(startsAt = ELEVEN, endsAt = ELEVEN_END, version = 2)))
+        fake.on("GET", GIVERS, page(emptyList()))
+        fake.on("POST", "$path/guest", Answer.problem(409, "VERSION_CONFLICT"), Answer.ok(tour(startsAt = ELEVEN, endsAt = ELEVEN_END, guest = "Guy" to "+972509998888", version = 3)))
+        val vm = vm()
+        vm.load()
+        vm.openEdit()
+        vm.setEditPhone("050-9998888")
+        vm.confirmEdit()
+        assertEquals(java.time.Instant.parse(ELEVEN), vm.extras.value.edit!!.slot.startsAt())
+        vm.confirmEdit()
+        assertTrue("no move request", moves().isEmpty())
+        assertEquals(2, guests().size)
+        assertEquals(2, version(guests().last()))
+        assertEquals("+972509998888", body("guest").getValue("guest_phone_e164").jsonPrimitive.content)
+    }
+
+    @Test fun `a time the viewer chose stays after a conflict`() = runBlocking {
+        fake.on("GET", path, Answer.ok(tour(version = 1)), Answer.ok(tour(startsAt = ELEVEN, endsAt = ELEVEN_END, version = 2)))
+        fake.on("GET", GIVERS, page(emptyList()))
+        fake.on("POST", "$path/move", Answer.problem(409, "VERSION_CONFLICT"))
+        val vm = vm()
+        vm.load()
+        vm.openEdit()
+        vm.editStep(24)
+        val chosen = vm.extras.value.edit!!.slot
+        vm.confirmEdit()
+        assertEquals(chosen, vm.extras.value.edit!!.slot)
+        assertEquals(java.time.Instant.parse("2026-11-02T10:00:00Z"), chosen.startsAt())
+    }
+
+    @Test fun `a guest erased meanwhile is not sent`() = runBlocking {
+        fake.on("GET", path, Answer.ok(tour(version = 1)), Answer.ok(tour(guest = null, version = 2)))
+        fake.on("GET", GIVERS, page(emptyList()))
+        fake.on("POST", "$path/guest", Answer.problem(409, "VERSION_CONFLICT"))
+        fake.on("POST", "$path/move", Answer.ok(tour(startsAt = MOVED, endsAt = MOVED_END, guest = null, version = 3)))
+        val vm = vm()
+        vm.load()
+        vm.openEdit()
+        vm.setEditName("Gaia")
+        vm.confirmEdit()
+        assertFalse(vm.extras.value.edit!!.guest)
+        vm.editStep(1)
+        vm.confirmEdit()
+        assertEquals("the erased guest got no second request", 1, guests().size)
+        assertEquals(1, moves().size)
+    }
+
     @Test fun `a retry after a lost move answer reuses the move's key, and a lost guest answer keeps the guest's own`() = runBlocking {
         serve()
         fake.on("POST", "$path/move", Answer.NetworkFailure, Answer.ok(tour(startsAt = MOVED, endsAt = MOVED_END, version = 2)))

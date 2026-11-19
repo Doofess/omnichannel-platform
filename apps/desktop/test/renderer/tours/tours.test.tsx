@@ -766,6 +766,58 @@ describe('the tour detail', () => {
     expect(moves).toHaveLength(2);
     expect(moves[1]![3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', expected_version: 2 });
   });
+
+  /** A colleague moves the tour 10:00 to 11:00 while the window is open: the guest request conflicts once, the re-read is v2. */
+  const conflictServer = () => {
+    let guestTries = 0;
+    let reread = false;
+    return serve({
+      tours: [tour()],
+      handlers: {
+        tour: () => (reread ? tour({ starts_at: '2026-10-26T09:00:00Z', ends_at: '2026-10-26T09:10:00Z', version: 2 }) : tour()),
+        moveTour: () => tour({ version: 9 }),
+        editTourGuest: () => {
+          if (guestTries++ === 0) {
+            reread = true;
+            return problem('VERSION_CONFLICT', { currentVersion: 2 });
+          }
+          return tour({ version: 3 });
+        },
+      },
+    });
+  };
+
+  it("an edit after a conflict keeps a colleague's move and sends only the guest", async () => {
+    const call = conflictServer();
+    const host = mount();
+    await settle();
+    await click(must(block(host), 'block'));
+    await settle();
+    await openEdit(host);
+    await typeInto(field('input[type="tel"]'), '0507654321');
+    await save();
+    expect(field('input[type="time"]').value).toBe('11:00');
+    await save();
+    expect(callsOf(call, 'moveTour')).toHaveLength(0);
+    const guests = callsOf(call, 'editTourGuest');
+    expect(guests).toHaveLength(2);
+    expect(guests[1]![3]).toMatchObject({ guest_phone_e164: '+972507654321', expected_version: 2 });
+  });
+
+  it('a time the viewer typed stays after a conflict', async () => {
+    const call = conflictServer();
+    const host = mount();
+    await settle();
+    await click(must(block(host), 'block'));
+    await settle();
+    await openEdit(host);
+    await typeInto(field('input[type="time"]'), '12:00');
+    await typeInto(field('input[type="tel"]'), '0507654321');
+    await settle();
+    await save();
+    expect(callsOf(call, 'moveTour').length).toBeGreaterThan(0);
+    expect(field('input[type="time"]').value).toBe('12:00');
+  });
 });
 
 describe('the desk page', () => {

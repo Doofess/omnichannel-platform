@@ -80,9 +80,6 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onPa
   const showGuest = !moving || editsGuest;
   // The tour as last known: the one the window opened with, then a saved move's answer, then any newer re-read.
   const known = useRef<Tour | undefined>(tour);
-  useEffect(() => {
-    if (tour && (!known.current || tour.version >= known.current.version)) known.current = tour;
-  }, [tour]);
   const [timeSaved, setTimeSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState(tour?.guest?.name ?? '');
@@ -90,6 +87,25 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onPa
   const [phoneError, setPhoneError] = useState(false);
   const [date, setDate] = useState(() => (tour ? dateOf(tour.starts_at) : (initialDate ?? todayLocal().toString())));
   const [time, setTime] = useState(() => (tour ? timeOf(tour.starts_at) : timeOf(currentMark().toString())));
+  // A re-read with a higher version: every field the viewer has not touched follows the newer tour; a typed one stays.
+  useEffect(() => {
+    const prev = known.current;
+    if (!tour) return;
+    if (!prev) {
+      known.current = tour;
+      return;
+    }
+    if (tour.version < prev.version) return;
+    if (tour.version > prev.version) {
+      if (date === dateOf(prev.starts_at) && time === timeOf(prev.starts_at)) {
+        setDate(dateOf(tour.starts_at));
+        setTime(timeOf(tour.starts_at));
+      }
+      if (name === (prev.guest?.name ?? '')) setName(tour.guest?.name ?? '');
+      if (phone === (prev.guest?.phone_e164 ?? '')) setPhone(tour.guest?.phone_e164 ?? '');
+    }
+    known.current = tour;
+  }, [tour]); // eslint-disable-line react-hooks/exhaustive-deps
   // A new tour starts as a walk-in: its start is the 5-minute mark of the moment it is booked, until a date or time is typed.
   // One opened on another day (from the booking form) starts on that day instead.
   const [followNow, setFollowNow] = useState(!moving && (initialDate === undefined || initialDate === todayLocal().toString()));

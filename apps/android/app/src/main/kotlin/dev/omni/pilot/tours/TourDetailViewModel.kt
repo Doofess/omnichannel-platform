@@ -79,7 +79,24 @@ data class TourEditForm(
     val timeSaved: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
-)
+) {
+    /**
+     * The form after a re-read brought [after] in place of [before]: every field the viewer has not touched (still equal to
+     * [before]'s value) follows [after]; a changed one keeps its typed value. A guest erased meanwhile, or no longer
+     * editable ([guestAllowed] false), closes the guest part and clears it.
+     */
+    fun following(before: Tour, after: Tour, guestAllowed: Boolean): TourEditForm {
+        var f = this
+        if (f.slot == TourSlot.of(before.starts_at)) f = f.copy(slot = TourSlot.of(after.starts_at))
+        if (f.giverId == before.giver_staff_id) f = f.copy(giverId = after.giver_staff_id)
+        if (!guestAllowed || after.guest == null) return f.copy(guest = false, name = "", phone = "", nameMissing = false, phoneError = null)
+        if (f.guest) {
+            if (f.name == before.guest?.name.orEmpty()) f = f.copy(name = after.guest.name)
+            if (f.phone == before.guest?.phone_e164.orEmpty()) f = f.copy(phone = after.guest.phone_e164)
+        }
+        return f
+    }
+}
 
 /** What surrounds the tour: the last error, the WhatsApp notes, the two windows (non-null while open). */
 data class TourExtras(
@@ -303,7 +320,7 @@ class TourDetailViewModel(
         val starts = form.slot.startsAt()
         val giver = form.giverId?.takeIf { form.moves && mayChangeGiver && it != start.giver_staff_id }
         val moveChanged = form.moves && (starts != java.time.Instant.parse(start.starts_at) || giver != null)
-        val guestChanged = form.guest && start.guest.let { g -> g == null || g.name != name || g.phone_e164 != phone }
+        val guestChanged = form.guest && start.guest.let { g -> g != null && (g.name != name || g.phone_e164 != phone) }
         if (!moveChanged && !guestChanged) {
             closeEdit()
             return
@@ -349,7 +366,20 @@ class TourDetailViewModel(
 
     private suspend fun editFailed(e: Exception) {
         editState { it.copy(error = errorRef(e)) }
-        if ((e as? ApiProblem)?.code == VERSION_CONFLICT || (e as? ApiProblem)?.code == "NOT_FOUND") read()
+        if ((e as? ApiProblem)?.code == VERSION_CONFLICT || (e as? ApiProblem)?.code == "NOT_FOUND") {
+            val before = current()
+            read()
+            val after = current()
+            if (before != null && after != null && after.version > before.version) followTour(before, after)
+        }
+    }
+
+    /** The edit window is open and the tour was read again, newer: the untouched fields follow it. */
+    private suspend fun followTour(before: Tour, after: Tour) {
+        val form = _extras.value.edit ?: return
+        val followed = form.following(before, after, guestAllowed = editableOf(after).second)
+        _extras.update { x -> x.edit?.let { x.copy(edit = followed) } ?: x }
+        if (followed.slot != form.slot && followed.moves && mayChangeGiver) loadEditGivers()
     }
 
     // ---- marks
