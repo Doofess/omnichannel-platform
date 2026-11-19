@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 37897,
-      "sha256": "8f23045795c6014e5fd6d2287e4e8c19c706cc155ca394196894918faae95ffe"
+      "bytes": 39705,
+      "sha256": "a597ca921fd42bc81e3649c0088ba7163efac16456a2d07f2b518a2281fc3cd5"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 28554,
-      "sha256": "52a7f67713a569ca829bf0eff48ec13f95c3c8d0e7eaa7385edf880c0729700c"
+      "bytes": 30395,
+      "sha256": "e78f0637a99a4f3dac778687485306ee8548e88c44f0e8e2ff539aef31f3b185"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 375808,
-      "sha256": "7cfabf8dbf33c42a977ae705ae67af767b329b00920b2ce9f980c63bdd2d19fc"
+      "bytes": 376931,
+      "sha256": "75ea8430baf9c78b9b41b5032663e8777b239c41ea77698a87094b9135031583"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 79738,
-      "sha256": "fdabee2846da166db613bb15bce75553c9bbf0c74d829d83bd143b3b48c27f8a"
+      "bytes": 80639,
+      "sha256": "42d6f141cc847e37b8837259585b0e7aa568d9cab0537b1e9f989c5374e30706"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 95023,
-      "sha256": "f1e10eba3108c7629117339a17f226f2dab72591d091d9d48a5c558df881e272"
+      "bytes": 95706,
+      "sha256": "2f54fd62da6a05b9d92fd0748f2ba905cdd06cb3da3c2199cfdea42482a04fa8"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 68321,
-      "sha256": "eccd93e58d8a810c8f88eb506e920230b85bfee8ac180ef250a8def2b9eca9d9"
+      "bytes": 68468,
+      "sha256": "6ac30bd111e09b0ab18588c2f30a0cd2ab0cc8409d8546705ffcaa73121476ea"
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
