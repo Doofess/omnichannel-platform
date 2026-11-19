@@ -35,6 +35,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -54,9 +55,10 @@ class StaffCardScreenTest {
     private val opened = mutableListOf<String>()
     private val copied = mutableListOf<String>()
     private val links = object : ExternalLinks {
-        override fun open(url: String): Boolean { opened += url; return true }
-        override fun dial(telUrl: String): Boolean { dialled += telUrl; return true }
+        override fun open(url: String): Boolean { opened += url; return linkResult }
+        override fun dial(telUrl: String): Boolean { dialled += telUrl; return linkResult }
     }
+    private var linkResult = true
     private val pdfRequests = CopyOnWriteArrayList<String>()
     private lateinit var dir: File
     private var now = 1_000_000L
@@ -148,6 +150,20 @@ class StaffCardScreenTest {
         tap("card-whatsapp")
         assertEquals(listOf("tel:+972501234567"), dialled)
         assertEquals(listOf("https://wa.me/972501234567"), opened)
+    }
+
+    @Test fun `Call, WhatsApp and a social link show the note when nothing can open them`() {
+        dev.omni.pilot.ui.Feedback.clear()
+        linkResult = false
+        showCard(BranchFixtures.cardJson(phone = true, links = listOf("instagram" to "https://instagram.com/x")))
+        for (tag in listOf("card-call", "card-whatsapp", "social-instagram")) {
+            tap(tag)
+            assertEquals(tag, dev.omni.pilot.strings.K.COMMON_LINK_UNAVAILABLE, dev.omni.pilot.ui.Feedback.message.value)
+            dev.omni.pilot.ui.Feedback.clear()
+        }
+        linkResult = true
+        tap("card-call")
+        assertNull(dev.omni.pilot.ui.Feedback.message.value)
     }
 
     @Test fun `social links show platform labels in server order, website shows its address and copies without opening`() {

@@ -12,6 +12,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.BranchInfo
 import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.detail.dialOrNote
+import dev.omni.pilot.appointments.detail.openOrNote
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.AppIcons
@@ -50,25 +52,25 @@ fun ContactButtons(info: BranchInfo, links: ExternalLinks, modifier: Modifier = 
     )
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         info.whatsapp_url?.takeIf { isHttps(it) }?.let { url ->
-            WhatsAppButton(str(K.BRANCH_CONTACT_WHATS_APP), onClick = { links.open(url) }, modifier = Modifier.testTag("branch-whatsapp"))
+            WhatsAppButton(str(K.BRANCH_CONTACT_WHATS_APP), onClick = { links.openOrNote(url) }, modifier = Modifier.testTag("branch-whatsapp"))
         }
         info.phones.customer_service?.let { p ->
             OmniButton(
                 "${str(K.BRANCH_CUSTOMER_SERVICE)} ${isolate(formatPhone(p.e164))}",
-                onClick = { links.dial(p.tel_url) },
+                onClick = { links.dialOrNote(p.tel_url) },
                 variant = ButtonVariant.Secondary,
                 modifier = Modifier.testTag("branch-call-customer-service"),
                 icon = AppIcons.PhoneCall,
             )
         }
         maps.filter { it.mark == null }.forEach { m ->
-            OmniButton(m.name, onClick = { links.open(m.url) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag(m.tag))
+            OmniButton(m.name, onClick = { links.openOrNote(m.url) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag(m.tag))
         }
         val round = maps.filter { it.mark != null }
         if (round.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 round.forEach { m ->
-                    OmniMarkButton(painterResource(m.mark!!), m.name, onClick = { links.open(m.url) }, modifier = Modifier.testTag(m.tag))
+                    OmniMarkButton(painterResource(m.mark!!), m.name, onClick = { links.openOrNote(m.url) }, modifier = Modifier.testTag(m.tag))
                 }
             }
         }

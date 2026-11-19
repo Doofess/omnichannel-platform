@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { BrowserWindow, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from 'electron';
 import { tokens, type ThemeName } from '@omni/client-core/theme';
 import { CHANNELS } from '../shared/bridge';
-import { externalTarget } from './links';
+import { externalTarget, openExternalSafely } from './links';
 import { isAppUrl, rendererUrl } from './protocol';
 
 const TITLE_BAR_HEIGHT = 40;
@@ -72,7 +72,7 @@ export function createMainWindow(appVersion: string, branch: { pilotBranchId: st
   contents.setWindowOpenHandler(({ url }) => {
     // The browser gets the parsed address of a link, never the raw text that was checked.
     const target = externalTarget(url);
-    if (target) void shell.openExternal(target);
+    if (target) void openExternalSafely(target, (u) => shell.openExternal(u));
     return { action: 'deny' };
   });
 

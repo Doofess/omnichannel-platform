@@ -2,6 +2,8 @@ package dev.omni.pilot.ui
 
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLinkStyles
+import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.detail.openOrNote
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.english
 import dev.omni.pilot.testing.hebrew
@@ -26,6 +28,27 @@ class LegalLinksTest {
     }
 
     // The Windows app's copy is `legalLinks` in packages/client-core (pinned by its theme.test.ts): both follow D453.
+    @Test fun `each link goes through the given opener, so a failure is handled there and not by Compose`() {
+        val opened = mutableListOf<String>()
+        val out = legalText("Terms and Privacy.", "Terms", "Privacy", style) { opened += it }
+        for (a in out.getLinkAnnotations(0, out.length)) {
+            val link = a.item as LinkAnnotation.Url
+            link.linkInteractionListener!!.onClick(link)
+        }
+        assertEquals(setOf(LegalLinks.TERMS, LegalLinks.PRIVACY), opened.toSet())
+        assertEquals(2, opened.size)
+    }
+
+    @Test fun `the opener of the legal line shows the note when nothing can open the address`() {
+        Feedback.clear()
+        val links = ExternalLinks { false }
+        val out = legalText("Terms and Privacy.", "Terms", "Privacy", style) { links.openOrNote(it) }
+        val link = out.getLinkAnnotations(0, 5).single().item as LinkAnnotation.Url
+        link.linkInteractionListener!!.onClick(link)
+        assertEquals(K.COMMON_LINK_UNAVAILABLE, Feedback.message.value)
+        Feedback.clear()
+    }
+
     @Test fun `the two addresses are the ones of D453`() {
         assertEquals("https://bookandry.com/terms", LegalLinks.TERMS)
         assertEquals("https://bookandry.com/privacy", LegalLinks.PRIVACY)

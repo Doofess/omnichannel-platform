@@ -28,7 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import dev.omni.pilot.appointments.detail.LocalExternalLinks
+import dev.omni.pilot.appointments.detail.openOrNote
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -139,7 +140,7 @@ fun MemberAppointmentsScreen(
 @Composable
 private fun MemberTop(state: MemberAppointmentsState, onBookSelf: () -> Unit) {
     val member = state.member ?: return
-    val uri = LocalUriHandler.current
+    val links = LocalExternalLinks.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         member.credit?.let { MutedText(str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to it.available), Modifier.testTag("workouts-left")) }
         if (!member.bookable) {
@@ -151,7 +152,7 @@ private fun MemberTop(state: MemberAppointmentsState, onBookSelf: () -> Unit) {
             state.branchWhatsapp?.let { url ->
                 WhatsAppButton(
                     str(K.APPOINTMENTS_MESSAGE_BRANCH),
-                    onClick = { runCatching { uri.openUri(url) } },
+                    onClick = { links.openOrNote(url) },
                     modifier = Modifier.testTag("message-branch"),
                 )
             }

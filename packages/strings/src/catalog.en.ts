@@ -168,6 +168,7 @@ export const en = {
   'common.close': 'Close',
   'common.copy': 'Copy',
   'common.copied': 'Copied',
+  'common.linkUnavailable': 'No app on this device can open this link.',
   'feedback.close': 'Close',
   'feedback.booked': 'Appointment booked',
   'feedback.moved': 'Appointment moved',

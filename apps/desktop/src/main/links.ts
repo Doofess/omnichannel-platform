@@ -94,3 +94,18 @@ export function isExternalHref(url: string): string | null {
 export function externalTarget(url: string): string | null {
   return whatsAppChatHref(url) ?? isExternalHref(url);
 }
+
+/**
+ * Hands [url] (already checked by `externalTarget`) to the system browser through [open] (`shell.openExternal`), and
+ * never lets a failure escape: with no browser to take it the promise rejects, which would be an unhandled rejection in
+ * the main process. Resolves to whether it opened. The renderer is not told (the Android app shows a note; see the
+ * handoff for why the Windows one does not).
+ */
+export async function openExternalSafely(url: string, open: (url: string) => Promise<void>): Promise<boolean> {
+  try {
+    await open(url);
+    return true;
+  } catch {
+    return false;
+  }
+}

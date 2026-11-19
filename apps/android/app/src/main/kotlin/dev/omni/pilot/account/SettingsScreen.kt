@@ -16,7 +16,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import dev.omni.pilot.appointments.detail.LocalExternalLinks
+import dev.omni.pilot.appointments.detail.openOrNote
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -166,9 +167,9 @@ fun SettingsScreen(
             SectionHeading(str(K.COLOURS_TITLE), "settings-colours")
             AppointmentColoursSection(colours)
         }
-        val uriHandler = LocalUriHandler.current
-        OmniButton(str(K.LEGAL_PRIVACY), onClick = { uriHandler.openUri(LegalLinks.PRIVACY) }, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("settings-privacy"))
-        OmniButton(str(K.LEGAL_TERMS), onClick = { uriHandler.openUri(LegalLinks.TERMS) }, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("settings-terms"))
+        val links = LocalExternalLinks.current
+        OmniButton(str(K.LEGAL_PRIVACY), onClick = { links.openOrNote(LegalLinks.PRIVACY) }, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("settings-privacy"))
+        OmniButton(str(K.LEGAL_TERMS), onClick = { links.openOrNote(LegalLinks.TERMS) }, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("settings-terms"))
         OmniButton(
             str(K.ACCOUNT_SIGN_OUT),
             onClick = { vm.signOut() },

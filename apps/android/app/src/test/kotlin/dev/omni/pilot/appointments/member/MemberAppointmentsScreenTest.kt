@@ -12,6 +12,11 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.ui.assertWhatsAppLogo
+import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.detail.LocalExternalLinks
+import org.junit.Assert.assertNull
+import org.junit.Before
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.page
@@ -75,12 +80,16 @@ class MemberAppointmentsScreenTest {
         rule.onNodeWithTag("calendar-view-$view").performClick()
     }
 
-    private fun show(trainer: Boolean = true, whatsapp: String? = null, opened: MutableList<String> = mutableListOf()) {
+    private fun show(trainer: Boolean = true, whatsapp: String? = null, opened: MutableList<String> = mutableListOf(), links: ExternalLinks = ExternalLinks { true }) {
         fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
         fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(trainer = trainer)))
         fake.on("GET", "/public/branches/b1", Answer.ok(MemberFixtures.branch(whatsapp)))
         val vm = MemberAppointmentsViewModel(fake.api, MemberFixtures.acting(fake))
-        rule.setOmni { MemberAppointmentsScreen(vm, prefs, onOpen = { opened += it }, onBookSelf = { opened += "book-self" }) }
+        rule.setOmni {
+            CompositionLocalProvider(LocalExternalLinks provides links) {
+                MemberAppointmentsScreen(vm, prefs, onOpen = { opened += it }, onBookSelf = { opened += "book-self" })
+            }
+        }
     }
 
     @Test fun `members start on the list with workouts left and the book button`() {
@@ -98,6 +107,24 @@ class MemberAppointmentsScreenTest {
         rule.waitUntil(5_000) { exists("no-trainer") && exists("message-branch") }
         rule.assertWhatsAppLogo("message-branch")
         assertTrue(!exists("book-self"))
+    }
+
+    @Before fun cleanNote() = Feedback.clear()
+
+    @Test fun `the message button shows the note when no app can open the link`() {
+        val asked = mutableListOf<String>()
+        show(trainer = false, whatsapp = "https://wa.me/1", links = ExternalLinks { asked += it; false })
+        rule.waitUntil(5_000) { exists("message-branch") }
+        rule.onNodeWithTag("message-branch").performClick()
+        assertEquals(listOf("https://wa.me/1"), asked)
+        assertEquals(K.COMMON_LINK_UNAVAILABLE, Feedback.message.value)
+    }
+
+    @Test fun `the message button shows no note when the link opens`() {
+        show(trainer = false, whatsapp = "https://wa.me/1", links = ExternalLinks { true })
+        rule.waitUntil(5_000) { exists("message-branch") }
+        rule.onNodeWithTag("message-branch").performClick()
+        assertNull(Feedback.message.value)
     }
 
     @Test fun `without a trainer and a link that is not https there is no message button`() {

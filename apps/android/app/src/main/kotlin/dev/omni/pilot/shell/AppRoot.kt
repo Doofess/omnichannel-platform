@@ -10,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -21,6 +22,7 @@ import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.detail.AppointmentDetailViewModel
 import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.detail.LocalExternalLinks
 import dev.omni.pilot.appointments.detail.MoveMode
 import dev.omni.pilot.appointments.detail.MoveViewModel
 import dev.omni.pilot.appointments.member.MemberAppointmentsViewModel
@@ -87,6 +89,7 @@ import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.storageClient
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -267,6 +270,7 @@ fun AppRoot(services: AppServices, deviceLanguage: String = LocalConfiguration.c
         CompositionLocalProvider(
             LocalStrings provides StringContext(locale.lang, locale.form),
             LocalRemoteImages provides services.images,
+            LocalExternalLinks provides services.external,
         ) {
             Routed(services)
         }
@@ -283,42 +287,46 @@ private fun Routed(services: AppServices) {
     // Models of screens the gate has left are dropped; nothing changes while it is still loading.
     SideEffect { if (!gate.loading) services.retainOnly(gate.route.name) }
 
-    when {
-        gate.loading -> Box(Modifier.fillMaxSize().background(LocalOmniColors.current.bg).testTag("splash"))
-        else -> when (gate.route) {
-            GateRoute.PhoneSignIn -> {
-                // Both are kept under the route's key (the desk model under "PhoneSignIn:desk"), so retainOnly keeps them.
-                val desk = services.retained("${gate.route.name}:desk") { services.desk() }
-                val phone = services.retained(gate.route.name) { services.phone(desk) }
-                val deskState by desk.state.collectAsState()
-                if (deskState.ticket != null) {
-                    DeskSignInScreen(desk)
-                } else {
-                    val sessionEnded by services.auth.sessionEnded.collectAsState()
-                    val remembered by services.remembered.account.collectAsState()
-                    PhoneScreen(
-                        phone,
-                        sessionEnded,
-                        onNoticeSeen = services.auth::consumeSessionEnded,
-                        remembered = remembered,
-                        onForgetRemembered = services.remembered::forget,
-                    )
+    Box(Modifier.fillMaxSize()) {
+        when {
+            gate.loading -> Box(Modifier.fillMaxSize().background(LocalOmniColors.current.bg).testTag("splash"))
+            else -> when (gate.route) {
+                GateRoute.PhoneSignIn -> {
+                    // Both are kept under the route's key (the desk model under "PhoneSignIn:desk"), so retainOnly keeps them.
+                    val desk = services.retained("${gate.route.name}:desk") { services.desk() }
+                    val phone = services.retained(gate.route.name) { services.phone(desk) }
+                    val deskState by desk.state.collectAsState()
+                    if (deskState.ticket != null) {
+                        DeskSignInScreen(desk)
+                    } else {
+                        val sessionEnded by services.auth.sessionEnded.collectAsState()
+                        val remembered by services.remembered.account.collectAsState()
+                        PhoneScreen(
+                            phone,
+                            sessionEnded,
+                            onNoticeSeen = services.auth::consumeSessionEnded,
+                            remembered = remembered,
+                            onForgetRemembered = services.remembered::forget,
+                        )
+                    }
                 }
-            }
-            GateRoute.FormOfAddress -> FormOfAddressScreen(services.retained(gate.route.name) { services.formOfAddress() }, signOut)
-            GateRoute.Pending -> PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut)
-            GateRoute.Retry -> Screen(title = null) {
-                Banner(str(K.COMMON_NETWORK_ERROR), tone = BannerTone.Danger, modifier = Modifier.testTag("retry-banner"))
-                OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { services.gate.refreshMe() } }, modifier = Modifier.testTag("retry"))
-            }
-            GateRoute.Home -> {
-                val me = gate.me
-                if (me != null) {
-                    val account = services.retained(gate.route.name) { services.account() }
-                    services.push?.let { push -> RequestNotificationPermissionOnce(services.prefs) { push.permissionChanged() } }
-                    Tabs(me, rolesAt(me, services.pilotBranchId), account, services)
+                GateRoute.FormOfAddress -> FormOfAddressScreen(services.retained(gate.route.name) { services.formOfAddress() }, signOut)
+                GateRoute.Pending -> PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut)
+                GateRoute.Retry -> Screen(title = null) {
+                    Banner(str(K.COMMON_NETWORK_ERROR), tone = BannerTone.Danger, modifier = Modifier.testTag("retry-banner"))
+                    OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { services.gate.refreshMe() } }, modifier = Modifier.testTag("retry"))
+                }
+                GateRoute.Home -> {
+                    val me = gate.me
+                    if (me != null) {
+                        val account = services.retained(gate.route.name) { services.account() }
+                        services.push?.let { push -> RequestNotificationPermissionOnce(services.prefs) { push.permissionChanged() } }
+                        Tabs(me, rolesAt(me, services.pilotBranchId), account, services)
+                    }
                 }
             }
         }
+        // The signed-in shell has its own host in its Scaffold; the sign-in routes show a note (a link nothing can open) here.
+        if (!gate.loading && gate.route != GateRoute.Home) FeedbackHost(Modifier.align(Alignment.BottomCenter))
     }
 }

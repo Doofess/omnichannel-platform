@@ -201,6 +201,7 @@ export const he: Record<StringKey, HeEntry> = {
   'common.close': 'סגירה',
   'common.copy': 'העתקה',
   'common.copied': 'הועתק',
+  'common.linkUnavailable': 'אין במכשיר אפליקציה שיכולה לפתוח את הקישור.',
   'feedback.close': 'סגירה',
   'feedback.booked': 'התור נקבע',
   'feedback.moved': 'התור הועבר',
