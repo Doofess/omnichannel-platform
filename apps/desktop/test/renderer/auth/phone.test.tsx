@@ -98,6 +98,22 @@ describe('phone sign-in', () => {
     expect(desk).toEqual([[PHONE, 'asked']]);
   });
 
+  it('a_further_send_refused_for_too_many_attempts_offers_reception_at_once', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const { host, desk, auth } = await mount(shortWait());
+    await sendCode(host);
+    await wait(31_000);
+    auth.signInStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429, { retryAfterSeconds: 600 }));
+    await click(buttonByText(host, 'Resend code'));
+    expect(auth.signInStart).toHaveBeenCalledTimes(2);
+    expect(buttonByText(host, 'Resend code')).toBeNull();
+    expect(host.textContent).toContain('10 min');
+    const button = buttonByText(host, RECEPTION);
+    expect(button).not.toBeNull();
+    await click(button);
+    expect(desk).toEqual([[PHONE, 'asked']]);
+  });
+
   it('change_number_and_the_same_number_counts', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     const { host } = await mount(shortWait());

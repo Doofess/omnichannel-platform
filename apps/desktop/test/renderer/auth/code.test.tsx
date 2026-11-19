@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { CodeBoxes } from '../../../src/renderer/auth/CodeBoxes';
 import { CodeEntry } from '../../../src/renderer/auth/CodeEntry';
-import { codeScreenActions } from '../../../src/renderer/auth/support';
-import { cleanup, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
+import { codeScreenActions, useSendCounts } from '../../../src/renderer/auth/support';
+import { buttonByText, click, cleanup, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
 import { okResult, problem } from './fakeAuth';
 
 beforeEach(() => {
@@ -95,5 +96,75 @@ describe('codeScreenActions', () => {
     [{ sends: 5, waitLeft: 0, deskAvailable: false }, { resend: true, desk: false }],
   ])('%j gives %j', (input, expected) => {
     expect(codeScreenActions(input)).toEqual(expected);
+  });
+});
+
+describe('refused sends', () => {
+  const limited = () => problem('RATE_LIMITED', 429, { retryAfterSeconds: 600 });
+
+  it('a_further_send_refused_calls_on_refused_send_once', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const onRefusedSend = vi.fn();
+    const start = vi.fn(async () => limited());
+    const host = render(
+      <Providers>
+        <CodeEntry initial={initial} start={start as never} verify={vi.fn() as never} onVerified={vi.fn()} sends={1} onRefusedSend={onRefusedSend} onDesk={vi.fn()} />
+      </Providers>,
+    );
+    await flush();
+    await act(async () => {
+      vi.advanceTimersByTime(61_000);
+    });
+    await flush();
+    await click(buttonByText(host, 'Resend code'));
+    vi.useRealTimers();
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(onRefusedSend).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain('10 min');
+  });
+
+  it('a_first_send_refused_does_not_call_on_refused_send', async () => {
+    const onRefusedSend = vi.fn();
+    const host = render(
+      <Providers>
+        <CodeEntry start={vi.fn(async () => limited()) as never} verify={vi.fn() as never} onVerified={vi.fn()} sends={0} onRefusedSend={onRefusedSend} onDesk={vi.fn()} />
+      </Providers>,
+    );
+    await flush();
+    expect(onRefusedSend).not.toHaveBeenCalled();
+    expect(host.textContent).toContain('10 min');
+  });
+});
+
+describe('useSendCounts refused', () => {
+  function Probe({ sentTimes }: { sentTimes: number }) {
+    const counts = useSendCounts();
+    return (
+      <div>
+        <button id="sent" onClick={() => counts.sent('k')} />
+        <button id="refused" onClick={() => counts.refused('k')} />
+        <span id="n">{counts.sendsTo('k')}</span>
+        <span>{sentTimes}</span>
+      </div>
+    );
+  }
+  const run = async (sent: number) => {
+    const host = render(
+      <Providers>
+        <Probe sentTimes={sent} />
+      </Providers>,
+    );
+    await flush();
+    for (let i = 0; i < sent; i++) await click(host.querySelector('#sent'));
+    await click(host.querySelector('#refused'));
+    return host.querySelector('#n')?.textContent;
+  };
+
+  it('one_sent_then_refused_gives_two', async () => {
+    expect(await run(1)).toBe('2');
+  });
+
+  it('two_sent_then_refused_gives_three', async () => {
+    expect(await run(2)).toBe('3');
   });
 });

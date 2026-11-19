@@ -28,6 +28,7 @@ export function CodeEntry({
   onDesk,
   sends = 0,
   onSent,
+  onRefusedSend,
   onBack,
   backLabel,
   knownNumber = false,
@@ -41,12 +42,14 @@ export function CodeEntry({
   onUnknownDevice?: (() => void) | undefined;
   /** The server refused this sign-in for good (the code is spent); the caller decides where the person goes. */
   onRefused?: ((code: Refusal) => void) | undefined;
-  /** Reception instead of a code, offered once the resend wait has passed (D388). */
+  /** Reception instead of a code, offered once the second code's wait is over, or at once after a further send refused for too many attempts (D461, D474). */
   onDesk?: (() => void) | undefined;
   /** Codes sent so far to this number on this sign-in attempt, including the one this screen opened with (D461). */
   sends?: number;
   /** Called after each code this screen itself starts successfully (mount and "send again"). */
   onSent?: (() => void) | undefined;
+  /** Called when a further send (`sends >= 1`) is refused for too many attempts: it counts as the second try (D474). */
+  onRefusedSend?: (() => void) | undefined;
   onBack?: (() => void) | undefined;
   backLabel?: string | undefined;
   /** The number is known to be registered (D463): a wrong code reads "the code is wrong", not the one hint. */
@@ -71,6 +74,10 @@ export function CodeEntry({
       const c = problemCode(r);
       if (c === 'RATE_LIMITED') {
         setError(t('auth.code.rateLimited', { count: Math.max(1, Math.ceil(retryAfter(r) / 60)) }));
+        if (sends >= 1) {
+          setResendLeft(0); // no code can arrive during the server's wait, so reception shows at once (D474)
+          onRefusedSend?.();
+        }
       } else if (c === 'DESKTOP_DEVICE_UNKNOWN' && onUnknownDevice) {
         onUnknownDevice();
       } else if (isRefusal(c) && onRefused) {
@@ -84,7 +91,7 @@ export function CodeEntry({
     setValue('');
     setResendLeft(secondsUntil(r.data.resendAfter));
     onSent?.();
-  }, [start, t, failureText, onUnknownDevice, onRefused, onSent]);
+  }, [start, t, failureText, onUnknownDevice, onRefused, onSent, sends, onRefusedSend]);
 
   useEffect(() => {
     if (started.current) return;

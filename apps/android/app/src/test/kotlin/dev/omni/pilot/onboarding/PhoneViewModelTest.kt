@@ -258,17 +258,16 @@ class PhoneViewModelTest {
         assertTrue(vm.state.value.resendOffered)
     }
 
-    @Test fun `a rate-limited send does not count`() = runTest {
+    @Test fun `a rate-limited resend counts as the second try and offers reception at once`() = runTest {
         env.fake.on("POST", challenge, issued(90_000), Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":120"))
         val vm = vm(backgroundScope)
         vm.send("0500009999", Locale.he)
         waitOut()
         vm.resend(Locale.he)
-        assertEquals(1, vm.state.value.sends)
-        assertEquals(120, vm.state.value.countdownSeconds)
-        waitOut(121_000)
-        assertTrue(vm.state.value.resendOffered)
-        assertFalse(vm.state.value.deskOffered)
+        assertEquals(2, vm.state.value.sends)
+        assertEquals(0, vm.state.value.countdownSeconds)
+        assertFalse(vm.state.value.resendOffered)
+        assertTrue(vm.state.value.deskOffered)
     }
 
     @Test fun `account_disabled_on_verify_then_challenge_invalid_reads_as_check_failed`() = runTest {

@@ -100,9 +100,15 @@ export function codeScreenActions(o: { sends: number; waitLeft: number; deskAvai
  * D461: codes sent per key on this sign-in attempt. `SignIn` owns the one instance, so the count outlives remounts of
  * PhoneSignIn and CodeEntry. Keys: `phone:${e164}` (PhoneSignIn), `account:${accountId}` (the quick code).
  */
-export type SendCounts = { sendsTo: (key: string) => number; sent: (key: string) => void };
+export type SendCounts = {
+  sendsTo: (key: string) => number;
+  sent: (key: string) => void;
+  /** A further send refused for too many attempts counts as the second try (D474). */
+  refused: (key: string) => void;
+};
 export function useSendCounts(): SendCounts {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const sent = useCallback((key: string) => setCounts((c) => ({ ...c, [key]: (c[key] ?? 0) + 1 })), []);
-  return { sendsTo: (key) => counts[key] ?? 0, sent };
+  const refused = useCallback((key: string) => setCounts((c) => ({ ...c, [key]: Math.max((c[key] ?? 0) + 1, 2) })), []);
+  return { sendsTo: (key) => counts[key] ?? 0, sent, refused };
 }

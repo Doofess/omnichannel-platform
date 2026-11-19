@@ -95,6 +95,7 @@ export function SignIn({
         knownNumber
         sends={counts.sendsTo(`account:${picked.accountId}`)}
         onSent={() => counts.sent(`account:${picked.accountId}`)}
+        onRefusedSend={() => counts.refused(`account:${picked.accountId}`)}
         onDesk={() => {
           setResetByDesk(true);
           setView('phone');

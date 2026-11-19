@@ -168,6 +168,18 @@ describe('PIN sign-in', () => {
     }
   });
 
+  it('a_refused_quick_code_after_one_code_offers_reception_at_once', async () => {
+    const { host, auth } = await mount();
+    await click(buttonByText(host, 'Forgot your PIN?'));
+    expect(auth.quickStart).toHaveBeenCalledTimes(1);
+    await click(buttonByText(host, 'Back'));
+    auth.quickStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429));
+    await click(buttonByText(host, 'Forgot your PIN?'));
+    expect(auth.quickStart).toHaveBeenCalledTimes(2);
+    expect(buttonByText(host, "Didn't get a code? Verify at reception")).not.toBeNull();
+    expect(buttonByText(host, 'Resend code')).toBeNull();
+  });
+
   it('pin_not_set_goes_to_the_code_without_a_reset_flag', async () => {
     const { host, boxes, auth, done } = await mount({ pinSignIn: async () => problem('PIN_NOT_SET', 409) });
     await pasteInto(boxes()[0], '8642');

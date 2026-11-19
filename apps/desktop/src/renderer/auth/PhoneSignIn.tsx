@@ -11,7 +11,7 @@ import { isFailure, normalizePhone, problemCode, retryAfter, useFailureText, use
 
 /**
  * Phone number plus WhatsApp code, the one way in for a person this PC does not remember (D376). The code screen is
- * `CodeEntry`; reception is offered there after the resend wait (D388) and opens at once when the server asks for it.
+ * `CodeEntry`; reception is offered there once the second code's wait is over, or at once after a further send refused for too many attempts (D461, D474), and opens at once when the server asks for it.
  * `deskOnly`: the person already waited for a code that did not come, so the number goes straight to reception.
  */
 export function PhoneSignIn({
@@ -93,6 +93,7 @@ export function PhoneSignIn({
         initial={challenge}
         sends={counts.sendsTo(`phone:${phone}`)}
         onSent={() => counts.sent(`phone:${phone}`)}
+        onRefusedSend={() => counts.refused(`phone:${phone}`)}
         start={() => bridge.auth.signInStart(phone, lang)}
         verify={verify}
         onVerified={() => {
