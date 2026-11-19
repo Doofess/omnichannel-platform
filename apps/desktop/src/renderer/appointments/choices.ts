@@ -1,4 +1,4 @@
-import type { AppointmentType, Member, Provider } from '@omni/api-contract';
+import type { AppointmentType, Member, MemberCredit, Provider } from '@omni/api-contract';
 import type { StaffPowers } from '@omni/client-core/staff';
 import type { StaffRole } from '../app/actingRole';
 
@@ -107,4 +107,9 @@ export function memberTypeOptions(types: readonly AppointmentType[], member: Mem
 export function preselectedType(options: readonly TypeOption[]): AppointmentType | null {
   const open = options.filter((o) => o.block === null);
   return open.length === 1 ? open[0]!.type : null;
+}
+
+/** Why a member with no usable workouts is blocked: workouts left only in expired packages is the server's PACKAGE_EXPIRED (D142). */
+export function noCreditCode(credit: MemberCredit | null | undefined): 'PACKAGE_EXPIRED' | 'NO_CREDIT' {
+  return credit != null && credit.available === 0 && credit.expired_unused > 0 ? 'PACKAGE_EXPIRED' : 'NO_CREDIT';
 }

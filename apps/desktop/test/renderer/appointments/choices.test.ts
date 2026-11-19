@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppointmentType, Member, Provider } from '@omni/api-contract';
-import { memberTypeOptions, preselectedType, sortTypes, staffForType, startChoice } from '../../../src/renderer/appointments/choices';
+import { memberTypeOptions, noCreditCode, preselectedType, sortTypes, staffForType, startChoice } from '../../../src/renderer/appointments/choices';
 
 const type = (id: string, kind: string, name: string): AppointmentType =>
   ({ id, branch_id: 'b1', kind, name_he: name, name_en: name, color: '#000', default_duration_minutes: 60, enabled: true, version: 1 }) as AppointmentType;
@@ -112,5 +112,18 @@ describe('member types', () => {
   });
   it('consultant_meeting_passes_unblocked', () => {
     expect(blocks(memberTypeOptions([SESSION, MEETING], m({ credit: cr(0) })))).toEqual([['T1', 'no_workouts'], ['T2', null]]);
+  });
+});
+
+describe('noCreditCode', () => {
+  const c = (available: number, expired_unused: number) => ({ available, expired_unused, override_consumptions: 0 });
+  it('noCreditCode_is_PACKAGE_EXPIRED_when_workouts_are_left_only_in_expired_packages', () => {
+    expect(noCreditCode(c(0, 2))).toBe('PACKAGE_EXPIRED');
+  });
+  it('noCreditCode_is_NO_CREDIT_at_zero_and_for_null', () => {
+    expect(noCreditCode(c(0, 0))).toBe('NO_CREDIT');
+    expect(noCreditCode(c(1, 2))).toBe('NO_CREDIT');
+    expect(noCreditCode(null)).toBe('NO_CREDIT');
+    expect(noCreditCode(undefined)).toBe('NO_CREDIT');
   });
 });

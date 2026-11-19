@@ -27,6 +27,7 @@ import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.appointments.TypeBlock
 import dev.omni.pilot.appointments.TypeOption
 import dev.omni.pilot.appointments.memberTypeOptions
+import dev.omni.pilot.appointments.noCreditCode
 import dev.omni.pilot.appointments.preselectedType
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.startsByDay
@@ -160,12 +161,14 @@ data class BookingState(
 
     /**
      * The refusals to show above the times (errorRefs): the server's reasons for this member, and a member at zero credit
-     * even when the server did not refuse (the same words as NO_CREDIT). Nobody can book without a credit (D311).
+     * even when the server did not refuse: [noCreditCode] says NO_CREDIT, or PACKAGE_EXPIRED when the workouts left are only
+     * in expired packages (D142); never added when it is already among the reasons. Nobody can book without a credit (D311).
      */
     val notices: List<String> get() {
         val list = reasons.map { fundingRef(it, counselling) }.toMutableList()
         val noType = memberFirst && member != null && typeOptions.isNotEmpty() && typeOptions.all { it.block != null }
-        if (member != null && (credit?.available == 0 || noType) && "NO_CREDIT" !in reasons) list += fundingRef("NO_CREDIT", counselling)
+        val code = noCreditCode(credit ?: if (noType) member?.credit else null) // no type is set when none is usable: the personal count
+        if (member != null && (credit?.available == 0 || noType) && code !in reasons) list += fundingRef(code, counselling)
         return list
     }
 

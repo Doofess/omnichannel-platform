@@ -48,11 +48,12 @@ object MemberFixtures {
         partner: String? = null,
         couplesCredit: Int? = null,
         partnerCouples: Int? = null,
+        expiredUnused: Int = 0,
     ): String =
         """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":null,"phone_e164":"+972501234567","active":true,
         |"membership_expires_on":null,"membership_current":true,"bookable":$bookable,"admission_state":"admitted",
         |"assigned_trainer":${if (trainer) """{"staff_id":"s1","display_name":"Noa"}""" else "null"},
-        |"credit":{"available":$credit,"expired_unused":0,"override_consumptions":0},
+        |"credit":{"available":$credit,"expired_unused":$expiredUnused,"override_consumptions":0},
         |"couples_credit":${couplesCredit?.let { """{"available":$it,"expired_unused":0,"override_consumptions":0}""" } ?: "null"},"counselling_credit":null,
         |"assigned_consultant":null,"couple_id":${if (partner != null) "\"cp1\"" else "null"},
         |"partner":${if (partner != null) """{"member_id":"p1","display_name":"$partner"${partnerCouples?.let { ""","couples_available":$it""" } ?: ""}}""" else "null"},"version":1}""".trimMargin().replace("\n", "")

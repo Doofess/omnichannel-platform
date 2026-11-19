@@ -24,6 +24,7 @@ import dev.omni.pilot.appointments.TypeOption
 import dev.omni.pilot.appointments.memberTypeOptions
 import dev.omni.pilot.appointments.preselectedType
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.MemberCredit
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.startsByDay
 import dev.omni.pilot.onboarding.errorRef
@@ -64,6 +65,8 @@ data class SelfBookingState(
     /** [types] with the reason each cannot be booked (D472); a blocked one is shown disabled. */
     val typeOptions: List<TypeOption> = emptyList(),
     val workoutsLeft: Int? = null,
+    /** The member's own personal credit, to tell expired packages from no workouts when every option is blocked. */
+    val credit: MemberCredit? = null,
     val couplesLeft: Int? = null,
     val loaded: Boolean = false,
     val noTrainer: Boolean = false,
@@ -353,7 +356,7 @@ class SelfBookingViewModel(
             linked = m.couple_id != null
             own = m
             ownRead = true
-            _state.update { it.copy(workoutsLeft = m.credit?.available, couplesLeft = if (linked) m.couples_credit?.available else null) }
+            _state.update { it.copy(workoutsLeft = m.credit?.available, credit = m.credit, couplesLeft = if (linked) m.couples_credit?.available else null) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

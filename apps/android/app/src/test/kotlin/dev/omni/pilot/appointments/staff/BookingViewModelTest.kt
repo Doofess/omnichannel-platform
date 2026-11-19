@@ -60,12 +60,13 @@ class BookingViewModelTest {
         partner: String? = null,
         couplesCredit: Int? = null,
         partnerCouples: Int? = null,
+        expiredUnused: Int = 0,
     ): String {
-        fun credit(n: Int?) = n?.let { """{"available":$it,"expired_unused":0,"override_consumptions":0}""" } ?: "null"
+        fun credit(n: Int?, expired: Int = 0) = n?.let { """{"available":$it,"expired_unused":$expired,"override_consumptions":0}""" } ?: "null"
         return """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":null,"phone_e164":"+972501234567","active":true,
             |"membership_expires_on":null,"membership_current":true,"bookable":$bookable,"admission_state":"admitted",
             |"assigned_trainer":${trainer?.let { """{"staff_id":"$it","display_name":"Noa"}""" } ?: "null"},
-            |"credit":${credit(credit)},"couples_credit":${credit(couplesCredit)},"counselling_credit":${credit(counselling)},
+            |"credit":${credit(credit, expiredUnused)},"couples_credit":${credit(couplesCredit)},"counselling_credit":${credit(counselling)},
             |"assigned_consultant":${consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"},
             |"couple_id":${partner?.let { "\"cp1\"" } ?: "null"},"partner":${partner?.let { """{"member_id":"m2","display_name":"$it"${partnerCouples?.let { n -> ""","couples_available":$n""" } ?: ""}}""" } ?: "null"},"version":1}""".trimMargin().replace("\n", "")
     }
@@ -79,9 +80,10 @@ class BookingViewModelTest {
         partner: String? = null,
         couplesCredit: Int? = null,
         partnerCouples: Int? = null,
+        expiredUnused: Int = 0,
     ): Member = OmniJson.json.decodeFromString(
         Member.serializer(),
-        memberJson(id, "Dana", trainer, credit, counselling, consultant, partner = partner, couplesCredit = couplesCredit, partnerCouples = partnerCouples),
+        memberJson(id, "Dana", trainer, credit, counselling, consultant, partner = partner, couplesCredit = couplesCredit, partnerCouples = partnerCouples, expiredUnused = expiredUnused),
     )
 
     /** Providers, types, members and the same two Monday starts for every availability question. */
@@ -275,6 +277,14 @@ class BookingViewModelTest {
         assertEquals("no override window for a manager", ConfirmStep.Summary, vm.state.value.confirm)
         vm.confirm()
         fake.requestsTo("POST", book).forEach { assertFalse(it.body, "credit_override" in it.body) }
+    }
+
+    @Test fun `a trainee with workouts only in expired packages shows PACKAGE_EXPIRED once and no NO_CREDIT`() = runBlocking {
+        program()
+        val vm = vm(role = ActingRole.trainer)
+        vm.load()
+        vm.pickMember(member(credit = 0, expiredUnused = 2))
+        assertEquals(listOf(fundingRef("PACKAGE_EXPIRED", false)), vm.state.value.notices)
     }
 
     @Test fun `a trainer at zero credit sees NO_CREDIT and no override`() = runBlocking {

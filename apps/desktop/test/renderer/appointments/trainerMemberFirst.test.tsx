@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
 import type { Member } from '@omni/api-contract';
+import { errorMessage } from '@omni/strings';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { NewAppointmentDialog, type NewAppointmentDialogProps } from '../../../src/renderer/appointments/NewAppointmentDialog';
 import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
@@ -175,6 +176,18 @@ describe('the trainer member-first form', () => {
     expect(options(host).filter((o) => o.value !== '').every((o) => o.disabled)).toBe(true);
     expect(dlg(host).textContent).toContain('No workouts left. Please contact reception.');
     expect(call.mock.calls.some((c) => c[0] === 'availability')).toBe(false);
+    expect(confirm(host).disabled).toBe(true);
+  });
+
+  it('a_member_page_trainee_with_only_expired_workouts_shows_the_expired_package_text', async () => {
+    installBookApi();
+    const host = mountDialog('trainer', {
+      initial: undefined,
+      member: linked({ credit: { available: 0, expired_unused: 2, override_consumptions: 0 }, couples_credit: credit(0) }),
+    });
+    await flush();
+    expect(dlg(host).textContent).toContain(errorMessage('PACKAGE_EXPIRED', { lang: 'en', form: 'slash' }));
+    expect(dlg(host).textContent).not.toContain('No workouts left. Please contact reception.');
     expect(confirm(host).disabled).toBe(true);
   });
 

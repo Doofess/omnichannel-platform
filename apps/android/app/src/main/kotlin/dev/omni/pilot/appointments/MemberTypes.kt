@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import dev.omni.pilot.api.model.AppointmentType
 import dev.omni.pilot.api.model.AppointmentTypeKind
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.MemberCredit
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 
@@ -43,3 +44,10 @@ fun TypeBlock.reason(): String = when (this) {
     TypeBlock.NO_COUPLES_WORKOUTS -> str(K.MEMBER_COUPLES_LEFT, "n" to 0)
     TypeBlock.PARTNER_NO_COUPLES_WORKOUTS -> str(K.BOOKING_PARTNER_NO_COUPLES)
 }
+
+/**
+ * The refusal code when no workout can be used: PACKAGE_EXPIRED when workouts are left only in expired packages
+ * (the server's own reason, D142), else NO_CREDIT (also for an unknown credit).
+ */
+fun noCreditCode(credit: MemberCredit?): String =
+    if (credit != null && credit.available == 0 && credit.expired_unused > 0) "PACKAGE_EXPIRED" else "NO_CREDIT"

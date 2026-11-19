@@ -21,6 +21,15 @@ class MemberTypesTest {
     private val meeting = type("m", AppointmentTypeKind.CONSULTANT_MEETING)
     private val both = listOf(session, couples)
 
+    @Test fun `noCreditCode is PACKAGE_EXPIRED when workouts are left only in expired packages`() {
+        assertEquals("PACKAGE_EXPIRED", noCreditCode(MemberCredit(available = 0, expired_unused = 3, override_consumptions = 0)))
+    }
+
+    @Test fun `noCreditCode is NO_CREDIT at zero, and for null credit`() {
+        assertEquals("NO_CREDIT", noCreditCode(MemberCredit(available = 0, expired_unused = 0, override_consumptions = 0)))
+        assertEquals("NO_CREDIT", noCreditCode(null))
+    }
+
     private fun credit(n: Int?) = n?.let { MemberCredit(available = it, expired_unused = 0, override_consumptions = 0) }
 
     private fun member(

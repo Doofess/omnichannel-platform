@@ -226,6 +226,13 @@ class SelfBookingScreenTest {
         rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/availability").last().query.contains("appointment_type_id=t3") }
     }
 
+    @Test fun `every option blocked by expired packages shows PACKAGE_EXPIRED`() {
+        val vm = couplesVm(MemberFixtures.member(credit = 0, partner = "Eli", couplesCredit = 0, expiredUnused = 3))
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("book-ineligible") }
+        rule.onNodeWithTag("book-ineligible").assertTextEquals(Strings.errorMessage("PACKAGE_EXPIRED", StringContext(Lang.he, Form.slash))!!)
+    }
+
     @Test fun `an unlinked member sees no type step and no couples line`() {
         val vm = couplesVm(MemberFixtures.member(credit = 3))
         rule.setOmni { SelfBookingScreen(vm, onDone = {}) }

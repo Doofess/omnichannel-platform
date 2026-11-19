@@ -21,7 +21,10 @@ export const MemberCredit = z.object({
 });
 export type MemberCredit = z.output<typeof MemberCredit>;
 
-/** The other member of a couple, by name only (D225): a member never reads the partner's card. */
+/**
+ * The other member of a couple. A member viewer gets the name only and never reads the partner's card (D225); staff
+ * also get the partner's usable couples workouts (D472), and partners always share the trainer (D224).
+ */
 export const CouplePartner = z.object({
   member_id: z.string(),
   display_name: z.string(),

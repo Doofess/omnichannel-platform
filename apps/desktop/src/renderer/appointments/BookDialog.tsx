@@ -15,7 +15,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Spinner } from '../ui/Spinner';
 import { ChoiceSelect, type Choice } from './ChoiceSelect';
-import { memberTypeOptions, preselectedType, sortTypes, staffForType, startChoice, TOUR_TYPE_ID, type TypeBlock } from './choices';
+import { memberTypeOptions, noCreditCode, preselectedType, sortTypes, staffForType, startChoice, TOUR_TYPE_ID, type TypeBlock } from './choices';
 import { ConsultantDialog } from './ConsultantDialog';
 import { MemberSearch } from './MemberSearch';
 import { OtherConsultantDialog } from './OtherConsultantDialog';
@@ -392,7 +392,7 @@ function BookForm({
                   {leftText ? <p className="book-meta">{leftText}</p> : null}
                 </div>
               ) : null}
-              {noTypeUsable ? <Banner tone="info">{codeText('NO_CREDIT')}</Banner> : null}
+              {noTypeUsable ? <Banner tone="info">{codeText(noCreditCode(member.credit))}</Banner> : null}
               {typeEntries.length > 1 ? (
                 <ChoiceSelect label={t('appointments.typeLabel')} testId="book-type" value={type?.id ?? ''} options={typeEntries} onPick={pickType} />
               ) : type ? (

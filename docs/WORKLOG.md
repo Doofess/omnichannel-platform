@@ -4852,3 +4852,37 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** push, open the pull request and run the pre-merge review; ask the user: bypass or stack (CI billing). Then L28 (trainee list speed).
 
 **Commit or PR / uncommitted work:** branch `feat/trainer-books-member-first`, not pushed yet.
+
+## November 19, 2026 — Claude — PR #141 review round 1: the expired-package reason when no type is usable (D472, D142)
+
+**Changed:**
+- Android:
+  - `appointments/MemberTypes.kt` (`noCreditCode`);
+  - `member/SelfBookingViewModel.kt` (the member's own `credit` in its state) and `SelfBookingScreen.kt`;
+  - `staff/BookingViewModel.kt` (`notices`);
+  - tests and fixtures.
+- Windows: `appointments/choices.ts` (`noCreditCode`), `BookDialog.tsx`, and tests.
+- `packages/api-contract/src/members.ts`: the `CouplePartner` comment.
+
+**Decision source:** the pre-merge review (`/code-review high`) of PR #141. Claude's rulings:
+- When every type is blocked, the banner and the notice now give the server's own reason. `PACKAGE_EXPIRED` is used when the workouts left are only in expired packages (`available 0`, `expired_unused > 0`), and `NO_CREDIT` otherwise. On main, the member's self-booking showed the eligibility read's reason, and this branch had replaced it with a fixed `NO_CREDIT`. D142 asks that trainers see the expired-package state.
+- The staff notice no longer adds `NO_CREDIT` next to a `PACKAGE_EXPIRED` the server already gave.
+
+**Not changed, with the reason from the code:**
+- A Windows preset member on the trainer's form: the member page's Book button shows a trainer only their own bookable trainees (`MemberPane.tsx:264`), and `initialTypeId` is set only on the way back from the tour form, which trainers never get.
+- The partner's couples count for a trainer: partners always share the trainer (D224, `couples/link.ts`, `members/assignments.ts`). Only the comment was stale.
+- No way to book a trainee at zero: D472 lists trainees with workouts left. There has been no override booking since D303; a free workout comes first.
+- The 50-row opening list and the string-compare count line stay deferred, as in the L30 entry.
+- `auth/CodeEntry.tsx` (from PR #140, outside this PR): after a refused resend on the PIN code screen, the wait resets to 0 although the server still refuses. The refusal text names the wait. This is left for a later change.
+
+**Not paired (D431):** member self-booking is phone only (D145).
+
+**Verification:**
+- Android: the new tests failed against a stub returning `NO_CREDIT` (`expected:<[PACKAGE_EXPIRED]> but was:<[NO_CREDIT]>`) and now pass. `bash scripts/android-gate.sh` exit 0 (`android: tests ok`; 2382 tests, 1 skipped, 0 failures).
+- Windows: the new tests failed (`noCreditCode is not a function`; the dialog text without the expired-package message) and now pass. `test:desktop` 1445/1445, typecheck 0, and `openapi:check` 0 after the comment change.
+
+**Open questions / blockers:** the user's check of the Hebrew and the screens before the merge.
+
+**Next action:** review the new head and record it; ask the user: bypass or stack.
+
+**Commit or PR / uncommitted work:** branch `feat/trainer-books-member-first`, PR #141.
