@@ -1,8 +1,9 @@
-import { act } from 'react';
+import { act, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Appointment } from '@omni/api-contract';
 import { requestPowers } from '@omni/client-core/requests';
 import { Providers } from '../../../src/renderer/app/Providers';
+import { ColourDialog } from '../../../src/renderer/appointments/ColourDialog';
 import { MoveDialog } from '../../../src/renderer/appointments/MoveDialog';
 import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
@@ -567,5 +568,57 @@ describe('details pane actions', () => {
     expect(callsOf(call, 'setAppointmentColour')[0]!.slice(1)).toEqual(['A1', 'teal']);
     expect(dialogOf(host, 'Appointment colour')).toBeNull();
     expect(host.querySelector('[data-appt="A1"]')!.getAttribute('style')).toContain('--palette-teal');
+  });
+
+  describe('colour dialog levels', () => {
+    const mountDialog = (props: Partial<ComponentProps<typeof ColourDialog>> = {}) =>
+      render(
+        <Providers me={en}>
+          <ColourDialog open current={{ key: 'blue', source: 'default' }} onPick={() => {}} onClose={() => {}} {...props} />
+        </Providers>,
+      );
+
+    it('the colour dialog lists default and eleven colours', async () => {
+      const host = mountDialog();
+      await flush();
+      const d = dlg(host, 'Appointment colour');
+      const keys = [...d.querySelectorAll('[role="radio"]')].map((b) => b.getAttribute('data-colour'));
+      expect(keys).toEqual(['default', 'blue', 'navy', 'petrol', 'teal', 'green', 'brown', 'orange', 'pink', 'berry', 'violet', 'graphite']);
+      expect(d.querySelectorAll('.colour-grid [role="radio"]')).toHaveLength(11);
+    });
+
+    it('defaultLabel replaces the default text and hides its dot', async () => {
+      const host = mountDialog({ level: 'trainee', name: 'Dana', inherited: 'green', defaultLabel: 'By session type' });
+      await flush();
+      const def = must(host.querySelector('[data-colour="default"]'), 'default choice');
+      expect(def.textContent).toBe('By session type');
+      expect(def.querySelector('.colour-dot')).toBeNull();
+    });
+
+    it('trainee level shows the trainee title with the name', async () => {
+      const host = mountDialog({ level: 'trainee', name: 'Dana' });
+      await flush();
+      expect(dialogOf(host, 'Calendar colour for Dana')).not.toBeNull();
+    });
+
+    it('couple level shows the couple title with both names', async () => {
+      const host = mountDialog({ level: 'couple', name: 'Dana', partnerName: 'Noa' });
+      await flush();
+      expect(dialogOf(host, 'Calendar colour for Dana and Noa')).not.toBeNull();
+    });
+
+    it('default names the inherited colour from the wire without reading my colours', async () => {
+      const colour: Appointment['colour'] = { key: 'pink', source: 'appointment', inherited: 'green' };
+      const call = installBookApi({ calendar: () => [row({ colour })], appointment: () => fresh({ allowed_actions: [], colour }) });
+      const host = mountCalendar();
+      const pane = await openA1(host);
+      // The calendar's type filter reads the viewer's colours on its own; opening the dialog adds no read.
+      const before = callsOf(call, 'myColours').length;
+      await click(must(pane.querySelector('[data-testid="colour-open"]'), 'colour row'));
+      await flush();
+      const d = dlg(host, 'Appointment colour');
+      expect(must(d.querySelector('[data-colour="default"]'), 'default').textContent).toBe('Default (Green)');
+      expect(callsOf(call, 'myColours')).toHaveLength(before);
+    });
   });
 });
