@@ -39,16 +39,6 @@ interface SessionRow extends Record<string, unknown> {
  * expired `session_access` row, an epoch mismatch, a dead Auth session, a disabled account, a first-seen session
  * created before the account's last epoch bump, and a first-seen session on a recovery-locked account.
  */
-export async function resolveSession(db: Db, token: VerifiedToken): Promise<SessionInfo> {
-  return withAccount(db, token.sub, async (tx) => {
-    const info = await fence(tx, token);
-    // A session that passed the fence slides back to 90 days once it was last seen over a day ago (a no-op otherwise).
-    await tx.execute(sql`select app.session_touch(${token.sessionId}::uuid)`);
-    return info;
-  });
-}
-
-/** The liveness check, registration and fence read; throws `SESSION_REVOKED`. */
 async function fence(tx: Tx, token: VerifiedToken): Promise<SessionInfo> {
   const accountId = token.sub;
   const sessionId = token.sessionId;

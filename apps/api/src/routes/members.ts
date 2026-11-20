@@ -34,6 +34,7 @@ import { createPackage, extendExpiry, listCredits, listPackages } from '../membe
 import { grantFreeWorkout } from '../sales/free-workout.js';
 import { memberPurchases } from '../sales/history.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
+import { localPhonePrefix } from '../members/search.js';
 import { registerMember } from '../members/register.js';
 import { revokeAdmission, setActivity, setMembershipExpiry } from '../members/status.js';
 import { nowOf, ts } from './booking-read.js';
@@ -67,8 +68,11 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
         const term = query.search;
         // An all-digit term also matches the client number by prefix (D286). It is digits only, so it holds no LIKE wildcard.
         const byNumber = /^[0-9]+$/.test(term) ? sql` or cn.client_number like ${term + '%'}` : sql``;
+        // A phone typed in the local form (050...) also matches the stored +972 number (issue 142).
+        const localPhone = localPhonePrefix(term);
+        const byLocalPhone = localPhone === null ? sql`` : sql` or starts_with(m.phone_e164, ${localPhone}::text)`;
         where.push(
-          sql`(position(lower(${term}::text) in lower(coalesce(c.name_he, ''))) > 0 or position(lower(${term}::text) in lower(coalesce(c.name_en, ''))) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber})`,
+          sql`(position(lower(${term}::text) in lower(coalesce(c.name_he, ''))) > 0 or position(lower(${term}::text) in lower(coalesce(c.name_en, ''))) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber}${byLocalPhone})`,
         );
       }
       if (query.phone_e164 !== undefined) where.push(sql`m.phone_e164 = ${query.phone_e164}`);

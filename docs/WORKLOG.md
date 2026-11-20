@@ -5373,3 +5373,41 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** a sixth review of this head, the local CI run, the record, then merge by admin bypass.
 
 **Commit or PR / uncommitted work:** branch `feat/trainee-list-speed`, PR #145, this commit.
+
+## November 20, 2026 — Claude — Issues #142, #146, #147 and #148: local-form phone search, old pre-route middlewares removed, sign-in note inset, perf script host guard (D480, D481)
+
+**Changed:**
+- Issue #142 (D480), `apps/api/src/members/search.ts` (new) and `apps/api/src/routes/members.ts`: the member search also tries a term typed in the Israeli local form as a phone. `localPhonePrefix` drops spaces and hyphens; when what is left is a 0 followed by digits, the 0 becomes `+972` and the stored phone is matched by prefix, as one more bound-parameter arm of the search. The name, stored-phone and client-number arms are unchanged, and the client-number arm still gets the term as typed. Neither app changed: both still send the text as typed. `packages/api-contract/src/members.ts` (comment) and `docs/pilot/DATA_MODEL_AND_API.md` (the `B/members` row) say so.
+- Issue #146, `apps/api/src/auth/actor.ts` and `apps/api/src/auth/session.ts`: `authMiddleware`, `actingRoleMiddleware`, `assertRole` and `resolveSession` are deleted. `apps/api/test/operations.test.ts` no longer mounts its own guards: its test app comes from `createApp`, whose `/api/v1/*` pre-route (`authAndActorMiddleware`) already covers the three test routes. `apps/api/test/desktop-auth.test.ts` checks the real minter's session through `resolveRequest`. `branchOrg` stays (`colours/colours.ts`, `routes/admission.ts`). Older plans, one spec and two migration comments still name the removed functions; they are history and were left.
+- Issue #147, `apps/android/.../ui/Feedback.kt` and `shell/AppRoot.kt`: `BottomFeedbackHost` hosts the note at the bottom of a full-screen box and pads it by the bottom and side `WindowInsets.safeDrawing`; the sign-in routes use it. The signed-in shell's host (the Scaffold's snackbar slot) is unchanged.
+- Issue #148, `scripts/perf/member-list.mts`: an `--api` host other than `127.0.0.1` or `localhost` (or a value that is not a URL) is refused with exit 2 before any request, because the first request asks for a sign-in code. `--explain` uses the same check for the database URL.
+- `docs/DECISIONS.md` D480 and D481, `docs/STATUS.md`.
+
+**Decision source:**
+- D480: the user, 2026-11-20, on issue #142: "On the server (Recommended)". Claude's rulings: spaces and hyphens in the typed number are ignored, and only the leading-0 form is converted (`972…` without a plus is not).
+- D481: the user, 2026-11-20: "Emulator on this PC (Recommended)" for the L28 Frankfurt measurement; it revises Claude's "real phone" ruling in D470. Not run yet.
+- Issues #146, #147 and #148 come from the reviews of PR 144 and PR 145; the user said "work on the issues" (2026-11-20).
+- Issue #147's check of the screens' own bottom action: before sign-in only the phone screen raises the note (its legal line), and that screen's bottom item is the plain "neutral" text, not an action, so no `clearNote` was added.
+
+**D431 pairing:** #147 has no Windows counterpart (the Windows note is not drawn under system bars). #142 needs no change in either app.
+
+**Verification:**
+- Red runs before each fix:
+  - `FeedbackTest > a note at the bottom of an edge to edge box keeps clear of the system bars`: `note bottom 792.0 root bottom 800.0`;
+  - `member-search.test.ts` against a stub: `expected null to be '+972509700'`;
+  - `members.test.ts > a phone typed in the local form (0...) also finds the +972 number; the other arms are unchanged (#142)`: `expected [] to deeply equal [ Array(1) ]`.
+- After, on the working tree against the local Supabase stack:
+  - `pnpm typecheck` exit 0;
+  - `members`, `member-search`, `operations`, `pre-route` and `desktop-auth` test files: 5 files, 112 of 112 tests;
+  - the worker's full `test:api`: 105 files, 1897 of 1897 tests;
+  - `FeedbackTest` 5 of 5 and `AppRootTest` 23 of 23;
+  - `scripts/android-gate.sh`: exit 0, `android: 2463 tests passed`, the debug APK built, drift, Kotlin models, strings and calendar vectors ok.
+- The perf script by hand: `--api https://staging.example`, `--api notaurl` and `--api http://localhost.evil.example:8790` each print the refusal and exit 2; `--api http://127.0.0.1:59999` (nothing listening) gets past the check and fails on the connection (exit 1).
+- Not done by hand: the note on an emulator with three-button navigation; the local-form search typed in either app.
+- The full local run of the CI `check` steps on the commit comes after it and is posted on the PR; it is not in this entry.
+
+**Open questions / blockers:** GitHub Actions is still blocked by the billing limit; the user chose "Admin bypass after local CI" for this PR (2026-11-20). Issue #135 is fixed by PR 144 and is to be closed with a comment.
+
+**Next action:** the pre-merge review of the PR's head, the local CI run, the record, then the merge. After that the L28 Frankfurt measurement on the emulator (D481).
+
+**Commit or PR / uncommitted work:** branch `fix/issues-146-148`, this commit.

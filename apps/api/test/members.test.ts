@@ -221,6 +221,32 @@ describe('list', () => {
     expect(await found(phone.slice(4, -2))).not.toContain(w.mNone.memberId);
   });
 
+  it('a phone typed in the local form (0...) also finds the +972 number; the other arms are unchanged (#142)', async () => {
+    const found = async (q: string) => ids(await list(w, w.manager, 'manager', `?search=${encodeURIComponent(q)}&limit=100`));
+    const phone = String((await owner`select phone_e164 as phone from app.member_records where id = ${w.mNone.memberId}`)[0]!['phone']);
+    expect(phone.startsWith('+972')).toBe(true);
+    const local = '0' + phone.slice(4);
+    // the whole number, and a prefix of it, typed locally
+    expect(await found(local)).toEqual([w.mNone.memberId]);
+    expect(await found(local.slice(0, -2))).toContain(w.mNone.memberId);
+    // with a hyphen and a space, as people type it
+    const spaced = `${local.slice(0, 3)}-${local.slice(3, 6)} ${local.slice(6)}`;
+    expect(await found(spaced)).toEqual([w.mNone.memberId]);
+    // digits that match no stored phone find nobody by phone
+    expect(await found('0509999999')).toEqual([]);
+    // the +972 form still works, and the raw form is not a substring match
+    expect(await found(phone)).toEqual([w.mNone.memberId]);
+    expect(await found(phone.slice(0, -2))).toContain(w.mNone.memberId);
+    expect(await found(phone.slice(4, -2))).not.toContain(w.mNone.memberId);
+    // a non-digit term is not turned into a phone
+    expect(await found('dana-0')).toEqual([]);
+    // a client number that starts with 0 is still found by the client-number arm, with the term as typed
+    await owner`update app.customer_numbers set client_number = '07123'
+      where customer_id = (select customer_id from app.member_records where id = ${w.mB.memberId})`;
+    expect(await found('0712')).toEqual([w.mB.memberId]);
+    expect(await found('07123')).toEqual([w.mB.memberId]);
+  });
+
   it('filters by exact phone, assigned trainer and active; pages with a cursor', async () => {
     const phone = (await owner`select phone_e164 as phone from app.member_records where id = ${w.mB.memberId}`)[0]!['phone'];
     expect(ids(await list(w, w.manager, 'manager', `?phone_e164=${encodeURIComponent(phone)}`))).toEqual([w.mB.memberId]);

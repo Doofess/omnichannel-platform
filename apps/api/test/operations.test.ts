@@ -6,7 +6,6 @@ import type { Context } from 'hono';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AppEnv } from '../src/app.js';
 import { operationsRoutes } from '../src/ops/routes.js';
-import { actingRoleMiddleware, authMiddleware } from '../src/auth/actor.js';
 import { createDb, type Tx } from '../src/db/client.js';
 import { runIdempotent } from '../src/ops/idempotency.js';
 import { owner } from '../../../tests/integration/db/support/db.js';
@@ -121,10 +120,11 @@ function mountEcho(t: Harness): void {
       },
     );
   };
-  app.post('/api/v1/test/echo', authMiddleware(deps), actingRoleMiddleware(deps), handler);
-  // Branch-scoped copies: the actor carries org, branch and the X-Acting-Role.
-  app.post('/api/v1/branches/:branch_id/test/echo', authMiddleware(deps), actingRoleMiddleware(deps), handler);
-  app.use('/api/v1/branches/:branch_id/operations/*', authMiddleware(deps), actingRoleMiddleware(deps));
+  // No guard of their own: createApp's app-wide pre-route (authAndActorMiddleware) already covers every /api/v1 route
+  // mounted after it, so these go through the production guard.
+  app.post('/api/v1/test/echo', handler);
+  // Branch-scoped copy: the actor carries org, branch and the X-Acting-Role.
+  app.post('/api/v1/branches/:branch_id/test/echo', handler);
   app.route('/api/v1/branches/:branch_id/operations', operationsRoutes(deps));
 }
 

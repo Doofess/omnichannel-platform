@@ -1,6 +1,7 @@
 package dev.omni.pilot.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -8,6 +9,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.hebrew
@@ -65,5 +67,19 @@ class FeedbackTest {
         val eightDp = 8f * rule.density.density
         assertTrue("note bottom ${note.bottom} root bottom ${root.bottom}", note.bottom >= root.bottom - eightDp - 1f && note.bottom <= root.bottom + 1f)
         assertTrue("note top ${note.top} root top ${root.top}", note.top > root.top + root.height / 2)
+    }
+
+    @Test fun `a note at the bottom of an edge to edge box keeps clear of the system bars`() {
+        Feedback.show(K.COMMON_LINK_UNAVAILABLE)
+        rule.setOmni(Lang.en) {
+            Box(Modifier.fillMaxSize().testTag("feedback-root")) { BottomFeedbackHost(WindowInsets(left = 12.dp, right = 20.dp, bottom = 48.dp)) }
+        }
+        val root = rule.onNodeWithTag("feedback-root").fetchSemanticsNode().boundsInRoot
+        val note = rule.onNodeWithTag("feedback").fetchSemanticsNode().boundsInRoot
+        val dp = rule.density.density
+        // The banner keeps its own 8 dp under it and 16 dp beside it, inside the bars' insets.
+        assertTrue("note bottom ${note.bottom} root bottom ${root.bottom}", note.bottom <= root.bottom - 48f * dp + 1f && note.bottom >= root.bottom - 56f * dp - 1f)
+        assertTrue("note left ${note.left}", note.left >= root.left + (12f + 16f) * dp - 1f)
+        assertTrue("note right ${note.right}", note.right <= root.right - (20f + 16f) * dp + 1f)
     }
 }
