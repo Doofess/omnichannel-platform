@@ -34,7 +34,7 @@ import { createPackage, extendExpiry, listCredits, listPackages } from '../membe
 import { grantFreeWorkout } from '../sales/free-workout.js';
 import { memberPurchases } from '../sales/history.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
-import { localPhonePrefix } from '../members/search.js';
+import { typedPhonePrefix } from '../members/search.js';
 import { registerMember } from '../members/register.js';
 import { revokeAdmission, setActivity, setMembershipExpiry } from '../members/status.js';
 import { nowOf, ts } from './booking-read.js';
@@ -68,11 +68,14 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
         const term = query.search;
         // An all-digit term also matches the client number by prefix (D286). It is digits only, so it holds no LIKE wildcard.
         const byNumber = /^[0-9]+$/.test(term) ? sql` or cn.client_number like ${term + '%'}` : sql``;
-        // A phone typed in the local form (050...) also matches the stored +972 number (issue 142).
-        const localPhone = localPhonePrefix(term);
-        const byLocalPhone = localPhone === null ? sql`` : sql` or starts_with(m.phone_e164, ${localPhone}::text)`;
+        // A phone as people write it also matches the stored number by prefix: the local form (050...) as +97250...,
+        // and either form with spaces, hyphens and the like (D480). The arms are joined with `or` on purpose: a term such
+        // as 0712 finds the client number 0712... and a phone that starts 071-2..., and the list shows both by name.
+        const typedPhone = typedPhonePrefix(term);
+        const byTypedPhone =
+          typedPhone === null || typedPhone === term ? sql`` : sql` or starts_with(m.phone_e164, ${typedPhone}::text)`;
         where.push(
-          sql`(position(lower(${term}::text) in lower(coalesce(c.name_he, ''))) > 0 or position(lower(${term}::text) in lower(coalesce(c.name_en, ''))) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber}${byLocalPhone})`,
+          sql`(position(lower(${term}::text) in lower(coalesce(c.name_he, ''))) > 0 or position(lower(${term}::text) in lower(coalesce(c.name_en, ''))) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber}${byTypedPhone})`,
         );
       }
       if (query.phone_e164 !== undefined) where.push(sql`m.phone_e164 = ${query.phone_e164}`);

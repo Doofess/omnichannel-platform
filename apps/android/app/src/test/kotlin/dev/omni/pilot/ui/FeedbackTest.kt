@@ -15,6 +15,7 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -69,9 +70,14 @@ class FeedbackTest {
         assertTrue("note top ${note.top} root top ${root.top}", note.top > root.top + root.height / 2)
     }
 
-    @Test fun `a note at the bottom of an edge to edge box keeps clear of the system bars`() {
+    @Test fun `a note at the bottom of an edge to edge box keeps clear of the system bars`() = keepsClearOfTheBars(Lang.en)
+
+    // The bars are on the same physical sides in Hebrew: left stays left, right stays right.
+    @Test fun `a note keeps clear of the system bars on their own sides in Hebrew`() = keepsClearOfTheBars(Lang.he)
+
+    private fun keepsClearOfTheBars(lang: Lang) {
         Feedback.show(K.COMMON_LINK_UNAVAILABLE)
-        rule.setOmni(Lang.en) {
+        rule.setOmni(lang) {
             Box(Modifier.fillMaxSize().testTag("feedback-root")) { BottomFeedbackHost(WindowInsets(left = 12.dp, right = 20.dp, bottom = 48.dp)) }
         }
         val root = rule.onNodeWithTag("feedback-root").fetchSemanticsNode().boundsInRoot
@@ -79,7 +85,7 @@ class FeedbackTest {
         val dp = rule.density.density
         // The banner keeps its own 8 dp under it and 16 dp beside it, inside the bars' insets.
         assertTrue("note bottom ${note.bottom} root bottom ${root.bottom}", note.bottom <= root.bottom - 48f * dp + 1f && note.bottom >= root.bottom - 56f * dp - 1f)
-        assertTrue("note left ${note.left}", note.left >= root.left + (12f + 16f) * dp - 1f)
-        assertTrue("note right ${note.right}", note.right <= root.right - (20f + 16f) * dp + 1f)
+        assertEquals("note left", root.left + (12f + 16f) * dp, note.left, 1f)
+        assertEquals("note right", root.right - (20f + 16f) * dp, note.right, 1f)
     }
 }

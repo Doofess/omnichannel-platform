@@ -7,7 +7,7 @@ import postgres from 'postgres';
 import { SignInCodeBody, SignInVerifyBody } from '../../packages/api-contract/src/index.js';
 
 const USAGE = `Usage: npx tsx scripts/perf/member-list.mts [options]
-  --api <url>        local API host, 127.0.0.1 or localhost only (default http://127.0.0.1:8790)
+  --api <url>        local API host, 127.0.0.1, localhost or [::1] only (default http://127.0.0.1:8790)
   --phone <e164>     the trainer's phone (default +972509700002)
   --runs <n>         measured runs per request (default 10)
   --explain          also print the member counts and the EXPLAIN plans of the trainee list (local database only)
@@ -52,7 +52,7 @@ const cfg: Options = parsed;
 function isLocal(url: string): boolean {
   try {
     const host = new URL(url).hostname;
-    return host === '127.0.0.1' || host === 'localhost';
+    return host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
   } catch {
     return false;
   }
@@ -61,7 +61,7 @@ function isLocal(url: string): boolean {
 // The first request asks for a sign-in code for --phone. On a deployed host that could send a real WhatsApp code,
 // so nothing is sent anywhere but a local API host (issue 148).
 if (!isLocal(cfg.api)) {
-  console.error('--api only takes a local API host (127.0.0.1 or localhost): this script asks for a sign-in code.');
+  console.error('--api only takes a local API host (127.0.0.1, localhost or [::1]): this script asks for a sign-in code.');
   process.exit(2);
 }
 
@@ -69,6 +69,8 @@ async function call(method: string, path: string, init: { body?: unknown; header
   const started = performance.now();
   const res = await fetch(`${cfg.api}${path}`, {
     method,
+    // A local host that answers with a redirect is not followed anywhere else.
+    redirect: 'error',
     headers: { ...(init.body === undefined ? {} : { 'content-type': 'application/json' }), ...init.headers },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });

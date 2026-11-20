@@ -80,7 +80,8 @@ export type BranchClaim = { kind: 'account' } | { kind: 'branch'; branchId: stri
  * The whole pre-route in one transaction: the session fence (`SESSION_REVOKED` throws, so it rolls back as it always
  * did), the sliding touch, the branch organization and the role check. A refusal after the fence is returned, not
  * thrown, so the registration and the touch still commit; the caller throws it. Refusal order: recovery, claim errors,
- * unknown branch, then the role check's reasons.
+ * unknown branch, then the role check's reasons. Two migration comments on lock order (`20261108000100`,
+ * `20261108000600`) call this step by its old name, `resolveSession`.
  */
 export async function resolveRequest(
   db: Db,

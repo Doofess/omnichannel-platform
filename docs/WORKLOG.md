@@ -5411,3 +5411,28 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** the pre-merge review of the PR's head, the local CI run, the record, then the merge. After that the L28 Frankfurt measurement on the emulator (D481).
 
 **Commit or PR / uncommitted work:** branch `fix/issues-146-148`, this commit.
+
+## November 20, 2026 — Claude — PR 149 review, round 1: the search reads a phone as people write it; smaller fixes
+
+**Round 1 (head `4e7cf681`):** six findings, all minor, no important bug. Five changed something; one is answered in a code comment.
+
+**Changed:**
+- `apps/api/src/members/search.ts` and `routes/members.ts`: `typedPhonePrefix` (was `localPhonePrefix`) drops more than spaces and hyphens before it reads a phone: any white space (the no-break ones too), dashes, dots, brackets, and the direction marks WhatsApp and contact apps put around a copied number. A number typed with its plus (`+972 50-970…`) is now matched without those separators too; before, only the exact stored form found it. The route adds the arm only when the cleaned number differs from the term as typed. `docs/DECISIONS.md` D480, the `B/members` row in `docs/pilot/DATA_MODEL_AND_API.md` and the contract comment say so.
+- `apps/api/src/routes/members.ts` (comment only): a term such as `0712` finds the client number `0712…` and a phone that starts `071-2…`. The arms are joined with `or` on purpose and the list shows both by name; the behaviour is not changed.
+- `apps/android/.../ui/FeedbackTest.kt`: the inset test also runs in Hebrew, and both runs now check the note's left and right edges exactly (12 dp and 20 dp bars, each on its own side).
+- `scripts/perf/member-list.mts`: `[::1]` counts as this PC, and the script's requests refuse a redirect (`redirect: 'error'`).
+- `apps/api/src/auth/session.ts` (comment only): `resolveRequest` says that two migration comments (`20261108000100`, `20261108000600`) call this step `resolveSession`. Migrations are not edited.
+
+**Decision source:** Claude's rulings, recorded in D480: the wider list of ignored separators, and reading a number typed with its plus the same way. A number with neither a plus nor a leading 0 (`97250…`) is still not read as a phone, since an all-digit term is a client number (D286).
+
+**Verification:**
+- Red before the fix: `member-search.test.ts` two tests (`expected null to be '+972509700000'`) and the route test in `members.test.ts` (`expected [] to deeply equal [ Array(1) ]`).
+- After: `members`, `member-search` and `pre-route` test files 3 files, 35 of 35 tests; `pnpm typecheck` exit 0; `FeedbackTest` 6 of 6. The Hebrew case passed at once: it pins the behaviour, it did not find a bug.
+- The script by hand: `--api http://[::1]:59999` gets past the check and fails on the connection (exit 1); `--api https://staging.example` exits 2 with the refusal. The redirect refusal was not exercised.
+- The Android gate and the full local run of the CI `check` steps on this commit come after it and are posted on the PR.
+
+**Open questions / blockers:** as in the entry above.
+
+**Next action:** review the new head, run the local CI, record, merge.
+
+**Commit or PR / uncommitted work:** branch `fix/issues-146-148`, PR #149, this commit.

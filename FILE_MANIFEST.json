@@ -60,8 +60,8 @@
     },
     {
       "path": "apps/api/src/auth/session.ts",
-      "bytes": 8191,
-      "sha256": "ff7f503f8fd939e1e8080d74fb07d81e19bf508569115741f3aedd224ed713f9"
+      "bytes": 8318,
+      "sha256": "8c144146cfb2bf98213d2c47f47ec22fc4a4e1cc2d5570509326cd724b12214e"
     },
     {
       "path": "apps/api/src/availability/edit.ts",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 388919,
-      "sha256": "223517406c3177719ab4b667e0a35079a111d8dc3c4914d3c8bdef82c703ffc5"
+      "bytes": 389135,
+      "sha256": "73d31182fd7186443a8c6edb1d96c8ea794bf0a85c3a8bf291a1d6d83737a0ec"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 249560,
-      "sha256": "569d9c0cce3db19f391683c8dd0e2f1ef16053c30994daba85b076aec387342e"
+      "bytes": 249621,
+      "sha256": "92465eecb440b4f65bda629b45e39810e61c1649f4a03dc60a78dd4aa9a4d31f"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 805470,
-      "sha256": "baddfd4e0fe711300542d6a1aa150bcce16a73d0a908ef38c678beb7f86669d2"
+      "bytes": 808389,
+      "sha256": "70ecf13fe18f10908e6dea480105d4c62af9da1d6069f64e5a143e50ba054f3e"
     },
     {
       "path": "FILE_MANIFEST.json",

@@ -1,20 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { localPhonePrefix } from '../src/members/search.js';
+import { typedPhonePrefix } from '../src/members/search.js';
 
-describe('localPhonePrefix', () => {
+describe('typedPhonePrefix', () => {
   it('turns a local number into its +972 prefix', () => {
-    expect(localPhonePrefix('0509700')).toBe('+972509700');
-    expect(localPhonePrefix('050')).toBe('+97250');
+    expect(typedPhonePrefix('0509700')).toBe('+972509700');
+    expect(typedPhonePrefix('050')).toBe('+97250');
   });
 
   it('drops spaces and hyphens first', () => {
-    expect(localPhonePrefix('050-970 0')).toBe('+972509700');
-    expect(localPhonePrefix(' 050 - 970-0 ')).toBe('+972509700');
+    expect(typedPhonePrefix('050-970 0')).toBe('+972509700');
+    expect(typedPhonePrefix(' 050 - 970-0 ')).toBe('+972509700');
   });
 
-  it('gives null for anything that is not a local-form digit string', () => {
-    for (const term of ['', ' ', '-', '0', '509700', '+972509700', '972509700', 'dana', '05o9', '050+970', '0.5', '5-0']) {
-      expect(localPhonePrefix(term), term).toBeNull();
+  it('drops what a pasted number brings: dots, brackets, other spaces and dashes, direction marks', () => {
+    expect(typedPhonePrefix('(050) 970-0000')).toBe('+972509700000');
+    expect(typedPhonePrefix('050.970.0000')).toBe('+972509700000');
+    // a no-break space and a narrow no-break space
+    expect(typedPhonePrefix('050 970 0000')).toBe('+972509700000');
+    // a non-breaking hyphen, an en dash and a minus sign
+    expect(typedPhonePrefix('050‑970–0000−')).toBe('+972509700000');
+    // the marks WhatsApp and contact apps put around a copied number
+    expect(typedPhonePrefix('‪050-970-0000‬')).toBe('+972509700000');
+    expect(typedPhonePrefix('‎⁦050 970 0000⁩‏')).toBe('+972509700000');
+  });
+
+  it('keeps a number typed with its plus, without the separators', () => {
+    expect(typedPhonePrefix('+972 50-970-0000')).toBe('+972509700000');
+    expect(typedPhonePrefix('‪+972 50-970-0000‬')).toBe('+972509700000');
+    expect(typedPhonePrefix('+972509700')).toBe('+972509700');
+    expect(typedPhonePrefix('+1 (212) 555')).toBe('+1212555');
+  });
+
+  it('gives null for anything that is not a phone in one of the two forms', () => {
+    for (const term of ['', ' ', '-', '0', '+', '509700', '972509700', 'dana', '05o9', '050+970', '+972+50', '5-0', 'dana 050']) {
+      expect(typedPhonePrefix(term), term).toBeNull();
     }
   });
 });
