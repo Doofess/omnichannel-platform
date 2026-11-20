@@ -5556,3 +5556,40 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** review this head (round 3), run the local CI on it and post the results on the PR, record.
 
 **Commit or PR / uncommitted work:** branch `docs/l28-frankfurt-run`, PR #151, this commit.
+
+## November 20, 2026 — Claude — Staging made-up branch details built (issue #132, D448, D482); not applied
+
+**Changed**
+- `packages/branch-setup/src/spec.ts`: `STAGING`, a second spec with the pilot ids and regular hours and made-up names, address and WhatsApp number.
+- `packages/branch-setup/src/args.ts`: `STAGING_PROJECT_REF`, `isStagingTarget` (the direct host `db.<ref>.supabase.co`, or a `.pooler.supabase.com` host with the user `postgres.<ref>`; nothing else) and `specFor`.
+- `packages/branch-setup/src/cli.ts`: `branch-setup` picks the spec from the target when none is passed and prints a `Profile:` line after the `Target:` line.
+- `packages/branch-setup/src/staging.ts`, `staging-cli.ts` (new), `src/index.ts`, root `package.json` (`staging:details`): `pnpm staging:details plan|apply` replaces the existing record's public details and retires the branch photos, in one transaction as the owner, with a read-back check before the commit. It refuses any target that is not staging before connecting.
+- `packages/branch-setup/.env.op`: one comment line.
+- Tests: `packages/branch-setup/test/spec.test.ts`, `args.test.ts`, `staging.test.ts` (new); `tests/integration/db/branch-setup-cli.test.ts`, `staging-details.test.ts` (new).
+- Documents: `docs/superpowers/plans/2026-11-20-staging-made-up-details.md` (new), `docs/DECISIONS.md` (D482), `docs/INFRASTRUCTURE.md`, `docs/pilot/DESKTOP_RELEASE.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+- The Android and Windows apps are not changed, so there is nothing to pair (D431).
+
+**Decision source**
+- D448 (the user's requirement that staging holds made-up branch details).
+- User, 2026-11-20, asked what the staging opening hours should be: "Keep the real hours (Recommended)".
+- User, 2026-11-20, on the order of work: "Measure first, #132 next (Recommended)", with the change applied to staging only on the user's go-ahead.
+- Claude's rulings, recorded in D482: the made-up values; staging recognised by the project ref only; a separate command for existing rows instead of a change to `branch-setup`, which never changes existing rows; no audit row; the report names other public branches and leaves them alone.
+
+**Verification**
+- Tasks 1 and 2 were built by a Sonnet worker from the plan, test first; Claude read both diffs and ran the tests again.
+- `vitest run --project domain packages/branch-setup/test`: 4 files, 87 tests passed.
+- `vitest run --project db` on `staging-details.test.ts`, `branch-setup.test.ts`, `branch-setup-cli.test.ts`, `review-demo.test.ts`: 4 files, 66 tests passed (local Supabase stack).
+- `typecheck`: exit 0.
+- Not done: the command has not run against staging, in `plan` or `apply`. The staging API still serves the real branch record. The whole CI `check` is run locally on the PR's head and posted there.
+
+**Open questions**
+- None for the build. The apply waits for the user's go-ahead.
+- Whether the media worker runs on staging was not checked; retired photo files stay in the private bucket until it removes them (D427). No link is signed for a photo that is not linked to the profile.
+
+**Next action**
+- Pull request, pre-merge review, local CI run; merge on the user's word (Actions is still blocked by billing).
+- On the user's go-ahead: `staging:details plan` against staging, show the report, `apply`, then read `GET /api/v1/public/branches` and the branch page on the staging host and run `branch-setup plan`.
+- Close issue #132 after the apply and move its side items (`DESKTOP_MIN_VERSION`, the 0.2.0 update path, wording) to a new issue.
+
+**Commit or PR**
+- Branch `feat/staging-made-up-details`: `e57a8359` (plan), `deab21fc` (Task 1), `875f8a60` (Task 2), and the documents commit that holds this entry.
