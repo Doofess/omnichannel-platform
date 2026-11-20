@@ -16,7 +16,6 @@ const MANAGER = { phone: '+972501234567', name: 'מנהל בדיקה' };
 const LAT = '32.070812';
 const LNG = '34.781234';
 const PLACE = 'ChIJ-synthetic-place-id';
-const RECEPTION = '+972501110001';
 const SERVICE = '+972501110002';
 
 type Built = {
@@ -42,7 +41,7 @@ async function build(): Promise<Built> {
     update app.branch_profiles
        set latitude = ${LAT}, longitude = ${LNG}, google_place_id = ${PLACE},
            location_verified_by_staff_id = ${staffId}, location_verified_at = now(),
-           reception_phone_e164 = ${RECEPTION}, customer_service_phone_e164 = ${SERVICE},
+           customer_service_phone_e164 = ${SERVICE},
            background_media_id = ${background.id}, gallery_media_ids = ${owner.array([g1.id, g2.id])}::uuid[]
      where branch_id = ${b.branchId}`;
   return {
@@ -82,7 +81,7 @@ describe('replaceWithMadeUp', () => {
     const printed = text(steps);
     for (const old of [
       LANDMARK.orgName, LANDMARK.nameHe, LANDMARK.nameEn, LANDMARK.whatsapp, LANDMARK.addressHe, LANDMARK.addressEn,
-      LAT, LNG, PLACE, RECEPTION, SERVICE, '32.07', '34.78',
+      LAT, LNG, PLACE, SERVICE, '32.07', '34.78',
     ]) {
       expect(printed).not.toContain(old);
     }
@@ -108,7 +107,6 @@ describe('replaceWithMadeUp', () => {
       google_place_id: null,
       location_verified_by_staff_id: null,
       location_verified_at: null,
-      reception_phone_e164: null,
       customer_service_phone_e164: null,
       background_media_id: null,
       gallery_media_ids: [],
@@ -131,7 +129,7 @@ describe('replaceWithMadeUp', () => {
     const info = await owner`select * from app.public_branch_info(${x.b.branchId})`;
     expect(info).toHaveLength(1);
     const publicText = JSON.stringify(info);
-    for (const old of [LANDMARK.nameHe, LANDMARK.nameEn, LANDMARK.whatsapp, LANDMARK.addressHe, LANDMARK.addressEn, PLACE, RECEPTION, SERVICE, '32.07']) {
+    for (const old of [LANDMARK.nameHe, LANDMARK.nameEn, LANDMARK.whatsapp, LANDMARK.addressHe, LANDMARK.addressEn, PLACE, SERVICE, '32.07']) {
       expect(publicText).not.toContain(old);
     }
     for (const id of [x.media.background, ...x.media.gallery, x.media.small]) expect(publicText).not.toContain(id);

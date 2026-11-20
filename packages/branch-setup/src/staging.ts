@@ -23,7 +23,6 @@ export const PUBLIC_FIELDS: readonly string[] = [
   'google_place_id',
   'location_verified_by_staff_id',
   'location_verified_at',
-  'reception_phone_e164',
   'customer_service_phone_e164',
   'background_media_id',
   'gallery',
@@ -145,7 +144,7 @@ async function profile(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<s
            (latitude is not null or longitude is not null or location_verified_by_staff_id is not null
             or location_verified_at is not null) as has_pin,
            google_place_id is not null as has_place,
-           (reception_phone_e164 is not null or customer_service_phone_e164 is not null) as has_phones,
+           (customer_service_phone_e164 is not null) as has_phones,
            background_media_id::text as background,
            gallery_media_ids::text[] as gallery
       from app.branch_profiles where organization_id = ${spec.orgId} and branch_id = ${spec.branchId}
@@ -181,7 +180,7 @@ async function profile(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<s
          set address_he = ${spec.addressHe}, address_en = ${spec.addressEn},
              latitude = null, longitude = null, google_place_id = null,
              location_verified_by_staff_id = null, location_verified_at = null,
-             reception_phone_e164 = null, customer_service_phone_e164 = null,
+             customer_service_phone_e164 = null,
              background_media_id = null, gallery_media_ids = '{}'::uuid[]
        where organization_id = ${spec.orgId} and branch_id = ${spec.branchId}`;
   }
@@ -221,7 +220,7 @@ async function verify(tx: Tx, spec: SetupSpec, media: string[]): Promise<void> {
     select name_he, name_en, whatsapp_phone_e164 as whatsapp from app.branches where id = ${spec.branchId}`;
   const [p] = await tx<Record<string, unknown>[]>`
     select address_he, address_en, latitude, longitude, google_place_id, location_verified_by_staff_id,
-           location_verified_at, reception_phone_e164, customer_service_phone_e164, background_media_id,
+           location_verified_at, customer_service_phone_e164, background_media_id,
            gallery_media_ids::text[] as gallery
       from app.branch_profiles where organization_id = ${spec.orgId} and branch_id = ${spec.branchId}`;
   const [page] = await tx<Record<string, unknown>[]>`
@@ -236,7 +235,6 @@ async function verify(tx: Tx, spec: SetupSpec, media: string[]): Promise<void> {
     google_place_id: null,
     location_verified_by_staff_id: null,
     location_verified_at: null,
-    reception_phone_e164: null,
     customer_service_phone_e164: null,
     background_media_id: null,
     gallery: [],

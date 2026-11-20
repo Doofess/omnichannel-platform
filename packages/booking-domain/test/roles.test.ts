@@ -35,7 +35,7 @@ const MATRIX: [Permission, StaffRole[]][] = [
   ['history.read_amounts', ['consultant', 'receptionist', ...MGR]],
   ['history.read_counts', ['trainer', 'consultant', 'receptionist', ...MGR]],
   ['reports.branch_totals', MGR],
-  ['members.register', [...STAFF_ROLES]],
+  ['members.register', ['receptionist', ...MGR_NO_FITNESS]],
   ['members.edit_names', [...STAFF_ROLES]],
   ['members.edit_client_number', MGR_NO_FITNESS],
   ['members.reassign_trainer', ['consultant', ...MGR]],

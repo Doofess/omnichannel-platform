@@ -37,6 +37,10 @@ export async function registerMember(
   const staffRows = await tx.execute<{ id: string | null }>(sql`select app.actor_staff_id()::text as id`);
   const staffId = staffRows[0]?.id ?? null;
   if (staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
+  // D466: registering is for receptionists and the manager family without the fitness manager. Asked here so that a
+  // trainer or consultant gets the grant answer, not the row policy's unmapped 42501 (the policies still hold it).
+  const canRows = await tx.execute<{ ok: boolean }>(sql`select app.actor_can('members.register') as ok`);
+  if (canRows[0]?.ok !== true) throw new DomainError('STAFF_GRANT_REQUIRED');
 
   await tx.execute(sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || ${body.phone_e164}::text, 0))`);
 
