@@ -19,7 +19,6 @@ import dev.omni.pilot.api.model.AppointmentProviderKind
 import dev.omni.pilot.api.model.CancelBody
 import dev.omni.pilot.api.model.CancelBodyNoChargeRequest
 import dev.omni.pilot.api.model.Key
-import dev.omni.pilot.api.myColours
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.preparedReminder
 import dev.omni.pilot.api.setAppointmentColour
@@ -359,23 +358,12 @@ class AppointmentDetailViewModel(
 
     /**
      * Opens the colour window. What "default" gives is the shown colour unless the viewer set one on this appointment; then
-     * it is the type's, read once from the viewer's colours (best effort: on failure the window shows the plain default).
+     * it is the colour the server says the default would give (`colour.inherited`, null when it sends none).
      */
     fun openColour() {
         val appt = (_state.value as? DetailState.Loaded)?.appt ?: return
         val own = appt.colour.source == AppointmentColourSource.APPOINTMENT
-        _extras.update { it.copy(colour = ColourOpen(if (own) null else appt.colour.key), error = null) }
-        if (!own) return
-        scope.launch {
-            val inherited = try {
-                api.myColours().types.firstOrNull { it.appointment_type_id == appt.type.id }?.colour?.key
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
-            _extras.update { e -> if (e.colour == null) e else e.copy(colour = ColourOpen(inherited)) }
-        }
+        _extras.update { it.copy(colour = ColourOpen(if (own) appt.colour.inherited else appt.colour.key), error = null) }
     }
 
     fun closeColour() = _extras.update { it.copy(colour = null) }
