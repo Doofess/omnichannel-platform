@@ -92,6 +92,8 @@ export const ALLOWED_METHODS = [
   'reassignConsultant',
   'setTypeColour',
   'setAppointmentColour',
+  'setMemberColour',
+  'setCoupleColour',
   'listDeskRequests',
   'approveDeskRequest',
   'declineDeskRequest',

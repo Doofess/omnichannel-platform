@@ -22,7 +22,7 @@ afterEach(() => {
 
 type Calls = ReturnType<typeof vi.fn>;
 const callsOf = (call: Calls, method: string) => call.mock.calls.filter((c) => c[0] === method);
-const WRITES = ['book', 'moveAppointment', 'cancelAppointment', 'changeDuration', 'setAppointmentColour', 'setTypeColour', 'reassignConsultant'];
+const WRITES = ['book', 'moveAppointment', 'cancelAppointment', 'changeDuration', 'setAppointmentColour', 'setTypeColour', 'setMemberColour', 'setCoupleColour', 'reassignConsultant'];
 const writesOf = (call: Calls) => call.mock.calls.filter((c) => WRITES.includes(c[0] as string));
 
 // The row the calendar holds (stale: version 1, every action) and what the server says when the pane re-reads.
