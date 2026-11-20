@@ -5628,3 +5628,34 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #154, branch `feat/staging-made-up-details`: `f78fe637` (code) and the documents commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #154 review round 2 (staging made-up details, issue #132)
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `isStagingTarget` accepts only the `postgresql:` and `postgres:` schemes and refuses a user name or database it cannot decode.
+- `packages/branch-setup/src/cli.ts`, `staging-cli.ts`: a URL whose user or database cannot be decoded is refused with exit 2 instead of an uncaught error. An error raised by the database server is printed as its code without the message (`staging:details` always, `branch-setup` with the made-up spec).
+- `packages/branch-setup/src/staging.ts`: the profile row is read `for update`; the photo read-back fails only for a row still `attached`; the `attention` lines name only other branches that have a profile.
+- Tests: `packages/branch-setup/test/args.test.ts`; `tests/integration/db/staging-details.test.ts`, `branch-setup-cli.test.ts`.
+- Documents: `docs/DECISIONS.md` (D482), `docs/INFRASTRUCTURE.md`, `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #154 at `f2bda163`: six findings, each checked against the code, all six fixed.
+- The photo read-back: round 1 left it strict because a profile links only an `attached` row. Round 2 pointed at the small version, which can be in another state than its main row (migration `20261116000200` serves a small path only when the small row is `attached`). The rule is now the page's own: nothing linked is still `attached`.
+- The lock order differs from the API's (media rows, then the profile row). A save at the same moment can end the run with a deadlock error and nothing written. Accepted for an operator command on staging; it is in the code comment and in `docs/INFRASTRUCTURE.md`.
+
+**Verification**
+- The fixes were made by the Sonnet worker, test first; Claude read the diff and ran the tests again.
+- `vitest run --project domain packages/branch-setup/test`: 4 files, 114 tests passed.
+- `vitest run --project db` on `staging-details.test.ts`, `branch-setup.test.ts`, `branch-setup-cli.test.ts`, `review-demo.test.ts`: 4 files, 77 tests passed.
+- `typecheck`: exit 0.
+- The guard still answers true for the URL form in `packages/branch-setup/.env.op` and for this checkout's linked pooler URL, and false for the local stack.
+- Not done: nothing has run against staging.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review of the new head (round 3), the local CI run, then the merge question to the user.
+
+**Commit or PR**
+- PR #154, branch `feat/staging-made-up-details`: `814b5bde` (code) and the documents commit that holds this entry.
