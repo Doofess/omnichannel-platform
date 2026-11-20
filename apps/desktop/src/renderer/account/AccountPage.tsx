@@ -14,13 +14,13 @@ import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
 import { AppointmentColours } from './AppointmentColours';
 import { ChangePin } from './ChangePin';
+import { MyDetails } from './MyDetails';
 import { saveThemePreference } from './themePreference';
 import './account.css';
 import { TitleIcon } from '../ui/TitleIcon';
 
 type Lang = 'he' | 'en';
-type Form = 'masculine' | 'feminine' | 'prefer_not_to_say';
-type Change = { language: Lang } | { form_of_address: Form };
+type Change = { language: Lang };
 
 const IDLE_OPTIONS = Array.from({ length: 24 }, (_, i) => (i + 1) * 5); // 5..120 in steps of 5 (D252)
 
@@ -46,8 +46,8 @@ const failureOfResult = (r: BridgeResult<unknown>): Failure => failureOf(r) ?? {
 /** The icon before each appearance choice; the device choice shows the device this app runs on, a monitor here. */
 const THEME_ICONS: Record<ThemePreference, IconName> = { light: 'sun', dark: 'moon', system: 'desktop' };
 
-/** Name, acting role, phone, form of address, role switch, PIN, idle time; then Display (appearance, language), the appointment colours and sign-out. */
-export function AccountPage({ me, branchId: _branchId, displayName, acting, themePreference, onThemePreferenceChange, onMeChanged }: AccountPageProps) {
+/** Name, acting role, phone, my details, role switch, PIN, idle time; then Display (appearance, language), the appointment colours and sign-out. */
+export function AccountPage({ me, branchId, displayName, acting, themePreference, onThemePreferenceChange, onMeChanged }: AccountPageProps) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
   const bridge = useBridge();
@@ -156,11 +156,6 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
     ['system', t('account.theme.system')],
   ];
   const languages: Lang[] = ['he', 'en'];
-  const forms: [Form, string][] = [
-    ['masculine', t('account.form.masculine')],
-    ['feminine', t('account.form.feminine')],
-    ['prefer_not_to_say', t('account.form.preferNotToSay')],
-  ];
   const phone = me.verified_phone_e164;
 
   return (
@@ -190,28 +185,7 @@ export function AccountPage({ me, branchId: _branchId, displayName, acting, them
         </div>
       ) : null}
 
-      <div className="account-group" role="group" aria-labelledby="account-form">
-        <span id="account-form" className="account-label">
-          {t('account.form.label')}
-        </span>
-        <div className="account-chips">
-          {forms.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className="account-chip"
-              data-form={value}
-              aria-pressed={me.form_of_address === value}
-              disabled={saving}
-              onClick={() => {
-                if (me.form_of_address !== value) void save({ form_of_address: value });
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <MyDetails me={me} branchId={branchId} role={acting.role} onMeChanged={onMeChanged} />
 
       {acting.staffRoles.length > 1 ? (
         <div className="account-group" role="group" aria-labelledby="account-roles">

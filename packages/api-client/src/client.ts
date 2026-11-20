@@ -124,6 +124,7 @@ import {
   type ProblemCode,
   type SignoutBody,
   type SignupProfileBody,
+  type MyContactBody,
   type MyDetailsBody,
   type UploadBody,
   type VisibilityBody,
@@ -375,6 +376,8 @@ export function createApiClient(o: ApiClientOptions) {
     // The first-sign-in details form (D464): the whole form at once, against the account version.
     putMyDetails: (b: MyDetailsBody, m?: Mutation) =>
       one('PUT', '/me/details', MyDetailsResult, { body: b, mutation: m, mutating: true }),
+    patchMyDetails: (b: MyContactBody, m?: Mutation) =>
+      one('PATCH', '/me/details', MyDetailsResult, { body: b, mutation: m, mutating: true }),
     patchPreferences: (b: PreferencesBody, m?: Mutation) =>
       one('PATCH', '/me/preferences', Preferences, { body: b, mutation: m, mutating: true }),
     signOut: async (b?: SignoutBody, m?: Mutation): Promise<void> => {

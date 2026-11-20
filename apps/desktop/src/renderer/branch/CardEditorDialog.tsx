@@ -1,5 +1,6 @@
 import type { ActingRole } from '@omni/api-client';
 import type { CardBody, Certificate, StaffCard } from '@omni/api-contract';
+import { isManagerFamily } from '@omni/booking-domain';
 import { normalizeSocialLink, PROFILE_LIMITS, SOCIAL_PLATFORMS, type MediaPurpose } from '@omni/booking-domain/profile';
 import { useRef, useState } from 'react';
 import type { PreparedRef } from '../../shared/bridge';
@@ -56,6 +57,8 @@ export function CardEditorDialog({
   const save = useCardSave(branchId, card.staff_id, role, reload.card);
   const imageExpired = useExpiryReload(reload.card);
   const manager = mode === 'manager';
+  // Every staff role has a photo and certificates on its own card; the background stays with the trainer, the consultant and the manager family.
+  const backgroundAllowed = role === 'trainer' || role === 'consultant' || isManagerFamily(role);
 
   const [bio, setBio] = useState(card.bio ?? '');
   const [phone, setPhone] = useState(card.phone_visible ?? false);
@@ -226,7 +229,7 @@ export function CardEditorDialog({
           {shown ? <Banner tone="danger">{failureText(shown)}</Banner> : null}
           <div className="ce-media">
             {slotView('photo')}
-            {slotView('background')}
+            {backgroundAllowed ? slotView('background') : null}
           </div>
           <TextArea label={t('cardEdit.bio')} value={bio} onChange={setBio} maxLength={PROFILE_LIMITS.bioMax} />
           {showPhoneSwitch ? (

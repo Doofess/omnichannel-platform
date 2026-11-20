@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { act, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Me } from '@omni/api-contract';
@@ -11,7 +11,7 @@ import { cleanup, click, flush, render, stubMatchMedia } from '../helpers';
 const me = {
   account_id: 'acc1',
   account_version: 4,
-  language: 'en',
+  language: 'he',
   form_of_address: 'feminine',
   profile_completion_required: false,
   verified_phone_e164: '+972501234567',
@@ -42,8 +42,10 @@ function mount(answers: unknown[], readVersion: number | null = 5) {
     settings: { idleMinutes: vi.fn(async () => ({ ok: true, data: 15 })), setIdleMinutes: vi.fn() },
     auth: { signOut: vi.fn() },
   };
+  let setVersion: (v: number) => void = () => {};
   function Page() {
     const [current, setCurrent] = useState<Me>(me);
+    setVersion = (v) => setCurrent(meAt(v));
     const refetch = async () => {
       reads.count += 1;
       if (reads.version !== null) setCurrent(meAt(reads.version));
@@ -68,21 +70,17 @@ function mount(answers: unknown[], readVersion: number | null = 5) {
       </Providers>
     </QueryClientProvider>,
   );
-  const choose = async (form: string) => {
+  const choose = async (lang: string) => {
     await flush();
-    await click(host.querySelector(`[data-form="${form}"]`));
+    await click(host.querySelector(`[data-language="${lang}"]`));
     await flush();
   };
   const patches = () => call.mock.calls.filter((c) => c[0] === 'patchPreferences');
   const keys = () => patches().map((c) => (c[2] as { idempotencyKey: string }).idempotencyKey);
   const bodies = () => patches().map((c) => c[1]);
   const alerts = () => host.querySelectorAll('[role="alert"]').length;
-  const chooseLanguage = async (lang: string) => {
-    await flush();
-    await click(host.querySelector(`[data-language="${lang}"]`));
-    await flush();
-  };
-  return { choose, chooseLanguage, invalidate, keys, bodies, reads, alerts };
+  const bump = (v: number) => act(async () => setVersion(v));
+  return { choose, bump, invalidate, keys, bodies, reads, alerts };
 }
 
 beforeEach(() => stubMatchMedia(() => false));
@@ -91,11 +89,11 @@ afterEach(cleanup);
 describe('the preferences idempotency key', () => {
   it('stays the same when the same change is sent again after a 502', async () => {
     const { choose, keys, bodies } = mount([bad(502, 'BAD_GATEWAY'), saved]);
-    await choose('masculine');
-    await choose('masculine');
+    await choose('en');
+    await choose('en');
     expect(bodies()).toEqual([
-      { form_of_address: 'masculine', expected_version: 4 },
-      { form_of_address: 'masculine', expected_version: 4 },
+      { language: 'en', expected_version: 4 },
+      { language: 'en', expected_version: 4 },
     ]);
     expect(keys()).toHaveLength(2);
     expect(keys()[1]).toBe(keys()[0]);
@@ -103,15 +101,20 @@ describe('the preferences idempotency key', () => {
 
   it('is new for the automatic retry after a VERSION_CONFLICT', async () => {
     const { choose, keys } = mount([bad(409, 'VERSION_CONFLICT'), saved]);
-    await choose('masculine');
+    await choose('en');
     expect(keys()).toHaveLength(2);
     expect(keys()[1]).not.toBe(keys()[0]);
   });
 
   it('is new for a different change', async () => {
-    const { choose, keys } = mount([bad(502, 'BAD_GATEWAY'), saved]);
-    await choose('masculine');
-    await choose('prefer_not_to_say');
+    const { choose, keys, bodies, bump } = mount([bad(502, 'BAD_GATEWAY'), saved]);
+    await choose('en');
+    await bump(9); // another change of the account arrives: the same press now carries another body
+    await choose('en');
+    expect(bodies()).toEqual([
+      { language: 'en', expected_version: 4 },
+      { language: 'en', expected_version: 9 },
+    ]);
     expect(keys()).toHaveLength(2);
     expect(keys()[1]).not.toBe(keys()[0]);
   });
@@ -120,16 +123,16 @@ describe('the preferences idempotency key', () => {
 describe('the preferences write after a VERSION_CONFLICT whose re-read did not bring a newer version', () => {
   it('sends one write and shows the conflict error when the read answers the refused version', async () => {
     const { choose, bodies, alerts, reads } = mount([bad(409, 'VERSION_CONFLICT'), saved], 4);
-    await choose('masculine');
-    expect(bodies()).toEqual([{ form_of_address: 'masculine', expected_version: 4 }]);
+    await choose('en');
+    expect(bodies()).toEqual([{ language: 'en', expected_version: 4 }]);
     expect(reads.count).toBe(1);
     expect(alerts()).toBe(1);
   });
 
   it('sends nothing on the next press while the read still answers the refused version', async () => {
     const { choose, bodies, alerts, reads } = mount([bad(409, 'VERSION_CONFLICT'), saved], 4);
-    await choose('masculine');
-    await choose('masculine');
+    await choose('en');
+    await choose('en');
     expect(bodies()).toHaveLength(1);
     expect(reads.count).toBe(2);
     expect(alerts()).toBe(1);
@@ -137,47 +140,41 @@ describe('the preferences write after a VERSION_CONFLICT whose re-read did not b
 
   it('sends the newer version once the read supplies it', async () => {
     const { choose, bodies, alerts, reads } = mount([bad(409, 'VERSION_CONFLICT'), saved], 4);
-    await choose('masculine');
+    await choose('en');
     reads.version = 6;
-    await choose('masculine');
+    await choose('en');
     expect(bodies()).toEqual([
-      { form_of_address: 'masculine', expected_version: 4 },
-      { form_of_address: 'masculine', expected_version: 6 },
+      { language: 'en', expected_version: 4 },
+      { language: 'en', expected_version: 6 },
     ]);
     expect(alerts()).toBe(0);
   });
 
   it('keeps blocking when the read failed and the page still has the refused version', async () => {
     const { choose, bodies, reads } = mount([bad(409, 'VERSION_CONFLICT'), saved], null);
-    await choose('masculine');
-    await choose('masculine');
+    await choose('en');
+    await choose('en');
     expect(bodies()).toHaveLength(1);
     expect(reads.count).toBe(2);
   });
 
   it('blocks the second refused version when the automatic retry conflicts too', async () => {
     const { choose, bodies, alerts, reads } = mount([bad(409, 'VERSION_CONFLICT'), bad(409, 'VERSION_CONFLICT'), saved], 5);
-    await choose('masculine');
+    await choose('en');
     expect(bodies().map((b) => (b as { expected_version: number }).expected_version)).toEqual([4, 5]);
     expect(alerts()).toBe(1);
-    await choose('masculine');
+    await choose('en');
     expect(bodies()).toHaveLength(2);
     reads.version = 6;
-    await choose('masculine');
+    await choose('en');
     expect(bodies().map((b) => (b as { expected_version: number }).expected_version)).toEqual([4, 5, 6]);
   });
 });
 
 describe('language change', () => {
   it('a language change refetches lists', async () => {
-    const { chooseLanguage, invalidate } = mount([saved]);
-    await chooseLanguage('he');
-    expect(invalidate).toHaveBeenCalledTimes(1);
-  });
-
-  it('a form-of-address change does not', async () => {
     const { choose, invalidate } = mount([saved]);
-    await choose('masculine');
-    expect(invalidate).not.toHaveBeenCalled();
+    await choose('en');
+    expect(invalidate).toHaveBeenCalledTimes(1);
   });
 });
