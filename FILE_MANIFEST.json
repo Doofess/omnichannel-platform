@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 399030,
-      "sha256": "e71866391a507aafce8292a745eaaf2e39274cc8fcc2b0c4c40f05229fd6a720"
+      "bytes": 400263,
+      "sha256": "3bb6c177834245591536a1cb70b54fa71560e2402283a7eac09bfce861d954da"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 41555,
-      "sha256": "3d775303d2ed25fd9b223a780b92f470681d574cd510c53ce6b60bd41aecdf58"
+      "bytes": 41869,
+      "sha256": "a447bba11ea0a5b56dafc3489a811ef8280463f7d7663c4bcbf0bb721c7138b0"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 100945,
-      "sha256": "a229ffd874623a7c32a6316180ebff00aa9118f80ffae14b42762a672c404df8"
+      "bytes": 101728,
+      "sha256": "a9f39dc9d1db5595d38d516cc6f2ee052d44d68ed4382632d82786e8f71f87ab"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 852890,
-      "sha256": "e7125b9ed1ff8c43bcb653575803ff4101cf07b68b7038ddcbff9df79553403a"
+      "bytes": 856847,
+      "sha256": "84565b65107f336ca87f0386eecccb4f1593841646bcbf504f19ebffbf388816"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3120,8 +3120,8 @@
     },
     {
       "path": "docs/pilot/DESKTOP_RELEASE.md",
-      "bytes": 8408,
-      "sha256": "024c4d7c684f66c410fd09a84f9c4c4d95d3e1eefa838cb31f95be2866439b9f"
+      "bytes": 8867,
+      "sha256": "bf11460ef7fa6bb83e4d6ac7f47ca93ebb33577230dc9970aa747b8c3d807ab7"
     },
     {
       "path": "docs/superpowers/plans/2026-11-06-issue-cleanup.md",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 69429,
-      "sha256": "fced8f219983bb3a17dcee03680d81448969d5b7b243f795d20b9e9df6b8bc17"
+      "bytes": 69499,
+      "sha256": "c5722589bb7a9714dd2ca5684b1957073ea65bd52621db594050af7ed0f8c45c"
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",

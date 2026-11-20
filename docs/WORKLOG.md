@@ -5869,3 +5869,35 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/trainee-colours`, ten commits from `163cee6a` to `f4b815f2`, then this entry's commit; the pull request follows.
+
+## November 20, 2026 — Claude — Small issues #158, #159, #161, and two user answers (D484, D485)
+
+**Changed**
+- `packages/member-import/test/paths.test.ts` (#158): the sibling-folder test makes a repository of its own in the scratch folder, and a new test states the case that tripped it (a worktree under the main checkout counts the folder beside it as inside). The path rule is unchanged.
+- `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt` and `TabStackNavigationTest.kt` (#161): after a change of acting role with another tab on show, the shell rebuilds Home with that tab above it. Cause: clearing every tab's saved pages also removed the marker that lets the Home tab pop the tab on show, so Home kept showing Settings.
+- `apps/desktop/src/renderer/calendar/AppointmentBlock.tsx`, `TimeGrid.tsx`, `ListView.tsx` and the new `apps/desktop/test/renderer/calendar/coupleNames.test.tsx` (#161): one helper names the member and the partner ("A + B"); the day and week blocks use it, as the list already did.
+- `packages/branch-setup/src/spec.ts` (D485): the pilot branch's Hebrew name.
+- Documents (#159): `docs/INFRASTRUCTURE.md` (the branch-setup paragraph says what `plan` compares with on staging today, and that production needs `--profile pilot`), `docs/STATUS.md` (the header says each later line carries its own date; the staging summary reads "created as ..., now ..."), `docs/pilot/DESKTOP_RELEASE.md` (the reception phone could not be read without sign-in). Also `docs/DECISIONS.md` (D484, D485), the L26 row of `docs/superpowers/plans/2026-11-11-android-change-list.md` (PR #160 merged), this entry, `FILE_MANIFEST.json`.
+- D431: the Home tab fault has no Windows counterpart (the Windows app holds one `section` state and no back stack, `apps/desktop/src/renderer/app/App.tsx`); the couples names were the Windows side catching up with the phone. The Windows month view still shows one name, where the phone's month view shows none; left as it is.
+
+**Decision source**
+- D484: user, 2026-11-20 (AskUserQuestion, "Leave as built (Recommended)"), on a former trainer's colour for a reassigned trainee.
+- D485: user, 2026-11-20: "remove the ' from גולד'ס". Claude's reading that only that mark goes is recorded in the row.
+- User, 2026-11-20: "cleanup first and then the quick issues", and for PR #160 "Admin bypass now (Recommended)" (merged as `497ab0a9`).
+- Issue #159's list came from the last review of PR #157. The sentence on the reception phone was checked in the code, not on staging: the API's loader does not pass the column on, the contract has no field for it, and the migrations grant `app.public_branch_info` to the API's database role only.
+
+**Verification**
+- #158: in this worktree the old test failed (`expected [Function] to not throw an error but 'ImportCliError: PATH_IN_REPO' was thrown`); after the change the file's 7 tests pass.
+- #161, Android: the new test "Home shows its own screen after the acting role is changed in Settings" failed before the fix (a timeout waiting for Home, with Settings still on show) and passes after it. Windows: the new couples test failed with `expected 'Yossi' to be 'Yossi + Danny'` in the day and week views and passes after the change.
+- D485: the branch-setup tests pass (4 files, 151 tests). The local database's branch row was changed by hand to the new name so the emulator shows it.
+- The results of the full local CI run and the Android gate at the branch's head are posted on the pull request.
+
+**Open questions**
+- The time the staging project was restored between November 16 and November 19, 2026 is still not known (the Supabase dashboard was not read).
+- The palette's hex values and the look of L26 on screen still wait for the user.
+
+**Next action**
+- The pull request, its review and the user's word on the merge; then L25/L27/L29 in a new session.
+
+**Commit or PR**
+- Branch `fix/issues-158-159-161`, from `37aa2f99`; the pull request follows.
