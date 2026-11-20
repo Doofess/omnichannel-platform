@@ -5500,3 +5500,27 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** issue #132.
 
 **Commit or PR / uncommitted work:** branch `docs/l28-frankfurt-run`, this commit, a docs PR.
+
+## November 20, 2026 — Claude — PR 151 review, round 1: the documents claim only what the Frankfurt run showed
+
+**Changed (documents only):**
+- `docs/superpowers/plans/2026-11-19-trainee-list-speed.md`: "The goal is met" became "the plan's test passes for a short list", with the long list on Frankfurt named as not measured; the runs without timing lines are explained from the script's own output; the start after a deployment is marked as one observation.
+- `docs/superpowers/plans/2026-11-11-android-change-list.md` (row L28) and `docs/STATUS.md`: the same two limits, in short.
+- `docs/INFRASTRUCTURE.md`: `--confirm-name` is for a removal the user approved, and the removal is checked before the deploy.
+
+**Round 1 (head `721254a4`):** five findings, all about what the documents claim; the review found no error in their content.
+- "The goal is met" said too much for a trainer with one trainee: fixed as above. Whether to measure a long made-up list on staging is a question for the user.
+- Two dropped runs without a cause: looked into. In all five runs without timing lines (2 of 10 in the first pass, 3 of 6 in the second) the script's tap did not open the list: no list request was logged, and after Back the script found no Home card and its next tap had no coordinates (one such error per lost run in the script's output). A slow or failed request would have returned to Home. The entry above said only that they were left out.
+- The start after a deployment (2355 ms for the first request) was missing from the short summaries: added to the L28 row and STATUS, as one observation. It is the app's first request, not the list's.
+- The `--confirm-name` note read like a way around the CLI's refusal: reworded.
+- The two things seen on Home had no owner: issue #152 (three `credit-requests` calls on one Home open) and issue #153 (the demo branch's public page answers 404).
+
+**Decision source:** none new.
+
+**Verification:** a scan of the four edited documents finds no invisible character; the local run of the CI `check` steps on this head is posted on the PR.
+
+**Open questions / blockers:** as in the entry above; and whether a long made-up list should be measured on staging.
+
+**Next action:** review this head (round 2), local CI, record; the merge waits for the user's word (Actions is still blocked by billing).
+
+**Commit or PR / uncommitted work:** branch `docs/l28-frankfurt-run`, PR #151, this commit.
