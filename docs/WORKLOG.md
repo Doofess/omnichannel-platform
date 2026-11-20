@@ -5725,3 +5725,29 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `docs/staging-details-applied`, the documents commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #157 review round 1 (the record of the staging apply)
+
+**Changed**
+- `docs/DECISIONS.md`: D448 ends with a sentence saying it was done on November 20, 2026 as D482, and not in one step with a restore.
+- `docs/STATUS.md`: the two older lines that call issue #132 open point to the lines that close it; the D482 line says what was not checked.
+- `docs/pilot/DESKTOP_RELEASE.md`: "holds" instead of "is to hold"; the pause-and-restore sentence is worded as expected, not tried, with what to read after a restore.
+- `docs/INFRASTRUCTURE.md`: the result of the apply is set apart from the instructions for running the commands again, and says the apps were not opened.
+- `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #157 at `cd7f2ebd`: six findings, each checked against the documents; five fixed in the documents.
+- The sixth (the test that fails only in a worktree has no owner): issue #158 opened. The entry above is not edited (append-only).
+
+**Verification**
+- Documents only. `find_invisible.py` on the changed files: 0 files with invisible characters.
+- The test named in issue #158 was read: `packages/member-import/test/paths.test.ts` line 36 fails with `ImportCliError: PATH_IN_REPO` in this worktree. Why the path rule answers that for a worktree was not looked into.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review of the new head, a local CI run, then the merge question to the user.
+
+**Commit or PR**
+- PR #157, branch `docs/staging-details-applied`, the commit that holds this entry.
