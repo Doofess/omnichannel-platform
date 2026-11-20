@@ -1,5 +1,5 @@
 import type { MyColoursResponse } from '@omni/api-contract';
-import { DomainError, resolveColour, type ColourKey } from '@omni/booking-domain';
+import { DomainError, ROLE, resolveColour, type ColourKey } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { branchOrg } from '../auth/actor.js';
 import { withActor, type ActingRole, type ActorContext, type Db, type Tx } from '../db/client.js';
@@ -138,4 +138,60 @@ export async function saveAppointmentColour(
     }
   }
   throw new DomainError('NOT_FOUND');
+}
+
+// Trainee and couple colours (D469). Unlike the account-level writes above, these belong to one branch and to the
+// trainer role: the route carries the branch, so each write runs once in the request's own branch actor. The role and
+// the assignment are checked first (a refusal is NOT_FOUND, like any member the caller may not see), and the row
+// security of the two tables repeats both checks as the final guard, so a 42501 is NOT_FOUND too. No version, event,
+// outbox row or notice, and last write wins: the upsert never raises a unique violation under concurrency.
+
+/** Sets (or, for null, clears) the acting trainer's colour for one of their trainees. */
+export async function saveMemberColour(db: Db, actor: ActorContext, memberId: string, key: ColourKey | null): Promise<void> {
+  await guarded(() =>
+    withActor(db, actor, async (tx) => {
+      const rows = await tx.execute<{ ok: boolean | null }>(sql`
+        select (app.ctx_role() = ${ROLE.trainer} and app.actor_trains_member(${memberId}::uuid)) as ok`);
+      if (rows[0]?.ok !== true) throw new DomainError('NOT_FOUND');
+      if (key === null) {
+        await tx.execute(sql`
+          delete from app.user_member_colours
+          where account_id = app.ctx_account() and member_id = ${memberId}::uuid`);
+      } else {
+        await tx.execute(sql`
+          insert into app.user_member_colours (account_id, organization_id, branch_id, member_id, colour_key)
+          values (app.ctx_account(), app.ctx_org(), app.ctx_branch(), ${memberId}::uuid, ${key})
+          on conflict (account_id, member_id)
+          do update set colour_key = excluded.colour_key, updated_at = now()`);
+      }
+    }),
+  );
+}
+
+/**
+ * Sets (or, for null, clears) the acting trainer's colour for a live couple of their trainees. The couple id only finds
+ * the live pair; the colour belongs to the pair, so an unlinked couple is NOT_FOUND and a relinked pair gets it back.
+ */
+export async function saveCoupleColour(db: Db, actor: ActorContext, coupleId: string, key: ColourKey | null): Promise<void> {
+  await guarded(() =>
+    withActor(db, actor, async (tx) => {
+      const pair = await tx.execute<{ member_a: string; member_b: string; ok: boolean | null }>(sql`
+        select c.member_a::text as member_a, c.member_b::text as member_b,
+               (app.ctx_role() = ${ROLE.trainer} and app.actor_trains_member(c.member_a) and app.actor_trains_member(c.member_b)) as ok
+        from app.couples c where c.id = ${coupleId}::uuid and c.unlinked_at is null`);
+      const row = pair[0];
+      if (row === undefined || row.ok !== true) throw new DomainError('NOT_FOUND');
+      if (key === null) {
+        await tx.execute(sql`
+          delete from app.user_couple_colours
+          where account_id = app.ctx_account() and member_a = ${row.member_a}::uuid and member_b = ${row.member_b}::uuid`);
+      } else {
+        await tx.execute(sql`
+          insert into app.user_couple_colours (account_id, organization_id, branch_id, member_a, member_b, colour_key)
+          values (app.ctx_account(), app.ctx_org(), app.ctx_branch(), ${row.member_a}::uuid, ${row.member_b}::uuid, ${key})
+          on conflict (account_id, member_a, member_b)
+          do update set colour_key = excluded.colour_key, updated_at = now()`);
+      }
+    }),
+  );
 }

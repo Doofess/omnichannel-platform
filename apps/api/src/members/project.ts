@@ -1,5 +1,5 @@
 import type { CouplePartner, Member } from '@omni/api-contract';
-import { DomainError, ROLE, creditSummary, memberActiveOn, type FundingPackage } from '@omni/booking-domain';
+import { DomainError, ROLE, creditSummary, memberActiveOn, type ColourKey, type FundingPackage } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
@@ -284,5 +284,28 @@ async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDat
 export async function loadMemberView(tx: Tx, actor: ActorContext, memberId: string, today: Temporal.PlainDate): Promise<Member> {
   const [view] = await loadMemberViews(tx, actor, [sql`m.id = ${memberId}::uuid`], sql`limit 1`, today);
   if (view === undefined) throw new DomainError('NOT_FOUND');
-  return view;
+  if (actor.role !== ROLE.trainer) return view;
+  // D469: the acting trainer's own colours for this member, one more query and only for a trainer. The two tables are
+  // hidden from every other acting role by row security, and the body carries them only for a trainer of the member:
+  // `couple_colour` additionally needs a live couple, and is the colour of that very pair.
+  const [mine] = await timed('colours', () => tx.execute<{
+    trains: boolean | null;
+    member_key: ColourKey | null;
+    live_couple: boolean;
+    couple_key: ColourKey | null;
+  }>(sql`
+    select app.actor_trains_member(m.id) as trains, umc.colour_key as member_key,
+           c.id is not null as live_couple, ucc.colour_key as couple_key
+    from app.member_records m
+    left join app.user_member_colours umc on umc.account_id = app.ctx_account() and umc.member_id = m.id
+    left join app.couples c on c.id = m.couple_id and c.unlinked_at is null
+    left join app.user_couple_colours ucc
+      on ucc.account_id = app.ctx_account() and ucc.member_a = c.member_a and ucc.member_b = c.member_b
+    where m.id = ${memberId}::uuid`));
+  if (mine?.trains !== true) return view;
+  return {
+    ...view,
+    trainee_colour: { key: mine.member_key },
+    ...(mine.live_couple ? { couple_colour: { key: mine.couple_key } } : {}),
+  };
 }
