@@ -1,0 +1,270 @@
+import type postgres from 'postgres';
+import type { SetupSpec } from './spec.js';
+
+/** One line of the report. Lines name fields and counts, never a value read from the database (D448: the old details are real). */
+export type StagingStep = { kind: 'keep' | 'change' | 'attention'; what: string };
+
+/**
+ * Everything this command sets or clears, named as the public branch page names it (`app.public_branch_info()` and
+ * `app.public_branches()`, plus the organization's name and the pin's verifier and time, which are not columns of the page
+ * but are cleared with it). `leftovers` checks all of them before the transaction commits, and the DB test
+ * "the public page returns only fields this command covers" compares this list with the functions' real output columns,
+ * so a later migration that adds a public field fails there until it is added here and to `replaceWithMadeUp`.
+ */
+export const PUBLIC_FIELDS: readonly string[] = [
+  'organization_name',
+  'name_he',
+  'name_en',
+  'whatsapp_phone_e164',
+  'address_he',
+  'address_en',
+  'latitude',
+  'longitude',
+  'google_place_id',
+  'location_verified_by_staff_id',
+  'location_verified_at',
+  'reception_phone_e164',
+  'customer_service_phone_e164',
+  'background_media_id',
+  'gallery',
+  // what the page derives from the background photo
+  'background_object_path',
+  'background_content_type',
+  'background_byte_size',
+  'background_small_object_path',
+];
+
+/**
+ * The names of the public fields in `found` that do not hold the made-up value, or are not empty where they must be.
+ * A field missing from `found` counts as a leftover: the check never passes for a value it did not read.
+ */
+export function leftovers(found: Record<string, unknown>, spec: SetupSpec): string[] {
+  const made: Record<string, string> = {
+    organization_name: spec.orgName,
+    name_he: spec.nameHe,
+    name_en: spec.nameEn,
+    whatsapp_phone_e164: spec.whatsapp,
+    address_he: spec.addressHe,
+    address_en: spec.addressEn,
+  };
+  return PUBLIC_FIELDS.filter((name) => {
+    const value = found[name];
+    if (name === 'gallery') return !(Array.isArray(value) && value.length === 0);
+    return value !== (made[name] ?? null);
+  });
+}
+
+class DryRun extends Error {}
+
+type Tx = postgres.TransactionSql;
+
+/**
+ * Replaces the pilot organization's and branch's public details with the made-up ones (D448, issue 132) and retires the
+ * branch photos. One transaction as the database owner; with `apply: false` it rolls back, so the plan and the real run
+ * are the same code. Opening hours and special dates are not touched. An UPDATE runs only for a group whose values
+ * differ, so a second run changes nothing (not even a row's version). No audit row: this is operator maintenance of
+ * made-up data on staging, and `app.audit_log` has no operator-only branch action.
+ */
+export async function replaceWithMadeUp(
+  sql: postgres.Sql,
+  spec: SetupSpec,
+  opts: { apply: boolean },
+): Promise<StagingStep[]> {
+  const steps: StagingStep[] = [];
+  try {
+    await sql.begin(async (tx) => {
+      const [who] = await tx<{ u: string }[]>`select session_user::text as u`;
+      if (who?.u !== 'postgres') throw new Error('NOT_OWNER');
+      const [branch] = await tx<{ name_he: string; name_en: string | null; whatsapp: string | null }[]>`
+        select name_he, name_en, whatsapp_phone_e164 as whatsapp from app.branches
+         where id = ${spec.branchId} and organization_id = ${spec.orgId}`;
+      if (branch === undefined) throw new Error('NO_BRANCH');
+
+      await organization(tx, spec, steps);
+      await branchNames(tx, spec, branch, steps);
+      const retire = await profile(tx, spec, steps);
+      await verify(tx, spec, retire);
+      await otherBranches(tx, spec, steps);
+      if (!opts.apply) throw new DryRun();
+    });
+  } catch (e) {
+    if (!(e instanceof DryRun)) throw e;
+  }
+  return steps;
+}
+
+function group(steps: StagingStep[], what: string, changed: boolean): void {
+  steps.push({ kind: changed ? 'change' : 'keep', what });
+}
+
+async function organization(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<void> {
+  const [row] = await tx<{ name: string }[]>`select name from app.organizations where id = ${spec.orgId}`;
+  const changed = row?.name !== spec.orgName;
+  if (changed) await tx`update app.organizations set name = ${spec.orgName} where id = ${spec.orgId}`;
+  group(steps, 'organization name', changed);
+}
+
+async function branchNames(
+  tx: Tx,
+  spec: SetupSpec,
+  found: { name_he: string; name_en: string | null; whatsapp: string | null },
+  steps: StagingStep[],
+): Promise<void> {
+  const changed = found.name_he !== spec.nameHe || found.name_en !== spec.nameEn || found.whatsapp !== spec.whatsapp;
+  if (changed) {
+    await tx`
+      update app.branches set name_he = ${spec.nameHe}, name_en = ${spec.nameEn}, whatsapp_phone_e164 = ${spec.whatsapp}
+       where id = ${spec.branchId} and organization_id = ${spec.orgId}`;
+  }
+  group(steps, 'branch names and WhatsApp number', changed);
+}
+
+type ProfileRow = {
+  address_he: string;
+  address_en: string;
+  has_pin: boolean;
+  has_place: boolean;
+  has_phones: boolean;
+  background: string | null;
+  gallery: string[];
+};
+
+/**
+ * The branch profile and photos. Order as the API's branch-profile routes (`apps/api/src/branch-info/save.ts`): lock the
+ * media rows, unlink them from the profile, then retire them. Returns the media ids that were linked, for the check.
+ */
+async function profile(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<string[]> {
+  const [row] = await tx<ProfileRow[]>`
+    select address_he, address_en,
+           (latitude is not null or longitude is not null or location_verified_by_staff_id is not null
+            or location_verified_at is not null) as has_pin,
+           google_place_id is not null as has_place,
+           (reception_phone_e164 is not null or customer_service_phone_e164 is not null) as has_phones,
+           background_media_id::text as background,
+           gallery_media_ids::text[] as gallery
+      from app.branch_profiles where organization_id = ${spec.orgId} and branch_id = ${spec.branchId}`;
+  const what = 'branch profile (address, phones, map pin, place id, photo links)';
+  if (row === undefined) {
+    // No profile row: the branch has no public page, so there is nothing to replace or retire.
+    group(steps, what, false);
+    group(steps, 'branch photos (0 retired)', false);
+    return [];
+  }
+
+  const linked = [...(row.background === null ? [] : [row.background]), ...row.gallery];
+  const withSmall = linked.length === 0 ? [] : await smallVersionsOf(tx, linked);
+  const media = [...linked, ...withSmall];
+  if (media.length > 0) {
+    // Same lock the API takes before it moves media rows (`lockMedia`).
+    await tx`select 1 from app.media_objects where id = any(${tx.array(media)}::uuid[]) order by id for update`;
+  }
+
+  const changed =
+    row.address_he !== spec.addressHe ||
+    row.address_en !== spec.addressEn ||
+    row.has_pin ||
+    row.has_place ||
+    row.has_phones ||
+    row.background !== null ||
+    row.gallery.length > 0;
+  if (changed) {
+    // The coordinates and who/when verified them are cleared in this one statement: the table requires them to be null together.
+    await tx`
+      update app.branch_profiles
+         set address_he = ${spec.addressHe}, address_en = ${spec.addressEn},
+             latitude = null, longitude = null, google_place_id = null,
+             location_verified_by_staff_id = null, location_verified_at = null,
+             reception_phone_e164 = null, customer_service_phone_e164 = null,
+             background_media_id = null, gallery_media_ids = '{}'::uuid[]
+       where organization_id = ${spec.orgId} and branch_id = ${spec.branchId}`;
+  }
+  group(steps, what, changed);
+
+  let retired = 0;
+  if (linked.length > 0) {
+    // The statement of `retireMedia` in apps/api/src/media/uploads.ts: only rows still `attached`, and each row's small version.
+    const done = await tx`
+      update app.media_objects set state = 'retired', retired_at = now()
+       where state = 'attached'
+         and (id = any(${tx.array(linked)}::uuid[])
+              or id in (select small_media_id from app.media_objects
+                         where id = any(${tx.array(linked)}::uuid[]) and small_media_id is not null))`;
+    retired = done.count;
+  }
+  group(steps, `branch photos (${retired} retired)`, retired > 0);
+  return media;
+}
+
+async function smallVersionsOf(tx: Tx, ids: string[]): Promise<string[]> {
+  const rows = await tx<{ id: string }[]>`
+    select small_media_id::text as id from app.media_objects
+     where id = any(${tx.array(ids)}::uuid[]) and small_media_id is not null`;
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Reads back what the public page serves and every photo that was linked; anything that is not the made-up value or empty
+ * throws, which rolls the whole run back. Error text names fields and counts only.
+ */
+async function verify(tx: Tx, spec: SetupSpec, media: string[]): Promise<void> {
+  const [org] = await tx<{ name: string }[]>`select name from app.organizations where id = ${spec.orgId}`;
+  const [br] = await tx<{ name_he: string; name_en: string | null; whatsapp: string | null }[]>`
+    select name_he, name_en, whatsapp_phone_e164 as whatsapp from app.branches where id = ${spec.branchId}`;
+  const [p] = await tx<Record<string, unknown>[]>`
+    select address_he, address_en, latitude, longitude, google_place_id, location_verified_by_staff_id,
+           location_verified_at, reception_phone_e164, customer_service_phone_e164, background_media_id,
+           gallery_media_ids::text[] as gallery
+      from app.branch_profiles where organization_id = ${spec.orgId} and branch_id = ${spec.branchId}`;
+  const [page] = await tx<Record<string, unknown>[]>`
+    select background_object_path, background_content_type, background_byte_size, background_small_object_path
+      from app.public_branch_info(${spec.branchId})`;
+  // Without a profile row there is no public page: those fields cannot leak, so they are read as the made-up values.
+  const none = {
+    address_he: spec.addressHe,
+    address_en: spec.addressEn,
+    latitude: null,
+    longitude: null,
+    google_place_id: null,
+    location_verified_by_staff_id: null,
+    location_verified_at: null,
+    reception_phone_e164: null,
+    customer_service_phone_e164: null,
+    background_media_id: null,
+    gallery: [],
+  };
+  const found: Record<string, unknown> = {
+    organization_name: org?.name ?? null,
+    name_he: br?.name_he ?? null,
+    name_en: br?.name_en ?? null,
+    whatsapp_phone_e164: br?.whatsapp ?? null,
+    ...(p ?? none),
+    background_object_path: page?.['background_object_path'] ?? null,
+    background_content_type: page?.['background_content_type'] ?? null,
+    background_byte_size: page?.['background_byte_size'] ?? null,
+    background_small_object_path: page?.['background_small_object_path'] ?? null,
+  };
+  const names = leftovers(found, spec);
+  if (names.length > 0) throw new Error(`VERIFY_FAILED ${names.join(',')}`);
+
+  if (media.length > 0) {
+    const rows = await tx<{ state: string }[]>`
+      select state from app.media_objects where id = any(${tx.array(media)}::uuid[])`;
+    const open = rows.filter((r) => r.state !== 'retired' && r.state !== 'removed').length;
+    if (open > 0) throw new Error(`VERIFY_FAILED photos not retired: ${open} of ${media.length}`);
+  }
+}
+
+/** Reports, never changes, every other active branch of a non-demo organization: it is public too (ids only, no names). */
+async function otherBranches(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<void> {
+  const rows = await tx<{ branch_id: string; organization_id: string }[]>`
+    select b.id::text as branch_id, b.organization_id::text as organization_id
+      from app.branches b join app.organizations o on o.id = b.organization_id
+     where b.status = 'active' and not o.is_demo and b.id <> ${spec.branchId}
+     order by b.organization_id, b.id`;
+  for (const r of rows) {
+    steps.push({
+      kind: 'attention',
+      what: `other active branch ${r.branch_id} of organization ${r.organization_id} is public and was not changed`,
+    });
+  }
+}
