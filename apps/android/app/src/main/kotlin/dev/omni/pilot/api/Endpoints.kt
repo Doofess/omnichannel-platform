@@ -310,6 +310,17 @@ suspend fun ApiClient.setTypeColour(typeId: String, key: Key?) =
 suspend fun ApiClient.setAppointmentColour(appointmentId: String, key: Key?) =
     unit("PUT", "/appointments/${enc(appointmentId)}/my-colour", colourBody(key), JsonObject.serializer())
 
+/**
+ * The trainer's private colour for one trainee (D469): the acting role and no version; the last write wins, and the
+ * server ignores the key every non-GET call carries. `null` clears.
+ */
+suspend fun ApiClient.setMemberColour(branchId: String, role: ActingRole, memberId: String, key: Key?) =
+    unit("PUT", memberPath(branchId, memberId, "/my-colour"), colourBody(key), JsonObject.serializer(), role = role)
+
+/** The trainer's private colour for a linked couple, by the live link id; a stale id answers 404. */
+suspend fun ApiClient.setCoupleColour(branchId: String, role: ActingRole, coupleId: String, key: Key?) =
+    unit("PUT", branchPath(branchId, "/couples/${enc(coupleId)}/my-colour"), colourBody(key), JsonObject.serializer(), role = role)
+
 suspend fun ApiClient.appointmentContact(branchId: String, role: ActingRole, id: String): AppointmentContact =
     one("GET", appointmentPath(branchId, id, "/contact"), AppointmentContact.serializer(), role = role)
 

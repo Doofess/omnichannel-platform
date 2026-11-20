@@ -1,6 +1,7 @@
 package dev.omni.pilot.members
 
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.appointments.member.MemberFixtures
@@ -17,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -213,5 +215,74 @@ class MemberPageViewModelTest {
         assertTrue(model.confirm())
         assertEquals(2, fake.requestsTo("POST", stop).size)
         assertTrue(fake.requestsTo("POST", stop)[1].body.contains("\"expected_version\":4"))
+    }
+
+    private fun withColours(json: String, trainee: String? = """{"key":"green"}""", couple: String? = null): String =
+        json.removeSuffix("}") + (trainee?.let { ""","trainee_colour":$it""" } ?: "") + (couple?.let { ""","couple_colour":$it""" } ?: "") + "}"
+
+    private suspend fun loaded(json: String): MemberPageViewModel {
+        program(json)
+        val v = vm(ActingRole.trainer)
+        v.load()
+        return v
+    }
+
+    @Test fun `pickSendsPutWithRoleAndReloads`() = runBlocking {
+        val v = loaded(withColours(MemberPageFixtures.json()))
+        fake.on("PUT", "$memberPath/my-colour", Answer.Reply(204, ""))
+        val before = AppointmentChanges.version.value
+        v.openTraineeColour()
+        assertTrue(v.traineeColourOpen.value)
+        v.pickTraineeColour(Key.GREEN)!!.join()
+        assertFalse(v.traineeColourOpen.value)
+        val put = fake.requestsTo("PUT", "$memberPath/my-colour").single()
+        assertEquals("""{"colour_key":"green"}""", put.body)
+        assertEquals("trainer", put.headers["x-acting-role"])
+        assertEquals(2, fake.requestsTo("GET", memberPath).size)
+        assertTrue(AppointmentChanges.version.value > before)
+        assertNull(v.state.value.error)
+    }
+
+    @Test fun `defaultSendsNull`() = runBlocking {
+        val v = loaded(withColours(MemberPageFixtures.json()))
+        fake.on("PUT", "$memberPath/my-colour", Answer.Reply(204, ""))
+        v.pickTraineeColour(null)!!.join()
+        assertEquals("""{"colour_key":null}""", fake.requestsTo("PUT", "$memberPath/my-colour").single().body)
+    }
+
+    @Test fun `failureShowsTheErrorBanner`() = runBlocking {
+        val v = loaded(withColours(MemberPageFixtures.json()))
+        fake.on("PUT", "$memberPath/my-colour", Answer.problem(500, "INTERNAL"))
+        v.pickTraineeColour(Key.BLUE)!!.join()
+        assertNotNull(v.state.value.error)
+        assertEquals(2, fake.requestsTo("GET", memberPath).size)
+        assertEquals("m1", v.state.value.member?.id)
+    }
+
+    @Test fun `pickCoupleSendsPutToTheCoupleAndReloads`() = runBlocking {
+        val v = loaded(withColours(MemberPageFixtures.json(partner = "m2" to "Gili"), couple = """{"key":null}"""))
+        fake.on("PUT", "/branches/b1/couples/c1/my-colour", Answer.Reply(204, ""))
+        val before = AppointmentChanges.version.value
+        v.openCoupleColour()
+        assertTrue(v.coupleColourOpen.value)
+        v.pickCoupleColour(Key.PETROL)!!.join()
+        assertFalse(v.coupleColourOpen.value)
+        val put = fake.requestsTo("PUT", "/branches/b1/couples/c1/my-colour").single()
+        assertEquals("""{"colour_key":"petrol"}""", put.body)
+        assertEquals("trainer", put.headers["x-acting-role"])
+        assertEquals(2, fake.requestsTo("GET", memberPath).size)
+        assertTrue(AppointmentChanges.version.value > before)
+    }
+
+    @Test fun `coupleNotFoundReloadsAndShowsTheErrorBanner`() = runBlocking {
+        val v = loaded(withColours(MemberPageFixtures.json(partner = "m2" to "Gili"), couple = """{"key":null}"""))
+        fake.on("PUT", "/branches/b1/couples/c1/my-colour", Answer.problem(404, "NOT_FOUND"))
+        // The couple was unlinked meanwhile: the re-read comes back without it.
+        fake.on("GET", memberPath, Answer.ok(withColours(MemberPageFixtures.json())))
+        v.openCoupleColour()
+        v.pickCoupleColour(Key.PETROL)!!.join()
+        assertNotNull(v.state.value.error)
+        assertNull(v.state.value.member?.partner)
+        assertNull(v.state.value.member?.couple_colour)
     }
 }

@@ -69,4 +69,26 @@ class ColourEndpointsTest {
         assertEquals(Key("mauve"), t.colour.key)
         assertEquals("default", t.colour.source.value)
     }
+
+    @Test fun `setMemberColour sends PUT with the acting role`() = runBlocking {
+        val path = "/branches/b1/members/m1/my-colour"
+        fake.on("PUT", path, Answer.Reply(204, ""))
+        fake.api.setMemberColour("b1", ActingRole.trainer, "m1", Key.GREEN)
+        fake.api.setMemberColour("b1", ActingRole.trainer, "m1", null)
+        val calls = fake.requestsTo("PUT", path)
+        assertEquals("""{"colour_key":"green"}""", calls[0].body)
+        assertEquals("""{"colour_key":null}""", calls[1].body)
+        for (c in calls) {
+            assertEquals("trainer", c.headers["x-acting-role"])
+        }
+    }
+
+    @Test fun `setCoupleColour sends PUT to the couple`() = runBlocking {
+        val path = "/branches/b1/couples/c1/my-colour"
+        fake.on("PUT", path, Answer.Reply(204, ""))
+        fake.api.setCoupleColour("b1", ActingRole.trainer, "c1", Key.PETROL)
+        val call = fake.requestsTo("PUT", path).single()
+        assertEquals("""{"colour_key":"petrol"}""", call.body)
+        assertEquals("trainer", call.headers["x-acting-role"])
+    }
 }
