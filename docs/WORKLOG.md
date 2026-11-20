@@ -5806,3 +5806,30 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #157, branch `docs/staging-details-applied`; this entry's commit follows `f8403ef6`.
+
+## November 20, 2026 — Claude — PR #157 review round 4 (the record of the staging apply)
+
+**Changed**
+- `docs/INFRASTRUCTURE.md`: the space after the bold lead-in of the November 7 paragraph is back (round 3 dropped it; Claude's error), and the lead-in is shorter and names the paragraph it points to.
+- `docs/STATUS.md`: the staging summary near the top gives the November 20 state beside the November 7 one (migrations through `20261119000100`, the API at `main` `0a2f2b5d`, a signed-in trainee-list run), taken from the L28 line of the same file; the branch-setup paragraph says the two rows hold made-up details since November 20; the D482 line names issue #158.
+- `docs/DECISIONS.md`: in D448 the November 17 plan stands in square brackets, marked as carried out differently, with its wording kept.
+- `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #157 at `c9929cb5`: six findings, each checked against the documents. Five fixed above.
+- Not changed: the first entry of this PR says the failing test "fails only in a worktree under the repository folder" (append-only log). The round 3 entry, issue #158 and now `docs/STATUS.md` carry the narrower wording: it failed in every local run from this worktree, and the cause is not established.
+- User, 2026-11-20, asked after the fourth review found two things that were wrong (the dropped space, the out-of-date staging summary): "Fix, last review, firm stop (Recommended)": fix all six, one more review, then the merge by admin bypass after the local CI run unless that review finds a false statement about the staging change or a mistake this PR itself introduced; out-of-date sentences in older lines go into one issue, not another round.
+
+**Verification**
+- Documents only. `find_invisible.py` on the changed files: 0 files with invisible characters.
+- The November 20 figures in the staging summary are copied from the L28 line of `docs/STATUS.md`; staging was not read again for them.
+- A local CI run started on `c9929cb5` was stopped when this round changed the head; nothing was posted for it.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review of the new head (round 5), a local CI run, the merge under the rule above.
+
+**Commit or PR**
+- PR #157, branch `docs/staging-details-applied`; this entry's commit follows `c9929cb5`.
