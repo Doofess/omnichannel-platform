@@ -26,7 +26,7 @@ export const LANDMARK: SetupSpec = {
   orgId: '4a2a17fc-a4fd-4c79-81e4-c98a60300146',
   orgName: "Gold's Gym",
   branchId: '58f26f81-aa11-4fc0-86d5-c71b0c313e2c',
-  nameHe: "גולד'ס ג'ים לנדמרק",
+  nameHe: "גולדס ג'ים לנדמרק",
   nameEn: "Gold's Gym Landmark",
   whatsapp: '+972547109495',
   timezone: 'Asia/Jerusalem',
