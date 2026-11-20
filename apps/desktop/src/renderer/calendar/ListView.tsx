@@ -10,7 +10,7 @@ import { Spinner } from '../ui/Spinner';
 import { fetchToursOver } from '../tours/api';
 import { useTourText } from '../tours/format';
 import '../tours/tours.css';
-import { appointmentHue } from './AppointmentBlock';
+import { appointmentHue, partyNames } from './AppointmentBlock';
 import { fetchObservances, type ActingRole } from './api';
 import { useDateText } from './dates';
 import { observanceLabel, observancesOn } from './observances';
@@ -218,7 +218,7 @@ export function ListView({
                   {formatRange(a.starts_at, a.ends_at)}
                 </bdi>
                 <span className="lv-name" dir="auto" data-row-name>
-                  {[a.member.display_name, a.partner_display_name].filter(Boolean).join(' + ') || '—'}
+                  {partyNames(a)}
                 </span>
                 <span className="lv-meta" dir="auto">
                   {[lang === 'en' ? (a.type.name_en ?? a.type.name_he) : a.type.name_he, providerId ? null : a.provider.display_name]

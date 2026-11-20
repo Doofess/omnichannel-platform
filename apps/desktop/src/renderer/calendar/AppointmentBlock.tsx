@@ -12,6 +12,9 @@ const TIME_MIN_HEIGHT = 40;
 /** The colour of an appointment's start edge: its type or personal colour, grey once cancelled. */
 export const appointmentHue = (a: Appointment): string => (a.status === 'cancelled' ? 'var(--muted)' : `var(--palette-${a.colour.key})`);
 
+/** Who a block or row names: the member and, for a couples session, the partner ("A + B"); a dash when neither name is known. */
+export const partyNames = (a: Appointment): string => [a.member.display_name, a.partner_display_name].filter(Boolean).join(' + ') || '—';
+
 export function AppointmentBlock({
   laned,
   name,
