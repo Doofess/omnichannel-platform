@@ -24,7 +24,18 @@ function target(user: string): string {
   return `Target: ${u.hostname}:${u.port || '5432'}/${u.pathname.slice(1) || 'postgres'} as ${user}`;
 }
 
+const PROFILE = 'Profile: pilot branch';
+
 describe('branch-setup command', () => {
+  it('uses the real pilot details on a local database when no spec is passed', async () => {
+    const { code, lines } = await run(PLAN, ENV);
+    expect(code).toBe(0);
+    expect(lines[0]).toBe(target(new URL(DATABASE_URL).username));
+    expect(lines[1]).toBe(PROFILE);
+    expect(lines.some((l) => /^(create|keep|differs) branch Gold's Gym Landmark \(/.test(l))).toBe(true);
+    expect(lines.some((l) => l.includes('Example'))).toBe(false);
+  });
+
   it('plans against the local database without showing the phone', async () => {
     const spec = freshSpec();
     const { code, lines } = await run(PLAN, ENV, spec);
@@ -58,7 +69,7 @@ describe('branch-setup command', () => {
   it('refuses a login that is not the database owner', async () => {
     const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: IMPORT_URL }, freshSpec());
     expect(code).toBe(2);
-    expect(lines).toEqual([target('app_operator'), 'Refused: run as the database owner (postgres).']);
+    expect(lines).toEqual([target('app_operator'), PROFILE, 'Refused: run as the database owner (postgres).']);
   });
 
   it('puts SETUP_DATABASE_PASSWORD into the URL intact, whatever characters it has', async () => {
@@ -76,7 +87,7 @@ describe('branch-setup command', () => {
         { ...ENV, SETUP_DATABASE_URL: url.toString(), SETUP_DATABASE_PASSWORD: password },
         freshSpec(),
       );
-      expect(lines).toEqual([target('branch_setup_pw_probe'), 'Refused: run as the database owner (postgres).']);
+      expect(lines).toEqual([target('branch_setup_pw_probe'), PROFILE, 'Refused: run as the database owner (postgres).']);
       expect(lines.join('\n')).not.toContain(password);
       expect(code).toBe(2);
     } finally {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PILOT_REGULAR_HOURS } from '../../booking-domain/test/cases/branch-hours-cases.js';
-import { LANDMARK } from '../src/spec.js';
+import { LANDMARK, STAGING } from '../src/spec.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -30,5 +30,27 @@ describe('LANDMARK', () => {
   it('has fixed uuid ids', () => {
     expect(LANDMARK.orgId).toMatch(UUID);
     expect(LANDMARK.branchId).toMatch(UUID);
+  });
+});
+
+describe('STAGING', () => {
+  it('keeps the ids, timezone and opening hours of LANDMARK', () => {
+    expect(STAGING.orgId).toBe(LANDMARK.orgId);
+    expect(STAGING.branchId).toBe(LANDMARK.branchId);
+    expect(STAGING.timezone).toBe(LANDMARK.timezone);
+    expect(STAGING.hours).toEqual(LANDMARK.hours);
+  });
+
+  it('has the made-up public details', () => {
+    expect(STAGING.orgName).toBe('Example Gym');
+    expect(STAGING.nameHe).toBe('סניף לדוגמה');
+    expect(STAGING.nameEn).toBe('Example Branch');
+    expect(STAGING.whatsapp).toBe('+12025550123');
+    expect(STAGING.addressHe).toBe('רחוב הדוגמה 1, עיר לדוגמה');
+    expect(STAGING.addressEn).toBe('1 Example Street, Example City');
+  });
+
+  it.each(['orgName', 'nameHe', 'nameEn', 'whatsapp', 'addressHe', 'addressEn'] as const)('differs from LANDMARK in %s', (key) => {
+    expect(STAGING[key]).not.toBe(LANDMARK[key]);
   });
 });

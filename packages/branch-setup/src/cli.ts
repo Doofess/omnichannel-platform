@@ -1,17 +1,18 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
-import { checkTarget, parseArgs } from './args.js';
+import { checkTarget, parseArgs, specFor } from './args.js';
 import { normalisePhone } from './phone.js';
 import { runSetup } from './setup.js';
-import { LANDMARK, type SetupSpec } from './spec.js';
+import { STAGING, type SetupSpec } from './spec.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * `pnpm branch-setup plan|apply --manager-name "<name>" [--confirm <8>]`, with SETUP_DATABASE_URL,
  * SETUP_DATABASE_PASSWORD (optional; kept out of the URL so the env file holds only 1Password references),
- * SETUP_MANAGER_PHONE and SETUP_OPERATOR_ID (D369). Returns 0 when done, 2 when refused (usage, confirm, phone,
+ * SETUP_MANAGER_PHONE and SETUP_OPERATOR_ID (D369). Without a `spec` it uses the made-up details on the staging database and the real pilot
+ * details everywhere else (D448). Returns 0 when done, 2 when refused (usage, confirm, phone,
  * operator id, owner) and 1 on a database error. Never prints the phone or the password; before connecting it prints
  * the host, database and user, so a run pointed at the wrong environment shows it.
  */
@@ -19,7 +20,7 @@ export async function main(
   argv: string[],
   env: Record<string, string | undefined>,
   out: (line: string) => void,
-  spec: SetupSpec = LANDMARK,
+  spec?: SetupSpec,
 ): Promise<number> {
   const args = parseArgs(argv);
   if ('error' in args) {
@@ -34,8 +35,9 @@ export async function main(
     out('Refused: SETUP_DATABASE_URL is not a database URL.');
     return 2;
   }
-  if (checkTarget(raw, spec.branchId, args.confirm) !== 'ok') {
-    out(`Refused: add --confirm ${spec.branchId.slice(0, 8)} for a non-local database.`);
+  const use = spec ?? specFor(raw);
+  if (checkTarget(raw, use.branchId, args.confirm) !== 'ok') {
+    out(`Refused: add --confirm ${use.branchId.slice(0, 8)} for a non-local database.`);
     return 2;
   }
   const phone = normalisePhone(env['SETUP_MANAGER_PHONE'] ?? '');
@@ -54,12 +56,13 @@ export async function main(
 
   const database = decodeURIComponent(url.pathname.slice(1)) || 'postgres';
   out(`Target: ${url.hostname}:${url.port || '5432'}/${database} as ${decodeURIComponent(url.username)}`);
+  out(use === STAGING ? 'Profile: staging (made-up details, D448)' : 'Profile: pilot branch');
   const sql = postgres(url.toString(), { max: 1, connect_timeout: 10, onnotice: () => {} });
   try {
     const apply = args.command === 'apply';
-    const steps = await runSetup(sql, spec, { phone, name: args.managerName.trim() }, { apply, operatorId: operatorId.toLowerCase() });
+    const steps = await runSetup(sql, use, { phone, name: args.managerName.trim() }, { apply, operatorId: operatorId.toLowerCase() });
     for (const s of steps) out(`${s.kind} ${s.what}`);
-    out(apply ? `Done. PILOT_BRANCH_ID=${spec.branchId}` : 'Dry run: nothing written. Run again with apply to write.');
+    out(apply ? `Done. PILOT_BRANCH_ID=${use.branchId}` : 'Dry run: nothing written. Run again with apply to write.');
     return 0;
   } catch (e) {
     if (e instanceof Error && e.message === 'NOT_OWNER') {
