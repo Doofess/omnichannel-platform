@@ -5373,3 +5373,92 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** a sixth review of this head, the local CI run, the record, then merge by admin bypass.
 
 **Commit or PR / uncommitted work:** branch `feat/trainee-list-speed`, PR #145, this commit.
+
+## November 20, 2026 — Claude — Issues #142, #146, #147 and #148: local-form phone search, old pre-route middlewares removed, sign-in note inset, perf script host guard (D480, D481)
+
+**Changed:**
+- Issue #142 (D480), `apps/api/src/members/search.ts` (new) and `apps/api/src/routes/members.ts`: the member search also tries a term typed in the Israeli local form as a phone. `localPhonePrefix` drops spaces and hyphens; when what is left is a 0 followed by digits, the 0 becomes `+972` and the stored phone is matched by prefix, as one more bound-parameter arm of the search. The name, stored-phone and client-number arms are unchanged, and the client-number arm still gets the term as typed. Neither app changed: both still send the text as typed. `packages/api-contract/src/members.ts` (comment) and `docs/pilot/DATA_MODEL_AND_API.md` (the `B/members` row) say so.
+- Issue #146, `apps/api/src/auth/actor.ts` and `apps/api/src/auth/session.ts`: `authMiddleware`, `actingRoleMiddleware`, `assertRole` and `resolveSession` are deleted. `apps/api/test/operations.test.ts` no longer mounts its own guards: its test app comes from `createApp`, whose `/api/v1/*` pre-route (`authAndActorMiddleware`) already covers the three test routes. `apps/api/test/desktop-auth.test.ts` checks the real minter's session through `resolveRequest`. `branchOrg` stays (`colours/colours.ts`, `routes/admission.ts`). Older plans, one spec and two migration comments still name the removed functions; they are history and were left.
+- Issue #147, `apps/android/.../ui/Feedback.kt` and `shell/AppRoot.kt`: `BottomFeedbackHost` hosts the note at the bottom of a full-screen box and pads it by the bottom and side `WindowInsets.safeDrawing`; the sign-in routes use it. The signed-in shell's host (the Scaffold's snackbar slot) is unchanged.
+- Issue #148, `scripts/perf/member-list.mts`: an `--api` host other than `127.0.0.1` or `localhost` (or a value that is not a URL) is refused with exit 2 before any request, because the first request asks for a sign-in code. `--explain` uses the same check for the database URL.
+- `docs/DECISIONS.md` D480 and D481, `docs/STATUS.md`.
+
+**Decision source:**
+- D480: the user, 2026-11-20, on issue #142: "On the server (Recommended)". Claude's rulings: spaces and hyphens in the typed number are ignored, and only the leading-0 form is converted (`972…` without a plus is not).
+- D481: the user, 2026-11-20: "Emulator on this PC (Recommended)" for the L28 Frankfurt measurement; it revises Claude's "real phone" ruling in D470. Not run yet.
+- Issues #146, #147 and #148 come from the reviews of PR 144 and PR 145; the user said "work on the issues" (2026-11-20).
+- Issue #147's check of the screens' own bottom action: before sign-in only the phone screen raises the note (its legal line), and that screen's bottom item is the plain "neutral" text, not an action, so no `clearNote` was added.
+
+**D431 pairing:** #147 has no Windows counterpart (the Windows note is not drawn under system bars). #142 needs no change in either app.
+
+**Verification:**
+- Red runs before each fix:
+  - `FeedbackTest > a note at the bottom of an edge to edge box keeps clear of the system bars`: `note bottom 792.0 root bottom 800.0`;
+  - `member-search.test.ts` against a stub: `expected null to be '+972509700'`;
+  - `members.test.ts > a phone typed in the local form (0...) also finds the +972 number; the other arms are unchanged (#142)`: `expected [] to deeply equal [ Array(1) ]`.
+- After, on the working tree against the local Supabase stack:
+  - `pnpm typecheck` exit 0;
+  - `members`, `member-search`, `operations`, `pre-route` and `desktop-auth` test files: 5 files, 112 of 112 tests;
+  - the worker's full `test:api`: 105 files, 1897 of 1897 tests;
+  - `FeedbackTest` 5 of 5 and `AppRootTest` 23 of 23;
+  - `scripts/android-gate.sh`: exit 0, `android: 2463 tests passed`, the debug APK built, drift, Kotlin models, strings and calendar vectors ok.
+- The perf script by hand: `--api https://staging.example`, `--api notaurl` and `--api http://localhost.evil.example:8790` each print the refusal and exit 2; `--api http://127.0.0.1:59999` (nothing listening) gets past the check and fails on the connection (exit 1).
+- Not done by hand: the note on an emulator with three-button navigation; the local-form search typed in either app.
+- The full local run of the CI `check` steps on the commit comes after it and is posted on the PR; it is not in this entry.
+
+**Open questions / blockers:** GitHub Actions is still blocked by the billing limit; the user chose "Admin bypass after local CI" for this PR (2026-11-20). Issue #135 is fixed by PR 144 and is to be closed with a comment.
+
+**Next action:** the pre-merge review of the PR's head, the local CI run, the record, then the merge. After that the L28 Frankfurt measurement on the emulator (D481).
+
+**Commit or PR / uncommitted work:** branch `fix/issues-146-148`, this commit.
+
+## November 20, 2026 — Claude — PR 149 review, round 1: the search reads a phone as people write it; smaller fixes
+
+**Round 1 (head `4e7cf681`):** six findings, all minor, no important bug. Five changed something; one is answered in a code comment.
+
+**Changed:**
+- `apps/api/src/members/search.ts` and `routes/members.ts`: `typedPhonePrefix` (was `localPhonePrefix`) drops more than spaces and hyphens before it reads a phone: any white space (the no-break ones too), dashes, dots, brackets, and the direction marks WhatsApp and contact apps put around a copied number. A number typed with its plus (`+972 50-970…`) is now matched without those separators too; before, only the exact stored form found it. The route adds the arm only when the cleaned number differs from the term as typed. `docs/DECISIONS.md` D480, the `B/members` row in `docs/pilot/DATA_MODEL_AND_API.md` and the contract comment say so.
+- `apps/api/src/routes/members.ts` (comment only): a term such as `0712` finds the client number `0712…` and a phone that starts `071-2…`. The arms are joined with `or` on purpose and the list shows both by name; the behaviour is not changed.
+- `apps/android/.../ui/FeedbackTest.kt`: the inset test also runs in Hebrew, and both runs now check the note's left and right edges exactly (12 dp and 20 dp bars, each on its own side).
+- `scripts/perf/member-list.mts`: `[::1]` counts as this PC, and the script's requests refuse a redirect (`redirect: 'error'`).
+- `apps/api/src/auth/session.ts` (comment only): `resolveRequest` says that two migration comments (`20261108000100`, `20261108000600`) call this step `resolveSession`. Migrations are not edited.
+
+**Decision source:** Claude's rulings, recorded in D480: the wider list of ignored separators, and reading a number typed with its plus the same way. A number with neither a plus nor a leading 0 (`97250…`) is still not read as a phone, since an all-digit term is a client number (D286).
+
+**Verification:**
+- Red before the fix: `member-search.test.ts` two tests (`expected null to be '+972509700000'`) and the route test in `members.test.ts` (`expected [] to deeply equal [ Array(1) ]`).
+- After: `members`, `member-search` and `pre-route` test files 3 files, 35 of 35 tests; `pnpm typecheck` exit 0; `FeedbackTest` 6 of 6. The Hebrew case passed at once: it pins the behaviour, it did not find a bug.
+- The script by hand: `--api http://[::1]:59999` gets past the check and fails on the connection (exit 1); `--api https://staging.example` exits 2 with the refusal. The redirect refusal was not exercised.
+- The Android gate and the full local run of the CI `check` steps on this commit come after it and are posted on the PR.
+
+**Open questions / blockers:** as in the entry above.
+
+**Next action:** review the new head, run the local CI, record, merge.
+
+**Commit or PR / uncommitted work:** branch `fix/issues-146-148`, PR #149, this commit.
+
+## November 20, 2026 — Claude — PR 149 review, round 2: escapes instead of invisible characters in three files
+
+**Changed:**
+- `apps/api/src/members/search.ts`, `apps/api/test/member-search.test.ts` and `apps/api/test/members.test.ts`: the separator characters added in round 1 (no-break spaces, dashes, direction marks) stood in the source as the characters themselves, some of them invisible. They are now written as `\u` escapes; the characters matched and tested are the same. Found while checking round 2's line numbers, not by the review. The cause: the tool that wrote the files turned the escapes into the characters.
+
+**Round 2 (head `21d8c683`):** six findings, all minor; none changed the code.
+- Three name rarer ways to write a phone that the search does not read: `+972 (0)50…`, `00972…`, and a few rarer characters between the numbers (zero-width space, word joiner, Arabic letter mark, Hebrew maqaf). Each gives an empty list, as every local-form number did before this PR. They are issue #150, since rewriting `+9720…` and `00972…` is a choice beyond what D480 lists.
+- The client-number and phone arms joined with `or` (a repeat of round 1): the client-number arm is a prefix match already (`like term%`), so several rows for a short term is how the search works, and D480 says the phone reading is "in addition to" it.
+- `--owner-url` with `?host=`: not so. postgres.js takes the host from its options and then from the URL's own host (`src/index.js`: `o.hostname || o.host || multihost || url.hostname || …`); the query string is never read for it. A URL with two hosts has a host that is not `127.0.0.1`, so the check refuses it.
+- A refused redirect prints no reason: it does. Run against a local server that answers 302, the script prints `[cause]: Error: unexpected redirect` and exits 1.
+
+**Decision source:** none new.
+
+**Verification:**
+- A scan of the files this branch changes finds no invisible or direction-control character, apart from one byte-order mark in `docs/WORKLOG.md` that `main` has too.
+- `members` and `member-search` test files: 2 files, 23 of 23 tests; `pnpm typecheck` exit 0.
+- On the head before this commit (`21d8c683`): `scripts/android-gate.sh` exit 0, `android: 2464 tests passed`; this commit changes no Android file.
+- The redirect refusal, not exercised in the entry above, was run by hand as described.
+- The full local run of the CI `check` steps on this commit comes after it and is posted on the PR.
+
+**Open questions / blockers:** issue #150 (the rarer phone spellings) waits for a decision. Otherwise as in the entries above.
+
+**Next action:** review this head (round 3), run the local CI, record, merge.
+
+**Commit or PR / uncommitted work:** branch `fix/issues-146-148`, PR #149, this commit.

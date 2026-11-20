@@ -11,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -91,8 +90,8 @@ import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.storageClient
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.BottomFeedbackHost
 import dev.omni.pilot.ui.Feedback
-import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -337,7 +336,7 @@ private fun Routed(services: AppServices) {
                 }
             }
         }
-        // The signed-in shell has its own host in its Scaffold; the sign-in routes show a note (a link nothing can open) here.
-        if (!gate.loading && gate.route != GateRoute.Home) FeedbackHost(Modifier.align(Alignment.BottomCenter))
+        // The signed-in shell has its own host in its Scaffold; the sign-in routes show a note (a link nothing can open) here, clear of the system bars.
+        if (!gate.loading && gate.route != GateRoute.Home) BottomFeedbackHost()
     }
 }

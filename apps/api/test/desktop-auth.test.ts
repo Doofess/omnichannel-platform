@@ -8,7 +8,7 @@ import {
   seedStaffActor,
   type Actor,
 } from '../../../tests/integration/db/support/fixtures.js';
-import { resolveSession } from '../src/auth/session.js';
+import { resolveRequest } from '../src/auth/session.js';
 import { deviceDigest, newDeviceToken } from '../src/desktop/devices.js';
 import { supabaseSessionMinter } from '../src/auth/session-minter.js';
 import { DomainError } from '@omni/booking-domain';
@@ -404,13 +404,20 @@ describe.skipIf(SECRET_KEY === undefined)('the real session minter against local
       const claims = decodeJwt(session.access_token);
       expect(claims.sub).toBe(userId);
       expect(typeof claims['session_id']).toBe('string');
-      const info = await resolveSession(db, {
-        sub: userId,
-        sessionId: claims['session_id'] as string,
-        aal: String(claims['aal'] ?? 'aal1'),
-        iat: claims.iat ?? 0,
-        exp: claims.exp ?? 0,
-      });
+      const { session: info, refused } = await resolveRequest(
+        db,
+        {
+          sub: userId,
+          sessionId: claims['session_id'] as string,
+          aal: String(claims['aal'] ?? 'aal1'),
+          iat: claims.iat ?? 0,
+          exp: claims.exp ?? 0,
+        },
+        { kind: 'account' },
+        'GET',
+        '/api/v1/me',
+      );
+      expect(refused).toBeNull();
       expect(info).toMatchObject({ accountId: userId, accessState: 'enabled' });
     } finally {
       await owner`delete from app.session_access where account_id = ${userId}::uuid`;

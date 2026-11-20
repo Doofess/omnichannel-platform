@@ -7,7 +7,7 @@ import postgres from 'postgres';
 import { SignInCodeBody, SignInVerifyBody } from '../../packages/api-contract/src/index.js';
 
 const USAGE = `Usage: npx tsx scripts/perf/member-list.mts [options]
-  --api <url>        API host (default http://127.0.0.1:8790)
+  --api <url>        local API host, 127.0.0.1, localhost or [::1] only (default http://127.0.0.1:8790)
   --phone <e164>     the trainer's phone (default +972509700002)
   --runs <n>         measured runs per request (default 10)
   --explain          also print the member counts and the EXPLAIN plans of the trainee list (local database only)
@@ -48,10 +48,29 @@ if (parsed === null) {
 
 const cfg: Options = parsed;
 
+/** Whether [url] names this PC. Anything that does not parse is not local. */
+function isLocal(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
+  } catch {
+    return false;
+  }
+}
+
+// The first request asks for a sign-in code for --phone. On a deployed host that could send a real WhatsApp code,
+// so nothing is sent anywhere but a local API host (issue 148).
+if (!isLocal(cfg.api)) {
+  console.error('--api only takes a local API host (127.0.0.1, localhost or [::1]): this script asks for a sign-in code.');
+  process.exit(2);
+}
+
 async function call(method: string, path: string, init: { body?: unknown; headers?: Record<string, string> } = {}) {
   const started = performance.now();
   const res = await fetch(`${cfg.api}${path}`, {
     method,
+    // A local host that answers with a redirect is not followed anywhere else.
+    redirect: 'error',
     headers: { ...(init.body === undefined ? {} : { 'content-type': 'application/json' }), ...init.headers },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
@@ -164,8 +183,7 @@ for (const r of requests) {
 
 // 3. EXPLAIN, local only: the trainee list as the API runs it (row policies on) and as the owner (policies off).
 if (cfg.explain) {
-  const host = new URL(cfg.ownerUrl).hostname;
-  if (host !== '127.0.0.1' && host !== 'localhost') {
+  if (!isLocal(cfg.ownerUrl)) {
     console.error('--explain only runs against the local database.');
     process.exit(2);
   }

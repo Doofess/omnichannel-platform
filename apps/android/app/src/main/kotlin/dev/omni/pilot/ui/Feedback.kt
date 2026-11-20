@@ -1,12 +1,19 @@
 package dev.omni.pilot.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
@@ -95,4 +102,13 @@ fun FeedbackHost(modifier: Modifier = Modifier) {
             Banner(text, tone = n.tone, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("feedback"))
         }
     }
+}
+
+/**
+ * [FeedbackHost] at the bottom of a full-screen box that has no Scaffold (the sign-in routes): the activity is edge to
+ * edge, so the note keeps clear of the system bars by [insets] (bottom and sides).
+ */
+@Composable
+fun BoxScope.BottomFeedbackHost(insets: WindowInsets = WindowInsets.safeDrawing) {
+    FeedbackHost(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)))
 }
