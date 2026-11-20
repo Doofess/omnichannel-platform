@@ -38,6 +38,10 @@ export const CouplePartner = z.object({
 });
 export type CouplePartner = z.output<typeof CouplePartner>;
 
+/** Signed read links for one member's photo; `small_url` is null when the picture has no small version (D429). */
+export const MemberPhoto = z.object({ url: z.string(), small_url: z.string().nullable(), expires_at: z.string() });
+export type MemberPhoto = z.output<typeof MemberPhoto>;
+
 /**
  * A member as the actor may see them. `credit` is null for a receptionist and for a trainer who is not the member's
  * current trainer (D133). `counselling_credit` (plan 21) is shown to receptionists, consultants, managers and the member
@@ -100,11 +104,47 @@ export const Member = z.object({
   age: z.number().int().nullable().optional(),
   birth_date: z.string().optional(),
   email: z.string().optional(),
+  /**
+   * The member's own photo (D464), signed links. Only the member reading themself gets the key (null when there is no
+   * photo, or left out when the photo exists but its links could not be made now); every other viewer, staff included,
+   * gets it left out. Staff read photos through `GET /members/photos`. Last, after the details.
+   */
+  photo: MemberPhoto.nullable().optional(),
 });
 export type Member = z.output<typeof Member>;
 
 export const MemberList = OkList(Member);
 export type MemberList = z.output<typeof MemberList>;
+
+/** The most member ids one `GET /members/photos` call takes. */
+export const MEMBER_PHOTOS_MAX = 50;
+
+/**
+ * `PUT /members/me/photo`, acting role `member`: the member's own photo, or null to remove it. `photo_media_id` is a
+ * pending upload of purpose `member_photo` made by this member; the small version is read from the database, never named.
+ */
+export const MemberPhotoBody = z.strictObject({
+  photo_media_id: z.guid().nullable(),
+  expected_version: z.number().int().min(0),
+});
+export type MemberPhotoBody = z.output<typeof MemberPhotoBody>;
+
+/** `GET /members/photos?ids=`: 1 to 50 member ids, comma separated; repeated ids count towards the 50. */
+export const MemberPhotosQuery = z.strictObject({
+  ids: z
+    .string()
+    .refine((v) => {
+      const parts = v.split(',');
+      return parts.length >= 1 && parts.length <= MEMBER_PHOTOS_MAX && parts.every((p) => z.guid().safeParse(p).success);
+    }, `Must be 1 to ${MEMBER_PHOTOS_MAX} member ids separated by commas.`),
+});
+export type MemberPhotosQuery = z.output<typeof MemberPhotosQuery>;
+
+/** One member's photo links; a member without a photo has no entry. */
+export const MemberPhotoEntry = MemberPhoto.extend({ member_id: z.string() });
+export type MemberPhotoEntry = z.output<typeof MemberPhotoEntry>;
+export const MemberPhotoList = OkList(MemberPhotoEntry);
+export type MemberPhotoList = z.output<typeof MemberPhotoList>;
 
 /**
  * The phone is checked by hand first (a malformed number is PHONE_INVALID), then the client number (CLIENT_NUMBER_INVALID);

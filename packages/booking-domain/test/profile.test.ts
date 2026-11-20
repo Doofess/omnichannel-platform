@@ -52,7 +52,7 @@ describe('upload request rules (plan 16)', () => {
 });
 
 describe('small picture versions (D429)', () => {
-  const PICTURES = ['staff_photo', 'staff_background', 'branch_background', 'branch_gallery'] as const;
+  const PICTURES = ['staff_photo', 'staff_background', 'branch_background', 'branch_gallery', 'member_photo'] as const;
 
   it('holds the small limits and a JPEG-only rule for each small purpose', () => {
     expect(SMALL_MEDIA).toEqual({ maxEdgePx: 480, maxBytes: 262_144 });
@@ -61,9 +61,9 @@ describe('small picture versions (D429)', () => {
     }
   });
 
-  it('smallPurposeOf names the small purpose of the four pictures and nothing else', () => {
+  it('smallPurposeOf names the small purpose of the five pictures and nothing else', () => {
     for (const p of PICTURES) expect(smallPurposeOf(p)).toBe(`${p}_small`);
-    for (const p of ['certificate_file', 'certificate_preview', 'staff_photo_small', 'branch_gallery_small'] as const) {
+    for (const p of ['certificate_file', 'certificate_preview', 'staff_photo_small', 'member_photo_small'] as const) {
       expect(smallPurposeOf(p)).toBeNull();
     }
   });

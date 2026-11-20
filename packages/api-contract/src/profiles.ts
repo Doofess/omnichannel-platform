@@ -22,6 +22,7 @@ export const MEDIA_PURPOSES = [
   'certificate_preview',
   'branch_background',
   'branch_gallery',
+  'member_photo',
 ] as const;
 export const MEDIA_CONTENT_TYPES = ['image/jpeg', 'image/png', 'application/pdf'] as const;
 export const CARD_ROLES = ['trainer', 'consultant'] as const;

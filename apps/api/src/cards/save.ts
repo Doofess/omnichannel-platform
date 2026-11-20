@@ -6,7 +6,7 @@ import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, VersionConflictError } from '../http/problem.js';
 import { attachMedia, retireMedia, verifyUpload } from '../media/uploads.js';
 import type { ObjectStore } from '../media/store.js';
-import { cardAccess, cardRow, readCard, teamMember, type CardAccess, type CardData, type CardRow } from './load.js';
+import { cardAccess, cardRow, cardSubject, readCard, type CardAccess, type CardData, type CardRow } from './load.js';
 
 // Writing a staff card (plan 16, Task 4; D207, D229-D231; rulings 1, 3, 4 and 10). Who may write is checked first
 // (`authorize`): the card's owner or a manager with a write grant, for a staff member on the team. A new file is looked at
@@ -27,7 +27,7 @@ export async function authorize(
   if (writer[0]?.ok !== true) throw new DomainError('FORBIDDEN');
   const access = await cardAccess(tx, actor, staffId);
   if (!access.privileged || access.viewerStaffId === null) throw new DomainError('FORBIDDEN');
-  if ((await teamMember(tx, staffId)) === null) throw new DomainError('NOT_FOUND');
+  if ((await cardSubject(tx, actor, access, staffId)) === null) throw new DomainError('NOT_FOUND');
   if (!access.isOwner && reason === undefined) {
     throw new InvalidRequestError([{ field: 'reason', message: "Required when editing another staff member's card." }]);
   }

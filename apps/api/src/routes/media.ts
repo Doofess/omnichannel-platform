@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { MEDIA_CONTENT_TYPES, UploadBody } from '@omni/api-contract';
-import { DomainError, checkSmallUpload, checkUploadRequest, smallPurposeOf, type MediaPurpose, ROLE } from '@omni/booking-domain';
+import { DomainError, checkSmallUpload, checkUploadRequest, smallPurposeOf, type MediaPurpose, ROLE, STAFF_ROLES } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
@@ -13,8 +13,17 @@ import type { ActingRole } from '../db/client.js';
 // pending row and a URL to PUT the bytes to. Nothing is trusted until verifyUpload/attachMedia look at the object.
 
 const BRANCH_PURPOSES: readonly MediaPurpose[] = ['branch_background', 'branch_gallery'];
-/** Card files are a trainer's or consultant's own, or a manager-family role's. */
-const mayUploadCardFile = (role: ActingRole): boolean => role === ROLE.trainer || role === ROLE.consultant || mayManageCards(role);
+const STAFF: ReadonlySet<string> = new Set(STAFF_ROLES);
+/**
+ * Card files. Every staff acting role may reserve a photo or a certificate file for its own card (ruling 7 of the
+ * first-sign-in plan); the background stays with the trainer, the consultant and the manager family, as before. Whose card a
+ * file ends up on is decided when the card is saved (cards/save.ts: the owner, or a manager with a reason).
+ */
+const OWN_CARD_PURPOSES: readonly MediaPurpose[] = ['staff_photo', 'certificate_file', 'certificate_preview'];
+const mayUploadCardFile = (role: ActingRole, purpose: MediaPurpose): boolean =>
+  OWN_CARD_PURPOSES.includes(purpose)
+    ? STAFF.has(role)
+    : role === ROLE.trainer || role === ROLE.consultant || mayManageCards(role);
 
 export function mediaRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
@@ -35,8 +44,16 @@ export function mediaRoutes(deps: AppDeps): Hono<AppEnv> {
     }
     const body = parseBody(raw, UploadBody);
 
-    // Branch page files are the manager's; card files are the trainer's or consultant's own (or a manager's).
-    const allowed = BRANCH_PURPOSES.includes(body.purpose) ? hasPermission(actor.role, 'branch.hours_and_info') : mayUploadCardFile(actor.role);
+    // Branch page files are the manager's; card files are staff's own (or a manager's); a member photo is the acting role
+    // member's alone and a member reserves nothing else (the insert policy would let staff reserve a member photo).
+    const allowed =
+      body.purpose === 'member_photo'
+        ? actor.role === ROLE.member
+        : actor.role === ROLE.member
+          ? false
+          : BRANCH_PURPOSES.includes(body.purpose)
+            ? hasPermission(actor.role, 'branch.hours_and_info')
+            : mayUploadCardFile(actor.role, body.purpose);
     if (!allowed) throw new DomainError('FORBIDDEN');
     if (!checkUploadRequest(body.purpose, body.content_type, body.byte_size).ok) throw new DomainError('MEDIA_INVALID');
     // A small version belongs to the four picture purposes only, and is a JPEG of 1..262,144 bytes.
@@ -50,7 +67,12 @@ export function mediaRoutes(deps: AppDeps): Hono<AppEnv> {
     if (orgId === undefined || branchId === undefined) throw new DomainError('FORBIDDEN');
 
     return runIdempotent(c, 'media.upload', body, async (tx) => {
-      const writer = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_is_staff(true) as ok`);
+      // The writer is a staff member with a write grant or, for a member photo, a member of the branch.
+      const writer = await tx.execute<{ ok: boolean | null }>(
+        body.purpose === 'member_photo'
+          ? sql`select (app.actor_member_id() is not null) as ok`
+          : sql`select app.actor_is_staff(true) as ok`,
+      );
       if (writer[0]?.ok !== true) throw new DomainError('FORBIDDEN');
 
       // With a small version the small row goes in first, so the main row can point at it (D429).

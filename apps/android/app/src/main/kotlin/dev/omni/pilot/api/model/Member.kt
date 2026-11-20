@@ -32,4 +32,5 @@ data class Member(
     val age: Int? = null,
     val birth_date: String? = null,
     val email: String? = null,
+    val photo: MemberPhoto? = null,
 )

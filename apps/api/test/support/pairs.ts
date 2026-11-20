@@ -8,7 +8,7 @@ import { tokenFor } from './harness.js';
 // D429 tests: a picture and its small version reserved through the real upload route, then written to the in-memory
 // store, so every later step (save, read, retire) runs on rows the API itself made.
 
-export type PairPurpose = 'staff_photo' | 'staff_background' | 'branch_background' | 'branch_gallery';
+export type PairPurpose = 'staff_photo' | 'staff_background' | 'branch_background' | 'branch_gallery' | 'member_photo';
 
 export interface Pair {
   id: string;

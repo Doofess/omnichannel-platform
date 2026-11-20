@@ -5,6 +5,8 @@ import {
   FreeWorkoutBody,
   ExtendExpiryBody,
   MemberListQuery,
+  MemberPhotoBody,
+  MemberPhotosQuery,
   MemberPageQuery,
   MembershipExpiryBody,
   PHONE_E164,
@@ -37,6 +39,8 @@ import { memberPurchases } from '../sales/history.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
 import { typedPhonePrefix } from '../members/search.js';
 import { registerMember } from '../members/register.js';
+import { photoRows, preparePhoto, setMyPhoto, signPhotos, withOwnPhoto, type StoredPhotoResult } from '../members/photo.js';
+import type { Prepared } from '../cards/save.js';
 import { revokeAdmission, setActivity, setMembershipExpiry } from '../members/status.js';
 import { nowOf, ts } from './booking-read.js';
 import { hasPermission, requirePermission, mayHandleConsultants, seesWorkoutCredit } from '../auth/permissions.js';
@@ -49,6 +53,7 @@ import type { ActingRole } from '../db/client.js';
 // credit is projected in members/project.ts.
 
 const STAFF: ReadonlySet<string> = new Set(STAFF_ROLES);
+const dateNow = (deps: AppDeps): Date => deps.now?.() ?? new Date();
 
 export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
@@ -122,12 +127,51 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return okList(c, result.rows, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
   });
 
+  // The photos of up to 50 members in one call (D464): the rows the viewer's policies show, signed in one store call. A
+  // member viewer's policies show only themself. Registered before `/members/:id`, or `photos` would match as an id.
+  routes.get('/branches/:branch_id/members/photos', async (c) => {
+    const actor = c.get('actor');
+    if (!STAFF.has(actor.role) && actor.role !== ROLE.member) throw new DomainError('FORBIDDEN');
+    const query = parseQuery(c.req.query(), MemberPhotosQuery);
+    const ids = [...new Set(query.ids.split(',').map((id) => id.toLowerCase()))];
+    const now = nowOf(deps);
+    const rows = await withActor(deps.db, actor, (tx) => photoRows(tx, ids));
+    const data = await signPhotos(deps.store, rows, ids, dateNow(deps));
+    return okList(c, data, { next_cursor: null, has_more: false, as_of: ts(now) });
+  });
+
+  // The member's own photo, acting role member only; the member is the session's, never the request's.
+  routes.put('/branches/:branch_id/members/me/photo', async (c) => {
+    const actor = c.get('actor');
+    if (actor.role !== ROLE.member) throw new DomainError('FORBIDDEN');
+    const body = parseBody(await jsonObject(c), MemberPhotoBody);
+    return runIdempotent<StoredPhotoResult, Prepared>(
+      c,
+      'member.photo',
+      body,
+      async (tx, _operationId, prepared) => {
+        const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+        return { status: 200, data: await setMyPhoto(tx, actor, body, prepared, today) };
+      },
+      {
+        prepare: (tx) => preparePhoto(tx, actor, deps.store, body),
+        render: (stored) => withOwnPhoto(deps.store, stored, dateNow(deps)),
+      },
+    );
+  });
+
   routes.get('/branches/:branch_id/members/:id', async (c) => {
     const actor = c.get('actor');
     const id = idParam(c);
     const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
-    const member = await withActor(deps.db, actor, (tx) => loadMemberView(tx, actor, id, today));
-    return ok(c, member);
+    const found = await withActor(deps.db, actor, async (tx) => {
+      const member = await loadMemberView(tx, actor, id, today);
+      // Only the member reading themself gets the photo: a member viewer is never shown another member's row.
+      const photo = actor.role === ROLE.member ? ((await photoRows(tx, [member.id]))[0]?.row ?? null) : undefined;
+      return { member, photo };
+    });
+    if (found.photo === undefined) return ok(c, found.member);
+    return ok(c, await withOwnPhoto(deps.store, { member: found.member, photo: found.photo }, dateNow(deps)));
   });
 
   routes.post('/branches/:branch_id/members', async (c) => {

@@ -115,8 +115,10 @@ describe('POST /branches/:branch_id/media-uploads', () => {
     expect((await requestUpload(manager, 'manager', { ...photo, purpose: 'branch_gallery' })).status).toBe(201);
   });
 
-  it('a receptionist requesting a staff photo and a trainer requesting a gallery photo get FORBIDDEN', async () => {
-    expectProblem(await requestUpload(receptionist, 'receptionist', photo), 403, 'FORBIDDEN');
+  it('a receptionist may request a staff photo for their own card (ruling 7) but not a background; a trainer requesting a gallery photo gets FORBIDDEN', async () => {
+    expect((await requestUpload(receptionist, 'receptionist', photo)).status).toBe(201);
+    expectProblem(await requestUpload(receptionist, 'receptionist', { ...photo, purpose: 'staff_background' }), 403, 'FORBIDDEN');
+    expectProblem(await requestUpload(receptionist, 'receptionist', { ...photo, purpose: 'branch_gallery' }), 403, 'FORBIDDEN');
     expectProblem(await requestUpload(trainer, 'trainer', { ...photo, purpose: 'branch_gallery' }), 403, 'FORBIDDEN');
     expectProblem(await requestUpload(trainer, 'trainer', { ...photo, purpose: 'branch_background' }), 403, 'FORBIDDEN');
   });
