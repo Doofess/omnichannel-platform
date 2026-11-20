@@ -5777,3 +5777,32 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #157, branch `docs/staging-details-applied`, the commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #157 review round 3 (the record of the staging apply)
+
+**Changed**
+- `docs/STATUS.md`: the staging summary near the top says the organization and branch rows hold made-up details since November 20, 2026.
+- `docs/INFRASTRUCTURE.md`: the November 7 paragraph points to the paragraph on the made-up details.
+- `docs/DECISIONS.md`: D448's "not done yet" sentence is marked as written on November 17 and no longer the state.
+- `docs/pilot/DESKTOP_RELEASE.md`: the note on the time the real record was readable says that its start is not known exactly and that the record may also have held phones, a map pin and a place id.
+- `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #157 at `f8403ef6`: six findings. Four fixed in the documents (above).
+- Not changed: the first entry of this PR says the failing test "fails only in a worktree under the repository folder". What was seen is narrower: it failed in every local run from this worktree (PRs #149, #151 and #154). It was not run from the main checkout in this session, and why it fails is not established; issue #158 holds it. The log is append-only.
+- Not changed: "the commit that holds this entry" in the round entries. An entry cannot name its own commit. The heads were `cd7f2ebd` (first), `42d50f63` (after round 1) and `f8403ef6` (after round 2); this entry's commit follows `f8403ef6`.
+- User, 2026-11-20, asked how to go on after the third round: "Fix the four, one more review (Recommended)": one more review and a local CI run, then the merge by admin bypass if that review finds nothing that is wrong; wording-only remarks are recorded, not another round.
+
+**Verification**
+- Documents only. `find_invisible.py` on the changed files: 0 files with invisible characters.
+- Not known and not checked: when the staging project was restored, which of the optional fields the real record held, and whether anyone read the public routes in that time.
+- A local CI run started on `f8403ef6` was stopped when this round changed the head; nothing was posted for it.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review of the new head (round 4), a local CI run, the merge.
+
+**Commit or PR**
+- PR #157, branch `docs/staging-details-applied`; this entry's commit follows `f8403ef6`.
