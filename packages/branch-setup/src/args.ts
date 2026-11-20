@@ -53,6 +53,9 @@ export function isStagingTarget(url: string): boolean {
   let parsed: URL;
   try {
     parsed = new URL(url);
+    // Only the postgres schemes, and only a URL the CLIs can read: a user or database that cannot be decoded is refused.
+    if (parsed.protocol !== 'postgresql:' && parsed.protocol !== 'postgres:') return false;
+    boundTarget(parsed);
   } catch {
     return false;
   }

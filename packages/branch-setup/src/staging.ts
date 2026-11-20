@@ -132,6 +132,11 @@ type ProfileRow = {
 /**
  * The branch profile and photos. Order as the API's branch-profile routes (`apps/api/src/branch-info/save.ts`): lock the
  * media rows, unlink them from the profile, then retire them. Returns the media ids that were linked, for the check.
+ *
+ * The profile row is read `for update`, so a save through the API cannot link a new photo between this read and the
+ * UPDATE (it would be unlinked without being retired or checked). The API takes the media locks before the profile row and
+ * this command the other way round, so a save running at the same moment can end this run with a deadlock error and
+ * nothing written: the run is then repeated.
  */
 async function profile(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<string[]> {
   const [row] = await tx<ProfileRow[]>`
@@ -142,7 +147,8 @@ async function profile(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<s
            (reception_phone_e164 is not null or customer_service_phone_e164 is not null) as has_phones,
            background_media_id::text as background,
            gallery_media_ids::text[] as gallery
-      from app.branch_profiles where organization_id = ${spec.orgId} and branch_id = ${spec.branchId}`;
+      from app.branch_profiles where organization_id = ${spec.orgId} and branch_id = ${spec.branchId}
+       for update`;
   const what = 'branch profile (address, phones, map pin, place id, photo links)';
   if (row === undefined) {
     // No profile row: the branch has no public page, so there is nothing to replace or retire.
@@ -249,7 +255,9 @@ async function verify(tx: Tx, spec: SetupSpec, media: string[]): Promise<void> {
   if (media.length > 0) {
     const rows = await tx<{ state: string }[]>`
       select state from app.media_objects where id = any(${tx.array(media)}::uuid[])`;
-    const open = rows.filter((r) => r.state !== 'retired' && r.state !== 'removed').length;
+    // What the page can serve is a row still `attached`: a small version can sit in another state than its main row and the
+    // retire statement only touches `attached` rows, so a `pending` small version is not a leftover.
+    const open = rows.filter((r) => r.state === 'attached').length;
     if (open > 0) throw new Error(`VERIFY_FAILED photos not retired: ${open} of ${media.length}`);
   }
 }
@@ -260,6 +268,8 @@ async function otherBranches(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Pro
     select b.id::text as branch_id, b.organization_id::text as organization_id
       from app.branches b join app.organizations o on o.id = b.organization_id
      where b.status = 'active' and not o.is_demo and b.id <> ${spec.branchId}
+       -- app.public_branches() lists only branches that have a profile row
+       and exists (select 1 from app.branch_profiles p where p.organization_id = b.organization_id and p.branch_id = b.id)
      order by b.organization_id, b.id`;
   for (const r of rows) {
     steps.push({

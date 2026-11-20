@@ -168,3 +168,22 @@ describe('boundTarget', () => {
     });
   });
 });
+
+describe('isStagingTarget refuses what postgres.js or the CLIs cannot read', () => {
+  it.each([
+    ['a malformed percent-encoding in the user, direct host', `postgresql://%zz@db.${REF}.supabase.co:5432/postgres`],
+    ['a malformed percent-encoding in the user, pooler', `postgresql://postgres.${REF}%zz@${POOLER_HOST}:5432/postgres`],
+    ['a malformed percent-encoding in the database, direct host', `postgresql://postgres@db.${REF}.supabase.co:5432/%zz`],
+    ['a malformed percent-encoding in the database, pooler', `postgresql://postgres.${REF}@${POOLER_HOST}:5432/%zz`],
+  ])('is false for %s', (_label, url) => {
+    expect(isStagingTarget(url)).toBe(false);
+  });
+
+  it.each(['http', 'https', 'ftp'])('is false for the scheme %s with the staging host', (scheme) => {
+    expect(isStagingTarget(`${scheme}://postgres@db.${REF}.supabase.co:5432/postgres`)).toBe(false);
+  });
+
+  it.each(['postgres', 'postgresql'])('is true for the scheme %s', (scheme) => {
+    expect(isStagingTarget(`${scheme}://postgres@db.${REF}.supabase.co:5432/postgres`)).toBe(true);
+  });
+});

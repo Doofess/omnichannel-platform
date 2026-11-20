@@ -54,6 +54,24 @@ describe('branch-setup command', () => {
     }
   });
 
+  it.each([
+    ['user', 'postgresql://%zz@127.0.0.1:1/postgres'],
+    ['database', 'postgresql://postgres@127.0.0.1:1/%zz'],
+  ])('refuses a malformed percent-encoding in the %s as not a database URL, before connecting', async (_label, url) => {
+    const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: url }, freshSpec());
+    expect(code).toBe(2);
+    expect(lines).toEqual(['Refused: SETUP_DATABASE_URL is not a database URL.']);
+  });
+
+  it('shows the code of a database error, not its message, for a made-up spec', async () => {
+    // The WhatsApp number must be E.164: the check constraint rejects this branch insert, and its message would name the value.
+    const madeUp: SetupSpec = { ...STAGING, orgId: randomUUID(), branchId: randomUUID(), whatsapp: 'not-a-phone-number' };
+    const { code, lines } = await run(PLAN, ENV, madeUp);
+    expect(code).toBe(1);
+    expect(lines.at(-1)).toMatch(/^Failed: [0-9A-Z]{5} [(]database error, message not shown[)][.] Nothing was written[.]$/);
+    expect(lines.join(' | ')).not.toContain('not-a-phone-number');
+  });
+
   it('plans against the local database without showing the phone', async () => {
     const spec = freshSpec();
     const { code, lines } = await run(PLAN, ENV, spec);

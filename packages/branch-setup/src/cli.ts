@@ -29,8 +29,10 @@ export async function main(
   }
   const raw = env['SETUP_DATABASE_URL']?.trim() ?? '';
   let url: URL;
+  let target: ReturnType<typeof boundTarget>;
   try {
     url = new URL(raw);
+    target = boundTarget(url);
   } catch {
     out('Refused: SETUP_DATABASE_URL is not a database URL.');
     return 2;
@@ -54,7 +56,6 @@ export async function main(
   // postgres.js decodes the URL password; the WHATWG setter would leave '%' as it is, so encode it fully first.
   if (password !== undefined && password !== '') url.password = encodeURIComponent(password);
 
-  const target = boundTarget(url);
   out(`Target: ${target.host}:${target.port}/${target.database} as ${target.username}`);
   out(use.madeUp === true ? 'Profile: staging (made-up details, D448)' : 'Profile: pilot branch');
   const sql = postgres(url.toString(), { ...target, max: 1, connect_timeout: 10, onnotice: () => {} });
@@ -69,8 +70,13 @@ export async function main(
       out('Refused: run as the database owner (postgres).');
       return 2;
     }
-    const code = typeof e === 'object' && e !== null && 'code' in e ? `${String(e.code)} ` : '';
-    out(`Failed: ${code}${e instanceof Error ? e.message : String(e)}. Nothing was written.`);
+    const code = typeof e === 'object' && e !== null && 'code' in e ? String(e.code) : '';
+    // On made-up details (D448) the real record is on the server: an error it raised can quote a row, so print the SQLSTATE only.
+    if (use.madeUp === true && e instanceof Error && e.name === 'PostgresError') {
+      out(`Failed: ${code} (database error, message not shown). Nothing was written.`);
+      return 1;
+    }
+    out(`Failed: ${code === '' ? '' : code + ' '}${e instanceof Error ? e.message : String(e)}. Nothing was written.`);
     return 1;
   } finally {
     await sql.end({ timeout: 5 });

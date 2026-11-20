@@ -6,7 +6,7 @@ import { LANDMARK, STAGING, type SetupSpec } from '../../../packages/branch-setu
 import { stagingMain } from '../../../packages/branch-setup/src/staging-cli.js';
 import { PUBLIC_FIELDS, replaceWithMadeUp, type StagingStep } from '../../../packages/branch-setup/src/staging.js';
 import { DATABASE_URL, owner } from './support/db.js';
-import { seedBranch, seedMedia, seedStaff, type Branch } from './support/fixtures.js';
+import { seedBranch, seedBranchProfile, seedMedia, seedStaff, type Branch } from './support/fixtures.js';
 import { IMPORT_URL } from './support/imports.js';
 
 const OPERATOR = randomUUID();
@@ -179,9 +179,13 @@ describe('replaceWithMadeUp', () => {
   it('names other public branches and leaves them alone', async () => {
     const x = await build();
     const other = await seedBranch();
+    await seedBranchProfile(other);
     const demo = await seedBranch();
+    await seedBranchProfile(demo);
+    const noProfile = await seedBranch();
     await owner`update app.organizations set is_demo = true where id = ${demo.orgId}`;
     const inactive = await seedBranch();
+    await seedBranchProfile(inactive);
     await owner`update app.branches set status = 'inactive' where id = ${inactive.branchId}`;
     const snap = async (c: Branch) => owner`
       select to_jsonb(o) as o, to_jsonb(b) as b from app.organizations o join app.branches b on b.organization_id = o.id where b.id = ${c.branchId}`;
@@ -193,8 +197,57 @@ describe('replaceWithMadeUp', () => {
     expect(attention.some((s) => s.what.includes(other.branchId) && s.what.includes(other.orgId))).toBe(true);
     expect(attention.some((s) => s.what.includes(demo.branchId))).toBe(false);
     expect(attention.some((s) => s.what.includes(inactive.branchId))).toBe(false);
+    // app.public_branches() lists only branches with a profile row, so a branch without one is not public and not named
+    expect(attention.some((s) => s.what.includes(noProfile.branchId))).toBe(false);
     expect(attention.some((s) => s.what.includes(x.b.branchId))).toBe(false);
     expect(await snap(other)).toEqual(before);
+  });
+
+  it('waits for the profile row lock, so a photo linked in between cannot be missed', async () => {
+    const x = await build();
+    await replaceWithMadeUp(owner, x.spec, { apply: true });
+    const holder = postgres(DATABASE_URL, { max: 1, onnotice: () => {} });
+    const impatient = postgres(DATABASE_URL, { max: 1, onnotice: () => {}, connection: { lock_timeout: 500 } });
+    try {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let locked!: () => void;
+      const lockTaken = new Promise<void>((resolve) => (locked = resolve));
+      const holding = holder.begin(async (tx) => {
+        await tx`select 1 from app.branch_profiles where branch_id = ${x.b.branchId} for update`;
+        locked();
+        await held;
+      });
+      await lockTaken;
+      // Everything is already made up, so no UPDATE would need the row: only the locking read can wait for it.
+      await expect(replaceWithMadeUp(impatient, x.spec, { apply: true })).rejects.toMatchObject({ code: '55P03' });
+      release();
+      await holding;
+      const steps = await replaceWithMadeUp(impatient, x.spec, { apply: true });
+      expect(steps.filter((s) => s.kind !== 'attention').map((s) => s.kind)).toEqual(['keep', 'keep', 'keep', 'keep']);
+    } finally {
+      await holder.end({ timeout: 1 });
+      await impatient.end({ timeout: 1 });
+    }
+  });
+
+  it('retires a photo whose small version is not attached, and leaves that small row alone', async () => {
+    const x = await build();
+    const photo = await seedMedia(x.b, 'branch_gallery', { small: { state: 'pending' } });
+    await owner`
+      update app.branch_profiles set gallery_media_ids = gallery_media_ids || ${photo.id}::uuid
+       where branch_id = ${x.b.branchId}`;
+
+    const steps = await replaceWithMadeUp(owner, x.spec, { apply: true });
+
+    expect(group(steps, 'branch photos').what).toBe('branch photos (5 retired)');
+    const rows = await owner<{ id: string; state: string }[]>`
+      select id::text, state from app.media_objects where id in (${photo.id}, ${photo.smallId!})`;
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.state]))).toEqual({ [photo.id]: 'retired', [photo.smallId!]: 'pending' });
+    const info = await owner`select * from app.public_branch_info(${x.b.branchId})`;
+    expect(info[0]).toMatchObject({ gallery: [], background_object_path: null, background_small_object_path: null });
+    expect(JSON.stringify(info)).not.toContain(photo.objectPath);
+    expect(JSON.stringify(info)).not.toContain(photo.smallObjectPath!);
   });
 
   it('refuses when the branch is not there', async () => {
@@ -306,5 +359,37 @@ describe('stagingMain', () => {
     const x = await build();
     expect(await run(['apply'], 'postgresql://postgres:wrong@127.0.0.1:1/postgres', { isStaging: () => true, spec: x.spec })).toBe(1);
     expect(lines.at(-1)).toMatch(/^Failed: .*Nothing was written\.$/);
+    expect(lines.at(-1)).not.toContain('database error');
+  });
+
+  it('shows the code of an error the database raised and not its message', async () => {
+    const x = await build();
+    // The branch's WhatsApp number must be E.164: the check constraint rejects this one and its message names the value.
+    const spec = { ...x.spec, whatsapp: 'not-a-phone-number' };
+    let message = '';
+    try {
+      await owner`update app.branches set whatsapp_phone_e164 = ${spec.whatsapp} where id = ${x.b.branchId}`;
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).not.toBe('');
+    expect(await run(['apply'], DATABASE_URL, { isStaging: () => true, spec })).toBe(1);
+    expect(lines.at(-1)).toMatch(/^Failed: [0-9A-Z]{5} [(]database error, message not shown[)][.] Nothing was written[.]$/);
+    expect(lines.join(' | ')).not.toContain(message);
+    expect(lines.join(' | ')).not.toContain('not-a-phone-number');
+    // and nothing was written
+    const [br] = await owner`select name_en from app.branches where id = ${x.b.branchId}`;
+    expect(br!['name_en']).toBe(x.real.nameEn);
+  });
+
+  it.each([
+    ['user', 'postgresql://%zz@127.0.0.1:1/postgres'],
+    ['database', 'postgresql://postgres@127.0.0.1:1/%zz'],
+  ])('refuses a malformed percent-encoding in the %s as not a database URL, before connecting', async (_label, url) => {
+    const x = await build();
+    expect(await run(['apply'], url, { isStaging: () => true, spec: x.spec })).toBe(2);
+    expect(lines).toEqual(['Refused: SETUP_DATABASE_URL is not a database URL.']);
+    expect(await run(['apply'], url)).toBe(2);
+    expect(lines).toEqual(['Refused: SETUP_DATABASE_URL is not a database URL.']);
   });
 });
