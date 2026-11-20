@@ -2,7 +2,7 @@
  * What people type or paste between a phone's digits: any white space (the no-break ones too), hyphens and dashes, dots,
  * brackets, and the direction marks WhatsApp and contact apps put around a copied number.
  */
-const SEPARATORS = /[\s().\-­‐-―−‎‏‪-‮⁦-⁩]/g;
+const SEPARATORS = /[\s().\-\u00ad\u2010-\u2015\u2212\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 /**
  * The E.164 prefix that a search term stands for when it is a phone as people write one (issue 142, D480), or null.

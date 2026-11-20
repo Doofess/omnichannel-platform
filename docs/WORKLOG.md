@@ -5436,3 +5436,29 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** review the new head, run the local CI, record, merge.
 
 **Commit or PR / uncommitted work:** branch `fix/issues-146-148`, PR #149, this commit.
+
+## November 20, 2026 — Claude — PR 149 review, round 2: escapes instead of invisible characters in three files
+
+**Changed:**
+- `apps/api/src/members/search.ts`, `apps/api/test/member-search.test.ts` and `apps/api/test/members.test.ts`: the separator characters added in round 1 (no-break spaces, dashes, direction marks) stood in the source as the characters themselves, some of them invisible. They are now written as `\u` escapes; the characters matched and tested are the same. Found while checking round 2's line numbers, not by the review. The cause: the tool that wrote the files turned the escapes into the characters.
+
+**Round 2 (head `21d8c683`):** six findings, all minor; none changed the code.
+- Three name rarer ways to write a phone that the search does not read: `+972 (0)50…`, `00972…`, and a few rarer characters between the numbers (zero-width space, word joiner, Arabic letter mark, Hebrew maqaf). Each gives an empty list, as every local-form number did before this PR. They are issue #150, since rewriting `+9720…` and `00972…` is a choice beyond what D480 lists.
+- The client-number and phone arms joined with `or` (a repeat of round 1): the client-number arm is a prefix match already (`like term%`), so several rows for a short term is how the search works, and D480 says the phone reading is "in addition to" it.
+- `--owner-url` with `?host=`: not so. postgres.js takes the host from its options and then from the URL's own host (`src/index.js`: `o.hostname || o.host || multihost || url.hostname || …`); the query string is never read for it. A URL with two hosts has a host that is not `127.0.0.1`, so the check refuses it.
+- A refused redirect prints no reason: it does. Run against a local server that answers 302, the script prints `[cause]: Error: unexpected redirect` and exits 1.
+
+**Decision source:** none new.
+
+**Verification:**
+- A scan of the files this branch changes finds no invisible or direction-control character, apart from one byte-order mark in `docs/WORKLOG.md` that `main` has too.
+- `members` and `member-search` test files: 2 files, 23 of 23 tests; `pnpm typecheck` exit 0.
+- On the head before this commit (`21d8c683`): `scripts/android-gate.sh` exit 0, `android: 2464 tests passed`; this commit changes no Android file.
+- The redirect refusal, not exercised in the entry above, was run by hand as described.
+- The full local run of the CI `check` steps on this commit comes after it and is posted on the PR.
+
+**Open questions / blockers:** issue #150 (the rarer phone spellings) waits for a decision. Otherwise as in the entries above.
+
+**Next action:** review this head (round 3), run the local CI, record, merge.
+
+**Commit or PR / uncommitted work:** branch `fix/issues-146-148`, PR #149, this commit.

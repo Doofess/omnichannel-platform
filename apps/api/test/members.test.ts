@@ -234,7 +234,7 @@ describe('list', () => {
     expect(await found(spaced)).toEqual([w.mNone.memberId]);
     // pasted forms: brackets and a dot, and the direction marks WhatsApp and contact apps put around a copied number
     expect(await found(`(${local.slice(0, 3)}) ${local.slice(3, 6)}.${local.slice(6)}`)).toEqual([w.mNone.memberId]);
-    expect(await found(`‪${spaced}‬`)).toEqual([w.mNone.memberId]);
+    expect(await found(`\u202a${spaced}\u202c`)).toEqual([w.mNone.memberId]);
     // the +972 form with separators, as WhatsApp shows it
     expect(await found(`${phone.slice(0, 4)} ${phone.slice(4, 6)}-${phone.slice(6)}`)).toEqual([w.mNone.memberId]);
     // digits that match no stored phone find nobody by phone
