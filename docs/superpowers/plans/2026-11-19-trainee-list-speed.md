@@ -51,14 +51,14 @@ Method: Task 2's commands, with an explicit `ANALYZE` after every seed (Ruling, 
 
 | Measure | Before, 120 | Before, 2000 | After, 120 | After, 2000 | After, Frankfurt |
 |---|---|---|---|---|---|
-| Members in branch / trainees of the trainer | 120 / 15 | 2000 / 250 | 120 / 15 | 2000 / 250 | |
-| GET members (trainer filter): total ms | 499 [697] | 4912 [4987] | 44.3 [47.5] | 44.8 [48.5] | |
-| verify JWT / pre-route (3 tx before, 1 after) ms | 0.5 / 33.9 | 0.3 / 30.7 | 0.3 / 6.8 | 0.3 / 7.5 | |
-| route tx: viewer / main query / credit / partners ms | 1.4 / 353.5 / 46.3 / 24.3 | 1.4 / 4759.4 / 118.7 / 0.0 | - / 18.9 / 4.3 / 10.3 | - / 27.8 / 5.4 / 0.0 | |
-| statements per request (pre-route + route) | 27 | 26 | 17 | 16 | |
-| GET /me/card: total / readCard / signing ms | 41.9 [43.9] / 12.4 / 0.0 | 32.9 [47.5] / 9.9 / 0.0 | 13.9 [16.1] / 5.3 / 0.0 | 16.1 [19.0] / 5.8 / 0.0 | |
-| EXPLAIN main query exec ms: as app_api / as owner (no RLS) | 359.1 / 1.1 | 6183.9 / 8.7 | 20.3 / 0.7 | 29.8 / 5.0 | |
-| Android tap to first rows, server answer (cold / warm) ms | 521 / 514 (emulator; first rows are the server's) | 5733 / 5641 (emulator) | cold 70 / 70; later opens 0 (kept) / 65.5 (emulator, app log) | cold 81.5 / 81.5; later opens 0 (kept) / 67 (emulator, app log) | |
+| Members in branch / trainees of the trainer | 120 / 15 | 2000 / 250 | 120 / 15 | 2000 / 250 | 1 / 1 (the demo branch) |
+| GET members (trainer filter): total ms | 499 [697] | 4912 [4987] | 44.3 [47.5] | 44.8 [48.5] | 137.2 on the server (highest 145.0); 231.5 for the whole request as the app times it (6 requests) |
+| verify JWT / pre-route (3 tx before, 1 after) ms | 0.5 / 33.9 | 0.3 / 30.7 | 0.3 / 6.8 | 0.3 / 7.5 | 0.6 / 49.4 |
+| route tx: viewer / main query / credit / partners ms | 1.4 / 353.5 / 46.3 / 24.3 | 1.4 / 4759.4 / 118.7 / 0.0 | - / 18.9 / 4.3 / 10.3 | - / 27.8 / 5.4 / 0.0 | - / 65.0 / 8.4 / 0.0 |
+| statements per request (pre-route + route) | 27 | 26 | 17 | 16 | 16 |
+| GET /me/card: total / readCard / signing ms | 41.9 [43.9] / 12.4 / 0.0 | 32.9 [47.5] / 9.9 / 0.0 | 13.9 [16.1] / 5.3 / 0.0 | 16.1 [19.0] / 5.8 / 0.0 | not measured |
+| EXPLAIN main query exec ms: as app_api / as owner (no RLS) | 359.1 / 1.1 | 6183.9 / 8.7 | 20.3 / 0.7 | 29.8 / 5.0 | not run |
+| Android tap to first rows, server answer (cold / warm) ms | 521 / 514 (emulator; first rows are the server's) | 5733 / 5641 (emulator) | cold 70 / 70; later opens 0 (kept) / 65.5 (emulator, app log) | cold 81.5 / 81.5; later opens 0 (kept) / 67 (emulator, app log) | cold 248 / 248; later opens 0 (kept) / 261 (emulator on the user's PC, D481; app log) |
 
 **After (Task 10, 2026-11-19, 20 runs, after ANALYZE; Android: 10 cold and 10 later opens, medians).**
 - **Main query:** Task 5's once-per-statement visibility check cut it from 353.5 to 18.9 ms at 120 members, and from 4759.4 to 27.8 ms at 2000.
@@ -67,6 +67,14 @@ Method: Task 2's commands, with an explicit `ANALYZE` after every seed (Ruling, 
 - **Android timing differs from Before.** The After numbers come from the app's own log (Task 7b): from the start of the list's load to rows in its state, which leaves out the tap and the paint that Task 2's screen recordings included.
 - **Kept list (Task 8):** later opens show their rows at 0 ms. On a cold open, the first rows are the server's.
 - **Not observable locally:** the refreshing line lasts as long as the server answer, about 67 ms here, too short to see by hand. The screen tests cover it.
+
+**After, Frankfurt (Task 10 Step 2, 2026-11-20; staging in Frankfurt, D470).** The goal is met: the server's rows arrive in about a quarter of a second on a cold open, against the limit of 4000 ms, and every later open shows the kept rows at 0 ms.
+- **What ran:** the debug app on the emulator (`omni_pixel`) on the user's PC in Israel, not a real phone (D481), signed in as the store-review demo trainer, against `https://gymbro-api-staging.vercel.app` running `main` at `0a2f2b5d` with `API_TIMING=1`.
+- **Android, app log:** 8 cold opens (the app stopped and started before each) and 8 later opens, medians. Cold: `members.firstRows` and `members.serverRows` 248 ms (240 to 346). Later opens: `members.firstRows` 0 ms on all 8, `members.serverRows` 261 ms (245 to 359). Two of the 10 runs recorded no timing lines and are left out; why was not looked into.
+- **Server phases:** from the `Server-Timing` header of 6 more requests, medians. Of the 231.5 ms a request takes, the server accounts for 137.2 ms; the rest is the network and the hosting platform. The pre-route takes 49.4 ms and the main query 65.0 ms, against 7 and 19-28 ms locally, for the same 16 statements. A likely reason, not checked: each statement is a round trip from the function to the database through the pooler.
+- **Right after a deployment:** the first request (`GET /api/v1/me`) took 2355 ms and that open's list 485 ms, once, measured after the redeploy of `main` without timing.
+- **What this does not show:** the demo trainer has one trainee in a branch of one member, so these numbers are the network and the server's fixed cost, not a long list. The 120- and 2000-member lists were measured locally only: the measurement script seeds members and refuses a host that is not this PC (issue #148), and staging holds no large made-up branch.
+- **Not measured on staging:** `GET /me/card` with phases, and the EXPLAIN.
 
 **What the Task 2 EXPLAIN shows.** As `app_api` the member_records policy calls `app.staff_sees_member(m.id)` for every member of the branch (`loops=120` at 120 members, `loops=2000` at 2000) and its filter removes the rest (101 of 120; 1746 of 2000). The check runs again on the visible rows in four more places (the customers policy repeats the member_records scan; `loops=19` at 120, `loops=254` at 2000). Each call runs the SECURITY DEFINER helper chain (`actor_is_staff`, `actor_has_role`, `actor_session_ok`, `actor_staff_phone_ok`, `actor_staff_id`, `actor_trains_member`), about 1.1-1.9 ms per call. As owner the same query takes 1.1 ms (120) and 8.7 ms (2000).
 
