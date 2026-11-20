@@ -59,15 +59,19 @@ class AppointmentDetailColourTest {
 
     private fun waitFor(what: () -> Boolean) = rule.waitUntil(5_000, what)
 
-    @Test fun `an appointment-level colour reads the type colour for the default`() {
-        fake.on(
-            "GET", "/me/colours",
-            Answer.ok("""{"types":[{"appointment_type_id":"t1","kind":"trainer_session","name_he":"x","name_en":"Session","colour":{"key":"teal","source":"type"}}]}"""),
-        )
+    @Test fun inheritedComesFromTheWire() {
+        val v = read(vm(), appt(colour = """{"key":"orange","source":"appointment","inherited":"green"}"""))
+        v.openColour()
+        assertEquals(Key.GREEN, v.extras.value.colour?.inherited)
+        assertTrue(fake.requestsTo("GET", "/me/colours").isEmpty())
+    }
+
+    @Test fun inheritedNullWhenServerSendsNone() {
         val v = read(vm(), appt(colour = """{"key":"orange","source":"appointment"}"""))
         v.openColour()
-        waitFor { v.extras.value.colour?.inherited == Key.TEAL }
-        assertEquals(1, fake.requestsTo("GET", "/me/colours").size)
+        assertNotNull(v.extras.value.colour)
+        assertNull(v.extras.value.colour?.inherited)
+        assertTrue(fake.requestsTo("GET", "/me/colours").isEmpty())
     }
 
     @Test fun `a type or default colour is what the default inherits without a read`() {
@@ -75,15 +79,6 @@ class AppointmentDetailColourTest {
         v.openColour()
         assertEquals(Key.VIOLET, v.extras.value.colour?.inherited)
         assertTrue(fake.requestsTo("GET", "/me/colours").isEmpty())
-    }
-
-    @Test fun `a failed colours read leaves the plain default`() {
-        fake.on("GET", "/me/colours", Answer.problem(500, "INTERNAL"))
-        val v = read(vm(), appt(colour = """{"key":"orange","source":"appointment"}"""))
-        v.openColour()
-        waitFor { fake.requestsTo("GET", "/me/colours").isNotEmpty() }
-        assertNotNull(v.extras.value.colour)
-        assertNull(v.extras.value.colour?.inherited)
     }
 
     @Test fun `picking a colour sends the key and closes`() {

@@ -98,6 +98,8 @@ describe('config deletes as app_api', () => {
       'branch_special_hour_windows',
       'branch_special_hours',
       'user_appointment_colours', // plan 22: a user deletes their own colour overrides
+      'user_couple_colours', // D469: a trainer deletes their own trainee and couple colours
+      'user_member_colours',
       'user_type_colours',
     ]);
   });

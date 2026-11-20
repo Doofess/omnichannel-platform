@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.omni.pilot.api.model.Tour
+import dev.omni.pilot.appointments.COLOUR_CHOICES
 import dev.omni.pilot.appointments.TOUR_COLOUR
 import dev.omni.pilot.appointments.appointmentBarColor
 import dev.omni.pilot.calendar.JerusalemTime
@@ -43,7 +44,7 @@ internal fun tourSwatch(tour: Tour): Color {
     return if (tour.colour.key in KNOWN_KEYS) Palette.swatch(tour.colour.key, dark) else Palette.swatch(TOUR_COLOUR.value, dark)
 }
 
-private val KNOWN_KEYS = setOf("blue", "teal", "violet", "orange", "berry", "graphite")
+private val KNOWN_KEYS = COLOUR_CHOICES.map { it.value }.toSet()
 
 /** The guest's first name, or null once the details are erased. */
 internal fun Tour.guestFirstName(): String? = guest?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() }

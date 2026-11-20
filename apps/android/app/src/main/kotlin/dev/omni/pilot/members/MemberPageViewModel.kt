@@ -9,6 +9,7 @@ import dev.omni.pilot.api.AppointmentQuery
 import dev.omni.pilot.api.appointments
 import dev.omni.pilot.api.member
 import dev.omni.pilot.api.model.Appointment
+import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.Package
 import dev.omni.pilot.api.model.Provider
@@ -16,6 +17,8 @@ import dev.omni.pilot.api.model.ProviderProviderProfileKind
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.api.packages
 import dev.omni.pilot.api.providers
+import dev.omni.pilot.api.setCoupleColour
+import dev.omni.pilot.api.setMemberColour
 import dev.omni.pilot.api.standingSeries
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
@@ -25,12 +28,16 @@ import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** How many upcoming appointments the page lists. */
 private const val UPCOMING_LIMIT = 20
@@ -336,6 +343,75 @@ class MemberPageViewModel(
         val member = _state.value.member ?: return
         _window.value = PackageWindow.Recover(RecoveryModel(api, acting, AccountSubject.Member(member.id, member.display_name), onDone = { reload() }))
     }
+
+    // ---- the trainer's private colours (D469)
+
+    private val _traineeColourOpen = MutableStateFlow(false)
+    private val _coupleColourOpen = MutableStateFlow(false)
+
+    /** Whether the trainee colour window is open. */
+    val traineeColourOpen: StateFlow<Boolean> = _traineeColourOpen.asStateFlow()
+
+    /** Whether the couple colour window is open. */
+    val coupleColourOpen: StateFlow<Boolean> = _coupleColourOpen.asStateFlow()
+
+    // The couple the window was opened for: a pick goes to it even if a read since has changed the page.
+    @Volatile private var coupleColourFor: String? = null
+    private val colourOut = Mutex()
+
+    fun openTraineeColour() {
+        if (_state.value.member?.trainee_colour == null) return
+        _traineeColourOpen.value = true
+    }
+
+    fun closeTraineeColour() {
+        _traineeColourOpen.value = false
+    }
+
+    fun openCoupleColour() {
+        val member = _state.value.member ?: return
+        if (member.couple_colour == null || member.couple_id == null) return
+        coupleColourFor = member.couple_id
+        _coupleColourOpen.value = true
+    }
+
+    fun closeCoupleColour() {
+        _coupleColourOpen.value = false
+    }
+
+    /** Closes the window and sends [key] (null = by session type) on the long-lived scope; see [send]. */
+    fun pickTraineeColour(key: Key?): Job? {
+        _traineeColourOpen.value = false
+        return send { api.setMemberColour(acting.branchId, role, memberId, key) }
+    }
+
+    /** As [pickTraineeColour], for the couple the window was opened for. */
+    fun pickCoupleColour(key: Key?): Job? {
+        _coupleColourOpen.value = false
+        val coupleId = coupleColourFor ?: _state.value.member?.couple_id ?: return null
+        return send { api.setCoupleColour(acting.branchId, role, coupleId, key) }
+    }
+
+    /**
+     * Runs [write] one at a time (the last pick is the one the server ends on). A colour is private: no notice and no
+     * version, so success only reads the member again and tells the calendars. A failure (a 404 when the couple was unlinked
+     * meanwhile) reads the member again, so a stale row goes away, and then shows the error banner.
+     */
+    private fun send(write: suspend () -> Unit): Job =
+        scope.launch {
+            colourOut.withLock {
+                try {
+                    write()
+                    reload()
+                    AppointmentChanges.changedAll()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    reload()
+                    _state.update { it.copy(error = errorRef(e)) }
+                }
+            }
+        }
 
     private suspend fun providersOf(kind: String): List<Provider> = api.providers(acting.branchId, role, kind = kind)
 

@@ -1,10 +1,10 @@
 import type { StaffPowers } from '@omni/client-core/staff';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Appointment, Member } from '@omni/api-contract';
 import { formatPhone, formatRange, localDate } from '@omni/client-core';
 import type { RequestPowers } from '@omni/client-core/requests';
 import type { SalesPowers } from '@omni/client-core/sales';
-import { useFailureText } from '../app/failure';
+import { useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { NewAppointmentDialog } from '../appointments/NewAppointmentDialog';
 import { useWhenLines } from '../appointments/useWhen';
@@ -80,6 +80,7 @@ export function MemberPane({
   const whenLines = useWhenLines();
   const [booking, setBooking] = useState(false);
   const [action, setAction] = useState<MemberAction | null>(null);
+  const [colourFailure, setColourFailure] = useState<Failure | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [member?.id]);
 
@@ -130,6 +131,7 @@ export function MemberPane({
           {failureText(failure)} <Button variant="quiet" onClick={reload}>{t('common.retry')}</Button>
         </Banner>
       ) : null}
+      {colourFailure ? <Banner tone="danger">{failureText(colourFailure)}</Banner> : null}
 
       <section className="mp-section" data-testid="section-state">
         <p className="mp-line">
@@ -141,6 +143,18 @@ export function MemberPane({
           </p>
         ) : null}
         {member.membership_expires_on ? <p className="mp-line">{t('member.expires', { date: dates.long(parseDay(member.membership_expires_on)) })}</p> : null}
+        {member.trainee_colour ? (
+          <>
+            <button type="button" className="mp-colour" data-testid="member-trainee-colour" onClick={ask({ kind: 'traineeColour' })}>
+              {member.trainee_colour.key ? <span className="mp-colour-dot" style={{ '--swatch': `var(--palette-${member.trainee_colour.key})` } as CSSProperties} aria-hidden="true" /> : null}
+              <span>{t('colour.traineeRow')}</span>
+              <span className="mp-colour-name">{member.trainee_colour.key ? t(`colour.name.${member.trainee_colour.key}`) : t('colour.traineeDefault')}</span>
+            </button>
+            <p className="appt-note" data-testid="member-trainee-colour-hint">
+              {t('colour.traineeHint')}
+            </p>
+          </>
+        ) : null}
         {canEditNames ? (
           <div className="mp-row">
             <Button icon="edit" data-testid="member-edit-names" onClick={ask({ kind: 'names' })}>
@@ -233,6 +247,18 @@ export function MemberPane({
         ) : (
           <p className="appt-note">{t('member.noPartner')}</p>
         )}
+        {member.partner && member.couple_id && member.couple_colour ? (
+          <>
+            <button type="button" className="mp-colour" data-testid="member-couple-colour" onClick={ask({ kind: 'coupleColour' })}>
+              {member.couple_colour.key ? <span className="mp-colour-dot" style={{ '--swatch': `var(--palette-${member.couple_colour.key})` } as CSSProperties} aria-hidden="true" /> : null}
+              <span>{t('colour.coupleRow')}</span>
+              <span className="mp-colour-name">{member.couple_colour.key ? t(`colour.name.${member.couple_colour.key}`) : t('colour.traineeDefault')}</span>
+            </button>
+            <p className="appt-note" data-testid="member-couple-colour-hint">
+              {t('colour.traineeHint')}
+            </p>
+          </>
+        ) : null}
         {mayCouples && !member.partner && trainer && member.bookable ? <Button onClick={ask({ kind: 'linkPartner' })}>{t('partner.link')}</Button> : null}
         {mayCouples && !member.partner && !trainer ? <p className="appt-note">{t('partner.needTrainer')}</p> : null}
         {mayCouples && member.partner ? <Button onClick={ask({ kind: 'unlink' })}>{t('unlink.action')}</Button> : null}
@@ -304,6 +330,7 @@ export function MemberPane({
         packages={packages}
         reload={reload}
         onWrite={onWrite}
+        onColourFailure={setColourFailure}
         close={() => setAction(null)}
       />
     </article>

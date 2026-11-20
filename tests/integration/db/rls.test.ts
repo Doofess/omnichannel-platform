@@ -109,6 +109,9 @@ const CONFIG_DELETABLE = [
   // plan 22: a user deletes their own colour overrides
   'user_type_colours',
   'user_appointment_colours',
+  // D469: a trainer deletes their own trainee and couple colours
+  'user_member_colours',
+  'user_couple_colours',
 ] as const;
 
 // Functions app_api must not execute: the operator's price edits (granted to app_operator) and the owner-only seed and
@@ -132,6 +135,9 @@ const SCOPE_ACCOUNT = [
   'user_type_colours',
   'user_appointment_colours',
 ] as const;
+// D469: private per account and also confined to the acting branch and the trainer role (organisation and branch columns
+// for D408 isolation and the tenant constraint, D157), so all four context values appear and nothing is forbidden
+const SCOPE_ACCOUNT_IN_BRANCH = ['user_couple_colours', 'user_member_colours'] as const;
 const SCOPE_BRANCH = [
   'admission_events',
   'appointment_events',
@@ -331,6 +337,7 @@ describe('rls structure: every app table', () => {
       ...SCOPE_ORG,
       ...SCOPE_ORG_READ_BY_BRANCH,
       ...SCOPE_ACCOUNT,
+      ...SCOPE_ACCOUNT_IN_BRANCH,
       ...SCOPE_BRANCH,
       ...FUNCTION_ONLY,
       ...GLOBAL_READ_ONLY,
@@ -356,6 +363,9 @@ describe('rls structure: every app table', () => {
       if ((SCOPE_ORG as readonly string[]).includes(t)) return [['ctx_org'], ['ctx_branch', 'ctx_account']];
       if ((SCOPE_ORG_READ_BY_BRANCH as readonly string[]).includes(t)) return [['ctx_org'], ['ctx_account']];
       if ((SCOPE_ACCOUNT as readonly string[]).includes(t)) return [['ctx_account'], ['ctx_org', 'ctx_branch']];
+      if ((SCOPE_ACCOUNT_IN_BRANCH as readonly string[]).includes(t)) {
+        return [['ctx_account', 'ctx_org', 'ctx_branch', 'ctx_role'], []];
+      }
       return [['ctx_org', 'ctx_branch'], ['ctx_account']];
     };
     for (const t of await appTables()) {

@@ -68,7 +68,12 @@ export function generate(spec) {
   const key = (o) => `${o.parent}|${o.prop}`;
   const byBase = new Map();
   // A request-body enum that would otherwise take (or force a prefix onto) a name an older client already uses.
-  const NAME_OVERRIDES = new Map([['CardBodySocialLink|platform', 'SocialPlatformInput']]);
+  const NAME_OVERRIDES = new Map([
+    ['CardBodySocialLink|platform', 'SocialPlatformInput'],
+    // The colour keys of the three colour objects are one open enum, and `Key` is what the Android app already uses.
+    ['AppointmentColour|inherited', 'Key'],
+    ['TraineeColour|key', 'Key'],
+  ]);
   const overridden = new Map();
   for (const o of occurrences) {
     if (NAME_OVERRIDES.has(key(o))) {

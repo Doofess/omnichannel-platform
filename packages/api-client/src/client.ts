@@ -361,6 +361,13 @@ export function createApiClient(o: ApiClientOptions) {
     setAppointmentColour: async (appointmentId: string, key: ColourKeyWire | null): Promise<void> => {
       await call('PUT', `/appointments/${encodeURIComponent(appointmentId)}/my-colour`, z.unknown(), { body: { colour_key: key } });
     },
+    // A trainer's private colours (D469): acting-role header, last write wins, so no idempotency key. null clears.
+    setMemberColour: async (branchId: string, memberId: string, key: ColourKeyWire | null, role: ActingRole): Promise<void> => {
+      await call('PUT', `/branches/${e(branchId)}/members/${e(memberId)}/my-colour`, z.unknown(), { body: { colour_key: key }, role });
+    },
+    setCoupleColour: async (branchId: string, coupleId: string, key: ColourKeyWire | null, role: ActingRole): Promise<void> => {
+      await call('PUT', `/branches/${e(branchId)}/couples/${e(coupleId)}/my-colour`, z.unknown(), { body: { colour_key: key }, role });
+    },
     putSignupProfile: (b: SignupProfileBody, m?: Mutation) =>
       one('PUT', '/me/signup-profile', Preferences, { body: b, mutation: m, mutating: true }),
     patchPreferences: (b: PreferencesBody, m?: Mutation) =>

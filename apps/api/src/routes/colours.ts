@@ -1,7 +1,7 @@
 import { SetColourBodySchema } from '@omni/api-contract';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
-import { loadMyColours, saveAppointmentColour, saveTypeColour } from '../colours/colours.js';
+import { loadMyColours, saveAppointmentColour, saveCoupleColour, saveMemberColour, saveTypeColour } from '../colours/colours.js';
 import { idParam, jsonObject, parseBody } from '../http/body.js';
 import { ok } from '../http/respond.js';
 
@@ -26,6 +26,22 @@ export function colourRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     const id = idParam(c);
     const body = parseBody(await jsonObject(c), SetColourBodySchema);
     await saveAppointmentColour(deps.db, c.get('actor'), id, body.colour_key);
+    return c.body(null, 204);
+  });
+
+  // D469: a trainer's private colour for a trainee and for a live couple of their trainees. Branch routes: the branch
+  // actor from the global middleware carries the acting role, and anyone but a trainer of the member gets NOT_FOUND.
+  routes.put('/branches/:branch_id/members/:id/my-colour', async (c) => {
+    const id = idParam(c);
+    const body = parseBody(await jsonObject(c), SetColourBodySchema);
+    await saveMemberColour(deps.db, c.get('actor'), id, body.colour_key);
+    return c.body(null, 204);
+  });
+
+  routes.put('/branches/:branch_id/couples/:id/my-colour', async (c) => {
+    const id = idParam(c);
+    const body = parseBody(await jsonObject(c), SetColourBodySchema);
+    await saveCoupleColour(deps.db, c.get('actor'), id, body.colour_key);
     return c.body(null, 204);
   });
 

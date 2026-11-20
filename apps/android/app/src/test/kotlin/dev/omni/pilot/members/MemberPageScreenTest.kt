@@ -13,6 +13,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.Key
+import dev.omni.pilot.appointments.colourNameKey
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
@@ -390,5 +393,79 @@ class MemberPageScreenTest {
         rule.waitUntil(5_000) { !exists("recovery-dialog") }
         reload.release()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Dana Cohen", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    // The dot sits inside the merged row, so only the unmerged tree has it.
+    private fun existsUnmerged(tag: String) = rule.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun withColours(json: String, trainee: String? = null, couple: String? = null): String =
+        json.removeSuffix("}") + (trainee?.let { ""","trainee_colour":$it""" } ?: "") + (couple?.let { ""","couple_colour":$it""" } ?: "") + "}"
+
+    @Test fun traineeColourRowShowsForTheTrainer() {
+        show(role = ActingRole.trainer, member = withColours(MemberPageFixtures.json(), trainee = """{"key":"green"}"""))
+        rule.onNodeWithTag("member-trainee-colour").performScrollTo()
+        rule.onNodeWithTag("member-trainee-colour").assertTextContains(hebrew(K.COLOUR_TRAINEE_ROW), substring = true)
+        rule.onNodeWithTag("member-trainee-colour").assertTextContains(hebrew(colourNameKey(Key.GREEN)), substring = true)
+        rule.onNodeWithTag("member-trainee-colour-hint").assertTextEquals(hebrew(K.COLOUR_TRAINEE_HINT))
+        assertEquals("צבע ביומן", hebrew(K.COLOUR_TRAINEE_ROW))
+        assertEquals("הצבע נראה רק לך.", hebrew(K.COLOUR_TRAINEE_HINT))
+        assertTrue(existsUnmerged("member-trainee-colour-dot"))
+        assertFalse(exists("member-couple-colour"))
+    }
+
+    @Test fun traineeColourRowWithNoColourNamesTheDefaultAndHasNoDot() {
+        show(role = ActingRole.trainer, member = withColours(MemberPageFixtures.json(), trainee = """{"key":null}"""))
+        rule.onNodeWithTag("member-trainee-colour").performScrollTo()
+        rule.onNodeWithTag("member-trainee-colour").assertTextContains(hebrew(K.COLOUR_TRAINEE_DEFAULT), substring = true)
+        assertFalse(existsUnmerged("member-trainee-colour-dot"))
+    }
+
+    @Test fun traineeColourRowOpensTheWindowAndPickWrites() {
+        fake.on("PUT", "/branches/b1/members/m1/my-colour", Answer.Reply(204, ""))
+        show(role = ActingRole.trainer, member = withColours(MemberPageFixtures.json(), trainee = """{"key":null}"""))
+        rule.onNodeWithTag("member-trainee-colour").performScrollTo().performClick()
+        assertTrue(exists("colour-dialog"))
+        assertTrue(exists("colour-default"))
+        rule.onNodeWithTag("colour-green").performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("PUT", "/branches/b1/members/m1/my-colour").isNotEmpty() }
+        assertEquals("""{"colour_key":"green"}""", fake.requestsTo("PUT", "/branches/b1/members/m1/my-colour").single().body)
+        assertFalse(exists("colour-dialog"))
+    }
+
+    @Test fun noRowWithoutTraineeColour() {
+        show(role = ActingRole.manager, member = MemberPageFixtures.json(partner = "m2" to "Gili"))
+        assertFalse(exists("member-trainee-colour"))
+        assertFalse(exists("member-couple-colour"))
+    }
+
+    @Test fun englishRow() {
+        val vm = program(ActingRole.trainer, withColours(MemberPageFixtures.json(), trainee = """{"key":"green"}"""), emptyList())
+        rule.setOmni(Lang.en) {
+            MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {})
+        }
+        rule.waitUntil(5_000) { exists("member-trainee-colour") }
+        rule.onNodeWithTag("member-trainee-colour").assertTextContains("Calendar colour", substring = true)
+    }
+
+    @Test fun coupleColourRowShowsInThePartnerSection() {
+        show(
+            role = ActingRole.trainer,
+            member = withColours(MemberPageFixtures.json(partner = "m2" to "Gili"), trainee = """{"key":null}""", couple = """{"key":"petrol"}"""),
+        )
+        rule.onNodeWithTag("member-couple-colour").performScrollTo()
+        rule.onNodeWithTag("member-couple-colour").assertTextContains(hebrew(K.COLOUR_COUPLE_ROW), substring = true)
+        rule.onNodeWithTag("member-couple-colour").assertTextContains(hebrew(colourNameKey(Key.PETROL)), substring = true)
+        rule.onNodeWithTag("member-couple-colour-hint").assertTextEquals(hebrew(K.COLOUR_TRAINEE_HINT))
+        assertTrue(existsUnmerged("member-couple-colour-dot"))
+        assertEquals("צבע הזוג ביומן", hebrew(K.COLOUR_COUPLE_ROW))
+        // Inside the partner section: below the partner line, above the next section.
+        assertTrue(y("member-partner") < y("member-couple-colour"))
+        assertTrue(y("member-couple-colour") < y("section-upcoming"))
+    }
+
+    @Test fun noCoupleRowWithoutCoupleColour() {
+        show(role = ActingRole.trainer, member = withColours(MemberPageFixtures.json(partner = "m2" to "Gili"), trainee = """{"key":null}"""))
+        assertFalse(exists("member-couple-colour"))
+        assertTrue(exists("member-trainee-colour"))
     }
 }

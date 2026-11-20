@@ -49,41 +49,46 @@ async function seen(actor: Actor, role: string, id: string): Promise<{ list: Jso
   return { list: row!['colour'], detail: detail.body['data']['colour'] };
 }
 
-const BLUE = { key: 'blue', source: 'default' };
+const BLUE = { key: 'blue', source: 'default' }; // a type's colour in GET /me/colours: no `inherited`
+// an appointment's colour carries `inherited` (L26): what it would be without the viewer's override on that appointment
+const BLUE_A = { ...BLUE, inherited: 'blue' };
+const BERRY_A = { key: 'berry', source: 'default', inherited: 'berry' };
+const VIOLET_T = { key: 'violet', source: 'type', inherited: 'violet' };
+const ORANGE_A = { key: 'orange', source: 'appointment', inherited: 'blue' }; // the member has no type colour
 
 describe('personal colours over HTTP', () => {
   it('1. a new appointment is blue by default and a counselling one is berry', async () => {
     const t = await seen(w.trainerA, 'trainer', w.appts.aMine);
-    expect(t).toEqual({ list: BLUE, detail: BLUE });
+    expect(t).toEqual({ list: BLUE_A, detail: BLUE_A });
     const m = await seen(w.mA, 'member', w.appts.aMine);
-    expect(m).toEqual({ list: BLUE, detail: BLUE });
+    expect(m).toEqual({ list: BLUE_A, detail: BLUE_A });
     const c = await seen(w.consultant, 'consultant', w.appts.cOne);
-    expect(c).toEqual({ list: { key: 'berry', source: 'default' }, detail: { key: 'berry', source: 'default' } });
+    expect(c).toEqual({ list: BERRY_A, detail: BERRY_A });
   });
 
   it('2. a type colour shows for the one who set it and not for the other viewer', async () => {
     const res = await putType(w.trainerA, w.typeT, 'violet');
     expect(res.status).toBe(204);
     const trainer = await seen(w.trainerA, 'trainer', w.appts.aMine);
-    expect(trainer).toEqual({ list: { key: 'violet', source: 'type' }, detail: { key: 'violet', source: 'type' } });
+    expect(trainer).toEqual({ list: VIOLET_T, detail: VIOLET_T });
     const member = await seen(w.mA, 'member', w.appts.aMine);
-    expect(member).toEqual({ list: BLUE, detail: BLUE });
+    expect(member).toEqual({ list: BLUE_A, detail: BLUE_A });
   });
 
   it('3. an appointment colour beats the type colour, for its viewer only', async () => {
     const res = await putAppt(w.mA, w.appts.aMine, 'orange');
     expect(res.status).toBe(204);
     const member = await seen(w.mA, 'member', w.appts.aMine);
-    expect(member).toEqual({ list: { key: 'orange', source: 'appointment' }, detail: { key: 'orange', source: 'appointment' } });
+    expect(member).toEqual({ list: ORANGE_A, detail: ORANGE_A });
     const trainer = await seen(w.trainerA, 'trainer', w.appts.aMine);
-    expect(trainer).toEqual({ list: { key: 'violet', source: 'type' }, detail: { key: 'violet', source: 'type' } });
+    expect(trainer).toEqual({ list: VIOLET_T, detail: VIOLET_T });
   });
 
   it('4. null removes the override and the default comes back', async () => {
     expect((await putAppt(w.mA, w.appts.aMine, null)).status).toBe(204);
-    expect(await seen(w.mA, 'member', w.appts.aMine)).toEqual({ list: BLUE, detail: BLUE });
+    expect(await seen(w.mA, 'member', w.appts.aMine)).toEqual({ list: BLUE_A, detail: BLUE_A });
     expect((await putType(w.trainerA, w.typeT, null)).status).toBe(204);
-    expect(await seen(w.trainerA, 'trainer', w.appts.aMine)).toEqual({ list: BLUE, detail: BLUE });
+    expect(await seen(w.trainerA, 'trainer', w.appts.aMine)).toEqual({ list: BLUE_A, detail: BLUE_A });
     const rows = await owner`
       select (select count(*)::int from app.user_appointment_colours where account_id = ${w.mA.accountId}) as a,
              (select count(*)::int from app.user_type_colours where account_id = ${w.trainerA.accountId}) as t`;
@@ -149,10 +154,10 @@ describe('personal colours over HTTP', () => {
     );
     expect(moved.status).toBe(200);
     expect(moved.body['data']['starts_at']).toBe('2027-01-05T07:00:00Z');
-    expect(moved.body['data']['colour']).toEqual(BLUE); // the trainer has no override
+    expect(moved.body['data']['colour']).toEqual(BLUE_A); // the trainer has no override
     expect(await seen(w.mA, 'member', w.appts.aMine)).toEqual({
-      list: { key: 'orange', source: 'appointment' },
-      detail: { key: 'orange', source: 'appointment' },
+      list: ORANGE_A,
+      detail: ORANGE_A,
     });
   });
 

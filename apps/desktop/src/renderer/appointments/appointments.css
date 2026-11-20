@@ -278,7 +278,8 @@
   accent-color: var(--text);
 }
 
-/* Colour choices (appointment and type level): "default" first, then the six colours in a grid. A choice is a radio;
+/* Colour choices (appointment and type level): "default" first, then the eleven colours in a three-column grid
+   (four rows, the last holding two; the keys run in hue order, so neighbours read as a spectrum). A choice is a radio;
    the checked one has a heavier border and a tick, so the state is never only a colour. */
 .colour-group {
   display: grid;

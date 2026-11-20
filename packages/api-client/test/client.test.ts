@@ -149,6 +149,32 @@ describe('api client', () => {
     await expect(client.setAppointmentColour('a1', 'orange')).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
   });
 
+  it('setMemberColour sends PUT with the acting role and colour_key null', async () => {
+    const { client, calls } = setup(() => new Response(null, { status: 204 }));
+    await client.setMemberColour('b/1', 'm1', null, 'trainer');
+    expect(calls[0]!.init.method).toBe('PUT');
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b%2F1/members/m1/my-colour');
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('trainer');
+    expect(headers(calls[0]!).get('idempotency-key')).toBeNull();
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ colour_key: null });
+  });
+
+  it('setCoupleColour sends PUT to the couple with the acting role', async () => {
+    const { client, calls } = setup(() => new Response(null, { status: 204 }));
+    await client.setCoupleColour('b1', 'c1', 'violet', 'trainer');
+    expect(calls[0]!.init.method).toBe('PUT');
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b1/couples/c1/my-colour');
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('trainer');
+    expect(headers(calls[0]!).get('idempotency-key')).toBeNull();
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ colour_key: 'violet' });
+  });
+
+  it('a private colour write answered 404 is an ApiProblem', async () => {
+    const { client } = setup(() => json({ type: 't', title: 'Not found', status: 404, code: 'NOT_FOUND', detail: 'x', request_id: 'r' }, 404));
+    await expect(client.setMemberColour('b1', 'm1', 'orange', 'member')).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    await expect(client.setCoupleColour('b1', 'c1', 'orange', 'member')).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+  });
+
   it('newIdempotencyKey is 32 lowercase hex chars', () => {
     expect(newIdempotencyKey()).toMatch(/^[0-9a-f]{32}$/);
   });

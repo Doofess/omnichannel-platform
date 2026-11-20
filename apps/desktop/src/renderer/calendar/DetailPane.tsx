@@ -12,7 +12,7 @@ import { ColourDialog } from '../appointments/ColourDialog';
 import { DurationDialog } from '../appointments/DurationDialog';
 import { HandoffDialog } from '../appointments/HandoffDialog';
 import { MoveDialog } from '../appointments/MoveDialog';
-import { fetchMyColours, preparedReminder, setAppointmentColour } from '../appointments/api';
+import { preparedReminder, setAppointmentColour } from '../appointments/api';
 import { useFreshAppointment } from '../appointments/useFreshAppointment';
 import { useWhenLines } from '../appointments/useWhen';
 import { Banner } from '../ui/Banner';
@@ -77,7 +77,6 @@ export function DetailPane({
   const [opened, setOpened] = useState(false);
   // The reminder is being prepared: its buttons wait, so one press cannot open WhatsApp twice.
   const [reminding, setReminding] = useState(false);
-  const [typeColour, setTypeColour] = useState<ColourKey | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -118,20 +117,9 @@ export function DetailPane({
   const handoff = mayHandoff(role, staff) && fresh?.provider.kind === 'trainer' && allowed.includes('move');
 
   // What "default" gives in the colour dialog: the colour shown now, unless the viewer's own pick is on this appointment;
-  // then it is the type colour (or kind default), read from the viewer's type colours as the phone does.
+  // then it is the colour the server says would show without that pick (`inherited`).
   const ownPick = fresh?.colour.source === 'appointment';
-  const typeId = fresh?.type.id;
-  useEffect(() => {
-    if (dialog !== 'colour' || !ownPick) return;
-    let live = true;
-    void fetchMyColours().then((r) => {
-      if (live && r.ok) setTypeColour(r.data.types?.find((x) => x.appointment_type_id === typeId)?.colour.key);
-    });
-    return () => {
-      live = false;
-    };
-  }, [dialog, ownPick, typeId]);
-  const inherited: ColourKey | undefined = !fresh ? undefined : ownPick ? typeColour : fresh.colour.key;
+  const inherited: ColourKey | undefined = !fresh ? undefined : ownPick ? fresh.colour.inherited : fresh.colour.key;
 
   const remind = async (memberId?: string) => {
     if (reminding) return;

@@ -66,7 +66,7 @@ class AppointmentBlockTest {
 
     @Test fun `unknown colour and status draw safely`() {
         rule.setOmni(Lang.en) {
-            AppointmentBlock(appointment("a1", colour = "pink", status = "no_show"), ActingRole.member, compact = false, onClick = {})
+            AppointmentBlock(appointment("a1", colour = "plum", status = "no_show"), ActingRole.member, compact = false, onClick = {})
         }
         assertEquals(Palette.swatch("graphite", dark = false), barColour("a1"))
         rule.onNodeWithText(english(K.APPOINTMENTS_CANCELLED), substring = true).assertDoesNotExist()

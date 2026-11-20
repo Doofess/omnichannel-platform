@@ -318,3 +318,35 @@
   color: var(--muted);
   font-size: 0.85em;
 }
+
+/* The colour rows (D469): the dot, the label, and the chosen name at the end, like the detail pane's colour row. */
+.mp-colour {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-block-size: 40px;
+  padding-inline: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.mp-colour-dot {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: var(--radius-pill);
+  background: var(--swatch);
+}
+.mp-colour-name {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mp-colour:hover {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+}

@@ -2807,6 +2807,112 @@
         }
       }
     },
+    "/branches/{branch_id}/members/{id}/my-colour": {
+      "put": {
+        "operationId": "setMemberColour",
+        "summary": "Set or clear my colour for one of my trainees (trainer only)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetColourBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/couples/{id}/my-colour": {
+      "put": {
+        "operationId": "setCoupleColour",
+        "summary": "Set or clear my colour for a couple of my trainees (trainer only)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetColourBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/branches/{branch_id}/appointments/{id}/cancel": {
       "post": {
         "operationId": "cancelAppointment",
@@ -7624,10 +7730,15 @@
             "type": "string",
             "enum": [
               "blue",
+              "navy",
+              "petrol",
               "teal",
-              "violet",
+              "green",
+              "brown",
               "orange",
+              "pink",
               "berry",
+              "violet",
               "graphite"
             ],
             "x-open-enum": true
@@ -7636,8 +7747,27 @@
             "type": "string",
             "enum": [
               "appointment",
+              "trainee",
+              "couple",
               "type",
               "default"
+            ],
+            "x-open-enum": true
+          },
+          "inherited": {
+            "type": "string",
+            "enum": [
+              "blue",
+              "navy",
+              "petrol",
+              "teal",
+              "green",
+              "brown",
+              "orange",
+              "pink",
+              "berry",
+              "violet",
+              "graphite"
             ],
             "x-open-enum": true
           }
@@ -10419,6 +10549,12 @@
           },
           "name_en": {
             "type": "string"
+          },
+          "trainee_colour": {
+            "$ref": "#/components/schemas/TraineeColour"
+          },
+          "couple_colour": {
+            "$ref": "#/components/schemas/TraineeColour"
           }
         },
         "required": [
@@ -11709,10 +11845,15 @@
                 "type": "string",
                 "enum": [
                   "blue",
+                  "navy",
+                  "petrol",
                   "teal",
-                  "violet",
+                  "green",
+                  "brown",
                   "orange",
+                  "pink",
                   "berry",
+                  "violet",
                   "graphite"
                 ]
               },
@@ -12636,6 +12777,38 @@
         "required": [
           "name",
           "phone_e164"
+        ]
+      },
+      "TraineeColour": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "blue",
+                  "navy",
+                  "petrol",
+                  "teal",
+                  "green",
+                  "brown",
+                  "orange",
+                  "pink",
+                  "berry",
+                  "violet",
+                  "graphite"
+                ],
+                "x-open-enum": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key"
         ]
       },
       "TypeColour": {

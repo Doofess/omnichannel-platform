@@ -199,8 +199,16 @@ const openString = <const T extends readonly [string, ...string[]]>(known: T) =>
  */
 const AppointmentColour = z.object({
   key: openString(COLOUR_KEYS),
-  source: openString(['appointment', 'type', 'default'] as const),
+  source: openString(['appointment', 'trainee', 'couple', 'type', 'default'] as const),
+  inherited: openString(COLOUR_KEYS).optional(),
 });
+/** A trainer's private colour for a trainee or a couple (D469); `key` null means none. */
+const TraineeColour = z.object({ key: openString(COLOUR_KEYS).nullable() });
+/** The member body with the trainer-only private colours, as a `$ref` to TraineeColour. */
+const MemberDocument = Member.extend({ trainee_colour: TraineeColour.optional(), couple_colour: TraineeColour.optional() });
+/** Results that embed member cards carry the same document member. */
+const ReassignResultDocument = ReassignResult.extend({ member: MemberDocument });
+const CoupleResultDocument = CoupleResult.extend({ members: z.tuple([MemberDocument, MemberDocument]) });
 const AppointmentDocument = AppointmentWire.extend({ colour: AppointmentColour });
 
 /** One appointment type with the viewer's resolved colour (named so it cannot collide with `AppointmentType`). */
@@ -220,7 +228,7 @@ const MyColours = z.object({ types: z.array(TypeColour) });
  */
 const PackageKind = openString(PACKAGE_KINDS);
 const Package = PackageWire.extend({ kind: PackageKind });
-const CreatePackageResult = createPackageResultOf(Package);
+const CreatePackageResult = createPackageResultOf(Package, MemberDocument);
 
 // Query strings. They stay inline as parameters (never components); every value is text on the wire.
 const CalendarQuery = z.strictObject({
@@ -303,6 +311,7 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   Operation,
   Appointment: AppointmentDocument,
   AppointmentColour,
+  TraineeColour,
   TypeColour,
   MyColours,
   AppointmentType,
@@ -316,7 +325,7 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   Tour,
   TourGuest,
   TourGiver,
-  Member,
+  Member: MemberDocument,
   MemberCredit,
   StaffCard,
   TeamMember,
@@ -345,10 +354,10 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   MonthTotals,
   MonthKindTotals,
   Assignment,
-  ReassignResult,
+  ReassignResult: ReassignResultDocument,
   Couple,
   CouplePartner,
-  CoupleResult,
+  CoupleResult: CoupleResultDocument,
   CreditRequest,
   CreditRequestList,
   CreditRequestMember,
@@ -443,6 +452,7 @@ const branchRead = { auth: 'bearer', actingRole: true, idempotent: false } as co
  * on every non-GET request and the server ignores it; the phone clients send none.
  */
 const meWrite = { auth: 'bearer', actingRole: false, idempotent: false } as const;
+const branchPrivateWrite = { auth: 'bearer', actingRole: true, idempotent: false } as const;
 const branchMutate = { auth: 'bearer', actingRole: true, idempotent: true } as const;
 
 export const ROUTES: Route[] = [
@@ -842,6 +852,26 @@ export const ROUTES: Route[] = [
     response: { kind: 'none' },
   },
   {
+    method: 'PUT',
+    path: '/branches/{branch_id}/members/{id}/my-colour',
+    operationId: 'setMemberColour',
+    summary: 'Set or clear my colour for one of my trainees (trainer only)',
+    ...branchPrivateWrite,
+    pathParams: ['branch_id', 'id'],
+    body: SetColourBody,
+    response: { kind: 'none' },
+  },
+  {
+    method: 'PUT',
+    path: '/branches/{branch_id}/couples/{id}/my-colour',
+    operationId: 'setCoupleColour',
+    summary: 'Set or clear my colour for a couple of my trainees (trainer only)',
+    ...branchPrivateWrite,
+    pathParams: ['branch_id', 'id'],
+    body: SetColourBody,
+    response: { kind: 'none' },
+  },
+  {
     method: 'POST',
     path: '/branches/{branch_id}/appointments/{id}/cancel',
     operationId: 'cancelAppointment',
@@ -908,7 +938,7 @@ export const ROUTES: Route[] = [
     ...branchRead,
     pathParams: ['branch_id'],
     query: MemberListQuery,
-    response: { kind: 'list', schema: Member },
+    response: { kind: 'list', schema: MemberDocument },
   },
   {
     method: 'GET',
@@ -917,7 +947,7 @@ export const ROUTES: Route[] = [
     summary: 'One member (staff)',
     ...branchRead,
     pathParams: ['branch_id', 'id'],
-    response: { kind: 'one', schema: Member },
+    response: { kind: 'one', schema: MemberDocument },
   },
   {
     method: 'POST',
@@ -927,7 +957,7 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id'],
     body: RegisterMemberBody,
-    response: { kind: 'one', schema: Member, status: 201 },
+    response: { kind: 'one', schema: MemberDocument, status: 201 },
   },
   {
     method: 'PATCH',
@@ -937,7 +967,7 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     body: UpdateClientNumberBody,
-    response: { kind: 'one', schema: Member },
+    response: { kind: 'one', schema: MemberDocument },
   },
   {
     method: 'PATCH',
@@ -947,7 +977,7 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     body: UpdateMemberNamesBody,
-    response: { kind: 'one', schema: Member },
+    response: { kind: 'one', schema: MemberDocument },
   },
   {
     method: 'POST',
@@ -957,7 +987,7 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     body: ActivityBody,
-    response: { kind: 'one', schema: Member },
+    response: { kind: 'one', schema: MemberDocument },
   },
   {
     method: 'POST',
@@ -967,7 +997,7 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     body: MembershipExpiryBody,
-    response: { kind: 'one', schema: Member },
+    response: { kind: 'one', schema: MemberDocument },
   },
   {
     method: 'GET',
@@ -1349,7 +1379,7 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     body: ReassignBody,
-    response: { kind: 'one', schema: ReassignResult },
+    response: { kind: 'one', schema: ReassignResultDocument },
   },
   {
     method: 'POST',
@@ -1359,7 +1389,7 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     body: ReassignConsultantBody,
-    response: { kind: 'one', schema: Member },
+    response: { kind: 'one', schema: MemberDocument },
   },
   {
     method: 'GET',
@@ -1378,7 +1408,7 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id'],
     body: LinkCoupleBody,
-    response: { kind: 'one', schema: CoupleResult, status: 201 },
+    response: { kind: 'one', schema: CoupleResultDocument, status: 201 },
   },
   {
     method: 'POST',
@@ -1388,7 +1418,7 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     body: UnlinkCoupleBody,
-    response: { kind: 'one', schema: CoupleResult },
+    response: { kind: 'one', schema: CoupleResultDocument },
   },
   {
     method: 'GET',

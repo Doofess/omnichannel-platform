@@ -1,10 +1,13 @@
 import { QueryClientContext } from '@tanstack/react-query';
-import { useContext, useEffect } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { Member, Package, StandingSeries } from '@omni/api-contract';
+import type { ColourKey } from '@omni/booking-domain';
 import type { RequestPowers } from '@omni/client-core/requests';
 import type { StaffPowers } from '@omni/client-core/staff';
+import { failureOf, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useFeedback } from '../ui/FeedbackDialog';
+import { ColourDialog } from '../appointments/ColourDialog';
 import { ConsultantDialog } from '../appointments/ConsultantDialog';
 import { ActivityDialog } from './ActivityDialog';
 import { AddPackageDialog } from './AddPackageDialog';
@@ -17,7 +20,7 @@ import { FreeWorkoutDialog } from './FreeWorkoutDialog';
 import { LinkPartnerDialog } from './LinkPartnerDialog';
 import { ReassignDialog } from './ReassignDialog';
 import { UnlinkDialog } from './UnlinkDialog';
-import type { ActingRole } from './api';
+import { setCoupleColour, setMemberColour, type ActingRole } from './api';
 import { useProviders } from './useMember';
 
 /** What a button on the member page asks for. Each later dialog handles its own kinds in `MemberDialogs`. */
@@ -33,6 +36,8 @@ export type MemberAction =
   | { kind: 'membershipExpiry' }
   | { kind: 'clientNumber' }
   | { kind: 'names' }
+  | { kind: 'traineeColour' }
+  | { kind: 'coupleColour' }
   | { kind: 'addStanding' }
   | { kind: 'editSeries'; series: StandingSeries }
   | { kind: 'stopSeries'; series: StandingSeries };
@@ -63,6 +68,8 @@ export type MemberDialogsProps = {
   reload: () => void;
   /** Called after a membership write (activity, expiry, client number), so the list beside the page reads again. */
   onWrite?: (() => void) | undefined;
+  /** A colour save's outcome, null when it worked. The page shows the failure: a reload would clear one of its own. */
+  onColourFailure?: ((failure: Failure | null) => void) | undefined;
   close: () => void;
 };
 
@@ -71,7 +78,7 @@ export type MemberDialogsProps = {
  * task renders its dialog for its kinds here. A write that finishes closes the dialog, reloads the page and ends with
  * the summary window (D238); a VERSION_CONFLICT only reloads, so the dialog stays with its input.
  */
-export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, mayCouples = false, maySell = false, powers, member, profileId, standingSeries, standingFresh, packages, reload, onWrite, close }: MemberDialogsProps) {
+export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, mayCouples = false, maySell = false, powers, member, profileId, standingSeries, standingFresh, packages, reload, onWrite, onColourFailure, close }: MemberDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
   // A sale or a free workout changes the purchase totals the page shows. The client is optional: a tree without one has no totals.
@@ -111,6 +118,30 @@ export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, m
   const membershipConflict = () => {
     reload();
     onWrite?.();
+  };
+  // The trainer's own colours for this trainee and for the couple (D469) apply at once. A failure also reads the member
+  // again, so a row for a couple unlinked meanwhile goes away.
+  const [colourPending, setColourPending] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const pickColour = async (key: ColourKey | null) => {
+    if (colourPending) return;
+    setColourPending(true);
+    onColourFailure?.(null);
+    const r =
+      action?.kind === 'coupleColour' && member.couple_id
+        ? await setCoupleColour(branchId, member.couple_id, key, role)
+        : await setMemberColour(branchId, member.id, key, role);
+    if (!alive.current) return;
+    setColourPending(false);
+    close();
+    reload();
+    onColourFailure?.(failureOf(r));
   };
   const membershipProps = { open: true, branchId, role, member, onConflict: membershipConflict, onClose: close };
   const standingProps = {
@@ -229,6 +260,31 @@ export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, m
           subject={{ kind: 'member', member }}
           onConflict={membershipConflict}
           onDone={membershipDone(t('feedback.names'))}
+          onClose={close}
+        />
+      ) : null}
+      {action?.kind === 'traineeColour' && member.trainee_colour ? (
+        <ColourDialog
+          open
+          level="trainee"
+          name={member.display_name}
+          current={{ key: member.trainee_colour.key ?? 'graphite', source: member.trainee_colour.key ? 'trainee' : 'default' }}
+          defaultLabel={t('colour.traineeDefault')}
+          pending={colourPending}
+          onPick={(k) => void pickColour(k)}
+          onClose={close}
+        />
+      ) : null}
+      {action?.kind === 'coupleColour' && member.couple_colour && member.partner && member.couple_id ? (
+        <ColourDialog
+          open
+          level="couple"
+          name={member.display_name}
+          partnerName={member.partner.display_name}
+          current={{ key: member.couple_colour.key ?? 'graphite', source: member.couple_colour.key ? 'couple' : 'default' }}
+          defaultLabel={t('colour.traineeDefault')}
+          pending={colourPending}
+          onPick={(k) => void pickColour(k)}
           onClose={close}
         />
       ) : null}

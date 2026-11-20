@@ -584,6 +584,14 @@ export type AppointmentRow = {
   /** The viewer's own colour overrides (plan 22): on this appointment, and on its type. Never another viewer's. */
   my_appointment_colour: ColourKey | null;
   my_type_colour: ColourKey | null;
+  /**
+   * The trainer-only layer (D469): the viewer's colour for the member and, on a couples session, for the member pair.
+   * Row security returns them only to an account acting as trainer in this branch, so they are null for everyone else.
+   */
+  my_member_colour: ColourKey | null;
+  my_couple_colour: ColourKey | null;
+  /** The viewer, acting as trainer, is the provider of this appointment: only then does the trainer layer apply. */
+  viewer_gives: boolean;
 };
 
 export type AppointmentQuery = {
@@ -640,11 +648,18 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
       case when app.ctx_role() <> 'member' and (app.role_in_manager_family(app.ctx_role()) or a.provider_staff_id = app.actor_staff_id())
            then (select s.hours_revision::int from app.branch_pilot_settings s
                   where s.organization_id = a.organization_id and s.branch_id = a.branch_id) end as hours_revision,
-      uac.colour_key as my_appointment_colour, utc.colour_key as my_type_colour
+      uac.colour_key as my_appointment_colour, utc.colour_key as my_type_colour,
+      umc.colour_key as my_member_colour, ucc.colour_key as my_couple_colour,
+      coalesce(app.ctx_role() = ${ROLE.trainer} and a.provider_staff_id = app.actor_staff_id(), false) as viewer_gives
     from app.appointments a
     left join app.user_appointment_colours uac on uac.account_id = app.ctx_account() and uac.appointment_id = a.id
     left join app.user_type_colours utc
       on utc.account_id = app.ctx_account() and utc.appointment_type_id = a.appointment_type_id
+    -- D469: the trainee and couple colours of the acting trainer; a couples session stores member_a as member_id and
+    -- member_b as partner_member_id (appointments_couple_fk), so the pair matches exactly and other kinds match none.
+    left join app.user_member_colours umc on umc.account_id = app.ctx_account() and umc.member_id = a.member_id
+    left join app.user_couple_colours ucc
+      on ucc.account_id = app.ctx_account() and ucc.member_a = a.member_id and ucc.member_b = a.partner_member_id
     left join lateral (
       select l.id, l.package_id from app.credit_ledger l
       where l.appointment_id = a.id and l.member_id = a.member_id and l.entry_kind in ('consume', 'override_consume')

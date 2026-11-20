@@ -581,16 +581,27 @@ object K {
     const val BRANCH_LOCATION_CLICK_HINT = "branch.location.clickHint"
     const val BRANCH_LOCATION_MAP_LABEL = "branch.location.mapLabel"
     const val COLOUR_NAME_BLUE = "colour.name.blue"
+    const val COLOUR_NAME_NAVY = "colour.name.navy"
+    const val COLOUR_NAME_PETROL = "colour.name.petrol"
     const val COLOUR_NAME_TEAL = "colour.name.teal"
-    const val COLOUR_NAME_VIOLET = "colour.name.violet"
+    const val COLOUR_NAME_GREEN = "colour.name.green"
+    const val COLOUR_NAME_BROWN = "colour.name.brown"
     const val COLOUR_NAME_ORANGE = "colour.name.orange"
+    const val COLOUR_NAME_PINK = "colour.name.pink"
     const val COLOUR_NAME_BERRY = "colour.name.berry"
+    const val COLOUR_NAME_VIOLET = "colour.name.violet"
     const val COLOUR_NAME_GRAPHITE = "colour.name.graphite"
     const val COLOUR_ROW = "colour.row"
     const val COLOUR_SHEET_TITLE = "colour.sheetTitle"
     const val COLOUR_DEFAULT = "colour.default"
     const val COLOUR_DEFAULT_NAMED = "colour.defaultNamed"
     const val COLOUR_TYPE_SHEET_TITLE = "colour.typeSheetTitle"
+    const val COLOUR_TRAINEE_ROW = "colour.traineeRow"
+    const val COLOUR_TRAINEE_SHEET_TITLE = "colour.traineeSheetTitle"
+    const val COLOUR_TRAINEE_DEFAULT = "colour.traineeDefault"
+    const val COLOUR_TRAINEE_HINT = "colour.traineeHint"
+    const val COLOUR_COUPLE_ROW = "colour.coupleRow"
+    const val COLOUR_COUPLE_SHEET_TITLE = "colour.coupleSheetTitle"
     const val COLOURS_TITLE = "colours.title"
     const val COLOURS_HINT = "colours.hint"
     const val OBSERVANCE_ROSH_HASHANA_EVE = "observance.rosh_hashana_eve"
@@ -1479,16 +1490,27 @@ internal object CatalogEn {
         "branch.location.clickHint" to "Click the map to place the pin on the exact entrance. The arrow keys move the map and + and - zoom it.",
         "branch.location.mapLabel" to "Map for placing the branch pin",
         "colour.name.blue" to "Blue",
+        "colour.name.navy" to "Navy",
+        "colour.name.petrol" to "Petrol",
         "colour.name.teal" to "Teal",
-        "colour.name.violet" to "Violet",
+        "colour.name.green" to "Green",
+        "colour.name.brown" to "Brown",
         "colour.name.orange" to "Orange",
+        "colour.name.pink" to "Pink",
         "colour.name.berry" to "Berry",
+        "colour.name.violet" to "Violet",
         "colour.name.graphite" to "Graphite",
         "colour.row" to "Colour",
         "colour.sheetTitle" to "Appointment colour",
         "colour.default" to "Default",
         "colour.defaultNamed" to "Default ({name})",
         "colour.typeSheetTitle" to "Colour for this appointment type",
+        "colour.traineeRow" to "Calendar colour",
+        "colour.traineeSheetTitle" to "Calendar colour for {name}",
+        "colour.traineeDefault" to "By session type",
+        "colour.traineeHint" to "Only you see this colour.",
+        "colour.coupleRow" to "Couple's calendar colour",
+        "colour.coupleSheetTitle" to "Calendar colour for {name} and {partner}",
         "colours.title" to "Appointment colours",
         "colours.hint" to "Only you see these colours.",
         "observance.rosh_hashana_eve" to "Erev Rosh Hashana",
@@ -1534,6 +1556,9 @@ internal object CatalogEn {
         "auth.remembered.pick" to "Sign in as {name}",
         "auth.remembered.forget" to "Remove {name} from this computer",
         "auth.remembered.forgetTitle" to "Remove {name} from this computer?",
+    )
+
+    private fun part8(): Map<String, String> = mapOf(
         "auth.remembered.forgetBody" to "The photo is removed from this computer. Signing in again will need a WhatsApp code or reception.",
         "auth.remembered.forgetConfirm" to "Remove",
         "auth.remembered.forgetPhone" to "Remove {name} from this phone",
@@ -1545,9 +1570,6 @@ internal object CatalogEn {
         "auth.code.sent" to "We sent a verification code on WhatsApp to the number registered on the account.",
         "auth.code.box" to "Digit {n}",
         "auth.code.resendIn" to "You can ask for a new code in {seconds} s",
-    )
-
-    private fun part8(): Map<String, String> = mapOf(
         "auth.code.rateLimited" to "Too many attempts. You can try again in {count} min.",
         "auth.pin.title" to "Enter your PIN",
         "auth.pin.box" to "PIN digit {n}",
@@ -1617,6 +1639,9 @@ internal object CatalogEn {
         "requests.stateApproved" to "Approved",
         "requests.stateRejected" to "Rejected",
         "requests.stateWithdrawn" to "Withdrawn",
+    )
+
+    private fun part9(): Map<String, String> = mapOf(
         "requests.decidedBy" to "Decided by {name}",
         "requests.gone" to "This request is not available.",
         "requests.open" to "Open request",
@@ -1628,9 +1653,6 @@ internal object CatalogEn {
         "free.confirmBody" to "A free workout for {name}.",
         "free.confirmBodyCouples" to "A couples free workout for {a} and {b}.",
         "free.confirm" to "Add",
-    )
-
-    private fun part9(): Map<String, String> = mapOf(
         "free.send" to "Send request",
         "appointments.askNoCharge" to "Ask to return the workout",
         "appointments.askNoChargeHelp" to "The workout counts as used until approved.",
@@ -1700,6 +1722,9 @@ internal object CatalogEn {
         "staff.confirm" to "Confirm",
         "staff.confirmAdd" to "{name} ({phone}) will be added with: {roles}.",
         "staff.added" to "Roles added: {roles}",
+    )
+
+    private fun part10(): Map<String, String> = mapOf(
         "staff.removed" to "Roles removed: {roles}",
         "staff.confirmRemove" to "Every role {name} holds in this branch will be removed. Their future appointments stay booked.",
         "sessions.revoke" to "Sign out of all devices",
@@ -1711,9 +1736,6 @@ internal object CatalogEn {
         "recovery.newPhone" to "New phone number",
         "recovery.idChecked" to "I checked their ID in person",
         "recovery.done" to "The number was changed. {name} signs in next time with the new number.",
-    )
-
-    private fun part10(): Map<String, String> = mapOf(
         "feedback.staffAdded" to "Staff member added",
         "feedback.staffRolesChanged" to "Roles updated",
         "feedback.staffRemoved" to "Removed from the branch",
@@ -1783,13 +1805,16 @@ internal object CatalogEn {
         "tours.edit.timeSaved" to "The new time was saved.",
         "tours.noFreeTime" to "No time is free that day.",
         "tours.open" to "Open tour",
+    )
+
+    private fun part11(): Map<String, String> = mapOf(
         "tours.notice.tour_booked_for_you" to "Tour booked for you",
         "tours.notice.tour_moved_for_you" to "Your tour was moved",
         "tours.notice.tour_cancelled_for_you" to "Your tour was cancelled",
         "tours.notice.tour_taken_from_you" to "A tour was taken from you",
     )
 
-    val entries: Map<String, String> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() + part10() }
+    val entries: Map<String, String> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() + part10() + part11() }
 }
 
 internal object CatalogHe {
@@ -2389,16 +2414,27 @@ internal object CatalogHe {
         "branch.location.clickHint" to HeEntry.Forms("לחץ על המפה כדי למקם את הסיכה בכניסה המדויקת. מקשי החיצים מזיזים את המפה, והמקשים + ו- מקרבים ומרחיקים.", "לחצי על המפה כדי למקם את הסיכה בכניסה המדויקת. מקשי החיצים מזיזים את המפה, והמקשים + ו- מקרבים ומרחיקים.", "ניתן ללחוץ על המפה כדי למקם את הסיכה בכניסה המדויקת. מקשי החיצים מזיזים את המפה, והמקשים + ו- מקרבים ומרחיקים."),
         "branch.location.mapLabel" to HeEntry.Plain("מפה למיקום הסיכה של הסניף"),
         "colour.name.blue" to HeEntry.Plain("כחול"),
+        "colour.name.navy" to HeEntry.Plain("כחול כהה"),
+        "colour.name.petrol" to HeEntry.Plain("פטרול"),
         "colour.name.teal" to HeEntry.Plain("טורקיז"),
-        "colour.name.violet" to HeEntry.Plain("סגול"),
+        "colour.name.green" to HeEntry.Plain("ירוק"),
+        "colour.name.brown" to HeEntry.Plain("חום"),
         "colour.name.orange" to HeEntry.Plain("כתום"),
+        "colour.name.pink" to HeEntry.Plain("ורוד"),
         "colour.name.berry" to HeEntry.Plain("פטל"),
+        "colour.name.violet" to HeEntry.Plain("סגול"),
         "colour.name.graphite" to HeEntry.Plain("אפור פחם"),
         "colour.row" to HeEntry.Plain("צבע"),
         "colour.sheetTitle" to HeEntry.Plain("צבע התור"),
         "colour.default" to HeEntry.Plain("ברירת מחדל"),
         "colour.defaultNamed" to HeEntry.Plain("ברירת מחדל ({name})"),
         "colour.typeSheetTitle" to HeEntry.Plain("צבע לסוג התור"),
+        "colour.traineeRow" to HeEntry.Plain("צבע ביומן"),
+        "colour.traineeSheetTitle" to HeEntry.Plain("צבע ביומן ל{name}"),
+        "colour.traineeDefault" to HeEntry.Plain("לפי סוג האימון"),
+        "colour.traineeHint" to HeEntry.Plain("הצבע נראה רק לך."),
+        "colour.coupleRow" to HeEntry.Plain("צבע הזוג ביומן"),
+        "colour.coupleSheetTitle" to HeEntry.Plain("צבע ביומן ל{name} ול{partner}"),
         "colours.title" to HeEntry.Plain("צבעי תורים"),
         "colours.hint" to HeEntry.Plain("הצבעים נראים רק לך."),
         "observance.rosh_hashana_eve" to HeEntry.Plain("ערב ראש השנה"),
@@ -2444,6 +2480,9 @@ internal object CatalogHe {
         "auth.remembered.pick" to HeEntry.Plain("כניסה כ-{name}"),
         "auth.remembered.forget" to HeEntry.Plain("הסרת {name} מהמחשב הזה"),
         "auth.remembered.forgetTitle" to HeEntry.Plain("להסיר את {name} מהמחשב הזה?"),
+    )
+
+    private fun part8(): Map<String, HeEntry> = mapOf(
         "auth.remembered.forgetBody" to HeEntry.Plain("התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך בקוד אימות בוואטסאפ או באישור בקבלה."),
         "auth.remembered.forgetConfirm" to HeEntry.Plain("הסרה"),
         "auth.remembered.forgetPhone" to HeEntry.Plain("הסרת {name} מהטלפון הזה"),
@@ -2455,9 +2494,6 @@ internal object CatalogHe {
         "auth.code.sent" to HeEntry.Plain("שלחנו קוד אימות בוואטסאפ למספר הרשום בחשבון."),
         "auth.code.box" to HeEntry.Plain("ספרה {n}"),
         "auth.code.resendIn" to HeEntry.Forms("בקש קוד חדש בעוד {seconds} שנ׳", "בקשי קוד חדש בעוד {seconds} שנ׳", "בקש/י קוד חדש בעוד {seconds} שנ׳"),
-    )
-
-    private fun part8(): Map<String, HeEntry> = mapOf(
         "auth.code.rateLimited" to HeEntry.Forms("בוצעו יותר מדי ניסיונות. נסה שוב בעוד {count} דק׳.", "בוצעו יותר מדי ניסיונות. נסי שוב בעוד {count} דק׳.", "בוצעו יותר מדי ניסיונות. נסה/י שוב בעוד {count} דק׳."),
         "auth.pin.title" to HeEntry.Plain("הזנת הקוד האישי"),
         "auth.pin.box" to HeEntry.Plain("ספרה {n} בקוד האישי"),
@@ -2527,6 +2563,9 @@ internal object CatalogHe {
         "requests.stateApproved" to HeEntry.Plain("אושרה"),
         "requests.stateRejected" to HeEntry.Plain("נדחתה"),
         "requests.stateWithdrawn" to HeEntry.Plain("בוטלה"),
+    )
+
+    private fun part9(): Map<String, HeEntry> = mapOf(
         "requests.decidedBy" to HeEntry.Plain("החלטה של {name}"),
         "requests.gone" to HeEntry.Plain("הבקשה לא זמינה."),
         "requests.open" to HeEntry.Plain("פתיחת הבקשה"),
@@ -2538,9 +2577,6 @@ internal object CatalogHe {
         "free.confirmBody" to HeEntry.Plain("אימון מתנה עבור {name}."),
         "free.confirmBodyCouples" to HeEntry.Plain("אימון זוגי מתנה עבור {a} ועבור {b}."),
         "free.confirm" to HeEntry.Plain("הוספה"),
-    )
-
-    private fun part9(): Map<String, HeEntry> = mapOf(
         "free.send" to HeEntry.Plain("שליחת הבקשה"),
         "appointments.askNoCharge" to HeEntry.Plain("בקשה להחזיר את האימון"),
         "appointments.askNoChargeHelp" to HeEntry.Plain("האימון נחשב מנוצל עד לאישור."),
@@ -2610,6 +2646,9 @@ internal object CatalogHe {
         "staff.confirm" to HeEntry.Plain("אישור"),
         "staff.confirmAdd" to HeEntry.Plain("נוסיף את {name} ({phone}) לצוות בתפקידים: {roles}."),
         "staff.added" to HeEntry.Plain("תפקידים שנוספו: {roles}"),
+    )
+
+    private fun part10(): Map<String, HeEntry> = mapOf(
         "staff.removed" to HeEntry.Plain("תפקידים שהוסרו: {roles}"),
         "staff.confirmRemove" to HeEntry.Plain("כל התפקידים של {name} בסניף הזה יוסרו. התורים העתידיים יישארו כמו שהם."),
         "sessions.revoke" to HeEntry.Plain("ניתוק מכל המכשירים"),
@@ -2621,9 +2660,6 @@ internal object CatalogHe {
         "recovery.newPhone" to HeEntry.Plain("מספר טלפון חדש"),
         "recovery.idChecked" to HeEntry.Plain("בדקתי תעודה מזהה במקום"),
         "recovery.done" to HeEntry.Plain("המספר הוחלף. הכניסה הבאה של {name} תהיה עם המספר החדש."),
-    )
-
-    private fun part10(): Map<String, HeEntry> = mapOf(
         "feedback.staffAdded" to HeEntry.Plain("איש הצוות נוסף"),
         "feedback.staffRolesChanged" to HeEntry.Plain("התפקידים עודכנו"),
         "feedback.staffRemoved" to HeEntry.Plain("ההסרה מהסניף בוצעה"),
@@ -2693,13 +2729,16 @@ internal object CatalogHe {
         "tours.edit.timeSaved" to HeEntry.Plain("השעה החדשה נשמרה."),
         "tours.noFreeTime" to HeEntry.Plain("אין שעה פנויה ביום זה."),
         "tours.open" to HeEntry.Plain("פתיחת הסיור"),
+    )
+
+    private fun part11(): Map<String, HeEntry> = mapOf(
         "tours.notice.tour_booked_for_you" to HeEntry.Plain("נקבע לך סיור"),
         "tours.notice.tour_moved_for_you" to HeEntry.Plain("הסיור שלך הוזז"),
         "tours.notice.tour_cancelled_for_you" to HeEntry.Plain("הסיור שלך בוטל"),
         "tours.notice.tour_taken_from_you" to HeEntry.Plain("סיור הועבר ממך"),
     )
 
-    val entries: Map<String, HeEntry> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() + part10() }
+    val entries: Map<String, HeEntry> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() + part10() + part11() }
 }
 
 internal object ErrorsEn {

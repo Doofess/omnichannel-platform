@@ -16,7 +16,7 @@ export type ThemeColors = {
   glassSolid: string;
   shadow: string;
   highlight: string;
-  /** The six appointment colours (plan 22, D246), keyed as on the wire. */
+  /** The appointment colours (plan 22, D246; eleven since D469), keyed as on the wire. */
   palette: Record<ColourKey, string>;
 };
 
@@ -39,7 +39,10 @@ export const tokens: Record<ThemeName, ThemeColors> = {
     glassSolid: '#FFFFFF',
     shadow: 'rgba(0,0,0,0.12)',
     highlight: 'rgba(255,255,255,0.9)',
-    palette: { blue: '#2B8FD0', teal: '#00856A', violet: '#6A4BB5', orange: '#D55E00', berry: '#8E3A7E', graphite: '#5F6368' },
+    palette: {
+      blue: '#2B8FD0', navy: '#1F2C66', petrol: '#0B5563', teal: '#00856A', green: '#22611E', brown: '#9A6A44',
+      orange: '#D55E00', pink: '#D6457A', berry: '#8E3A7E', violet: '#6A4BB5', graphite: '#5F6368',
+    },
   },
   dark: {
     bg: '#1F1F1F',
@@ -55,7 +58,10 @@ export const tokens: Record<ThemeName, ThemeColors> = {
     glassSolid: '#1F1F1F',
     shadow: 'rgba(0,0,0,0.6)',
     highlight: 'rgba(255,255,255,0.08)',
-    palette: { blue: '#8FD0F5', teal: '#2FC9A0', violet: '#B39CF0', orange: '#F08A4B', berry: '#D38BC6', graphite: '#A8ADB3' },
+    palette: {
+      blue: '#8FD0F5', navy: '#6F86E8', petrol: '#9EE3EE', teal: '#2FC9A0', green: '#9BE58A', brown: '#C49A78',
+      orange: '#F08A4B', pink: '#C94F86', berry: '#D38BC6', violet: '#B39CF0', graphite: '#A8ADB3',
+    },
   },
 };
 

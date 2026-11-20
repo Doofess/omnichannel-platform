@@ -681,7 +681,7 @@ describe('GET /appointments', () => {
       member: { id: w.mA.memberId, display_name: expect.any(String) },
       provider: { staff_id: w.trainerA.staffId, display_name: expect.any(String), kind: 'trainer' },
       type: { id: w.typeT, name_he: expect.any(String), name_en: expect.any(String), color: '#3366CC' },
-      colour: { key: 'blue', source: 'default' },
+      colour: { key: 'blue', source: 'default', inherited: 'blue' },
       starts_at: '2027-01-05T08:00:00Z',
       ends_at: '2027-01-05T09:00:00Z',
       duration_minutes: 60,

@@ -1,4 +1,4 @@
-import { PROVIDER_KIND, ROLE, allowedActions, isFundedKind, isWorkoutKind, resolveColour, type Actor, type ApptFacts } from '@omni/booking-domain';
+import { PROVIDER_KIND, ROLE, allowedActions, isFundedKind, isWorkoutKind, resolveColour, traineeColour, type Actor, type ApptFacts } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 import type { AppointmentRow, Viewer } from './load.js';
 
@@ -22,6 +22,19 @@ export function factsOf(row: AppointmentRow): ApptFacts {
  * else's name: the member and provider names come from the same RLS-scoped read as the row.
  * Staff-only fields: `created_by`, `cancel_reason`, and (manager or the provider itself) the branch-hours flags.
  */
+/** The viewer's colour of one appointment and the colour it would have without their override on it (`inherited`). */
+function colourOf(row: AppointmentRow): { key: string; source: string; inherited: string } {
+  const trainee = traineeColour({
+    kind: row.kind,
+    viewerGivesIt: row.viewer_gives,
+    memberKey: row.my_member_colour,
+    coupleKey: row.my_couple_colour,
+  });
+  const shown = resolveColour({ appointmentKey: row.my_appointment_colour, trainee, typeKey: row.my_type_colour, kind: row.kind });
+  const inherited = resolveColour({ appointmentKey: null, trainee, typeKey: row.my_type_colour, kind: row.kind });
+  return { ...shown, inherited: inherited.key };
+}
+
 export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal.Instant): Record<string, unknown> {
   const isMember = viewer.role === 'member';
   const providerKind = isWorkoutKind(row.kind) ? PROVIDER_KIND.trainer : PROVIDER_KIND.consultant;
@@ -43,8 +56,9 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
       kind: providerKind,
     },
     type: { id: row.appointment_type_id, name_he: row.type_name_he, name_en: row.type_name_en, color: row.color },
-    // Plan 22: the viewer's own colour (the row carries only this viewer's overrides), else the kind default.
-    colour: resolveColour({ appointmentKey: row.my_appointment_colour, typeKey: row.my_type_colour, kind: row.kind }),
+    // Plan 22 and D469: the viewer's own colour (the row carries only this viewer's overrides), `inherited` being what it
+    // would be without the override on this appointment.
+    colour: colourOf(row),
     starts_at: Temporal.Instant.from(row.starts_at).toString(),
     ends_at: Temporal.Instant.from(row.ends_at).toString(),
     duration_minutes: row.duration_minutes,

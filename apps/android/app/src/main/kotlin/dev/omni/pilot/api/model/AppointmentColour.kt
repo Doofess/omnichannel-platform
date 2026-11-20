@@ -7,4 +7,5 @@ import kotlinx.serialization.Serializable
 data class AppointmentColour(
     val key: Key,
     val source: AppointmentColourSource,
+    val inherited: Key? = null,
 )

@@ -3,7 +3,9 @@ package dev.omni.pilot.members
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,16 +17,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.appointments.AppointmentRow
+import dev.omni.pilot.appointments.ColourDot
+import dev.omni.pilot.appointments.ColourWindow
+import dev.omni.pilot.appointments.colourNameKey
 import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.calendar.groupByDay
 import dev.omni.pilot.calendar.longDate
@@ -56,7 +65,7 @@ import kotlinx.coroutines.launch
  * `member-expires`, the purchases (see [PurchasesSummary]), `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`,
  * `section-partner`, `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`,
  * `section-standing` (see [StandingSection]), `section-upcoming`, `upcoming-day-<date>`, `upcoming-empty`,
- * `appt-row-<id>`, `member-book`.
+ * `appt-row-<id>`, `member-book`, and for a trainer the private colours (D469): `member-trainee-colour`, `member-couple-colour`, each with `-dot` and `-hint`.
  */
 @Composable
 fun MemberPageScreen(
@@ -102,7 +111,8 @@ fun MemberPageScreen(
                 )
             }
             TrainerSection(member, gates, onReassign = { scope.launch { vm.openReassign() } }, onConsultant = { scope.launch { vm.openConsultant() } })
-            PartnerSection(member, gates, onOpenMember, onLink, onUnlink = vm::openUnlink)
+            TraineeColourRow(member, onOpen = vm::openTraineeColour)
+            PartnerSection(member, gates, onOpenMember, onLink, onUnlink = vm::openUnlink, onCoupleColour = vm::openCoupleColour)
             state.standing?.let { StandingSection(member, it, onEdit = onStanding, onStop = vm::openStop) }
             AccountSection(gates, onRevoke = vm::openRevokeSessions, onRecover = vm::openRecovery)
             UpcomingSection(state.upcoming, onOpenAppointment)
@@ -112,7 +122,63 @@ fun MemberPageScreen(
         }
         // Outside the branches above: a refresh that fails must not tear down an open window or what was typed in it.
         PackageWindows(vm)
+        ColourWindows(vm, state.member)
     }
+}
+
+/** The trainer's private colour windows (D469): one for the trainee, one for the couple. Not a package window, so they have their own flags. */
+@Composable
+private fun ColourWindows(vm: MemberPageViewModel, member: Member?) {
+    val traineeOpen by vm.traineeColourOpen.collectAsState()
+    val coupleOpen by vm.coupleColourOpen.collectAsState()
+    val trainee = member?.trainee_colour
+    if (traineeOpen && member != null && trainee != null) {
+        ColourWindow(
+            title = str(K.COLOUR_TRAINEE_SHEET_TITLE, "name" to member.display_name),
+            selected = trainee.key, inherited = null,
+            onPick = { vm.pickTraineeColour(it) }, onDismiss = vm::closeTraineeColour,
+            defaultLabel = str(K.COLOUR_TRAINEE_DEFAULT),
+        )
+    }
+    val couple = member?.couple_colour
+    val partner = member?.partner
+    if (coupleOpen && member != null && couple != null && partner != null) {
+        ColourWindow(
+            title = str(K.COLOUR_COUPLE_SHEET_TITLE, "name" to member.display_name, "partner" to partner.display_name),
+            selected = couple.key, inherited = null,
+            onPick = { vm.pickCoupleColour(it) }, onDismiss = vm::closeCoupleColour,
+            defaultLabel = str(K.COLOUR_TRAINEE_DEFAULT),
+        )
+    }
+}
+
+/** One private-colour row: a dot (none for "by session type"), the label, the colour's name, and the muted hint below. Tags `<tag>`, `<tag>-dot`, `<tag>-hint`. */
+@Composable
+private fun ColourRow(tag: String, label: String, key: Key?, onOpen: () -> Unit) {
+    val c = LocalOmniColors.current
+    val name = if (key != null) str(colourNameKey(key)) else str(K.COLOUR_TRAINEE_DEFAULT)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                .clickable(role = Role.Button, onClick = onOpen)
+                .semantics(mergeDescendants = true) { contentDescription = "$label: $name" }
+                .testTag(tag),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (key != null) ColourDot(key, "$tag-dot")
+            Text(label, color = c.text)
+            Text(name, color = c.muted)
+        }
+        MutedText(str(K.COLOUR_TRAINEE_HINT), Modifier.testTag("$tag-hint"))
+    }
+}
+
+/** Only the member's current trainer, acting as trainer, gets `trainee_colour` from the server; no other role sees the row. */
+@Composable
+private fun TraineeColourRow(member: Member, onOpen: () -> Unit) {
+    val colour = member.trainee_colour ?: return
+    ColourRow("member-trainee-colour", str(K.COLOUR_TRAINEE_ROW), colour.key, onOpen)
 }
 
 @Composable
@@ -207,6 +273,7 @@ private fun PartnerSection(
     onOpenMember: (String) -> Unit,
     onLink: () -> Unit,
     onUnlink: () -> Unit,
+    onCoupleColour: () -> Unit,
 ) {
     val c = LocalOmniColors.current
     val partner = member.partner
@@ -220,6 +287,10 @@ private fun PartnerSection(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(about(member, K.MEMBER_PARTNER, "name" to partner.display_name), color = c.text)
+            }
+            val couple = member.couple_colour
+            if (couple != null && member.couple_id != null) {
+                ColourRow("member-couple-colour", str(K.COLOUR_COUPLE_ROW), couple.key, onCoupleColour)
             }
         } else {
             Text(about(member, K.MEMBER_NO_PARTNER), color = c.text, modifier = Modifier.testTag("member-no-partner"))

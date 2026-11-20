@@ -91,3 +91,19 @@ test('a union property typed with different enum values in two members throws in
   assert.throws(() => generate(union(['a', 'c'])), /Foo\.mode: the members type it differently/);
   assert.equal(generate(union(['a', 'b'])).has('Mode'), true);
 });
+
+test('two open key enums under NAME_OVERRIDES share Key', () => {
+  const keys = ['blue', 'violet'];
+  const open = { type: 'string', enum: keys, 'x-open-enum': true };
+  const files = generate(
+    spec({
+      AppointmentColour: obj({ key: open, inherited: open }, ['key']),
+      TraineeColour: obj({ key: { anyOf: [open, { type: 'null' }] } }),
+    }),
+  );
+  assert.match(files.get('Key'), /value class Key\(val value: String\)/);
+  for (const gone of ['AppointmentColourKey', 'TraineeColourKey', 'Inherited']) assert.equal(files.has(gone), false, gone);
+  assert.match(files.get('AppointmentColour'), /val key: Key,/);
+  assert.match(files.get('AppointmentColour'), /val inherited: Key\? = null,/);
+  assert.match(files.get('TraineeColour'), /val key: Key\?/);
+});

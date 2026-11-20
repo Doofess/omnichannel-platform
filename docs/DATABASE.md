@@ -214,3 +214,12 @@ Implemented. Details of behaviour are in `docs/pilot/DATA_MODEL_AND_API.md` sect
 - `app.staff_sees_member` itself is unchanged, and so are the policies and definer functions that still call it. `customer_numbers_select` and `consultant_assignments_select` never called it.
 - Session, grant, role and branch checks still run in every statement (D162, D377); nothing is cached across statements or requests.
 - Measured: the trainer's list query as `app_api`, with 2000 members in the branch, went from 6184 ms to 30 ms (`EXPLAIN ANALYZE`; plan `docs/superpowers/plans/2026-11-19-trainee-list-speed.md`).
+
+## Trainee and couple colours (L26, D469; migration `20261119000500_trainee_colours.sql`)
+
+- `app.user_member_colours(account_id, organization_id, branch_id, member_id, colour_key, updated_at)`, primary key `(account_id, member_id)`.
+- `app.user_couple_colours(account_id, organization_id, branch_id, member_a, member_b, colour_key, updated_at)`, primary key `(account_id, member_a, member_b)`, check `member_a < member_b` (the order of `app.couples`). The couple is the member pair, not an `app.couples` id.
+- Composite foreign keys onto `app.member_records (organization_id, branch_id, id)`, `ON DELETE CASCADE`, are the tenant constraint (D157, D408); each member column has an index for them. Unlike the plan 22 tables, these rows carry the organisation and branch.
+- Row security is on and forced; `app_api` has SELECT, INSERT, UPDATE and DELETE and `app_worker` has nothing. Every policy needs the owning account, the acting organisation and branch, and `ctx_role() = 'trainer'`, so the feature is trainer-only (D469, D380).
+- Writes also need `app.actor_trains_member(member)`, for a couple both members and a live `app.couples` row of that pair (`unlinked_at IS NULL`). Reads need neither, so after a reassignment or an unlink the colour stays visible on retained history and cannot be changed.
+- The colour check on `user_type_colours`, `user_appointment_colours` and both new tables lists the eleven keys. No triggers: a colour write changes no version and writes no outbox row.
