@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
-import { isStagingTarget, STAGING_PROJECT_REF } from './args.js';
+import { boundTarget, isStagingTarget, STAGING_PROJECT_REF } from './args.js';
 import { STAGING, type SetupSpec } from './spec.js';
 import { replaceWithMadeUp } from './staging.js';
 
@@ -40,9 +40,9 @@ export async function stagingMain(
   // postgres.js decodes the URL password; the WHATWG setter would leave '%' as it is, so encode it fully first.
   if (password !== undefined && password !== '') url.password = encodeURIComponent(password);
 
-  const database = decodeURIComponent(url.pathname.slice(1)) || 'postgres';
-  out(`Target: ${url.hostname}:${url.port || '5432'}/${database} as ${decodeURIComponent(url.username)}`);
-  const sql = postgres(url.toString(), { max: 1, connect_timeout: 10, onnotice: () => {} });
+  const target = boundTarget(url);
+  out(`Target: ${target.host}:${target.port}/${target.database} as ${target.username}`);
+  const sql = postgres(url.toString(), { ...target, max: 1, connect_timeout: 10, onnotice: () => {} });
   try {
     const apply = command === 'apply';
     const steps = await replaceWithMadeUp(sql, deps.spec, { apply });

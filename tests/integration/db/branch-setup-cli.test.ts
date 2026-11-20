@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { main } from '../../../packages/branch-setup/src/cli.js';
-import { LANDMARK, type SetupSpec } from '../../../packages/branch-setup/src/spec.js';
+import { runSetup } from '../../../packages/branch-setup/src/setup.js';
+import { LANDMARK, STAGING, type SetupSpec } from '../../../packages/branch-setup/src/spec.js';
 import { DATABASE_URL, owner } from './support/db.js';
 import { IMPORT_URL } from './support/imports.js';
 
@@ -34,6 +35,23 @@ describe('branch-setup command', () => {
     expect(lines[1]).toBe(PROFILE);
     expect(lines.some((l) => /^(create|keep|differs) branch Gold's Gym Landmark \(/.test(l))).toBe(true);
     expect(lines.some((l) => l.includes('Example'))).toBe(false);
+  });
+
+  it('prints the staging profile and no old value for a made-up spec', async () => {
+    const real = freshSpec();
+    await runSetup(owner, real, { phone: '+972501234567', name: 'שם ישן' }, { apply: true, operatorId: OPERATOR });
+    const madeUp: SetupSpec = { ...STAGING, orgId: real.orgId, branchId: real.branchId };
+
+    const { code, lines } = await run(PLAN, ENV, madeUp);
+
+    expect(code).toBe(0);
+    expect(lines[0]).toBe(target(new URL(DATABASE_URL).username));
+    expect(lines[1]).toBe('Profile: staging (made-up details, D448)');
+    expect(lines.some((l) => l.startsWith('differs ') && l.includes('differ (values not shown)'))).toBe(true);
+    const printed = lines.join(' | ');
+    for (const old of [real.orgName, real.nameHe, real.nameEn, real.whatsapp, real.addressHe, real.addressEn, 'שם ישן']) {
+      expect(printed).not.toContain(old);
+    }
   });
 
   it('plans against the local database without showing the phone', async () => {

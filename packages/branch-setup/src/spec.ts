@@ -13,6 +13,8 @@ export type SetupSpec = {
   addressHe: string;
   addressEn: string;
   hours: readonly HoursRow[];
+  /** D448: the details are made up, so a run must not print what the record it compares with holds (see `runSetup`). */
+  madeUp?: boolean;
 };
 
 /**
@@ -52,4 +54,5 @@ export const STAGING: SetupSpec = {
   whatsapp: '+12025550123',
   addressHe: 'רחוב הדוגמה 1, עיר לדוגמה',
   addressEn: '1 Example Street, Example City',
+  madeUp: true,
 };

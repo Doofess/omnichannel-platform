@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 import { runSetup, type Step } from '../../../packages/branch-setup/src/setup.js';
-import { LANDMARK, type SetupSpec } from '../../../packages/branch-setup/src/spec.js';
+import { LANDMARK, STAGING, type SetupSpec } from '../../../packages/branch-setup/src/spec.js';
 import { owner } from './support/db.js';
 import { randomPhone, seedAccount } from './support/fixtures.js';
 import { IMPORT_URL } from './support/imports.js';
@@ -126,6 +126,36 @@ describe('runSetup', () => {
     const [p] = await owner<{ address_he: string; address_en: string }[]>`
       select address_he, address_en from app.branch_profiles where branch_id = ${spec.branchId}`;
     expect(p).toEqual({ address_he: spec.addressHe, address_en: 'Edited 1, Tel Aviv' });
+  });
+
+  it('names the differing fields and no old value when the spec holds made-up details (D448)', async () => {
+    const real = freshSpec();
+    const manager = { phone: randomPhone(), name: 'מנהל בדיקה' };
+    await runSetup(owner, real, manager, { apply: true, operatorId: OPERATOR });
+    const madeUp: SetupSpec = { ...STAGING, orgId: real.orgId, branchId: real.branchId };
+
+    const steps = await runSetup(owner, madeUp, { ...manager, name: 'שם אחר לגמרי' }, { apply: true, operatorId: OPERATOR });
+
+    const lines = differs(steps);
+    expect(lines).toContain('organization Example Gym (' + real.orgId + '): name differ (values not shown)');
+    expect(lines).toContain('name_he, name_en, whatsapp_phone_e164 differ (values not shown)');
+    expect(lines).toContain('address_he, address_en differ (values not shown)');
+    expect(lines).toContain('display_name differ (values not shown)');
+    const printed = steps.map((s) => s.what).join(' | ');
+    for (const old of [real.orgName, real.nameHe, real.nameEn, real.whatsapp, real.addressHe, real.addressEn, manager.name]) {
+      expect(printed).not.toContain(old);
+    }
+    // nothing was changed: the existing record is only reported
+    const [b] = await owner<{ name_he: string }[]>`select name_he from app.branches where id = ${real.branchId}`;
+    expect(b!.name_he).toBe(real.nameHe);
+  });
+
+  it('still shows the value without the made-up flag (the two tests above pin the exact lines)', async () => {
+    const real = freshSpec();
+    const manager = { phone: randomPhone(), name: 'מנהל בדיקה' };
+    await runSetup(owner, real, manager, { apply: true, operatorId: OPERATOR });
+    const steps = await runSetup(owner, { ...real, nameEn: 'Edited Branch Name' }, manager, { apply: true, operatorId: OPERATOR });
+    expect(differs(steps)).not.toContain('differ (values not shown)');
   });
 
   it('keeps a manager name edited in the app', async () => {

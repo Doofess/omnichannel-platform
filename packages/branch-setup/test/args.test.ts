@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkTarget, isStagingTarget, parseArgs, specFor, STAGING_PROJECT_REF } from '../src/args.js';
+import postgres from 'postgres';
+import { boundTarget, checkTarget, isStagingTarget, parseArgs, specFor, STAGING_PROJECT_REF } from '../src/args.js';
 import { LANDMARK, STAGING } from '../src/spec.js';
 
 const BRANCH = '58f26f81-aa11-4fc0-86d5-c71b0c313e2c';
@@ -99,4 +100,71 @@ describe('specFor', () => {
       expect(specFor(url)).toBe(LANDMARK);
     },
   );
+});
+
+/** URLs the WHATWG parser and postgres.js read differently (postgres.js cuts the host after the first '@', decodes it, and splits it at commas). */
+const TAB = String.fromCharCode(9);
+const LF = String.fromCharCode(10);
+const E_ACUTE = String.fromCharCode(233);
+const SPLIT_PARSE = [
+  ['an encoded comma in the host', `postgresql://postgres.${REF}@evil.example%2C${POOLER_HOST}:5432/postgres`],
+  ['an unencoded comma in the host', `postgresql://postgres.${REF}@evil.example,${POOLER_HOST}:5432/postgres`],
+  ['an encoded slash in the host', `postgresql://postgres@db.${REF}.supabase.co%2Fx:5432/postgres`],
+  ['an encoded at sign in the host', `postgresql://postgres.${REF}@evil.example%40${POOLER_HOST}:5432/postgres`],
+  ['a comma ending the user part', `postgresql://postgres.${REF}:pw@evil.example,@${POOLER_HOST}:5432/postgres`],
+  ['a second at sign in the authority', `postgresql://postgres.${REF}:p@evil.example@${POOLER_HOST}:5432/postgres`],
+  ['a tab inside the host', `postgresql://postgres.${REF}@evil.example${TAB}.pooler.supabase.com:5432/postgres`],
+  ['a newline inside the host', `postgresql://postgres.${REF}@evil.example${LF}.pooler.supabase.com:5432/postgres`],
+  ['a non-ASCII letter in the host', `postgresql://postgres@db.${REF}.supabase.c${E_ACUTE}:5432/postgres`],
+  ['a trailing dot', `postgresql://postgres@db.${REF}.supabase.co.:5432/postgres`],
+  ['an empty label', `postgresql://postgres@db..${REF}.supabase.co:5432/postgres`],
+] as const;
+
+describe('isStagingTarget and the connection read one target', () => {
+  it.each(SPLIT_PARSE)('is false for %s', (_label, url) => {
+    expect(isStagingTarget(url)).toBe(false);
+  });
+
+  const TWO_PARSES = `postgresql://postgres.${REF}:pw@evil.example,@${POOLER_HOST}:5432/postgres`;
+  const OPTIONS = { max: 1, connect_timeout: 10, onnotice: () => {} };
+
+  it('shows why: without bound options postgres.js would connect to evil.example first', () => {
+    // postgres.js opens nothing until the first query, so reading its parsed options needs no database.
+    expect(new URL(TWO_PARSES).hostname).toBe(POOLER_HOST);
+    expect(postgres(TWO_PARSES, OPTIONS).options.host[0]).toBe('evil.example');
+  });
+
+  it.each([
+    TWO_PARSES,
+    `postgresql://postgres.${REF}:p@evil.example@${POOLER_HOST}:5432/postgres`,
+    `postgresql://postgres.${REF}@${POOLER_HOST}:6543/postgres`,
+  ])('binds the options to the one WHATWG parse of %s', (raw) => {
+    const url = new URL(raw);
+    const bound = boundTarget(url);
+    const o = postgres(url.toString(), { ...bound, ...OPTIONS }).options;
+    expect(o.host).toEqual([POOLER_HOST]);
+    expect(o.port).toEqual([bound.port]);
+    expect(o.user).toBe(`postgres.${REF}`);
+    expect(o.database).toBe('postgres');
+  });
+});
+
+describe('boundTarget', () => {
+  it('reads host, port, decoded user and decoded database from the URL', () => {
+    expect(boundTarget(new URL('postgresql://u%40x:pw@example.test:6543/my%20db'))).toEqual({
+      host: 'example.test',
+      port: 6543,
+      username: 'u@x',
+      database: 'my db',
+    });
+  });
+
+  it('defaults the port to 5432 and the database to postgres', () => {
+    expect(boundTarget(new URL('postgresql://postgres@127.0.0.1'))).toEqual({
+      host: '127.0.0.1',
+      port: 5432,
+      username: 'postgres',
+      database: 'postgres',
+    });
+  });
 });

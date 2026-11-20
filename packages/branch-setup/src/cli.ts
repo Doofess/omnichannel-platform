@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
-import { checkTarget, parseArgs, specFor } from './args.js';
+import { boundTarget, checkTarget, parseArgs, specFor } from './args.js';
 import { normalisePhone } from './phone.js';
 import { runSetup } from './setup.js';
-import { STAGING, type SetupSpec } from './spec.js';
+import type { SetupSpec } from './spec.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -54,10 +54,10 @@ export async function main(
   // postgres.js decodes the URL password; the WHATWG setter would leave '%' as it is, so encode it fully first.
   if (password !== undefined && password !== '') url.password = encodeURIComponent(password);
 
-  const database = decodeURIComponent(url.pathname.slice(1)) || 'postgres';
-  out(`Target: ${url.hostname}:${url.port || '5432'}/${database} as ${decodeURIComponent(url.username)}`);
-  out(use === STAGING ? 'Profile: staging (made-up details, D448)' : 'Profile: pilot branch');
-  const sql = postgres(url.toString(), { max: 1, connect_timeout: 10, onnotice: () => {} });
+  const target = boundTarget(url);
+  out(`Target: ${target.host}:${target.port}/${target.database} as ${target.username}`);
+  out(use.madeUp === true ? 'Profile: staging (made-up details, D448)' : 'Profile: pilot branch');
+  const sql = postgres(url.toString(), { ...target, max: 1, connect_timeout: 10, onnotice: () => {} });
   try {
     const apply = args.command === 'apply';
     const steps = await runSetup(sql, use, { phone, name: args.managerName.trim() }, { apply, operatorId: operatorId.toLowerCase() });

@@ -46,9 +46,20 @@ export async function runSetup(
   return steps;
 }
 
-function compare(steps: Step[], what: string, found: Record<string, unknown>, wanted: Record<string, unknown>): void {
+/**
+ * `madeUp` (D448): the spec holds made-up details, so the record found is the real one on staging, which the public API
+ * can read: the line then names the fields that differ and never shows what the record holds.
+ */
+function compare(
+  steps: Step[],
+  what: string,
+  found: Record<string, unknown>,
+  wanted: Record<string, unknown>,
+  madeUp: boolean,
+): void {
   const diff = Object.keys(wanted).filter((k) => found[k] !== wanted[k]);
   if (diff.length === 0) steps.push({ kind: 'keep', what });
+  else if (madeUp) steps.push({ kind: 'differs', what: `${what}: ${diff.join(', ')} differ (values not shown)` });
   else steps.push({ kind: 'differs', what: `${what}: ${diff.map((k) => `${k} is ${JSON.stringify(found[k])}`).join(', ')}` });
 }
 
@@ -58,7 +69,7 @@ async function organization(tx: Tx, spec: SetupSpec, steps: Step[]): Promise<voi
   if (row === undefined) {
     await tx`insert into app.organizations (id, name) values (${spec.orgId}, ${spec.orgName})`;
     steps.push({ kind: 'create', what });
-  } else compare(steps, what, row, { name: spec.orgName });
+  } else compare(steps, what, row, { name: spec.orgName }, spec.madeUp === true);
 }
 
 async function branch(tx: Tx, spec: SetupSpec, steps: Step[]): Promise<void> {
@@ -77,7 +88,7 @@ async function branch(tx: Tx, spec: SetupSpec, steps: Step[]): Promise<void> {
       name_en: spec.nameEn,
       timezone: spec.timezone,
       whatsapp_phone_e164: spec.whatsapp,
-    });
+    }, spec.madeUp === true);
   }
 }
 
@@ -109,7 +120,7 @@ async function profile(tx: Tx, spec: SetupSpec, steps: Step[]): Promise<void> {
       insert into app.branch_profiles (organization_id, branch_id, address_he, address_en)
       values (${spec.orgId}, ${spec.branchId}, ${spec.addressHe}, ${spec.addressEn})`;
     steps.push({ kind: 'create', what: 'branch profile (address)' });
-  } else compare(steps, 'branch profile (address)', row, { address_he: spec.addressHe, address_en: spec.addressEn });
+  } else compare(steps, 'branch profile (address)', row, { address_he: spec.addressHe, address_en: spec.addressEn }, spec.madeUp === true);
 }
 
 const byDayAndStart = (a: HoursRow, b: HoursRow) => a.weekday - b.weekday || a.start.localeCompare(b.start);
@@ -182,7 +193,7 @@ async function firstManager(tx: Tx, spec: SetupSpec, manager: Manager, operatorI
       values (${spec.orgId}, ${manager.name}, 'invited', ${manager.phone})
       returning id::text, state, display_name`;
     steps.push({ kind: 'create', what: `manager ${manager.name} (${masked}), invited` });
-  } else compare(steps, `staff member ${masked}`, staff, { display_name: manager.name });
+  } else compare(steps, `staff member ${masked}`, staff, { display_name: manager.name }, spec.madeUp === true);
   const staffId = staff!.id;
 
   const live = own.find((g) => g.live);

@@ -54,3 +54,10 @@ describe('STAGING', () => {
     expect(STAGING[key]).not.toBe(LANDMARK[key]);
   });
 });
+
+describe('madeUp', () => {
+  it('marks STAGING and not LANDMARK, so a run on made-up details never prints the record it compares with', () => {
+    expect(STAGING.madeUp).toBe(true);
+    expect(LANDMARK.madeUp).toBeUndefined();
+  });
+});
