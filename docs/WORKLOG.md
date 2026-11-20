@@ -5833,3 +5833,39 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #157, branch `docs/staging-details-applied`; this entry's commit follows `c9929cb5`.
+
+## November 20, 2026 — Claude — L26: trainee and couple colours (D469, D483)
+
+**Changed**
+- Database: `supabase/migrations/20261119000500_trainee_colours.sql` (tables `app.user_member_colours` and `app.user_couple_colours`, row security for the acting trainer only, the canonical pair `member_a < member_b`), with tests under `tests/integration/db`.
+- Shared packages: `packages/booking-domain` (the colour order: appointment, trainee or couple, type, default), `packages/api-contract` (eleven colour keys, the sources `trainee` and `couple`, `colour.inherited`, `trainee_colour` and `couple_colour` on the single-member body, two routes; the OpenAPI manifest and its generated files), `packages/api-client`, `packages/client-core`, `packages/strings` (five colour names and six lines of copy, Hebrew and English).
+- API (`apps/api`): `booking/load.ts` and `booking/project.ts` (the trainer's layer on the sessions they give), `colours/colours.ts` and `routes/colours.ts` (`PUT /branches/{branch_id}/members/{id}/my-colour`, `PUT /branches/{branch_id}/couples/{id}/my-colour`), `members/project.ts`; tests `trainee-colours.test.ts`, `colours.test.ts`, `booking-read.test.ts`.
+- Android (`apps/android`): the member page rows and their view model, the colour window in two columns, the palette, the detail screen (its default reads the inherited colour), the generated models and strings, and tests.
+- Windows (`apps/desktop`): the member pane rows, the colour dialog in three columns, the member dialogs, the detail pane, the palette tokens, and tests.
+- Documents: `docs/DECISIONS.md` (D469 implementation notes, D483), `docs/research/APPOINTMENT_COLOURS.md`, `docs/pilot/DATA_MODEL_AND_API.md`, `docs/DATABASE.md`, `docs/PERMISSIONS.md`, `docs/FRONTEND_PLAN.md`, the L26 row of `docs/superpowers/plans/2026-11-11-android-change-list.md`, `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+- D431: every Android change has its Windows counterpart; nothing was left unpaired.
+
+**Decision source**
+- D469 (user, 2026-11-19): the trainer-only trainee and couple colours and their order.
+- D483 (user, 2026-11-20, AskUserQuestion: "Approve the five names", "Approve the copy"): the Hebrew of navy, petrol, green, brown and pink, and the six lines of trainee and couple colour copy. It does not cover the palette's hex values or the look on screen.
+- User, 2026-11-20, "Reset and run (Recommended)": the local database was reset before the full local gate.
+- Claude's rulings while building (not user decisions): each colour row is one button with the hint below it, like the detail pane's colour row, since the copy list has no "Change" word; a failed save on Windows shows a banner held by the member pane; the Android colour window relies on the dialog's own scroll; the contract says `inherited` is always the colour without the viewer's pick on that appointment; the three result bodies that carry a member use the document member in the OpenAPI manifest (the wire is unchanged); any role but the acting trainer, a member who is not the caller's trainee, an unlinked couple and another branch answer NOT_FOUND.
+- Claude's rulings on the whole-branch review's open points: the hex values stay the research document's values until the user has seen them; older Windows builds read the colour lists strictly, which stands because no Windows build is in real use; the migration must reach a database before the API that reads the two tables.
+
+**Verification**
+- Local gate after `supabase db reset` (`scripts/gate.sh`, before the last two commits): typecheck ok; db 84 files, 1562 tests passed; api 105 files passed and 1 skipped, 1911 tests passed and 14 skipped; desktop 106 files, 1520 tests passed; hooks 228 tests, 0 failed; domain 1171 passed and 1 failed, `packages/member-import/test/paths.test.ts` (the sibling-folder case, issue #158; this branch changes nothing in that package). `openapi:check` reported the generated files current.
+- Android gate (`scripts/android-gate.sh`, before the last test change): tests ok, 2484 tests, the APK built, no drift. After the whole-branch review's one Important finding (the large-font test of the colour window ran at font scale 1.0) the test was rewritten test-first (red: `expected:<1.3> but was:<1.0>`), and the theme, appointments, tours, members and api test classes ran again: 87 classes, 0 failures.
+- Whole-branch review by a fresh reviewer: no Critical finding, that one Important finding fixed, eight minor points left (listed in the pull request).
+- By hand, local stack with made-up data, sign-in codes in dev mode (nothing was sent). Android emulator: the member page rows and both pickers in Hebrew and English, light and dark, and at 360 dp width with font scale 1.3 (no clipped label); a green trainee and a petrol couple in the day, week, month and list views and in the detail; the same person acting as manager sees no colour rows and the plain type colours; a consultant sees no colour rows. Windows build driven by a script: the same colours in the day and week views, the detail's dialog reading "Default (Green)", the member pane rows and the three-column dialog in Hebrew (mirrored) and English and in dark mode, a change to orange and back, no colour rows and no trainer colour as manager or as consultant, no console error.
+- Not seen: the trainer's Home card on Android and the Windows calendar in dark mode (the local sign-in limit for the trainer's number was reached after many sign-ins); the Windows month and list views were checked by their colour values, not by eye.
+
+**Open questions**
+- The palette's hex values and the look on screen wait for the user. On the light background the petrol and green fills look alike; the bars at the block's edge differ.
+- After a trainee moves to another trainer, the old trainer's remaining future sessions with them keep the trainee colour, and the old trainer can no longer change or clear it there (only a colour on the single appointment works). Whether that is wanted is the user's call.
+- Seen on the way, not from this branch: a consultant's calendar shows a trainer's time as busy with no session blocks (the read rule of D380 is not built); the Windows day and week blocks of a couples session name one partner where Android names both; on Android the Home tab kept showing Settings after a change of acting role until the app restarted (not checked on `main`).
+
+**Next action**
+- Open the pull request, review it with the pre-merge review, post a local CI run on it, and ask the user about the merge while GitHub Actions is blocked.
+
+**Commit or PR**
+- Branch `feat/trainee-colours`, ten commits from `163cee6a` to `f4b815f2`, then this entry's commit; the pull request follows.
