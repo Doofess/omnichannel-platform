@@ -34,7 +34,24 @@ describe('paths', () => {
   });
 
   it('a_sibling_folder_with_the_same_prefix_is_outside', () => {
-    expect(() => assertOutsideRepo(join(`${repoRoot().replace(/[\\/]+$/, '')}-sibling`, 'x.xlsx'))).not.toThrow();
+    // A repository of its own in the scratch folder: the sibling of this checkout is not a fair subject, because a task
+    // worktree lives under the main checkout (`.claude/worktrees/<name>`), where its sibling is inside the repository.
+    const repo = makeRepo('repo-prefix');
+    expect(() => assertOutsideRepo(join(`${repo}-sibling`, 'x.xlsx'), repo)).not.toThrow();
+    mkdirSync(`${repo}-sibling`);
+    expect(() => assertOutsideRepo(join(`${repo}-sibling`, 'x.xlsx'), repo)).not.toThrow();
+    // control: the same file name inside the repository is refused
+    expect(() => assertOutsideRepo(join(repo, 'x.xlsx'), repo)).toThrow(expect.objectContaining({ code: 'PATH_IN_REPO' }));
+  });
+
+  it('a_worktree_under_the_main_checkout_counts_its_sibling_as_inside', () => {
+    const main = makeRepo('repo-nested');
+    const wt = join(main, '.claude', 'worktrees', 'task');
+    git(main, 'worktree', 'add', '-q', '-b', 'task', wt);
+    // run from the nested worktree: the folder beside it is still inside the main checkout
+    expect(() => assertOutsideRepo(join(`${wt}-sibling`, 'x.xlsx'), wt)).toThrow(
+      expect.objectContaining({ code: 'PATH_IN_REPO' }),
+    );
   });
 
   it('the_report_dir_is_under_local_app_data', () => {

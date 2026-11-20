@@ -618,6 +618,18 @@ class TabStackNavigationTest {
         assertTrue("the page built for the old role is gone", !exists("appointment-detail"))
     }
 
+    // Issue #161: the role is changed with the chip in Settings itself (nothing else is open), then Home is tapped.
+    @Test fun `Home shows its own screen after the acting role is changed in Settings`() {
+        staff("manager", "trainer", acting = ActingRole.manager)
+        tab("settings")
+        rule.waitUntil(5_000) { exists("sign-out") }
+        rule.onNodeWithTag("role-trainer").performScrollTo().performClick()
+        rule.waitForIdle()
+        tab("home")
+        rule.waitUntil(5_000) { exists("home") }
+        assertTrue("Settings is gone", !exists("sign-out"))
+    }
+
     @Test fun `a new acting role drops an appointment opened from a notice`() {
         val s = staff("manager", "trainer", acting = ActingRole.manager)
         openNoticeAppointment()

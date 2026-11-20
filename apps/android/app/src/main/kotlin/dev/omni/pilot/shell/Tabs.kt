@@ -480,6 +480,12 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 if (nav.currentDestination == null) {
                     nav.navigate(Tab.Home.key)
                     if (shownBefore != Tab.Home) nav.openTab(shownBefore)
+                } else if (shownBefore != Tab.Home) {
+                    // Nothing was saved for Home, but clearBackStack still took the marker `openTab` leaves for Home when
+                    // it leaves it, and without that marker the Home tab's `navigate` cannot pop the tab on show (Home
+                    // looked stuck on Settings). Rebuild Home, the tab on show above it, which leaves the marker again.
+                    nav.popBackStack(Tab.Home.key, inclusive = false)
+                    nav.openTab(shownBefore)
                 }
                 val route = nav.currentDestination?.route
                 if (route?.startsWith("appointments") == true || route?.startsWith("branch/") == true) {

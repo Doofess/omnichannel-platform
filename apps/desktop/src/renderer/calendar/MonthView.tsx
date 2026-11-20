@@ -2,7 +2,7 @@ import { useMemo, type CSSProperties } from 'react';
 import type { Appointment, Observance, Tour } from '@omni/api-contract';
 import { formatTime, localDate, weeksOfMonth, type PlainDate, type PlainYearMonth } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
-import { appointmentHue } from './AppointmentBlock';
+import { appointmentHue, partyNames } from './AppointmentBlock';
 import { useDateText } from './dates';
 import { observanceLabel, observancesOn } from './observances';
 import { useTourText } from '../tours/format';
@@ -113,7 +113,7 @@ export function MonthView({
                   }
                   const a = entry.a;
                   const time = formatTime(a.starts_at);
-                  const name = a.member.display_name ?? '—';
+                  const name = partyNames(a);
                   return (
                     <button
                       key={a.id}

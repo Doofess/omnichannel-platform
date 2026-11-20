@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type
 import type { Appointment, Observance, Tour } from '@omni/api-contract';
 import { lanesOf, layoutDay, minutesFromDayStart, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
-import { AppointmentBlock, MIN_BLOCK, TourBlock } from './AppointmentBlock';
+import { AppointmentBlock, MIN_BLOCK, partyNames, TourBlock } from './AppointmentBlock';
 import { useDateText } from './dates';
 import { observanceLabel, observancesOn } from './observances';
 import { minutesAtY, SLOT_MINUTES } from './slot';
@@ -210,7 +210,7 @@ export function TimeGrid({
                   <AppointmentBlock
                     key={l.item.id}
                     laned={l}
-                    name={l.item.appt!.member.display_name ?? '—'}
+                    name={partyNames(l.item.appt!)}
                     selected={l.item.id === selectedId}
                     onOpen={onOpen}
                     drag={drag.bind(l.item.appt!)}
