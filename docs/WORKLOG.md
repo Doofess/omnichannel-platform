@@ -5901,3 +5901,25 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issues-158-159-161`, from `37aa2f99`; the pull request follows.
+
+## November 20, 2026 — Claude — PR #162 review round: the Windows month view names both partners
+
+**Changed**
+- `apps/desktop/src/renderer/calendar/MonthView.tsx`: the month chip and its label for screen readers use the same helper as the day, week and list views, so a couples session reads "A + B" in every Windows calendar view. This replaces "left as it is" in the entry above. `apps/desktop/test/renderer/calendar/coupleNames.test.tsx` gains the month cases.
+- `docs/STATUS.md` (the line of this branch), this entry, `FILE_MANIFEST.json`.
+
+**Decision source**
+- The pre-merge review of PR #162 at `52d56679` (seven minor findings). This one was changed: after the day and week fix, the month view was the only Windows view still naming one partner. The other six were not changed; the reasons are in the review record on the pull request.
+
+**Verification**
+- The new month test failed before the change (`expected 'Yossi' to be 'Yossi + Danny'`) and passes after it; the whole Windows suite passes (107 files, 1528 tests).
+- The full local CI run and the Android gate at the new head are posted on the pull request.
+
+**Open questions**
+- None new.
+
+**Next action**
+- The review of the new head, then the user's word on the merge.
+
+**Commit or PR**
+- Branch `fix/issues-158-159-161`, PR #162.

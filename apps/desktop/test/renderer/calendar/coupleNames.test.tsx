@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, stubMatchMedia } from '../helpers';
 import { flush } from './fakeApi';
-import { at, chooseView, mount, serve } from './viewsFixtures';
+import { at, chipsIn, chooseView, mount, serve } from './viewsFixtures';
 
 beforeEach(() => {
   stubMatchMedia(() => false);
@@ -41,5 +41,27 @@ describe.each(['day', 'week'] as const)('%s view names a couples session by both
     await flush();
     await chooseView(host, view);
     expect(block(host).querySelector('.ab-name')!.textContent).toBe('—');
+  });
+});
+
+describe('month view names a couples session by both partners', () => {
+  const chip = (host: ParentNode) => chipsIn(host, '2026-10-14')[0]!;
+
+  it('shows both names in the chip and its accessible name', async () => {
+    serve([at(START, 'Yossi', 'S1', { partner_display_name: 'Danny' })]);
+    const host = mount({ initialDay: '2026-10-14' });
+    await flush();
+    await chooseView(host, 'month');
+    expect(chip(host).querySelector('[data-chip-name]')!.textContent).toBe('Yossi + Danny');
+    expect(chip(host).getAttribute('aria-label')).toMatch(/^Yossi \+ Danny, /);
+  });
+
+  it('leaves a session without a partner as it was', async () => {
+    serve([at(START, 'Yossi')]);
+    const host = mount({ initialDay: '2026-10-14' });
+    await flush();
+    await chooseView(host, 'month');
+    expect(chip(host).querySelector('[data-chip-name]')!.textContent).toBe('Yossi');
+    expect(chip(host).getAttribute('aria-label')).toMatch(/^Yossi, /);
   });
 });
