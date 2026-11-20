@@ -757,3 +757,44 @@ describe('the request list', () => {
     expectProblem(await list(m, 'member'), 403, 'STAFF_GRANT_REQUIRED');
   });
 });
+
+// =============================================================================================================
+describe('person names on a request (D466)', () => {
+  const nameOf = async (table: 'customers' | 'staff_members', id: string): Promise<string> =>
+    (await owner.unsafe(`select display_name as n from app.${table} where id = $1::uuid`, [id]))[0]!['n'] as string;
+  const row = (res: Res, id: string): Json => (res.body['data']['requests'] as Json[]).find((r) => r['id'] === id)!;
+
+  it('an undecided request has no decider; a present person keeps their name; a member the trainer can no longer see reads as empty, not as the fallback', async () => {
+    const m = await newMember();
+    const asked = await askFree(w.trainerA, 'trainer', m.memberId, { kind: 'personal', reason: 'loyal member' });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201);
+    const id = asked.body['data']['id'] as string;
+    const [cust] = await owner`select customer_id::text as c from app.member_records where id = ${m.memberId}::uuid`;
+    const memberName = await nameOf('customers', cust!['c'] as string);
+    const trainerName = await nameOf('staff_members', w.trainerA.staffId);
+
+    // not yet decided: decided_by is absent, the others read their names
+    const open = row(await list(w.manager, 'manager'), id);
+    expect(open['decided_by']).toBeNull();
+    expect(open['member']['display_name']).toBe(memberName);
+    expect(open['requested_by']['display_name']).toBe(trainerName);
+
+    // the trainer stops being the member's trainer: the request is still the trainer's own, but the member row policy
+    // (member_records_select: a trainer sees only current trainees) hides the member, so no name can be read
+    await owner`
+      update app.trainer_assignments set valid_until = now()
+      where member_id = ${m.memberId}::uuid and trainer_staff_id = ${w.trainerA.staffId}::uuid and valid_until is null`;
+    const asTrainer = row(await list(w.trainerA, 'trainer'), id);
+    expect(asTrainer['member']['member_id']).toBe(m.memberId);
+    expect(asTrainer['member']['display_name']).toBe('');
+    expect(asTrainer['requested_by']['display_name']).toBe(trainerName);
+    // a manager still reads the name
+    expect(row(await list(w.manager, 'manager'), id)['member']['display_name']).toBe(memberName);
+
+    // decided: the decider reads their name
+    const done = await approve(fitness, 'fitness_manager', id);
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    const decided = row(await list(w.manager, 'manager', '?state=approved'), id);
+    expect(decided['decided_by']['display_name']).toBe(await nameOf('staff_members', fitness.staffId));
+  });
+});

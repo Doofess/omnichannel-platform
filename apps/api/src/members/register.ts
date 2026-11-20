@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { nameIn, type Member, type RegisterMemberBody } from '@omni/api-contract';
+import { type Member, type RegisterMemberBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
@@ -89,11 +89,17 @@ export async function registerMember(
     values (${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${registryId}::uuid, 'register', ${actor.role},
             ${actor.accountId}::uuid, ${staffId}::uuid, ${actor.sessionId}::uuid)`);
 
+  // The shown name comes from the database's own pick, so a client registered without a name reads as its fallback (D466).
+  const [shown] = await tx.execute<{ n: string }>(
+    sql`select app.name_in(${names.name_he}::text, ${names.name_en}::text, ${actor.viewerLang ?? 'he'}::text) as n`,
+  );
+  const shownName = shown!.n;
+
   return projectMember(
     {
       id: memberId,
       branch_id: branch,
-      display_name: nameIn(names.name_he, names.name_en, actor.viewerLang ?? 'he'),
+      display_name: shownName,
       name_he: names.name_he,
       name_en: names.name_en,
       form_of_address: form,
