@@ -103,7 +103,24 @@ describe('response schemas tolerate additive server changes', () => {
     branches: [{ branch_id: ID, staff_roles: [] }],
     capabilities: [],
     passkey_enrollment_available: false,
+    details: null,
   };
+
+  it('Me carries details as an object or null, and requires the key', () => {
+    const details = {
+      kind: 'member',
+      name_he: null,
+      name_en: 'Dana Levi',
+      gender: 'female',
+      birth_date: '1990-05-17',
+      email: null,
+      home_address: null,
+      missing: ['somefuturefield'],
+    };
+    expect(Me.parse({ ...me, details }).details?.gender).toBe('female');
+    const { details: _d, ...withoutDetails } = me;
+    expect(Me.safeParse(withoutDetails).success).toBe(false);
+  });
 
   it('Me carries the verified phone as a string or null', () => {
     expect(Me.parse({ ...me, verified_phone_e164: '+972500001234' }).verified_phone_e164).toBe('+972500001234');

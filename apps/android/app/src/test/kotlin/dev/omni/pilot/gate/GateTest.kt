@@ -29,6 +29,7 @@ class GateTest {
         capabilities = emptyList(),
         passkey_enrollment_available = false,
         pin_set = false,
+        details = null,
     )
 
     private fun route(m: Me) = nextRoute(GateInput.Loaded(m, branch))

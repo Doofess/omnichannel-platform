@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import { Gender } from './details.js';
+import { NAME_MAX } from './names.js';
+
+// The same rule as `PersonName` in members.ts. It is repeated here because members.ts imports from this file.
+const PERSON_NAME = z.string().trim().min(1).max(NAME_MAX);
 
 // Request schemas are strict: an unknown key is refused (and named in `field_errors`), so a client typo is caught
 // instead of silently ignored. The API parses most requests with these same schemas.
@@ -70,6 +75,39 @@ export const SignupProfileBody = z.strictObject({
   expected_version: EXPECTED_VERSION,
 });
 export type SignupProfileBody = z.output<typeof SignupProfileBody>;
+
+/**
+ * The details form (D464), the whole of it at once: every key is sent, a field the person leaves empty as null. Which
+ * fields are required depends on the person (a client or a staff member); the API decides that and answers
+ * DETAILS_INCOMPLETE, so a missing key is INVALID_REQUEST and an empty one is not. Dates are `YYYY-MM-DD`; the format and
+ * range checks are DETAILS_INVALID (`details.ts`).
+ */
+export const MyDetailsBody = z.strictObject({
+  name_he: PERSON_NAME.nullable(),
+  name_en: PERSON_NAME.nullable(),
+  gender: Gender,
+  birth_date: z.string(),
+  email: z.string().nullable(),
+  home_address: z.string().nullable(),
+  expected_version: EXPECTED_VERSION,
+});
+export type MyDetailsBody = z.output<typeof MyDetailsBody>;
+
+/**
+ * What a person changes later in Settings (D467): the email (null clears it) and, for staff, the home address. Names,
+ * gender and birth date are not here. At least one of the two fields is sent.
+ */
+export const MyContactBody = z
+  .strictObject({
+    email: z.string().nullable().optional(),
+    home_address: z.string().optional(),
+    expected_version: EXPECTED_VERSION,
+  })
+  .refine((b) => b.email !== undefined || b.home_address !== undefined, {
+    path: ['email'],
+    message: 'Provide email or home_address.',
+  });
+export type MyContactBody = z.output<typeof MyContactBody>;
 
 /** A manager revokes every session of a staff member or a member; the reason goes into the audit row. */
 export const RevokeSessionsBody = z.strictObject({ reason: z.string().trim().min(1).max(200) });

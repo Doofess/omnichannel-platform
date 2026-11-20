@@ -86,14 +86,16 @@ describe('GET /auth/configuration', () => {
 });
 
 describe('GET /me', () => {
-  it('a new account needs profile completion and has no verified phone', async () => {
+  it('a new account, linked to no person, has no form (details null) and no verified phone', async () => {
     const u = await newUser();
     const data = await me(u.token);
     expect(data).toEqual({
       account_id: u.userId,
       account_version: 1,
       language: 'he',
-      profile_completion_required: true,
+      // D464 ruling 1: the details form is for an account linked to a person; this one waits for admission.
+      profile_completion_required: false,
+      details: null,
       verified_phone_e164: null,
       branches: [],
       capabilities: [],

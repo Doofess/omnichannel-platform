@@ -30,7 +30,7 @@ class ModelsTest {
     @Test fun `unknown keys are ignored and absent optionals are null`() {
         val me = OmniJson.json.decodeFromString(
             Me.serializer(),
-            """{"account_id":"a","account_version":1,"language":"he","profile_completion_required":false,"verified_phone_e164":null,"branches":[],"capabilities":[],"passkey_enrollment_available":false,"pin_set":false,"future_field":{"x":1}}""",
+            """{"account_id":"a","account_version":1,"language":"he","profile_completion_required":false,"verified_phone_e164":null,"branches":[],"capabilities":[],"passkey_enrollment_available":false,"pin_set":false,"details":null,"future_field":{"x":1}}""",
         )
         assertNull(me.verified_phone_e164)
     }

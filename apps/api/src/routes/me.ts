@@ -1,5 +1,18 @@
-import { PreferencesBody, SignoutBody, SignupProfileBody } from '@omni/api-contract';
-import { DomainError } from '@omni/booking-domain';
+import {
+  isBirthDate,
+  isEmail,
+  isHomeAddress,
+  missingDetails,
+  MyContactBody,
+  MyDetailsBody,
+  PreferencesBody,
+  SignoutBody,
+  SignupProfileBody,
+  type Gender,
+  type MyDetails,
+  type MyDetailsResult,
+} from '@omni/api-contract';
+import { DomainError, PILOT_TIME_ZONE, localDateOf } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
@@ -7,7 +20,9 @@ import { withActor, type Tx } from '../db/client.js';
 import { jsonObject, optionalJsonObject, parseBody } from '../http/body.js';
 import { VersionConflictError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
+import { checkedNames } from '../members/names.js';
 import { runIdempotent } from '../ops/idempotency.js';
+import { nowOf } from './booking-read.js';
 
 interface AccountRow extends Record<string, unknown> {
   id: string;
@@ -38,6 +53,49 @@ async function lockAccountVersion(tx: Tx, expected: number): Promise<void> {
   if (current !== expected) throw new VersionConflictError(current);
 }
 
+/** What `app.me_details()` returns for the person behind the account (null: no live person). */
+interface StoredDetails {
+  kind: 'member' | 'staff';
+  name_he: string | null;
+  name_en: string | null;
+  gender: Gender | null;
+  birth_date: string | null;
+  email: string | null;
+  home_address: string | null;
+  confirmed: boolean;
+}
+
+async function readDetails(tx: Tx): Promise<StoredDetails | null> {
+  const rows = await tx.execute<{ d: StoredDetails | null }>(sql`select app.me_details() as d`);
+  return rows[0]?.d ?? null;
+}
+
+/** The wire form of the stored details: the same fields and what the form still needs (`missing`). */
+function myDetailsOf(d: StoredDetails): MyDetails {
+  return {
+    kind: d.kind,
+    name_he: d.name_he,
+    name_en: d.name_en,
+    gender: d.gender,
+    birth_date: d.birth_date,
+    email: d.email,
+    home_address: d.kind === 'member' ? null : d.home_address,
+    missing: missingDetails(d.kind, d),
+  };
+}
+
+/** Text the person left blank is no value. */
+function blankToNull(v: string | null | undefined): string | null {
+  const t = (v ?? '').trim();
+  return t === '' ? null : t;
+}
+
+async function detailsResult(tx: Tx, version: number): Promise<{ status: 200; data: MyDetailsResult }> {
+  const stored = await readDetails(tx);
+  if (stored === null) throw new DomainError('NOT_FOUND');
+  return { status: 200, data: { account_version: version, details: myDetailsOf(stored) } };
+}
+
 function preferencesData(row: PreferencesRow): Record<string, unknown> {
   const data: Record<string, unknown> = { language: row.language, version: row.version, updated_at: row.updated_at };
   if (row.form_of_address !== null) data['form_of_address'] = row.form_of_address;
@@ -57,7 +115,7 @@ export function configurationRoutes(): Hono<AppEnv> {
  * The signed-in account's own endpoints (section 5.2). Mounted at /api/v1 behind the auth and acting-role
  * middleware; every statement runs as app_api in the caller's own account context.
  */
-export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
+export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
   routes.get('/me', async (c) => {
@@ -72,16 +130,21 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
       if (account === undefined) throw new DomainError('NOT_FOUND');
       const branches = await tx.execute<{ r: unknown[] }>(sql`select app.me_branches() as r`);
       const pin = await tx.execute<{ pin_set: boolean }>(sql`select app.desktop_pin_is_set() as pin_set`);
+      const stored = await readDetails(tx);
+      const details = stored === null ? null : myDetailsOf(stored);
       const out: Record<string, unknown> = {
         account_id: account.id,
         account_version: account.version,
         language: account.language,
-        profile_completion_required: account.form_of_address === null,
+        // The details form is needed by a person who lacks a required detail or has not confirmed the form yet (D464);
+        // an account linked to no person is still waiting for admission and has no form.
+        profile_completion_required: stored !== null && details !== null && (details.missing.length > 0 || !stored.confirmed),
         verified_phone_e164: account.verified_phone_e164,
         branches: branches[0]?.r ?? [],
         capabilities: [],
         passkey_enrollment_available: false,
         pin_set: pin[0]?.pin_set === true,
+        details,
       };
       if (account.form_of_address !== null) out['form_of_address'] = account.form_of_address;
       return out;
@@ -100,6 +163,63 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
       const row = rows[0];
       if (row === undefined) throw new DomainError('NOT_FOUND');
       return { status: 200, data: preferencesData(row) };
+    });
+  });
+
+  routes.put('/me/details', async (c) => {
+    const body = parseBody(await jsonObject(c), MyDetailsBody);
+    const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE).toString();
+    return runIdempotent(c, 'me.details', body, async (tx) => {
+      const current = await readDetails(tx);
+      if (current === null) throw new DomainError('NOT_FOUND');
+      const email = blankToNull(body.email);
+      const address = blankToNull(body.home_address);
+      // In this order: what is missing, then the letters of the names, then the format of each value.
+      if (missingDetails(current.kind, { ...body, email, home_address: address }).length > 0) {
+        throw new DomainError('DETAILS_INCOMPLETE');
+      }
+      const names = checkedNames({ name_he: body.name_he, name_en: body.name_en });
+      if (!isBirthDate(body.birth_date, today)) throw new DomainError('DETAILS_INVALID');
+      if (email !== null && !isEmail(email)) throw new DomainError('DETAILS_INVALID');
+      if (address !== null && (current.kind === 'member' || !isHomeAddress(address))) {
+        throw new DomainError('DETAILS_INVALID');
+      }
+      await lockAccountVersion(tx, body.expected_version);
+      // D467: once the form is confirmed and nothing is missing, names, gender and birth date are changed only by staff
+      // with permission; the person keeps PATCH /me/details for email and home address. Asked after the version lock,
+      // so a request that lost a race with another device's form gets VERSION_CONFLICT; one that holds the current
+      // version read `current` with nothing committed in between (a commit would have moved the version).
+      if (current.confirmed && missingDetails(current.kind, current).length === 0) throw new DomainError('FORBIDDEN');
+      const rows = await tx.execute<{ v: number }>(sql`
+        select app.set_my_details(${names.name_he}::text, ${names.name_en}::text, ${body.gender}::text,
+                                  ${body.birth_date}::date, ${email}::text, ${address}::text)::int as v`);
+      const version = rows[0]?.v;
+      if (version === undefined) throw new DomainError('NOT_FOUND');
+      return detailsResult(tx, version);
+    });
+  });
+
+  routes.patch('/me/details', async (c) => {
+    const body = parseBody(await jsonObject(c), MyContactBody);
+    return runIdempotent(c, 'me.contact', body, async (tx) => {
+      const current = await readDetails(tx);
+      if (current === null) throw new DomainError('NOT_FOUND');
+      const setEmail = body.email !== undefined;
+      const setAddress = body.home_address !== undefined;
+      const email = blankToNull(body.email);
+      const address = blankToNull(body.home_address);
+      // A client has no home address; staff need both values, so neither can be cleared.
+      if (setAddress && current.kind === 'member') throw new DomainError('DETAILS_INVALID');
+      if (setEmail && email === null && current.kind === 'staff') throw new DomainError('DETAILS_INCOMPLETE');
+      if (setAddress && address === null) throw new DomainError('DETAILS_INCOMPLETE');
+      if (email !== null && !isEmail(email)) throw new DomainError('DETAILS_INVALID');
+      if (address !== null && !isHomeAddress(address)) throw new DomainError('DETAILS_INVALID');
+      await lockAccountVersion(tx, body.expected_version);
+      const rows = await tx.execute<{ v: number }>(sql`
+        select app.set_my_contact(${email}::text, ${address}::text, ${setEmail}::boolean, ${setAddress}::boolean)::int as v`);
+      const version = rows[0]?.v;
+      if (version === undefined) throw new DomainError('NOT_FOUND');
+      return detailsResult(tx, version);
     });
   });
 

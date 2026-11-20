@@ -123,7 +123,7 @@ fun meJson(
     return """{"account_id":"a1","account_version":$version,"language":"$language"$formJson,""" +
         """"profile_completion_required":$profileRequired,"verified_phone_e164":"+972501234567",""" +
         """"branches":[{"branch_id":"$branch"$admissionJson$memberJson$activeJson$staffIdJson,"staff_roles":[$staffJson]$grantsJson}],""" +
-        """"capabilities":[],"passkey_enrollment_available":false,"pin_set":false}"""
+        """"capabilities":[],"passkey_enrollment_available":false,"pin_set":false,"details":null}"""
 }
 
 /** Android's back while a pop-up window is open: it goes to that window (a Dialog), not to the activity under it. */
