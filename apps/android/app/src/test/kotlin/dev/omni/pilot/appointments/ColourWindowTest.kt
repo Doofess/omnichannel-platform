@@ -1,17 +1,16 @@
 package dev.omni.pilot.appointments
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
@@ -27,6 +26,9 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.robolectric.RuntimeEnvironment
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,21 +111,30 @@ class ColourWindowTest {
 
     @Config(sdk = [35], qualifiers = "w360dp-h640dp")
     @Test fun elevenFitAtLargeFont() {
-        rule.setOmni {
-            val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 1.3f)) {
-                Box(Modifier.width(360.dp)) {
-                    ColourWindow(title = "t", selected = null, inherited = Key.BLUE, onPick = {}, onDismiss = {})
-                }
-            }
-        }
-        for (key in COLOUR_CHOICES) {
-            val tag = "colour-${key.value}"
+        // The dialog is a platform window with its own view, so a LocalDensity override never reaches it: the scale is set on
+        // the device configuration instead (the screen width comes from the qualifiers above).
+        RuntimeEnvironment.setFontScale(1.3f)
+        rule.setOmni { ColourWindow(title = "t", selected = null, inherited = Key.BLUE, onPick = {}, onDismiss = {}) }
+        val rows = listOf("colour-default" to hebrew(K.COLOUR_DEFAULT_NAMED, "name" to hebrew(colourNameKey(Key.BLUE)))) +
+            COLOUR_CHOICES.map { "colour-${it.value}" to hebrew(colourNameKey(it)) }
+        assertEquals(12, rows.size)
+        for ((tag, text) in rows) {
             rule.onNodeWithTag(tag).assertExists()
             rule.onNodeWithTag(tag).performScrollTo()
             rule.onNodeWithTag(tag).assertHeightIsAtLeast(48.dp)
+            val layout = layoutOf(tag, text)
+            assertEquals("$tag runs at font scale 1.3", 1.3f, layout.layoutInput.density.fontScale, 0.001f)
+            assertFalse("$tag label is clipped (${layout.size.width}px wide)", layout.hasVisualOverflow)
+            assertTrue("$tag label is ellipsised", (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
         }
         rule.onNodeWithTag("colour-graphite").assertIsDisplayed()
+    }
+
+    private fun layoutOf(tag: String, text: String): TextLayoutResult {
+        val node = rule.onNode(hasText(text) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).fetchSemanticsNode()
+        val out = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+        return out.first()
     }
 
     @Test fun `defaultColourKey per kind`() {
