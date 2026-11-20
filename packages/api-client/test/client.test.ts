@@ -128,6 +128,17 @@ describe('api client', () => {
     expect(headers(calls[1]!).get('idempotency-key')).toBe('k'.repeat(20));
   });
 
+  it('putMyDetails sends PUT /me/details with an Idempotency-Key and parses the result', async () => {
+    const details = { kind: 'staff', name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'd@x.test', home_address: 'Dizengoff 1', missing: [], locked: [] };
+    const { client, calls } = setup(() => json({ data: { account_version: 5, details }, request_id: 'r' }));
+    const body = { name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'd@x.test', home_address: 'Dizengoff 1', expected_version: 4 } as const;
+    expect(await client.putMyDetails(body, { idempotencyKey: 'k'.repeat(20) })).toEqual({ account_version: 5, details });
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/me/details');
+    expect(calls[0]!.init.method).toBe('PUT');
+    expect(headers(calls[0]!).get('idempotency-key')).toBe('k'.repeat(20));
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual(body);
+  });
+
   it('reads the personal colours and writes them without an idempotency key', async () => {
     const types = [{ appointment_type_id: '11111111-1111-4111-8111-111111111111', kind: 'trainer_session', name_he: 'אימון', name_en: null, colour: { key: 'blue', source: 'default' } }];
     const read = setup(() => json({ data: { types }, request_id: 'r' }));

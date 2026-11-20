@@ -39,6 +39,7 @@ import {
   OkList,
   OverlapConflict as OverlapConflictSchema,
   PreparedReminder,
+  MyDetailsResult,
   Preferences,
   Provider,
   Problem,
@@ -123,6 +124,7 @@ import {
   type ProblemCode,
   type SignoutBody,
   type SignupProfileBody,
+  type MyDetailsBody,
   type UploadBody,
   type VisibilityBody,
 } from '@omni/api-contract';
@@ -370,6 +372,9 @@ export function createApiClient(o: ApiClientOptions) {
     },
     putSignupProfile: (b: SignupProfileBody, m?: Mutation) =>
       one('PUT', '/me/signup-profile', Preferences, { body: b, mutation: m, mutating: true }),
+    // The first-sign-in details form (D464): the whole form at once, against the account version.
+    putMyDetails: (b: MyDetailsBody, m?: Mutation) =>
+      one('PUT', '/me/details', MyDetailsResult, { body: b, mutation: m, mutating: true }),
     patchPreferences: (b: PreferencesBody, m?: Mutation) =>
       one('PATCH', '/me/preferences', Preferences, { body: b, mutation: m, mutating: true }),
     signOut: async (b?: SignoutBody, m?: Mutation): Promise<void> => {

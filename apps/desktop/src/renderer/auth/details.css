@@ -1,0 +1,52 @@
+/* First-sign-in details form (staff). It sits inside the auth card, so every surface is --bg and text is --text;
+   yellow appears only as the chip fill, with --on-accent text. */
+.dt-form {
+  gap: var(--space-m);
+}
+.dt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--space-m);
+  align-items: start;
+}
+.dt-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.dt-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.dt-photo-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+.dt-photo {
+  display: block;
+  inline-size: 96px;
+  block-size: 96px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  object-fit: cover;
+}
+/* A locked field and a locked chip read as fixed: dimmed, no pointer, the value still legible. */
+.dt-form .field-input:disabled {
+  background: color-mix(in oklch, var(--text) 6%, var(--bg));
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.dt-chips .chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.dt-certs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding-inline-start: var(--space-l);
+}

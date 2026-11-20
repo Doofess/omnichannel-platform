@@ -42,9 +42,11 @@ describe('desktopRoute', () => {
   it('pin_reset_is_set_pin_even_when_set', () => {
     expect(desktopRoute({ ...base, pinReset: true, me: withPin() })).toBe('set-pin');
   });
-  it('set_pin_comes_before_the_form_of_address', () => {
+  it('set_pin_comes_before_the_details_form', () => {
     expect(desktopRoute({ ...base, me: me({ profile_completion_required: true }) })).toBe('set-pin');
-    expect(desktopRoute({ ...base, me: withPin({ profile_completion_required: true }) })).toBe('form-of-address');
+  });
+  it('gate routes profile_completion_required to details', () => {
+    expect(desktopRoute({ ...base, me: withPin({ profile_completion_required: true }) })).toBe('details');
   });
   it('ready_is_app', () => {
     expect(desktopRoute({ ...base, me: withPin({}, ['receptionist']) })).toBe('app');

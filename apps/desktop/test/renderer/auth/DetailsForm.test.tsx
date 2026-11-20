@@ -1,0 +1,231 @@
+// @vitest-environment jsdom
+import type { Me, MyDetails, StaffCard } from '@omni/api-contract';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Providers } from '../../../src/renderer/app/Providers';
+import { DetailsForm } from '../../../src/renderer/auth/DetailsForm';
+import { en } from '../appointments/bookFixtures';
+import { installApi } from '../calendar/fakeApi';
+import { buttonByText, cleanup, click, flush, render, stubMatchMedia, typeInto } from '../helpers';
+import { installAuth } from './fakeAuth';
+
+const empty: MyDetails = { kind: 'staff', name_he: null, name_en: null, gender: null, birth_date: null, email: null, home_address: null, missing: [], locked: [] };
+const filled: MyDetails = {
+  kind: 'staff',
+  name_he: 'דנה לוי',
+  name_en: 'Dana Levi',
+  gender: 'female',
+  birth_date: '1990-02-03',
+  email: 'dana@example.test',
+  home_address: 'Dizengoff 1, Tel Aviv',
+  missing: [],
+  locked: [],
+};
+const me = (details: MyDetails): Me =>
+  ({
+    account_id: 'a1',
+    account_version: 7,
+    language: 'en',
+    profile_completion_required: true,
+    verified_phone_e164: '+972500000000',
+    branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: ['trainer'] }],
+    capabilities: [],
+    passkey_enrollment_available: false,
+    pin_set: true,
+    details,
+  }) as unknown as Me;
+
+const card = (over: Partial<StaffCard> = {}): StaffCard =>
+  ({ staff_id: 'S1', display_name: 'Dana', roles: ['trainer'], bio: null, photo: null, background: null, certificates: [], social_links: [], phone: null, phone_visible: false, version: 3, media_complete: true, ...over }) as StaffCard;
+
+const prepared = (token: string, contentType = 'image/jpeg') => ({ token, contentType, byteSize: 10, thumbDataUrl: 'data:image/jpeg;base64,AA' });
+const photoChosen = { file: prepared('tok-photo'), preview: null, pdf: null };
+
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+type Fn = ReturnType<typeof vi.fn<(...a: any[]) => any>>;
+let call: ReturnType<typeof installApi>;
+let media: Record<'choose' | 'upload' | 'discard' | 'fromBytes' | 'image', Fn>;
+let client: QueryClient;
+
+function mount(details: MyDetails, handlers: Parameters<typeof installApi>[0] = {}) {
+  call = installApi({
+    putMyDetails: (b: unknown) => ({ account_version: 8, details: { ...details, ...(b as object) } }),
+    myCard: () => card(),
+    saveCard: () => card({ version: 4 }),
+    addCertificate: () => ({ card: card() }),
+    ...handlers,
+  });
+  installAuth();
+  (window as unknown as { desktop: Record<string, unknown> }).desktop.media = media;
+  client = new QueryClient();
+  vi.spyOn(client, 'invalidateQueries');
+  const host = render(
+    <QueryClientProvider client={client}>
+      <Providers me={en}>
+        <DetailsForm me={me(details)} />
+      </Providers>
+    </QueryClientProvider>,
+  );
+  return host;
+}
+
+beforeEach(() => {
+  stubMatchMedia(() => false);
+  media = {
+    choose: vi.fn(async () => ({ ok: true, data: photoChosen })),
+    upload: vi.fn(async (token: string) => ({ ok: true, data: { media_id: `id-${token}` } })),
+    discard: vi.fn(async () => undefined),
+    fromBytes: vi.fn(),
+    image: vi.fn(async () => ({ ok: true, data: 'data:image/jpeg;base64,AAA' })),
+  };
+});
+afterEach(cleanup);
+
+const byId = (host: HTMLElement, id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLInputElement;
+const calls = (name: string) => call.mock.calls.filter((c) => c[0] === name);
+const save = (host: HTMLElement) => byId(host, 'details-save');
+const FIELDS = ['details-name-he', 'details-name-en', 'details-birth-date', 'details-email', 'details-address'];
+
+async function fillAll(host: HTMLElement) {
+  await typeInto(byId(host, 'details-name-he'), 'דנה לוי');
+  await typeInto(byId(host, 'details-name-en'), 'Dana Levi');
+  await click(byId(host, 'details-gender-female'));
+  await typeInto(byId(host, 'details-birth-date'), '1990-02-03');
+  await typeInto(byId(host, 'details-email'), 'dana@example.test');
+  await typeInto(byId(host, 'details-address'), 'Dizengoff 1, Tel Aviv');
+}
+
+describe('staff details form', () => {
+  it('prefills from me.details', async () => {
+    const host = mount(filled);
+    await flush();
+    expect(byId(host, 'details-name-he').value).toBe('דנה לוי');
+    expect(byId(host, 'details-name-en').value).toBe('Dana Levi');
+    expect(byId(host, 'details-gender-female').getAttribute('aria-pressed')).toBe('true');
+    expect(byId(host, 'details-gender-male').getAttribute('aria-pressed')).toBe('false');
+    expect(byId(host, 'details-birth-date').value).toBe('1990-02-03');
+    expect(byId(host, 'details-email').value).toBe('dana@example.test');
+    expect(byId(host, 'details-address').value).toBe('Dizengoff 1, Tel Aviv');
+  });
+
+  it('all six staff fields required', async () => {
+    const host = mount(empty);
+    await flush();
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(0);
+    expect(host.textContent).toContain('Fill in a name in Hebrew and in English.');
+    // gender, birth date, email and home address each say they are required
+    expect(host.textContent!.split('This field is required.').length - 1).toBe(4);
+    // one at a time: a form with only the address missing still refuses
+    await fillAll(host);
+    await typeInto(byId(host, 'details-address'), '');
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(0);
+    expect(host.textContent!.split('This field is required.').length - 1).toBe(1);
+  });
+
+  it('future birth date error', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    await typeInto(byId(host, 'details-birth-date'), '2999-01-01');
+    await click(save(host));
+    expect(host.textContent).toContain('The birth date must be in the past.');
+    expect(calls('putMyDetails')).toHaveLength(0);
+  });
+
+  it('save sends PUT /me/details then the photo upload and certificates', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    await click(buttonByText(host.querySelector('[role="group"]') as HTMLElement, 'Choose file'));
+    await click(save(host));
+    const names = call.mock.calls.map((c) => c[0]).filter((n) => ['putMyDetails', 'myCard', 'saveCard'].includes(n));
+    expect(names.indexOf('putMyDetails')).toBeLessThan(names.lastIndexOf('myCard'));
+    expect(names.indexOf('putMyDetails')).toBeLessThan(names.indexOf('saveCard'));
+    expect(calls('putMyDetails')[0]![1]).toEqual({
+      name_he: 'דנה לוי',
+      name_en: 'Dana Levi',
+      gender: 'female',
+      birth_date: '1990-02-03',
+      email: 'dana@example.test',
+      home_address: 'Dizengoff 1, Tel Aviv',
+      expected_version: 7,
+    });
+    expect(calls('putMyDetails')[0]![2]).toEqual({ idempotencyKey: expect.any(String) });
+    expect(media.upload).toHaveBeenCalledWith('tok-photo', 'staff_photo', 'trainer');
+    expect(calls('saveCard')[0]!.slice(1, 4)).toEqual(['b1', 'S1', { photo_media_id: 'id-tok-photo', expected_version: 3 }]);
+    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['me'] });
+    // a certificate is added through the card's certificate editor, as in the card dialog
+    expect(host.querySelector('[data-testid="details-certificates"]')).not.toBeNull();
+  });
+
+  it('a certificate is added through the certificate editor', async () => {
+    media.choose.mockResolvedValue({ ok: true, data: { file: prepared('tok-cert'), preview: prepared('tok-prev'), pdf: null } });
+    const host = mount(empty);
+    await flush();
+    await click(host.querySelector('[data-testid="cert-add"]'));
+    const groups = [...host.querySelectorAll('[role="group"]')];
+    await click(buttonByText(groups[groups.length - 1] as HTMLElement, 'Choose file'));
+    await typeInto(host.querySelector('[data-testid="cert-title"]'), 'Level 2');
+    await click(host.querySelector('[data-testid="cert-save"]'));
+    expect(calls('addCertificate')[0]![3]).toMatchObject({ title: 'Level 2' });
+  });
+
+  it('photo failure still continues with details.photoFailed', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    await click(buttonByText(host.querySelector('[role="group"]') as HTMLElement, 'Choose file'));
+    media.upload.mockResolvedValue({ ok: false, problem: { status: 500, code: 'UPLOAD_FAILED', fieldErrors: [] } });
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(1);
+    expect(calls('saveCard')).toHaveLength(0);
+    expect(host.textContent).toContain('Your details were saved, but the photo was not.');
+    expect(client.invalidateQueries).not.toHaveBeenCalled();
+    await click(buttonByText(host, 'Continue'));
+    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['me'] });
+    expect(calls('putMyDetails')).toHaveLength(1);
+  });
+
+  it('locked fields are read-only and sent back as received', async () => {
+    const locked: MyDetails = { ...filled, email: null, home_address: null, locked: ['name_he', 'name_en', 'gender', 'birth_date'] };
+    const host = mount(locked);
+    await flush();
+    for (const id of ['details-name-he', 'details-name-en', 'details-birth-date']) expect(byId(host, id).disabled).toBe(true);
+    for (const g of ['male', 'female', 'other', 'prefer_not_to_say']) expect((byId(host, `details-gender-${g}`) as unknown as HTMLButtonElement).disabled).toBe(true);
+    expect(byId(host, 'details-name-he').value).toBe('דנה לוי');
+    expect(byId(host, 'details-email').disabled).toBe(false);
+    expect(byId(host, 'details-address').disabled).toBe(false);
+    await click(byId(host, 'details-gender-male')); // a disabled chip does not change the value
+    await typeInto(byId(host, 'details-email'), 'dana@example.test');
+    await typeInto(byId(host, 'details-address'), 'Dizengoff 1, Tel Aviv');
+    await click(save(host));
+    expect(calls('putMyDetails')[0]![1]).toEqual({
+      name_he: 'דנה לוי',
+      name_en: 'Dana Levi',
+      gender: 'female',
+      birth_date: '1990-02-03',
+      email: 'dana@example.test',
+      home_address: 'Dizengoff 1, Tel Aviv',
+      expected_version: 7,
+    });
+  });
+
+  it('a locked field is not validated by the form', async () => {
+    // the held value is sent as it was received even when it would fail today's rules (a held future date, a mixed name)
+    const odd: MyDetails = { ...filled, name_he: 'Dana 1', birth_date: '2999-01-01', locked: ['name_he', 'birth_date'] };
+    const host = mount(odd);
+    await flush();
+    await click(save(host));
+    expect(calls('putMyDetails')[0]![1]).toMatchObject({ name_he: 'Dana 1', birth_date: '2999-01-01' });
+    expect(host.textContent).not.toContain('The birth date must be in the past.');
+  });
+
+  it('a first form locks nothing', async () => {
+    const host = mount(empty);
+    await flush();
+    for (const id of FIELDS) expect(byId(host, id).disabled).toBe(false);
+    for (const g of ['male', 'female', 'other', 'prefer_not_to_say']) expect((byId(host, `details-gender-${g}`) as unknown as HTMLButtonElement).disabled).toBe(false);
+  });
+});
