@@ -75,6 +75,8 @@ Take-aways [R, derived from the table]:
 
 ### 4.1 Palette: 6 named swatches (store a key, resolve to light/dark hex at render time) [R]
 
+*Superseded by §4.8: L26 (D469) widened the palette to eleven keys; the six swatches below are unchanged and stay in it.*
+
 Design rules: no yellow, amber or yellow-green swatch (avoids the `#FFC800` accent, selected-state and focus-ring confusion, and yellow fails 3:1 on white anyway: accent vs white = 1.55); no pure red (kept for danger/flag `#B42318`); bar colour at least 3:1 against the page background in both modes; derived from Okabe-Ito hue families (blue, bluish green, vermilion, reddish purple) plus violet and a neutral, then tuned by computation.
 
 | Key | EN / HE name (HE to be reviewed by a native speaker) | Light hex | Dark hex |
@@ -153,6 +155,8 @@ All text-on-fill values exceed 4.5:1. Blue's light bar-versus-fill (3.01) only j
 
 Lessons from the search: my first light "Blue" `#1F7ACB` and "Violet" `#7C5CC4` collapsed under deuteranopia (1.3), matching Okabe-Ito's warning that violet looks blue; I lightened blue and darkened violet to separate by lightness. Adding a 7th/8th hand-tuned colour (green, rose, brown) dropped the worst case to 3.4-5; I therefore stop at 6. Verification tooling to add to CI or design review: a unit test that recomputes these contrast ratios from the tokens, plus a manual pass with a CVD simulator (Chrome DevTools "Emulate vision deficiencies" for the Electron renderer; iOS Accessibility Inspector / Android Accessibility Scanner on device) [R].
 
+*Superseded by §4.8: L26 (D469) went to eleven colours, with the separation floors listed there.*
+
 ### 4.4 Rendering on calendar blocks [R]
 - Tinted fill + 4 px bar on the **inline-start** edge (logical property, so it flips in Hebrew RTL), text in the normal text colour, plus a small type icon and the type name (EN/HE) so type is never colour-only.
 - Desktop day/week blocks: bar + fill + title + time + icon. Phone list rows: same bar and tint, or bar only if space-constrained, with the type label always in text.
@@ -174,6 +178,44 @@ Lessons from the search: my first light "Blue" `#1F7ACB` and "Violet" `#7C5CC4` 
   - Cancelled: strikethrough title, "Cancelled" text label, bar rendered as neutral dashed (not the user colour), fill = surface token. Do not use opacity to dim (it reduces text contrast).
   - Draft or other future statuses: icon + text as well.
 - Because red is excluded from the swatches, danger-coloured elements cannot be mistaken for a user colour. Orange is the nearest hue; the icon and text carry the meaning anyway.
+
+### 4.8 Eleven colours (L26, D469)
+
+The user chose eleven colours ("Eleven is fine") for trainee and couple colours, used by every colour picker. The six values of §4.1 are unchanged; navy, petrol, green, brown and pink are new. The user approved the five new Hebrew names (כחול כהה, פטרול, ירוק, חום, ורוד) on 2026-11-20, recorded as D483; the hex values below are the plan's Review list values, checked by `packages/client-core/test/palette.test.ts`, and were not part of that approval. The order is the picker order.
+
+| Key | Light | Dark | Hebrew | English |
+|---|---|---|---|---|
+| blue | `#2B8FD0` | `#8FD0F5` | כחול | Blue |
+| navy | `#1F2C66` | `#6F86E8` | כחול כהה (new) | Navy |
+| petrol | `#0B5563` | `#9EE3EE` | פטרול (new) | Petrol |
+| teal | `#00856A` | `#2FC9A0` | טורקיז | Teal |
+| green | `#22611E` | `#9BE58A` | ירוק (new) | Green |
+| brown | `#9A6A44` | `#C49A78` | חום (new) | Brown |
+| orange | `#D55E00` | `#F08A4B` | כתום | Orange |
+| pink | `#D6457A` | `#C94F86` | ורוד (new) | Pink |
+| berry | `#8E3A7E` | `#D38BC6` | פטל | Berry |
+| violet | `#6A4BB5` | `#B39CF0` | סגול | Violet |
+| graphite | `#5F6368` | `#A8ADB3` | אפור פחם | Graphite |
+
+**Colour bar against the page background (at least 3:1):**
+- Lowest in light mode: blue 3.24 on `#F5F5F3`.
+- Lowest in dark mode: pink 3.11 on `#303030`.
+- Every other colour is 3.85 or higher.
+
+**Text on the 16% tinted fill** (`#111111` on the light fill, `#F5F5F5` on the dark fill): 13.9 or higher in light mode and 10.1 or higher in dark mode.
+
+**Closest pair of colours (CIEDE2000, Machado 2009 simulation at full severity):**
+
+| Mode | Normal | Protan | Deutan | Tritan |
+|---|---|---|---|---|
+| Light | 14.4 (orange / brown) | 6.3 (graphite / pink) | 7.5 (berry / petrol) | 4.7 (green / petrol) |
+| Dark | 10.1 (blue / petrol) | 7.4 (violet / berry) | 7.5 (blue / petrol) | 4.1 (blue / petrol) |
+
+Every colour is at least 17.6 from the danger colour and 23.7 from the accent `#FFC800`.
+
+These floors are lower than the about 7 that §4.3 aimed for with six colours: with eleven, some pairs are bound to be closer. The colour is never the only cue (D210): the name is in the picker, and the type and the member's name are text on the block. Tritan deficiency is very rare.
+
+Method: the same as §4.3 (WCAG contrast, Machado 2009 matrices, CIEDE2000), but the numbers above are recomputed from the tokens by `packages/client-core/test/palette.test.ts`, not from a scratch script. Its floors are: the bar at least 3:1 on every ground, text on the 16% fill at least 7:1, the closest pair at least 10 (normal), 6 (protan), 7 (deutan) and 4 (tritan), and at least 15 from the danger colour and from the accent. The dark grounds are those of D424.
 
 ## 5. Open items and caveats
 - Apple Calendar and Fantastical single-event colour behaviour: [NF] from official sources.
