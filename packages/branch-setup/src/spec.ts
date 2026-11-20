@@ -13,6 +13,8 @@ export type SetupSpec = {
   addressHe: string;
   addressEn: string;
   hours: readonly HoursRow[];
+  /** D448: the details are made up, so a run must not print what the record it compares with holds (see `runSetup`). */
+  madeUp?: boolean;
 };
 
 /**
@@ -36,4 +38,21 @@ export const LANDMARK: SetupSpec = {
     { weekday: 6, start: '08:00', end: '13:00' },
     { weekday: 6, start: '17:00', end: '22:00' },
   ],
+};
+
+/**
+ * The made-up details of the pilot organization and branch for the staging database (D448, issue 132), which the
+ * public API can read: the same ids and opening hours as LANDMARK, a name, address and WhatsApp number that belong to
+ * nobody (+1 202 555 01xx is the range kept for fiction, so the button opens a chat with no one). `chooseSpec` picks it
+ * by the Supabase project ref of the connection URL.
+ */
+export const STAGING: SetupSpec = {
+  ...LANDMARK,
+  orgName: 'Example Gym',
+  nameHe: 'סניף לדוגמה',
+  nameEn: 'Example Branch',
+  whatsapp: '+12025550123',
+  addressHe: 'רחוב הדוגמה 1, עיר לדוגמה',
+  addressEn: '1 Example Street, Example City',
+  madeUp: true,
 };

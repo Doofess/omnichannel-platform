@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { main } from '../../../packages/branch-setup/src/cli.js';
-import { LANDMARK, type SetupSpec } from '../../../packages/branch-setup/src/spec.js';
+import { runSetup } from '../../../packages/branch-setup/src/setup.js';
+import { LANDMARK, STAGING, type SetupSpec } from '../../../packages/branch-setup/src/spec.js';
 import { DATABASE_URL, owner } from './support/db.js';
 import { IMPORT_URL } from './support/imports.js';
 
@@ -24,7 +25,92 @@ function target(user: string): string {
   return `Target: ${u.hostname}:${u.port || '5432'}/${u.pathname.slice(1) || 'postgres'} as ${user}`;
 }
 
+const PROFILE = 'Profile: pilot branch';
+
 describe('branch-setup command', () => {
+  it('uses the real pilot details on a local database when no spec is passed', async () => {
+    const { code, lines } = await run(PLAN, ENV);
+    expect(code).toBe(0);
+    expect(lines[0]).toBe(target(new URL(DATABASE_URL).username));
+    expect(lines[1]).toBe(PROFILE);
+    expect(lines.some((l) => /^(create|keep|differs) branch Gold's Gym Landmark \(/.test(l))).toBe(true);
+    expect(lines.some((l) => l.includes('Example'))).toBe(false);
+  });
+
+  it('prints the staging profile and no old value for a made-up spec', async () => {
+    const real = freshSpec();
+    await runSetup(owner, real, { phone: '+972501234567', name: 'שם ישן' }, { apply: true, operatorId: OPERATOR });
+    const madeUp: SetupSpec = { ...STAGING, orgId: real.orgId, branchId: real.branchId };
+
+    const { code, lines } = await run(PLAN, ENV, madeUp);
+
+    expect(code).toBe(0);
+    expect(lines[0]).toBe(target(new URL(DATABASE_URL).username));
+    expect(lines[1]).toBe('Profile: staging (made-up details, D448)');
+    expect(lines.some((l) => l.startsWith('differs ') && l.includes('differ (values not shown)'))).toBe(true);
+    const printed = lines.join(' | ');
+    for (const old of [real.orgName, real.nameHe, real.nameEn, real.whatsapp, real.addressHe, real.addressEn, 'שם ישן']) {
+      expect(printed).not.toContain(old);
+    }
+  });
+
+  it.each([
+    ['user', 'postgresql://%zz@127.0.0.1:1/postgres'],
+    ['database', 'postgresql://postgres@127.0.0.1:1/%zz'],
+  ])('refuses a malformed percent-encoding in the %s as not a database URL, before connecting', async (_label, url) => {
+    const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: url }, freshSpec());
+    expect(code).toBe(2);
+    expect(lines).toEqual(['Refused: SETUP_DATABASE_URL is not a database URL.']);
+  });
+
+  it('shows the code of a database error, not its message, for a made-up spec', async () => {
+    // The WhatsApp number must be E.164: the check constraint rejects this branch insert, and its message would name the value.
+    const madeUp: SetupSpec = { ...STAGING, orgId: randomUUID(), branchId: randomUUID(), whatsapp: 'not-a-phone-number' };
+    const { code, lines } = await run(PLAN, ENV, madeUp);
+    expect(code).toBe(1);
+    expect(lines.at(-1)).toMatch(/^Failed: [0-9A-Z]{5} [(]database error, message not shown[)][.] Nothing was written[.]$/);
+    expect(lines.join(' | ')).not.toContain('not-a-phone-number');
+  });
+
+  it.each([
+    ['a user key', 'postgresql://postgres@127.0.0.1:1/postgres?user=other'],
+    ['a database key', 'postgresql://postgres@127.0.0.1:1/postgres?database=other'],
+    ['sslmode with another key', 'postgresql://postgres@127.0.0.1:1/postgres?sslmode=require&options=x'],
+  ])('refuses %s in the query, before anything else', async (_label, url) => {
+    const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: url }, freshSpec());
+    expect(code).toBe(2);
+    expect(lines).toEqual(['Refused: SETUP_DATABASE_URL may carry only sslmode after the "?".']);
+  });
+
+  it('refuses an unrecognised remote database without --profile pilot, before the confirm check', async () => {
+    const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: 'postgresql://postgres@db.abcdefghijklmnopqrst.supabase.co:5432/postgres' });
+    expect(code).toBe(2);
+    expect(lines).toEqual([
+      'Refused: this database is not recognised as staging. Add --profile pilot to write the real pilot details, or correct SETUP_DATABASE_URL.',
+    ]);
+  });
+
+  it('refuses --profile pilot on the staging project', async () => {
+    const { code, lines } = await run([...PLAN, '--profile', 'pilot'], {
+      ...ENV,
+      SETUP_DATABASE_URL: 'postgresql://postgres.gjfthqplmcusedzpkcka@aws-1-eu-central-1.pooler.supabase.com:5432/postgres',
+    });
+    expect(code).toBe(2);
+    expect(lines).toEqual(['Refused: staging takes the made-up details (D448). Remove --profile pilot.']);
+  });
+
+  it('with --profile pilot an unrecognised remote database goes on to the confirm check, with the real details', async () => {
+    const { code, lines } = await run([...PLAN, '--profile', 'pilot'], { ...ENV, SETUP_DATABASE_URL: 'postgresql://postgres@db.abcdefghijklmnopqrst.supabase.co:5432/postgres' });
+    expect(code).toBe(2);
+    expect(lines).toEqual(['Refused: add --confirm 58f26f81 for a non-local database.']);
+  });
+
+  it('the flag changes nothing on the local database', async () => {
+    const { code, lines } = await run([...PLAN, '--profile', 'pilot'], ENV);
+    expect(code).toBe(0);
+    expect(lines[1]).toBe(PROFILE);
+  });
+
   it('plans against the local database without showing the phone', async () => {
     const spec = freshSpec();
     const { code, lines } = await run(PLAN, ENV, spec);
@@ -38,7 +124,7 @@ describe('branch-setup command', () => {
   });
 
   it('refuses a non-local database without --confirm, before connecting', async () => {
-    const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: 'postgresql://postgres@db.invalid:5432/postgres' });
+    const { code, lines } = await run([...PLAN, '--profile', 'pilot'], { ...ENV, SETUP_DATABASE_URL: 'postgresql://postgres@db.invalid:5432/postgres' });
     expect(code).toBe(2);
     expect(lines).toEqual(['Refused: add --confirm 58f26f81 for a non-local database.']);
   });
@@ -58,7 +144,7 @@ describe('branch-setup command', () => {
   it('refuses a login that is not the database owner', async () => {
     const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: IMPORT_URL }, freshSpec());
     expect(code).toBe(2);
-    expect(lines).toEqual([target('app_operator'), 'Refused: run as the database owner (postgres).']);
+    expect(lines).toEqual([target('app_operator'), PROFILE, 'Refused: run as the database owner (postgres).']);
   });
 
   it('puts SETUP_DATABASE_PASSWORD into the URL intact, whatever characters it has', async () => {
@@ -76,7 +162,7 @@ describe('branch-setup command', () => {
         { ...ENV, SETUP_DATABASE_URL: url.toString(), SETUP_DATABASE_PASSWORD: password },
         freshSpec(),
       );
-      expect(lines).toEqual([target('branch_setup_pw_probe'), 'Refused: run as the database owner (postgres).']);
+      expect(lines).toEqual([target('branch_setup_pw_probe'), PROFILE, 'Refused: run as the database owner (postgres).']);
       expect(lines.join('\n')).not.toContain(password);
       expect(code).toBe(2);
     } finally {

@@ -5556,3 +5556,142 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** review this head (round 3), run the local CI on it and post the results on the PR, record.
 
 **Commit or PR / uncommitted work:** branch `docs/l28-frankfurt-run`, PR #151, this commit.
+
+## November 20, 2026 — Claude — Staging made-up branch details built (issue #132, D448, D482); not applied
+
+**Changed**
+- `packages/branch-setup/src/spec.ts`: `STAGING`, a second spec with the pilot ids and regular hours and made-up names, address and WhatsApp number.
+- `packages/branch-setup/src/args.ts`: `STAGING_PROJECT_REF`, `isStagingTarget` (the direct host `db.<ref>.supabase.co`, or a `.pooler.supabase.com` host with the user `postgres.<ref>`; nothing else) and `specFor`.
+- `packages/branch-setup/src/cli.ts`: `branch-setup` picks the spec from the target when none is passed and prints a `Profile:` line after the `Target:` line.
+- `packages/branch-setup/src/staging.ts`, `staging-cli.ts` (new), `src/index.ts`, root `package.json` (`staging:details`): `pnpm staging:details plan|apply` replaces the existing record's public details and retires the branch photos, in one transaction as the owner, with a read-back check before the commit. It refuses any target that is not staging before connecting.
+- `packages/branch-setup/.env.op`: one comment line.
+- Tests: `packages/branch-setup/test/spec.test.ts`, `args.test.ts`, `staging.test.ts` (new); `tests/integration/db/branch-setup-cli.test.ts`, `staging-details.test.ts` (new).
+- Documents: `docs/superpowers/plans/2026-11-20-staging-made-up-details.md` (new), `docs/DECISIONS.md` (D482), `docs/INFRASTRUCTURE.md`, `docs/pilot/DESKTOP_RELEASE.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+- The Android and Windows apps are not changed, so there is nothing to pair (D431).
+
+**Decision source**
+- D448 (the user's requirement that staging holds made-up branch details).
+- User, 2026-11-20, asked what the staging opening hours should be: "Keep the real hours (Recommended)".
+- User, 2026-11-20, on the order of work: "Measure first, #132 next (Recommended)", with the change applied to staging only on the user's go-ahead.
+- Claude's rulings, recorded in D482: the made-up values; staging recognised by the project ref only; a separate command for existing rows instead of a change to `branch-setup`, which never changes existing rows; no audit row; the report names other public branches and leaves them alone.
+
+**Verification**
+- Tasks 1 and 2 were built by a Sonnet worker from the plan, test first; Claude read both diffs and ran the tests again.
+- `vitest run --project domain packages/branch-setup/test`: 4 files, 87 tests passed.
+- `vitest run --project db` on `staging-details.test.ts`, `branch-setup.test.ts`, `branch-setup-cli.test.ts`, `review-demo.test.ts`: 4 files, 66 tests passed (local Supabase stack).
+- `typecheck`: exit 0.
+- Not done: the command has not run against staging, in `plan` or `apply`. The staging API still serves the real branch record. The whole CI `check` is run locally on the PR's head and posted there.
+
+**Open questions**
+- None for the build. The apply waits for the user's go-ahead.
+- Whether the media worker runs on staging was not checked; retired photo files stay in the private bucket until it removes them (D427). No link is signed for a photo that is not linked to the profile.
+
+**Next action**
+- Pull request, pre-merge review, local CI run; merge on the user's word (Actions is still blocked by billing).
+- On the user's go-ahead: `staging:details plan` against staging, show the report, `apply`, then read `GET /api/v1/public/branches` and the branch page on the staging host and run `branch-setup plan`.
+- Close issue #132 after the apply and move its side items (`DESKTOP_MIN_VERSION`, the 0.2.0 update path, wording) to a new issue.
+
+**Commit or PR**
+- Branch `feat/staging-made-up-details`: `e57a8359` (plan), `deab21fc` (Task 1), `875f8a60` (Task 2), and the documents commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #154 review round 1 (staging made-up details, issue #132)
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `isStagingTarget` also refuses a host that is not plain DNS labels, a comma or a second `@` in the authority, and any character outside printable ASCII; new `boundTarget` (host, port, user and database from the one parse).
+- `packages/branch-setup/src/cli.ts`, `staging-cli.ts`: connect with `boundTarget`'s values as explicit options and print the `Target:` line from them.
+- `packages/branch-setup/src/spec.ts`, `setup.ts`: `SetupSpec.madeUp` (set on `STAGING`); with it a `differs` line names the fields and shows no value. The `Profile:` line follows the flag.
+- `packages/branch-setup/src/index.ts`: exports `STAGING`, `isStagingTarget`, `specFor`, `STAGING_PROJECT_REF`, `boundTarget`.
+- Tests: `packages/branch-setup/test/args.test.ts`, `spec.test.ts`; `tests/integration/db/branch-setup.test.ts`, `branch-setup-cli.test.ts`.
+- Documents: `docs/DECISIONS.md` (D482), `docs/INFRASTRUCTURE.md`, `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #154 at `8c6de027`: five findings, each checked against the code.
+- Finding 1 (the guard and the connection could disagree): real, though not by the route the review named. postgres.js 3.4.9 ignores `host` and `user` query parameters, but it takes the host as the text after the first `@`, decodes it and reads a comma as a host list. Fixed in the guard and by binding the connection.
+- Finding 2 (`branch-setup plan` on staging would print the real values in `differs` lines before the replacement): real, fixed.
+- Finding 3 (photo files stay in the bucket): the command is not changed. Deleting files needs the Storage API, not the database connection this command has. The bucket is private and the API signs links only for linked photos. Documented, with what to do if the report shows photos retired. The media worker has no host yet (`docs/pilot/LAUNCH_READINESS.md`), so it does not run against staging.
+- Finding 4 (a linked photo in another state would fail the run): not changed. `app.media_slot_check` lets a profile link only an `attached` row, and a row leaves `attached` only to `retired` or `removed`, which the check accepts.
+- Finding 5 (exports): fixed.
+
+**Verification**
+- The fixes were made by the Sonnet worker, test first; Claude read the diff and ran the tests again.
+- `vitest run --project domain packages/branch-setup/test`: 4 files, 105 tests passed.
+- `vitest run --project db` on `staging-details.test.ts`, `branch-setup.test.ts`, `branch-setup-cli.test.ts`, `review-demo.test.ts`: 4 files, 69 tests passed.
+- `typecheck`: exit 0.
+- The guard answers true for the URL form in `packages/branch-setup/.env.op` and for the linked pooler URL of this checkout, and false for the local stack (run with `tsx`).
+- Not done: nothing has run against staging.
+
+**Open questions**
+- `packages/branch-setup/src/demo-cli.ts` (`review:seed-demo`) builds its own connection from the same URL without `boundTarget`. It has no staging guard and this PR does not change it.
+
+**Next action**
+- Review of the new head, the local CI run, then the merge question to the user.
+
+**Commit or PR**
+- PR #154, branch `feat/staging-made-up-details`: `f78fe637` (code) and the documents commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #154 review round 2 (staging made-up details, issue #132)
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `isStagingTarget` accepts only the `postgresql:` and `postgres:` schemes and refuses a user name or database it cannot decode.
+- `packages/branch-setup/src/cli.ts`, `staging-cli.ts`: a URL whose user or database cannot be decoded is refused with exit 2 instead of an uncaught error. An error raised by the database server is printed as its code without the message (`staging:details` always, `branch-setup` with the made-up spec).
+- `packages/branch-setup/src/staging.ts`: the profile row is read `for update`; the photo read-back fails only for a row still `attached`; the `attention` lines name only other branches that have a profile.
+- Tests: `packages/branch-setup/test/args.test.ts`; `tests/integration/db/staging-details.test.ts`, `branch-setup-cli.test.ts`.
+- Documents: `docs/DECISIONS.md` (D482), `docs/INFRASTRUCTURE.md`, `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #154 at `f2bda163`: six findings, each checked against the code, all six fixed.
+- The photo read-back: round 1 left it strict because a profile links only an `attached` row. Round 2 pointed at the small version, which can be in another state than its main row (migration `20261116000200` serves a small path only when the small row is `attached`). The rule is now the page's own: nothing linked is still `attached`.
+- The lock order differs from the API's (media rows, then the profile row). A save at the same moment can end the run with a deadlock error and nothing written. Accepted for an operator command on staging; it is in the code comment and in `docs/INFRASTRUCTURE.md`.
+
+**Verification**
+- The fixes were made by the Sonnet worker, test first; Claude read the diff and ran the tests again.
+- `vitest run --project domain packages/branch-setup/test`: 4 files, 114 tests passed.
+- `vitest run --project db` on `staging-details.test.ts`, `branch-setup.test.ts`, `branch-setup-cli.test.ts`, `review-demo.test.ts`: 4 files, 77 tests passed.
+- `typecheck`: exit 0.
+- The guard still answers true for the URL form in `packages/branch-setup/.env.op` and for this checkout's linked pooler URL, and false for the local stack.
+- Not done: nothing has run against staging.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review of the new head (round 3), the local CI run, then the merge question to the user.
+
+**Commit or PR**
+- PR #154, branch `feat/staging-made-up-details`: `814b5bde` (code) and the documents commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #154 review round 3 (staging made-up details, issue #132)
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `chooseSpec` replaces `specFor` (local: real details; staging: made-up, and `--profile pilot` refused; any other database: refused without `--profile pilot`); `parseArgs` and the usage line take `--profile pilot`; `isStagingTarget` refuses a query key other than one `sslmode`, and a fragment; `extraQueryKeys`, `connectOptions`, `isLocalHost`.
+- `packages/branch-setup/src/cli.ts`, `staging-cli.ts`: both refuse a URL with a query key other than `sslmode`; `staging:details` requires TLS for a remote host.
+- `packages/branch-setup/src/staging.ts`: the lock-order comment is corrected; the photo count is the number of photos, small versions not counted; one `attention` line with the number of audit rows and saved responses that hold earlier values.
+- `packages/branch-setup/src/index.ts`, `spec.ts` (a comment).
+- Tests: `packages/branch-setup/test/args.test.ts`; `tests/integration/db/staging-details.test.ts`, `branch-setup-cli.test.ts`.
+- Documents: `docs/DECISIONS.md` (D482), `docs/INFRASTRUCTURE.md`, `docs/pilot/LAUNCH_READINESS.md`, `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #154 at `21657369`: five findings, each checked against the code, all five acted on.
+- User, 2026-11-20, asked how to go on after the third round: "Fix all, review again (Recommended)".
+- User, 2026-11-20, on the audit rows that hold the old values: "Leave them, say so (Recommended)".
+- User, 2026-11-20, on whether writing the real details to a remote database needs an explicit switch: "Yes, explicit switch (Recommended)".
+- Claude's error, corrected: the round 2 text said the API locks the photo rows before the profile row. It locks the profile row first (`apps/api/src/branch-info/save.ts`), the same order as this command, so the two wait for each other and no deadlock follows from the order. The round 2 entry above and its commit carry the wrong sentence; the code comment and `docs/INFRASTRUCTURE.md` are corrected.
+- Round 1 dismissed the review's `?user=` route too quickly: postgres.js does not read `host` from the query, but it sends unknown query keys to the server in the startup message, where `user` and `database` replace the checked ones. Round 3 found it; the guard and both commands now refuse such a URL.
+
+**Verification**
+- The fixes were made by the Sonnet worker, test first; Claude read the diff and ran the tests again.
+- `vitest run --project domain packages/branch-setup/test`: 4 files, 151 tests passed.
+- `vitest run --project db` on `staging-details.test.ts`, `branch-setup.test.ts`, `branch-setup-cli.test.ts`, `review-demo.test.ts`: 4 files, 89 tests passed.
+- `typecheck`: exit 0.
+- The guard still answers true for the URL form in `packages/branch-setup/.env.op` and for this checkout's linked pooler URL, and false for the local stack.
+- Not done: nothing has run against staging. A real TLS connection to a remote host is not exercised by the tests; they check that the option reaches the database client.
+- A local CI run started on `21657369` was stopped when this round changed the head; nothing was posted for it.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review of the new head (round 4), the local CI run, then the merge question to the user.
+
+**Commit or PR**
+- PR #154, branch `feat/staging-made-up-details`: `b65effcb` (code) and the documents commit that holds this entry.
