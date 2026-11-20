@@ -14,6 +14,7 @@ import {
   RevokeBody,
   RevokeSessionsBody,
   UpdateClientNumberBody,
+  UpdateMemberDetailsBody,
   UpdateMemberNamesBody,
   type SessionsRevoked,
 } from '@omni/api-contract';
@@ -29,7 +30,7 @@ import { runIdempotent } from '../ops/idempotency.js';
 import { listAssignments, reassignTrainer } from '../members/assignments.js';
 import { updateClientNumber } from '../members/client-number.js';
 import { listConsultantAssignments, reassignConsultant } from '../members/consultants.js';
-import { checkRawNames, updateMemberNames } from '../members/names.js';
+import { checkRawNames, updateMemberDetails, updateMemberNames } from '../members/names.js';
 import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { grantFreeWorkout } from '../sales/free-workout.js';
 import { memberPurchases } from '../sales/history.js';
@@ -131,12 +132,14 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
 
   routes.post('/branches/:branch_id/members', async (c) => {
     const actor = c.get('actor');
-    if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
+    // D466: receptionists and the manager family without the fitness manager register clients, whatever the body says;
+    // the check is before the transaction, and registerMember asks the database again.
+    requirePermission(actor.role, 'members.register', 'STAFF_GRANT_REQUIRED');
     const raw = await jsonObject(c);
     // By hand first: a malformed phone is PHONE_INVALID, then a malformed client number CLIENT_NUMBER_INVALID, before
     // the rest of the body is looked at. A missing or non-text number is INVALID_REQUEST (stringField).
     if (!PHONE_E164.test(stringField(raw, 'phone_e164'))) throw new DomainError('PHONE_INVALID');
-    checkRawNames(raw); // NAME_INVALID: no name, or a name in the wrong script (L16)
+    checkRawNames(raw, { allowNone: true }); // NAME_INVALID: a name in the wrong script; no name at all is allowed (D466, L16)
     if (!CLIENT_NUMBER.test(stringField(raw, 'client_number'))) throw new DomainError('CLIENT_NUMBER_INVALID');
     const body = parseBody(raw, RegisterMemberBody);
     return runIdempotent(c, 'member.register', body, async (tx) => {
@@ -202,6 +205,20 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'member.names', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 200, data: await updateMemberNames(tx, actor, id, body, operationId, today) };
+    });
+  });
+
+  // Whatever the body says (D467): whoever may edit a member's names may edit gender and birth date (members.edit_names, a
+  // trainer only for their own trainees). The email is never in this body: only the client changes it.
+  routes.patch('/branches/:branch_id/members/:id/details', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
+    requirePermission(actor.role, 'members.edit_names');
+    const body = parseBody(await jsonObject(c), UpdateMemberDetailsBody);
+    return runIdempotent(c, 'member.details', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await updateMemberDetails(tx, actor, id, body, operationId, today) };
     });
   });
 

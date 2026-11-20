@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { type Member, type RegisterMemberBody } from '@omni/api-contract';
+import { formForGender, isBirthDate, isEmail, type Member, type RegisterMemberBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
 import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
+import { type Viewer } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { pgConstraint, pgSqlState } from '../http/problem.js';
 import { checkedNames } from './names.js';
@@ -47,13 +48,21 @@ export async function registerMember(
   const customerId = randomUUID();
   const memberId = randomUUID();
   const registryId = randomUUID();
-  const form = body.form_of_address ?? null;
   // The route has checked the names; the legacy display_name is placed by its letters. The sync trigger keeps display_name
-  // as the Hebrew-first copy.
-  const names = checkedNames(body);
+  // as the Hebrew-first copy. A client may be registered with no name at all (D466).
+  const names = checkedNames(body, undefined, { allowNone: true });
+  // D466: gender, birth date and email are optional and checked by the shared rules. A gender sets the form of address
+  // (D464): the database trigger writes it on insert and wins over a legacy `form_of_address`, so the body says the same.
+  const gender = body.gender ?? null;
+  const birthDate = body.birth_date === undefined ? null : body.birth_date;
+  if (birthDate !== null && !isBirthDate(birthDate, today.toString())) throw new DomainError('DETAILS_INVALID');
+  const email = body.email === undefined || body.email.trim() === '' ? null : body.email.trim();
+  if (email !== null && !isEmail(email)) throw new DomainError('DETAILS_INVALID');
+  const form = formForGender(gender) ?? body.form_of_address ?? null;
   await tx.execute(sql`
-    insert into app.customers (id, organization_id, display_name, name_he, name_en, form_of_address)
-    values (${customerId}::uuid, ${org}::uuid, ${names.name_he ?? names.name_en}, ${names.name_he}, ${names.name_en}, ${form})`);
+    insert into app.customers (id, organization_id, display_name, name_he, name_en, form_of_address, gender, birth_date, email)
+    values (${customerId}::uuid, ${org}::uuid, ${names.name_he ?? names.name_en}, ${names.name_he}, ${names.name_en}, ${form},
+            ${gender}, ${birthDate}::date, ${email})`);
   // The client number goes in right after its customer (the deferred customers_require_number trigger checks it at
   // commit), in its own savepoint so that its unique violation is told apart from a phone conflict by constraint name.
   try {
@@ -114,6 +123,9 @@ export async function registerMember(
       consultant_id: null,
       consultant_name: null,
       couple_id: null,
+      gender,
+      birth_date: birthDate,
+      email,
     },
     today,
     // a new member has no packages; a receptionist and a trainer who is not their trainer never see workout credit
@@ -127,6 +139,6 @@ export async function registerMember(
           : null,
     },
     null,
-    'staff',
+    { role: actor.role as Viewer['role'], accountId: actor.accountId, staffId, memberId: null },
   );
 }

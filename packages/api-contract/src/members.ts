@@ -3,6 +3,7 @@ import { TraineeColourSchema } from './colours.js';
 import { PHONE_E164 } from './requests.js';
 import { OkList } from './envelope.js';
 import { NAME_MAX } from './names.js';
+import { Gender } from './details.js';
 
 // Member administration (plan 14). Request schemas are strict, responses tolerant (see envelope.ts).
 
@@ -88,6 +89,17 @@ export const Member = z.object({
    * condition as `trainee_colour` and only while the member has a live couple (`couple_id` not null).
    */
   couple_colour: TraineeColourSchema.optional(),
+  /**
+   * The details of D464-D467, last so that the generated Kotlin constructor keeps its order, and all optional so that an
+   * older body still parses. `gender` and `age` go to every staff viewer who can see the member and to the member
+   * themself; `age` is whole years on the request's local date (Asia/Jerusalem), never stored. `birth_date` (YYYY-MM-DD)
+   * and `email` go only to staff who may edit the member's names (a trainer only for their own trainees) and to the member
+   * themself: elsewhere the keys are left out, not null, so a client cannot tell hidden from empty.
+   */
+  gender: z.string().nullable().optional(),
+  age: z.number().int().nullable().optional(),
+  birth_date: z.string().optional(),
+  email: z.string().optional(),
 });
 export type Member = z.output<typeof Member>;
 
@@ -107,6 +119,13 @@ export const RegisterMemberBody = z.strictObject({
   form_of_address: FORM_OF_ADDRESS.optional(),
   name_he: PersonName.optional(),
   name_en: PersonName.optional(),
+  /**
+   * Optional at registration (D466). The rules are applied by hand (DETAILS_INVALID): a birth date is a real date from
+   * 1900-01-01 to today in Asia/Jerusalem, an email matches the shared email rule. A gender sets the form of address (D464).
+   */
+  gender: Gender.optional(),
+  birth_date: z.string().optional(),
+  email: z.string().optional(),
 });
 export type RegisterMemberBody = z.output<typeof RegisterMemberBody>;
 
@@ -203,6 +222,19 @@ export const UpdateMemberNamesBody = z.strictObject({
   expected_member_version: z.number().int().min(1),
 });
 export type UpdateMemberNamesBody = z.output<typeof UpdateMemberNamesBody>;
+
+/**
+ * Change a member's gender and birth date (D467): members.edit_names, a trainer only for their own trainees. Both fields
+ * are sent; null clears one. There is no `email`: after registration only the client changes it, in Settings, so the
+ * strict body refuses the key (INVALID_REQUEST). A birth date that is not a real date from 1900-01-01 to today in
+ * Asia/Jerusalem is DETAILS_INVALID, checked by hand. `expected_version` is the member card's `version`.
+ */
+export const UpdateMemberDetailsBody = z.strictObject({
+  gender: Gender.nullable(),
+  birth_date: z.string().nullable(),
+  expected_version: z.number().int().min(1),
+});
+export type UpdateMemberDetailsBody = z.output<typeof UpdateMemberDetailsBody>;
 
 /**
  * Enter a purchased package (D101). A `personal` or `couples` entry is sold from the branch price list (plan 31): it names

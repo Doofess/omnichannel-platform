@@ -11,4 +11,7 @@ data class RegisterMemberBody(
     val form_of_address: FormOfAddress? = null,
     val name_he: String? = null,
     val name_en: String? = null,
+    val gender: Gender? = null,
+    val birth_date: String? = null,
+    val email: String? = null,
 )
