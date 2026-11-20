@@ -1,4 +1,15 @@
-export { boundTarget, checkTarget, isStagingTarget, parseArgs, specFor, STAGING_PROJECT_REF, type Args } from './args.js';
+export {
+  boundTarget,
+  checkTarget,
+  chooseSpec,
+  connectOptions,
+  extraQueryKeys,
+  isLocalHost,
+  isStagingTarget,
+  parseArgs,
+  STAGING_PROJECT_REF,
+  type Args,
+} from './args.js';
 export { maskPhone, normalisePhone } from './phone.js';
 export { runSetup, type Manager, type Step } from './setup.js';
 export { LANDMARK, STAGING, type HoursRow, type SetupSpec } from './spec.js';

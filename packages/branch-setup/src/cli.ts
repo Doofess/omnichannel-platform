@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
-import { boundTarget, checkTarget, parseArgs, specFor } from './args.js';
+import { boundTarget, checkTarget, chooseSpec, connectOptions, extraQueryKeys, parseArgs, QUERY_KEYS_REFUSAL } from './args.js';
 import { normalisePhone } from './phone.js';
 import { runSetup } from './setup.js';
 import type { SetupSpec } from './spec.js';
@@ -37,7 +37,20 @@ export async function main(
     out('Refused: SETUP_DATABASE_URL is not a database URL.');
     return 2;
   }
-  const use = spec ?? specFor(raw);
+  if (extraQueryKeys(url).length > 0) {
+    out(QUERY_KEYS_REFUSAL);
+    return 2;
+  }
+  let use: SetupSpec;
+  if (spec !== undefined) use = spec;
+  else {
+    const chosen = chooseSpec(raw, args.profile);
+    if ('refusal' in chosen) {
+      out(chosen.refusal);
+      return 2;
+    }
+    use = chosen.spec;
+  }
   if (checkTarget(raw, use.branchId, args.confirm) !== 'ok') {
     out(`Refused: add --confirm ${use.branchId.slice(0, 8)} for a non-local database.`);
     return 2;
@@ -58,7 +71,7 @@ export async function main(
 
   out(`Target: ${target.host}:${target.port}/${target.database} as ${target.username}`);
   out(use.madeUp === true ? 'Profile: staging (made-up details, D448)' : 'Profile: pilot branch');
-  const sql = postgres(url.toString(), { ...target, max: 1, connect_timeout: 10, onnotice: () => {} });
+  const sql = postgres(url.toString(), connectOptions(url, { requireTls: false }));
   try {
     const apply = args.command === 'apply';
     const steps = await runSetup(sql, use, { phone, name: args.managerName.trim() }, { apply, operatorId: operatorId.toLowerCase() });

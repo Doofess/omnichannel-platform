@@ -1,27 +1,40 @@
 import { LANDMARK, STAGING, type SetupSpec } from './spec.js';
 
-export type Args = { command: 'plan' | 'apply'; confirm?: string; managerName: string };
+export type Args = { command: 'plan' | 'apply'; confirm?: string; managerName: string; profile?: 'pilot' };
 
-export const USAGE = 'Usage: pnpm branch-setup plan|apply --manager-name "<name>" [--confirm <first 8 of the branch id>]';
+export const USAGE =
+  'Usage: pnpm branch-setup plan|apply --manager-name "<name>" [--confirm <first 8 of the branch id>] [--profile pilot]';
 
 export function parseArgs(argv: string[]): Args | { error: string } {
   const [command, ...rest] = argv;
   if (command !== 'plan' && command !== 'apply') return { error: USAGE };
   let managerName: string | undefined;
   let confirm: string | undefined;
+  let profile: 'pilot' | undefined;
   for (let i = 0; i < rest.length; i += 2) {
     const flag = rest[i];
     const value = rest[i + 1];
     if (value === undefined) return { error: USAGE };
     if (flag === '--manager-name') managerName = value;
     else if (flag === '--confirm') confirm = value;
+    else if (flag === '--profile' && value === 'pilot') profile = 'pilot';
     else return { error: USAGE };
   }
   if (managerName === undefined || managerName.trim() === '') return { error: USAGE };
-  return confirm === undefined ? { command, managerName } : { command, managerName, confirm };
+  return {
+    command,
+    managerName,
+    ...(confirm === undefined ? {} : { confirm }),
+    ...(profile === undefined ? {} : { profile }),
+  };
 }
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+
+/** The local stack (the host as `URL.hostname` spells it). */
+export function isLocalHost(hostname: string): boolean {
+  return LOCAL_HOSTS.has(hostname);
+}
 
 /** A database other than the local stack needs the first 8 characters of the branch id (the importer's rule). */
 export function checkTarget(url: string, branchId: string, confirm: string | undefined): 'ok' | 'CONFIRM_REQUIRED' {
@@ -31,7 +44,7 @@ export function checkTarget(url: string, branchId: string, confirm: string | und
   } catch {
     return 'CONFIRM_REQUIRED';
   }
-  if (LOCAL_HOSTS.has(host)) return 'ok';
+  if (isLocalHost(host)) return 'ok';
   return confirm === branchId.slice(0, 8) ? 'ok' : 'CONFIRM_REQUIRED';
 }
 
@@ -59,6 +72,9 @@ export function isStagingTarget(url: string): boolean {
   } catch {
     return false;
   }
+  // postgres.js puts every query key that is not one of its own options into the startup message, where it overrides `user`
+  // and `database`: only a single `sslmode` may follow the '?', and a fragment is refused.
+  if (url.includes('#') || extraQueryKeys(parsed).length > 0 || parsed.searchParams.getAll('sslmode').length > 1) return false;
   // The text between '://' and the first '/', '?' or '#': one '@' at most and no comma, the two things postgres.js reads differently.
   const authority = url.slice(url.indexOf('://') + 3).split(/[?/#]/)[0] ?? '';
   if (authority.includes(',') || authority.split('@').length > 2) return false;
@@ -75,10 +91,34 @@ export function isStagingTarget(url: string): boolean {
   return user === `postgres.${STAGING_PROJECT_REF}`;
 }
 
-/** The made-up details on staging, the real pilot details everywhere else (D448). */
-export function specFor(url: string): SetupSpec {
-  return isStagingTarget(url) ? STAGING : LANDMARK;
+const REFUSE_STAGING_PILOT = 'Refused: staging takes the made-up details (D448). Remove --profile pilot.';
+const REFUSE_UNKNOWN_TARGET =
+  'Refused: this database is not recognised as staging. Add --profile pilot to write the real pilot details, or correct SETUP_DATABASE_URL.';
+
+/**
+ * Which details `branch-setup` writes when no spec is passed (D448). The local stack gets the real pilot details, with or
+ * without the flag. The staging project gets the made-up ones, and `--profile pilot` there is refused. Any other database
+ * is refused unless `--profile pilot` says the real details are meant, so a staging database under a new project id or a
+ * mistyped URL never receives them by default.
+ */
+export function chooseSpec(url: string, profile: 'pilot' | undefined): { spec: SetupSpec } | { refusal: string } {
+  let host = '';
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    // not a URL: treated as an unrecognised database
+  }
+  if (isLocalHost(host)) return { spec: LANDMARK };
+  if (isStagingTarget(url)) return profile === 'pilot' ? { refusal: REFUSE_STAGING_PILOT } : { spec: STAGING };
+  return profile === 'pilot' ? { spec: LANDMARK } : { refusal: REFUSE_UNKNOWN_TARGET };
 }
+
+/** The query keys of a database URL other than `sslmode` (see `isStagingTarget`: postgres.js would send them to the server). */
+export function extraQueryKeys(url: URL): string[] {
+  return [...url.searchParams.keys()].filter((k) => k !== 'sslmode');
+}
+
+export const QUERY_KEYS_REFUSAL = 'Refused: SETUP_DATABASE_URL may carry only sslmode after the "?".';
 
 /**
  * Where a run connects, from the one WHATWG parse that `isStagingTarget` and `checkTarget` judged. postgres.js parses the
@@ -93,5 +133,20 @@ export function boundTarget(url: URL): { host: string; port: number; username: s
     port: url.port === '' ? 5432 : Number(url.port),
     username: decodeURIComponent(url.username),
     database: decodeURIComponent(url.pathname.slice(1)) || 'postgres',
+  };
+}
+
+/**
+ * The options both CLIs pass to postgres.js with the URL: the bound target, one connection and a connect timeout. With
+ * `requireTls` a remote host always gets TLS (an explicit option wins over `?sslmode=`), the local stack never.
+ */
+export function connectOptions(url: URL, opts: { requireTls: boolean }) {
+  const target = boundTarget(url);
+  return {
+    ...target,
+    max: 1,
+    connect_timeout: 10,
+    onnotice: () => {},
+    ...(opts.requireTls && !isLocalHost(target.host) ? { ssl: 'require' as const } : {}),
   };
 }

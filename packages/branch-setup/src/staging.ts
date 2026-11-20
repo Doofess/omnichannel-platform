@@ -84,6 +84,7 @@ export async function replaceWithMadeUp(
       await branchNames(tx, spec, branch, steps);
       const retire = await profile(tx, spec, steps);
       await verify(tx, spec, retire);
+      await earlierValues(tx, spec, steps);
       await otherBranches(tx, spec, steps);
       if (!opts.apply) throw new DryRun();
     });
@@ -134,9 +135,9 @@ type ProfileRow = {
  * media rows, unlink them from the profile, then retire them. Returns the media ids that were linked, for the check.
  *
  * The profile row is read `for update`, so a save through the API cannot link a new photo between this read and the
- * UPDATE (it would be unlinked without being retired or checked). The API takes the media locks before the profile row and
- * this command the other way round, so a save running at the same moment can end this run with a deadlock error and
- * nothing written: the run is then repeated.
+ * UPDATE (it would be unlinked without being retired or checked). The API's saves take the same lock first
+ * (`profileRow(tx, actor, true)`, then `lockMedia`), as this run does, so the two serialize on the profile row: a save at
+ * the same moment waits for this run and then answers a version conflict if the row changed, or this run waits for it.
  */
 async function profile(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<string[]> {
   const [row] = await tx<ProfileRow[]>`
@@ -189,13 +190,15 @@ async function profile(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<s
   let retired = 0;
   if (linked.length > 0) {
     // The statement of `retireMedia` in apps/api/src/media/uploads.ts: only rows still `attached`, and each row's small version.
-    const done = await tx`
+    // The count is the linked photos retired (main rows); their small versions go by the same statement and are not counted.
+    const done = await tx<{ id: string }[]>`
       update app.media_objects set state = 'retired', retired_at = now()
        where state = 'attached'
          and (id = any(${tx.array(linked)}::uuid[])
               or id in (select small_media_id from app.media_objects
-                         where id = any(${tx.array(linked)}::uuid[]) and small_media_id is not null))`;
-    retired = done.count;
+                         where id = any(${tx.array(linked)}::uuid[]) and small_media_id is not null))
+       returning id::text as id`;
+    retired = done.filter((r) => linked.includes(r.id)).length;
   }
   group(steps, `branch photos (${retired} retired)`, retired > 0);
   return media;
@@ -277,4 +280,26 @@ async function otherBranches(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Pro
       what: `other active branch ${r.branch_id} of organization ${r.organization_id} is public and was not changed`,
     });
   }
+}
+
+/**
+ * Reports, never changes, the rows that still hold the earlier details: the audit rows of the profile's saves (their before and
+ * after hold addresses, phones and the pin) and the saved responses of those saves (the frozen page, kept for replay until it
+ * expires). Neither is public. Counts only: the operator decides whether to clear them.
+ */
+async function earlierValues(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<void> {
+  const [row] = await tx<{ audits: number; responses: number }[]>`
+    select (select count(*)::int from app.audit_log a
+             where a.organization_id = ${spec.orgId} and a.branch_id = ${spec.branchId}
+               and a.subject_kind = 'branch_profile' and starts_with(a.action, 'branch_info.')) as audits,
+           (select count(*)::int from app.api_operations o
+             where o.organization_id = ${spec.orgId} and o.branch_id = ${spec.branchId}
+               and starts_with(o.operation_kind, 'branch_info.') and o.result_reference is not null) as responses`;
+  const audits = row?.audits ?? 0;
+  const responses = row?.responses ?? 0;
+  if (audits + responses === 0) return;
+  steps.push({
+    kind: 'attention',
+    what: `${audits} audit rows and ${responses} saved responses of the branch profile hold earlier values; they are not public and were not changed`,
+  });
 }

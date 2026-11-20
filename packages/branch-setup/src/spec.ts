@@ -43,7 +43,7 @@ export const LANDMARK: SetupSpec = {
 /**
  * The made-up details of the pilot organization and branch for the staging database (D448, issue 132), which the
  * public API can read: the same ids and opening hours as LANDMARK, a name, address and WhatsApp number that belong to
- * nobody (+1 202 555 01xx is the range kept for fiction, so the button opens a chat with no one). `specFor` picks it
+ * nobody (+1 202 555 01xx is the range kept for fiction, so the button opens a chat with no one). `chooseSpec` picks it
  * by the Supabase project ref of the connection URL.
  */
 export const STAGING: SetupSpec = {

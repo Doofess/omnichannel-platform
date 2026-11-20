@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
-import { boundTarget, isStagingTarget, STAGING_PROJECT_REF } from './args.js';
+import { boundTarget, connectOptions, extraQueryKeys, isStagingTarget, QUERY_KEYS_REFUSAL, STAGING_PROJECT_REF } from './args.js';
 import { STAGING, type SetupSpec } from './spec.js';
 import { replaceWithMadeUp } from './staging.js';
 
@@ -34,6 +34,10 @@ export async function stagingMain(
     out('Refused: SETUP_DATABASE_URL is not a database URL.');
     return 2;
   }
+  if (extraQueryKeys(url).length > 0) {
+    out(QUERY_KEYS_REFUSAL);
+    return 2;
+  }
   if (!deps.isStaging(raw)) {
     out(`Refused: this command runs only against the staging project (${STAGING_PROJECT_REF}).`);
     return 2;
@@ -43,7 +47,8 @@ export async function stagingMain(
   if (password !== undefined && password !== '') url.password = encodeURIComponent(password);
 
   out(`Target: ${target.host}:${target.port}/${target.database} as ${target.username}`);
-  const sql = postgres(url.toString(), { ...target, max: 1, connect_timeout: 10, onnotice: () => {} });
+  // TLS is required for any remote host, whatever the URL's sslmode says: this run must not go out in clear text.
+  const sql = postgres(url.toString(), connectOptions(url, { requireTls: true }));
   try {
     const apply = command === 'apply';
     const steps = await replaceWithMadeUp(sql, deps.spec, { apply });

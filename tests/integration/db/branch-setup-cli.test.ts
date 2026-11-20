@@ -72,6 +72,45 @@ describe('branch-setup command', () => {
     expect(lines.join(' | ')).not.toContain('not-a-phone-number');
   });
 
+  it.each([
+    ['a user key', 'postgresql://postgres@127.0.0.1:1/postgres?user=other'],
+    ['a database key', 'postgresql://postgres@127.0.0.1:1/postgres?database=other'],
+    ['sslmode with another key', 'postgresql://postgres@127.0.0.1:1/postgres?sslmode=require&options=x'],
+  ])('refuses %s in the query, before anything else', async (_label, url) => {
+    const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: url }, freshSpec());
+    expect(code).toBe(2);
+    expect(lines).toEqual(['Refused: SETUP_DATABASE_URL may carry only sslmode after the "?".']);
+  });
+
+  it('refuses an unrecognised remote database without --profile pilot, before the confirm check', async () => {
+    const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: 'postgresql://postgres@db.abcdefghijklmnopqrst.supabase.co:5432/postgres' });
+    expect(code).toBe(2);
+    expect(lines).toEqual([
+      'Refused: this database is not recognised as staging. Add --profile pilot to write the real pilot details, or correct SETUP_DATABASE_URL.',
+    ]);
+  });
+
+  it('refuses --profile pilot on the staging project', async () => {
+    const { code, lines } = await run([...PLAN, '--profile', 'pilot'], {
+      ...ENV,
+      SETUP_DATABASE_URL: 'postgresql://postgres.gjfthqplmcusedzpkcka@aws-1-eu-central-1.pooler.supabase.com:5432/postgres',
+    });
+    expect(code).toBe(2);
+    expect(lines).toEqual(['Refused: staging takes the made-up details (D448). Remove --profile pilot.']);
+  });
+
+  it('with --profile pilot an unrecognised remote database goes on to the confirm check, with the real details', async () => {
+    const { code, lines } = await run([...PLAN, '--profile', 'pilot'], { ...ENV, SETUP_DATABASE_URL: 'postgresql://postgres@db.abcdefghijklmnopqrst.supabase.co:5432/postgres' });
+    expect(code).toBe(2);
+    expect(lines).toEqual(['Refused: add --confirm 58f26f81 for a non-local database.']);
+  });
+
+  it('the flag changes nothing on the local database', async () => {
+    const { code, lines } = await run([...PLAN, '--profile', 'pilot'], ENV);
+    expect(code).toBe(0);
+    expect(lines[1]).toBe(PROFILE);
+  });
+
   it('plans against the local database without showing the phone', async () => {
     const spec = freshSpec();
     const { code, lines } = await run(PLAN, ENV, spec);
@@ -85,7 +124,7 @@ describe('branch-setup command', () => {
   });
 
   it('refuses a non-local database without --confirm, before connecting', async () => {
-    const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: 'postgresql://postgres@db.invalid:5432/postgres' });
+    const { code, lines } = await run([...PLAN, '--profile', 'pilot'], { ...ENV, SETUP_DATABASE_URL: 'postgresql://postgres@db.invalid:5432/postgres' });
     expect(code).toBe(2);
     expect(lines).toEqual(['Refused: add --confirm 58f26f81 for a non-local database.']);
   });

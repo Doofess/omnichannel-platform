@@ -120,7 +120,9 @@ describe('replaceWithMadeUp', () => {
       expect(m.state).toBe('retired');
       expect(m.retired_at).not.toBeNull();
     }
-    expect(group(steps, 'branch photos').what).toBe('branch photos (4 retired)');
+    // three linked photos; their small version is retired by the same statement but is not counted
+    expect(group(steps, 'branch photos').what).toBe('branch photos (3 retired)');
+    expect(media).toHaveLength(4);
     // the opening hours are the real ones, untouched
     const hoursAfter = await owner`select weekday, local_start::text, local_end::text from app.branch_opening_hours where branch_id = ${x.b.branchId} order by weekday, local_start`;
     expect(hoursAfter).toEqual(hoursBefore);
@@ -240,7 +242,7 @@ describe('replaceWithMadeUp', () => {
 
     const steps = await replaceWithMadeUp(owner, x.spec, { apply: true });
 
-    expect(group(steps, 'branch photos').what).toBe('branch photos (5 retired)');
+    expect(group(steps, 'branch photos').what).toBe('branch photos (4 retired)');
     const rows = await owner<{ id: string; state: string }[]>`
       select id::text, state from app.media_objects where id in (${photo.id}, ${photo.smallId!})`;
     expect(Object.fromEntries(rows.map((r) => [r.id, r.state]))).toEqual({ [photo.id]: 'retired', [photo.smallId!]: 'pending' });
@@ -248,6 +250,53 @@ describe('replaceWithMadeUp', () => {
     expect(info[0]).toMatchObject({ gallery: [], background_object_path: null, background_small_object_path: null });
     expect(JSON.stringify(info)).not.toContain(photo.objectPath);
     expect(JSON.stringify(info)).not.toContain(photo.smallObjectPath!);
+  });
+
+  it('reports audit rows and saved responses that hold earlier values, and changes none of them', async () => {
+    const x = await build();
+    const [profile] = await owner<{ id: string }[]>`select id::text from app.branch_profiles where branch_id = ${x.b.branchId}`;
+    const op = async (kind: string) => {
+      const [row] = await owner<{ id: string }[]>`
+        insert into app.api_operations
+          (organization_id, branch_id, request_principal_id, operation_kind, idempotency_key, request_hash, state, http_status,
+           result_reference, replay_until)
+        values (${x.b.orgId}, ${x.b.branchId}, ${randomUUID()}, ${kind}, ${randomUUID()}, ${Buffer.from('h')}, 'succeeded', 200,
+                ${JSON.stringify({ branch: { info: { address_en: 'Old Real Street 9' } } })}::text::jsonb, now() + interval '1 day')
+        returning id::text`;
+      return row!.id;
+    };
+    const update = await op('branch_info.update');
+    const location = await op('branch_info.location');
+    const unrelated = await op('appointments.create');
+    for (const [operation, action] of [[update, 'branch_info.update'], [location, 'branch_info.location'], [update, 'branch_info.gallery']] as const) {
+      await owner`
+        insert into app.audit_log
+          (organization_id, branch_id, subject_kind, subject_id, action, actor_role, operation_id, before_redacted, after_redacted)
+        values (${x.b.orgId}, ${x.b.branchId}, 'branch_profile', ${profile!.id}, ${action}, 'manager', ${operation},
+                ${JSON.stringify({ address_en: 'Old Real Street 9', lat: 32.0708 })}::text::jsonb, '{}'::jsonb)`;
+    }
+    expect(unrelated).not.toBe(update);
+    const rows = async () => owner`
+      select (select coalesce(jsonb_agg(to_jsonb(a) order by a.id), '[]'::jsonb) from app.audit_log a where a.branch_id = ${x.b.branchId}) as audits,
+             (select coalesce(jsonb_agg(to_jsonb(o) order by o.id), '[]'::jsonb) from app.api_operations o where o.branch_id = ${x.b.branchId}) as ops`;
+    const before = await rows();
+
+    const steps = await replaceWithMadeUp(owner, x.spec, { apply: true });
+
+    // the audit rows of the profile (three), and the saved responses of the branch-info operations (two, not the unrelated one)
+    const line = steps.find((s) => s.what.includes('audit rows'));
+    expect(line).toEqual({
+      kind: 'attention',
+      what: '3 audit rows and 2 saved responses of the branch profile hold earlier values; they are not public and were not changed',
+    });
+    expect(text(steps)).not.toContain('Old Real Street');
+    expect(await rows()).toEqual(before);
+  });
+
+  it('adds no audit-rows line when there are none', async () => {
+    const x = await build();
+    const steps = await replaceWithMadeUp(owner, x.spec, { apply: true });
+    expect(steps.some((s) => s.what.includes('audit rows'))).toBe(false);
   });
 
   it('refuses when the branch is not there', async () => {
@@ -312,6 +361,19 @@ describe('stagingMain', () => {
   ])('refuses %s with the default guard, before connecting', async (_label, url) => {
     expect(await run(['apply'], url)).toBe(2);
     expect(lines).toEqual([REFUSED]);
+  });
+
+  it.each([
+    ['a user key', 'postgresql://postgres@127.0.0.1:1/postgres?user=other'],
+    ['a database key', 'postgresql://postgres@127.0.0.1:1/postgres?database=other'],
+    ['sslmode with another key', 'postgresql://postgres@127.0.0.1:1/postgres?sslmode=require&options=x'],
+  ])('refuses %s in the query, before connecting', async (_label, url) => {
+    const x = await build();
+    const refused = 'Refused: SETUP_DATABASE_URL may carry only sslmode after the "?".';
+    expect(await run(['apply'], url, { isStaging: () => true, spec: x.spec })).toBe(2);
+    expect(lines).toEqual([refused]);
+    expect(await run(['apply'], url)).toBe(2);
+    expect(lines).toEqual([refused]);
   });
 
   it('refuses a value that is not a URL', async () => {
