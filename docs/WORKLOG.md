@@ -5593,3 +5593,38 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staging-made-up-details`: `e57a8359` (plan), `deab21fc` (Task 1), `875f8a60` (Task 2), and the documents commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #154 review round 1 (staging made-up details, issue #132)
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `isStagingTarget` also refuses a host that is not plain DNS labels, a comma or a second `@` in the authority, and any character outside printable ASCII; new `boundTarget` (host, port, user and database from the one parse).
+- `packages/branch-setup/src/cli.ts`, `staging-cli.ts`: connect with `boundTarget`'s values as explicit options and print the `Target:` line from them.
+- `packages/branch-setup/src/spec.ts`, `setup.ts`: `SetupSpec.madeUp` (set on `STAGING`); with it a `differs` line names the fields and shows no value. The `Profile:` line follows the flag.
+- `packages/branch-setup/src/index.ts`: exports `STAGING`, `isStagingTarget`, `specFor`, `STAGING_PROJECT_REF`, `boundTarget`.
+- Tests: `packages/branch-setup/test/args.test.ts`, `spec.test.ts`; `tests/integration/db/branch-setup.test.ts`, `branch-setup-cli.test.ts`.
+- Documents: `docs/DECISIONS.md` (D482), `docs/INFRASTRUCTURE.md`, `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #154 at `8c6de027`: five findings, each checked against the code.
+- Finding 1 (the guard and the connection could disagree): real, though not by the route the review named. postgres.js 3.4.9 ignores `host` and `user` query parameters, but it takes the host as the text after the first `@`, decodes it and reads a comma as a host list. Fixed in the guard and by binding the connection.
+- Finding 2 (`branch-setup plan` on staging would print the real values in `differs` lines before the replacement): real, fixed.
+- Finding 3 (photo files stay in the bucket): the command is not changed. Deleting files needs the Storage API, not the database connection this command has. The bucket is private and the API signs links only for linked photos. Documented, with what to do if the report shows photos retired. The media worker has no host yet (`docs/pilot/LAUNCH_READINESS.md`), so it does not run against staging.
+- Finding 4 (a linked photo in another state would fail the run): not changed. `app.media_slot_check` lets a profile link only an `attached` row, and a row leaves `attached` only to `retired` or `removed`, which the check accepts.
+- Finding 5 (exports): fixed.
+
+**Verification**
+- The fixes were made by the Sonnet worker, test first; Claude read the diff and ran the tests again.
+- `vitest run --project domain packages/branch-setup/test`: 4 files, 105 tests passed.
+- `vitest run --project db` on `staging-details.test.ts`, `branch-setup.test.ts`, `branch-setup-cli.test.ts`, `review-demo.test.ts`: 4 files, 69 tests passed.
+- `typecheck`: exit 0.
+- The guard answers true for the URL form in `packages/branch-setup/.env.op` and for the linked pooler URL of this checkout, and false for the local stack (run with `tsx`).
+- Not done: nothing has run against staging.
+
+**Open questions**
+- `packages/branch-setup/src/demo-cli.ts` (`review:seed-demo`) builds its own connection from the same URL without `boundTarget`. It has no staging guard and this PR does not change it.
+
+**Next action**
+- Review of the new head, the local CI run, then the merge question to the user.
+
+**Commit or PR**
+- PR #154, branch `feat/staging-made-up-details`: `f78fe637` (code) and the documents commit that holds this entry.
