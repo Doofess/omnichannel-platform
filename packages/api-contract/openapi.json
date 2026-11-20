@@ -7624,10 +7624,15 @@
             "type": "string",
             "enum": [
               "blue",
+              "navy",
+              "petrol",
               "teal",
-              "violet",
+              "green",
+              "brown",
               "orange",
+              "pink",
               "berry",
+              "violet",
               "graphite"
             ],
             "x-open-enum": true
@@ -11709,10 +11714,15 @@
                 "type": "string",
                 "enum": [
                   "blue",
+                  "navy",
+                  "petrol",
                   "teal",
-                  "violet",
+                  "green",
+                  "brown",
                   "orange",
+                  "pink",
                   "berry",
+                  "violet",
                   "graphite"
                 ]
               },

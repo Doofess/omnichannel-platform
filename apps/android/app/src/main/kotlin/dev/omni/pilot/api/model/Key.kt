@@ -9,10 +9,15 @@ import kotlinx.serialization.Serializable
 value class Key(val value: String) {
     companion object {
         val BLUE = Key("blue")
+        val NAVY = Key("navy")
+        val PETROL = Key("petrol")
         val TEAL = Key("teal")
-        val VIOLET = Key("violet")
+        val GREEN = Key("green")
+        val BROWN = Key("brown")
         val ORANGE = Key("orange")
+        val PINK = Key("pink")
         val BERRY = Key("berry")
+        val VIOLET = Key("violet")
         val GRAPHITE = Key("graphite")
     }
 }

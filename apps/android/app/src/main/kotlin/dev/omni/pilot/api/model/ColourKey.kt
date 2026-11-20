@@ -7,9 +7,14 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class ColourKey {
     @SerialName("blue") blue,
+    @SerialName("navy") navy,
+    @SerialName("petrol") petrol,
     @SerialName("teal") teal,
-    @SerialName("violet") violet,
+    @SerialName("green") green,
+    @SerialName("brown") brown,
     @SerialName("orange") orange,
+    @SerialName("pink") pink,
     @SerialName("berry") berry,
+    @SerialName("violet") violet,
     @SerialName("graphite") graphite,
 }
