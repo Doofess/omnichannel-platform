@@ -13,4 +13,5 @@ data class MyDetails(
     val email: String?,
     val home_address: String?,
     val missing: List<Missing>,
+    val locked: List<Locked>,
 )

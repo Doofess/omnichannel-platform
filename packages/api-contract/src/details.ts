@@ -86,6 +86,20 @@ export function missingDetails(kind: PersonKind, d: Details): DetailField[] {
   return out;
 }
 
+export const LOCKABLE_FIELDS = ['name_he', 'name_en', 'gender', 'birth_date'] as const;
+export type LockedField = (typeof LOCKABLE_FIELDS)[number];
+
+/**
+ * D467: a reopened form (the account confirmed it once) only fills what is empty. The names, gender and birth date a
+ * record holds are locked, so the form shows them read-only and the server refuses a changed value; email and the home
+ * address stay editable. A first form (never confirmed) locks nothing. Mirrors `app.set_my_details`, which keeps a held
+ * value with COALESCE.
+ */
+export function lockedDetails(confirmed: boolean, d: Details): LockedField[] {
+  if (!confirmed) return [];
+  return LOCKABLE_FIELDS.filter((f) => d[f] !== null);
+}
+
 /** Whole years on `today`; a 29 February birthday counts on 1 March in a non-leap year (ruling 10). */
 export function ageOn(birth: string, today: string): number {
   const b = parseDate(birth);

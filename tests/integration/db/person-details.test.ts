@@ -489,6 +489,100 @@ describe('set_my_details', () => {
     expect(a?.['form_of_address']).toBe('feminine');
   });
 
+  it('on an unconfirmed account it still overwrites every record, a typed name included', async () => {
+    const b1 = await seedBranch();
+    const b2 = await seedBranch();
+    const acct = await seedVerifiedActor();
+    const m1 = await bindMember(acct.accountId, acct.phone, b1);
+    const m2 = await bindMember(acct.accountId, acct.phone, b2);
+    await owner`update app.customers set name_he = 'שם מהקבלה', name_en = 'Desk Typed', gender = 'male', birth_date = '1980-01-01'
+                 where id = ${m1.customerId}`;
+    await setMyDetails(acct, { he: HE, en: EN, gender: 'female', birth: '1990-05-17', email: 'dana@example.invalid' });
+    const rows = await owner`
+      select name_he, name_en, gender, birth_date::text as birth_date, form_of_address
+        from app.customers where id = any(${[m1.customerId, m2.customerId]}::uuid[])`;
+    expect(rows).toHaveLength(2);
+    for (const r of rows) {
+      expect({ ...r }).toEqual({ name_he: HE, name_en: EN, gender: 'female', birth_date: '1990-05-17', form_of_address: 'feminine' });
+    }
+  });
+
+  it('on a confirmed account it fills only what a record lacks', async () => {
+    const b1 = await seedBranch();
+    const b2 = await seedBranch();
+    const acct = await seedVerifiedActor();
+    const a = await bindMember(acct.accountId, acct.phone, b1);
+    const bRec = await bindMember(acct.accountId, acct.phone, b2);
+    await owner`update app.customers set name_he = 'שם א', name_en = 'Name A', gender = 'male', birth_date = '1980-01-01', email = 'old@example.invalid'
+                 where id = ${a.customerId}`;
+    await owner`update app.customers set name_he = 'שם ב', name_en = null, gender = null, birth_date = null where id = ${bRec.customerId}`;
+    await owner`update app.app_accounts set details_confirmed_at = now() where id = ${acct.accountId}`;
+    await setMyDetails(acct, { he: HE, en: EN, gender: 'female', birth: '1990-05-17', email: 'new@example.invalid' });
+    const [ra] = await owner`
+      select name_he, name_en, gender, birth_date::text as birth_date, email, form_of_address
+        from app.customers where id = ${a.customerId}`;
+    expect({ ...ra }).toEqual({
+      name_he: 'שם א',
+      name_en: 'Name A',
+      gender: 'male',
+      birth_date: '1980-01-01',
+      email: 'new@example.invalid',
+      form_of_address: 'masculine',
+    });
+    const [rb] = await owner`
+      select name_he, name_en, gender, birth_date::text as birth_date, email, form_of_address
+        from app.customers where id = ${bRec.customerId}`;
+    expect({ ...rb }).toEqual({
+      name_he: 'שם ב',
+      name_en: EN,
+      gender: 'female',
+      birth_date: '1990-05-17',
+      email: 'new@example.invalid',
+      form_of_address: 'feminine',
+    });
+  });
+
+  it('on a confirmed account a staff row keeps its names and gets the address and email', async () => {
+    const b = await seedBranch();
+    const acct = await seedVerifiedActor();
+    const staffId = await linkStaff(acct.accountId, b.orgId, acct.phone);
+    await owner`update app.staff_members set name_he = 'שם צוות', name_en = null, gender = 'male', birth_date = '1980-01-01'
+                 where id = ${staffId}`;
+    await owner`update app.app_accounts set details_confirmed_at = now() where id = ${acct.accountId}`;
+    await setMyDetails(acct, { he: HE, en: EN, gender: 'female', birth: '1990-05-17', email: 'new@example.invalid', address: 'הרצל 1, תל אביב' });
+    const [s] = await owner`
+      select name_he, name_en, gender, birth_date::text as birth_date, email, home_address
+        from app.staff_members where id = ${staffId}`;
+    expect({ ...s }).toEqual({
+      name_he: 'שם צוות',
+      name_en: EN,
+      gender: 'male',
+      birth_date: '1980-01-01',
+      email: 'new@example.invalid',
+      home_address: 'הרצל 1, תל אביב',
+    });
+  });
+
+  it("a filled gender on a confirmed account's record moves nothing; a newly filled gender moves the account's form", async () => {
+    const b = await seedBranch();
+    const acct = await seedVerifiedActor();
+    const m = await bindMember(acct.accountId, acct.phone, b);
+    await owner`update app.customers set gender = 'female' where id = ${m.customerId}`;
+    await owner`update app.app_accounts set details_confirmed_at = now(), form_of_address = 'masculine' where id = ${acct.accountId}`;
+    await setMyDetails(acct, { he: HE, gender: 'other', birth: '1990-05-17' });
+    const [kept] = await owner`select gender, form_of_address from app.customers where id = ${m.customerId}`;
+    expect({ ...kept }).toEqual({ gender: 'female', form_of_address: 'feminine' });
+    const [acc] = await owner`select form_of_address from app.app_accounts where id = ${acct.accountId}`;
+    expect(acc?.['form_of_address']).toBe('masculine');
+    // the record loses its gender (staff cleared it); the form fills it and the account's form follows
+    await owner`update app.customers set gender = null where id = ${m.customerId}`;
+    await setMyDetails(acct, { he: HE, gender: 'other', birth: '1990-05-17' });
+    const [filled] = await owner`select gender, form_of_address from app.customers where id = ${m.customerId}`;
+    expect({ ...filled }).toEqual({ gender: 'other', form_of_address: 'prefer_not_to_say' });
+    const [acc2] = await owner`select form_of_address from app.app_accounts where id = ${acct.accountId}`;
+    expect(acc2?.['form_of_address']).toBe('prefer_not_to_say');
+  });
+
   it('writes home_address only to staff rows', async () => {
     const b = await seedBranch();
     const acct = await seedVerifiedActor();

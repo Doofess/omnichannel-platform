@@ -127,6 +127,95 @@ describe('GET /me details', () => {
     expect((await me(token))['details']).toMatchObject({ birth_date: '1991-06-18', missing: [] });
   });
 
+  it('GET /me lists no locked field on a first form, and the filled name, gender and birth date fields once confirmed', async () => {
+    const m = await seedMemberActor(await seedBranch());
+    const token = await tokenFor(m);
+    expect(((await me(token))['details'] as { locked: string[] }).locked).toEqual([]);
+    const put = await call('PUT', '/me/details', token, memberForm(await versionOf(token)));
+    expect(put.status).toBe(200);
+    // the result of the PUT carries it too
+    expect(((await put.json()) as Envelope<{ details: { locked: string[] } }>).data?.details.locked).toEqual([
+      'name_en',
+      'gender',
+      'birth_date',
+    ]);
+    expect(((await me(token))['details'] as { locked: string[] }).locked).toEqual(['name_en', 'gender', 'birth_date']);
+    // staff clear the gender: the empty field opens, the others stay locked
+    await owner`update app.customers c set gender = null
+                  from app.member_records r where r.id = ${m.memberId} and c.id = r.customer_id`;
+    expect(((await me(token))['details'] as { locked: string[] }).locked).toEqual(['name_en', 'birth_date']);
+  });
+
+  it('a reopened form that changes a locked field is 403 FORBIDDEN and writes nothing', async () => {
+    const m = await seedMemberActor(await seedBranch());
+    const token = await tokenFor(m);
+    expect((await call('PUT', '/me/details', token, memberForm(await versionOf(token)))).status).toBe(200);
+    await owner`update app.customers c set birth_date = null
+                  from app.member_records r where r.id = ${m.memberId} and c.id = r.customer_id`;
+    const v = await versionOf(token);
+    for (const over of [{ name_en: 'Someone Else' }, { gender: 'male' }, { name_en: null }]) {
+      await expectProblem(
+        await call('PUT', '/me/details', token, memberForm(v, { birth_date: '1991-06-18', ...over })),
+        403,
+        'FORBIDDEN',
+      );
+    }
+    expect(await versionOf(token)).toBe(v);
+    expect((await me(token))['details']).toMatchObject({ name_en: 'Dana Levi', gender: 'female', birth_date: null });
+  });
+
+  it('a reopened form fills the empty field and may change the email', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    expect((await call('PUT', '/me/details', token, staffForm(await versionOf(token)))).status).toBe(200);
+    await owner`update app.staff_members set birth_date = null, gender = null where id = ${s.staffId ?? null}`;
+    const res = await call(
+      'PUT',
+      '/me/details',
+      token,
+      staffForm(await versionOf(token), { gender: 'male', birth_date: '1985-02-03', email: 'new@example.invalid', home_address: 'Allenby 5, Tel Aviv' }),
+    );
+    expect(res.status).toBe(200);
+    const [row] = await owner`
+      select name_he, name_en, gender, birth_date::text as birth_date, email, home_address
+        from app.staff_members where id = ${s.staffId ?? null}`;
+    expect({ ...row }).toEqual({
+      name_he: 'דנה לוי',
+      name_en: 'Dana Levi',
+      gender: 'male',
+      birth_date: '1985-02-03',
+      email: 'new@example.invalid',
+      home_address: 'Allenby 5, Tel Aviv',
+    });
+    expect((await me(token))['details']).toMatchObject({ locked: ['name_he', 'name_en', 'gender', 'birth_date'], missing: [] });
+  });
+
+  it('a first form may replace a name staff typed at registration', async () => {
+    const m = await seedMemberActor(await seedBranch());
+    await owner`update app.customers c set name_he = null, name_en = 'Typed By Desk'
+                  from app.member_records r where r.id = ${m.memberId} and c.id = r.customer_id`;
+    const token = await tokenFor(m);
+    const res = await call('PUT', '/me/details', token, memberForm(await versionOf(token), { name_en: 'Dana Levi' }));
+    expect(res.status).toBe(200);
+    expect((await me(token))['details']).toMatchObject({ name_en: 'Dana Levi' });
+  });
+
+  it('a locked stored name that fails the letter rule does not block the reopened form', async () => {
+    const m = await seedMemberActor(await seedBranch());
+    const token = await tokenFor(m);
+    expect((await call('PUT', '/me/details', token, memberForm(await versionOf(token)))).status).toBe(200);
+    await owner`update app.customers c set name_he = 'Dana Levi', birth_date = null
+                  from app.member_records r where r.id = ${m.memberId} and c.id = r.customer_id`;
+    const res = await call(
+      'PUT',
+      '/me/details',
+      token,
+      memberForm(await versionOf(token), { name_he: 'Dana Levi', birth_date: '1991-06-18' }),
+    );
+    expect(res.status).toBe(200);
+    expect((await me(token))['details']).toMatchObject({ name_he: 'Dana Levi', name_en: 'Dana Levi', birth_date: '1991-06-18' });
+  });
+
   it('an account with form_of_address but no gender needs the form (D464 ruling)', async () => {
     const m = await seedMemberActor(await seedBranch());
     await owner`update app.app_accounts set form_of_address = 'feminine' where id = ${m.accountId}`;

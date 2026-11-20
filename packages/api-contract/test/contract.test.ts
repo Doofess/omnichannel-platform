@@ -116,8 +116,12 @@ describe('response schemas tolerate additive server changes', () => {
       email: null,
       home_address: null,
       missing: ['somefuturefield'],
+      locked: ['name_en', 'somefuturefield'],
     };
     expect(Me.parse({ ...me, details }).details?.gender).toBe('female');
+    expect(Me.parse({ ...me, details }).details?.locked).toEqual(['name_en', 'somefuturefield']);
+    const { locked: _l, ...withoutLocked } = details;
+    expect(Me.safeParse({ ...me, details: withoutLocked }).success).toBe(false);
     const { details: _d, ...withoutDetails } = me;
     expect(Me.safeParse(withoutDetails).success).toBe(false);
   });

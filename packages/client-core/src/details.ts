@@ -10,7 +10,8 @@ export {
   isBirthDate,
   isEmail,
   isHomeAddress,
+  lockedDetails,
   missingDetails,
   workoutLine,
 } from '@omni/api-contract';
-export type { Credit, DetailField, PersonKind, WorkoutPart } from '@omni/api-contract';
+export type { Credit, DetailField, LockedField, PersonKind, WorkoutPart } from '@omni/api-contract';

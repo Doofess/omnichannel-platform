@@ -428,6 +428,11 @@ GRANT EXECUTE ON FUNCTION app.me_details() TO app_api;
 
 -- The details form (D464): writes every live customer of the account's member bindings and every active staff row of the
 -- account (ruling 2), a home address to staff rows only, sets details_confirmed_at and returns the account's new version.
+-- A first form (details_confirmed_at null, read under the account lock) overwrites every record. A reopened form (confirmed
+-- once, a record lacks a detail) only fills what is empty: name_he, name_en, gender and birth_date keep the value a record
+-- has (COALESCE of the stored value and the parameter), while email and the home address stay the person's own to change.
+-- The reopened gender is written by a statement of its own that reaches only rows without a gender, so a record that keeps
+-- its gender fires neither gender trigger; a record that gains one moves the account's form of address as usual.
 -- Not audited (ruling 8). A birth date after today in Asia/Jerusalem is DETAILS_INVALID; the other values meet the CHECKs.
 CREATE FUNCTION app.set_my_details(p_name_he text, p_name_en text, p_gender text, p_birth_date date, p_email text,
                                    p_home_address text)
@@ -436,9 +441,10 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  v_account uuid := app.ctx_account();
-  v_today   date := (pg_catalog.now() AT TIME ZONE 'Asia/Jerusalem')::date;
-  v_version bigint;
+  v_account   uuid := app.ctx_account();
+  v_today     date := (pg_catalog.now() AT TIME ZONE 'Asia/Jerusalem')::date;
+  v_confirmed boolean;
+  v_version   bigint;
 BEGIN
   IF v_account IS NULL OR NOT app.actor_session_ok() THEN
     RAISE EXCEPTION 'UNAUTHENTICATED';
@@ -448,25 +454,56 @@ BEGIN
   END IF;
 
   -- The account row first (lock order), then the person rows.
-  PERFORM 1 FROM app.app_accounts a WHERE a.id = v_account FOR UPDATE;
+  SELECT a.details_confirmed_at IS NOT NULL INTO v_confirmed FROM app.app_accounts a WHERE a.id = v_account FOR UPDATE;
   IF NOT EXISTS (SELECT 1 FROM app.staff_members sm WHERE sm.account_id = v_account AND sm.state = 'active')
      AND NOT EXISTS (SELECT 1 FROM app.member_auth_bindings b WHERE b.account_id = v_account AND b.revoked_at IS NULL) THEN
     RAISE EXCEPTION 'NOT_FOUND';
   END IF;
 
-  UPDATE app.customers c
-     SET name_he = p_name_he, name_en = p_name_en, gender = p_gender, birth_date = p_birth_date, email = p_email
-    FROM (SELECT DISTINCT m.organization_id, m.customer_id
-            FROM app.member_auth_bindings b
-            JOIN app.member_records m
-              ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
-           WHERE b.account_id = v_account AND b.revoked_at IS NULL) t
-   WHERE c.organization_id = t.organization_id AND c.id = t.customer_id;
+  IF v_confirmed THEN
+    UPDATE app.customers c
+       SET name_he = COALESCE(c.name_he, p_name_he), name_en = COALESCE(c.name_en, p_name_en),
+           birth_date = COALESCE(c.birth_date, p_birth_date), email = p_email
+      FROM (SELECT DISTINCT m.organization_id, m.customer_id
+              FROM app.member_auth_bindings b
+              JOIN app.member_records m
+                ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+             WHERE b.account_id = v_account AND b.revoked_at IS NULL) t
+     WHERE c.organization_id = t.organization_id AND c.id = t.customer_id;
 
-  UPDATE app.staff_members sm
-     SET name_he = p_name_he, name_en = p_name_en, gender = p_gender, birth_date = p_birth_date, email = p_email,
-         home_address = p_home_address
-   WHERE sm.account_id = v_account AND sm.state = 'active';
+    UPDATE app.customers c
+       SET gender = p_gender
+      FROM (SELECT DISTINCT m.organization_id, m.customer_id
+              FROM app.member_auth_bindings b
+              JOIN app.member_records m
+                ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+             WHERE b.account_id = v_account AND b.revoked_at IS NULL) t
+     WHERE c.organization_id = t.organization_id AND c.id = t.customer_id
+       AND c.gender IS NULL AND p_gender IS NOT NULL;
+
+    UPDATE app.staff_members sm
+       SET name_he = COALESCE(sm.name_he, p_name_he), name_en = COALESCE(sm.name_en, p_name_en),
+           birth_date = COALESCE(sm.birth_date, p_birth_date), email = p_email, home_address = p_home_address
+     WHERE sm.account_id = v_account AND sm.state = 'active';
+
+    UPDATE app.staff_members sm
+       SET gender = p_gender
+     WHERE sm.account_id = v_account AND sm.state = 'active' AND sm.gender IS NULL AND p_gender IS NOT NULL;
+  ELSE
+    UPDATE app.customers c
+       SET name_he = p_name_he, name_en = p_name_en, gender = p_gender, birth_date = p_birth_date, email = p_email
+      FROM (SELECT DISTINCT m.organization_id, m.customer_id
+              FROM app.member_auth_bindings b
+              JOIN app.member_records m
+                ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+             WHERE b.account_id = v_account AND b.revoked_at IS NULL) t
+     WHERE c.organization_id = t.organization_id AND c.id = t.customer_id;
+
+    UPDATE app.staff_members sm
+       SET name_he = p_name_he, name_en = p_name_en, gender = p_gender, birth_date = p_birth_date, email = p_email,
+           home_address = p_home_address
+     WHERE sm.account_id = v_account AND sm.state = 'active';
+  END IF;
 
   UPDATE app.app_accounts a
      SET details_confirmed_at = pg_catalog.now()

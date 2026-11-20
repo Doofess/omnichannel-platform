@@ -2,6 +2,7 @@ import {
   isBirthDate,
   isEmail,
   isHomeAddress,
+  lockedDetails,
   missingDetails,
   MyContactBody,
   MyDetailsBody,
@@ -9,6 +10,7 @@ import {
   SignoutBody,
   SignupProfileBody,
   type Gender,
+  type LockedField,
   type MyDetails,
   type MyDetailsResult,
 } from '@omni/api-contract';
@@ -81,6 +83,7 @@ function myDetailsOf(d: StoredDetails): MyDetails {
     email: d.email,
     home_address: d.kind === 'member' ? null : d.home_address,
     missing: missingDetails(d.kind, d),
+    locked: lockedDetails(d.confirmed, d),
   };
 }
 
@@ -174,25 +177,41 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
       if (current === null) throw new DomainError('NOT_FOUND');
       const email = blankToNull(body.email);
       const address = blankToNull(body.home_address);
+      // D467: a reopened form (confirmed once) only fills what is empty. The names, gender and birth date a record holds
+      // are locked: the form must send them back unchanged, they are not checked again (a stored legacy name must not trap
+      // the person) and the record keeps them. A first form locks nothing.
+      const locked = lockedDetails(current.confirmed, current);
+      const isLocked = (f: LockedField): boolean => locked.includes(f);
+      const merged = {
+        name_he: isLocked('name_he') ? current.name_he : body.name_he,
+        name_en: isLocked('name_en') ? current.name_en : body.name_en,
+        gender: isLocked('gender') ? current.gender : body.gender,
+        birth_date: isLocked('birth_date') ? current.birth_date : body.birth_date,
+      };
       // In this order: what is missing, then the letters of the names, then the format of each value.
-      if (missingDetails(current.kind, { ...body, email, home_address: address }).length > 0) {
+      if (missingDetails(current.kind, { ...merged, email, home_address: address }).length > 0) {
         throw new DomainError('DETAILS_INCOMPLETE');
       }
-      const names = checkedNames({ name_he: body.name_he, name_en: body.name_en });
-      if (!isBirthDate(body.birth_date, today)) throw new DomainError('DETAILS_INVALID');
+      // A value equal to the stored one is not checked by its letters again, so a locked name passes as it is.
+      const names = checkedNames(
+        { name_he: merged.name_he, name_en: merged.name_en },
+        current.confirmed ? { name_he: current.name_he, name_en: current.name_en } : undefined,
+      );
+      if (!isLocked('birth_date') && !isBirthDate(body.birth_date, today)) throw new DomainError('DETAILS_INVALID');
       if (email !== null && !isEmail(email)) throw new DomainError('DETAILS_INVALID');
       if (address !== null && (current.kind === 'member' || !isHomeAddress(address))) {
         throw new DomainError('DETAILS_INVALID');
       }
       await lockAccountVersion(tx, body.expected_version);
-      // D467: once the form is confirmed and nothing is missing, names, gender and birth date are changed only by staff
-      // with permission; the person keeps PATCH /me/details for email and home address. Asked after the version lock,
-      // so a request that lost a race with another device's form gets VERSION_CONFLICT; one that holds the current
-      // version read `current` with nothing committed in between (a commit would have moved the version).
+      // Asked after the version lock, so a request that lost a race with another device's form gets VERSION_CONFLICT; one
+      // that holds the current version read `current` with nothing committed in between (a commit would have moved the
+      // version). Once the form is confirmed and nothing is missing, the person keeps PATCH /me/details for email and
+      // home address and everything else is staff's (D467). A reopened form that sends a locked field changed is the same.
       if (current.confirmed && missingDetails(current.kind, current).length === 0) throw new DomainError('FORBIDDEN');
+      if (locked.some((f) => body[f] !== current[f])) throw new DomainError('FORBIDDEN');
       const rows = await tx.execute<{ v: number }>(sql`
-        select app.set_my_details(${names.name_he}::text, ${names.name_en}::text, ${body.gender}::text,
-                                  ${body.birth_date}::date, ${email}::text, ${address}::text)::int as v`);
+        select app.set_my_details(${names.name_he}::text, ${names.name_en}::text, ${merged.gender}::text,
+                                  ${merged.birth_date}::date, ${email}::text, ${address}::text)::int as v`);
       const version = rows[0]?.v;
       if (version === undefined) throw new DomainError('NOT_FOUND');
       return detailsResult(tx, version);

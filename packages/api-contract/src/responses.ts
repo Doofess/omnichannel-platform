@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { STAFF_ROLES } from '@omni/booking-domain';
-import { Gender } from './details.js';
+import { Gender, LOCKABLE_FIELDS } from './details.js';
 
 // Values the server may extend are open: the known ones are listed for the client's switch statements, and any other
 // string still parses (an old app shows a generic row or hides the feature instead of failing the whole response).
@@ -51,6 +51,8 @@ export const MyDetails = z.object({
   email: z.string().nullable(),
   home_address: z.string().nullable(),
   missing: z.array(open(DETAIL_FIELDS)),
+  /** The fields a reopened form shows read-only (D467): the held name_he, name_en, gender and birth_date. Empty on a first form. */
+  locked: z.array(open(LOCKABLE_FIELDS)),
 });
 export type MyDetails = z.output<typeof MyDetails>;
 

@@ -11081,6 +11081,19 @@
               ],
               "x-open-enum": true
             }
+          },
+          "locked": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name_he",
+                "name_en",
+                "gender",
+                "birth_date"
+              ],
+              "x-open-enum": true
+            }
           }
         },
         "required": [
@@ -11091,7 +11104,8 @@
           "birth_date",
           "email",
           "home_address",
-          "missing"
+          "missing",
+          "locked"
         ]
       },
       "MyDetailsBody": {
