@@ -98,7 +98,21 @@ describe('creditSummary (D135)', () => {
       pkg('b', { count: 3, used: 0, expiresOn: '2027-01-09' }),
       pkg('c', { count: 4, used: 4, expiresOn: null }),
     ];
-    expect(creditSummary(pkgs, Temporal.PlainDate.from('2027-01-10'))).toEqual({ available: 3, expiredUnused: 3 });
+    expect(creditSummary(pkgs, Temporal.PlainDate.from('2027-01-10'))).toEqual({ available: 3, expiredUnused: 3, bought: true });
+  });
+  it('creditSummary marks bought for a used-up package and not for none', () => {
+    const today = Temporal.PlainDate.from('2027-01-10');
+    expect(creditSummary([pkg('a', { count: 4, used: 4 })], today)).toMatchObject({ available: 0, bought: true });
+    expect(creditSummary([], today)).toEqual({ available: 0, expiredUnused: 0, bought: false });
+    expect(creditSummary([pkg('c', { kind: 'couples' })], today)).toMatchObject({ bought: false });
+  });
+  it('creditSummary marks bought for an expired package', () => {
+    const today = Temporal.PlainDate.from('2027-01-10');
+    expect(creditSummary([pkg('a', { count: 4, used: 4, expiresOn: '2027-01-01' })], today)).toMatchObject({
+      available: 0,
+      expiredUnused: 0,
+      bought: true,
+    });
   });
 });
 
@@ -111,8 +125,8 @@ describe('couples packages', () => {
     expect(selectFundingPackage([personal], SESSION, 'couples')).toEqual({ ok: false, code: 'NO_CREDIT' });
   });
   it('creditSummary filters by kind', () => {
-    expect(creditSummary([personal, couples], SESSION, 'couples')).toEqual({ available: 2, expiredUnused: 0 });
-    expect(creditSummary([personal, couples], SESSION)).toEqual({ available: 5, expiredUnused: 0 });
+    expect(creditSummary([personal, couples], SESSION, 'couples')).toEqual({ available: 2, expiredUnused: 0, bought: true });
+    expect(creditSummary([personal, couples], SESSION)).toEqual({ available: 5, expiredUnused: 0, bought: true });
   });
   it('selectCouplesFunding reports both sides even when one fails', () => {
     expect(selectCouplesFunding([couples], [], SESSION)).toEqual({

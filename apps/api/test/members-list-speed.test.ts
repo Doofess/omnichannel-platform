@@ -153,20 +153,20 @@ describe('credit figures', () => {
 
     const rows = await list(w.manager, 'manager', '?limit=100');
     const row = rows.find((r) => r['id'] === x.memberId)!;
-    expect(row['credit']).toEqual({ available: 3, expired_unused: 2, override_consumptions: 2 });
-    expect(row['couples_credit']).toEqual({ available: 5, expired_unused: 0, override_consumptions: 0 });
-    expect(row['counselling_credit']).toEqual({ available: 4, expired_unused: 0, override_consumptions: 1 });
+    expect(row['credit']).toEqual({ available: 3, expired_unused: 2, override_consumptions: 2, bought: true });
+    expect(row['couples_credit']).toEqual({ available: 5, expired_unused: 0, override_consumptions: 0, bought: true });
+    expect(row['counselling_credit']).toEqual({ available: 4, expired_unused: 0, override_consumptions: 1, bought: true });
     expect(row['partner']).toMatchObject({ member_id: y.memberId, couples_available: 5 });
     const partnerRow = rows.find((r) => r['id'] === y.memberId)!;
-    expect(partnerRow['credit']).toEqual({ available: 0, expired_unused: 0, override_consumptions: 0 });
-    expect(partnerRow['couples_credit']).toEqual({ available: 5, expired_unused: 0, override_consumptions: 0 });
+    expect(partnerRow['credit']).toEqual({ available: 0, expired_unused: 0, override_consumptions: 0, bought: false });
+    expect(partnerRow['couples_credit']).toEqual({ available: 5, expired_unused: 0, override_consumptions: 0, bought: true });
 
     // A receptionist sees counselling only; the trainer sees personal and couples for their own trainee, no counselling.
     const asReceptionist = (await list(w.receptionist, 'receptionist', '?limit=100')).find((r) => r['id'] === x.memberId)!;
     expect(asReceptionist['credit']).toBeNull();
-    expect(asReceptionist['counselling_credit']).toEqual({ available: 4, expired_unused: 0, override_consumptions: 1 });
+    expect(asReceptionist['counselling_credit']).toEqual({ available: 4, expired_unused: 0, override_consumptions: 1, bought: true });
     const asTrainer = (await list(w.trainerA, 'trainer', '?limit=100')).find((r) => r['id'] === x.memberId)!;
-    expect(asTrainer['credit']).toEqual({ available: 3, expired_unused: 2, override_consumptions: 2 });
+    expect(asTrainer['credit']).toEqual({ available: 3, expired_unused: 2, override_consumptions: 2, bought: true });
     expect(asTrainer['counselling_credit']).toBeNull();
   });
 
@@ -183,7 +183,7 @@ describe('credit figures', () => {
         clock = new Date('2027-01-04T10:00:00Z');
       }
     };
-    expect(await figures('2027-07-15T20:30:00Z')).toEqual({ available: 3, expired_unused: 0, override_consumptions: 0 }); // 23:30 local, the expiry day
-    expect(await figures('2027-07-15T22:30:00Z')).toEqual({ available: 0, expired_unused: 3, override_consumptions: 0 }); // 01:30 the next local day
+    expect(await figures('2027-07-15T20:30:00Z')).toEqual({ available: 3, expired_unused: 0, override_consumptions: 0, bought: true }); // 23:30 local, the expiry day
+    expect(await figures('2027-07-15T22:30:00Z')).toEqual({ available: 0, expired_unused: 3, override_consumptions: 0, bought: true }); // 01:30 the next local day
   });
 });

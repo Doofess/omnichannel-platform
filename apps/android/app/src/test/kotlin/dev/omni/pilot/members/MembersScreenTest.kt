@@ -75,7 +75,7 @@ class MembersScreenTest {
 
     @Test fun `rows show workouts and couples workouts left`() {
         val couple = MemberFixtures.member(credit = 5)
-            .replace(""""couples_credit":null""", """"couples_credit":{"available":3,"expired_unused":0,"override_consumptions":0}""")
+            .replace(""""couples_credit":null""", """"couples_credit":{"available":3,"expired_unused":0,"override_consumptions":0,"bought":true}""")
             .replace(""""couple_id":null""", """"couple_id":"c1"""")
         show(couple)
         rule.onNodeWithTag("member-m1").assertTextContains(hebrew(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to 5), substring = true)

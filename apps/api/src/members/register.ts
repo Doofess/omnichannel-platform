@@ -131,11 +131,11 @@ export async function registerMember(
     // a new member has no packages; a receptionist and a trainer who is not their trainer never see workout credit
     // (D133); a receptionist sees counselling credit and a trainer does not (plan 21, ruling 4)
     {
-      credit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
-      couplesCredit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
+      credit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0, bought: false } : null,
+      couplesCredit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0, bought: false } : null,
       counsellingCredit:
         seesCounsellingCredit(actor.role)
-          ? { available: 0, expired_unused: 0, override_consumptions: 0 }
+          ? { available: 0, expired_unused: 0, override_consumptions: 0, bought: false }
           : null,
     },
     null,

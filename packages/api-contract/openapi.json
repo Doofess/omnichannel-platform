@@ -11044,12 +11044,16 @@
           },
           "override_consumptions": {
             "type": "integer"
+          },
+          "bought": {
+            "type": "boolean"
           }
         },
         "required": [
           "available",
           "expired_unused",
-          "override_consumptions"
+          "override_consumptions",
+          "bought"
         ]
       },
       "MemberPhoto": {

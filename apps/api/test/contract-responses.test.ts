@@ -247,7 +247,7 @@ describe('member routes', () => {
 
     const own = await parsed(await send('GET', `${base}/${m.memberId}`, await tokenFor(m), undefined, { role: 'member' }), 200, Ok(strict.member));
     expect(own.data).toMatchObject({ id: m.memberId, admission_state: 'registered', bookable: true });
-    expect(own.data.credit).toEqual({ available: 0, expired_unused: 0, override_consumptions: 0 });
+    expect(own.data.credit).toEqual({ available: 0, expired_unused: 0, override_consumptions: 0, bought: false });
 
     const phone = randomPhone();
     const client_number = String(40000 + Math.floor(Math.random() * 50_000));

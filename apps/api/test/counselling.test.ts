@@ -435,7 +435,7 @@ describe('counselling packages and the member card', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body['data']['package']).toMatchObject({ kind: 'counselling', count: 5, used: 0, remaining: 5, couple_purchase_id: null });
     expect(res.body['data']['member']).toMatchObject({
-      counselling_credit: { available: 5, expired_unused: 0, override_consumptions: 0 },
+      counselling_credit: { available: 5, expired_unused: 0, override_consumptions: 0, bought: true },
       credit: null,
       couples_credit: null,
     });
@@ -491,7 +491,7 @@ describe('counselling packages and the member card', () => {
     const m = await newMember({ count: 3, consultant: consultant2 });
     const asReceptionist = await http('GET', `/members/${m.memberId}`, w.receptionist, 'receptionist');
     expect(asReceptionist.body['data']).toMatchObject({
-      counselling_credit: { available: 3, expired_unused: 0, override_consumptions: 0 },
+      counselling_credit: { available: 3, expired_unused: 0, override_consumptions: 0, bought: true },
       credit: null,
       couples_credit: null,
       assigned_consultant: { staff_id: consultant2.staffId, display_name: `staff-${consultant2.staffId}` },

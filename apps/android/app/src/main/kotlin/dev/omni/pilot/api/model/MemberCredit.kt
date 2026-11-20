@@ -8,4 +8,5 @@ data class MemberCredit(
     val available: Int,
     val expired_unused: Int,
     val override_consumptions: Int,
+    val bought: Boolean,
 )

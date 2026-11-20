@@ -122,7 +122,7 @@ class PackagesSectionTest {
     }
 
     @Test fun `the couples block has no add button`() {
-        show(ActingRole.manager, MemberPageFixtures.json(partner = "m2" to "Lior").replace("\"couples_credit\":null", "\"couples_credit\":{\"available\":2,\"expired_unused\":0,\"override_consumptions\":0}"))
+        show(ActingRole.manager, MemberPageFixtures.json(partner = "m2" to "Lior").replace("\"couples_credit\":null", "\"couples_credit\":{\"available\":2,\"expired_unused\":0,\"override_consumptions\":0,\"bought\":true}"))
         assertTrue(exists("package-block-couples"))
         assertFalse(exists("package-add-couples"))
     }

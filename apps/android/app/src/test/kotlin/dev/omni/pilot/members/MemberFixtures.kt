@@ -6,7 +6,7 @@ import dev.omni.pilot.api.model.Member
 /** Member bodies for the member page tests (the list tests use `appointments.member.MemberFixtures`). */
 object MemberPageFixtures {
     private fun credit(n: Int?, expiredUnused: Int = 0) =
-        n?.let { """{"available":$it,"expired_unused":$expiredUnused,"override_consumptions":0}""" } ?: "null"
+        n?.let { """{"available":$it,"expired_unused":$expiredUnused,"override_consumptions":0,"bought":${it > 0 || expiredUnused > 0}}""" } ?: "null"
 
     /** A package row as the packages route returns it. */
     fun packageJson(

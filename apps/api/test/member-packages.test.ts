@@ -502,6 +502,32 @@ describe('extend-expiry', () => {
 });
 
 describe('reads', () => {
+  it('member list credit.bought is false for a member with no personal package', async () => {
+    const m = await newMember({ trainer: w.trainerA.staffId });
+    const res = await send('GET', w.manager, 'manager', `members/${m.memberId}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['credit']).toEqual({ available: 0, expired_unused: 0, override_consumptions: 0, bought: false });
+    expect(res.body['data']['couples_credit']['bought']).toBe(false);
+    const list = await send('GET', w.manager, 'manager', 'members', undefined, '?limit=100');
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    const row = (list.body['data'] as Json[]).find((r) => r['id'] === m.memberId);
+    expect(row?.['credit']['bought']).toBe(false);
+  });
+
+  it('bought is true when used = count', async () => {
+    const m = await newMember({ trainer: w.trainerA.staffId });
+    const id = await seedPackage(w.b, m.memberId, { count: 1, expiresOn: '2027-06-30' });
+    // The ledger reconciliation is a deferred trigger and a consume needs an appointment; this test is about the read, so skip it.
+    await owner.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.workout_packages set used = 1 where id = ${id}`;
+    });
+    const res = await send('GET', w.manager, 'manager', `members/${m.memberId}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['credit']).toMatchObject({ available: 0, bought: true });
+    expect(res.body['data']['couples_credit']).toMatchObject({ bought: false });
+  });
+
   it('a member reads own packages and credits without staff reasons or actors; the credit rows tell the story', async () => {
     const m = await newMember({ trainer: w.trainerA.staffId });
     const a = await seedPackage(w.b, m.memberId, { count: 5, expiresOn: '2027-06-30' });

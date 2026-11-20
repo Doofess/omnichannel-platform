@@ -20,6 +20,7 @@ export const MemberCredit = z.object({
   available: z.number().int(),
   expired_unused: z.number().int(),
   override_consumptions: z.number().int(),
+  bought: z.boolean(),
 });
 export type MemberCredit = z.output<typeof MemberCredit>;
 

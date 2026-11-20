@@ -298,6 +298,7 @@ async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDat
         available: s.available,
         expired_unused: s.expiredUnused,
         override_consumptions: overrideCount.get(`${id}:${kind}`) ?? 0,
+        bought: s.bought,
       };
     };
     out.set(id, {

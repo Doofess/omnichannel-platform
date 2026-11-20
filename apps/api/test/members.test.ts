@@ -312,11 +312,11 @@ describe('read', () => {
       membership_expires_on: null,
       admission_state: 'registered',
       assigned_trainer: { staff_id: w.trainerA.staffId, display_name: trainerName },
-      credit: { available: left, expired_unused: 0, override_consumptions: 0 },
+      credit: { available: left, expired_unused: 0, override_consumptions: 0, bought: true },
       // plan 15: no partner, and the couples credit is a separate (empty) figure
       couple_id: null,
       partner: null,
-      couples_credit: { available: 0, expired_unused: 0, override_consumptions: 0 },
+      couples_credit: { available: 0, expired_unused: 0, override_consumptions: 0, bought: false },
     });
     expectProblem(await read(w, w.mA, 'member', w.mOther.memberId), 404, 'NOT_FOUND');
     expectProblem(await read(w, w.mA, 'member', randomUUID()), 404, 'NOT_FOUND');
@@ -366,6 +366,6 @@ describe('read', () => {
     await seedPackage(w.b, w.mNone.memberId, { count: 4, expiresOn: '2027-01-04' });
     const res = await read(w, w.manager, 'manager', w.mNone.memberId);
     expect(res.status).toBe(200);
-    expect(res.body['data']['credit']).toEqual({ available: 4, expired_unused: 3, override_consumptions: 0 });
+    expect(res.body['data']['credit']).toEqual({ available: 4, expired_unused: 3, override_consumptions: 0, bought: true });
   });
 });

@@ -62,7 +62,7 @@ class BookingViewModelTest {
         partnerCouples: Int? = null,
         expiredUnused: Int = 0,
     ): String {
-        fun credit(n: Int?, expired: Int = 0) = n?.let { """{"available":$it,"expired_unused":$expired,"override_consumptions":0}""" } ?: "null"
+        fun credit(n: Int?, expired: Int = 0) = n?.let { """{"available":$it,"expired_unused":$expired,"override_consumptions":0,"bought":${it > 0 || expired > 0}}""" } ?: "null"
         return """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":null,"phone_e164":"+972501234567","active":true,
             |"membership_expires_on":null,"membership_current":true,"bookable":$bookable,"admission_state":"admitted",
             |"assigned_trainer":${trainer?.let { """{"staff_id":"$it","display_name":"Noa"}""" } ?: "null"},
