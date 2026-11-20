@@ -2747,6 +2747,9 @@ internal object ErrorsEn {
         "PHONE_INVALID" to "The phone number is not valid. Check it and try again.",
         "CLIENT_NUMBER_INVALID" to "The client number must be 4 or 5 digits. Check it and try again.",
         "NAME_INVALID" to "The name is not valid.",
+        "DETAILS_INVALID" to "One of the details is not valid.",
+        "DETAILS_INCOMPLETE" to "Some required details are missing.",
+        "NAME_REQUIRED" to "All the names cannot be removed.",
         "TYPE_INVALID" to "The appointment type is not valid.",
         "WINDOW_INVALID" to "The time range is not valid.",
         "INVALID_LOCAL_TIME" to "That time is not valid on this date because of the clock change.",
@@ -2820,12 +2823,12 @@ internal object ErrorsEn {
         "STANDING_SERIES_EXISTS" to "A standing series already exists at this time.",
         "PERIOD_LOCKED" to "The period is locked for editing.",
         "DEVICE_BINDING_CONFLICT" to "This device is already linked to another account.",
-        "IMPORT_ALREADY_EXISTS" to "This import already exists.",
-        "IMPORT_NOT_VALIDATED" to "The import has not been validated yet.",
-        "IMPORT_APPROVAL_REQUIRED" to "The import is waiting for manager approval.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "IMPORT_ALREADY_EXISTS" to "This import already exists.",
+        "IMPORT_NOT_VALIDATED" to "The import has not been validated yet.",
+        "IMPORT_APPROVAL_REQUIRED" to "The import is waiting for manager approval.",
         "IMPORT_COLLISION" to "The import conflicts with existing data.",
         "IMPORT_INVALID" to "The import file is not valid.",
         "IMPORT_STALE" to "The import is out of date. It needs validating again.",
@@ -2870,6 +2873,9 @@ internal object ErrorsHe {
         "INVALID_REQUEST" to HeEntry.Plain("הבקשה אינה תקינה."),
         "PHONE_INVALID" to HeEntry.Forms("מספר הטלפון אינו תקין. בדוק אותו ונסה שוב.", "מספר הטלפון אינו תקין. בדקי אותו ונסי שוב.", "מספר הטלפון אינו תקין. בדוק/י אותו ונסה/י שוב."),
         "NAME_INVALID" to HeEntry.Plain("השם אינו תקין."),
+        "DETAILS_INVALID" to HeEntry.Plain("אחד הפרטים אינו תקין."),
+        "DETAILS_INCOMPLETE" to HeEntry.Plain("חסרים פרטי חובה."),
+        "NAME_REQUIRED" to HeEntry.Plain("לא ניתן למחוק את כל השמות."),
         "CLIENT_NUMBER_INVALID" to HeEntry.Forms("מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק אותו ונסה שוב.", "מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדקי אותו ונסי שוב.", "מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק/י אותו ונסה/י שוב."),
         "TYPE_INVALID" to HeEntry.Plain("סוג התור אינו תקין."),
         "WINDOW_INVALID" to HeEntry.Plain("טווח הזמן אינו תקין."),
@@ -2944,12 +2950,12 @@ internal object ErrorsHe {
         "STANDING_SERIES_EXISTS" to HeEntry.Plain("כבר קיים תור קבוע במועד הזה."),
         "PERIOD_LOCKED" to HeEntry.Plain("התקופה נעולה לעריכה."),
         "DEVICE_BINDING_CONFLICT" to HeEntry.Plain("המכשיר כבר מקושר לחשבון אחר."),
-        "IMPORT_ALREADY_EXISTS" to HeEntry.Plain("הייבוא הזה כבר קיים."),
-        "IMPORT_NOT_VALIDATED" to HeEntry.Plain("הייבוא טרם נבדק."),
-        "IMPORT_APPROVAL_REQUIRED" to HeEntry.Plain("הייבוא ממתין לאישור מנהל."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "IMPORT_ALREADY_EXISTS" to HeEntry.Plain("הייבוא הזה כבר קיים."),
+        "IMPORT_NOT_VALIDATED" to HeEntry.Plain("הייבוא טרם נבדק."),
+        "IMPORT_APPROVAL_REQUIRED" to HeEntry.Plain("הייבוא ממתין לאישור מנהל."),
         "IMPORT_COLLISION" to HeEntry.Plain("הייבוא מתנגש עם נתונים קיימים."),
         "IMPORT_INVALID" to HeEntry.Plain("קובץ הייבוא אינו תקין."),
         "IMPORT_STALE" to HeEntry.Plain("הייבוא כבר לא עדכני. צריך לבדוק אותו שוב."),

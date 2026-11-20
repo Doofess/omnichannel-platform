@@ -1,0 +1,110 @@
+import { z } from 'zod';
+
+/**
+ * The shared rules for the details collected at first sign-in (D464, D465, D471). Dates are plain `YYYY-MM-DD`
+ * strings and `today` is always passed in (Asia/Jerusalem, decided by the caller). `packages/client-core/src/details.ts`
+ * re-exports this for the desktop and the Kotlin port applies the same rules; the shared cases are in
+ * `packages/client-core/test/details-vectors.json`.
+ */
+export const GENDERS = ['male', 'female', 'other', 'prefer_not_to_say'] as const;
+export const Gender = z.enum(GENDERS);
+export type Gender = z.infer<typeof Gender>;
+
+export const BIRTH_DATE_MIN = '1900-01-01';
+export const EMAIL_MAX = 254;
+export const ADDRESS_MIN = 2;
+export const ADDRESS_MAX = 200;
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseDate(s: string): { y: number; m: number; d: number } | null {
+  const match = DATE_RE.exec(s);
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  if (m < 1 || m > 12 || d < 1) return null;
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]!;
+  return d > days ? null : { y, m, d };
+}
+
+/** A real calendar date from 1900-01-01 to `today`, inclusive. */
+export function isBirthDate(s: string, today: string): boolean {
+  if (parseDate(s) === null) return false;
+  return s >= BIRTH_DATE_MIN && s <= today;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isEmail(s: string): boolean {
+  const t = s.trim();
+  return t.length <= EMAIL_MAX && EMAIL_RE.test(t);
+}
+
+export function isHomeAddress(s: string): boolean {
+  const n = s.trim().length;
+  return n >= ADDRESS_MIN && n <= ADDRESS_MAX;
+}
+
+export function formForGender(g: Gender | null): 'masculine' | 'feminine' | 'prefer_not_to_say' | null {
+  if (g === null) return null;
+  if (g === 'male') return 'masculine';
+  if (g === 'female') return 'feminine';
+  return 'prefer_not_to_say';
+}
+
+export type PersonKind = 'member' | 'staff';
+export type DetailField = 'name_he' | 'name_en' | 'names' | 'gender' | 'birth_date' | 'email' | 'home_address';
+
+type Details = {
+  name_he: string | null;
+  name_en: string | null;
+  gender: string | null;
+  birth_date: string | null;
+  email: string | null;
+  home_address: string | null;
+};
+
+const has = (v: string | null): boolean => v !== null && v.trim() !== '';
+
+/** Members need a name (either language), gender and birth date; staff need every field. */
+export function missingDetails(kind: PersonKind, d: Details): DetailField[] {
+  const out: DetailField[] = [];
+  if (kind === 'member') {
+    if (!has(d.name_he) && !has(d.name_en)) out.push('names');
+  } else {
+    if (!has(d.name_he)) out.push('name_he');
+    if (!has(d.name_en)) out.push('name_en');
+  }
+  if (!has(d.gender)) out.push('gender');
+  if (!has(d.birth_date)) out.push('birth_date');
+  if (kind === 'staff') {
+    if (!has(d.email)) out.push('email');
+    if (!has(d.home_address)) out.push('home_address');
+  }
+  return out;
+}
+
+/** Whole years on `today`; a 29 February birthday counts on 1 March in a non-leap year (ruling 10). */
+export function ageOn(birth: string, today: string): number {
+  const b = parseDate(birth);
+  const t = parseDate(today);
+  if (b === null || t === null) throw new Error('ageOn needs YYYY-MM-DD dates');
+  const before = t.m < b.m || (t.m === b.m && t.d < b.d);
+  return t.y - b.y - (before ? 1 : 0);
+}
+
+export type Credit = { available: number; expired_unused: number; bought: boolean };
+export type WorkoutPart = { kind: 'personal' | 'couples'; state: 'count' | 'renew'; n: number };
+
+export function workoutLine(credit: Credit | null, couples: Credit | null): WorkoutPart[] {
+  const out: WorkoutPart[] = [];
+  const add = (kind: WorkoutPart['kind'], c: Credit | null): void => {
+    if (c === null || !c.bought) return;
+    out.push(c.available <= 0 ? { kind, state: 'renew', n: 0 } : { kind, state: 'count', n: c.available });
+  };
+  add('personal', credit);
+  add('couples', couples);
+  return out;
+}
