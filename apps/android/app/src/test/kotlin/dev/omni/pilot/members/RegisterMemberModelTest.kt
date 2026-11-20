@@ -295,6 +295,21 @@ class RegisterMemberModelTest {
         assertFalse(m.state.value.phoneError)
     }
 
+    @Test fun `PHONE_IS_STAFF keeps the form open with the phone and shows the error`() = runBlocking {
+        fake.on("POST", list, Answer.problem(409, "PHONE_IS_STAFF"))
+        val m = model()
+        m.fill()
+        val typed = m.state.value.phone
+        m.press()
+        val s = m.state.value
+        assertFalse(s.confirming)
+        assertEquals(typed, s.phone)
+        assertEquals("PHONE_IS_STAFF", s.error)
+        assertFalse(s.existing)
+        assertFalse(s.phoneError)
+        assertNull(s.registered)
+    }
+
     @Test fun `PHONE_ALREADY_REGISTERED goes back with the error, and openExisting lists by the normalised phone and opens the hit`() = runBlocking {
         fake.on("POST", list, Answer.problem(409, "PHONE_ALREADY_REGISTERED"))
         fake.on("GET", list, page(listOf(row(active = true, version = 4))))

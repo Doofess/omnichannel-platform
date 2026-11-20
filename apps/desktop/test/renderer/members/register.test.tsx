@@ -234,6 +234,20 @@ describe('RegisterMemberDialog', () => {
     expect(onRegistered).toHaveBeenCalledWith(fresh);
   });
 
+  it('PHONE_IS_STAFF returns to the form and shows errors.PHONE_IS_STAFF under the phone', async () => {
+    const { host, onRegistered } = mount('receptionist', { registerMember: () => problem('PHONE_IS_STAFF') });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(id(host, 'register-continue')).not.toBeNull();
+    expect((id(host, 'register-phone') as HTMLInputElement).value).toBe('052-123-4567');
+    expect(id(host, 'register-phone')!.getAttribute('aria-invalid')).toBe('true');
+    expect(text(host)).toContain("This number belongs to a staff member. A number can be a client's or a staff member's, not both.");
+    expect(id(host, 'register-open-existing')).toBeNull();
+    expect(onRegistered).not.toHaveBeenCalled();
+  });
+
   it('a lookup that answers after the phone was edited opens nothing', async () => {
     let answer: (v: unknown) => void = () => {};
     const { host, onRegistered } = mount('manager', {

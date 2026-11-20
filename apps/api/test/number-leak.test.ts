@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
-import { seedMemberActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
+import { seedBranch, seedMember, seedMemberActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { assignTrainer, seedBookingWorld, type BookingWorld, type MemberPerson } from './support/booking.js';
 import { linkDirect } from './support/couples.js';
 import { testApp, tokenFor } from './support/harness.js';
@@ -16,6 +16,9 @@ let dual: MemberPerson;
 let dualPartner: MemberPerson;
 let plain: MemberPerson;
 let plainPartner: MemberPerson;
+/** The organization where the dual account is a manager, and a member of it. */
+let otherBranch: Branch;
+let otherMember: string;
 /** The live couple of each member, so the partner reads have content. */
 const coupleOf = new Map<string, string>();
 
@@ -42,15 +45,19 @@ async function get(actor: Actor, role: string, path: string): Promise<{ status: 
 
 beforeAll(async () => {
   w = await seedBookingWorld();
-  // the dual account: the member mB (trainer B, has an appointment) is also a manager of the branch
+  // the dual account: the member mB (trainer B, has an appointment) is also a manager. D473: a phone is a client's or a
+  // staff member's of one organization, never both, so it is a manager in another organization (allowed: the rule is per
+  // organization), on the same verified phone.
   dual = w.mB;
+  otherBranch = await seedBranch();
+  otherMember = (await seedMember(otherBranch)).memberId;
+  const [acct] = await owner`select verified_phone_e164 as phone from app.app_accounts where id = ${dual.accountId}`;
   await owner.begin(async (tx) => {
     const staffId = randomUUID();
     await tx`insert into app.staff_members (id, organization_id, account_id, display_name, state, phone_e164)
-             select ${staffId}, ${w.b.orgId}, ${dual.accountId}, 'dual manager', 'active', verified_phone_e164
-             from app.app_accounts where id = ${dual.accountId}`;
+             values (${staffId}, ${otherBranch.orgId}, ${dual.accountId}, 'dual manager', 'active', ${acct?.['phone'] as string})`;
     await tx`insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
-             values (${w.b.orgId}, ${w.b.branchId}, ${staffId}, 'manager', true, true)`;
+             values (${otherBranch.orgId}, ${otherBranch.branchId}, ${staffId}, 'manager', true, true)`;
   });
   plain = w.mA;
   // a linked pair for each member, so the member-side reads have content
@@ -121,8 +128,8 @@ describe('member-facing responses carry no client_number or staff_number', () =>
     expect(res.body['data']['member_b']).toBeDefined();
   });
 
-  it('control: the dual account acting as manager does see the client number', async () => {
-    const res = await get(dual, 'manager', `branches/${w.b.branchId}/members/${dual.memberId}`);
+  it('control: the dual account acting as manager (in its other organization) does see the client number', async () => {
+    const res = await get(dual, 'manager', `branches/${otherBranch.branchId}/members/${otherMember}`);
     expect(res.status, res.raw).toBe(200);
     expect(leaks(res.body)).toEqual(['$.data.client_number']);
   });

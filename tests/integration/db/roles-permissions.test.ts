@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROLE_PERMISSIONS, STAFF_ROLES } from '../../../packages/booking-domain/src/roles.js';
 import { asApi, owner } from './support/db.js';
-import { seedBranch, seedMemberActor, seedStaffActor, type Actor } from './support/fixtures.js';
+import { randomPhone, seedBranch, seedMemberActor, seedStaffActor, type Actor } from './support/fixtures.js';
 
 /** Plan 30, Task 2: the SQL mirror of the role map, the manager-family role checks and the role-literal inventory. */
 
@@ -256,10 +256,10 @@ describe('app.me_branches role_permissions', () => {
     const b = await seedBranch();
     const m = await seedMemberActor(b);
     const staffId = crypto.randomUUID();
-    const [acct] = await owner`select verified_phone_e164 as phone from app.app_accounts where id = ${m.accountId}`;
+    // D473: one phone is a client's or a staff member's, so the staff row carries its own number; the account is linked to both
     await owner`
       insert into app.staff_members (id, organization_id, account_id, display_name, state, phone_e164)
-      values (${staffId}, ${b.orgId}, ${m.accountId}, ${'staff-' + staffId}, 'active', ${acct?.['phone'] as string})`;
+      values (${staffId}, ${b.orgId}, ${m.accountId}, ${'staff-' + staffId}, 'active', ${randomPhone()})`;
     await owner`
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${staffId}, 'fitness_manager', true, true)`;

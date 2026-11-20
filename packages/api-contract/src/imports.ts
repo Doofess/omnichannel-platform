@@ -37,6 +37,7 @@ export const IMPORT_ISSUE_CODES = [
   'not_listed',
   'mismatch',
   'cascade',
+  'staff_phone',
 ] as const;
 export type ImportIssueCode = (typeof IMPORT_ISSUE_CODES)[number];
 

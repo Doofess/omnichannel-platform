@@ -430,8 +430,11 @@ describe('desk_sign_in_bind and desk_sign_in_complete', () => {
     const { b, m, staff } = await world();
     const o = await openRequest(b, m.phone);
     await approve(b, staff, o.id, o.reference, m.memberId);
-    const staffId = await seedStaff(b.orgId, m.phone);
-    await grant(b, staffId, 'manager');
+    // D473: the phone cannot also be a staff phone of this organization, so the grant is added to a staff row of another
+    // organization (allowed: the rule is per organization); the ceiling counts a grant there for any role
+    const elsewhere = await seedBranch();
+    const staffId = await seedStaff(elsewhere.orgId, m.phone);
+    await grant(elsewhere, staffId, 'manager');
     await expectRule(bind(o.digest, await seedAuthUser()), 'ROLE_GRANT_FORBIDDEN');
   });
 

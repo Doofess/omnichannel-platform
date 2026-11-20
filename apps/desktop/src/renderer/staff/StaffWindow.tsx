@@ -94,7 +94,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
           ? await changeStaffRoles(branchId, row!.staff_id, body as StaffRolesBody, role, m)
           : await deactivateStaff(branchId, row!.staff_id, body as DeactivateStaffBody, role, m);
     const code = !r.ok && 'problem' in r ? r.problem.code : null;
-    if (code === 'PHONE_INVALID' || code === 'STAFF_PHONE_TAKEN') {
+    if (code === 'PHONE_INVALID' || code === 'STAFF_PHONE_TAKEN' || code === 'PHONE_IS_CLIENT') {
       setStep('form');
     } else if (code !== null && DEAD.includes(code)) {
       setDead(true);

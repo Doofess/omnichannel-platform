@@ -31,7 +31,7 @@ export interface PriceEntry {
 export interface Collision {
   rowNumber: number;
   field: 'external_member_key' | 'phone_e164';
-  code: 'collision';
+  code: 'collision' | 'staff_phone';
 }
 
 export interface ValidationContext {

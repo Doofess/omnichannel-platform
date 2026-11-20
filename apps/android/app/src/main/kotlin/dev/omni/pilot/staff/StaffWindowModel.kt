@@ -64,7 +64,7 @@ data class StaffWindowState(
 
 private const val REASON_MAX = 500
 private const val NOT_FOUND = "NOT_FOUND"
-private val BACK_TO_FORM = setOf("PHONE_INVALID", "STAFF_PHONE_TAKEN")
+private val BACK_TO_FORM = setOf("PHONE_INVALID", "STAFF_PHONE_TAKEN", "PHONE_IS_CLIENT")
 
 /** The answers after which this window can no longer succeed: the error stays, Confirm turns off and the list reloads (every mode). */
 private val DEAD = setOf("ROLE_GRANT_FORBIDDEN", "LAST_OWN_MANAGER_ROLE", NOT_FOUND)

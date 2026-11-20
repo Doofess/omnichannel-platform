@@ -2870,6 +2870,8 @@ internal object ErrorsEn {
         "NOT_FOUND" to "Not found.",
         "CLIENT_NUMBER_TAKEN" to "This client number already belongs to another member.",
         "STAFF_PHONE_TAKEN" to "This number already belongs to another staff member.",
+        "PHONE_IS_STAFF" to "This number belongs to a staff member. A number can be a client's or a staff member's, not both.",
+        "PHONE_IS_CLIENT" to "This number belongs to a client. A number can be a client's or a staff member's, not both.",
         "PRICE_TAKEN" to "This price is already on the list.",
         "PRICE_RETIRED" to "This entry was removed from the price list. Refresh and choose again.",
         "LAST_OWN_MANAGER_ROLE" to "You cannot remove your own last management role in this branch. Ask another manager to do it.",
@@ -2911,11 +2913,11 @@ internal object ErrorsEn {
         "APPOINTMENT_CANCELLED" to "This appointment was cancelled.",
         "PERIOD_EXISTS" to "The period already exists.",
         "STANDING_SERIES_EXISTS" to "A standing series already exists at this time.",
-        "PERIOD_LOCKED" to "The period is locked for editing.",
-        "DEVICE_BINDING_CONFLICT" to "This device is already linked to another account.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "PERIOD_LOCKED" to "The period is locked for editing.",
+        "DEVICE_BINDING_CONFLICT" to "This device is already linked to another account.",
         "IMPORT_ALREADY_EXISTS" to "This import already exists.",
         "IMPORT_NOT_VALIDATED" to "The import has not been validated yet.",
         "IMPORT_APPROVAL_REQUIRED" to "The import is waiting for manager approval.",
@@ -2997,6 +2999,8 @@ internal object ErrorsHe {
         "NOT_FOUND" to HeEntry.Plain("הפריט לא נמצא."),
         "CLIENT_NUMBER_TAKEN" to HeEntry.Plain("מספר הלקוח הזה כבר שייך ללקוח אחר."),
         "STAFF_PHONE_TAKEN" to HeEntry.Plain("המספר הזה כבר שייך לעובד אחר."),
+        "PHONE_IS_STAFF" to HeEntry.Plain("המספר הזה שייך לעובד. מספר יכול להיות של מתאמן או של עובד, לא של שניהם."),
+        "PHONE_IS_CLIENT" to HeEntry.Plain("המספר הזה שייך למתאמן. מספר יכול להיות של מתאמן או של עובד, לא של שניהם."),
         "PRICE_TAKEN" to HeEntry.Plain("המחיר הזה כבר קיים במחירון."),
         "PRICE_RETIRED" to HeEntry.Plain("הפריט הזה הוסר מהמחירון. יש לרענן ולבחור שוב."),
         "LAST_OWN_MANAGER_ROLE" to HeEntry.Forms("לא ניתן להסיר ממך את תפקיד ההנהלה האחרון שלך בסניף. בקש ממנהל אחר לעשות זאת.", "לא ניתן להסיר ממך את תפקיד ההנהלה האחרון שלך בסניף. בקשי ממנהל אחר לעשות זאת.", "לא ניתן להסיר ממך את תפקיד ההנהלה האחרון שלך בסניף. בקש/י ממנהל אחר לעשות זאת."),
@@ -3038,11 +3042,11 @@ internal object ErrorsHe {
         "APPOINTMENT_CANCELLED" to HeEntry.Plain("התור בוטל."),
         "PERIOD_EXISTS" to HeEntry.Plain("התקופה כבר קיימת."),
         "STANDING_SERIES_EXISTS" to HeEntry.Plain("כבר קיים תור קבוע במועד הזה."),
-        "PERIOD_LOCKED" to HeEntry.Plain("התקופה נעולה לעריכה."),
-        "DEVICE_BINDING_CONFLICT" to HeEntry.Plain("המכשיר כבר מקושר לחשבון אחר."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "PERIOD_LOCKED" to HeEntry.Plain("התקופה נעולה לעריכה."),
+        "DEVICE_BINDING_CONFLICT" to HeEntry.Plain("המכשיר כבר מקושר לחשבון אחר."),
         "IMPORT_ALREADY_EXISTS" to HeEntry.Plain("הייבוא הזה כבר קיים."),
         "IMPORT_NOT_VALIDATED" to HeEntry.Plain("הייבוא טרם נבדק."),
         "IMPORT_APPROVAL_REQUIRED" to HeEntry.Plain("הייבוא ממתין לאישור מנהל."),

@@ -11,7 +11,7 @@ import { loadDigestInput } from '../../../packages/member-import/src/staging.js'
 import { validateWorkbook } from '../../../packages/member-import/src/validate.js';
 import { syntheticMobile } from '../../../packages/member-import/test/support/workbook.js';
 import { DATABASE_URL, owner } from './support/db.js';
-import { seedMember } from './support/fixtures.js';
+import { seedMember, seedStaff } from './support/fixtures.js';
 import {
   IMPORT_URL,
   type ImportWorld,
@@ -214,6 +214,17 @@ describe('import CLI: validate', () => {
     const [row] = await owner`select state, issues from app.import_rows where batch_id = ${id} and row_number = 4`;
     expect(row?.['state']).toBe('error');
     expect(row?.['issues']).toContainEqual({ field: 'phone_e164', code: 'collision' });
+  });
+
+  it('validate_excludes_a_row_whose_phone_belongs_to_a_staff_member (D473)', async () => {
+    const s = await setup();
+    await seedStaff(s.w.b.orgId, syntheticMobile(1002).e164);
+    const id = await staged(s.w, s.env, s.file);
+    const v = await runCli(validateArgs(s.w, id, s.file), s.env);
+    expect(v.code).toBe(0);
+    const [row] = await owner`select state, issues from app.import_rows where batch_id = ${id} and row_number = 4`;
+    expect(row?.['state']).toBe('error');
+    expect(row?.['issues']).toContainEqual({ field: 'phone_e164', code: 'staff_phone' });
   });
 
   it('the_validated_digest_equals_a_recompute_from_staging', async () => {

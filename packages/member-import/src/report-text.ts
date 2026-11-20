@@ -89,6 +89,7 @@ export const CODE_TEXT: Record<ImportIssueCode, string> = {
   duplicate: 'מופיע יותר מפעם אחת בקובץ',
   foreign: 'לא נמצא',
   collision: 'כבר קיים במערכת',
+  staff_phone: 'שייך לעובד',
   not_listed: 'לא מופיע במחירון',
   mismatch: 'לא תואם לבן/בת הזוג',
   cascade: 'נפסל בגלל שורה קשורה',

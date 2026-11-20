@@ -224,6 +224,19 @@ describe('add', () => {
     expect(buttonByText(w, 'Continue')).not.toBeNull();
   });
 
+  it('PHONE_IS_CLIENT returns to the add form', async () => {
+    const { host } = mount('manager', { createStaff: () => problem('PHONE_IS_CLIENT') });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(w.textContent).toContain("This number belongs to a client. A number can be a client's or a staff member's, not both."));
+    expect(field(w, 'Full name in English').value).toBe('  New Person ');
+    expect(buttonByText(w, 'Continue')).not.toBeNull();
+  });
+
   it('a dropped connection then Confirm again sends the same body under the same key', async () => {
     let n = 0;
     const { host, call } = mount('manager', { createStaff: () => (n++ === 0 ? NETWORK : row('n', 20, 'New Person', ['trainer'])) });

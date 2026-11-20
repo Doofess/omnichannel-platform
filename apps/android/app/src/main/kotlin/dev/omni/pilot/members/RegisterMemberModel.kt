@@ -300,6 +300,7 @@ class RegisterMemberModel(
                 "PHONE_INVALID" -> it.copy(confirming = false, phoneError = true)
                 CLIENT_NUMBER_INVALID, "CLIENT_NUMBER_TAKEN" -> it.copy(confirming = false, clientNumberError = code)
                 "PHONE_ALREADY_REGISTERED" -> it.copy(confirming = false, existing = true, error = code)
+                "PHONE_IS_STAFF" -> it.copy(confirming = false, error = code)
                 else -> it.copy(error = errorRef(e))
             }
         }

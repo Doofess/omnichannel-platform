@@ -146,6 +146,16 @@ class StaffWindowModelTest {
         assertFalse(m.state.value.dead)
     }
 
+    @Test fun `PHONE_IS_CLIENT goes back to the form`() = runBlocking {
+        fake.on("POST", STAFF, Answer.problem(409, "PHONE_IS_CLIENT"))
+        val m = model(StaffMode.Add, row = null)
+        m.fillAdd()
+        m.press()
+        assertEquals("PHONE_IS_CLIENT", m.state.value.error)
+        assertFalse(m.state.value.confirming)
+        assertFalse(m.state.value.dead)
+    }
+
     @Test fun `PHONE_INVALID from the server returns to the form too`() = runBlocking {
         fake.on("POST", STAFF, Answer.problem(400, "PHONE_INVALID"))
         val m = model(StaffMode.Add, row = null)

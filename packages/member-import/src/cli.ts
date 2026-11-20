@@ -230,7 +230,7 @@ async function runValidate(args: readonly string[], env: NodeJS.ProcessEnv, io: 
       ).map((r) => ({ id: r.id, kind: r.kind, size: Number(r.size), level: Number(r.level), priceMinor: Number(r.price_minor) }));
       const keys = probeKeys(raw);
       const collisions: Collision[] = (
-        await tx<{ row_number: number; field: Collision['field']; code: 'collision' }[]>`
+        await tx<{ row_number: number; field: Collision['field']; code: Collision['code'] }[]>`
           select row_number, field, code
             from app.import_collisions(
                    ${batchId}::uuid,

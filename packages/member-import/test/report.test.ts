@@ -41,6 +41,11 @@ describe('report text', () => {
     expect(FIELD_LABELS.packages).toBe('חבילות');
   });
 
+  it('the report text names שייך לעובד', () => {
+    expect(CODE_TEXT.staff_phone).toBe('שייך לעובד');
+    expect(reasonText([{ field: 'phone_e164', code: 'staff_phone' }])).toBe('טלפון נייד: שייך לעובד');
+  });
+
   it('a_reason_reads_label_colon_text_joined_with_semicolons', () => {
     expect(
       reasonText([

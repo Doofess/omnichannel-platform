@@ -103,6 +103,15 @@ describe('validateWorkbook', () => {
     expect(memberIssues(v, B)).toEqual([issue('phone_e164', 'collision')]);
   });
 
+  it('a staff_phone collision marks the row excluded with phone_e164/staff_phone', () => {
+    const v = validateWorkbook(
+      raw([member(), member({ client_id: B, phone: '0500000002' })], []),
+      ctx({ collisions: [{ rowNumber: 4, field: 'phone_e164', code: 'staff_phone' }] }),
+    );
+    expect(v.members.map((m) => m.clientId)).toEqual([A]);
+    expect(memberIssues(v, B)).toEqual([issue('phone_e164', 'staff_phone')]);
+  });
+
   it('blank_activity_is_missing', () => {
     const v = validateWorkbook(raw([member({ active: undefined })], []), ctx());
     expect(memberIssues(v, A)).toEqual([issue('active', 'missing')]);

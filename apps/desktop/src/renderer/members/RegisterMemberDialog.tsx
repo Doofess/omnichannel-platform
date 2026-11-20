@@ -101,7 +101,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const reg = useSubmit<RegisterMemberBody, Member>(async (body, m) => {
     const r = await registerMember(branchId, body, role, m);
     const c = !r.ok && 'problem' in r ? r.problem.code : null;
-    if (c === 'PHONE_INVALID' || c === 'CLIENT_NUMBER_INVALID' || c === 'CLIENT_NUMBER_TAKEN' || c === 'PHONE_ALREADY_REGISTERED') setStep('form');
+    if (c === 'PHONE_INVALID' || c === 'CLIENT_NUMBER_INVALID' || c === 'CLIENT_NUMBER_TAKEN' || c === 'PHONE_ALREADY_REGISTERED' || c === 'PHONE_IS_STAFF') setStep('form');
     return r;
   });
   const act = useSubmit<ActivityBody & { member_id: string }, Member>(async ({ member_id, ...body }, m) => {
@@ -115,10 +115,10 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
 
   const regFailure = reg.failure;
   const regCode = code(regFailure);
-  const phoneBad = phoneError || regCode === 'PHONE_INVALID';
+  const phoneBad = phoneError || regCode === 'PHONE_INVALID' || regCode === 'PHONE_IS_STAFF';
   const clientBad = clientError || regCode === 'CLIENT_NUMBER_INVALID' || regCode === 'CLIENT_NUMBER_TAKEN';
   const existing = regCode === 'PHONE_ALREADY_REGISTERED';
-  const fieldFailure = regCode === 'PHONE_INVALID' || regCode === 'CLIENT_NUMBER_INVALID' || regCode === 'CLIENT_NUMBER_TAKEN';
+  const fieldFailure = regCode === 'PHONE_INVALID' || regCode === 'CLIENT_NUMBER_INVALID' || regCode === 'CLIENT_NUMBER_TAKEN' || regCode === 'PHONE_IS_STAFF';
 
   // Each edit makes an "open existing" lookup that is still out stale: its answer opens nothing.
   const lookupGen = useRef(0);
@@ -301,7 +301,14 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
                 setPhoneError(false);
                 edited();
               }}
-              {...(phoneBad ? { error: failureText({ kind: 'problem', code: 'PHONE_INVALID', problem: { status: 400, code: 'PHONE_INVALID', fieldErrors: [] } }) } : {})}
+              {...(phoneBad
+                ? {
+                    error:
+                      regCode === 'PHONE_IS_STAFF' && regFailure
+                        ? failureText(regFailure)
+                        : failureText({ kind: 'problem', code: 'PHONE_INVALID', problem: { status: 400, code: 'PHONE_INVALID', fieldErrors: [] } }),
+                  }
+                : {})}
             />
             <TextField
               label={t('memberAdmin.clientNumber')}
