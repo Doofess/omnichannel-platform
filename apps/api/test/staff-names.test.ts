@@ -97,8 +97,7 @@ describe('adding staff with names', () => {
     expect(await storedNames(en.body['data']['staff_id'])).toMatchObject({ name_he: null, name_en: EN });
   });
 
-  it('missing_both_is_name_invalid', async () => {
-    expectProblem(await create(w.manager, 'manager', {}), 400, 'NAME_INVALID');
+  it('a_wrong_script_name_is_name_invalid', async () => {
     expectProblem(await create(w.manager, 'manager', { name_he: EN }), 400, 'NAME_INVALID');
     expectProblem(await create(w.manager, 'manager', { name_en: HE }), 400, 'NAME_INVALID');
   });

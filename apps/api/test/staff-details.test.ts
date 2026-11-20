@@ -1,0 +1,207 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { owner } from '../../../tests/integration/db/support/db.js';
+import { randomPhone, seedBranchIn, seedStaffActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
+import { seedBookingWorld, type BookingWorld, type Person } from './support/booking.js';
+import { testApp, tokenFor } from './support/harness.js';
+
+// D464-D467 (Task 6b): a staff member's gender and birth date over HTTP, against the real database. Staff are registered
+// with phone and roles only (D466), and only staff.admin ever reads a staff member's birth date, email and home address.
+
+const { app, db } = testApp({ now: () => new Date('2027-01-04T10:00:00Z') });
+let w: BookingWorld;
+let fitness: Actor;
+let b2: Branch;
+let manager2: Actor;
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Res = { status: number; body: Json };
+type Opts = { branch?: Branch; key?: string };
+
+const BIRTH = '1988-08-08';
+const EMAIL = 'staff.one@example.invalid';
+const ADDRESS = 'Ben Yehuda 1, Tel Aviv';
+
+beforeAll(async () => {
+  w = await seedBookingWorld();
+  fitness = await seedStaffActor(w.b, 'fitness_manager', { write: true });
+  b2 = await seedBranchIn(w.b.orgId);
+  manager2 = await seedStaffActor(b2, 'manager', { write: true });
+}, 120_000);
+afterAll(async () => {
+  await db.$client.end({ timeout: 1 });
+});
+
+async function send(
+  method: 'GET' | 'POST' | 'PATCH',
+  actor: Actor,
+  role: string,
+  path: string,
+  body?: Record<string, unknown>,
+  opts: Opts = {},
+): Promise<Res> {
+  const headers: Record<string, string> = { authorization: `Bearer ${await tokenFor(actor)}`, 'x-acting-role': role };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (method !== 'GET') headers['idempotency-key'] = opts.key ?? randomUUID();
+  const res = await app.request(`/api/v1/branches/${(opts.branch ?? w.b).branchId}/${path}`, {
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return { status: res.status, body: (await res.json()) as Json };
+}
+
+function expectProblem(res: Res, status: number, code: string): void {
+  expect(res.status, JSON.stringify(res.body)).toBe(status);
+  expect(res.body['code']).toBe(code);
+}
+
+const patchDetails = (actor: Actor, role: string, id: string, body: Record<string, unknown>, opts: Opts = {}) =>
+  send('PATCH', actor, role, `staff/${id}/details`, body, opts);
+
+const versionOf = async (id: string): Promise<number> =>
+  Number((await owner`select version from app.staff_members where id = ${id}`)[0]!['version']);
+const stored = async (id: string) =>
+  (await owner`select gender, birth_date::text as birth_date, email, home_address from app.staff_members where id = ${id}`)[0]!;
+const detailsAudit = (id: string) =>
+  owner`select subject_kind, actor_role, actor_staff_id::text as staff, operation_id, before_redacted, after_redacted
+    from app.audit_log where subject_id = ${id} and action = 'staff.details'`;
+
+/** A trainer of the world's branch with an account, a gender, a birth date, an email and a home address stored. */
+async function person(): Promise<Person> {
+  const s = (await seedStaffActor(w.b, 'trainer', { write: true })) as Person;
+  await owner`update app.staff_members set gender = 'female', birth_date = ${BIRTH}::date, email = ${EMAIL}, home_address = ${ADDRESS}
+    where id = ${s.staffId}`;
+  return s;
+}
+
+describe('adding staff with phone and roles only (D466)', () => {
+  it('creating staff with phone and roles only succeeds', async () => {
+    const phone = randomPhone();
+    const res = await send('POST', w.manager, 'manager', 'staff', { phone_e164: phone, roles: ['receptionist'] });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']).toMatchObject({ phone_e164: phone, roles: ['receptionist'], state: 'invited' });
+    const row = (await owner`select name_he, name_en, display_name from app.staff_members where id = ${res.body['data']['staff_id']}`)[0]!;
+    expect(row).toMatchObject({ name_he: null, name_en: null, display_name: null });
+    // the letter rule still holds for a name that is sent
+    expectProblem(await send('POST', w.manager, 'manager', 'staff', { phone_e164: randomPhone(), roles: ['trainer'], name_he: 'Dana' }), 400, 'NAME_INVALID');
+  });
+});
+
+describe('PATCH staff/:id/details', () => {
+  it('PATCH staff details needs staff.admin; fitness manager 403, receptionist 403', async () => {
+    const s = await person();
+    const body = { gender: 'male', birth_date: BIRTH, expected_version: await versionOf(s.staffId) };
+    expectProblem(await patchDetails(fitness, 'fitness_manager', s.staffId, body), 403, 'FORBIDDEN');
+    expectProblem(await patchDetails(w.receptionist, 'receptionist', s.staffId, body), 403, 'FORBIDDEN');
+    expectProblem(await patchDetails(w.trainerA, 'trainer', s.staffId, body), 403, 'FORBIDDEN');
+    expect(await stored(s.staffId)).toMatchObject({ gender: 'female', birth_date: BIRTH });
+    expect(await detailsAudit(s.staffId)).toHaveLength(0);
+  });
+
+  it('a manager of another branch is refused', async () => {
+    const s = await person();
+    const body = { gender: 'male', birth_date: BIRTH, expected_version: await versionOf(s.staffId) };
+    expectProblem(await patchDetails(manager2, 'manager', s.staffId, body, { branch: b2 }), 404, 'NOT_FOUND');
+    expect(await stored(s.staffId)).toMatchObject({ gender: 'female' });
+    expect(await detailsAudit(s.staffId)).toHaveLength(0);
+  });
+
+  it("a staff gender edit moves the staff member's account form_of_address", async () => {
+    const s = await person();
+    const formOf = async () => (await owner`select form_of_address from app.app_accounts where id = ${s.accountId}`)[0]!['form_of_address'];
+    const res = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: BIRTH, expected_version: await versionOf(s.staffId) });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ staff_id: s.staffId, gender: 'male', birth_date: BIRTH });
+    expect(await formOf()).toBe('masculine');
+    const back = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'female', birth_date: BIRTH, expected_version: res.body['data']['version'] });
+    expect(back.status, JSON.stringify(back.body)).toBe(200);
+    expect(await formOf()).toBe('feminine');
+  });
+
+  it('the audit row holds before and after', async () => {
+    const s = await person();
+    const version = await versionOf(s.staffId);
+    const res = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'other', birth_date: '1985-03-03', expected_version: version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['version']).toBeGreaterThan(version);
+    const rows = await detailsAudit(s.staffId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      subject_kind: 'staff',
+      actor_role: 'manager',
+      staff: w.manager.staffId,
+      before_redacted: { gender: 'female', birth_date: BIRTH },
+      after_redacted: { gender: 'other', birth_date: '1985-03-03' },
+    });
+    expect(rows[0]!['operation_id']).not.toBeNull();
+    // the same values again change nothing and write no second audit row
+    const again = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'other', birth_date: '1985-03-03', expected_version: res.body['data']['version'] });
+    expect(again.status, JSON.stringify(again.body)).toBe(200);
+    expect(await detailsAudit(s.staffId)).toHaveLength(1);
+    // email and home address are untouched
+    expect(await stored(s.staffId)).toMatchObject({ email: EMAIL, home_address: ADDRESS });
+  });
+
+  it('a staff details PATCH with email or home_address is 400 INVALID_REQUEST', async () => {
+    const s = await person();
+    const base = { gender: 'male', birth_date: BIRTH, expected_version: await versionOf(s.staffId) };
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { ...base, email: 'other@example.invalid' }), 400, 'INVALID_REQUEST');
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { ...base, home_address: 'Elsewhere 2, Haifa' }), 400, 'INVALID_REQUEST');
+    expect(await stored(s.staffId)).toMatchObject({ gender: 'female', email: EMAIL, home_address: ADDRESS });
+  });
+
+  it('a stale version is 409, a bad date is 400 DETAILS_INVALID, null clears, a replay writes one audit row', async () => {
+    const s = await person();
+    const version = await versionOf(s.staffId);
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: BIRTH, expected_version: version + 3 }), 409, 'VERSION_CONFLICT');
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: '2027-01-05', expected_version: version }), 400, 'DETAILS_INVALID');
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: '2000-02-30', expected_version: version }), 400, 'DETAILS_INVALID');
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { gender: 'robot', birth_date: BIRTH, expected_version: version }), 400, 'INVALID_REQUEST');
+    expect(await stored(s.staffId)).toMatchObject({ gender: 'female', birth_date: BIRTH });
+    const key = randomUUID();
+    const body = { gender: null, birth_date: null, expected_version: version };
+    const first = await patchDetails(w.manager, 'manager', s.staffId, body, { key });
+    const second = await patchDetails(w.manager, 'manager', s.staffId, body, { key });
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(second.body['data']).toEqual(first.body['data']);
+    expect(await stored(s.staffId)).toMatchObject({ gender: null, birth_date: null });
+    expect(await detailsAudit(s.staffId)).toHaveLength(1);
+  });
+});
+
+describe('staff details reach only staff.admin (D467)', () => {
+  const HIDDEN = ['gender', 'birth_date', 'email', 'home_address'];
+
+  it('the staff list carries them for a branch manager and is 403 for a fitness manager and a receptionist', async () => {
+    const s = await person();
+    const list = await send('GET', w.manager, 'manager', 'staff');
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    const row = list.body['data']['staff'].find((r: Json) => r['staff_id'] === s.staffId);
+    expect(row).toMatchObject({ gender: 'female', birth_date: BIRTH, email: EMAIL, home_address: ADDRESS });
+    expectProblem(await send('GET', fitness, 'fitness_manager', 'staff'), 403, 'FORBIDDEN');
+    expectProblem(await send('GET', w.receptionist, 'receptionist', 'staff'), 403, 'FORBIDDEN');
+  });
+
+  it("S's card and the team list carry none of them for a member, a receptionist and a fitness manager", async () => {
+    const s = await person();
+    const viewers: [string, Actor, string][] = [
+      ['member', w.mA, 'member'],
+      ['receptionist', w.receptionist, 'receptionist'],
+      ['fitness_manager', fitness, 'fitness_manager'],
+    ];
+    for (const [name, viewer, role] of viewers) {
+      const card = await send('GET', viewer, role, `staff/${s.staffId}/card`);
+      expect(card.status, `${name} card ${JSON.stringify(card.body)}`).toBe(200);
+      const text = JSON.stringify(card.body);
+      for (const key of HIDDEN) expect(text, `${name} card ${key}`).not.toContain(`"${key}"`);
+      for (const value of [BIRTH, EMAIL, ADDRESS]) expect(text, `${name} card value`).not.toContain(value);
+      const team = await send('GET', viewer, role, 'team');
+      expect(team.status, `${name} team`).toBe(200);
+      expect(team.body['data'].some((r: Json) => r['staff_id'] === s.staffId), `${name} team lists S`).toBe(true);
+      const teamText = JSON.stringify(team.body);
+      for (const key of HIDDEN) expect(teamText, `${name} team ${key}`).not.toContain(`"${key}"`);
+      for (const value of [BIRTH, EMAIL, ADDRESS]) expect(teamText, `${name} team value`).not.toContain(value);
+    }
+  });
+});

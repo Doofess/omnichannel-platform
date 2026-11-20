@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { STAFF_ROLES } from '@omni/booking-domain';
 import { PersonName } from './members.js';
 import { PHONE_E164 } from './requests.js';
+import { Gender } from './details.js';
 
 // Staff administration (plan 30, Task 7; D137, D297, D298). Request schemas are strict, responses tolerant (envelope.ts).
 
@@ -32,6 +33,15 @@ export const StaffRow = z.object({
    */
   name_he: z.string().optional(),
   name_en: z.string().optional(),
+  /**
+   * The details of D464-D467, last so that the generated Kotlin constructor keeps its order. Only this list (staff.admin)
+   * carries them: the card and team reads never do, and a staff member changes their own email and home address through
+   * `PATCH /me/details`. All optional so that an older body still parses; a stored-empty value is null.
+   */
+  gender: z.string().nullable().optional(),
+  birth_date: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
+  home_address: z.string().nullable().optional(),
 });
 export type StaffRow = z.output<typeof StaffRow>;
 
@@ -41,9 +51,10 @@ export type StaffList = z.output<typeof StaffList>;
 
 /**
  * Invite a person with their roles in this branch (D137). The phone is checked by hand first (PHONE_INVALID). When the
- * organization already has a staff member with that phone, the call adds the grants in this branch instead (200). The
- * names are checked by hand after the phone (NAME_INVALID): `name_he` and `name_en`, at least one (L16). `display_name` is
- * the older single field, used only when neither new name is sent, and placed by its letters.
+ * organization already has a staff member with that phone, the call adds the grants in this branch instead (200). Phone and
+ * roles are all that is needed (D466): the person gives their name on the first sign-in form. A name that is sent is checked
+ * by hand after the phone (NAME_INVALID): `name_he` in Hebrew letters, `name_en` in Latin ones (L16). `display_name` is the
+ * older single field, used only when neither new name is sent, and placed by its letters.
  */
 export const CreateStaffBody = z.strictObject({
   display_name: z.string().trim().min(1).max(120).optional(),
@@ -83,6 +94,19 @@ export const UpdateStaffNamesBody = z.strictObject({
   expected_version: z.number().int().min(1),
 });
 export type UpdateStaffNamesBody = z.output<typeof UpdateStaffNamesBody>;
+
+/**
+ * Change a staff member's gender and birth date (D467): staff.admin, within the actor's reach and rank. Both fields are
+ * sent; null clears one. There is no `email` or `home_address`: after the first sign-in form only the staff member changes
+ * them (`PATCH /me/details`), so the strict body refuses the keys (INVALID_REQUEST). A birth date that is not a real date from
+ * 1900-01-01 to today in Asia/Jerusalem is DETAILS_INVALID, checked by hand. `expected_version` is the staff row's `version`.
+ */
+export const UpdateStaffDetailsBody = z.strictObject({
+  gender: Gender.nullable(),
+  birth_date: z.string().nullable(),
+  expected_version: z.number().int().min(1),
+});
+export type UpdateStaffDetailsBody = z.output<typeof UpdateStaffDetailsBody>;
 
 /** Revoke every live grant of the person in this branch (D307). Future appointments stay. */
 export const DeactivateStaffBody = z.strictObject({

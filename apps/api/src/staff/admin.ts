@@ -1,7 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import type { CreateStaffBody, DeactivateStaffBody, StaffRolesBody, StaffRow, UpdateStaffNamesBody } from '@omni/api-contract';
+import {
+  isBirthDate,
+  type CreateStaffBody,
+  type DeactivateStaffBody,
+  type StaffRolesBody,
+  type StaffRow,
+  type UpdateStaffDetailsBody,
+  type UpdateStaffNamesBody,
+} from '@omni/api-contract';
 import { DomainError, STAFF_ROLES, isManagerFamily, mayGrant, type StaffRole } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
+import type { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
 import { pgConstraint, pgSqlState } from '../http/problem.js';
 import { checkedNames } from '../members/names.js';
@@ -43,6 +52,10 @@ type RowSet = {
   phone_e164: string | null;
   state: string;
   version: number;
+  gender: string | null;
+  birth_date: string | null;
+  email: string | null;
+  home_address: string | null;
   role: string | null;
 };
 
@@ -53,7 +66,7 @@ type RowSet = {
 async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
   const rows = await tx.execute<RowSet>(sql`
     select sm.id::text as staff_id, sm.staff_number, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.name_he, sm.name_en, sm.phone_e164, sm.state, sm.version::int as version,
-           g.role
+           sm.gender, sm.birth_date::text as birth_date, sm.email, sm.home_address, g.role
     from app.staff_members sm
     ${staffId === null ? sql`join` : sql`left join`} app.staff_role_grants g
       on g.organization_id = sm.organization_id and g.staff_id = sm.id and g.branch_id = app.ctx_branch()
@@ -74,6 +87,10 @@ async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
         state: r.state,
         roles: [],
         version: r.version,
+        gender: r.gender,
+        birth_date: r.birth_date,
+        email: r.email,
+        home_address: r.home_address,
       };
       out.set(r.staff_id, row);
     }
@@ -238,7 +255,7 @@ export async function createStaff(
   }
 
   const id = randomUUID();
-  const names = checkedNames(body); // the legacy display_name is placed by its letters; the sync trigger keeps display_name
+  const names = checkedNames(body, undefined, { allowNone: true }); // D466: no name is fine; the legacy display_name is placed by its letters; the sync trigger keeps display_name
   // A savepoint turns the unique violation of a concurrent create of the same phone into the business answer.
   try {
     await tx.transaction(async (sp) => {
@@ -340,6 +357,44 @@ export async function updateStaffNames(
     where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
   const data = await loadRow(tx, staffId);
   await audit(tx, actor, who, { staffId, action: 'staff.names', before, after: names, reason: null, operationId });
+  return data;
+}
+
+/**
+ * Changes a staff member's gender and birth date (D467): staff.admin, within the actor's reach and rank, the version of the
+ * staff row. A birth date outside 1900-01-01 to today (Asia/Jerusalem) is DETAILS_INVALID. A gender sets the account's form
+ * of address through the database trigger. There is no email or home address here: only the staff member changes them (the
+ * strict body refuses the keys, and the database guards the columns). Setting what is stored changes nothing and writes no
+ * audit row; a change writes `staff.details` with gender and birth date before and after. A person outside this branch is
+ * NOT_FOUND.
+ */
+export async function updateStaffDetails(
+  tx: Tx,
+  actor: ActorContext,
+  staffId: string,
+  body: UpdateStaffDetailsBody,
+  operationId: string,
+  today: Temporal.PlainDate,
+): Promise<StaffRow> {
+  const who = await whoIs(tx, actor, 'staff.admin');
+  const current = await lockStaff(tx, staffId);
+  await assertReach(tx, staffId, true);
+
+  if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
+  if (body.birth_date !== null && !isBirthDate(body.birth_date, today.toString())) throw new DomainError('DETAILS_INVALID');
+
+  const [stored] = await tx.execute<{ gender: string | null; birth_date: string | null }>(sql`
+    select gender, birth_date::text as birth_date from app.staff_members
+    where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
+  const before = { gender: stored?.gender ?? null, birth_date: stored?.birth_date ?? null };
+  const after = { gender: body.gender, birth_date: body.birth_date };
+  if (before.gender === after.gender && before.birth_date === after.birth_date) return loadRow(tx, staffId);
+
+  await tx.execute(sql`
+    update app.staff_members set gender = ${after.gender}, birth_date = ${after.birth_date}::date
+    where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
+  const data = await loadRow(tx, staffId);
+  await audit(tx, actor, who, { staffId, action: 'staff.details', before, after, reason: null, operationId });
   return data;
 }
 

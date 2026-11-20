@@ -161,6 +161,7 @@ import {
   StaffRolesBody,
   StaffRow,
   UpdateStaffNamesBody,
+  UpdateStaffDetailsBody,
 } from '../staff.js';
 import { Device, DeviceRegistered, DeviceRevoked, RegisterDeviceBody, RevokeDeviceBody } from '../devices.js';
 import { SetColourBodySchema as SetColourBody } from '../colours.js';
@@ -438,6 +439,7 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
   CreateStaffBody,
   StaffRolesBody,
   UpdateStaffNamesBody,
+  UpdateStaffDetailsBody,
   DeactivateStaffBody,
   LinkCoupleBody,
   UnlinkCoupleBody,
@@ -1074,6 +1076,16 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     body: UpdateStaffNamesBody,
+    response: { kind: 'one', schema: StaffRow },
+  },
+  {
+    method: 'PATCH',
+    path: '/branches/{branch_id}/staff/{id}/details',
+    operationId: 'updateStaffDetails',
+    summary: "Change a staff member's gender and birth date (staff.admin)",
+    ...branchMutate,
+    pathParams: ['branch_id', 'id'],
+    body: UpdateStaffDetailsBody,
     response: { kind: 'one', schema: StaffRow },
   },
   {
