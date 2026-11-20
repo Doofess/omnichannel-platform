@@ -3317,6 +3317,11 @@
       "path": "docs/superpowers/plans/2026-11-18-android-change-list-7.md",
       "bytes": 12967,
       "sha256": "baa922c7f1a693ee47529062debe5aca52d2b302b9731ffc02a9d057558c636d"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-20-staging-made-up-details.md",
+      "bytes": 16105,
+      "sha256": "ad494f0d04f334863595a883b52e2b29263dcac81ed091b4492127c266a6b0e2"
     }
   ]
 }
