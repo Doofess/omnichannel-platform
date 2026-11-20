@@ -76,6 +76,8 @@ object K {
     const val TEAM_ROLE_TRAINER = "team.role.trainer"
     const val TEAM_ROLE_CONSULTANT = "team.role.consultant"
     const val ACCOUNT_MY_CARD = "account.myCard"
+    const val ACCOUNT_DETAILS = "account.details"
+    const val ACCOUNT_PHOTO_AND_CERTIFICATES = "account.photoAndCertificates"
     const val BRANCH_EDIT = "branch.edit"
     const val TABS_SETTINGS = "tabs.settings"
     const val SETTINGS_TITLE = "settings.title"
@@ -373,6 +375,34 @@ object K {
     const val NAMES_EDIT_TITLE = "names.editTitle"
     const val NAMES_CONFIRM = "names.confirm"
     const val NAMES_NONE = "names.none"
+    const val DETAILS_TITLE = "details.title"
+    const val DETAILS_SUBTITLE = "details.subtitle"
+    const val DETAILS_OPTIONAL = "details.optional"
+    const val DETAILS_GENDER = "details.gender"
+    const val GENDER_MALE = "gender.male"
+    const val GENDER_FEMALE = "gender.female"
+    const val GENDER_OTHER = "gender.other"
+    const val GENDER_PREFER_NOT_TO_SAY = "gender.preferNotToSay"
+    const val DETAILS_BIRTH_DATE = "details.birthDate"
+    const val DETAILS_BIRTH_DATE_INVALID = "details.birthDateInvalid"
+    const val DETAILS_EMAIL = "details.email"
+    const val DETAILS_EMAIL_HELP = "details.emailHelp"
+    const val DETAILS_EMAIL_INVALID = "details.emailInvalid"
+    const val DETAILS_HOME_ADDRESS = "details.homeAddress"
+    const val DETAILS_REQUIRED = "details.required"
+    const val DETAILS_BOTH_NAMES_REQUIRED = "details.bothNamesRequired"
+    const val DETAILS_CERTIFICATES = "details.certificates"
+    const val DETAILS_SAVE = "details.save"
+    const val DETAILS_PHOTO_FAILED = "details.photoFailed"
+    const val DETAILS_EDIT = "details.edit"
+    const val DETAILS_EDIT_TITLE = "details.editTitle"
+    const val REGISTER_MORE_DETAILS = "register.moreDetails"
+    const val PERSON_NO_NAME = "person.noName"
+    const val MEMBER_CARD_PERSONAL = "memberCard.personal"
+    const val MEMBER_CARD_COUPLES = "memberCard.couples"
+    const val MEMBER_CARD_PERSONAL_RENEW = "memberCard.personalRenew"
+    const val MEMBER_CARD_COUPLES_RENEW = "memberCard.couplesRenew"
+    const val MEMBER_CARD_AGE = "memberCard.age"
     const val MEMBER_EXPIRES = "member.expires"
     const val MEMBER_BADGE_ACTIVE = "member.badgeActive"
     const val MEMBER_BADGE_INACTIVE = "member.badgeInactive"
@@ -964,6 +994,8 @@ internal object CatalogEn {
         "team.role.trainer" to "Training",
         "team.role.consultant" to "Consulting",
         "account.myCard" to "My card",
+        "account.details" to "My details",
+        "account.photoAndCertificates" to "Photo and certificates",
         "branch.edit" to "Edit branch page",
         "tabs.settings" to "Settings",
         "settings.title" to "Settings",
@@ -973,11 +1005,11 @@ internal object CatalogEn {
         "inbox.unread" to "Unread",
         "inbox.gone" to "This item no longer exists.",
         "inbox.loadMore" to "Load more",
-        "account.phone" to "Verified phone",
-        "account.theme.label" to "Appearance",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "account.phone" to "Verified phone",
+        "account.theme.label" to "Appearance",
         "account.theme.light" to "Light",
         "account.theme.dark" to "Dark",
         "account.theme.system" to "Device setting",
@@ -1056,11 +1088,11 @@ internal object CatalogEn {
         "common.copied" to "Copied",
         "common.linkUnavailable" to "No app on this device can open this link.",
         "feedback.close" to "Close",
-        "feedback.booked" to "Appointment booked",
-        "feedback.moved" to "Appointment moved",
     )
 
     private fun part2(): Map<String, String> = mapOf(
+        "feedback.booked" to "Appointment booked",
+        "feedback.moved" to "Appointment moved",
         "feedback.handedOff" to "Session handed to {name}",
         "feedback.cancelled" to "Appointment cancelled",
         "feedback.duration" to "Length updated",
@@ -1139,11 +1171,11 @@ internal object CatalogEn {
         "appointments.bookWith" to "Book with {trainer}",
         "appointments.noTrainer" to "No trainer is assigned to you yet. You can ask the branch on WhatsApp.",
         "appointments.messageBranch" to "Message the branch",
-        "appointments.rejoin" to "The membership is inactive, so new appointments cannot be booked. You can contact reception to rejoin.",
-        "appointments.cancelled" to "Cancelled",
     )
 
     private fun part3(): Map<String, String> = mapOf(
+        "appointments.rejoin" to "The membership is inactive, so new appointments cannot be booked. You can contact reception to rejoin.",
+        "appointments.cancelled" to "Cancelled",
         "appointments.historyTag" to "History",
         "appointments.loadMore" to "Load more",
         "appointments.detail" to "Appointment",
@@ -1222,11 +1254,11 @@ internal object CatalogEn {
         "members.title" to "Members",
         "members.allMembers" to "All members",
         "members.inactiveOnly" to "Inactive only",
-        "members.refreshing" to "Updating the list…",
-        "memberAdmin.register" to "Register member",
     )
 
     private fun part4(): Map<String, String> = mapOf(
+        "members.refreshing" to "Updating the list…",
+        "memberAdmin.register" to "Register member",
         "memberAdmin.registerTitle" to "Register a member",
         "memberAdmin.clientNumber" to "Client number",
         "memberAdmin.clientNumberHint" to "4 or 5 digits",
@@ -1273,10 +1305,41 @@ internal object CatalogEn {
         "names.editTitle" to "Edit the name of {name}",
         "names.confirm" to "The name will be saved as: {he} / {en}.",
         "names.none" to "(none)",
+        "details.title" to "Your details",
+        "details.subtitle" to "Check your details and fill in what is missing.",
+        "details.optional" to "Optional",
+        "details.gender" to "Gender",
+        "gender.male" to "Male",
+        "gender.female" to "Female",
+        "gender.other" to "Other",
+        "gender.preferNotToSay" to "Prefer not to say",
+        "details.birthDate" to "Birth date",
+        "details.birthDateInvalid" to "The birth date must be in the past.",
+        "details.email" to "Email",
+        "details.emailHelp" to "For contact only. You still sign in with a WhatsApp code.",
+        "details.emailInvalid" to "The email address is not valid.",
+        "details.homeAddress" to "Home address",
+        "details.required" to "This field is required.",
+        "details.bothNamesRequired" to "Fill in a name in Hebrew and in English.",
+        "details.certificates" to "Certificates",
+        "details.save" to "Save and continue",
+        "details.photoFailed" to "Your details were saved, but the photo was not. Try again in Settings.",
+        "details.edit" to "Edit details",
+        "details.editTitle" to "Edit {name}'s details",
+        "register.moreDetails" to "More details (optional)",
+        "person.noName" to "No name yet",
+        "memberCard.personal" to "Personal: {n}",
+        "memberCard.couples" to "Couples: {n}",
+        "memberCard.personalRenew" to "Personal: needs to renew",
+        "memberCard.couplesRenew" to "Couples: needs to renew",
+        "memberCard.age" to "Age {n}",
         "member.expires" to "Membership valid until {date}",
         "member.badgeActive" to "Active",
         "member.badgeInactive" to "Inactive",
         "member.couplesLeft" to "Couples workouts left: {n}",
+    )
+
+    private fun part5(): Map<String, String> = mapOf(
         "member.counsellingLeft" to "Fitness counselling left: {n}",
         "member.trainer" to "Trainer: {name}",
         "member.noTrainer" to "No trainer assigned yet.",
@@ -1307,9 +1370,6 @@ internal object CatalogEn {
         "packages.price" to "Price per unit, in ₪ (optional)",
         "packages.priceListLabel" to "Package from price list",
         "packages.choosePrice" to "Choose a package",
-    )
-
-    private fun part5(): Map<String, String> = mapOf(
         "packages.priceOption" to "{size} workouts · level {level} · ₪{price}",
         "packages.noPrices" to "No packages are available for this kind.",
         "packages.priceInvalid" to "Enter a price from 0 to 100,000 ₪",
@@ -1360,6 +1420,9 @@ internal object CatalogEn {
         "standing.stop" to "Stop",
         "standing.stopped" to "Stopped",
         "standing.none" to "No standing times yet.",
+    )
+
+    private fun part6(): Map<String, String> = mapOf(
         "standing.noAccess" to "You cannot manage this member's standing times.",
         "standing.noProfile" to "This member's trainer has no active trainer profile, so standing times cannot be saved.",
         "standing.gone" to "This standing time is no longer available.",
@@ -1390,9 +1453,6 @@ internal object CatalogEn {
         "standing.summaryBooked" to "{n} sessions booked.",
         "standing.summaryCancelled" to "{n} sessions cancelled.",
         "standing.summaryBookedOne" to "1 session booked.",
-    )
-
-    private fun part6(): Map<String, String> = mapOf(
         "standing.summaryCancelledOne" to "1 session cancelled.",
         "standing.done" to "Done",
         "standing.next" to "Next dates",
@@ -1443,6 +1503,9 @@ internal object CatalogEn {
         "certificate.fromPhoto" to "From a photo",
         "certificate.fromPdf" to "From a PDF file",
         "certificate.titleLabel" to "Certificate name",
+    )
+
+    private fun part7(): Map<String, String> = mapOf(
         "certificate.moveUp" to "Move up",
         "certificate.moveDown" to "Move down",
         "certificate.rename" to "Rename",
@@ -1473,9 +1536,6 @@ internal object CatalogEn {
         "importApproval.expired" to "The approval expired. The import needs to be checked again.",
         "gallery.add" to "Add photo",
         "gallery.moveEarlier" to "Move earlier",
-    )
-
-    private fun part7(): Map<String, String> = mapOf(
         "gallery.moveLater" to "Move later",
         "gallery.full" to "The gallery holds up to 8 photos.",
         "branch.location.paste" to "Paste a Google Maps link",
@@ -1526,6 +1586,9 @@ internal object CatalogEn {
         "observance.asara_betevet" to "Asara BeTevet",
         "observance.tu_bishvat" to "Tu BiShvat",
         "observance.taanit_esther" to "Fast of Esther",
+    )
+
+    private fun part8(): Map<String, String> = mapOf(
         "observance.purim" to "Purim",
         "observance.shushan_purim" to "Shushan Purim",
         "observance.pesach_eve" to "Erev Pesach",
@@ -1556,9 +1619,6 @@ internal object CatalogEn {
         "auth.remembered.pick" to "Sign in as {name}",
         "auth.remembered.forget" to "Remove {name} from this computer",
         "auth.remembered.forgetTitle" to "Remove {name} from this computer?",
-    )
-
-    private fun part8(): Map<String, String> = mapOf(
         "auth.remembered.forgetBody" to "The photo is removed from this computer. Signing in again will need a WhatsApp code or reception.",
         "auth.remembered.forgetConfirm" to "Remove",
         "auth.remembered.forgetPhone" to "Remove {name} from this phone",
@@ -1609,6 +1669,9 @@ internal object CatalogEn {
         "calendar.newAppointment" to "New appointment",
         "calendar.slotLayer" to "{day}. Up and Down arrows choose a time, Enter opens a new appointment.",
         "tabs.comingSoon" to "This screen arrives in a later update.",
+    )
+
+    private fun part9(): Map<String, String> = mapOf(
         "inbox.notificationsOff" to "Notifications are off for this app. Turn them on in the phone's settings to get reminders; the inbox still shows everything.",
         "requests.title" to "Requests",
         "requests.openCount" to "{n} open",
@@ -1639,9 +1702,6 @@ internal object CatalogEn {
         "requests.stateApproved" to "Approved",
         "requests.stateRejected" to "Rejected",
         "requests.stateWithdrawn" to "Withdrawn",
-    )
-
-    private fun part9(): Map<String, String> = mapOf(
         "requests.decidedBy" to "Decided by {name}",
         "requests.gone" to "This request is not available.",
         "requests.open" to "Open request",
@@ -1692,6 +1752,9 @@ internal object CatalogEn {
         "prices.price" to "Price (₪)",
         "prices.reason" to "Reason",
         "prices.reasonRequired" to "A reason is required.",
+    )
+
+    private fun part10(): Map<String, String> = mapOf(
         "prices.priceInvalid" to "Enter a price above 0, up to 1,000,000 ₪",
         "prices.takenHint" to "Already on the list.",
         "prices.next" to "Continue",
@@ -1722,9 +1785,6 @@ internal object CatalogEn {
         "staff.confirm" to "Confirm",
         "staff.confirmAdd" to "{name} ({phone}) will be added with: {roles}.",
         "staff.added" to "Roles added: {roles}",
-    )
-
-    private fun part10(): Map<String, String> = mapOf(
         "staff.removed" to "Roles removed: {roles}",
         "staff.confirmRemove" to "Every role {name} holds in this branch will be removed. Their future appointments stay booked.",
         "sessions.revoke" to "Sign out of all devices",
@@ -1775,6 +1835,9 @@ internal object CatalogEn {
         "tours.guestPhone" to "Phone",
         "tours.phoneInvalid" to "Enter a valid phone number.",
         "tours.giver" to "Giver",
+    )
+
+    private fun part11(): Map<String, String> = mapOf(
         "tours.giverBusy" to "Busy",
         "tours.erased" to "Contact details erased",
         "tours.cancel" to "Cancel tour",
@@ -1805,9 +1868,6 @@ internal object CatalogEn {
         "tours.edit.timeSaved" to "The new time was saved.",
         "tours.noFreeTime" to "No time is free that day.",
         "tours.open" to "Open tour",
-    )
-
-    private fun part11(): Map<String, String> = mapOf(
         "tours.notice.tour_booked_for_you" to "Tour booked for you",
         "tours.notice.tour_moved_for_you" to "Your tour was moved",
         "tours.notice.tour_cancelled_for_you" to "Your tour was cancelled",
@@ -1888,6 +1948,8 @@ internal object CatalogHe {
         "team.role.trainer" to HeEntry.Plain("אימונים"),
         "team.role.consultant" to HeEntry.Plain("ייעוץ"),
         "account.myCard" to HeEntry.Plain("הכרטיס שלי"),
+        "account.details" to HeEntry.Plain("הפרטים שלי"),
+        "account.photoAndCertificates" to HeEntry.Plain("תמונה ותעודות"),
         "branch.edit" to HeEntry.Plain("עריכת דף הסניף"),
         "tabs.settings" to HeEntry.Plain("הגדרות"),
         "settings.title" to HeEntry.Plain("הגדרות"),
@@ -1897,11 +1959,11 @@ internal object CatalogHe {
         "inbox.unread" to HeEntry.Plain("לא נקראה"),
         "inbox.gone" to HeEntry.Plain("ההתראה הזו כבר לא זמינה."),
         "inbox.loadMore" to HeEntry.Plain("הצגת התראות נוספות"),
-        "account.phone" to HeEntry.Plain("מספר טלפון מאומת"),
-        "account.theme.label" to HeEntry.Plain("מראה"),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "account.phone" to HeEntry.Plain("מספר טלפון מאומת"),
+        "account.theme.label" to HeEntry.Plain("מראה"),
         "account.theme.light" to HeEntry.Plain("בהיר"),
         "account.theme.dark" to HeEntry.Plain("כהה"),
         "account.theme.system" to HeEntry.Plain("לפי המכשיר"),
@@ -1980,11 +2042,11 @@ internal object CatalogHe {
         "common.copied" to HeEntry.Plain("הועתק"),
         "common.linkUnavailable" to HeEntry.Plain("אין במכשיר אפליקציה שיכולה לפתוח את הקישור."),
         "feedback.close" to HeEntry.Plain("סגירה"),
-        "feedback.booked" to HeEntry.Plain("התור נקבע"),
-        "feedback.moved" to HeEntry.Plain("התור הועבר"),
     )
 
     private fun part2(): Map<String, HeEntry> = mapOf(
+        "feedback.booked" to HeEntry.Plain("התור נקבע"),
+        "feedback.moved" to HeEntry.Plain("התור הועבר"),
         "feedback.handedOff" to HeEntry.Plain("התור הועבר ל{name}"),
         "feedback.cancelled" to HeEntry.Plain("התור בוטל"),
         "feedback.duration" to HeEntry.Plain("משך התור עודכן"),
@@ -2063,11 +2125,11 @@ internal object CatalogHe {
         "appointments.bookWith" to HeEntry.Plain("קביעת תור עם {trainer}"),
         "appointments.noTrainer" to HeEntry.Forms("עדיין לא שויך אליך מאמן. כתוב לנו בוואטסאפ.", "עדיין לא שויך אליך מאמן. כתבי לנו בוואטסאפ.", "עדיין לא שויך אליך מאמן. כתוב/י לנו בוואטסאפ."),
         "appointments.messageBranch" to HeEntry.Plain("שליחת הודעה לסניף"),
-        "appointments.rejoin" to HeEntry.Forms("המנוי אינו פעיל, ולכן לא ניתן לקבוע תורים חדשים. פנה לקבלה כדי לחדש.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע תורים חדשים. פני לקבלה כדי לחדש.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע תורים חדשים. פנה/י לקבלה כדי לחדש."),
-        "appointments.cancelled" to HeEntry.Plain("בוטל"),
     )
 
     private fun part3(): Map<String, HeEntry> = mapOf(
+        "appointments.rejoin" to HeEntry.Forms("המנוי אינו פעיל, ולכן לא ניתן לקבוע תורים חדשים. פנה לקבלה כדי לחדש.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע תורים חדשים. פני לקבלה כדי לחדש.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע תורים חדשים. פנה/י לקבלה כדי לחדש."),
+        "appointments.cancelled" to HeEntry.Plain("בוטל"),
         "appointments.historyTag" to HeEntry.Plain("היסטוריה"),
         "appointments.loadMore" to HeEntry.Plain("טעינת עוד"),
         "appointments.detail" to HeEntry.Plain("פרטי התור"),
@@ -2146,11 +2208,11 @@ internal object CatalogHe {
         "members.title" to HeEntry.Plain("מתאמנים"),
         "members.allMembers" to HeEntry.Plain("כל המתאמנים"),
         "members.inactiveOnly" to HeEntry.Plain("רק לא פעילים"),
-        "members.refreshing" to HeEntry.Plain("הרשימה מתעדכנת…"),
-        "memberAdmin.register" to HeEntry.Plain("רישום מתאמן"),
     )
 
     private fun part4(): Map<String, HeEntry> = mapOf(
+        "members.refreshing" to HeEntry.Plain("הרשימה מתעדכנת…"),
+        "memberAdmin.register" to HeEntry.Plain("רישום מתאמן"),
         "memberAdmin.registerTitle" to HeEntry.Plain("רישום מתאמן חדש"),
         "memberAdmin.clientNumber" to HeEntry.Plain("מספר לקוח"),
         "memberAdmin.clientNumberHint" to HeEntry.Plain("4 או 5 ספרות"),
@@ -2197,10 +2259,41 @@ internal object CatalogHe {
         "names.editTitle" to HeEntry.Plain("עריכת השם של {name}"),
         "names.confirm" to HeEntry.Plain("השם יישמר כך: {he} / {en}."),
         "names.none" to HeEntry.Plain("(ללא)"),
+        "details.title" to HeEntry.Plain("הפרטים שלך"),
+        "details.subtitle" to HeEntry.Forms("בדוק את הפרטים ומלא את מה שחסר.", "בדקי את הפרטים ומלאי את מה שחסר.", "בדוק/י את הפרטים ומלא/י את מה שחסר."),
+        "details.optional" to HeEntry.Plain("לא חובה"),
+        "details.gender" to HeEntry.Plain("מגדר"),
+        "gender.male" to HeEntry.Plain("זכר"),
+        "gender.female" to HeEntry.Plain("נקבה"),
+        "gender.other" to HeEntry.Plain("אחר"),
+        "gender.preferNotToSay" to HeEntry.Plain("מעדיף/ה לא לציין"),
+        "details.birthDate" to HeEntry.Plain("תאריך לידה"),
+        "details.birthDateInvalid" to HeEntry.Plain("תאריך הלידה צריך להיות בעבר."),
+        "details.email" to HeEntry.Plain("אימייל"),
+        "details.emailHelp" to HeEntry.Plain("לפנייה בלבד. הכניסה לאפליקציה נשארת בקוד בוואטסאפ."),
+        "details.emailInvalid" to HeEntry.Plain("כתובת האימייל אינה תקינה."),
+        "details.homeAddress" to HeEntry.Plain("כתובת מגורים"),
+        "details.required" to HeEntry.Plain("צריך למלא את השדה הזה."),
+        "details.bothNamesRequired" to HeEntry.Plain("צריך למלא שם בעברית וגם באנגלית."),
+        "details.certificates" to HeEntry.Plain("תעודות"),
+        "details.save" to HeEntry.Plain("שמירה והמשך"),
+        "details.photoFailed" to HeEntry.Forms("הפרטים נשמרו, אבל התמונה לא. נסה שוב במסך \"הגדרות\".", "הפרטים נשמרו, אבל התמונה לא. נסי שוב במסך \"הגדרות\".", "הפרטים נשמרו, אבל התמונה לא. נסה/י שוב במסך \"הגדרות\"."),
+        "details.edit" to HeEntry.Plain("עריכת פרטים"),
+        "details.editTitle" to HeEntry.Plain("עריכת הפרטים של {name}"),
+        "register.moreDetails" to HeEntry.Plain("פרטים נוספים (לא חובה)"),
+        "person.noName" to HeEntry.Plain("ללא שם"),
+        "memberCard.personal" to HeEntry.Plain("אישיים: {n}"),
+        "memberCard.couples" to HeEntry.Plain("זוגיים: {n}"),
+        "memberCard.personalRenew" to HeEntry.Plain("אישיים: צריך לחדש"),
+        "memberCard.couplesRenew" to HeEntry.Plain("זוגיים: צריך לחדש"),
+        "memberCard.age" to HeEntry.Plain("גיל {n}"),
         "member.expires" to HeEntry.Plain("המנוי בתוקף עד {date}"),
         "member.badgeActive" to HeEntry.Forms("פעיל", "פעילה", "פעיל/ה"),
         "member.badgeInactive" to HeEntry.Forms("לא פעיל", "לא פעילה", "לא פעיל/ה"),
         "member.couplesLeft" to HeEntry.Plain("אימונים זוגיים שנותרו: {n}"),
+    )
+
+    private fun part5(): Map<String, HeEntry> = mapOf(
         "member.counsellingLeft" to HeEntry.Plain("ייעוץ כושר: נשארו {n}"),
         "member.trainer" to HeEntry.Plain("מאמן: {name}"),
         "member.noTrainer" to HeEntry.Plain("עדיין לא שויך מאמן."),
@@ -2231,9 +2324,6 @@ internal object CatalogHe {
         "packages.price" to HeEntry.Plain("מחיר לכל יחידה, ב-₪ (לא חובה)"),
         "packages.priceListLabel" to HeEntry.Plain("חבילה מהמחירון"),
         "packages.choosePrice" to HeEntry.Plain("בחירת חבילה"),
-    )
-
-    private fun part5(): Map<String, HeEntry> = mapOf(
         "packages.priceOption" to HeEntry.Plain("{size} אימונים · רמה {level} · ₪{price}"),
         "packages.noPrices" to HeEntry.Plain("אין חבילות זמינות לסוג הזה."),
         "packages.priceInvalid" to HeEntry.Plain("צריך להזין מחיר בין 0 ל-100,000 ₪"),
@@ -2284,6 +2374,9 @@ internal object CatalogHe {
         "standing.stop" to HeEntry.Plain("עצירה"),
         "standing.stopped" to HeEntry.Plain("נעצר"),
         "standing.none" to HeEntry.Plain("אין תורים קבועים."),
+    )
+
+    private fun part6(): Map<String, HeEntry> = mapOf(
         "standing.noAccess" to HeEntry.Forms("אין הרשאה לתורים קבועים של המתאמן הזה.", "אין הרשאה לתורים קבועים של המתאמנת הזאת.", "אין הרשאה לתורים קבועים של המתאמן/ת."),
         "standing.noProfile" to HeEntry.Forms("למאמן של המתאמן אין פרופיל פעיל, ולכן לא ניתן לשמור תור קבוע.", "למאמן של המתאמנת אין פרופיל פעיל, ולכן לא ניתן לשמור תור קבוע.", "למאמן של המתאמן/ת אין פרופיל פעיל, ולכן לא ניתן לשמור תור קבוע."),
         "standing.gone" to HeEntry.Plain("התור הקבוע הזה כבר לא זמין."),
@@ -2314,9 +2407,6 @@ internal object CatalogHe {
         "standing.summaryBooked" to HeEntry.Plain("נקבעו {n} תורים."),
         "standing.summaryCancelled" to HeEntry.Plain("בוטלו {n} תורים."),
         "standing.summaryBookedOne" to HeEntry.Plain("תור אחד נקבע."),
-    )
-
-    private fun part6(): Map<String, HeEntry> = mapOf(
         "standing.summaryCancelledOne" to HeEntry.Plain("תור אחד בוטל."),
         "standing.done" to HeEntry.Plain("סיום"),
         "standing.next" to HeEntry.Plain("התורים הקרובים"),
@@ -2367,6 +2457,9 @@ internal object CatalogHe {
         "certificate.fromPhoto" to HeEntry.Plain("מתמונה"),
         "certificate.fromPdf" to HeEntry.Plain("מקובץ PDF"),
         "certificate.titleLabel" to HeEntry.Plain("שם התעודה"),
+    )
+
+    private fun part7(): Map<String, HeEntry> = mapOf(
         "certificate.moveUp" to HeEntry.Plain("הזזה למעלה"),
         "certificate.moveDown" to HeEntry.Plain("הזזה למטה"),
         "certificate.rename" to HeEntry.Plain("שינוי שם"),
@@ -2397,9 +2490,6 @@ internal object CatalogHe {
         "importApproval.expired" to HeEntry.Plain("תוקף האישור פג. צריך לבדוק את הייבוא שוב."),
         "gallery.add" to HeEntry.Plain("הוספת תמונה"),
         "gallery.moveEarlier" to HeEntry.Plain("הזזה קדימה"),
-    )
-
-    private fun part7(): Map<String, HeEntry> = mapOf(
         "gallery.moveLater" to HeEntry.Plain("הזזה אחורה"),
         "gallery.full" to HeEntry.Plain("הגלריה מכילה עד 8 תמונות."),
         "branch.location.paste" to HeEntry.Plain("הדבקת קישור של Google Maps"),
@@ -2450,6 +2540,9 @@ internal object CatalogHe {
         "observance.asara_betevet" to HeEntry.Plain("עשרה בטבת"),
         "observance.tu_bishvat" to HeEntry.Plain("ט״ו בשבט"),
         "observance.taanit_esther" to HeEntry.Plain("תענית אסתר"),
+    )
+
+    private fun part8(): Map<String, HeEntry> = mapOf(
         "observance.purim" to HeEntry.Plain("פורים"),
         "observance.shushan_purim" to HeEntry.Plain("שושן פורים"),
         "observance.pesach_eve" to HeEntry.Plain("ערב פסח"),
@@ -2480,9 +2573,6 @@ internal object CatalogHe {
         "auth.remembered.pick" to HeEntry.Plain("כניסה כ-{name}"),
         "auth.remembered.forget" to HeEntry.Plain("הסרת {name} מהמחשב הזה"),
         "auth.remembered.forgetTitle" to HeEntry.Plain("להסיר את {name} מהמחשב הזה?"),
-    )
-
-    private fun part8(): Map<String, HeEntry> = mapOf(
         "auth.remembered.forgetBody" to HeEntry.Plain("התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך בקוד אימות בוואטסאפ או באישור בקבלה."),
         "auth.remembered.forgetConfirm" to HeEntry.Plain("הסרה"),
         "auth.remembered.forgetPhone" to HeEntry.Plain("הסרת {name} מהטלפון הזה"),
@@ -2533,6 +2623,9 @@ internal object CatalogHe {
         "calendar.newAppointment" to HeEntry.Plain("תור חדש"),
         "calendar.slotLayer" to HeEntry.Plain("{day}. החצים למעלה ולמטה בוחרים שעה, Enter פותח תור חדש."),
         "tabs.comingSoon" to HeEntry.Plain("המסך הזה יגיע בעדכון הבא."),
+    )
+
+    private fun part9(): Map<String, HeEntry> = mapOf(
         "inbox.notificationsOff" to HeEntry.Forms("ההתראות של האפליקציה כבויות. הפעל אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה.", "ההתראות של האפליקציה כבויות. הפעילי אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה.", "ההתראות של האפליקציה כבויות. הפעל/י אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה."),
         "requests.title" to HeEntry.Plain("בקשות"),
         "requests.openCount" to HeEntry.Plain("{n} פתוחות"),
@@ -2563,9 +2656,6 @@ internal object CatalogHe {
         "requests.stateApproved" to HeEntry.Plain("אושרה"),
         "requests.stateRejected" to HeEntry.Plain("נדחתה"),
         "requests.stateWithdrawn" to HeEntry.Plain("בוטלה"),
-    )
-
-    private fun part9(): Map<String, HeEntry> = mapOf(
         "requests.decidedBy" to HeEntry.Plain("החלטה של {name}"),
         "requests.gone" to HeEntry.Plain("הבקשה לא זמינה."),
         "requests.open" to HeEntry.Plain("פתיחת הבקשה"),
@@ -2616,6 +2706,9 @@ internal object CatalogHe {
         "prices.price" to HeEntry.Plain("מחיר (₪)"),
         "prices.reason" to HeEntry.Plain("סיבה"),
         "prices.reasonRequired" to HeEntry.Plain("צריך לכתוב סיבה."),
+    )
+
+    private fun part10(): Map<String, HeEntry> = mapOf(
         "prices.priceInvalid" to HeEntry.Plain("צריך להזין מחיר גדול מ-0 ועד 1,000,000 ₪"),
         "prices.takenHint" to HeEntry.Plain("כבר קיים במחירון."),
         "prices.next" to HeEntry.Plain("המשך"),
@@ -2646,9 +2739,6 @@ internal object CatalogHe {
         "staff.confirm" to HeEntry.Plain("אישור"),
         "staff.confirmAdd" to HeEntry.Plain("נוסיף את {name} ({phone}) לצוות בתפקידים: {roles}."),
         "staff.added" to HeEntry.Plain("תפקידים שנוספו: {roles}"),
-    )
-
-    private fun part10(): Map<String, HeEntry> = mapOf(
         "staff.removed" to HeEntry.Plain("תפקידים שהוסרו: {roles}"),
         "staff.confirmRemove" to HeEntry.Plain("כל התפקידים של {name} בסניף הזה יוסרו. התורים העתידיים יישארו כמו שהם."),
         "sessions.revoke" to HeEntry.Plain("ניתוק מכל המכשירים"),
@@ -2699,6 +2789,9 @@ internal object CatalogHe {
         "tours.guestPhone" to HeEntry.Plain("טלפון"),
         "tours.phoneInvalid" to HeEntry.Plain("צריך להזין מספר טלפון תקין."),
         "tours.giver" to HeEntry.Plain("הסיור עם"),
+    )
+
+    private fun part11(): Map<String, HeEntry> = mapOf(
         "tours.giverBusy" to HeEntry.Plain("אין זמן פנוי"),
         "tours.erased" to HeEntry.Plain("פרטי הקשר נמחקו"),
         "tours.cancel" to HeEntry.Plain("ביטול הסיור"),
@@ -2729,9 +2822,6 @@ internal object CatalogHe {
         "tours.edit.timeSaved" to HeEntry.Plain("השעה החדשה נשמרה."),
         "tours.noFreeTime" to HeEntry.Plain("אין שעה פנויה ביום זה."),
         "tours.open" to HeEntry.Plain("פתיחת הסיור"),
-    )
-
-    private fun part11(): Map<String, HeEntry> = mapOf(
         "tours.notice.tour_booked_for_you" to HeEntry.Plain("נקבע לך סיור"),
         "tours.notice.tour_moved_for_you" to HeEntry.Plain("הסיור שלך הוזז"),
         "tours.notice.tour_cancelled_for_you" to HeEntry.Plain("הסיור שלך בוטל"),
