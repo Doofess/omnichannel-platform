@@ -5524,3 +5524,35 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Next action:** review this head (round 2), local CI, record; the merge waits for the user's word (Actions is still blocked by billing).
 
 **Commit or PR / uncommitted work:** branch `docs/l28-frankfurt-run`, PR #151, this commit.
+
+## November 20, 2026 — Claude — PR 151 review, round 2: the Frankfurt list was measured again, with every run accounted for
+
+**Changed (documents only):**
+- `docs/superpowers/plans/2026-11-19-trainee-list-speed.md`: the "After, Frankfurt" paragraph is rewritten around a second measurement, and the table's Android cell holds its numbers. The Goal line and Task 10 Step 2 point to that result.
+- `docs/superpowers/plans/2026-11-11-android-change-list.md` (row L28) and `docs/STATUS.md`: "about 0.3 s (median 292 ms, 12 runs)" in place of "about 250 ms".
+- `docs/INFRASTRUCTURE.md`: what the `--confirm-name` removal rested on, and what was and was not checked after the update.
+
+**Measured again (the emulator on the user's PC, staging on `main` `0a2f2b5d` with `API_TIMING` off, deployment `gymbro-api-staging-3zr3d8lzc`):** 12 runs, each a cold open and a later open. All 24 opens showed the list and logged their timing; every list request answered 200.
+- Cold: `members.firstRows` and `members.serverRows` median 292 ms (265 to 359).
+- Later opens: `members.firstRows` 0 ms on all 12; `members.serverRows` median 273.5 ms (257 to 339).
+- The script reads the Home card again once Home has settled and records the screen after every tap (the first script tapped once and recorded nothing). The emulator was shut down afterwards.
+
+**Round 2 (head `30d4099e`):** eight findings, again about what the documents claim.
+- The run counts could not be followed (8 and 8 from 10, 3 from 6, "6 more requests"): fixed by the second measurement, which is the table's source now, and by one bullet that says what each earlier pass attempted, logged and is used for.
+- The cause of the five lost runs was stated as fact: it was an inference. The text now says so, with what was and was not recorded. The second measurement lost no run.
+- The start after a deployment: the list on that open was slower too (485 ms), and "or an idle period" is gone; an idle start was not measured.
+- The plan's Goal and Step 2 still read as an unqualified "real phone" goal: both now point to the result, the emulator (D481) and the one-trainee list.
+- `--confirm-name`: the note now says the removal was the plan's own last step and that the user was not asked about it by name; from now on a removal is asked for by name.
+- The plan R smoke check dated November 9 stands beside the updated staging row: not repeated, and the paragraph now says so and why (it tests the hosted Auth settings, which this update did not touch). Checked on November 20: the two requests of the deploy skill, and the review trainer's sign-in through the Android app earlier that morning.
+- The round 1 entry above says the local CI run "is posted on the PR": that line was written before the run. The run on that head was stopped when this round changed the head, so nothing was posted for it. The run for this head comes after this commit, since it needs the commit; its results go on the PR.
+- The server phases do not add up to the total: they are medians of single phases, the header does not break out the remaining 14 ms or so, and the 16 statements are the whole request, not the pre-route. The text says each of these now.
+
+**Decision source:** none new.
+
+**Verification:** the second measurement above (its raw lines are in the session's temp folder); a scan of the four edited documents finds no invisible character. Not run before this commit: the CI `check` steps.
+
+**Open questions / blockers:** whether to measure a long made-up list on staging; the merge waits for the user's word (Actions is still blocked by billing).
+
+**Next action:** review this head (round 3), run the local CI on it and post the results on the PR, record.
+
+**Commit or PR / uncommitted work:** branch `docs/l28-frankfurt-run`, PR #151, this commit.
