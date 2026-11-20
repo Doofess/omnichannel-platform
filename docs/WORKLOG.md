@@ -5695,3 +5695,141 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #154, branch `feat/staging-made-up-details`: `b65effcb` (code) and the documents commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #154 merged; made-up branch details applied to staging; issue #132 closed
+
+**Changed**
+- Staging database (`gymbro-staging`): the pilot organization's name, the branch's names and WhatsApp number and the branch profile (address, phones, map pin, place id) now hold the made-up values of `STAGING`. Opening hours and special dates are as they were.
+- Documents: `docs/DECISIONS.md` (D482: applied), `docs/INFRASTRUCTURE.md`, `docs/pilot/DESKTOP_RELEASE.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+- GitHub: PR #154 merged as `c3fe86d4`; issue #155 (five hardening points for the operator commands) and issue #156 (the Windows app 0.2.0 leftovers moved from #132) opened; issue #132 closed.
+
+**Decision source**
+- Review round 4 of PR #154 at `27359842`: no bug, five hardening points. User, 2026-11-20: "Stop here, open an issue (Recommended)". The five are recorded as not changed, each with its reason, in the review comment on the PR, and listed in issue #155.
+- User, 2026-11-20, on the merge with GitHub Actions blocked by billing: "Bypass after local CI (Recommended)".
+- User, 2026-11-20, shown the dry-run report (three `change` lines, no photos, no other public branch, no audit rows): "Yes, apply now (Recommended)".
+
+**Verification**
+- Local run of the CI `check` steps on `27359842` after `supabase db reset`: `typecheck` 0, `test:hooks` 0, `test` 1151 of 1152 (the one failure is `packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`, which fails only in a worktree under the repository folder), `test:desktop` 1504 of 1504, `test:db` 1550 of 1550, `test:api` 1899 of 1899. Posted on the PR.
+- `staging:details plan` against staging: `change organization name`, `change branch names and WhatsApp number`, `change branch profile (address, phones, map pin, place id, photo links)`, `keep branch photos (0 retired)`; no `attention` line.
+- `staging:details apply`: the same four lines and `Done.`, exit 0. A second `plan`: four `keep` lines.
+- `GET https://gymbro-api-staging.vercel.app/api/v1/public/branches`: 200, one branch, `name_he` "סניף לדוגמה", `name_en` "Example Branch".
+- `GET …/api/v1/public/branches/58f26f81-aa11-4fc0-86d5-c71b0c313e2c`: 200; the made-up address in both languages, WhatsApp `+12025550123`, `customer_service` null, `location` null, `map_links` null, `background` null, `gallery` empty, the regular hours as before (Sun–Thu 06:00–23:00, Fri 07:00–17:00, Sat 08:00–13:00 and 17:00–22:00).
+- `branch-setup plan --confirm 58f26f81` against staging: `Profile: staging (made-up details, D448)` and `keep` on all eight lines.
+- Not checked: the staging Android build and the Windows app were not opened to see the new names on screen.
+
+**Open questions**
+- None. The demo branch is not in the public list; issue #153 is about its public page answering 404, and the cause was not looked into here.
+
+**Next action**
+- Issue #155 and issue #156 when the user picks them up; the change list continues with L26.
+
+**Commit or PR**
+- Branch `docs/staging-details-applied`, the documents commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #157 review round 1 (the record of the staging apply)
+
+**Changed**
+- `docs/DECISIONS.md`: D448 ends with a sentence saying it was done on November 20, 2026 as D482, and not in one step with a restore.
+- `docs/STATUS.md`: the two older lines that call issue #132 open point to the lines that close it; the D482 line says what was not checked.
+- `docs/pilot/DESKTOP_RELEASE.md`: "holds" instead of "is to hold"; the pause-and-restore sentence is worded as expected, not tried, with what to read after a restore.
+- `docs/INFRASTRUCTURE.md`: the result of the apply is set apart from the instructions for running the commands again, and says the apps were not opened.
+- `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #157 at `cd7f2ebd`: six findings, each checked against the documents; five fixed in the documents.
+- The sixth (the test that fails only in a worktree has no owner): issue #158 opened. The entry above is not edited (append-only).
+
+**Verification**
+- Documents only. `find_invisible.py` on the changed files: 0 files with invisible characters.
+- The test named in issue #158 was read: `packages/member-import/test/paths.test.ts` line 36 fails with `ImportCliError: PATH_IN_REPO` in this worktree. Why the path rule answers that for a worktree was not looked into.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review of the new head, a local CI run, then the merge question to the user.
+
+**Commit or PR**
+- PR #157, branch `docs/staging-details-applied`, the commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #157 review round 2 (the record of the staging apply)
+
+**Changed**
+- `docs/DECISIONS.md`: D482 item (5) is rewritten in the past tense (it no longer says the apply is still to come), and its pause-and-restore sentence says "expected, not tried".
+- `docs/STATUS.md`: the D447-D448 line says what was planned and what happened instead; the "D482 built" line points to the line after it.
+- `docs/INFRASTRUCTURE.md`: the result of the apply and the instructions for running the commands again are two paragraphs; `apply` is described as needed only when a `plan` shows a `change`.
+- `docs/pilot/DESKTOP_RELEASE.md`: says plainly that the real branch record was readable without sign-in on the staging host from when staging was running again until the apply, and that the apply recalls nothing fetched in that time.
+- `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #157 at `42d50f63`: six findings, each checked against the documents, all six fixed.
+- When exactly the staging project was restored is not known here: the user said on November 19, 2026 that it was not paused. The documents therefore say "by November 19".
+
+**Verification**
+- Documents only. `find_invisible.py` on the changed files: 0 files with invisible characters.
+- A local CI run started on `42d50f63` was stopped when this round changed the head; nothing was posted for it.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review of the new head (round 3), a local CI run, then the merge question to the user.
+
+**Commit or PR**
+- PR #157, branch `docs/staging-details-applied`, the commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #157 review round 3 (the record of the staging apply)
+
+**Changed**
+- `docs/STATUS.md`: the staging summary near the top says the organization and branch rows hold made-up details since November 20, 2026.
+- `docs/INFRASTRUCTURE.md`: the November 7 paragraph points to the paragraph on the made-up details.
+- `docs/DECISIONS.md`: D448's "not done yet" sentence is marked as written on November 17 and no longer the state.
+- `docs/pilot/DESKTOP_RELEASE.md`: the note on the time the real record was readable says that its start is not known exactly and that the record may also have held phones, a map pin and a place id.
+- `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #157 at `f8403ef6`: six findings. Four fixed in the documents (above).
+- Not changed: the first entry of this PR says the failing test "fails only in a worktree under the repository folder". What was seen is narrower: it failed in every local run from this worktree (PRs #149, #151 and #154). It was not run from the main checkout in this session, and why it fails is not established; issue #158 holds it. The log is append-only.
+- Not changed: "the commit that holds this entry" in the round entries. An entry cannot name its own commit. The heads were `cd7f2ebd` (first), `42d50f63` (after round 1) and `f8403ef6` (after round 2); this entry's commit follows `f8403ef6`.
+- User, 2026-11-20, asked how to go on after the third round: "Fix the four, one more review (Recommended)": one more review and a local CI run, then the merge by admin bypass if that review finds nothing that is wrong; wording-only remarks are recorded, not another round.
+
+**Verification**
+- Documents only. `find_invisible.py` on the changed files: 0 files with invisible characters.
+- Not known and not checked: when the staging project was restored, which of the optional fields the real record held, and whether anyone read the public routes in that time.
+- A local CI run started on `f8403ef6` was stopped when this round changed the head; nothing was posted for it.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review of the new head (round 4), a local CI run, the merge.
+
+**Commit or PR**
+- PR #157, branch `docs/staging-details-applied`; this entry's commit follows `f8403ef6`.
+
+## November 20, 2026 — Claude — PR #157 review round 4 (the record of the staging apply)
+
+**Changed**
+- `docs/INFRASTRUCTURE.md`: the space after the bold lead-in of the November 7 paragraph is back (round 3 dropped it; Claude's error), and the lead-in is shorter and names the paragraph it points to.
+- `docs/STATUS.md`: the staging summary near the top gives the November 20 state beside the November 7 one (migrations through `20261119000100`, the API at `main` `0a2f2b5d`, a signed-in trainee-list run), taken from the L28 line of the same file; the branch-setup paragraph says the two rows hold made-up details since November 20; the D482 line names issue #158.
+- `docs/DECISIONS.md`: in D448 the November 17 plan stands in square brackets, marked as carried out differently, with its wording kept.
+- `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #157 at `c9929cb5`: six findings, each checked against the documents. Five fixed above.
+- Not changed: the first entry of this PR says the failing test "fails only in a worktree under the repository folder" (append-only log). The round 3 entry, issue #158 and now `docs/STATUS.md` carry the narrower wording: it failed in every local run from this worktree, and the cause is not established.
+- User, 2026-11-20, asked after the fourth review found two things that were wrong (the dropped space, the out-of-date staging summary): "Fix, last review, firm stop (Recommended)": fix all six, one more review, then the merge by admin bypass after the local CI run unless that review finds a false statement about the staging change or a mistake this PR itself introduced; out-of-date sentences in older lines go into one issue, not another round.
+
+**Verification**
+- Documents only. `find_invisible.py` on the changed files: 0 files with invisible characters.
+- The November 20 figures in the staging summary are copied from the L28 line of `docs/STATUS.md`; staging was not read again for them.
+- A local CI run started on `c9929cb5` was stopped when this round changed the head; nothing was posted for it.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review of the new head (round 5), a local CI run, the merge under the rule above.
+
+**Commit or PR**
+- PR #157, branch `docs/staging-details-applied`; this entry's commit follows `c9929cb5`.
