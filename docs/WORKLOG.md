@@ -5659,3 +5659,39 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #154, branch `feat/staging-made-up-details`: `814b5bde` (code) and the documents commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #154 review round 3 (staging made-up details, issue #132)
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `chooseSpec` replaces `specFor` (local: real details; staging: made-up, and `--profile pilot` refused; any other database: refused without `--profile pilot`); `parseArgs` and the usage line take `--profile pilot`; `isStagingTarget` refuses a query key other than one `sslmode`, and a fragment; `extraQueryKeys`, `connectOptions`, `isLocalHost`.
+- `packages/branch-setup/src/cli.ts`, `staging-cli.ts`: both refuse a URL with a query key other than `sslmode`; `staging:details` requires TLS for a remote host.
+- `packages/branch-setup/src/staging.ts`: the lock-order comment is corrected; the photo count is the number of photos, small versions not counted; one `attention` line with the number of audit rows and saved responses that hold earlier values.
+- `packages/branch-setup/src/index.ts`, `spec.ts` (a comment).
+- Tests: `packages/branch-setup/test/args.test.ts`; `tests/integration/db/staging-details.test.ts`, `branch-setup-cli.test.ts`.
+- Documents: `docs/DECISIONS.md` (D482), `docs/INFRASTRUCTURE.md`, `docs/pilot/LAUNCH_READINESS.md`, `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #154 at `21657369`: five findings, each checked against the code, all five acted on.
+- User, 2026-11-20, asked how to go on after the third round: "Fix all, review again (Recommended)".
+- User, 2026-11-20, on the audit rows that hold the old values: "Leave them, say so (Recommended)".
+- User, 2026-11-20, on whether writing the real details to a remote database needs an explicit switch: "Yes, explicit switch (Recommended)".
+- Claude's error, corrected: the round 2 text said the API locks the photo rows before the profile row. It locks the profile row first (`apps/api/src/branch-info/save.ts`), the same order as this command, so the two wait for each other and no deadlock follows from the order. The round 2 entry above and its commit carry the wrong sentence; the code comment and `docs/INFRASTRUCTURE.md` are corrected.
+- Round 1 dismissed the review's `?user=` route too quickly: postgres.js does not read `host` from the query, but it sends unknown query keys to the server in the startup message, where `user` and `database` replace the checked ones. Round 3 found it; the guard and both commands now refuse such a URL.
+
+**Verification**
+- The fixes were made by the Sonnet worker, test first; Claude read the diff and ran the tests again.
+- `vitest run --project domain packages/branch-setup/test`: 4 files, 151 tests passed.
+- `vitest run --project db` on `staging-details.test.ts`, `branch-setup.test.ts`, `branch-setup-cli.test.ts`, `review-demo.test.ts`: 4 files, 89 tests passed.
+- `typecheck`: exit 0.
+- The guard still answers true for the URL form in `packages/branch-setup/.env.op` and for this checkout's linked pooler URL, and false for the local stack.
+- Not done: nothing has run against staging. A real TLS connection to a remote host is not exercised by the tests; they check that the option reaches the database client.
+- A local CI run started on `21657369` was stopped when this round changed the head; nothing was posted for it.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review of the new head (round 4), the local CI run, then the merge question to the user.
+
+**Commit or PR**
+- PR #154, branch `feat/staging-made-up-details`: `b65effcb` (code) and the documents commit that holds this entry.

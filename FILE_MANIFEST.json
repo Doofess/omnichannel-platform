@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 391915,
-      "sha256": "9485667bed46a95593214825a9628770b89ac916c04b00a8ab083f90ec805522"
+      "bytes": 393023,
+      "sha256": "b4ebc664f321179814a9f3f95d1bd231cdcf3a31fd1772c67b753b13a27bf17b"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 40061,
-      "sha256": "c8a6541ec6871677efdae3133732ee9339cbec446205bdd723845fc794457654"
+      "bytes": 40554,
+      "sha256": "012c294b94aaf574765126d997a740adf338add2f7bf813bf8accbe91debf7a2"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 72623,
-      "sha256": "6a4e912c26a97c570ced08da484ad3de6a95726fae8b677d74930a1de69d733b"
+      "bytes": 72722,
+      "sha256": "d05953d2d393b8d8b3bbc7f9bba5dc15467aeaa149a3b916b6b8e15b5e055f60"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 831703,
-      "sha256": "a750ce85e5371f508f36dcc5949cdd4d838f45a43202741f78fc72492302f6be"
+      "bytes": 835204,
+      "sha256": "2996ffbd14e23eb27ace88e34cf55e050c70caacbe1f76f20dc3e898cb5b60cf"
     },
     {
       "path": "FILE_MANIFEST.json",
