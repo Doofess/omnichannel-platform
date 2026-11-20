@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TraineeColourSchema } from './colours.js';
 import { PHONE_E164 } from './requests.js';
 import { OkList } from './envelope.js';
 import { NAME_MAX } from './names.js';
@@ -77,6 +78,16 @@ export const Member = z.object({
    */
   name_he: z.string().optional(),
   name_en: z.string().optional(),
+  /**
+   * The trainer's own colour for this member (D469). Present only when the viewer acts as trainer and is the member's
+   * current trainer; `key` is null when none is set. Declared last so that the generated Kotlin constructor keeps its order.
+   */
+  trainee_colour: TraineeColourSchema.optional(),
+  /**
+   * The trainer's colour for the member's couple (D469), the same on both partners' bodies. Present only under the same
+   * condition as `trainee_colour` and only while the member has a live couple (`couple_id` not null).
+   */
+  couple_colour: TraineeColourSchema.optional(),
 });
 export type Member = z.output<typeof Member>;
 
@@ -234,8 +245,8 @@ export const FreeWorkoutBody = z.strictObject({
 export type FreeWorkoutBody = z.output<typeof FreeWorkoutBody>;
 
 /** A personal entry returns `package`; a couples entry returns `packages`: the requested member's row, then the partner's. */
-export const createPackageResultOf = <P extends z.ZodType>(pkg: P) =>
-  z.union([z.object({ package: pkg, member: Member }), z.object({ packages: z.tuple([pkg, pkg]), member: Member })]);
+export const createPackageResultOf = <P extends z.ZodType, M extends z.ZodType = typeof Member>(pkg: P, member: M = Member as unknown as M) =>
+  z.union([z.object({ package: pkg, member }), z.object({ packages: z.tuple([pkg, pkg]), member })]);
 export const CreatePackageResult = createPackageResultOf(Package);
 export type CreatePackageResult = z.output<typeof CreatePackageResult>;
 

@@ -195,6 +195,30 @@ describe('generated OpenAPI document', () => {
     const mine = doc.paths['/me/colours'].get.responses['200'].content['application/json'].schema.properties.data;
     expect(mine).toEqual({ $ref: '#/components/schemas/MyColours' });
   });
+  it('private colour PUTs have an acting role, no idempotency key and a 204', () => {
+    for (const path of ['/branches/{branch_id}/members/{id}/my-colour', '/branches/{branch_id}/couples/{id}/my-colour']) {
+      const op = doc.paths[path].put;
+      expect(JSON.stringify(op.parameters), path).toContain('XActingRole');
+      expect(JSON.stringify(op.parameters), path).not.toContain('IdempotencyKey');
+      expect(op.responses['204'], path).toEqual({ description: 'No content' });
+      expect(op.requestBody.content['application/json'].schema).toEqual({ $ref: '#/components/schemas/SetColourBody' });
+    }
+    expect(doc.paths['/branches/{branch_id}/members/{id}/my-colour'].put.operationId).toBe('setMemberColour');
+    expect(doc.paths['/branches/{branch_id}/couples/{id}/my-colour'].put.operationId).toBe('setCoupleColour');
+  });
+  it('AppointmentColour has inherited and the trainee and couple sources', () => {
+    const c = doc.components.schemas.AppointmentColour;
+    expect(c.properties.inherited['x-open-enum']).toBe(true);
+    expect(c.required).not.toContain('inherited');
+    expect(c.properties.source.enum).toEqual(expect.arrayContaining(['appointment', 'trainee', 'couple', 'type', 'default']));
+  });
+  it('Member.trainee_colour and Member.couple_colour refer to TraineeColour', () => {
+    const ref = { $ref: '#/components/schemas/TraineeColour' };
+    expect(doc.components.schemas.Member.properties.trainee_colour).toEqual(ref);
+    expect(doc.components.schemas.Member.properties.couple_colour).toEqual(ref);
+    expect(doc.components.schemas.Member.required ?? []).not.toContain('trainee_colour');
+    expect(JSON.stringify(doc.components.schemas.TraineeColour.properties.key)).toContain('"x-open-enum":true');
+  });
   it('Appointment.colour and TypeColour.colour share the AppointmentColour component', () => {
     const ref = { $ref: '#/components/schemas/AppointmentColour' };
     expect(doc.components.schemas.Appointment.properties.colour).toEqual(ref);

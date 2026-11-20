@@ -8,9 +8,18 @@ export type ColourKeyWire = z.output<typeof ColourKeySchema>;
 
 export const AppointmentColourSchema = z.object({
   key: ColourKeySchema,
-  source: z.enum(['appointment', 'type', 'default']),
+  source: z.enum(['appointment', 'trainee', 'couple', 'type', 'default']),
+  /**
+   * The colour the block has without the viewer's own pick for this appointment: the trainee or couple colour, the
+   * type colour or the kind default. Equal to `key` unless `source` is `appointment`. Optional for an older server.
+   */
+  inherited: ColourKeySchema.optional(),
 });
 export type AppointmentColour = z.output<typeof AppointmentColourSchema>;
+
+/** A trainer's private colour for a trainee or a couple (D469); `null` means none is set. */
+export const TraineeColourSchema = z.object({ key: ColourKeySchema.nullable() });
+export type TraineeColour = z.output<typeof TraineeColourSchema>;
 
 export const MyColoursResponseSchema = z.object({
   types: z.array(

@@ -26,4 +26,6 @@ data class Member(
     val version: Int,
     val name_he: String? = null,
     val name_en: String? = null,
+    val trainee_colour: TraineeColour? = null,
+    val couple_colour: TraineeColour? = null,
 )

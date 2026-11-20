@@ -9,6 +9,8 @@ import kotlinx.serialization.Serializable
 value class AppointmentColourSource(val value: String) {
     companion object {
         val APPOINTMENT = AppointmentColourSource("appointment")
+        val TRAINEE = AppointmentColourSource("trainee")
+        val COUPLE = AppointmentColourSource("couple")
         val TYPE = AppointmentColourSource("type")
         val DEFAULT = AppointmentColourSource("default")
     }
