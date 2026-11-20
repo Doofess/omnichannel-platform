@@ -97,7 +97,9 @@ import {
   type MembershipExpiryBody,
   type RegisterMemberBody,
   type UpdateClientNumberBody,
+  type UpdateMemberDetailsBody,
   type UpdateMemberNamesBody,
+  type UpdateStaffDetailsBody,
   type UpdateStaffNamesBody,
   type ReassignConsultantBody,
   type StandingSeries,
@@ -579,6 +581,8 @@ export function createApiClient(o: ApiClientOptions) {
       write('PATCH', `/branches/${e(branchId)}/members/${e(memberId)}/client-number`, Member, b, role, m),
     updateMemberNames: (branchId: string, memberId: string, b: UpdateMemberNamesBody, role: ActingRole, m?: Mutation): Promise<Member> =>
       write('PATCH', `/branches/${e(branchId)}/members/${e(memberId)}/names`, Member, b, role, m),
+    updateMemberDetails: (branchId: string, memberId: string, b: UpdateMemberDetailsBody, role: ActingRole, m?: Mutation): Promise<Member> =>
+      write('PATCH', `/branches/${e(branchId)}/members/${e(memberId)}/details`, Member, b, role, m),
     setMemberActivity: (branchId: string, memberId: string, b: ActivityBody, role: ActingRole, m?: Mutation): Promise<Member> =>
       write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/activity`, Member, b, role, m),
     setMembershipExpiry: (branchId: string, memberId: string, b: MembershipExpiryBody, role: ActingRole, m?: Mutation): Promise<Member> =>
@@ -683,6 +687,8 @@ export function createApiClient(o: ApiClientOptions) {
       write('POST', `/branches/${e(branchId)}/staff/${e(staffId)}/roles`, StaffRow, b, role, m),
     updateStaffNames: (branchId: string, staffId: string, b: UpdateStaffNamesBody, role: ActingRole, m?: Mutation): Promise<StaffRow> =>
       write('PATCH', `/branches/${e(branchId)}/staff/${e(staffId)}/names`, StaffRow, b, role, m),
+    updateStaffDetails: (branchId: string, staffId: string, b: UpdateStaffDetailsBody, role: ActingRole, m?: Mutation): Promise<StaffRow> =>
+      write('PATCH', `/branches/${e(branchId)}/staff/${e(staffId)}/details`, StaffRow, b, role, m),
     deactivateStaff: (branchId: string, staffId: string, b: DeactivateStaffBody, role: ActingRole, m?: Mutation): Promise<StaffRow> =>
       write('POST', `/branches/${e(branchId)}/staff/${e(staffId)}/deactivate`, StaffRow, b, role, m),
     purchases: (branchId: string, memberId: string, role: ActingRole): Promise<PurchaseHistory> =>

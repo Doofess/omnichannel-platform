@@ -24,6 +24,7 @@ export const purchases = (...a: Args<'purchases'>) => api().call('purchases', ..
 export const registerMember = (...a: Args<'registerMember'>) => api().call('registerMember', ...a);
 export const updateClientNumber = (...a: Args<'updateClientNumber'>) => api().call('updateClientNumber', ...a);
 export const updateMemberNames = (...a: Args<'updateMemberNames'>) => api().call('updateMemberNames', ...a);
+export const updateMemberDetails = (...a: Args<'updateMemberDetails'>) => api().call('updateMemberDetails', ...a);
 export const setMemberActivity = (...a: Args<'setMemberActivity'>) => api().call('setMemberActivity', ...a);
 export const setMembershipExpiry = (...a: Args<'setMembershipExpiry'>) => api().call('setMembershipExpiry', ...a);
 export const readMember = (...a: Args<'member'>) => api().call('member', ...a);

@@ -185,6 +185,19 @@ describe('add', () => {
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
   });
 
+  it('adds a staff member with phone and roles only (D466)', async () => {
+    const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'No name', ['trainer']) });
+    await ready(host);
+    const w = await openAdd(host);
+    await typeText(field(w, 'Phone'), '050-123 4567');
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    expect(w.querySelector('[data-testid="names-missing"]')).toBeNull();
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
+    expect(calls(call, 'createStaff')[0]![2]).toEqual({ phone_e164: '+972501234567', roles: ['trainer'] });
+  });
+
   it('add sends both names', async () => {
     const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
     await ready(host);
@@ -198,17 +211,17 @@ describe('add', () => {
     expect(calls(call, 'createStaff')[0]![2]).toEqual({ name_he: 'אדם חדש', name_en: 'New Person', phone_e164: '+972501234567', roles: ['trainer'] });
   });
 
-  it('sends the chosen form of address', async () => {
+  it('has no form-of-address choice and sends no form_of_address (D464)', async () => {
     const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
     await ready(host);
     const w = await openAdd(host);
     await fillAdd(w);
     await click(chip(w, 'trainer'));
-    await click(must(w.querySelector('[data-form="feminine"]'), 'form'));
+    expect(w.querySelector('[data-form]')).toBeNull();
     await press(w, 'Continue');
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
-    expect((calls(call, 'createStaff')[0]![2] as Record<string, unknown>).form_of_address).toBe('feminine');
+    expect(calls(call, 'createStaff')[0]![2]).not.toHaveProperty('form_of_address');
   });
 
   it('STAFF_PHONE_TAKEN returns to the form with its text', async () => {

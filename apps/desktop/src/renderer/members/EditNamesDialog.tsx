@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { checkNames, type NameCheck } from '@omni/client-core';
+import { checkNames, todayLocal, type NameCheck } from '@omni/client-core';
+import { isBirthDate, type Gender } from '@omni/client-core/details';
 import type { Member, StaffRow } from '@omni/api-contract';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
@@ -7,13 +8,14 @@ import { useSubmit } from '../app/useSubmit';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { GenderBirthFields } from '../ui/GenderBirthFields';
 import { NameFields } from '../ui/NameFields';
-import { updateStaffNames } from '../staff/api';
-import { updateMemberNames, type ActingRole } from './api';
+import { updateStaffDetails, updateStaffNames } from '../staff/api';
+import { updateMemberDetails, updateMemberNames, type ActingRole } from './api';
 import { useConflictBlock } from './useConflictBlock';
 import '../appointments/appointments.css';
 
-/** Whose names the dialog edits: a member (member page) or a staff row (staff list). Always the copy the page last read. */
+/** Whose details the dialog edits: a member (member page) or a staff row (staff list). Always the copy the page last read. */
 export type NamesSubject = { kind: 'member'; member: Member } | { kind: 'staff'; row: StaffRow };
 
 export type EditNamesDialogProps = {
@@ -30,12 +32,23 @@ export type EditNamesDialogProps = {
 const idOf = (s: NamesSubject) => (s.kind === 'member' ? s.member.id : s.row.staff_id);
 const versionOf = (s: NamesSubject) => (s.kind === 'member' ? s.member.version : s.row.version);
 const personOf = (s: NamesSubject) => (s.kind === 'member' ? s.member : s.row);
+const GENDER_VALUES: readonly string[] = ['male', 'female', 'other', 'prefer_not_to_say'];
+const storedGender = (g: string | null | undefined): Gender | null => (g && GENDER_VALUES.includes(g) ? (g as Gender) : null);
+
+type Body = {
+  names: { name_he: string | null; name_en: string | null } | null;
+  details: { gender: Gender | null; birth_date: string | null } | null;
+  version: number;
+};
 
 /**
- * Staff edit a person's Hebrew and English names (L16), gated by the caller (`members.edit_names` on the member page,
- * `staff.admin` within rank on a staff row). Both fields start from the stored names; an emptied one is sent as null and an
- * unchanged name is not checked again, so a legacy name stays. After a VERSION_CONFLICT the page reads the person again, the
- * input stays and the next press sends the new version under a new key.
+ * Staff edit a person's details (L16, D467): the Hebrew and English names, gender and birth date. There is no email or home
+ * address field: after the first sign-in only the person changes those. Gated by the caller (`members.edit_names` on the
+ * member page, `staff.admin` within rank on a staff row). Both name fields start from the stored names; an emptied one is
+ * sent as null and an unchanged name is not checked again, so a legacy name stays. One confirm sends the names first, when
+ * they changed, then the gender and birth date with the version the names call answered; a part that did not change is not
+ * sent. The second call has its own key, derived from the first, so a lost answer retries both under the same keys. After a
+ * VERSION_CONFLICT the page reads the person again, the input stays and the next press sends the new version.
  */
 export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, onClose }: EditNamesDialogProps) {
   const { t } = useLocale();
@@ -43,20 +56,38 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
   const person = personOf(subject);
   const [nameHe, setNameHe] = useState(person.name_he ?? '');
   const [nameEn, setNameEn] = useState(person.name_en ?? '');
+  const [gender, setGender] = useState<Gender | null>(storedGender(person.gender));
+  const [birth, setBirth] = useState(person.birth_date ?? '');
   const [shown, setShown] = useState<NameCheck | null>(null);
+  const [birthBad, setBirthBad] = useState(false);
   const finished = useRef(false);
   const { blocked, markConflict } = useConflictBlock(versionOf(subject));
 
-  const { submit, pending, failure, reset } = useSubmit<{ name_he: string | null; name_en: string | null; version: number }, unknown>(async (body, m) => {
-    const names = { name_he: body.name_he, name_en: body.name_en };
+  const { submit, pending, failure, reset } = useSubmit<Body, unknown>(async (body, m) => {
+    const conflict = (v: number) => {
+      markConflict(v);
+      onConflict();
+    };
+    let version = body.version;
+    if (body.names) {
+      const r =
+        subject.kind === 'member'
+          ? await updateMemberNames(branchId, idOf(subject), { ...body.names, expected_member_version: version }, role, m)
+          : await updateStaffNames(branchId, idOf(subject), { ...body.names, expected_version: version }, role, m);
+      if (!r.ok) {
+        if ('problem' in r && r.problem.code === 'VERSION_CONFLICT') conflict(body.version);
+        return r;
+      }
+      version = (r.data as { version: number }).version ?? version;
+      if (!body.details) return r;
+    }
+    const details = body.details!;
+    const key = { idempotencyKey: `${m.idempotencyKey}:details` };
     const r =
       subject.kind === 'member'
-        ? await updateMemberNames(branchId, idOf(subject), { ...names, expected_member_version: body.version }, role, m)
-        : await updateStaffNames(branchId, idOf(subject), { ...names, expected_version: body.version }, role, m);
-    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
-      markConflict(body.version);
-      onConflict();
-    }
+        ? await updateMemberDetails(branchId, idOf(subject), { ...details, expected_version: version }, role, key)
+        : await updateStaffDetails(branchId, idOf(subject), { ...details, expected_version: version }, role, key);
+    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') conflict(body.version);
     return r;
   });
 
@@ -67,10 +98,26 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
       onConflict();
       return;
     }
-    const check = checkNames({ he: nameHe, en: nameEn }, { he: person.name_he ?? null, en: person.name_en ?? null });
-    setShown(check);
-    if (!check.ok) return;
-    const r = await submit({ name_he: check.name_he, name_en: check.name_en, version: versionOf(subject) });
+    const stored = { he: person.name_he ?? null, en: person.name_en ?? null };
+    const namesChanged = nameHe.trim() !== (stored.he ?? '').trim() || nameEn.trim() !== (stored.en ?? '').trim();
+    const check = checkNames({ he: nameHe, en: nameEn }, stored);
+    // Names are checked only when they changed, so a member registered without a name can still get a gender.
+    setShown(namesChanged ? check : null);
+    const birthValue = birth.trim() === '' ? null : birth.trim();
+    const birthChanged = birthValue !== (person.birth_date ?? null);
+    const bad = birthChanged && birthValue !== null && !isBirthDate(birthValue, todayLocal().toString());
+    setBirthBad(bad);
+    if ((namesChanged && !check.ok) || bad) return;
+    const detailsChanged = gender !== storedGender(person.gender) || birthChanged;
+    if (!namesChanged && !detailsChanged) {
+      onClose();
+      return;
+    }
+    const r = await submit({
+      names: namesChanged ? { name_he: check.name_he, name_en: check.name_en } : null,
+      details: detailsChanged ? { gender, birth_date: birthValue } : null,
+      version: versionOf(subject),
+    });
     if (r?.ok) {
       finished.current = true;
       onDone();
@@ -84,7 +131,7 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
   return (
     <Dialog
       open
-      title={t('names.editTitle', { name: person.display_name })}
+      title={t('details.editTitle', { name: person.display_name })}
       onClose={close}
       closeDisabled={pending}
       actions={
@@ -107,6 +154,14 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
           onHe={(v) => (setNameHe(v), setShown(null))}
           onEn={(v) => (setNameEn(v), setShown(null))}
           shown={shown}
+        />
+        <GenderBirthFields
+          testIdPrefix="edit-details"
+          gender={gender}
+          birth={birth}
+          onGender={setGender}
+          onBirth={(v) => (setBirth(v), setBirthBad(false))}
+          birthError={birthBad ? 'details.birthDateInvalid' : null}
         />
       </div>
     </Dialog>

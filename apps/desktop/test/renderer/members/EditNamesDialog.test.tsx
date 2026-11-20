@@ -128,6 +128,79 @@ describe('the names dialog on the member page', () => {
   });
 });
 
+describe('the details dialog on the member page (D467)', () => {
+  it('is titled Edit details and offers names, gender and birth date but no email field', async () => {
+    const { host } = mountMember('manager', { name_en: 'Dana', gender: 'female', birth_date: '2000-06-15', email: 'dana@example.com' } as Partial<Member>);
+    await flush();
+    expect(id(host, 'member-edit-names')!.textContent).toBe('Edit details');
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    const d = dlg(host);
+    expect(d.getAttribute('aria-label')).toContain('details');
+    expect(id(d, 'edit-details-gender-female')!.getAttribute('aria-pressed')).toBe('true');
+    expect((id(d, 'edit-details-birth-date') as HTMLInputElement).value).toBe('2000-06-15');
+    expect(d.querySelector('input[type="email"], [data-testid*="email"]')).toBeNull();
+    expect(d.textContent).not.toContain('Email');
+  });
+
+  it('edit details dialog sends names then details with one expected_version chain', async () => {
+    const order: string[] = [];
+    const { host, call } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>, {
+      updateMemberNames: () => (order.push('names'), member({ id: 'M1', version: 4 })),
+      updateMemberDetails: () => (order.push('details'), member({ id: 'M1', version: 5 })),
+    });
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    await typeInto(id(dlg(host), 'edit-names-en'), 'Danny');
+    await click(id(dlg(host), 'edit-details-gender-female'));
+    await typeInto(id(dlg(host), 'edit-details-birth-date'), '2000-06-15');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(order).toEqual(['names', 'details']);
+    expect(calls(call, 'updateMemberNames')[0]!.slice(1, 4)).toEqual(['b1', 'M1', { name_he: null, name_en: 'Danny', expected_member_version: 3 }]);
+    expect(calls(call, 'updateMemberDetails')[0]!.slice(1, 4)).toEqual(['b1', 'M1', { gender: 'female', birth_date: '2000-06-15', expected_version: 4 }]);
+    const keys = [calls(call, 'updateMemberNames')[0]!, calls(call, 'updateMemberDetails')[0]!].map((c) => (c[c.length - 1] as { idempotencyKey: string }).idempotencyKey);
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+
+  it('only the details part changed: only the details endpoint is called, with the member version', async () => {
+    const { host, call } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>, { updateMemberDetails: () => member({ id: 'M1', version: 4 }) });
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    await click(id(dlg(host), 'edit-details-gender-other'));
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(calls(call, 'updateMemberNames')).toHaveLength(0);
+    expect(calls(call, 'updateMemberDetails')[0]!.slice(1, 4)).toEqual(['b1', 'M1', { gender: 'other', birth_date: null, expected_version: 3 }]);
+  });
+
+  it('a nameless member keeps both names empty while the gender changes', async () => {
+    const { host, call } = mountMember('manager', {} as Partial<Member>, { updateMemberDetails: () => member({ id: 'M1', version: 4 }) });
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    await click(id(dlg(host), 'edit-details-gender-male'));
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(calls(call, 'updateMemberNames')).toHaveLength(0);
+    expect(calls(call, 'updateMemberDetails')).toHaveLength(1);
+  });
+
+  it('a birth date in the future is refused in the dialog and nothing is sent', async () => {
+    const { host, call } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>);
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    await typeInto(id(dlg(host), 'edit-details-birth-date'), '2999-01-01');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(dlg(host).textContent).toContain('The birth date must be in the past.');
+    expect(calls(call, 'updateMemberDetails')).toHaveLength(0);
+  });
+});
+
 describe('the names dialog on a staff row', () => {
   const row = (staff_id: string, display_name: string, roles: string[], over: Partial<StaffRow> = {}): StaffRow =>
     ({ staff_id, staff_number: 1, display_name, phone_e164: '+972501110000', state: 'active', roles, version: 3, ...over }) as StaffRow;
@@ -153,5 +226,53 @@ describe('the names dialog on a staff row', () => {
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
     expect(calls(call, 'updateStaffNames')[0]!.slice(1, 4)).toEqual(['b1', 's2', { name_he: 'דנה', name_en: 'Dana', expected_version: 5 }]);
+  });
+});
+
+describe('the staff edit form (D467)', () => {
+  const srow = (over: Partial<StaffRow> = {}): StaffRow =>
+    ({ staff_id: 's2', staff_number: 1, display_name: 'Dana Coach', phone_e164: '+972501110000', state: 'active', roles: ['trainer'], version: 5, name_he: 'דנה', ...over }) as StaffRow;
+  const open = async (handlers: Record<string, Handler>, over: Partial<StaffRow> = {}) => {
+    const call = installApi({ staffList: () => ({ staff: [srow(over), srow({ staff_id: 's1', roles: ['manager'], display_name: 'Mia Boss' })] }), ...handlers });
+    const host = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Providers me={en}>
+          <StaffPage branchId="b1" role="vice_manager" ownStaffId="s1" />
+        </Providers>
+      </QueryClientProvider>,
+    );
+    await vi.waitFor(() => expect(host.querySelector('[data-staff="s2"]')).not.toBeNull());
+    await click(id(host, 'staff-names'));
+    await flush();
+    return { host, call };
+  };
+
+  it('staff edit sends gender and birth date to the details endpoint', async () => {
+    const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) });
+    await click(id(dlg(host), 'edit-details-gender-female'));
+    await typeInto(id(dlg(host), 'edit-details-birth-date'), '1990-02-03');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(calls(call, 'updateStaffNames')).toHaveLength(0);
+    expect(calls(call, 'updateStaffDetails')[0]!.slice(1, 4)).toEqual(['b1', 's2', { gender: 'female', birth_date: '1990-02-03', expected_version: 5 }]);
+  });
+
+  it('names then details chain the staff row version', async () => {
+    const { host, call } = await open({ updateStaffNames: () => srow({ version: 6 }), updateStaffDetails: () => srow({ version: 7 }) });
+    await typeInto(id(dlg(host), 'edit-names-en'), 'Dana');
+    await click(id(dlg(host), 'edit-details-gender-male'));
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ name_he: 'דנה', name_en: 'Dana', expected_version: 5 });
+    expect(calls(call, 'updateStaffDetails')[0]![3]).toEqual({ gender: 'male', birth_date: null, expected_version: 6 });
+  });
+
+  it('the staff edit form has no email or home address field', async () => {
+    const { host } = await open({}, { gender: 'female', birth_date: '1990-02-03', email: 'dana@example.com', home_address: 'Dizengoff 1' });
+    const d = dlg(host);
+    expect(d.querySelector('input[type="email"], [data-testid*="email"], [data-testid*="address"]')).toBeNull();
+    expect(d.textContent).not.toContain('Email');
+    expect(d.textContent).not.toContain('Home address');
+    expect(d.textContent).not.toContain('dana@example.com');
   });
 });

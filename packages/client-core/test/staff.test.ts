@@ -47,6 +47,7 @@ describe('staffPowers', () => {
       setsActivity: 'members.activity',
       editsClientNumber: 'members.edit_client_number',
       editsNames: 'members.edit_names',
+      registersMembers: 'members.register',
       managesStanding: 'standing.manage_any',
       managesAvailability: 'availability.manage_any',
       staffAdmin: 'staff.admin',
@@ -69,6 +70,13 @@ describe('staffPowers', () => {
     for (const role of STAFF_ROLES) expect(staffPowers(perms(role), role).editsNames, role).toBe(true);
     expect(staffPowers([], 'trainer').editsNames).toBe(false);
     expect(staffPowers(undefined, 'member').editsNames).toBe(false);
+  });
+
+  it('registersMembers: the D466 roles only (a trainer, a consultant and the fitness manager do not)', () => {
+    for (const role of STAFF_ROLES) expect(staffPowers(perms(role), role).registersMembers, role).toBe(can(role, 'members.register'));
+    expect(staffPowers(perms('trainer'), 'trainer').registersMembers).toBe(false);
+    expect(staffPowers(perms('receptionist'), 'receptionist').registersMembers).toBe(true);
+    expect(staffPowers([], 'manager').registersMembers).toBe(false);
   });
 
   it('gives all false for undefined permissions', () => {

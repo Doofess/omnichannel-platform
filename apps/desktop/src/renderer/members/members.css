@@ -350,3 +350,24 @@
     background: color-mix(in oklch, var(--text) 8%, transparent);
   }
 }
+
+/* The optional details of the register dialog: a quiet disclosure, the same surface as the form around it. */
+.reg-more {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: var(--space-s);
+}
+.reg-more > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+}
+.reg-more > summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.reg-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding-block-start: var(--space-m);
+}

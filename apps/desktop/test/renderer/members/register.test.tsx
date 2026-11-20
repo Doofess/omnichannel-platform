@@ -49,14 +49,48 @@ const confirm = (host: HTMLElement) => click(id(host, 'register-confirm'));
 const text = (host: HTMLElement) => host.textContent ?? '';
 
 describe('RegisterMemberDialog', () => {
-  it('continue with a blank name, an unreadable phone or a three-digit client number marks the fields and stays on the form', async () => {
+  it('continue with an unreadable phone or a three-digit client number marks the fields and stays on the form; a blank name is no error (D466)', async () => {
     const { host } = mount('manager');
     await typeInto(id(host, 'register-client'), '123');
     await typeInto(id(host, 'register-phone'), 'abc');
     await click(id(host, 'register-continue'));
     expect(id(host, 'register-confirm')).toBeNull();
     expect(host.querySelectorAll('[aria-invalid="true"]').length).toBe(2);
-    expect(text(host)).toContain('Enter a name in Hebrew or in English.');
+    expect(text(host)).not.toContain('Enter a name in Hebrew or in English.');
+  });
+
+  it('a receptionist registers with phone and client number only', async () => {
+    const { host, call } = mount('receptionist');
+    await typeInto(id(host, 'register-phone'), '052-123-4567');
+    await typeInto(id(host, 'register-client'), '12345');
+    await click(id(host, 'register-continue'));
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'registerMember')[0]![2]).toEqual({ phone_e164: '+972521234567', client_number: '12345' });
+  });
+
+  it('the more-details group sends gender, birth date and email', async () => {
+    const { host, call } = mount('manager');
+    await fill(host);
+    expect(text(host)).toContain('More details (optional)');
+    await click(id(host, 'register-gender-female'));
+    await typeInto(id(host, 'register-birth-date'), '2000-06-15');
+    await typeInto(id(host, 'register-email'), ' dana@example.com ');
+    await click(id(host, 'register-continue'));
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'registerMember')[0]![2]).toEqual({ ...BODY, gender: 'female', birth_date: '2000-06-15', email: 'dana@example.com' });
+  });
+
+  it('a bad email or a birth date in the future is marked and nothing moves on', async () => {
+    const { host } = mount('manager');
+    await fill(host);
+    await typeInto(id(host, 'register-birth-date'), '2999-01-01');
+    await typeInto(id(host, 'register-email'), 'not-an-email');
+    await click(id(host, 'register-continue'));
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(text(host)).toContain('The birth date must be in the past.');
+    expect(text(host)).toContain('The email address is not valid.');
   });
 
   it('sends name_he and name_en', async () => {
@@ -105,14 +139,14 @@ describe('RegisterMemberDialog', () => {
     expect(onRegistered).toHaveBeenCalledWith(fresh);
   });
 
-  it('the chosen form of address goes with the body', async () => {
+  it('there is no form-of-address choice and the body never carries form_of_address (D464)', async () => {
     const { host, call } = mount('manager');
     await fill(host);
-    await click(host.querySelector('[data-form="feminine"]'));
+    expect(host.querySelector('[data-form]')).toBeNull();
     await click(id(host, 'register-continue'));
     await confirm(host);
     await flush();
-    expect(calls(call, 'registerMember')[0]![2]).toEqual({ ...BODY, form_of_address: 'feminine' });
+    expect(calls(call, 'registerMember')[0]![2]).not.toHaveProperty('form_of_address');
   });
 
   it('activate now sends register, then activity with the answered version and the fixed reason', async () => {

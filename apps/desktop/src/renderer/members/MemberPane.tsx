@@ -2,6 +2,7 @@ import type { StaffPowers } from '@omni/client-core/staff';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Appointment, Member } from '@omni/api-contract';
 import { formatPhone, formatRange, localDate } from '@omni/client-core';
+import type { Gender } from '@omni/client-core/details';
 import type { RequestPowers } from '@omni/client-core/requests';
 import type { SalesPowers } from '@omni/client-core/sales';
 import { useFailureText, type Failure } from '../app/failure';
@@ -12,6 +13,7 @@ import { useDateText } from '../calendar/dates';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { GENDER_KEY } from '../ui/GenderBirthFields';
 import { Spinner } from '../ui/Spinner';
 import type { StaffRole } from '../app/actingRole';
 import { MemberDialogs, type MemberAction } from './MemberDialogs';
@@ -110,8 +112,9 @@ export function MemberPane({
   // Names (L16): `members.edit_names`; a trainer only for their own trainees (the server answers NOT_FOUND otherwise).
   const canEditNames = staff.editsNames && (role !== 'trainer' || (ownStaffId != null && trainer?.staff_id === ownStaffId));
 
-  const formKey = { masculine: 'account.form.masculine', feminine: 'account.form.feminine', prefer_not_to_say: 'account.form.preferNotToSay' } as const;
-  const form = member.form_of_address ? formKey[member.form_of_address as keyof typeof formKey] : undefined;
+  // Gender and age come with every member a staff viewer can see; the birth date and email only for the D467 reach. The pane
+  // shows what the document carries and never decides who may see it.
+  const genderKey = member.gender ? GENDER_KEY[member.gender as Gender] : undefined;
 
   return (
     <article className="mp" data-testid="member-pane">
@@ -137,9 +140,24 @@ export function MemberPane({
         <p className="mp-line">
           <bdi dir="ltr">{formatPhone(member.phone_e164)}</bdi>
         </p>
-        {form ? (
-          <p className="mp-line">
-            {t('account.form.label')}: {t(form)}
+        {genderKey ? (
+          <p className="mp-line" data-testid="member-gender">
+            {t('details.gender')}: {t(genderKey)}
+          </p>
+        ) : null}
+        {member.age != null ? (
+          <p className="mp-line" data-testid="member-age">
+            {t('memberCard.age', { n: member.age })}
+          </p>
+        ) : null}
+        {member.birth_date ? (
+          <p className="mp-line" data-testid="member-birth-date">
+            {t('details.birthDate')}: {dates.long(parseDay(member.birth_date))}
+          </p>
+        ) : null}
+        {member.email ? (
+          <p className="mp-line" data-testid="member-email">
+            {t('details.email')}: <bdi dir="ltr">{member.email}</bdi>
           </p>
         ) : null}
         {member.membership_expires_on ? <p className="mp-line">{t('member.expires', { date: dates.long(parseDay(member.membership_expires_on)) })}</p> : null}
@@ -158,7 +176,7 @@ export function MemberPane({
         {canEditNames ? (
           <div className="mp-row">
             <Button icon="edit" data-testid="member-edit-names" onClick={ask({ kind: 'names' })}>
-              {t('names.edit')}
+              {t('details.edit')}
             </Button>
           </div>
         ) : null}
