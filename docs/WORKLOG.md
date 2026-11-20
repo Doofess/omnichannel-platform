@@ -5751,3 +5751,29 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #157, branch `docs/staging-details-applied`, the commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #157 review round 2 (the record of the staging apply)
+
+**Changed**
+- `docs/DECISIONS.md`: D482 item (5) is rewritten in the past tense (it no longer says the apply is still to come), and its pause-and-restore sentence says "expected, not tried".
+- `docs/STATUS.md`: the D447-D448 line says what was planned and what happened instead; the "D482 built" line points to the line after it.
+- `docs/INFRASTRUCTURE.md`: the result of the apply and the instructions for running the commands again are two paragraphs; `apply` is described as needed only when a `plan` shows a `change`.
+- `docs/pilot/DESKTOP_RELEASE.md`: says plainly that the real branch record was readable without sign-in on the staging host from when staging was running again until the apply, and that the apply recalls nothing fetched in that time.
+- `FILE_MANIFEST.json`.
+
+**Decision source**
+- `/code-review high` of PR #157 at `42d50f63`: six findings, each checked against the documents, all six fixed.
+- When exactly the staging project was restored is not known here: the user said on November 19, 2026 that it was not paused. The documents therefore say "by November 19".
+
+**Verification**
+- Documents only. `find_invisible.py` on the changed files: 0 files with invisible characters.
+- A local CI run started on `42d50f63` was stopped when this round changed the head; nothing was posted for it.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review of the new head (round 3), a local CI run, then the merge question to the user.
+
+**Commit or PR**
+- PR #157, branch `docs/staging-details-applied`, the commit that holds this entry.
