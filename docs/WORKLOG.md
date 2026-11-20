@@ -5695,3 +5695,33 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #154, branch `feat/staging-made-up-details`: `b65effcb` (code) and the documents commit that holds this entry.
+
+## November 20, 2026 — Claude — PR #154 merged; made-up branch details applied to staging; issue #132 closed
+
+**Changed**
+- Staging database (`gymbro-staging`): the pilot organization's name, the branch's names and WhatsApp number and the branch profile (address, phones, map pin, place id) now hold the made-up values of `STAGING`. Opening hours and special dates are as they were.
+- Documents: `docs/DECISIONS.md` (D482: applied), `docs/INFRASTRUCTURE.md`, `docs/pilot/DESKTOP_RELEASE.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+- GitHub: PR #154 merged as `c3fe86d4`; issue #155 (five hardening points for the operator commands) and issue #156 (the Windows app 0.2.0 leftovers moved from #132) opened; issue #132 closed.
+
+**Decision source**
+- Review round 4 of PR #154 at `27359842`: no bug, five hardening points. User, 2026-11-20: "Stop here, open an issue (Recommended)". The five are recorded as not changed, each with its reason, in the review comment on the PR, and listed in issue #155.
+- User, 2026-11-20, on the merge with GitHub Actions blocked by billing: "Bypass after local CI (Recommended)".
+- User, 2026-11-20, shown the dry-run report (three `change` lines, no photos, no other public branch, no audit rows): "Yes, apply now (Recommended)".
+
+**Verification**
+- Local run of the CI `check` steps on `27359842` after `supabase db reset`: `typecheck` 0, `test:hooks` 0, `test` 1151 of 1152 (the one failure is `packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`, which fails only in a worktree under the repository folder), `test:desktop` 1504 of 1504, `test:db` 1550 of 1550, `test:api` 1899 of 1899. Posted on the PR.
+- `staging:details plan` against staging: `change organization name`, `change branch names and WhatsApp number`, `change branch profile (address, phones, map pin, place id, photo links)`, `keep branch photos (0 retired)`; no `attention` line.
+- `staging:details apply`: the same four lines and `Done.`, exit 0. A second `plan`: four `keep` lines.
+- `GET https://gymbro-api-staging.vercel.app/api/v1/public/branches`: 200, one branch, `name_he` "סניף לדוגמה", `name_en` "Example Branch".
+- `GET …/api/v1/public/branches/58f26f81-aa11-4fc0-86d5-c71b0c313e2c`: 200; the made-up address in both languages, WhatsApp `+12025550123`, `customer_service` null, `location` null, `map_links` null, `background` null, `gallery` empty, the regular hours as before (Sun–Thu 06:00–23:00, Fri 07:00–17:00, Sat 08:00–13:00 and 17:00–22:00).
+- `branch-setup plan --confirm 58f26f81` against staging: `Profile: staging (made-up details, D448)` and `keep` on all eight lines.
+- Not checked: the staging Android build and the Windows app were not opened to see the new names on screen.
+
+**Open questions**
+- None. The demo branch is not in the public list; issue #153 is about its public page answering 404, and the cause was not looked into here.
+
+**Next action**
+- Issue #155 and issue #156 when the user picks them up; the change list continues with L26.
+
+**Commit or PR**
+- Branch `docs/staging-details-applied`, the documents commit that holds this entry.
