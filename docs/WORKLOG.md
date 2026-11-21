@@ -6498,3 +6498,26 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-155-branch-setup`, PR #171.
+
+## November 21, 2026 — Claude — Issue #170: the Windows update log keeps its lines when the roll fails
+
+**Changed**
+- `apps/desktop/src/main/updateLog.ts`: the roll to `<file>.old` has its own `try`. When the rename fails (another process holding the old file for a moment, EPERM or EBUSY on Windows), the line is still appended, the file goes over its cap for a while, and the next write tries the roll again. Before, the rename and the append shared one `try`, so every line was lost until a roll succeeded.
+- `apps/desktop/test/main/updateLog.test.ts`: a new test makes the `.old` path a directory, so every roll fails, and checks that all twenty lines are written; once the path is free, the next write rolls the oversized file and starts a new one with that line alone. The cap test no longer asserts an exact size bound (a held roll lets the file pass its cap on purpose, which made it fail at random under load); it checks the roll, the `.old` file and the last line.
+- `docs/STATUS.md`: a line for this issue, and the #155 line corrected: since review rounds 3 and 4 of PR #171, `branch-setup` refuses a tunnel with or without `--profile pilot`, where the line still said it gets the remote rules.
+
+**Decision source**
+- Issue #170 (found by a desktop test that failed once in a local CI run for PR #169); the user, 2026-11-21 (AskUserQuestion): "Next, after #155 (Recommended)", a pull request of its own. The fix is the one the issue proposed. No new rule.
+- Android (D431): not paired. The phone app has no update log of its own (Play installs its updates); nothing in `apps/android/app/src/main` rolls a log file.
+
+**Verification**
+- The new test against the old `updateLog.ts`: `Tests 1 failed | 3 passed (4)` (`expected '... INFO line 0 …' to contain 'line 3 '`); with the fix `Tests 4 passed (4)`, ten runs in a row `10 × Tests 4 passed (4)`; `pnpm typecheck` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- The pre-merge review, the local run of ci.yml's steps and the merge by admin bypass; then issue #153.
+
+**Commit or PR**
+- Branch `fix/issue-170-update-log`.
