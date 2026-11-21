@@ -16,7 +16,12 @@ export type TemplateVersion = (typeof READABLE_VERSIONS)[number];
 const memberColumns = (version: TemplateVersion): readonly Column[] =>
   version === 1 ? MEMBER_COLUMNS : version === 2 ? MEMBER_COLUMNS_V2 : MEMBER_COLUMNS_V3;
 
-export type ImportFileErrorCode = 'not_a_workbook' | 'sheet_missing' | 'template_version' | 'header_mismatch';
+export type ImportFileErrorCode =
+  | 'not_a_workbook'
+  | 'sheet_missing'
+  | 'template_version'
+  | 'template_outdated'
+  | 'header_mismatch';
 
 export class ImportFileError extends Error {
   readonly code: ImportFileErrorCode;
@@ -121,4 +126,24 @@ export async function readWorkbook(bytes: Uint8Array): Promise<RawWorkbook> {
     members: readRows(members, memberColumns(templateVersion)),
     packages: readRows(packages, PACKAGE_COLUMNS),
   };
+}
+
+/** The version a filled file must have: the only one with the `gender` column, which every row needs (D468). */
+export const CURRENT_VERSION: TemplateVersion = 3;
+
+/** What the operator is told when a file of an older version is refused. */
+export const OUTDATED_HINT =
+  `Gender is required in every row, so a version ${CURRENT_VERSION} file is needed: ` +
+  'write a new template with "member-import template --out <file>" and copy the rows into it.';
+
+/**
+ * `readWorkbook` for the commands that take a filled file. A version 1 or 2 file still parses, but none of its rows could
+ * pass validation, so it is refused once, as a file (`template_outdated`), instead of row by row.
+ */
+export async function readCurrentWorkbook(bytes: Uint8Array): Promise<RawWorkbook> {
+  const raw = await readWorkbook(bytes);
+  if (raw.templateVersion !== CURRENT_VERSION) {
+    throw new ImportFileError('template_outdated', `This file uses template version ${raw.templateVersion}. ${OUTDATED_HINT}`);
+  }
+  return raw;
 }

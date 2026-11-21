@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readWorkbook } from '../src/reader.js';
+import { readCurrentWorkbook, readWorkbook } from '../src/reader.js';
 import { MEMBER_COLUMNS, SHEET } from '../src/template-v1.js';
 import { MEMBER_COLUMNS_V2 } from '../src/template-v2.js';
 import { MEMBER_COLUMNS_V3 } from '../src/template-v3.js';
@@ -270,5 +270,30 @@ describe('readWorkbook', () => {
     expect(members[0]!.cells.trainer_no).toEqual({ kind: 'number', value: 12 });
     expect(members[0]!.cells.membership_expires_on).toEqual({ kind: 'date', date: new Date(Date.UTC(2026, 1, 28)) });
     expect(members[0]!.cells.consultant_no).toEqual({ kind: 'error' });
+  });
+});
+
+describe('readCurrentWorkbook', () => {
+  it('refuses_a_v1_and_a_v2_file_as_outdated', async () => {
+    // D468: gender is required in every row and only version 3 has the column, so an older file is refused once, as a file.
+    for (const version of [1, 2]) {
+      const bytes = await buildWorkbook([], [], { version });
+      await expect(readCurrentWorkbook(bytes), `v${version}`).rejects.toMatchObject({
+        name: 'ImportFileError',
+        code: 'template_outdated',
+      });
+    }
+  });
+
+  it('reads_a_v3_file', async () => {
+    const read = await readCurrentWorkbook(await buildWorkbook([], [], { version: 3 }));
+    expect(read.templateVersion).toBe(3);
+  });
+
+  it('keeps_the_other_file_errors', async () => {
+    await expect(readCurrentWorkbook(new Uint8Array([1, 2, 3, 4]))).rejects.toMatchObject({ code: 'not_a_workbook' });
+    await expect(readCurrentWorkbook(await buildWorkbook([], [], { version: 4 }))).rejects.toMatchObject({
+      code: 'template_version',
+    });
   });
 });
