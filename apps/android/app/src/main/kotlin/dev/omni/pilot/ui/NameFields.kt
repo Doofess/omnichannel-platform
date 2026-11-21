@@ -30,6 +30,8 @@ fun NameFields(
     /** A field that cannot be edited (a name the account confirmed once, D467) shows its value disabled. */
     heEnabled: Boolean = true,
     enEnabled: Boolean = true,
+    /** The "fill in at least one of the two" line: off where both names are optional (register, staff add). */
+    hint: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OmniTextField(
@@ -41,6 +43,6 @@ fun NameFields(
             error = enError?.let { str(it) }, modifier = Modifier.testTag("$prefix-en"), enabled = enEnabled,
         )
         if (missing) Text(str(K.NAMES_ONE_REQUIRED), color = LocalOmniColors.current.danger, modifier = Modifier.testTag("names-missing"))
-        MutedText(str(K.NAMES_HINT))
+        if (hint) MutedText(str(K.NAMES_HINT))
     }
 }

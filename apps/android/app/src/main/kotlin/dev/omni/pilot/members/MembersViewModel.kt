@@ -63,9 +63,12 @@ class MembersViewModel(
     /** The "inactive only" filter is offered to the roles holding `members.activity` (D335, D345). */
     val mayFilterInactive: Boolean get() = acting.staff.setsActivity
 
-    /** Opens the register window (every staff role); an open one is kept. [activationReason] is the fixed reason text of "activate now". */
+    /** `members.register` (D466): receptionists and managers; a trainer, a consultant and the fitness manager do not register. */
+    val mayRegister: Boolean get() = role.isStaff() && acting.staff.registersMembers
+
+    /** Opens the register window ([mayRegister] only); an open one is kept. [activationReason] is the fixed reason text of "activate now". */
     fun openRegister(activationReason: () -> String) {
-        if (!role.isStaff()) return
+        if (!mayRegister) return
         _register.update { it ?: RegisterMemberModel(api, acting, scope, acting.staff.setsActivity, activationReason) }
     }
 

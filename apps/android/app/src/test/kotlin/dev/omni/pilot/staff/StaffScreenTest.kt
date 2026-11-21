@@ -338,4 +338,31 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { fake.requestsTo("PATCH", "$STAFF/s2/names").isNotEmpty() }
         assertTrue(fake.requestsTo("PATCH", "$STAFF/s2/names")[0].body.contains("\"expected_version\":5"))
     }
+
+    @Test fun `the staff edit form has no email or home address field`() {
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 5, nameHe = "אבי")))
+        show(ActingRole.vice_manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-names").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("edit-names-dialog") }
+        assertTrue(exists("edit-details-gender-male") && exists("edit-details-birth-date"))
+        assertFalse(exists("edit-details-email"))
+        assertFalse(exists("edit-details-address"))
+    }
+
+    @Test fun `staff edit sends gender and birth date to the details endpoint`() {
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 5, nameHe = "אבי")))
+        fake.on("PATCH", "$STAFF/s2/details", Answer.ok(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 6, gender = "male", birthDate = "1990-01-31")))
+        show(ActingRole.vice_manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-names").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("edit-names-dialog") }
+        tap("edit-details-gender-male")
+        type("edit-details-birth-date", "31011990")
+        tap("edit-names-confirm")
+        rule.waitUntil(5_000) { fake.requestsTo("PATCH", "$STAFF/s2/details").isNotEmpty() }
+        val body = fake.requestsTo("PATCH", "$STAFF/s2/details")[0].body
+        assertTrue(body, body.contains("\"gender\":\"male\"") && body.contains("\"birth_date\":\"1990-01-31\"") && body.contains("\"expected_version\":5"))
+        assertTrue("no names call when the names did not change", fake.requestsTo("PATCH", "$STAFF/s2/names").isEmpty())
+    }
 }

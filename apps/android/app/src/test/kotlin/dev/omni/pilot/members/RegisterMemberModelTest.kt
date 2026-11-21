@@ -3,7 +3,6 @@ package dev.omni.pilot.members
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.OmniJson
 import dev.omni.pilot.api.model.ActivityBody
-import dev.omni.pilot.api.model.FormOfAddress
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.RegisterMemberBody
 import dev.omni.pilot.appointments.ActingContext
@@ -49,16 +48,18 @@ class RegisterMemberModelTest {
 
     private fun member(active: Boolean, version: Int): Member = OmniJson.json.decodeFromString(Member.serializer(), row(active, version))
 
+    // 2026-06-15 12:00 in Asia/Jerusalem.
+    private val today = java.time.ZonedDateTime.of(2026, 6, 15, 12, 0, 0, 0, dev.omni.pilot.calendar.JerusalemTime.ZONE).toInstant().toEpochMilli()
+
     private fun model(mayActivate: Boolean = true, role: ActingRole = ActingRole.manager) =
         RegisterMemberModel(
-            fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), mayActivate, { reason }, { "key-${keys++}" },
+            fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), mayActivate, { reason }, { "key-${keys++}" }, { today },
         )
 
-    private fun RegisterMemberModel.fill(phone: String = "052-123 4567", client: String = "12345", form: String? = null) {
+    private fun RegisterMemberModel.fill(phone: String = "052-123 4567", client: String = "12345") {
         setNameEn("  Dana Levi ")
         setPhone(phone)
         setClientNumber(client)
-        if (form != null) setForm(form)
         next()
     }
 
@@ -72,19 +73,17 @@ class RegisterMemberModelTest {
     private fun body(path: String, i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
     private fun keyOf(path: String, i: Int) = fake.requestsTo("POST", path)[i].headers["idempotency-key"]
 
-    @Test fun `next with a blank name, an unreadable phone or a three-digit client number marks those fields and stays on the form`() {
+    @Test fun `next with an unreadable phone or a three-digit client number marks those fields, and a blank name is no error`() {
         val m = model()
         m.setNameEn("   ")
         m.setPhone("12345")
         m.setClientNumber("123")
         m.next()
         val s = m.state.value
-        assertTrue(s.namesMissing)
+        assertFalse("names are optional", s.namesMissing)
         assertTrue(s.phoneError)
         assertEquals("CLIENT_NUMBER_INVALID", s.clientNumberError)
         assertFalse(s.confirming)
-        m.setNameEn("Dana")
-        assertFalse("typing clears the line", m.state.value.namesMissing)
         m.confirm()
         assertEquals("nothing goes before the confirmation", 0, fake.requests.size)
     }
@@ -105,13 +104,78 @@ class RegisterMemberModelTest {
         assertFalse("display_name" in b)
     }
 
-    @Test fun both_empty_shows_one_required() {
-        val m = model()
+    @Test fun `both names empty registers with phone and client number only`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val m = model(mayActivate = false)
         m.setPhone("052-123 4567")
         m.setClientNumber("12345")
         m.next()
-        assertTrue(m.state.value.namesMissing)
+        assertFalse(m.state.value.namesMissing)
+        assertTrue(m.state.value.confirming)
+        m.press()
+        assertEquals("""{"phone_e164":"+972521234567","client_number":"12345"}""", fake.requestsTo("POST", list).single().body)
+    }
+
+    @Test fun `a typed bad Latin name in the English field is refused`() {
+        val m = model()
+        m.setNameEn("Dana דנה")
+        m.setPhone("052-123 4567")
+        m.setClientNumber("12345")
+        m.next()
+        assertEquals(K.NAMES_EN_LETTERS, m.state.value.enError)
         assertFalse(m.state.value.confirming)
+    }
+
+    @Test fun `more details go in the body, the birth date as ISO and the email trimmed`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val m = model(mayActivate = false)
+        m.fill()
+        m.back()
+        m.setGender("female")
+        m.setBirthDate("15/06/2000")
+        m.setEmail("  dana@example.com ")
+        m.next()
+        assertTrue(m.state.value.confirming)
+        m.press()
+        val b = body(list)
+        assertEquals("female", b["gender"]!!.jsonPrimitive.content)
+        assertEquals("2000-06-15", b["birth_date"]!!.jsonPrimitive.content)
+        assertEquals("dana@example.com", b["email"]!!.jsonPrimitive.content)
+        assertFalse("form_of_address" in b)
+    }
+
+    @Test fun `a bad birth date and a bad email are refused with their keys`() {
+        val m = model()
+        m.setPhone("052-123 4567")
+        m.setClientNumber("12345")
+        m.setBirthDate("15/06/2027")
+        m.setEmail("not-an-email")
+        m.next()
+        assertEquals(K.DETAILS_BIRTH_DATE_INVALID, m.state.value.birthError)
+        assertEquals(K.DETAILS_EMAIL_INVALID, m.state.value.emailError)
+        assertFalse(m.state.value.confirming)
+        m.setBirthDate("31/02/1990")
+        m.setEmail("")
+        m.next()
+        assertEquals("a date that does not exist", K.DETAILS_BIRTH_DATE_INVALID, m.state.value.birthError)
+        assertNull(m.state.value.emailError)
+        m.setBirthDate("")
+        m.next()
+        assertTrue("blank details are fine", m.state.value.confirming)
+    }
+
+    @Test fun `pressing the chosen gender again clears it`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val m = model(mayActivate = false)
+        m.setGender("other")
+        m.setGender("other")
+        assertNull(m.state.value.gender)
+        m.fill()
+        m.press()
+        assertFalse("gender" in body(list))
     }
 
     @Test fun latin_in_hebrew_field_errors() {
@@ -142,29 +206,17 @@ class RegisterMemberModelTest {
         assertEquals("12345", m.state.value.clientNumber)
     }
 
-    @Test fun `confirm sends the trimmed name, the E164 phone, the client number and the chosen form`() = runBlocking {
+    @Test fun `confirm sends the trimmed name, the E164 phone and the client number, and never a form of address`() = runBlocking {
         fake.on("POST", list, answered())
         fake.on("GET", one, answered())
         val m = model(mayActivate = false)
-        m.fill(form = "feminine")
+        m.fill()
         assertTrue(m.state.value.confirming)
         m.press()
         val sent = OmniJson.json.decodeFromString(RegisterMemberBody.serializer(), fake.requestsTo("POST", list).single().body)
-        assertEquals(RegisterMemberBody(name_en = "Dana Levi", phone_e164 = "+972521234567", client_number = "12345", form_of_address = FormOfAddress.feminine), sent)
-        assertEquals("manager", fake.requestsTo("POST", list).single().headers["x-acting-role"])
-    }
-
-    @Test fun `without a form the field is null, and picking the form again clears it`() = runBlocking {
-        fake.on("POST", list, answered())
-        fake.on("GET", one, answered())
-        val m = model(mayActivate = false)
-        m.setForm("feminine")
-        m.setForm("feminine")
-        assertNull(m.state.value.form)
-        m.fill()
-        m.press()
+        assertEquals(RegisterMemberBody(name_en = "Dana Levi", phone_e164 = "+972521234567", client_number = "12345"), sent)
         assertFalse("form_of_address" in body(list))
-        assertEquals(RegisterMemberBody(name_en = "Dana Levi", phone_e164 = "+972521234567", client_number = "12345"), OmniJson.json.decodeFromString(RegisterMemberBody.serializer(), fake.requestsTo("POST", list).single().body))
+        assertEquals("manager", fake.requestsTo("POST", list).single().headers["x-acting-role"])
     }
 
     @Test fun `without activate now one write goes and the new member opens`() = runBlocking {

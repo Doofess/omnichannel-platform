@@ -29,7 +29,6 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.LazyScreen
 import dev.omni.pilot.ui.MutedText
-import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.OmniButton
@@ -56,8 +55,8 @@ fun MembersScreen(vm: MembersViewModel, role: ActingRole, onOpen: (Member) -> Un
     // Items in a fixed order: register, switches, search, error, none, then the rows and load more. Rows keep the
     // booking search's bordered surfaces, 8 dp apart.
     LazyScreen(title = str(K.MEMBERS_TITLE), icon = AppIcons.Users, spacing = 8.dp, listTag = "members-list", modifier = modifier.testTag("members")) {
-        // Register is for every staff role, a trainer with no own card included.
-        if (role.isStaff()) {
+        // Register is for the D466 roles (members.register): receptionists and managers, not trainers or consultants.
+        if (vm.mayRegister) {
             item(key = "register") {
                 OmniButton(str(K.MEMBER_ADMIN_REGISTER), onClick = { vm.openRegister { activationReason } }, modifier = Modifier.testTag("members-register"), icon = AppIcons.Plus)
             }

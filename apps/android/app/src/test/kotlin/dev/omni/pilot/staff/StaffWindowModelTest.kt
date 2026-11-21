@@ -66,13 +66,13 @@ class StaffWindowModelTest {
         assertFalse("manager" in model(StaffMode.Add, ActingRole.manager, null).shownRoles())
     }
 
-    @Test fun `add refuses an empty name with no text, a bad phone and no role, and sends nothing`() = runBlocking {
+    @Test fun `add refuses a bad phone and no role, with no missing-name error, and sends nothing`() = runBlocking {
         val m = model(StaffMode.Add, row = null)
         m.setNameEn("   ")
         m.setPhone("12345")
         m.next()
         val s = m.state.value
-        assertTrue(s.namesMissing)
+        assertFalse(s.namesMissing)
         assertTrue(s.phoneError)
         assertTrue(s.rolesError)
         assertFalse(s.confirming)
@@ -124,16 +124,26 @@ class StaffWindowModelTest {
         assertEquals(0, fake.requests.size)
     }
 
-    @Test fun `add sends the chosen form of address and a second tap clears it`() = runBlocking {
+    @Test fun `the staff add form sends phone and roles only`() = runBlocking {
         fake.on("POST", STAFF, Answer.ok(StaffFixtures.row("s5", 20, "Noa Levi", listOf("trainer"))))
         val m = model(StaffMode.Add, row = null)
-        m.setForm("feminine")
-        m.setForm("feminine")
-        assertEquals(null, m.state.value.form)
-        m.setForm("feminine")
-        m.fillAdd()
+        m.setPhone("050-123 4567")
+        m.toggle("trainer")
+        m.next()
+        assertTrue(m.state.value.confirming)
         m.press()
-        assertEquals("feminine", body(STAFF)["form_of_address"]!!.jsonPrimitive.content)
+        assertEquals("""{"phone_e164":"+972501234567","roles":["trainer"]}""", fake.requestsTo("POST", STAFF).single().body)
+    }
+
+    @Test fun `a typed bad name on the staff add form is refused`() = runBlocking {
+        val m = model(StaffMode.Add, row = null)
+        m.setNameEn("Noa נועה")
+        m.setPhone("050-123 4567")
+        m.toggle("trainer")
+        m.next()
+        assertEquals(K.NAMES_EN_LETTERS, m.state.value.enError)
+        assertFalse(m.state.value.confirming)
+        assertEquals(0, fake.requests.size)
     }
 
     @Test fun `STAFF_PHONE_TAKEN returns to the form with its code`() = runBlocking {

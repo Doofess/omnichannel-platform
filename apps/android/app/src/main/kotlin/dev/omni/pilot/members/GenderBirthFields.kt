@@ -1,0 +1,53 @@
+package dev.omni.pilot.members
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.BirthDateField
+import dev.omni.pilot.ui.theme.LocalOmniColors
+
+private val GENDER_CHIPS = listOf(
+    "male" to K.GENDER_MALE,
+    "female" to K.GENDER_FEMALE,
+    "other" to K.GENDER_OTHER,
+    "prefer_not_to_say" to K.GENDER_PREFER_NOT_TO_SAY,
+)
+
+/**
+ * Gender as four chips and a birth date field, shared by the register window and the details window (D464, D465; port of the
+ * desktop `GenderBirthFields`). [onGender] gets the pressed value, and the model clears it when it is the chosen one.
+ * Tags: `<prefix>-gender-<value>`, `<prefix>-birth-date`.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GenderBirthFields(
+    prefix: String,
+    gender: String?,
+    birthDate: String,
+    birthError: String?,
+    onGender: (String) -> Unit,
+    onBirthDate: (String) -> Unit,
+    enabled: Boolean = true,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(str(K.DETAILS_GENDER), style = MaterialTheme.typography.titleMedium, color = LocalOmniColors.current.text)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((value, key) in GENDER_CHIPS) ChoiceChip(str(key), gender == value, "$prefix-gender-$value", enabled) { onGender(value) }
+            }
+        }
+        BirthDateField(
+            value = birthDate, onValueChange = onBirthDate, label = str(K.DETAILS_BIRTH_DATE),
+            modifier = Modifier.testTag("$prefix-birth-date"), error = birthError?.let { str(it) }, enabled = enabled,
+        )
+    }
+}

@@ -60,7 +60,9 @@ import dev.omni.pilot.api.model.ExtendExpiryBody
 import dev.omni.pilot.api.model.MembershipExpiryBody
 import dev.omni.pilot.api.model.RegisterMemberBody
 import dev.omni.pilot.api.model.UpdateClientNumberBody
+import dev.omni.pilot.api.model.UpdateMemberDetailsBody
 import dev.omni.pilot.api.model.UpdateMemberNamesBody
+import dev.omni.pilot.api.model.UpdateStaffDetailsBody
 import dev.omni.pilot.api.model.UpdateStaffNamesBody
 import dev.omni.pilot.api.model.FreeWorkoutBody
 import dev.omni.pilot.api.model.FreeWorkoutRequestBody
@@ -653,6 +655,22 @@ suspend fun ApiClient.updateMemberNames(branchId: String, role: ActingRole, memb
         mutation = m,
     )
 
+/**
+ * Changes a member's gender and birth date (`members.edit_names`, D467); null clears one. The body is the generated one, and both
+ * keys are always written (an explicit null clears, which the default JSON would drop). There is no email here: only the client
+ * changes their own.
+ */
+suspend fun ApiClient.updateMemberDetails(branchId: String, role: ActingRole, memberId: String, body: UpdateMemberDetailsBody, m: Mutation): Member =
+    one(
+        "PATCH",
+        memberPath(branchId, memberId, "/details"),
+        Member.serializer(),
+        withNulls(body, UpdateMemberDetailsBody.serializer(), setOf("gender", "birth_date")),
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
+
 suspend fun ApiClient.setMemberActivity(branchId: String, role: ActingRole, memberId: String, body: ActivityBody, m: Mutation): Member =
     one("POST", memberPath(branchId, memberId, "/activity"), Member.serializer(), body, ActivityBody.serializer(), role = role, mutation = m)
 
@@ -792,6 +810,18 @@ suspend fun ApiClient.updateStaffNames(branchId: String, role: ActingRole, staff
             put("name_en", body.name_en?.let { JsonPrimitive(it) } ?: JsonNull)
             put("expected_version", JsonPrimitive(body.expected_version))
         },
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
+
+/** Changes a staff member's gender and birth date (`staff.admin`, D467); written like [updateMemberDetails]. */
+suspend fun ApiClient.updateStaffDetails(branchId: String, role: ActingRole, staffId: String, body: UpdateStaffDetailsBody, m: Mutation): StaffRow =
+    one(
+        "PATCH",
+        staffPath(branchId, staffId, "/details"),
+        StaffRow.serializer(),
+        withNulls(body, UpdateStaffDetailsBody.serializer(), setOf("gender", "birth_date")),
         JsonObject.serializer(),
         role = role,
         mutation = m,

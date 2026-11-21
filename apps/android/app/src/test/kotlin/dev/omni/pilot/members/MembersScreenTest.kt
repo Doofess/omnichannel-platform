@@ -56,7 +56,7 @@ class MembersScreenTest {
         if (role == ActingRole.trainer) fake.on("GET", "/branches/b1/me/card", Answer.problem(404, "NOT_FOUND"))
         val vm = MembersViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), 0)
         rule.setOmni { MembersScreen(vm, role, onOpen = { opened += it.id }) }
-        rule.waitUntil(5_000) { exists("members-register") }
+        rule.waitUntil(5_000) { exists("members") }
     }
 
     private fun type(tag: String, text: String) = rule.onNodeWithTag(tag).performScrollTo().performTextInput(text)
@@ -87,10 +87,32 @@ class MembersScreenTest {
         assertTrue(exists("members-register"))
     }
 
-    @Test fun `register shows for a trainer whose list is hidden`() {
+    @Test fun `a trainer sees no register button`() {
         showAs(ActingRole.trainer)
-        assertTrue(exists("members-register"))
+        assertFalse(exists("members-register"))
         assertFalse("no list without a card", exists("member-m1"))
+    }
+
+    @Test fun `a fitness manager sees no register button`() {
+        showAs(ActingRole.fitness_manager)
+        assertFalse(exists("members-register"))
+    }
+
+    @Test fun `a receptionist registers with phone and client number only`() {
+        fake.on("POST", "/branches/b1/members", Answer.ok(MemberFixtures.member()))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()))
+        showAs(ActingRole.receptionist)
+        tap("members-register")
+        rule.waitUntil(5_000) { exists("register-dialog") }
+        assertFalse("the form-of-address choice is gone", exists("register-form-masculine"))
+        type("register-phone", "0521234567")
+        type("register-client", "12345")
+        tap("register-continue")
+        rule.waitUntil(5_000) { exists("register-confirm") }
+        tap("register-confirm")
+        rule.waitUntil(5_000) { opened == listOf("m1") }
+        val body = fake.requestsTo("POST", "/branches/b1/members").single().body
+        assertEquals("""{"phone_e164":"+972521234567","client_number":"12345"}""", body)
     }
 
     @Test fun `the inactive switch shows only with members activity`() {

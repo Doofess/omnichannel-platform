@@ -196,10 +196,11 @@ private fun StateSection(member: Member, gates: MemberGates, onNames: () -> Unit
         )
         if (gates.canEditNames) {
             OmniButton(
-                str(K.NAMES_EDIT), onClick = onNames, variant = ButtonVariant.Secondary,
+                str(K.DETAILS_EDIT), onClick = onNames, variant = ButtonVariant.Secondary,
                 modifier = Modifier.padding(top = 4.dp).testTag("member-edit-names"), icon = AppIcons.PencilSimple,
             )
         }
+        MemberFacts(member)
         StatusBadge(member)
         member.membership_expires_on?.let { iso ->
             val date = runCatching { LocalDate.parse(iso) }.getOrNull()
