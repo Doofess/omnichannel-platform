@@ -15,7 +15,10 @@ object PersonDetails {
     const val ADDRESS_MAX = 200
 
     private val DATE_RE = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
-    private val EMAIL_RE = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+    // JavaScript's `\s` also covers the Unicode spaces (a no-break space pasted from a chat app); Java's `\s` is ASCII only, so
+    // they are named here and the rule gives the same answer as the TypeScript one on every regex engine.
+    private const val NOT_SPACE_OR_AT = "[^\\s\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF@]"
+    private val EMAIL_RE = Regex("^$NOT_SPACE_OR_AT+@$NOT_SPACE_OR_AT+\\.$NOT_SPACE_OR_AT+$")
 
     private data class Ymd(val y: Int, val m: Int, val d: Int)
 

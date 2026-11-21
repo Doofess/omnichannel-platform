@@ -34,12 +34,14 @@ class MemberPhotos(private val api: ApiClient, private val branchId: String, pri
     /** Asks for the photos of [ids] that were not asked yet. Returns when the calls are done; it never throws but cancellation. */
     suspend fun ask(ids: List<String>) {
         val (fresh, mine) = synchronized(asked) { ids.distinct().filter { asked.add(it) } to epoch }
-        for (chunk in fresh.chunked(PHOTO_IDS_PER_CALL)) {
+        val chunks = fresh.chunked(PHOTO_IDS_PER_CALL)
+        for ((index, chunk) in chunks.withIndex()) {
             try {
                 val entries = api.memberPhotos(branchId, role, chunk)
                 if (mine == synchronized(asked) { epoch }) _photos.update { it + entries.associate { e -> e.member_id to e.ref() } }
             } catch (e: CancellationException) {
-                synchronized(asked) { if (mine == epoch) asked.removeAll(chunk.toSet()) }
+                // The chunk in flight and every chunk after it were never answered: all of them are asked again next time.
+                synchronized(asked) { if (mine == epoch) asked.removeAll(chunks.drop(index).flatten().toSet()) }
                 throw e
             } catch (_: Exception) {
                 synchronized(asked) { if (mine == epoch) asked.removeAll(chunk.toSet()) }

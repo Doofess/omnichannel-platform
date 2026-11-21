@@ -9,7 +9,9 @@ import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,6 +88,21 @@ class MemberPhotosTest {
         awaitUntil { v.photos.value.isNotEmpty() }
         assertEquals(2, fake.requestsTo("GET", photos).size)
         assertFalse(v.state.value.error != null)
+    }
+
+    @Test fun `a cancelled ask gives back every id it did not get to, not only the chunk in flight`() = runBlocking {
+        val hold = fake.hold("GET", photos, once = true)
+        fake.on("GET", photos, photoAnswer())
+        val p = MemberPhotos(fake.api, "b1", ActingRole.manager)
+        val ids = (0 until 120).map { "m$it" }
+        val job = launch(Dispatchers.Default) { p.ask(ids) }
+        awaitUntil { hold.isReached }
+        job.cancel()
+        hold.release()
+        job.join()
+        assertEquals("only the first chunk went out", 1, fake.requestsTo("GET", photos).size)
+        p.ask(ids)
+        assertEquals("all 120 ids are asked again", ids.toSet(), asked().drop(1).flatten().toSet())
     }
 
     @Test fun `an expired link asks again for the rows on screen, at most once in the cooldown`() = runBlocking {
