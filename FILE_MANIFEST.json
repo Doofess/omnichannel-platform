@@ -3332,6 +3332,11 @@
       "path": "docs/superpowers/plans/2026-11-21-issue-165-leftovers.md",
       "bytes": 15893,
       "sha256": "d8cbbaedef22145c1f9ae19bf5cdea0385cc7e87ef6bde92506c515a3d9985b9"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-21-issue-165-close.md",
+      "bytes": 17355,
+      "sha256": "1bf3c4caa4d35798022058afe272e021a058940763fc03785f32ec7bdf45e4f5"
     }
   ]
 }
