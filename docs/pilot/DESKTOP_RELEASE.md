@@ -48,7 +48,7 @@ Staff download the `.exe` from the releases page and run it. The build is unsign
 
 ## Forcing an update
 
-After a release that every PC must have, raise `DESKTOP_MIN_VERSION` on Vercel to that version, then redeploy the API (Vercel → Deployments → Redeploy): Vercel applies environment changes only to new deployments, and the API reads the value when it starts. Older apps then show "Update required" (D364). Clear the variable and redeploy to lift it.
+After a release that every PC must have, raise `DESKTOP_MIN_VERSION` on Vercel to that version, then redeploy the API (Vercel → Deployments → Redeploy): Vercel applies environment changes only to new deployments, and the API reads the value when it starts. From the main checkout, which is linked to the project, that is `vercel env update DESKTOP_MIN_VERSION --environment production --value <version> --yes`, run as a command of its own; go on only once it printed `✓ Updated` (the value is a hidden Secret, so `vercel env ls` cannot show it). Then `vercel inspect gymbro-api-staging.vercel.app`, which names the deployment the staging host points at (its `url`, with status Ready; not simply the newest row of `vercel ls`, which can be a failed or unfinished build), and `vercel redeploy <that url>`, which rebuilds the same code with the new value (as on November 21, 2026, issue #156). Then check that `GET /api/v1/auth/configuration` with `x-desktop-version: <an older version>` answers 426 and with the new one 200. Older apps then show "Update required" (D364). Clear the variable and redeploy to lift it; clearing is a `vercel env rm`, which is asked for by name before it is run and takes `--confirm-name`, not `--yes` (`docs/INFRASTRUCTURE.md`, the November 20 update).
 
 ## Rollback
 
@@ -56,11 +56,12 @@ Publish a higher version built from the older commit. Never delete a release to 
 
 The one reason to delete a release is that it holds something that must not be public: something the search in "What a release must not hold" finds, or a secret (D447). It is never a way to roll back. In this order:
 1. Publish the replacement and run that search on it.
-2. Where it can be done, let the installed PCs update to the replacement first, and keep a private copy of one older installer for step 4. Then ask the user and wait for their answer; a deleted release cannot be brought back, and deleting does not recall copies already downloaded.
-3. `gh release delete v<version> --repo Doofess/gymbro-desktop-releases --cleanup-tag`.
-4. Check that `https://github.com/Doofess/gymbro-desktop-releases/releases/latest/download/latest.yml` names the replacement, then update a PC that is on an older version (or install the kept copy and let it update) and look at its update log.
+2. Keep a private copy of one older installer for step 5. Letting the installed PCs update to the replacement first is preferred but not required: a PC that updates only after the deletion still updates, downloading the whole installer instead of the difference (below).
+3. Ask the user and wait for their answer: a deleted release cannot be brought back, and deleting does not recall copies already downloaded.
+4. `gh release delete v<version> --repo Doofess/gymbro-desktop-releases --cleanup-tag`.
+5. Check that `https://github.com/Doofess/gymbro-desktop-releases/releases/latest/download/latest.yml` names the replacement, then update a PC that is on an older version (or install the kept copy and let it update) and look at its update log.
 
-What to expect on a PC with an older version, from electron-updater's code and not yet seen by hand here (after the November 17, 2026 deletion only the `latest.yml` half of step 4 was done; a 0.2.0 installer built on the operator's PC is still in the main checkout's `apps/desktop/release` folder and can serve for the other half): the app reads `latest.yml` from the latest release, cannot fetch the deleted version's `.blockmap` for a partial download, logs "Cannot download differentially, fallback to full download" and downloads the whole installer. A download of a deleted version that was under way fails, and the next update check starts from `latest.yml` again.
+What to expect on a PC with an older version, seen by hand on November 21, 2026 (issue #156: the 0.2.0 installer kept in the main checkout's `apps/desktop/release` folder was installed on the operator's PC, had 0.2.1 installed about 15 s after its start and was running it about 20 s after, found nothing newer, and was then uninstalled): the app reads `latest.yml` from the latest release, cannot fetch the deleted version's `.blockmap` for a partial download, logs "Cannot download differentially, fallback to full download" and downloads the whole installer. Not yet seen, from electron-updater's code: a download of a deleted version that was under way fails, and the next update check starts from `latest.yml` again.
 
 ## When signing is ready (W1 closed)
 

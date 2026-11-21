@@ -6677,3 +6677,133 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-153-demo-branch-profile`, PR #174.
+
+## November 21, 2026 — Claude — Issue #156: the Windows app's 0.2.0 leftovers
+
+**Changed**
+- Staging (on the user's go-ahead, AskUserQuestion, 2026-11-21: "Yes, set 0.2.1 and redeploy (Recommended)"): `vercel env update DESKTOP_MIN_VERSION --environment production --value 0.2.1` in `gymbro-api-staging` (type stays Secret), then `vercel redeploy` of the current build `gymbro-api-staging-3zr3d8lzc` (main at `0a2f2b5d`, unchanged) as `gymbro-api-staging-pvfyxwnqe`, aliased to the staging host. No database change.
+- This PC (the user's answer "Yes, run it on this PC (Recommended)"): `GymBro Staff Staging-Setup-0.2.0.exe /S` from the main checkout's `apps/desktop/release`, started once, then closed through its window and uninstalled with `/S`. The app data folder from November 6 was left as it was; the updater cache the run created was removed by the uninstall.
+- `docs/DECISIONS.md` (D448: "is tracked as issue #132"), `docs/pilot/DESKTOP_RELEASE.md` (the rollback's owner answer is its own step 3 and waiting for the PCs is optional; the older-version paragraph is now seen by hand), `docs/pilot/LAUNCH_READINESS.md` (W3: v0.1.0-v0.1.3 are removed; the November 21 checks), `docs/INFRASTRUCTURE.md` (the minimum version and the current deployment), `docs/STATUS.md`.
+
+**Decision source**
+- The user's two answers above; the three wording points are the issue's own. No new rule, so no D-row.
+
+**Verification**
+- The update log of the 0.2.0 app: `Found version 0.2.1`, `Cannot download differentially, fallback to full download` (the removed v0.2.0 blockmap), `New version 0.2.1 has been downloaded`, `Executing: ...Setup-0.2.1.exe with args: --updated,/S,--force-run`, then from the restarted app `Update for version 0.2.1 is not available`. The installed executable read 0.2.1.0 about 15 s after the start; its window process reported 0.2.1.0 before it was closed.
+- `GET https://gymbro-api-staging.vercel.app/api/v1/auth/configuration`: `x-desktop-version: 0.2.0` → 426 `CLIENT_UPDATE_REQUIRED`; `0.2.1` → 200; no header → 200.
+- Documents: the line-ending counts of every changed file are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- The pre-merge review, the local run of ci.yml's steps and the merge by admin bypass; then issue #165's remaining lines.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`; the PR is opened with this commit.
+
+## November 21, 2026 — Claude — Issue #156: round 1 of the review of PR #175
+
+**Changed**
+- `docs/STATUS.md`: the 0.2.0 release line says the minimum version "was then set to 0.2.0", so the paragraph states one current value (0.2.1).
+- `docs/pilot/DESKTOP_RELEASE.md`: the rollback's step 2 states one rule (letting the PCs update first is preferred, not required); "Forcing an update" gives the CLI steps used on November 21 (`vercel env update`, `vercel ls`, `vercel redeploy`) and the 426/200 check.
+- `docs/pilot/LAUNCH_READINESS.md` (W3): the sign-out-before-install check is "not run yet", no longer "the staging Supabase project is paused".
+
+**Decision source**
+- `/code-review high` of the head `6b754493` (five findings, docs only), all fixed; the fifth, the previous entry's "the PR is opened with this commit", is answered here: that entry is commit `6b75449364e285b1ed34f730715ba7e9cae47eea`, PR #175.
+
+**Verification**
+- Documents only; the line-ending counts of the changed files are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 2 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`, PR #175.
+
+## November 21, 2026 — Claude — Issue #156: round 2 of the review of PR #175
+
+**Changed**
+- `docs/pilot/DESKTOP_RELEASE.md`: the older-version paragraph keeps what was seen (0.2.1 installed about 15 s after the start, running about 20 s after; the full-download fallback) apart from what is still electron-updater's code only (a download of a deleted version that was under way fails, and the next check starts from `latest.yml` again).
+- `docs/pilot/LAUNCH_READINESS.md` (W3): the sign-out-before-install check is open because it needs a signed-in staff session on the PC, for example the review trainer's.
+- `docs/INFRASTRUCTURE.md`: the November 20 paragraph calls `gymbro-api-staging-3zr3d8lzc` the current deployment until the minimum version's redeploy of November 21 and points to the `DESKTOP_MIN_VERSION` bullet.
+
+**Decision source**
+- `/code-review high` of the head `0ffe2d75` (five nits, docs only). Fixed: the paragraph presented theory as seen; two timings for one observation; no reason for the open W3 check; the November 20 paragraph's "current one". Not changed: the runbook's `--yes`, because the command run on November 21 was exactly `vercel --cwd /c/dev/omnichannel-platform env update DESKTOP_MIN_VERSION --environment production --value 0.2.1 --yes` and printed `✓ Updated DESKTOP_MIN_VERSION`; the first #156 entry left the flag out.
+
+**Verification**
+- Documents only; the line-ending counts of the changed files are unchanged. The timings are from the update log (check at 19:18:02, installer started 19:18:09, the restarted app's check at 19:18:21 UTC) and the 5 s version poll (0.2.1.0 at 15 s).
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`, PR #175.
+
+## November 21, 2026 — Claude — Issue #156: round 3 of the review of PR #175
+
+**Changed**
+- `docs/pilot/DESKTOP_RELEASE.md` ("Forcing an update"): the deployment to redeploy is the one the staging host points at, from `vercel inspect gymbro-api-staging.vercel.app` (its `url`, status Ready), not the newest row of `vercel ls`, which can be a failed or unfinished build.
+
+**Decision source**
+- `/code-review high` of the head `280d1570` (four nits, docs only). The user chose "Fix the line, round 4 (Recommended)" (AskUserQuestion, 2026-11-21) for the redeploy target. Not changed: the first #156 entry's command without `--yes` and `--cwd`, since WORKLOG is append-only and the round-2 entry quotes the exact command; the two timings, which both say "about" and name different events (the installed file changed by about 15 s by the 5 s poll; the restarted app's check about 19 s after the first in the log); the November 20 paragraph, which already points to the `DESKTOP_MIN_VERSION` bullet by name.
+
+**Verification**
+- `vercel --cwd /c/dev/omnichannel-platform inspect gymbro-api-staging.vercel.app` (read only): `target production`, `status ● Ready`, `url https://gymbro-api-staging-pvfyxwnqe-rotemgrinhut.vercel.app`. Documents only otherwise; the line-ending counts are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 4 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`, PR #175.
+
+## November 21, 2026 — Claude — Issue #156: round 4 of the review of PR #175
+
+**Changed**
+- `docs/pilot/DESKTOP_RELEASE.md` ("Forcing an update"): `vercel env update` runs as a command of its own, and the steps go on only once it printed `✓ Updated`, since the value is a hidden Secret that `vercel env ls` cannot show.
+- `docs/INFRASTRUCTURE.md` (`DESKTOP_MIN_VERSION`): `gymbro-api-staging-pvfyxwnqe` is named as the current staging deployment (the same code, `main` at `0a2f2b5d`, with the new value).
+
+**Decision source**
+- `/code-review high` of the head `a7912915` (four nits, docs only). The user chose "Fix both lines, round 5 (Recommended)" (AskUserQuestion, 2026-11-21). Not changed: the first #156 entry's command, since WORKLOG is append-only and the round-2 entry quotes the exact command; rollback step 2's "preferred but not required", which points to the paragraph below that says the fallback was seen once (November 21) and marks the mid-download case as not yet seen.
+
+**Verification**
+- Documents only; the line-ending counts of the changed files are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 5 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`, PR #175.
+
+## November 21, 2026 — Claude — Issue #156: round 5 of the review of PR #175
+
+**Changed**
+- `docs/pilot/DESKTOP_RELEASE.md` ("Forcing an update"): lifting the minimum is a `vercel env rm`, asked for by name before it runs and taking `--confirm-name`, not `--yes` (the November 20 note in INFRASTRUCTURE).
+- `docs/pilot/LAUNCH_READINESS.md` (W3): the November 21 check is marked "on this PC", like the November 6 one.
+
+**Decision source**
+- `/code-review high` of the head `639edb68` (three nits, no bug, docs only). The user chose "Fix both, round 6 (Recommended)" (AskUserQuestion, 2026-11-21). Not changed: the commands naming the staging project, since the document covers the staging app (product "GymBro Staff Staging", its own releases repository), the sentence names the staging host and production is not created.
+
+**Verification**
+- Documents only; the line-ending counts of the changed files are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 6 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`, PR #175.
