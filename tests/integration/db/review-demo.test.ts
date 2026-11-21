@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { demoMain } from '../../../packages/branch-setup/src/demo-cli.js';
 import { seedDemo } from '../../../packages/branch-setup/src/demo.js';
+import { STAGING } from '../../../packages/branch-setup/src/spec.js';
 import postgres from 'postgres';
 import { DATABASE_URL, asApi, asApiRaw, expectRule, owner, roleUrl } from './support/db.js';
 import {
   randomPhone,
   registerPhone,
   seedAccount,
+  seedBranchProfile,
   seedBranch,
   seedMember,
   seedSession,
@@ -184,6 +186,40 @@ describe('seedDemo', () => {
       select c.last_value::int as last_value, (select max(staff_number)::int from app.staff_members where organization_id = ${one.orgId}) as max
         from app.org_counters c where c.organization_id = ${one.orgId} and c.counter = 'staff_number'`;
     expect(counter).toMatchObject({ last_value: 1, max: 1 });
+  });
+
+  it('gives the demo branch a profile with only the made-up address, keeps it on a re-run, and hides the branch from the public list', async () => {
+    const one = ids();
+    const input = { memberPhone: randomPhone(), trainerPhone: randomPhone(), ids: one };
+    await seedDemo(owner, input);
+    const profiles = await owner`
+      select address_he, address_en, latitude, longitude, google_place_id, customer_service_phone_e164, background_media_id
+        from app.branch_profiles where branch_id = ${one.branchId}`;
+    expect(profiles).toHaveLength(1);
+    expect(profiles[0]).toMatchObject({
+      address_he: STAGING.addressHe,
+      address_en: STAGING.addressEn,
+      latitude: null,
+      longitude: null,
+      google_place_id: null,
+      customer_service_phone_e164: null,
+      background_media_id: null,
+    });
+    expect((await owner`select count(*)::int as n from app.media_objects where branch_id = ${one.branchId}`)[0]!['n']).toBe(0);
+
+    // a second run leaves the profile as it was
+    await owner`update app.branch_profiles set address_en = 'edited' where branch_id = ${one.branchId}`;
+    expect((await seedDemo(owner, input)).created).toBe(0);
+    expect((await owner`select address_en from app.branch_profiles where branch_id = ${one.branchId}`)[0]!['address_en']).toBe('edited');
+
+    // the reviewer's branch page answers, but the public list does not show the demo branch
+    const info = await owner`select branch_id from app.public_branch_info(${one.branchId})`;
+    expect(info).toHaveLength(1);
+    const normal = await seedBranch();
+    await seedBranchProfile(normal);
+    const listed = (await owner`select branch_id::text as id from app.public_branches()`).map((r) => r['id']);
+    expect(listed).not.toContain(one.branchId);
+    expect(listed).toContain(normal.branchId);
   });
 
   it('refuses a login that is not the database owner, and writes nothing', async () => {

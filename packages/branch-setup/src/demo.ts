@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { LANDMARK } from './spec.js';
+import { LANDMARK, STAGING } from './spec.js';
 
 /** The fixed ids of the store reviewers' demo organization, so every environment has the same one and a re-run finds it. */
 export const DEMO_ORG_ID = '1e1fe872-d2de-4884-9ba0-1b8394577bd7';
@@ -23,7 +23,7 @@ type Tx = postgres.TransactionSql;
 
 /**
  * Creates the demo organization the store reviewers sign in to (`is_demo = true`): one branch with Landmark's regular
- * hours, a trainer (staff row in state `invited` with a trainer grant, so it links to the reviewer's account at the first
+ * hours, a profile with the made-up staging address, a trainer (staff row in state `invited` with a trainer grant, so it links to the reviewer's account at the first
  * code sign-in, as branch-setup's first manager does) and a registered member assigned to that trainer. Idempotent: every
  * row is looked up by its fixed id first, and a second run creates 0. One transaction; must run as the database owner,
  * since only the owner may set `is_demo`. Returns the number of rows created.
@@ -42,6 +42,7 @@ export async function seedDemo(
       await tx`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || ${phone}::text, 0))`;
     }
     created += await organizationAndBranch(tx, ids);
+    created += await profile(tx, ids);
     created += await hours(tx, ids);
     created += await trainer(tx, ids, input.trainerPhone);
     created += await member(tx, ids, input.memberPhone);
@@ -73,6 +74,16 @@ async function organizationAndBranch(tx: Tx, ids: DemoIds): Promise<number> {
        where not exists (select 1 from app.branch_pilot_settings where branch_id = ${ids.branchId})`
   ).count;
   return n;
+}
+
+/** The made-up address staging uses (D448), so the reviewer's Branch tab has a page. No photos, pin or phone numbers. */
+async function profile(tx: Tx, ids: DemoIds): Promise<number> {
+  return (
+    await tx`
+      insert into app.branch_profiles (organization_id, branch_id, address_he, address_en)
+      select ${ids.orgId}::uuid, ${ids.branchId}::uuid, ${STAGING.addressHe}::text, ${STAGING.addressEn}::text
+       where not exists (select 1 from app.branch_profiles where branch_id = ${ids.branchId})`
+  ).count;
 }
 
 async function hours(tx: Tx, ids: DemoIds): Promise<number> {

@@ -6567,3 +6567,27 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-170-update-log`, PR #173.
+
+## November 21, 2026 — Claude — Issue #153: the store-review demo branch gets a page, and the public list leaves it out
+
+**Changed**
+- `packages/branch-setup/src/demo.ts`: `seedDemo` also creates the demo branch's profile with the made-up staging address (`STAGING.addressHe` and `addressEn`, D448), nothing else; it skips a branch that has one, so a second run still creates 0.
+- `supabase/migrations/20261121000500_public_branches_skip_demo.sql`: `app.public_branches()` leaves out organizations marked `is_demo` (`is_demo IS FALSE`; the column is NOT NULL). Same signature, so `CREATE OR REPLACE`; `app.public_branch_info` is unchanged.
+- `tests/integration/db/review-demo.test.ts`: the demo branch has a profile with only the two addresses (no pin, place id, phones or photos), a second run creates 0 and keeps an edited profile, its own page answers, and `app.public_branches()` lists a normal branch with a profile but not the demo branch.
+- `docs/DECISIONS.md` (D492), `docs/STATUS.md`, `docs/INFRASTRUCTURE.md` (the `REVIEW_LOGINS` line), `docs/pilot/DATA_MODEL_AND_API.md` (the `GET /public/branches` row).
+
+**Decision source**
+- The user's answers on issue #153 (AskUserQuestion, 2026-11-21): "Seed a made-up profile (Recommended)", "Hide demo from the list (Recommended)" and "Yes, after the merge (Recommended)" for running the seed on staging again. The `IS FALSE` filter and the skip on an existing profile are Claude's.
+
+**Verification**
+- Against the old seed: `Tests 1 failed | 25 passed (26)` (`expected [] to have a length of 1 but got +0`, no profile). Against the old `app.public_branches()` with the new seed: `Tests 1 failed | 25 passed (26)` (`expected [ …(1010) ] to not include` the demo branch). With both changes: `Tests 26 passed (26)`.
+- `review-demo`, `profile-cards`, `branch-setup`, `staging-details` and `person-details` DB suites: `Tests 182 passed (182)`; `apps/api/test/branch-info.test.ts`: `Tests 25 passed (25)`; `pnpm typecheck` clean. The full local run of ci.yml's steps follows the review.
+
+**Open questions**
+- None.
+
+**Next action**
+- The pre-merge review, the local run of ci.yml's steps and the merge by admin bypass. On staging, after the user's `/staging-deploy` applies `20261121000500`: `pnpm review:seed-demo` again through `op run`, then `GET /api/v1/public/branches/<demo branch>` should answer 200 and the list should not show it.
+
+**Commit or PR**
+- Branch `fix/issue-153-demo-branch-profile`; the PR is opened with this commit.
