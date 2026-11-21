@@ -20,7 +20,7 @@
 Claude's rulings (implementation, not new rules):
 
 - R1. One function, `app.lock_staff_in_order`, takes the documented order (phone advisory lock, account row, staff row) for every staff-administration write that can reach a trigger: role changes, deactivation, details.
-- R2. A lock that finds its unlocked read stale raises SQLSTATE `40001`, which the API already retries (`apps/api/src/ops/idempotency.ts`) and otherwise answers as the retryable 503.
+- R2. A lock that finds its unlocked read stale raises SQLSTATE `40001`, which the API already retries (`apps/api/src/ops/idempotency.ts`) and otherwise answers as the retryable 503. Corrected by the final review: the retry is an opt-in of each route (`retryTransientDb`), and none of the four routes had it, so they answered 503; the fix pass switched it on for `staff.roles`, `staff.details`, `staff.deactivate` and `member.photo`.
 - R3. Gender is written only when it changes, so a birth-date-only edit fires no gender trigger.
 - R4. A newly bound or linked account takes its record's form of address only when the account has none.
 - R5. `app.set_member_photo` retires the photo it replaces; the API stops doing it for member photos.
