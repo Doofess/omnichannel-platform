@@ -71,7 +71,7 @@ export async function main(
 
   out(`Target: ${target.host}:${target.port}/${target.database} as ${target.username}`);
   out(use.madeUp === true ? 'Profile: staging (made-up details, D448)' : 'Profile: pilot branch');
-  const sql = postgres(url.toString(), connectOptions(url, { requireTls: false }));
+  const sql = postgres(url.toString(), connectOptions(url));
   try {
     const apply = args.command === 'apply';
     const steps = await runSetup(sql, use, { phone, name: args.managerName.trim() }, { apply, operatorId: operatorId.toLowerCase() });

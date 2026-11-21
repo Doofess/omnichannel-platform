@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import {
@@ -7,7 +9,9 @@ import {
   connectOptions,
   extraQueryKeys,
   isLocalHost,
+  isLocalTarget,
   isStagingTarget,
+  LOCAL_STACK_PORT,
   parseArgs,
   STAGING_PROJECT_REF,
   USAGE,
@@ -132,6 +136,92 @@ describe('chooseSpec', () => {
 describe('isLocalHost', () => {
   it.each(['127.0.0.1', 'localhost', '[::1]', '::1'])('is true for %s', (h) => expect(isLocalHost(h)).toBe(true));
   it.each(['db.example.com', '127.0.0.2', ''])('is false for %j', (h) => expect(isLocalHost(h)).toBe(false));
+});
+
+/** Port-forwards to staging or production: the loopback host, but not the local stack's port or user. */
+const TUNNELS = [
+  ['the direct port with a pooler user', `postgresql://postgres.${REF}@127.0.0.1:5432/postgres`],
+  ['the pooler port with user postgres', 'postgresql://postgres@127.0.0.1:6543/postgres'],
+  ['no port', 'postgresql://postgres@127.0.0.1/postgres'],
+  ['the local port with a pooler user', `postgresql://postgres.${REF}:pw@127.0.0.1:54322/postgres`],
+  ['the local port with an encoded dot in the user', `postgresql://postgres%2E${REF}@127.0.0.1:54322/postgres`],
+] as const;
+
+describe('isLocalTarget', () => {
+  it('knows the port of [db] in supabase/config.toml', () => {
+    const toml = readFileSync(fileURLToPath(new URL('../../../supabase/config.toml', import.meta.url)), 'utf8');
+    const afterDb = toml.slice(toml.search(/^\[db\]\s*$/m) + 4);
+    const section = afterDb.split(/^\[/m)[0] ?? '';
+    const port = /^port\s*=\s*(\d+)/m.exec(section)?.[1];
+    expect(port).toBeDefined();
+    expect(LOCAL_STACK_PORT).toBe(Number(port));
+  });
+
+  it.each([
+    LOCAL,
+    'postgresql://postgres@localhost:54322/postgres',
+    'postgresql://app_operator:pw@127.0.0.1:54322/postgres',
+  ])('is true for %s', (raw) => {
+    expect(isLocalTarget(new URL(raw))).toBe(true);
+  });
+
+  it.each([
+    ...TUNNELS,
+    ['a remote host on the local port', 'postgresql://postgres@db.example.com:54322/postgres'],
+    ['the pooler', POOLER],
+  ] as const)('is false for %s', (_label, raw) => {
+    expect(isLocalTarget(new URL(raw))).toBe(false);
+  });
+
+  it('is false when the user cannot be decoded', () => {
+    expect(isLocalTarget(new URL('postgresql://%zz@127.0.0.1:54322/postgres'))).toBe(false);
+  });
+});
+
+describe('a tunnel through the loopback address is not the local stack', () => {
+  const REFUSE_TUNNEL =
+    "Refused: a loopback address other than the local stack (port 54322) is a tunnel, and tunnels are not supported (D491). Use the database's own address.";
+  const REFUSE_STAGING_USER =
+    'Refused: the user names the staging project, but this is not the recognised staging address (D491). Correct SETUP_DATABASE_URL.';
+
+  // No refusal suggests a flag that is refused next: a tunnel is refused the same way with or without --profile pilot.
+  it.each(TUNNELS)('chooseSpec refuses %s with or without --profile pilot', (_label, raw) => {
+    expect(chooseSpec(raw, undefined)).toEqual({ refusal: REFUSE_TUNNEL });
+    expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: REFUSE_TUNNEL });
+  });
+
+  it.each([
+    ['a tunnel to a direct host on 5432', 'postgresql://postgres@127.0.0.1:5432/postgres'],
+    ['localhost on 6543', 'postgresql://postgres@localhost:6543/postgres'],
+    ['another staging role on a pooler port', `postgresql://app_operator.${REF}@127.0.0.1:6543/postgres`],
+    ['the IPv6 loopback on 5432', 'postgresql://postgres@[::1]:5432/postgres'],
+  ])('chooseSpec refuses %s with or without --profile pilot', (_label, raw) => {
+    expect(chooseSpec(raw, undefined)).toEqual({ refusal: REFUSE_TUNNEL });
+    expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: REFUSE_TUNNEL });
+  });
+
+  it('refuses a staging role at an address that is not the recognised staging one, with or without --profile pilot, in any case', () => {
+    for (const raw of [
+      `postgresql://postgres.${REF}@pooler.example:5432/postgres`,
+      `postgresql://POSTGRES.${REF.toUpperCase()}@aws-1-eu-central-1.pooler.supabase.com.example:5432/postgres`,
+      // staging's own pooler with a role other than postgres: the line must not say the host is wrong
+      `postgresql://app_operator.${REF}@aws-1-eu-central-1.pooler.supabase.com:5432/postgres`,
+    ]) {
+      expect(chooseSpec(raw, undefined)).toEqual({ refusal: REFUSE_STAGING_USER });
+      expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: REFUSE_STAGING_USER });
+    }
+  });
+
+  it('still takes the pilot details with --profile pilot for a remote host that is not staging', () => {
+    expect(chooseSpec('postgresql://postgres.abcdefghijklmnopqrst@aws-1-eu-central-1.pooler.supabase.com:5432/postgres', 'pilot')).toEqual({
+      spec: LANDMARK,
+    });
+  });
+
+  it.each(TUNNELS)('checkTarget needs the confirm code for %s', (_label, raw) => {
+    expect(checkTarget(raw, BRANCH, undefined)).toBe('CONFIRM_REQUIRED');
+    expect(checkTarget(raw, BRANCH, '58f26f81')).toBe('ok');
+  });
 });
 
 describe('parseArgs --profile', () => {
@@ -278,27 +368,35 @@ describe('query keys', () => {
 });
 
 describe('connectOptions', () => {
-  const OPTS = { requireTls: true };
+  const REMOTE_URL = `postgresql://postgres.${REF}@${POOLER_HOST}:5432/postgres`;
+  const ssl = (raw: string) => postgres(raw, connectOptions(new URL(raw))).options.ssl;
 
-  it('requires TLS for a remote host even when the URL turns it off', () => {
-    const raw = `postgresql://postgres.${REF}@${POOLER_HOST}:5432/postgres?sslmode=disable`;
-    expect(postgres(raw, connectOptions(new URL(raw), OPTS)).options.ssl).toBe('require');
-    const plain = `postgresql://postgres.${REF}@${POOLER_HOST}:5432/postgres`;
-    expect(postgres(plain, connectOptions(new URL(plain), OPTS)).options.ssl).toBe('require');
+  it.each(['verify-full', 'verify-ca', 'VERIFY-FULL', 'Verify-Ca'])('gives a remote host with the stronger sslmode %s the documented verify-full', (mode) => {
+    expect(ssl(`${REMOTE_URL}?sslmode=${mode}`)).toBe('verify-full');
+  });
+
+  it.each(['disable', 'allow', 'prefer', 'require'])('requires TLS for a remote host whose sslmode is %s', (mode) => {
+    expect(ssl(`${REMOTE_URL}?sslmode=${mode}`)).toBe('require');
+  });
+
+  it('requires TLS for a remote host with no sslmode', () => {
+    expect(ssl(REMOTE_URL)).toBe('require');
   });
 
   it('does not force TLS on the local stack', () => {
-    expect(postgres(LOCAL, connectOptions(new URL(LOCAL), OPTS)).options.ssl).toBe(false);
+    expect(ssl(LOCAL)).toBe(false);
   });
 
-  it('leaves TLS to the URL when it is not asked for', () => {
-    const raw = `postgresql://postgres.${REF}@${POOLER_HOST}:5432/postgres?sslmode=disable`;
-    expect(postgres(raw, connectOptions(new URL(raw), { requireTls: false })).options.ssl).toBe(false);
+  it.each([
+    `postgresql://postgres.${REF}@127.0.0.1:5432/postgres`,
+    'postgresql://postgres@127.0.0.1:6543/postgres',
+  ])('requires TLS for a tunnel through the loopback address, %s', (raw) => {
+    expect(ssl(raw)).toBe('require');
   });
 
   it('binds the target and keeps one connection', () => {
     const raw = `postgresql://postgres.${REF}:pw@${POOLER_HOST}:6543/postgres`;
-    const o = postgres(raw, connectOptions(new URL(raw), OPTS)).options;
+    const o = postgres(raw, connectOptions(new URL(raw))).options;
     expect({ host: o.host, port: o.port, user: o.user, database: o.database, max: o.max }).toEqual({
       host: [POOLER_HOST],
       port: [6543],

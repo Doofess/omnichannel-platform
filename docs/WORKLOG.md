@@ -6351,3 +6351,150 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-150-phone-spellings`, PR #169.
+
+## November 21, 2026 — Claude — Issue #155: the operator commands' TLS, tunnels, lock wait and wording (D491)
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `isLocalTarget(url)` (a loopback host, port `LOCAL_STACK_PORT` 54322 and a user name without a dot) decides "local" in `checkTarget`, `chooseSpec` and `connectOptions`; `connectOptions(url)` gives every remote target TLS, keeping a `verify-full` or `verify-ca` from the URL and raising anything else to `require` (the `requireTls` option is gone).
+- `packages/branch-setup/src/cli.ts`, `staging-cli.ts`, `demo-cli.ts`: all three connect with `connectOptions(url)`. `review:seed-demo` also binds the target it prints (`boundTarget`), refuses a query key other than `sslmode` and refuses a malformed percent-encoding as not a database URL, all before connecting.
+- `packages/branch-setup/src/staging.ts`: `replaceWithMadeUp` sets `lock_timeout` inside its transaction (`STAGING_LOCK_TIMEOUT_MS`, 10 s; `lockTimeoutMs` for the tests; anything but a whole number of at least 1 is refused). `otherBranches` words the line for another branch of the pilot organization apart. `staging-cli.ts` prints `Failed: 55P03 (another session holds the branch profile or its photos). Nothing was written. Try again in a minute.` for a lock wait that runs out.
+- `packages/branch-setup/src/index.ts`: exports `isLocalTarget` and `LOCAL_STACK_PORT`.
+- Tests: `packages/branch-setup/test/args.test.ts` (the port matches `supabase/config.toml`; tunnel forms for `isLocalTarget`, `chooseSpec`, `checkTarget` and `connectOptions`; the TLS modes), `tests/integration/db/staging-details.test.ts` (the pilot organization's other branch; the lock test now uses the option; the lock-timeout refusal; `stagingMain`'s try-again line), `tests/integration/db/review-demo.test.ts` (the query-key and malformed-URL refusals).
+- Docs: `docs/DECISIONS.md` (D491), `docs/pilot/LAUNCH_READINESS.md` (O30), `docs/INFRASTRUCTURE.md` (the commands paragraph: TLS for all three, what counts as local, tunnels not supported, the lock wait, the other-branch line), `docs/STATUS.md`.
+
+**Decision source**
+- Issue #155 item 5: the user's answer "Before production (Recommended)" (AskUserQuestion, 2026-11-21): no certificate check now, launch item O30 before production.
+- Items 1-4 and the move of `review:seed-demo` onto the shared URL rules: Claude's rulings, recorded in D491. The issue offered two ways for item 2 (remote rules for a `postgres.<ref>` user, or documents saying tunnels are unsupported); both are done, plus the port.
+
+**Verification**
+- A Sonnet worker wrote the code test first. I read the diff, then checked the two new `review:seed-demo` tests myself against main's `demo-cli.ts`: `Tests 5 failed | 1 passed | 19 skipped (25)`; with the new file back the three DB suites (`staging-details`, `branch-setup-cli`, `review-demo`) `Tests 85 passed (85)`, and `vitest --project domain packages/branch-setup` `Tests 179 passed (179)`. The local run of ci.yml's steps: in the pull request comment before the merge.
+- Nothing was run against staging; no `plan` or `apply` was needed.
+
+**Open questions**
+- None. Not changed: `branch-setup` itself (`runSetup`) takes the phone advisory lock and one `for update` and still has no wait limit; the issue named `staging:details` only.
+
+**Next action**
+- The pre-merge review of the pull request, the local CI run, the merge by admin bypass (the batch's standing answer); then issue #170.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`.
+
+## November 21, 2026 — Claude — Issue #155: round 1 of the review of PR #171
+
+**Changed**
+- `packages/branch-setup/src/staging.ts`: the line for another public branch of the pilot organization says its page shows the organization's name, which the command sets to the made-up one, so it is true in `plan` too.
+- `packages/branch-setup/src/staging-cli.ts`: the lock line reads `Failed: 55P03 (another session holds a row this run needs, such as the branch profile or one of its photos). Nothing was written. Try again in a minute.`, since the wait limit covers the organization and branch rows too.
+- `packages/branch-setup/src/args.ts`: the comments of `isLocalHost` (only the host; the local stack is `isLocalTarget`) and `connectOptions` (a kept `verify-full` or `verify-ca` needs Node to trust Supabase's CA).
+- `tests/integration/db/staging-details.test.ts`: the two new texts.
+- `docs/DECISIONS.md` (D491), `docs/INFRASTRUCTURE.md`, `docs/pilot/LAUNCH_READINESS.md` (O30): the same.
+
+**Decision source**
+- `/code-review high` of the head `a234a2c1` (five findings). Fixed: the other-branch line, untrue in `plan` (`otherBranches` runs before the dry run rolls back); the lock line naming the profile and photos only, although `lock_timeout` also covers the `UPDATE`s of the organization and branch rows; written down: a kept `verify-full` fails against Supabase until Node is given its CA (`NODE_EXTRA_CA_CERTS`), so the env file keeps `sslmode=require` until O30; the `isLocalHost` comment. Not changed: the `[::1]` host. postgres.js 3.4.9 reads an IPv6 literal as the host `[` whether the URL alone or the bound host is passed (checked with `postgres(...).options.host`), so no command could connect that way before either, and the run fails before it writes. The local stack's fixed port: a changed `[db] port` fails the test that compares the two, and a loopback database on another port getting the remote rules is the ruling in D491 (2).
+
+**Verification**
+- After the change: the `staging-details` suite `Tests 38 passed (38)`, `vitest --project domain packages/branch-setup` `Tests 179 passed (179)`.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 2 of the review on the new head.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`, PR #171.
+
+## November 21, 2026 — Claude — Issue #155: round 2 of the review of PR #171
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `chooseSpec` refuses `--profile pilot` for a URL whose decoded user ends in `.<staging ref>` (a role of the staging project, the pooler's form) on any host, so a tunnel to staging's pooler can no longer take the real details with `--profile pilot --confirm`; `connectOptions` passes postgres.js's documented `verify-full` for both `verify-full` and `verify-ca`.
+- `packages/branch-setup/src/staging.ts`: the lock timeout is refused above 2147483647 ms too (PostgreSQL's limit), with the same message.
+- Tests: `packages/branch-setup/test/args.test.ts` (the tunnel list split into staging-role users, refused with `--profile pilot`, and others; another staging role and upper case; `verify-ca` gives `verify-full`), `tests/integration/db/staging-details.test.ts` (2147483648 ms refused).
+- `docs/DECISIONS.md` (D491 (1) and (2)), `docs/INFRASTRUCTURE.md`: the same.
+
+**Decision source**
+- `/code-review high` of the head `c2b5558e` (four findings). Fixed: the staging tunnel with `--profile pilot` (before this pull request such a tunnel took the real details with no flag at all; after round 1 it needed `--profile pilot` and `--confirm`; now it is refused); the missing upper bound (a larger value failed inside the transaction as `22023`); `verify-ca` passed as an undocumented string. Not changed: a local database on another port than 54322 counts as remote. That is D491 (2)'s ruling, it is refused before connecting (`--confirm`, or the unknown-target line), and CI sets no `DATABASE_URL`, so the tests use the 54322 default of `tests/integration/db/support/db.ts`.
+
+**Verification**
+- `vitest --project domain packages/branch-setup` `Tests 186 passed (186)`; the `staging-details`, `branch-setup-cli` and `review-demo` DB suites `Tests 86 passed (86)`. The new staging-role and upper-bound cases were written with the fix and not run against the previous head; the staging-role ones reverse an assertion that passed there (`chooseSpec(tunnel, 'pilot')` was `LANDMARK`).
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head; if it still finds something that needs a change, ask the user how to go on.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`, PR #171.
+
+## November 21, 2026 — Claude — Issue #155: round 3 of the review of PR #171
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `chooseSpec` refuses `--profile pilot` for every loopback address that is not the local stack (`Refused: a loopback address other than the local stack (port 54322) is a tunnel, and tunnels are not supported (D491). Use the database's own address.`), after the staging-role refusal; `connectOptions` reads `sslmode` in any case.
+- `packages/branch-setup/test/args.test.ts`: the tunnels with a user that is not a staging role, and two with plain `postgres`, are refused with `--profile pilot`; a remote host that is not staging still takes the pilot details with it; `VERIFY-FULL` and `Verify-Ca` give `verify-full`.
+- `docs/DECISIONS.md` (D491: the source column, (1) and (2)), `docs/INFRASTRUCTURE.md`: the same.
+
+**Decision source**
+- `/code-review high` of the head `2af5d212` (five findings). The user, asked after round 3 (AskUserQuestion): "Fix both, round 4 (Recommended)", for findings 1 and 3. Fixed: a tunnel to a project's direct host on a port other than 54322 still took the real details with `--profile pilot --confirm`, since its user is plain `postgres`; `sslmode=VERIFY-FULL` was read as `require` (postgres.js alone would have verified it). Not changed: `::1` and `[::1]` listed as local although postgres.js 3.4.9 cannot connect to an IPv6 literal (round 1): the run fails before it writes; `branch-setup`'s own run has no lock wait limit (older than this pull request, noted in this issue's first entry); the demo command's refusal line does not say why a database counts as non-local (D491 and `docs/INFRASTRUCTURE.md` say it).
+- The local run of ci.yml's steps started at `a234a2c1` failed one DB test, "names other public branches and leaves them alone": it loaded round 1's new code with the old test text (the two edits landed mid-run; `Expected: ... now shows ...`, `Received: ... shows the organization's name ...`). The run started at `2af5d212` was stopped for this round, with its leftover API test processes stopped by PID.
+
+**Verification**
+- The six new cases against the previous head's `args.ts`: `Tests 6 failed | 136 passed (142)`; with the fix `vitest --project domain packages/branch-setup` `Tests 191 passed (191)`, the three DB suites `Tests 86 passed (86)`, `tsc -p packages/branch-setup` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 4 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`, PR #171.
+
+## November 21, 2026 — Claude — Issue #155: round 4 of the review of PR #171
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `chooseSpec` refuses every loopback address that is not the local stack with the tunnel line, with or without `--profile pilot`, and a staging role's user (`<role>.<ref>`) on a host that is not staging's with `Refused: the user is a role of the staging project, but the host is not staging's (D491). Correct SETUP_DATABASE_URL.`, with or without the flag. Before, the first refusal of both said to add `--profile pilot`, and the flag was then refused.
+- `packages/branch-setup/test/args.test.ts`: the tunnel cases (the five `TUNNELS`, plain `postgres` on 5432 and 6543, another staging role, `[::1]` on 5432) and the staging role on another host are refused the same way with and without the flag; a remote host that is not staging still takes the pilot details with it.
+- `docs/DECISIONS.md` (D491: the source column and (2)).
+
+**Decision source**
+- `/code-review high` of the head `076061a7` (four findings). The user, asked after round 4 (AskUserQuestion): "Fix it, round 5 (Recommended)" for finding 1, and "Open an issue (Recommended)" for finding 2. Fixed: a loopback address that is not the local stack was first told "Add --profile pilot", then refused with it. Not changed in this pull request: the member importer's own `--confirm` check (`packages/member-import/src/cli.ts`) treats any loopback host as local; it is older than this pull request and is now issue #172. Not changed: a tunnel that looks exactly like the local stack (loopback, port 54322, a user without a dot) counts as local; D491 says tunnels are not supported, and the commands run with the saved address. Not changed: a `verify-full` URL fails with Node's own certificate line until Node trusts Supabase's CA; the env file keeps `sslmode=require` until O30, and D491 and `docs/INFRASTRUCTURE.md` name `NODE_EXTRA_CA_CERTS`.
+- The local run of ci.yml's steps started at `076061a7` was stopped for this round, with its leftover processes stopped by PID.
+
+**Verification**
+- The new cases against the previous head's `args.ts`: `Tests 10 failed | 128 passed (138)`; with the fix `vitest --project domain packages/branch-setup` `Tests 187 passed (187)`, the three DB suites `Tests 86 passed (86)`, `tsc -p packages/branch-setup` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 5 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`, PR #171.
+
+## November 21, 2026 — Claude — Issue #155: round 5 of the review of PR #171
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: the staging-role refusal now reads `Refused: the user names the staging project, but this is not the recognised staging address (D491). Correct SETUP_DATABASE_URL.` Round 4's line ("the host is not staging's") was untrue for staging's own pooler with a role other than `postgres`, such as `app_operator.<ref>`.
+- `packages/branch-setup/test/args.test.ts`: the new line, and `app_operator.<ref>` on staging's pooler among the refused cases.
+- `docs/DECISIONS.md` (D491: the source column and (2)).
+
+**Decision source**
+- `/code-review high` of the head `f83d2e50` (five findings). The user, asked after round 5 (AskUserQuestion): "Fix the line, round 6 (Recommended)". Not changed, each for a reason in the code:
+  - The fixed local port 54322: D491 (2)'s ruling, triaged in rounds 1 and 2; the tunnel line names the port.
+  - `verify-ca` passed as postgres.js's `verify-full`: no change in what is checked. postgres.js 3.4.9 sets `rejectUnauthorized = false` only for `require`, `allow` and `prefer` (`node_modules/postgres/src/connection.js:283-284`); any other string, `verify-ca` before this pull request included, gets Node's default chain and host name check.
+  - `review:seed-demo` accepts a loopback address with `--confirm`: the same guard as for any database that is not the local stack, as D491 (2) says; the demo writes made-up rows only.
+  - `LOCALHOST` in capitals counts as remote (the WHATWG parser keeps a `postgresql:` host's case): it fails closed, refused or not connecting before anything is written.
+- The local run of ci.yml's steps started at `f83d2e50` was stopped for this round, with its leftover processes stopped by PID.
+
+**Verification**
+- The changed test against the previous head's `args.ts`: `Tests 1 failed | 137 passed (138)`; with the fix `vitest --project domain packages/branch-setup` `Tests 187 passed (187)`, the three DB suites `Tests 86 passed (86)`, `tsc -p packages/branch-setup` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 6 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`, PR #171.
