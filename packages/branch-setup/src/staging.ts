@@ -278,8 +278,9 @@ async function verify(tx: Tx, spec: SetupSpec, media: string[]): Promise<void> {
 
 /**
  * Reports, never changes, every other active branch of a non-demo organization: it is public too (ids only, no names).
- * A branch of the pilot organization itself is told apart: the organization's name was just replaced, so its page now shows
- * the made-up organization name even though the branch's own details are untouched.
+ * A branch of the pilot organization itself is told apart: its page shows the organization's name, which this command sets
+ * (in `plan` too the line must stay true, so it names what the command sets, not what has already changed), while the
+ * branch's own details are untouched.
  */
 async function otherBranches(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<void> {
   const rows = await tx<{ branch_id: string; organization_id: string }[]>`
@@ -292,7 +293,7 @@ async function otherBranches(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Pro
   for (const r of rows) {
     const what =
       r.organization_id === spec.orgId
-        ? `other active branch ${r.branch_id} of the pilot organization ${r.organization_id} is public: its page now shows the made-up organization name, and its own details were not changed`
+        ? `other active branch ${r.branch_id} of the pilot organization ${r.organization_id} is public: its page shows the organization's name, which this command sets to the made-up one, and its own details are not changed`
         : `other active branch ${r.branch_id} of organization ${r.organization_id} is public and was not changed`;
     steps.push({ kind: 'attention', what });
   }

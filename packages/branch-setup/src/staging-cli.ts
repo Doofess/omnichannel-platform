@@ -74,7 +74,8 @@ export async function stagingMain(
     // The command's own errors (VERIFY_FAILED names fields) and connection errors (not from the server) print their message.
     const code = typeof e === 'object' && e !== null && 'code' in e ? String(e.code) : '';
     if (e instanceof Error && e.name === 'PostgresError' && code === '55P03') {
-      out('Failed: 55P03 (another session holds the branch profile or its photos). Nothing was written. Try again in a minute.');
+      // The wait limit covers every lock of the run (the organization and branch rows too), so the line names no single row.
+      out('Failed: 55P03 (another session holds a row this run needs, such as the branch profile or one of its photos). Nothing was written. Try again in a minute.');
       return 1;
     }
     if (e instanceof Error && e.name === 'PostgresError') {

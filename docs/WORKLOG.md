@@ -6378,3 +6378,27 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-155-branch-setup`.
+
+## November 21, 2026 — Claude — Issue #155: round 1 of the review of PR #171
+
+**Changed**
+- `packages/branch-setup/src/staging.ts`: the line for another public branch of the pilot organization says its page shows the organization's name, which the command sets to the made-up one, so it is true in `plan` too.
+- `packages/branch-setup/src/staging-cli.ts`: the lock line reads `Failed: 55P03 (another session holds a row this run needs, such as the branch profile or one of its photos). Nothing was written. Try again in a minute.`, since the wait limit covers the organization and branch rows too.
+- `packages/branch-setup/src/args.ts`: the comments of `isLocalHost` (only the host; the local stack is `isLocalTarget`) and `connectOptions` (a kept `verify-full` or `verify-ca` needs Node to trust Supabase's CA).
+- `tests/integration/db/staging-details.test.ts`: the two new texts.
+- `docs/DECISIONS.md` (D491), `docs/INFRASTRUCTURE.md`, `docs/pilot/LAUNCH_READINESS.md` (O30): the same.
+
+**Decision source**
+- `/code-review high` of the head `a234a2c1` (five findings). Fixed: the other-branch line, untrue in `plan` (`otherBranches` runs before the dry run rolls back); the lock line naming the profile and photos only, although `lock_timeout` also covers the `UPDATE`s of the organization and branch rows; written down: a kept `verify-full` fails against Supabase until Node is given its CA (`NODE_EXTRA_CA_CERTS`), so the env file keeps `sslmode=require` until O30; the `isLocalHost` comment. Not changed: the `[::1]` host. postgres.js 3.4.9 reads an IPv6 literal as the host `[` whether the URL alone or the bound host is passed (checked with `postgres(...).options.host`), so no command could connect that way before either, and the run fails before it writes. The local stack's fixed port: a changed `[db] port` fails the test that compares the two, and a loopback database on another port getting the remote rules is the ruling in D491 (2).
+
+**Verification**
+- After the change: the `staging-details` suite `Tests 38 passed (38)`, `vitest --project domain packages/branch-setup` `Tests 179 passed (179)`.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 2 of the review on the new head.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`, PR #171.

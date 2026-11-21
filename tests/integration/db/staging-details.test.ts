@@ -203,7 +203,7 @@ describe('replaceWithMadeUp', () => {
     const siblingLine = attention.filter((s) => s.what.includes(sibling.branchId));
     expect(siblingLine).toHaveLength(1);
     expect(siblingLine[0]!.what).toBe(
-      `other active branch ${sibling.branchId} of the pilot organization ${x.b.orgId} is public: its page now shows the made-up organization name, and its own details were not changed`,
+      `other active branch ${sibling.branchId} of the pilot organization ${x.b.orgId} is public: its page shows the organization's name, which this command sets to the made-up one, and its own details are not changed`,
     );
     expect(siblingLine[0]!.what).not.toContain('is public and was not changed');
     expect(await siblingRows()).toEqual(siblingBefore);
@@ -447,7 +447,7 @@ describe('stagingMain', () => {
       const deps = { isStaging: () => true, spec: x.spec, lockTimeoutMs: 500 };
       expect(await run(['apply'], DATABASE_URL, deps)).toBe(1);
       expect(lines.at(-1)).toBe(
-        'Failed: 55P03 (another session holds the branch profile or its photos). Nothing was written. Try again in a minute.',
+        'Failed: 55P03 (another session holds a row this run needs, such as the branch profile or one of its photos). Nothing was written. Try again in a minute.',
       );
       expect(await snapshot(x)).toEqual(before);
       release();

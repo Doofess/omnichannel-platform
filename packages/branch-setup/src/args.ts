@@ -31,7 +31,7 @@ export function parseArgs(argv: string[]): Args | { error: string } {
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 
-/** The local stack (the host as `URL.hostname` spells it). */
+/** A loopback host, as `URL.hostname` spells it. Only the host: whether a URL is the local stack is `isLocalTarget`. */
 export function isLocalHost(hostname: string): boolean {
   return LOCAL_HOSTS.has(hostname);
 }
@@ -158,6 +158,9 @@ export function boundTarget(url: URL): { host: string; port: number; username: s
  * A remote target (anything `isLocalTarget` refuses) always gets TLS, whatever the URL's `sslmode` says (an explicit option
  * wins over `?sslmode=`): the URL's `verify-full` or `verify-ca` is kept, so a stronger mode is never lowered, and any
  * other value or none becomes `require` (encrypted, certificate not checked). The local stack gets no `ssl` key.
+ * A kept `verify-full` or `verify-ca` connects only when Node trusts the server's CA (Supabase's is not in Node's store;
+ * `NODE_EXTRA_CA_CERTS` naming its file adds it), and postgres.js checks the host name in both. Until launch item O30
+ * builds that check, the env file keeps `sslmode=require`.
  */
 export function connectOptions(url: URL) {
   const target = boundTarget(url);
