@@ -6069,3 +6069,57 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/sign-in-details-leftovers`, PR #166.
+
+## November 21, 2026 — Claude — PR #166: the hand check after the merge
+
+**Changed**
+- Nothing in the repository. The results are a comment on issue #165.
+
+**Decision source**
+- The user asked for the hand check of PR #166 (issue #164, D486-D489) after its merge.
+
+**Verification**
+- November 21, 2026, main `d5f79711`: the Android debug app on the `omni_pixel` emulator and the Windows app built from source, both against the local stack with `VERIFY_MODE=dev` and the `seed:local` data. Every check passed and no code changed.
+- Android: the first-sign-in form opens for a manager, a trainer, a consultant and a member; the birth date sample reads "DD/MM/YYYY" under Hebrew; the typed text comes back after a real process kill (`adb shell am kill`, tried twice); a draft does not follow to another account; the required notes show and nothing is sent; a saved member form shows on Windows at once; a photo set for the first time shows after a minute and a change of the search text.
+- Windows: the form opens after the code and the PIN; the member pane's email line copies without direction marks; the late photo shows as on the phone.
+- Confirmed as written on issue #165: a photo taken away after the list loaded keeps showing. Not reachable by hand: "No name yet" in My details (the database refuses a nameless staff row, and a nameless person is sent to the details form).
+- Not checked: certificates, the form's photo crop, the camera path, English on the phone, dark mode.
+
+**Open questions**
+- None.
+
+**Next action**
+- The leftovers of issue #165 (the next entry).
+
+**Commit or PR**
+- None (no change).
+
+## November 21, 2026 — Claude — Issue #165: the leftovers that have an effect
+
+**Changed**
+- `supabase/migrations/20261121000400_media_row_rules.sql`: `app.guard_media_update` lets the API change `byte_size` and `attached_at` only in the move to `attached` and `retired_at` only in the move to `retired`; the staff arm of `media_objects_update` stops at member photo rows. Tests in `tests/integration/db/media-photo-guards.test.ts`.
+- `apps/android/.../members/MemberPhotos.kt` and `apps/desktop/src/renderer/members/MemberList.tsx`: every id is asked again after a minute, an answered call replaces the pictures of its own ids, a failed call changes nothing; the Windows minute runs on `performance.now()`. Tests in `MemberPhotosTest.kt` and `memberCard.test.tsx`.
+- `apps/android/.../onboarding/DetailsFormModel.kt`: `DetailsDraft.base` and `detailsBase`; a draft of another base is ignored, and a saved draft without a base is not restored. Tests in `DetailsFormModelTest.kt`.
+- `packages/member-import`: `readWorkbook` reads version 3 only and refuses versions 1 and 2 (`template_outdated`); `readCurrentWorkbook`, `READABLE_VERSIONS`, `fullName` and the version 1 branch of `personNames` are removed with their tests and the `rawV1` and `rawV2` fixtures; `fixture-digest.test.ts` pins the digest of the version 3 fixture.
+- `scripts/gate.sh` reads the local stack's keys when unset; `apps/api/test/sign-in-real.test.ts` builds its app in a hook.
+- `docs/DECISIONS.md` (the Issue #165 note, a sentence on the D444 row), `docs/pilot/DATA_MODEL_AND_API.md` (the reader reads version 3 only), `docs/STATUS.md`, the plan `docs/superpowers/plans/2026-11-21-issue-165-leftovers.md`.
+
+**Decision source**
+- The user, 2026-11-21: "go with 165", after the recommendation of one pull request with the leftovers that have an effect, without the lock-order lines. The details draft and the Windows clock come from the first comment on the issue and were added by Claude as lines with an effect. The rulings in the note are Claude's (implementation, not new rules).
+
+**Verification**
+- Seen failing first, then passing: the three new guard and policy tests (`Tests 3 failed | 14 passed (17)`, then `17 passed (17)`); the five photo tests on the phone and the six on Windows; the five draft tests (as compile errors); the refusal of a version 1 and 2 file by `readWorkbook`; `sign-in-real.test.ts` without a key (`Error: supabaseKey is required`, then `4 skipped`, exit 0; with the stack's key `4 passed`).
+- Android and Windows were built by one worker, the database rules by a second, the importer by a third (Sonnet workers; the main session read each diff and ran the checks).
+- After `npx supabase db reset`, the full gate with Android:
+- `typecheck ok`; db `Test Files 88 passed (88)`, `Tests 1650 passed (1650)`; api `Test Files 112 passed (112)`, `Tests 2039 passed (2039)` (with the stack's keys read by the script, so the local Auth suites ran); domain `Test Files 60 passed (60)`, `Tests 1294 passed (1294)`; desktop `Test Files 110 passed (110)`, `Tests 1604 passed (1604)`; hooks `tests 228`, `fail 0`.
+  - Android: `android: 2642 tests passed`, the debug APK built, `drift ok`, `kotlin models ok`, `strings ok`, `calendar vectors ok`. `gate exit 0`.
+- Not done: a hand check on the emulator or the Windows build of the photo recheck and of the draft.
+
+**Open questions**
+- None new. The lines left on issue #165 are listed in the note (item 8).
+
+**Next action**
+- The pre-merge review of the pull request, then the user's word on the merge (CI is blocked by billing). The migration joins the list that waits for staging.
+
+**Commit or PR**
+- Branch `fix/issue-165-leftovers`.
