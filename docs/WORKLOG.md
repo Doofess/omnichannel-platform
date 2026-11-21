@@ -6845,3 +6845,35 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `docs/staging-deploy-2026-11-21`, PR #176.
+
+## November 22, 2026 — Claude — Issue #165 closed: D493, the shared photo picker, tests and hand checks
+
+**Changed**
+- `supabase/migrations/20261121000600_gender_clear_form.sql`: `app.person_gender_sync` clears the record's `form_of_address` when an update clears its gender (D493); a gender set again gives its form back and an insert without a gender keeps its form. `tests/integration/db/person-details.test.ts`: the old "gender null leaves the form" test becomes the D493 test, plus a staff row, a gender set again, and an account bound after the clear.
+- `apps/api/test/staff-details.test.ts` and `apps/api/test/staff-admin.test.ts`: a manager's gender edit that waited for the person's own details save answers 409 `VERSION_CONFLICT`; a revive whose phone became a client's while it waited answers `PHONE_IS_CLIENT` and changes nothing. No API code changed.
+- Android: `MyPhotoModel` (Settings) and `DetailsFormModel` (first-sign-in details) use `branch/edit/PhotoPicker.kt`; their duplicated pick, crop and prepare code went. `shell/AppRoot.kt`: the draft wiring is `rememberDetailsModel`. New `shell/DetailsDraftRestoreTest.kt`; new cases in `MyPhotoModelTest` and `DetailsFormModelTest`; `DetailsFormScreenTest` clears `Feedback` before each test.
+- Windows: `RegisterMemberDialog.tsx`'s effect keys on `[moreFilled]`. The photo picker change has no Windows counterpart (D431): the Windows app picks photos through its own file dialog and has no copy of the phone's pipeline.
+- `docs/DECISIONS.md`: D493 and the "Issue #165 close-out" note. `docs/DATABASE.md`: D493 beside the form-of-address text and the "Before a second organization or branch" list (the two lock-order lines, D489). `docs/INFRASTRUCTURE.md` and `docs/STATUS.md`: the signed-in staging check after PR #176 (both store-review logins: code 201, verify 200, `/me` and `/me/colours` 200, sign-out 200, then `/me` 401 `SESSION_REVOKED`) and the #165 line. `docs/superpowers/plans/2026-11-21-issue-165-close.md`: the plan. `FILE_MANIFEST.json`.
+
+**Decision source**
+- D493: the user's answer, AskUserQuestion 2026-11-21, "Clear the record's form (Recommended)". The shared picker, Claude's hand check on the emulator and Windows, and closing #165 after the merge: the user's answers to the same question set, each the recommended one. Covering staff records under D493, and the rest of the note, are Claude's rulings (DECISIONS, "Issue #165 close-out").
+
+**Verification**
+- Per task: `vitest run tests/integration/db/person-details.test.ts` passed; `vitest run test/staff-details.test.ts test/staff-admin.test.ts` (`@omni/api`) passed; `bash scripts/android-gate.sh` passed after Tasks 3 and 4. The held-pick test failed before the move to `PhotoPicker`, and the first restore test fails when the saved draft is replaced by null.
+- After `npx supabase db reset`, `GATE_ANDROID=1 bash scripts/gate.sh` exit 0: typecheck ok; Vitest 1667 (88 files), 2049 (112), 1331 (60) and 1607 (110) tests passed; Android 2652 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+- Hand checks, local stack only (`VERIFY_MODE=dev`, code 123456, nothing sent, synthetic seed):
+  - Emulator: the receptionist's typed English name survived HOME and `am kill` (new process); typed again, then the vice manager changed her details through the API (200) while the app was dead, and the next start showed the server's values (birth date 14/03/1991, an empty English name) and not the draft.
+  - Emulator, trainer 050-970-0002's trainee list, trainee 050-971-0008: red photo pixel (204,51,51); blue set, list changed 25 s later, still red; after 65 s and a list change, (51,51,204); photo removed, after 66 s and a list change, the placeholder.
+  - Windows (local build, Playwright `_electron`), the vice manager's member list, member 050-970-0005: red; still red 7 s after the change to blue; blue after 69 s and a list change; the placeholder after removal.
+  - The seed's manager phone used up its code limit (5 an hour) during the checks, so the vice manager stood in for both; the result does not depend on the acting role.
+
+**Open questions**
+- None for #165. D489's form choice and the two lock-order lines wait for a second organization (DATABASE.md).
+
+**Next action**
+- Pull request, `/code-review high`, a local run of ci.yml's steps and the merge by admin bypass (the batch's standing answer); then a comment on #165 naming where each deferred line lives, and close it.
+- Staging lacks `20261121000600_gender_clear_form` until the next `/staging-deploy`.
+- Next in the batch: issue #48.
+
+**Commit or PR**
+- Branch `fix/issue-165-close`: `a8d1156` plan, `dabe529` D493, `e7c5264` Windows effect, `cbbfc3e` API tests, `9a45b4f` PhotoPicker, `91c795b` draft wiring test, then the documents commit.
