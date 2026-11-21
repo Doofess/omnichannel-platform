@@ -5,7 +5,6 @@ import type { Temporal } from 'temporal-polyfill';
 import { attachAll, lockMedia, prepareMedia, type Prepared } from '../cards/save.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { VersionConflictError } from '../http/problem.js';
-import { retireMedia } from '../media/uploads.js';
 import { toMediaRefs, type MediaReadRow } from '../media/sign.js';
 import type { ObjectStore } from '../media/store.js';
 import { loadMemberView } from './project.js';
@@ -55,9 +54,11 @@ export async function preparePhoto(tx: Tx, actor: ActorContext, store: ObjectSto
 }
 
 /**
- * Puts the photo in the slot and retires the one it replaces, in one transaction. Order: lock the new and old rows in id
- * order, attach the new pair (set_member_photo asks for `attached`), call set_member_photo (which locks the member row and
- * refuses a row that is not the member's own, in this branch or of another account), retire the old pair last.
+ * Puts the photo in the slot in one transaction; the photo it replaces is retired by app.set_member_photo itself (the member's
+ * row policy shows only the rows their own account uploaded, so the API could not retire one an earlier account uploaded).
+ * Order: lock the new and old rows in id order, attach the new pair (set_member_photo asks for `attached`), call
+ * set_member_photo (which locks the rows and the member row, refuses a row that is not the member's own, in this branch or of
+ * another account, and retires the old pair).
  *
  * `expected_version` is the member row's version. set_member_photo takes none and a member cannot lock their own row
  * (the update policy is staff's), so the version is read first, and after the write it must be exactly one higher: anything
@@ -81,7 +82,6 @@ export async function setMyPhoto(
       select app.set_member_photo(${memberId}::uuid, ${next}::uuid)::int as version`);
     const version = written[0]?.version;
     if (version !== slot.version + 1) throw new VersionConflictError(version ?? slot.version);
-    if (slot.photo !== null) await retireMedia(tx, [slot.photo]);
   }
   const member = await loadMemberView(tx, actor, memberId, today);
   const [photo] = await photoRows(tx, [memberId]);
