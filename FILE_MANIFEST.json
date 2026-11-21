@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 43864,
-      "sha256": "6e57f71990ef6f718dee8952500624f2dcc249b7be0771e7ce2c5ffe1fd7967d"
+      "bytes": 45438,
+      "sha256": "d2399c43e4e4346c46028726df041d692fd01cfa8c25f2784b3696c0931d012e"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 62753,
-      "sha256": "a54292b90c55c6f0ebed2b41850da7d3635539693890901c7e783462d4a608ed"
+      "bytes": 64600,
+      "sha256": "59b2391cb98af8e8a30ed3b8e624e665cdb2a951be2b5fc83c2dddf57dfbc4fd"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1585,8 +1585,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 21281,
-      "sha256": "d7b0ffadeb5dffa34c42a7423f1061947194a80696e7d3c83b66174c2b226a63"
+      "bytes": 21559,
+      "sha256": "6b14c20ff13ab723d5b8b86fffbef15f0151ef0a1ea6a5f66ed423e7f75f07a6"
     },
     {
       "path": "packages/strings/tsconfig.json",
@@ -3322,6 +3322,11 @@
       "path": "docs/superpowers/plans/2026-11-20-staging-made-up-details.md",
       "bytes": 16105,
       "sha256": "ad494f0d04f334863595a883b52e2b29263dcac81ed091b4492127c266a6b0e2"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-21-sign-in-details-leftovers.md",
+      "bytes": 21689,
+      "sha256": "01d3de0c97d7a3c3f06d3be48c26a6604a6b14f018fea2f01d28956352879a3f"
     }
   ]
 }
