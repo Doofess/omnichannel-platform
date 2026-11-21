@@ -947,6 +947,16 @@ describe('appointment action client (plan 19)', () => {
     expect(new URL(calls[1]!.url).searchParams.has('with_workouts')).toBe(false);
   });
 
+  it('memberPhotos GETs members/photos with the ids as one comma list (D471)', async () => {
+    const entry = { member_id: 'm1', url: 'https://x/a?t=1', small_url: null, expires_at: '2026-11-21T10:00:00Z' };
+    const { client, calls } = setup(() => json({ data: [entry], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' }));
+    const out = await client.memberPhotos('b1', ['m1', 'm2'], 'manager');
+    expect(new URL(calls[0]!.url).pathname).toBe('/api/v1/branches/b1/members/photos');
+    expect(new URL(calls[0]!.url).searchParams.get('ids')).toBe('m1,m2');
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
+    expect(out.data).toEqual([entry]);
+  });
+
   it('consultantAssignments GETs the list and reassignConsultant POSTs consultant-assignments', async () => {
     const row = {
       id: ID, member_id: ID, consultant_staff_id: ID, consultant_display_name: 'C', valid_from: '2027-01-03', valid_until: null, reason: 'r',

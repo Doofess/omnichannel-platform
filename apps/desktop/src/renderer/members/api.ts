@@ -27,6 +27,7 @@ export const updateMemberNames = (...a: Args<'updateMemberNames'>) => api().call
 export const updateMemberDetails = (...a: Args<'updateMemberDetails'>) => api().call('updateMemberDetails', ...a);
 export const setMemberActivity = (...a: Args<'setMemberActivity'>) => api().call('setMemberActivity', ...a);
 export const setMembershipExpiry = (...a: Args<'setMembershipExpiry'>) => api().call('setMembershipExpiry', ...a);
+export const memberPhotos = (...a: Args<'memberPhotos'>) => api().call('memberPhotos', ...a);
 export const readMember = (...a: Args<'member'>) => api().call('member', ...a);
 export const setMemberColour = (...a: Args<'setMemberColour'>) => api().call('setMemberColour', ...a);
 export const setCoupleColour = (...a: Args<'setCoupleColour'>) => api().call('setCoupleColour', ...a);

@@ -26,6 +26,7 @@ import {
   DeviceRevoked,
   Me,
   Member,
+  MemberPhotoEntry,
   MyColoursResponseSchema,
   ObservancesResponseSchema,
   Notification,
@@ -572,6 +573,9 @@ export function createApiClient(o: ApiClientOptions) {
       q?: { search?: string; assigned_trainer_id?: string; phone_e164?: string; active?: boolean; with_workouts?: boolean; limit?: number; cursor?: string },
     ): Promise<OkList<Member>> =>
       (await call('GET', `/branches/${e(branchId)}/members`, OkList(Member), { role, query: qs(q) })) as OkList<Member>,
+    /** D471: the photos of up to 50 members the viewer can see, as one comma list; a member without a photo has no entry. */
+    memberPhotos: async (branchId: string, ids: string[], role: ActingRole): Promise<OkList<MemberPhotoEntry>> =>
+      (await call('GET', `/branches/${e(branchId)}/members/photos`, OkList(MemberPhotoEntry), { role, query: qs({ ids: ids.join(',') }) })) as OkList<MemberPhotoEntry>,
     member: (branchId: string, id: string, role: ActingRole): Promise<Member> =>
       one('GET', `/branches/${e(branchId)}/members/${e(id)}`, Member, { role }),
     // Member administration (plan 38, D345): register, correct the client number, activity and membership expiry.

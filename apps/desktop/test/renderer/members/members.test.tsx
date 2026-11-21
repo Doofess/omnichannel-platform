@@ -122,12 +122,13 @@ describe('members section', () => {
   it('the list row takes the count the member page reads, so a package write is not stale in the list', async () => {
     // The list was read before the change (a write in this window or another desk PC); the page's read is newer.
     const fresh = member({ id: 'M1', display_name: 'Dana Levi', credit: { available: 6, expired_unused: 0, override_consumptions: 0, bought: true } });
-    const { host } = mount('manager', { member: () => fresh });
+    const listed = member({ id: 'M1', display_name: 'Dana Levi', credit: { available: 5, expired_unused: 0, override_consumptions: 0, bought: true } });
+    const { host } = mount('manager', { member: () => fresh, members: () => ({ data: [listed, omer], next_cursor: null }) });
     await flush();
-    expect(option(host, 'Dana Levi').textContent).toContain('Workouts left: 5');
+    expect(option(host, 'Dana Levi').textContent).toContain('Personal: 5');
     await click(option(host, 'Dana Levi'));
     await flush();
-    expect(option(host, 'Dana Levi').textContent).toContain('Workouts left: 6');
+    expect(option(host, 'Dana Levi').textContent).toContain('Personal: 6');
     expect(host.querySelectorAll('[role="option"]').length).toBe(2);
   });
 
