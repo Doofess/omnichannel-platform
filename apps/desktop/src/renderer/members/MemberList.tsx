@@ -14,6 +14,10 @@ import { MemberCard, type MemberPhotoEntry } from './MemberCard';
 const DEBOUNCE_MS = 250;
 /** The photos call takes at most 50 ids. */
 const PHOTO_IDS = 50;
+/** How long an id answered without a photo waits before it is asked again (as on the phone, `NO_PHOTO_RETRY_NANOS`). */
+const NO_PHOTO_RETRY_MS = 60_000;
+/** The mark of an id answered with a photo: it is never asked again. */
+const HAS_PHOTO = Number.POSITIVE_INFINITY;
 
 /**
  * The members list (phone `MembersScreen`). A trainer's list opens narrowed to their own trainees with a switch for
@@ -60,8 +64,10 @@ export function MemberList({
   const [active, setActive] = useState(-1);
   const seq = useRef(0);
   const [photos, setPhotos] = useState<Record<string, MemberPhotoEntry>>({});
-  // The ids the photos call was already made for (answered or in flight); a failed call takes its ids back out.
-  const askedPhotos = useRef(new Set<string>());
+  // When the photos call was made for each id (answered or in flight), or HAS_PHOTO once a photo came back; a failed call
+  // takes its ids back out. An id answered without a photo is asked again after NO_PHOTO_RETRY_MS, at the next change of
+  // the list, so a photo set after the list loaded shows up.
+  const askedPhotos = useRef(new Map<string, number>());
 
   useEffect(() => {
     const id = setTimeout(() => setSearch(text.trim()), DEBOUNCE_MS);
@@ -93,7 +99,7 @@ export function MemberList({
     if (shownFor.current !== owner) {
       shownFor.current = owner;
       shownList.current = null;
-      askedPhotos.current = new Set();
+      askedPhotos.current = new Map();
       setPhotos({});
       setMembers(null);
     }
@@ -168,7 +174,8 @@ export function MemberList({
         const chunk = ids.slice(i, i + PHOTO_IDS);
         const forOwner = shownFor.current;
         const asked = askedPhotos.current;
-        for (const id of chunk) asked.add(id);
+        const at = Date.now();
+        for (const id of chunk) asked.set(id, at);
         void memberPhotos(branchId, chunk, role).then(
           (r) => {
             if (forOwner !== shownFor.current || asked !== askedPhotos.current) return;
@@ -176,6 +183,7 @@ export function MemberList({
               for (const id of chunk) asked.delete(id);
               return;
             }
+            for (const p of r.data.data) asked.set(p.member_id, HAS_PHOTO);
             setPhotos((prev) => ({ ...prev, ...Object.fromEntries(r.data.data.map((p) => [p.member_id, p])) }));
           },
           () => {
@@ -188,13 +196,17 @@ export function MemberList({
   );
   useEffect(() => {
     if (!members) return;
-    const unasked = members.map((m) => m.id).filter((id) => !askedPhotos.current.has(id));
+    const now = Date.now();
+    const unasked = members.map((m) => m.id).filter((id) => {
+      const at = askedPhotos.current.get(id);
+      return at === undefined || (at !== HAS_PHOTO && now - at >= NO_PHOTO_RETRY_MS);
+    });
     if (unasked.length > 0) askPhotos(unasked);
   }, [members, askPhotos]);
   // A link the storage no longer honours: read the photos of the rows on screen again (at most once per cooldown).
   const photoExpired = useExpiryReload(
     useCallback(() => {
-      askedPhotos.current = new Set();
+      askedPhotos.current = new Map();
       if (members) askPhotos(members.map((m) => m.id));
     }, [members, askPhotos]),
   );

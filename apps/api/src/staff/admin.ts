@@ -121,6 +121,16 @@ async function liveRolesHere(tx: Tx, staffId: string): Promise<StaffRole[]> {
   return rows.map((r) => r.role as StaffRole).sort(byRank);
 }
 
+/**
+ * Takes the staff member's locks in the documented order (the phone advisory lock, the account row, then the staff row;
+ * issue #164) before `lockStaff` locks the row. A write that reaches a trigger (the form-of-address follow of a gender
+ * change, the phone-kind guard of a revive) would otherwise meet app.set_my_details and the phone attach in the reverse
+ * order. A person whose phone or account moved meanwhile raises SQLSTATE 40001, and the routes run the transaction again (retryTransientDb).
+ */
+async function lockStaffInOrder(tx: Tx, staffId: string): Promise<void> {
+  await tx.execute(sql`select app.lock_staff_in_order(${staffId}::uuid)`);
+}
+
 /** The staff row, locked. An unknown id is NOT_FOUND. */
 async function lockStaff(tx: Tx, staffId: string): Promise<StaffRecord> {
   const rows = await tx.execute<StaffRecord>(sql`
@@ -297,6 +307,7 @@ export async function changeStaffRoles(
   operationId: string,
 ): Promise<StaffRow> {
   const who = await whoIs(tx, actor, 'staff.admin');
+  await lockStaffInOrder(tx, staffId);
   const current = await lockStaff(tx, staffId);
   await assertReach(tx, staffId, true);
 
@@ -377,6 +388,7 @@ export async function updateStaffDetails(
   today: Temporal.PlainDate,
 ): Promise<StaffRow> {
   const who = await whoIs(tx, actor, 'staff.admin');
+  await lockStaffInOrder(tx, staffId);
   const current = await lockStaff(tx, staffId);
   await assertReach(tx, staffId, true);
 
@@ -390,8 +402,14 @@ export async function updateStaffDetails(
   const after = { gender: body.gender, birth_date: body.birth_date };
   if (before.gender === after.gender && before.birth_date === after.birth_date) return loadRow(tx, staffId);
 
+  // Only the columns that changed are written: a birth-date-only edit then fires no gender trigger, so it cannot move
+  // the account's form of address.
+  const set = [
+    ...(before.gender === after.gender ? [] : [sql`gender = ${after.gender}`]),
+    ...(before.birth_date === after.birth_date ? [] : [sql`birth_date = ${after.birth_date}::date`]),
+  ];
   await tx.execute(sql`
-    update app.staff_members set gender = ${after.gender}, birth_date = ${after.birth_date}::date
+    update app.staff_members set ${sql.join(set, sql`, `)}
     where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
   const data = await loadRow(tx, staffId);
   await audit(tx, actor, who, { staffId, action: 'staff.details', before, after, reason: null, operationId });
@@ -410,6 +428,7 @@ export async function deactivateStaff(
   operationId: string,
 ): Promise<StaffRow> {
   const who = await whoIs(tx, actor, 'staff.admin');
+  await lockStaffInOrder(tx, staffId);
   const current = await lockStaff(tx, staffId);
   await assertReach(tx, staffId, true);
 

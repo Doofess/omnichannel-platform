@@ -121,7 +121,7 @@ class DetailsFormScreenTest {
         show(me(DetailsKind.member))
         rule.onNodeWithTag("details-birth-date").performScrollTo().performClick()
         rule.waitForIdle()
-        assertEquals(1, rule.onAllNodesWithText(dev.omni.pilot.ui.BIRTH_DATE_PLACEHOLDER, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, rule.onAllNodesWithText(hebrew(K.DETAILS_BIRTH_DATE_SAMPLE), useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test fun `typing digits in the field shows slashes`() {
@@ -156,5 +156,25 @@ class DetailsFormScreenTest {
         assertTrue(exists("details-gender-error"))
         assertTrue(exists("names-missing"))
         assertTrue(h.fake.requests.isEmpty())
+    }
+
+    @Test fun `after a save whose reread failed every field and the file controls are disabled and Save is enabled`() {
+        val model = DetailsFormModel(
+            h.fake.api, me(DetailsKind.staff), "b1", DetailsUploads(h.prep, UploadBatch(MediaUploader(h.fake.api, storageClient(), "b1"))),
+            { false }, h.scope, { java.time.Instant.parse("2026-11-21T09:00:00Z").toEpochMilli() },
+        )
+        model.setNameHe("דנה כהן"); model.setNameEn("Dana Cohen"); model.setGender("female"); model.setBirthDate("12041990")
+        model.setEmail("dana@example.com"); model.setHomeAddress("Herzl 1, Tel Aviv")
+        h.fake.on("PUT", "/me/details", dev.omni.pilot.testing.Answer.ok("""{"account_version":8,"details":{"kind":"staff","name_he":"דנה כהן","name_en":"Dana Cohen","gender":"female","birth_date":"1990-04-12","email":"dana@example.com","home_address":"Herzl 1, Tel Aviv","missing":[],"locked":[]}}"""))
+        rule.setOmni { DetailsFormScreen(model, onSignOut = {}) }
+        kotlinx.coroutines.runBlocking { model.submit() }
+        rule.waitForIdle()
+        assertTrue(model.state.value.saved)
+        for (tag in listOf("details-name-he", "details-name-en", "details-gender-male", "details-birth-date", "details-email", "details-address", "details-certificate-add")) {
+            rule.onNodeWithTag(tag).performScrollTo().assertIsNotEnabled()
+        }
+        // The photo buttons carry no tag: found by their text.
+        for (key in listOf(K.MEDIA_PICK, K.MEDIA_TAKE_PHOTO)) rule.onAllNodesWithText(hebrew(key))[0].performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("details-save").performScrollTo().assertIsEnabled()
     }
 }

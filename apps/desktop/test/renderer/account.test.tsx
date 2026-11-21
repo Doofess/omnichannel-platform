@@ -292,6 +292,18 @@ describe('account page', () => {
     expect([...section.querySelectorAll('input')].map((i) => i.getAttribute('data-testid'))).toEqual(['account-email', 'account-address']);
   });
 
+  it('a person without a name gets one line with the no-name text (#164)', async () => {
+    install();
+    const host = mount('trainer', { me: me('trainer', { details: { ...details, name_he: null, name_en: null } }) });
+    await flush();
+    const none = host.querySelectorAll('[data-testid="account-details"] [data-testid="my-name-none"]');
+    expect(none).toHaveLength(1);
+    expect(none[0]!.textContent).toBe('No name yet');
+    // Outside the two-column list: a row with a value and no label would shift every row after it by one cell.
+    expect(host.querySelector('.account-facts [data-testid="my-name-none"]')).toBeNull();
+    expect(host.querySelector('[data-testid="account-details"]')!.textContent).not.toContain('Dana Levi');
+  });
+
   it('an email edit sends PATCH /me/details with the account version', async () => {
     const { call } = install();
     const changed = vi.fn();

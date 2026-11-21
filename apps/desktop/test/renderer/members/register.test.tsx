@@ -82,6 +82,60 @@ describe('RegisterMemberDialog', () => {
     expect(calls(call, 'registerMember')[0]![2]).toEqual({ ...BODY, gender: 'female', birth_date: '2000-06-15', email: 'dana@example.com' });
   });
 
+  it('the more-details group starts closed, stays open when its fields are emptied again, and follows the own toggle (#164)', async () => {
+    const { host } = mount('manager');
+    const more = () => id(host, 'register-more') as HTMLDetailsElement;
+    expect(more().open).toBe(false);
+    act(() => {
+      more().open = true;
+      more().dispatchEvent(new Event('toggle'));
+    });
+    await flush();
+    await typeInto(id(host, 'register-email'), 'dana@example.com');
+    await typeInto(id(host, 'register-email'), '');
+    expect(more().open).toBe(true);
+    // the person's own close is kept
+    act(() => {
+      more().open = false;
+      more().dispatchEvent(new Event('toggle'));
+    });
+    await flush();
+    expect(more().open).toBe(false);
+  });
+
+  it('a validation error opens the closed more-details group (#164)', async () => {
+    const { host } = mount('manager');
+    await fill(host);
+    await typeInto(id(host, 'register-email'), 'not-an-email');
+    const more = id(host, 'register-more') as HTMLDetailsElement;
+    act(() => {
+      more.open = false;
+      more.dispatchEvent(new Event('toggle'));
+    });
+    await flush();
+    expect(more.open).toBe(false);
+    await click(id(host, 'register-continue'));
+    expect(more.open).toBe(true);
+  });
+
+  it('Continue reopens the group the person closed while its error still stands (#164)', async () => {
+    const { host } = mount('manager');
+    await fill(host);
+    await typeInto(id(host, 'register-email'), 'not-an-email');
+    await click(id(host, 'register-continue'));
+    const more = id(host, 'register-more') as HTMLDetailsElement;
+    expect(more.open).toBe(true);
+    act(() => {
+      more.open = false;
+      more.dispatchEvent(new Event('toggle'));
+    });
+    await flush();
+    expect(more.open).toBe(false);
+    // The error did not change, so nothing but the refusal itself can show the person where it is.
+    await click(id(host, 'register-continue'));
+    expect(more.open).toBe(true);
+  });
+
   it('a bad email or a birth date in the future is marked and nothing moves on', async () => {
     const { host } = mount('manager');
     await fill(host);

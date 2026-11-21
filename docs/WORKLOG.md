@@ -5991,3 +5991,81 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/first-sign-in-details`, PR #163.
+
+## November 21, 2026 — Claude — Issue #164: the leftovers of the first-sign-in details
+
+**Changed**
+- Database, three new migrations (local only): `20261121000100_staff_lock_order.sql` (`app.lock_staff_in_order`: the phone advisory lock, the account row, then the staff row; the phone-kind data check again under a table lock), `20261121000200_media_photo_guards.sql` (`app.guard_member_photo` on the member photo slot, `app.guard_media_update` as an allow-list, `app.set_member_photo` retires the photo it replaces whichever account uploaded it), `20261121000300_form_of_address_link.sql` (`app.account_form_on_link` on a new binding or staff link; `app.set_member_details` writes gender only when it changes).
+- API: `apps/api/src/staff/admin.ts` calls the ordered lock before it locks a staff row in role changes, details and deactivation, and writes only the changed columns in a details edit; `apps/api/src/members/photo.ts` no longer retires the replaced member photo itself; `apps/api/src/routes/staff-admin.ts` and `routes/members.ts` run the transaction again on a deadlock or serialization error (`retryTransientDb`) for `staff.roles`, `staff.details`, `staff.deactivate` and `member.photo`.
+- Importer: `packages/member-import/src/reader.ts` (`readCurrentWorkbook`, file code `template_outdated`) and `cli.ts`: a version 1 or 2 file is refused once at `stage` and `validate`, with one line that names the template command.
+- Strings: `details.birthDateSample` and `common.labelValue` in both catalogs; the Kotlin lookup regenerated.
+- Windows: the register dialog's "more details" group stays open while a field in it has a value or an error; the member pane's gender, birth date and email lines use the label-value pattern; My details shows "No name yet" for a person without a name.
+- Android: the birth date sample and the About lines come from the catalog; a member without a photo is asked for again once a minute has passed and the list changes; the details form keeps its typed text across a process restart (saved with the account id, ignored for another account) and locks its fields after a save whose reread failed; the picture cache is neither read nor wiped while the session's user id is still empty.
+- Docs: `docs/DECISIONS.md` (D486-D489 and an implementation note), `docs/STATUS.md`, `docs/INFRASTRUCTURE.md` (the `lock_timeout` note for applying migrations), `docs/pilot/DATA_MODEL_AND_API.md` (old import files are refused as a file), the plan `docs/superpowers/plans/2026-11-21-sign-in-details-leftovers.md`.
+
+**Decision source**
+- The user, November 21, 2026 (AskUserQuestion): issue #164 comes next; the D467 reach stays as built; staff may clear a member's gender or birth date; the Windows birth date input follows the PC's date order (D486); the birth date sample is "DD/MM/YYYY" in both languages (D487); the certificate timing difference between Windows and the phone stays (D488); the two-companies case is deferred (D489).
+- Everything else is Claude's ruling while building, listed under "Implementation notes" in `docs/DECISIONS.md` (Issue #164) and in the pull request: one ordered-lock function; a stale lock raises SQLSTATE `40001`; gender is written only when it changes; a linked account takes its record's form only when it has none; the photo function retires what it replaces; old import files are refused as a file; `MyPhotoModel` is left as it is.
+- Pairing (D431). Paired: the label-value lines (About on the phone, the member pane on Windows). Android only: the birth date sample (Windows uses the system date input and shows none), the late member photo, the typed text across a process restart (the Windows app signs out when it closes, D252), the freeze after a save whose reread failed (the Windows form has no such state and was not changed), the picture cache owner. Windows only: the "more details" group of the register dialog and the "No name yet" line (both items of the issue were about the Windows app; the phone already shows the no-name text).
+
+**Verification**
+- After `npx supabase db reset`, the full local gate with the local stack's key exported, exit 0: `typecheck ok`; db `1646 passed` (88 files); api `2025 passed | 14 skipped` (111 files passed, 1 skipped); domain `1310 passed` (59 files); desktop `1598 passed` (110 files); hooks 228 tests, 0 fail; Android `2633 tests passed` with `drift ok`, `kotlin models ok`, `strings ok`, `calendar vectors ok`.
+- Seen failing first: the ordered-lock, media-guard and form-of-address database tests (the workers' reports name the ones that pinned behaviour that was already right); the importer stage test, by reverting `cli.ts` for one run; the two Windows fixes after the worker; the four Android draft and freeze tests, by breaking the model on purpose (40 run, 4 failed); the four retry tests (503 before the routes opted in); the other-account draft test.
+- A fresh reviewer on Opus read the whole branch: one Important finding (the four routes that can raise the new `40001` did not opt into the retry and answered 503) and one finding raised to Important by its effect (the saved draft was not tied to the account), both fixed test-first; the minors are in the follow-up issue.
+- A run of the gate without the key exported fails to load `apps/api/test/sign-in-real.test.ts` ("supabaseKey is required"); with the key the file passes. CI exports the key; `scripts/gate.sh` does not.
+- Not done: no hand check on the emulator or on the Windows build; nothing on staging; the pre-merge review of the pull request is still to run.
+
+**Open questions**
+- None for the user from this work. What stays open is in the follow-up issue named in the pull request: the two-companies case (D489), a sign-in lock cycle that needs two organizations, media policy breadth, unreachable importer code, Android minors and test gaps.
+- Privacy stays with counsel, as before.
+
+**Next action**
+- The pull request, the pre-merge review of its head, then the user's word on the merge (CI on GitHub is still blocked by billing). After the merge: migrations `20261120000100`, `20261120000200` and `20261121000100` to `20261121000300` go to staging only when asked, with a `lock_timeout` (`docs/INFRASTRUCTURE.md`).
+
+**Commit or PR**
+- Branch `fix/sign-in-details-leftovers`, from `526134de`; the pull request follows.
+
+## November 21, 2026 — Claude — PR #166: the pre-merge review, first round
+
+**Changed**
+- `apps/desktop/src/renderer/members/MemberList.tsx`: a member answered without a photo is asked for again once a minute has passed and the list changes; a member with a photo is not asked again. This pairs the phone's fix (D431). The entry above listed the late member photo as "Android only"; that was wrong, the Windows list had the same behaviour.
+- `docs/DECISIONS.md`: the earlier note about the birth date placeholder points to D487; the Issue #164 note names the `common.labelValue` pattern and the Windows pairing. `docs/STATUS.md`: the late member photo is in both apps.
+
+**Decision source**
+- The review of head `c4f167db` (`/code-review high`): five findings, all graded minor by the reviewer. The triage is mine and is posted on the pull request: one fixed in code (the Windows pairing), one fixed in the documents (the stale placeholder note), three not changed with the reason found in the code (no API statement moves a media row from pending to retired; the form's file controls are disabled while it is frozen and the save runs in the app's own scope; the typed text in the saved state is what the issue asked to keep, and it is tagged with the account).
+
+**Verification**
+- Seen failing first: `a member answered without a photo is asked for again once a minute has passed and the list is read again; one with a photo is not (#164)` (`expected [ [ 'M1', 'M2' ] ] to deeply equal [ [ 'M1', 'M2' ], [ 'M2' ] ]`), then passing.
+- After the fix: `typecheck` exit 0; `test:desktop` 1599 passed (110 files). The other suites were not run again; nothing outside `apps/desktop` and `docs/` changed since the full gate of the entry above.
+
+**Open questions**
+- None new.
+
+**Next action**
+- The review of the new head, the record, then the user's word on the merge (CI on GitHub is still blocked by billing).
+
+**Commit or PR**
+- Branch `fix/sign-in-details-leftovers`, PR #166.
+
+## November 21, 2026 — Claude — PR #166: the pre-merge review, second round
+
+**Changed**
+- `apps/desktop/src/renderer/members/MemberPane.tsx`: the email is back in `<bdi dir="ltr">`, inside the `common.labelValue` pattern. The branch had put it between direction marks in the text, and a copied line carried them.
+- `apps/api/src/routes/members.ts`: the comment on the photo route's retry says what the second run answers (a VERSION_CONFLICT when the version moved with the slot, not a 503). No code change.
+- `docs/DECISIONS.md`: the Issue #164 note names the personal fields the phone keeps in its saved state, and the email line.
+
+**Decision source**
+- The review of head `1cedea44` (`/code-review high`): eight findings, one graded important by the reviewer. The triage is mine and is posted on the pull request. Fixed: the email line (code, test first) and the retry comment. Not changed, each with the reason found in the code: the `sign_in_bind` lock cycle (it needs one phone with a linked staff row in one organization and an invited row in another; the pilot has one organization, the two-companies case is deferred by D489, the outcome is one retryable 503, and it is in issue #165); the `saved` mark cleared after a successful reread (`/me` stops requiring the form once the write is accepted, `apps/api/src/routes/me.ts`, so the form is left; before this branch the fields were never locked); pending to retired (no API statement does it); the saved draft (kept, now named in the note); the photos asked again after a minute (one call per 50 ids, at most once a minute per id, only when the list changes); the table locks of `20261121000100` (the issue asked for the check under a lock; `docs/INFRASTRUCTURE.md` says to set a `lock_timeout`).
+
+**Verification**
+- Seen failing first: `label and value read through the shared pattern; the email stays in one left-to-right run` (`expected 'Email: \u2066dana@example.com\u2069' to be 'Email: dana@example.com'`), then passing.
+- After the fix: `typecheck` exit 0; `test:desktop` 1599 passed (110 files). The API suite was not run again: its only change is a comment.
+
+**Open questions**
+- None new.
+
+**Next action**
+- The review of the new head (the third round; if it still finds something that needs a change, the user decides how to go on), the record, then the user's word on the merge.
+
+**Commit or PR**
+- Branch `fix/sign-in-details-leftovers`, PR #166.

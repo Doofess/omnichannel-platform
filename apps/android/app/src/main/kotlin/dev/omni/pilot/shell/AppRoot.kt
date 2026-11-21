@@ -7,6 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -65,6 +68,7 @@ import dev.omni.pilot.onboarding.DeskSignInModel
 import dev.omni.pilot.onboarding.DeskSignInScreen
 import dev.omni.pilot.onboarding.DeskTicketStore
 import dev.omni.pilot.account.MyPhotoModel
+import dev.omni.pilot.onboarding.DetailsDraft
 import dev.omni.pilot.onboarding.DetailsFormModel
 import dev.omni.pilot.onboarding.DetailsFormScreen
 import dev.omni.pilot.onboarding.DetailsUploads
@@ -158,10 +162,10 @@ class AppServices(
     fun phone(desk: DeskSignInModel = desk()) = PhoneViewModel(api, IdempotentCall(), clock, installationId, finisher, desk, scope)
     fun pending() = PendingViewModel(checker, clock, scope)
     /** The first-sign-in details form over the account just read; a save moves the gate on by reading `/me` again. [discardPick] drops a camera capture. */
-    fun details(me: Me, discardPick: (android.net.Uri) -> Unit = {}) = DetailsFormModel(
+    fun details(me: Me, draft: DetailsDraft? = null, discardPick: (android.net.Uri) -> Unit = {}) = DetailsFormModel(
         api, me, pilotBranchId,
         DetailsUploads(prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), discardPick),
-        onDone = { gate.refreshMe() }, scope = scope, clock = clock,
+        onDone = { gate.refreshMe() }, scope = scope, clock = clock, draft = draft,
     )
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
 
@@ -340,7 +344,11 @@ private fun Routed(services: AppServices) {
                     val me = gate.me
                     if (me != null) {
                         val app = LocalContext.current.applicationContext
-                        DetailsFormScreen(services.retained(gate.route.name) { services.details(me) { discardCapture(app, it) } }, signOut)
+                        // The typed text outlives the process (the model does not): it is the starting draft of a model made after process death.
+                        var typed by rememberSaveable(stateSaver = DetailsDraft.Optional) { mutableStateOf<DetailsDraft?>(null) }
+                        val model = services.retained(gate.route.name) { services.details(me, typed) { discardCapture(app, it) } }
+                        LaunchedEffect(model) { model.state.collect { typed = model.draft() } }
+                        DetailsFormScreen(model, signOut)
                     }
                 }
                 GateRoute.Pending -> PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut)

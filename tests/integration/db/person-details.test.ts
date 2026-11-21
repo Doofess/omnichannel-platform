@@ -1142,3 +1142,78 @@ describe('branch profile', () => {
     expect(String(out[0]?.['r'])).not.toContain('reception_phone_e164');
   });
 });
+
+describe('the form of address follows a new link, and a birth date edit leaves it alone (#164)', () => {
+  const formOf = async (accountId: string) =>
+    (await owner`select form_of_address from app.app_accounts where id = ${accountId}`)[0]?.['form_of_address'] ?? null;
+
+  /** What the sign-in does for a registered member's phone: the admission check binds the account to the member. */
+  const admit = (b: Branch, actor: Actor) =>
+    asApi(ctxOf(b, actor), async (tx) => tx`select app.admit_account(${b.branchId}::uuid) as r`);
+
+  /** A registered member with the given gender and a verified account that is not yet bound. */
+  async function memberWithGender(b: Branch, gender: string | null) {
+    const phone = randomPhone();
+    const m = await seedMember(b, { phone });
+    await registerPhone(b, m.memberId);
+    if (gender) await owner`update app.customers set gender = ${gender} where id = ${m.customerId}`;
+    return { ...m, actor: await seedVerifiedActor(phone) };
+  }
+
+  it("a birth-date-only set_member_details leaves the bound account's form of address alone", async () => {
+    const b = await seedBranch();
+    const mgr = await staffOf(b, 'manager');
+    const m = await seedMemberActor(b);
+    const customerId = await customerOf(m.memberId);
+    await owner`update app.customers set gender = 'female' where id = ${customerId}`;
+    // the person picked another form at the details form
+    await owner`update app.app_accounts set form_of_address = 'masculine' where id = ${m.accountId}`;
+    const [v] = await owner`select version from app.member_records where id = ${m.memberId}`;
+    await asApi(ctxOf(b, mgr), async (tx) => {
+      await tx`select app.set_member_details(${m.memberId}::uuid, ${Number(v?.['version'])}::bigint, 'female'::text, '1990-05-17'::date)`;
+    });
+    expect(await formOf(m.accountId)).toBe('masculine');
+    const [c] = await owner`select birth_date::text as birth, form_of_address from app.customers where id = ${customerId}`;
+    expect({ ...c }).toEqual({ birth: '1990-05-17', form_of_address: 'feminine' });
+  });
+
+  it('a member registered with a gender: the account takes the form at the binding, before the details form is saved', async () => {
+    const b = await seedBranch();
+    const m = await memberWithGender(b, 'male');
+    expect(await formOf(m.actor.accountId)).toBeNull();
+    await admit(b, m.actor);
+    expect(await owner`select 1 from app.member_auth_bindings where account_id = ${m.actor.accountId} and revoked_at is null`).toHaveLength(1);
+    expect(await formOf(m.actor.accountId)).toBe('masculine');
+  });
+
+  it('a staff member with a gender: the account takes the form when link_staff_for_phone links it', async () => {
+    const b = await seedBranch();
+    const manager = await staffOf(b, 'manager');
+    const holder = await seedVerifiedActor();
+    const id = randomUUID();
+    await owner`
+      insert into app.staff_members (id, organization_id, display_name, state, phone_e164, gender)
+      values (${id}, ${b.orgId}, ${'staff-' + id}, 'invited', ${holder.phone}, 'female')`;
+    expect(await formOf(holder.accountId)).toBeNull();
+    await asApi(ctxOf(b, manager), async (tx) => tx`select app.link_staff_for_phone(${holder.phone})`);
+    expect(await owner`select account_id from app.staff_members where id = ${id}`).toMatchObject([{ account_id: holder.accountId }]);
+    expect(await formOf(holder.accountId)).toBe('feminine');
+  });
+
+  it('an account that already has a form keeps it when bound to a record of another gender', async () => {
+    const b = await seedBranch();
+    const m = await memberWithGender(b, 'female');
+    await owner`update app.app_accounts set form_of_address = 'masculine' where id = ${m.actor.accountId}`;
+    await admit(b, m.actor);
+    expect(await owner`select 1 from app.member_auth_bindings where account_id = ${m.actor.accountId} and revoked_at is null`).toHaveLength(1);
+    expect(await formOf(m.actor.accountId)).toBe('masculine');
+  });
+
+  it("a record without a gender leaves the account's form null", async () => {
+    const b = await seedBranch();
+    const m = await memberWithGender(b, null);
+    await admit(b, m.actor);
+    expect(await owner`select 1 from app.member_auth_bindings where account_id = ${m.actor.accountId} and revoked_at is null`).toHaveLength(1);
+    expect(await formOf(m.actor.accountId)).toBeNull();
+  });
+});

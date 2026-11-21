@@ -59,6 +59,12 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   // A half-typed date reads '' but is not an empty field: Continue refuses it.
   const [birthPartial, setBirthPartial] = useState(false);
   const [emailError, setEmailError] = useState(false);
+  // The "more details" group starts closed; a value or an error in it opens it, and only the person's own toggle closes it.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreFilled = gender !== null || birth !== '' || birthPartial || email !== '' || birthError || emailError;
+  useEffect(() => {
+    if (moreFilled) setMoreOpen(true);
+  }, [gender, birth, birthPartial, email, birthError, emailError]);
   const [activateNow, setActivateNow] = useState(false);
   const [nameShown, setNameShown] = useState<NameCheck | null>(null);
   const [phoneError, setPhoneError] = useState(false);
@@ -148,6 +154,8 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     setClientError(badClient);
     setBirthError(badBirth);
     setEmailError(badEmail);
+    // An error that was already showing changes no state, so the refusal itself opens the group it is in.
+    if (badBirth || badEmail) setMoreOpen(true);
     if (badName || badPhone || badClient || badBirth || badEmail) return;
     reg.reset();
     setStep('confirm');
@@ -334,7 +342,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
               }}
               {...(clientBad ? { error: regFailure && regCode !== 'PHONE_INVALID' && fieldFailure ? failureText(regFailure) : t('memberAdmin.clientNumberHint') } : {})}
             />
-            <details className="reg-more" data-testid="register-more" open={gender !== null || birth !== '' || birthPartial || email !== '' || birthError || emailError || undefined}>
+            <details className="reg-more" data-testid="register-more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
               <summary>{t('register.moreDetails')}</summary>
               <div className="reg-more-body">
                 <GenderBirthFields

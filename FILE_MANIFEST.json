@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 411420,
-      "sha256": "33115f370a18f3b532eed15ca1fb2e1e23bc3eacb46c98ae26bf792eefd2f859"
+      "bytes": 417932,
+      "sha256": "1f8b8951cdf3e46b96d9882ccfab2e2e1448b8340dd603982261cf3afd4f9960"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 41869,
-      "sha256": "a447bba11ea0a5b56dafc3489a811ef8280463f7d7663c4bcbf0bb721c7138b0"
+      "bytes": 42408,
+      "sha256": "446500be97228921e3ef296b4832afc59689c285be5bb201acd8673fae847d87"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 259267,
-      "sha256": "5c01ca2499706045793c5b755e873e887a84cc82e0dbaf0c437505f71ac40213"
+      "bytes": 259385,
+      "sha256": "4b973075b9ddae8c6c431e0d3e49c1da44d90b2e96161908ffce80b43192625b"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 102854,
-      "sha256": "1539eafcc5f07d5b9dba9d17bf75830480d0347fdfc474cf56f49fd5b387180b"
+      "bytes": 104127,
+      "sha256": "d13da37e9fb0cfe22e1cdd491f5e5a28e9a12ede518a063224628cb808dd4fe9"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 870151,
-      "sha256": "3ba017ef183d006352d2b5698199b2d4600c310b810dc4b154af3d79b351a1a7"
+      "bytes": 880875,
+      "sha256": "75bfdce9c01478fecf8c139df1aa7bdf43f9b14aed17e9e4c187cf8291f5d051"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 43864,
-      "sha256": "6e57f71990ef6f718dee8952500624f2dcc249b7be0771e7ce2c5ffe1fd7967d"
+      "bytes": 45438,
+      "sha256": "d2399c43e4e4346c46028726df041d692fd01cfa8c25f2784b3696c0931d012e"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 62753,
-      "sha256": "a54292b90c55c6f0ebed2b41850da7d3635539693890901c7e783462d4a608ed"
+      "bytes": 64600,
+      "sha256": "59b2391cb98af8e8a30ed3b8e624e665cdb2a951be2b5fc83c2dddf57dfbc4fd"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1585,8 +1585,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 21281,
-      "sha256": "d7b0ffadeb5dffa34c42a7423f1061947194a80696e7d3c83b66174c2b226a63"
+      "bytes": 21559,
+      "sha256": "6b14c20ff13ab723d5b8b86fffbef15f0151ef0a1ea6a5f66ed423e7f75f07a6"
     },
     {
       "path": "packages/strings/tsconfig.json",
@@ -3322,6 +3322,11 @@
       "path": "docs/superpowers/plans/2026-11-20-staging-made-up-details.md",
       "bytes": 16105,
       "sha256": "ad494f0d04f334863595a883b52e2b29263dcac81ed091b4492127c266a6b0e2"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-21-sign-in-details-leftovers.md",
+      "bytes": 21940,
+      "sha256": "3be9365e0b8471600f85948a40595f225a6729025b1467ef0a33238137720e5c"
     }
   ]
 }

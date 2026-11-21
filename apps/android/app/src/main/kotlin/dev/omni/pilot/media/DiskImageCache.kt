@@ -37,6 +37,7 @@ const val IMAGE_CACHE_MAX_AGE_MS = 604_800_000L
  * built, then at most once an hour of [get]s (or when the clock went backwards past the last sweep), and at every [put].
  * Only after that does the size limit delete, the least recently read (access time) first.
  *
+ * With no owner (null, or the empty id a fresh session has) nothing is read, written, removed or wiped.
  * A file `owner` holds the SHA-256 of the signed-in user id (never the id): a read or write for any other owner wipes the
  * whole folder first, so one person's pictures are never shown to the next. Every operation takes one lock, and runs on
  * [io]. A file system error never reaches the caller: the picture is then simply not served from, or kept on, disk, and
@@ -56,7 +57,8 @@ class DiskImageCache(
      * deleted). Reading moves the access time, which orders the size-limit eviction; it never moves the modified time,
      * the moment of storing, so reading does not extend the picture's seven days.
      */
-    suspend fun get(owner: String, mediaId: String, v: ImageVariant): ByteArray? {
+    suspend fun get(owner: String?, mediaId: String, v: ImageVariant): ByteArray? {
+        if (owner.isNullOrEmpty()) return null
         val name = fileName(mediaId, v) ?: return null
         return locked(null) {
             if (!dir.isDirectory) return@locked null
@@ -84,7 +86,8 @@ class DiskImageCache(
      * Keeps [bytes]. [isCurrent] is asked inside the lock, after any wipe that was waiting has finished: a download that
      * completes after a sign-out or an owner change writes nothing.
      */
-    suspend fun put(owner: String, mediaId: String, v: ImageVariant, bytes: ByteArray, isCurrent: () -> Boolean) {
+    suspend fun put(owner: String?, mediaId: String, v: ImageVariant, bytes: ByteArray, isCurrent: () -> Boolean) {
+        if (owner.isNullOrEmpty()) return
         val name = fileName(mediaId, v) ?: return
         if (bytes.size > maxBytes) return
         locked(Unit) {
@@ -104,7 +107,8 @@ class DiskImageCache(
     }
 
     /** Deletes one picture, for example a file that did not decode. */
-    suspend fun remove(owner: String, mediaId: String, v: ImageVariant) {
+    suspend fun remove(owner: String?, mediaId: String, v: ImageVariant) {
+        if (owner.isNullOrEmpty()) return
         val name = fileName(mediaId, v) ?: return
         locked(Unit) {
             if (!dir.isDirectory) return@locked

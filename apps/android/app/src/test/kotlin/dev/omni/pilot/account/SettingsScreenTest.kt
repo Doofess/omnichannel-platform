@@ -8,6 +8,8 @@ import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.appointments.detail.LocalExternalLinks
 import org.junit.Before
 import org.junit.Assert.assertNull
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -85,6 +87,7 @@ class SettingsScreenTest {
         staffId: String? = null,
         memberId: String? = null,
         photo: Boolean = false,
+        noteHost: Boolean = false,
     ) {
         env.fake.on("GET", "/me", Answer.ok(meJson(admission = admission, staff = staff, staffName = name, memberName = memberName, details = details, staffId = staffId, memberId = memberId)))
         env.fake.on("GET", "/me/colours", colours)
@@ -96,7 +99,11 @@ class SettingsScreenTest {
         val photoVm = if (photo) MyPhotoModel(env.fake.api, env.branchId, memberId, myPhotoUploads(), env.scope) else null
         rule.setOmni(lang) {
             CompositionLocalProvider(LocalExternalLinks provides ExternalLinks { url -> opened += url; linkResult }) {
-                SettingsScreen(vm, coloursVm, me, roles, env.branchId, photo = photoVm, onOpenCard = { cards += it })
+                val screen = @androidx.compose.runtime.Composable { SettingsScreen(vm, coloursVm, me, roles, env.branchId, photo = photoVm, onOpenCard = { cards += it }) }
+                // The tabs' scaffold draws the saved note over the screen; a test that looks for it brings the same host.
+                if (noteHost) androidx.compose.material3.Scaffold(snackbarHost = { dev.omni.pilot.ui.FeedbackHost() }) { pad ->
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(pad)) { screen() }
+                } else screen()
             }
         }
     }
@@ -337,6 +344,15 @@ class SettingsScreenTest {
         assertEquals("dana@example.com", body["email"]!!.jsonPrimitive.content)
         assertEquals("3", body["expected_version"]!!.jsonPrimitive.content)
         assertTrue(body.keys.toString(), "home_address" !in body)
+    }
+
+    @Test fun `a saved email shows the saved message on the screen`() {
+        show(emptyList(), details = detailsJson(email = null), noteHost = true)
+        env.fake.on("PATCH", "/me/details", result(details = detailsJson(email = "dana@example.com")))
+        rule.onNodeWithTag("my-email").performScrollTo().performTextReplacement("dana@example.com")
+        save()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("feedback").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("feedback").assertTextContains(hebrew(K.FEEDBACK_SAVED), substring = true)
     }
 
     @Test fun `a member can clear their email`() {

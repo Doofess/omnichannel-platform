@@ -33,6 +33,11 @@ import { nowOf } from './booking-read.js';
 // branch's staff. Whatever the body says, staff.admin comes first (the branch manager, vice manager, area manager and
 // chain admin); D297 then decides which roles the caller may add.
 
+// Role changes, details and deactivation take their locks through app.lock_staff_in_order, which raises SQLSTATE 40001
+// when the person's phone or account moved while it waited. Every effect of these commands is in the database
+// transaction, so it is run again and answers from the row as it is now.
+const DB_ONLY = { retryTransientDb: true } as const;
+
 export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
@@ -64,7 +69,7 @@ export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'staff.roles', { staff_id: id, ...body }, async (tx, operationId) => ({
       status: 200,
       data: await changeStaffRoles(tx, actor, id, body, operationId),
-    }));
+    }), DB_ONLY);
   });
 
   routes.patch('/branches/:branch_id/staff/:id/names', async (c) => {
@@ -87,7 +92,7 @@ export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'staff.details', { staff_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 200, data: await updateStaffDetails(tx, actor, id, body, operationId, today) };
-    });
+    }, DB_ONLY);
   });
 
   routes.post('/branches/:branch_id/staff/:id/deactivate', async (c) => {
@@ -98,7 +103,7 @@ export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'staff.deactivate', { staff_id: id, ...body }, async (tx, operationId) => ({
       status: 200,
       data: await deactivateStaff(tx, actor, id, body, operationId),
-    }));
+    }), DB_ONLY);
   });
 
   // A manager ends every session of a staff member (lost phone, left the job). D384: the fitness manager has no part in it.

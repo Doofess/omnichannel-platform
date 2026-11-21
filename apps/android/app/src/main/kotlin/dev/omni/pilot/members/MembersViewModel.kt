@@ -54,7 +54,7 @@ class MembersViewModel(
 ) {
     private val role: ActingRole = acting.role
 
-    private val photoMap = MemberPhotos(api, acting.branchId, role)
+    private val photoMap = MemberPhotos(api, acting.branchId, role, nanoTime)
 
     /** The photos of the members listed so far (D471), by member id. */
     val photos: StateFlow<Map<String, PhotoRef>> get() = photoMap.photos

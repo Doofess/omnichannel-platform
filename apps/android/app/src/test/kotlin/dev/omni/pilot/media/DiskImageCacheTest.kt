@@ -94,6 +94,28 @@ class DiskImageCacheTest {
     }
 
     @Test
+    fun `an empty owner leaves the folder as it is`() = runBlocking {
+        val cache = cache()
+        cache.put("u1", a, ImageVariant.Full, bytes(10), always)
+        val before = names()
+        assertNull(cache.get("", a, ImageVariant.Full))
+        cache.put("", b, ImageVariant.Full, bytes(10), always)
+        cache.remove("", a, ImageVariant.Full)
+        assertNull(cache.get(null, a, ImageVariant.Full))
+        cache.put(null, b, ImageVariant.Full, bytes(10), always)
+        cache.remove(null, a, ImageVariant.Full)
+        assertEquals(before, names())
+    }
+
+    @Test
+    fun `the same user's files are read once the id arrives`() = runBlocking {
+        val cache = cache()
+        cache.put("u1", a, ImageVariant.Full, bytes(10), always)
+        assertNull(cache.get("", a, ImageVariant.Full))
+        assertArrayEquals(bytes(10), cache.get("u1", a, ImageVariant.Full))
+    }
+
+    @Test
     fun `another owner wipes the cache before reading`() = runBlocking {
         val cache = cache()
         cache.put("u1", a, ImageVariant.Full, bytes(10), always)

@@ -420,20 +420,19 @@ describe('import apply: names in two languages (L16)', () => {
     ]);
   });
 
-  it('a_v1_file_reads_but_every_row_is_refused_for_gender_and_birth_date', async () => {
-    // D468: no default is invented for the two required columns, so nothing of an old file reaches the database.
+  it('a_v1_file_is_refused_at_stage_with_the_way_to_version_3', async () => {
+    // D468: gender is required and only a version 3 file has the column, so an old file is refused once, before a batch exists.
     const w = await seedImportWorld();
     const std = STANDARD_FILE(w);
     const env = importEnv(w.dir);
-    const { id } = await stageValidateApprove(w, env, await writeFile(w, std.members, std.packages, { version: 1 }));
-    const [batch] = await owner`select template_version, valid_count, error_count from app.import_batches where id = ${id}`;
-    expect(batch).toMatchObject({ template_version: 1, valid_count: 0, error_count: 5 });
-    const rows = await owner`select row_number, state, issues from app.import_rows where batch_id = ${id} order by row_number`;
-    expect(rows.map((r) => r['state'])).toEqual(['error', 'error', 'error', 'error', 'error']);
-    for (const r of rows) {
-      const issues = (r['issues'] as { field: string; code: string }[]).map((i) => `${i.field}:${i.code}`);
-      expect(issues).toEqual(expect.arrayContaining(['gender:missing', 'birth_date:missing']));
-    }
+    const file = await writeFile(w, std.members, std.packages, { version: 1 });
+    const staged = await runCli(['stage', file, '--branch', w.b.branchId, '--cutover', '2026-11-30'], env);
+    expect(staged.code).not.toBe(0);
+    expect(staged.lines[0]).toBe('error IMPORT_INVALID template_outdated');
+    expect(staged.lines[1]).toContain('version 3');
+    expect(staged.lines[1]).toContain('member-import template');
+    const batches = await owner`select 1 from app.import_batches where branch_id = ${w.b.branchId}`;
+    expect(batches).toHaveLength(0);
     expect(await importedCustomers(w)).toBe(0);
   });
 

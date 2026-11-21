@@ -91,7 +91,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
         RemoteImages(
             http,
             disk = DiskImageCache(File(app.cacheDir, "images")),
-            owner = { (authRepository.session.value as? SessionStatus.Authenticated)?.userId },
+            owner = { imageOwner(authRepository.session.value) },
         )
     }
 
@@ -194,3 +194,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
         )
     }
 }
+
+/** Whose pictures the disk cache keeps: null with nobody signed in and for the empty id a fresh session has until the real one arrives, so the cache is neither read nor wiped then. */
+internal fun imageOwner(status: SessionStatus?): String? =
+    (status as? SessionStatus.Authenticated)?.userId?.takeIf { it.isNotEmpty() }
