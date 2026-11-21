@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect, owner } from '../../../tests/integration/db/support/db.js';
-import { randomPhone, seedAuthSession, seedAuthUser, seedBranchIn, seedStaffActor, seedVerifiedActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
+import { nextClientNumber, randomPhone, seedAuthSession, seedAuthUser, seedBranchIn, seedStaffActor, seedVerifiedActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { seedBookingWorld, type BookingWorld } from './support/booking.js';
 import { signToken, testApp, tokenFor } from './support/harness.js';
 
@@ -466,6 +466,35 @@ describe('POST /staff/{id}/roles', () => {
       const res = await call;
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(res.body['data']).toMatchObject({ state: 'active', roles: ['receptionist'] });
+    } finally {
+      await holder.end({ timeout: 5 });
+    }
+  });
+
+  it("a revive whose phone became a client's while it waited answers PHONE_IS_CLIENT and changes nothing", async () => {
+    const s = await seedStaffActor(w.b, 'trainer', { write: true });
+    await owner`update app.staff_members set state = 'disabled' where id = ${s.staffId!}`;
+    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${s.staffId!}`;
+    const before = await staffRow(s.staffId!);
+    const holder = connect();
+    try {
+      await holder`begin`;
+      await holder`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${'phone:' + s.phone!}, 0))`;
+      const [pid] = await holder`select pg_backend_pid() as pid`;
+      const call = rolesCall(w.manager, 'manager', s.staffId!, { add: ['receptionist'], remove: [], expected_version: before['version'] });
+      await waitUntilBlockedBy(pid!['pid'] as number);
+      // While the revive waits, the holder makes the phone a live client's of the same organization.
+      const customerId = randomUUID();
+      await holder`insert into app.customers (id, organization_id, display_name) values (${customerId}, ${w.b.orgId}, ${'member-' + customerId})`;
+      await holder`insert into app.customer_numbers (organization_id, customer_id, client_number)
+        values (${w.b.orgId}, ${customerId}, ${nextClientNumber()})`;
+      await holder`insert into app.member_records (id, organization_id, branch_id, customer_id, phone_e164, active, workout_history_state)
+        values (${randomUUID()}, ${w.b.orgId}, ${w.b.branchId}, ${customerId}, ${s.phone!}, true, 'none')`;
+      await holder`commit`;
+      expectProblem(await call, 409, 'PHONE_IS_CLIENT');
+      expect(await staffRow(s.staffId!)).toEqual(before);
+      expect(before['state']).toBe('disabled');
+      expect(await liveRoles(s.staffId!)).toEqual([]);
     } finally {
       await holder.end({ timeout: 5 });
     }
