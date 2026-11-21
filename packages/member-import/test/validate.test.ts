@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { probeKeys, validateWorkbook, type Issue } from '../src/validate.js';
-import { C20, T12, P_COUPLES_12_1, P_PERSONAL_12_2, ctx, member, memberV2, pkg, raw, rawV2 } from './support/raw.js';
+import { probeKeys, todayInJerusalem, validateWorkbook, type Issue } from '../src/validate.js';
+import { C20, T12, P_COUPLES_12_1, P_PERSONAL_12_2, ctx, member, memberV2, pkg, raw, rawV1, rawV2 } from './support/raw.js';
 
 const A = '01234';
 const B = '01235';
@@ -21,6 +21,9 @@ describe('validateWorkbook', () => {
         clientId: A,
         nameHe: 'מנוי בדיקה א',
         nameEn: null,
+        gender: 'male',
+        birthDate: '1990-05-15',
+        email: null,
         phone: '+972500000001',
         active: true,
         membershipExpiresOn: null,
@@ -311,84 +314,85 @@ describe('validateWorkbook: names in two languages (L16, D443, D444)', () => {
   const names = (v: ReturnType<typeof validateWorkbook>) => v.members.map((m) => [m.nameHe, m.nameEn]);
 
   it('v2_english_only_row', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: undefined, name_en: 'Dana Levi' })], [pkg()]), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: undefined, name_en: 'Dana Levi' })], [pkg()]), ctx());
     expect(v.excluded).toEqual([]);
     expect(names(v)).toEqual([[null, 'Dana Levi']]);
   });
 
   it('v2_hebrew_only_row', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: 'דנה לוי' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: 'דנה לוי' })], []), ctx());
     expect(v.excluded).toEqual([]);
     expect(names(v)).toEqual([['דנה לוי', null]]);
   });
 
   it('v2_both_names_are_kept_each_in_its_own_field', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: 'דנה לוי', name_en: 'Dana Levi' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: 'דנה לוי', name_en: 'Dana Levi' })], []), ctx());
     expect(names(v)).toEqual([['דנה לוי', 'Dana Levi']]);
   });
 
   it('v2_latin_in_hebrew_column_issue', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: 'Dana Levi' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: 'Dana Levi' })], []), ctx());
     expect(v.members).toEqual([]);
     expect(memberIssues(v, A)).toEqual([issue('display_name', 'invalid')]);
   });
 
   it('v2_hebrew_in_english_column_issue', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: undefined, name_en: 'דנה לוי' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: undefined, name_en: 'דנה לוי' })], []), ctx());
     expect(v.members).toEqual([]);
     expect(memberIssues(v, A)).toEqual([issue('display_name', 'invalid')]);
   });
 
   it('v2_a_name_in_a_third_script_is_an_issue', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: undefined, name_en: 'دانا' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: undefined, name_en: 'دانا' })], []), ctx());
     expect(memberIssues(v, A)).toEqual([issue('display_name', 'invalid')]);
   });
 
   it('v2_both_names_empty_is_an_issue_not_a_crash', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: undefined })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: undefined })], []), ctx());
     expect(v.members).toEqual([]);
     expect(excludedMember(v, A)).toMatchObject({ clientId: A, fullName: null, issues: [issue('display_name', 'missing')] });
   });
 
   it('v2_blank_looking_names_count_as_empty', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: '   ', name_en: ' ' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: '   ', name_en: ' ' })], []), ctx());
     expect(memberIssues(v, A)).toEqual([issue('display_name', 'missing')]);
   });
 
   it('v2_names_with_leading_and_trailing_spaces_are_trimmed', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: '  דנה   לוי ', name_en: ' Dana Levi  ' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: '  דנה   לוי ', name_en: ' Dana Levi  ' })], []), ctx());
     expect(v.excluded).toEqual([]);
     expect(names(v)).toEqual([['דנה לוי', 'Dana Levi']]);
   });
 
   it('v2_a_name_of_120_letters_passes_and_121_is_an_issue', () => {
-    const ok120 = validateWorkbook(rawV2([memberV2({ name_he: undefined, name_en: 'a'.repeat(120) })], []), ctx());
+    const ok120 = validateWorkbook(raw([memberV2({ name_he: undefined, name_en: 'a'.repeat(120) })], []), ctx());
     expect(names(ok120)).toEqual([[null, 'a'.repeat(120)]]);
-    const v = validateWorkbook(rawV2([memberV2({ name_he: 'א'.repeat(121) })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: 'א'.repeat(121) })], []), ctx());
     expect(memberIssues(v, A)).toEqual([issue('display_name', 'invalid')]);
   });
 
   it('v2_a_name_cell_that_is_not_text_is_malformed', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: 12345 })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: 12345 })], []), ctx());
     expect(memberIssues(v, A)).toEqual([issue('display_name', 'malformed')]);
   });
 
   it('v2_one_good_name_does_not_hide_a_bad_other_one', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: 'דנה לוי', name_en: 'דנה' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: 'דנה לוי', name_en: 'דנה' })], []), ctx());
     expect(v.members).toEqual([]);
     expect(memberIssues(v, A)).toEqual([issue('display_name', 'invalid')]);
   });
 
   it('v2_the_report_name_of_an_excluded_row_is_the_hebrew_name_first', () => {
-    const v = validateWorkbook(rawV2([memberV2({ name_he: 'דנה לוי', name_en: 'Dana Levi', phone: '12345' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: 'דנה לוי', name_en: 'Dana Levi', phone: '12345' })], []), ctx());
     expect(excludedMember(v, A)?.fullName).toBe('דנה לוי');
-    const en = validateWorkbook(rawV2([memberV2({ name_he: undefined, name_en: 'Dana Levi', phone: '12345' })], []), ctx());
+    const en = validateWorkbook(raw([memberV2({ name_he: undefined, name_en: 'Dana Levi', phone: '12345' })], []), ctx());
     expect(excludedMember(en, A)?.fullName).toBe('Dana Levi');
   });
 
   it('v1_full_name_placed_by_letters', () => {
+    // A version 1 row is refused for gender and birth date (D468), but its name is still read and placed.
     const v = validateWorkbook(
-      raw(
+      rawV1(
         [
           member({ client_id: '01234', full_name: 'דנה לוי', phone: '0500000001' }),
           member({ client_id: '01235', full_name: 'Dana Levi', phone: '0500000002' }),
@@ -398,17 +402,17 @@ describe('validateWorkbook: names in two languages (L16, D443, D444)', () => {
       ),
       ctx(),
     );
-    expect(v.excluded).toEqual([]);
-    expect(names(v)).toEqual([
-      ['דנה לוי', null],
-      [null, 'Dana Levi'],
-      ['Moshe כהן', null],
+    expect(v.members).toEqual([]);
+    expect(v.excluded.map((e) => [e.clientId, e.fullName, e.issues])).toEqual([
+      ['01234', 'דנה לוי', [issue('gender', 'missing'), issue('birth_date', 'missing')]],
+      ['01235', 'Dana Levi', [issue('gender', 'missing'), issue('birth_date', 'missing')]],
+      ['01236', 'Moshe כהן', [issue('gender', 'missing'), issue('birth_date', 'missing')]],
     ]);
   });
 
   it('v1_full_name_keeps_its_old_checks', () => {
     const v = validateWorkbook(
-      raw(
+      rawV1(
         [
           member({ client_id: '01234', full_name: undefined, phone: '0500000001' }),
           member({ client_id: '01235', full_name: 'א'.repeat(121), phone: '0500000002' }),
@@ -418,8 +422,109 @@ describe('validateWorkbook: names in two languages (L16, D443, D444)', () => {
       ),
       ctx(),
     );
-    expect(memberIssues(v, '01234')).toEqual([issue('display_name', 'missing')]);
-    expect(memberIssues(v, '01235')).toEqual([issue('display_name', 'invalid')]);
-    expect(memberIssues(v, '01236')).toEqual([issue('display_name', 'malformed')]);
+    const name = (id: string) => memberIssues(v, id).filter((i) => i.field === 'display_name');
+    expect(name('01234')).toEqual([issue('display_name', 'missing')]);
+    expect(name('01235')).toEqual([issue('display_name', 'invalid')]);
+    expect(name('01236')).toEqual([issue('display_name', 'malformed')]);
+  });
+});
+
+describe('validateWorkbook: gender, birth date and email (L25, L27, D468)', () => {
+  const only = (over: Record<string, unknown>, today = '2026-11-21') =>
+    validateWorkbook(raw([member(over)], []), ctx({ today }));
+  const issuesOf = (v: ReturnType<typeof validateWorkbook>): Issue[] => v.excluded[0]?.issues ?? [];
+
+  it('a v3 row without gender is missing', () => {
+    const v = only({ gender: undefined });
+    expect(v.members).toEqual([]);
+    expect(issuesOf(v)).toEqual([issue('gender', 'missing')]);
+  });
+
+  it('a v3 row without a birth date is missing', () => {
+    const v = only({ birth_date: undefined });
+    expect(v.members).toEqual([]);
+    expect(issuesOf(v)).toEqual([issue('birth_date', 'missing')]);
+  });
+
+  it('a v2 file reads and every row is refused for gender and birth_date', () => {
+    const v = validateWorkbook(rawV2([memberV2(), memberV2({ client_id: B, phone: '0500000002' })], [pkg()]), ctx());
+    expect(v.members).toEqual([]);
+    expect(v.excluded.filter((e) => e.sheet === 'members').map((e) => e.issues)).toEqual([
+      [issue('gender', 'missing'), issue('birth_date', 'missing')],
+      [issue('gender', 'missing'), issue('birth_date', 'missing')],
+    ]);
+  });
+
+  it('the gender words and wire values normalise onto the four wire values', () => {
+    const cases: [string, string][] = [
+      ['זכר', 'male'],
+      ['נקבה', 'female'],
+      ['אחר', 'other'],
+      ['לא לציין', 'prefer_not_to_say'],
+      ['male', 'male'],
+      [' Female ', 'female'],
+      ['OTHER', 'other'],
+      ['Prefer_Not_To_Say', 'prefer_not_to_say'],
+    ];
+    for (const [word, wire] of cases) expect(only({ gender: word }).members[0]?.gender, word).toBe(wire);
+  });
+
+  it('an unknown gender word is invalid and a number in the gender cell is malformed', () => {
+    expect(issuesOf(only({ gender: 'robot' }))).toEqual([issue('gender', 'invalid')]);
+    expect(issuesOf(only({ gender: 7 }))).toEqual([issue('gender', 'malformed')]);
+  });
+
+  it('birth date 2030-01-01 is invalid', () => {
+    expect(issuesOf(only({ birth_date: '2030-01-01' }))).toEqual([issue('birth_date', 'invalid')]);
+  });
+
+  it('a birth date of today is valid and one of tomorrow is invalid', () => {
+    expect(only({ birth_date: '21/11/2026' }).members[0]?.birthDate).toBe('2026-11-21');
+    expect(issuesOf(only({ birth_date: '22/11/2026' }))).toEqual([issue('birth_date', 'invalid')]);
+    // The run date decides: the day after is fine once the run date has moved on.
+    expect(only({ birth_date: '22/11/2026' }, '2026-11-22').members[0]?.birthDate).toBe('2026-11-22');
+  });
+
+  it('a birth date before 1900 is invalid and 1 January 1900 is valid', () => {
+    expect(issuesOf(only({ birth_date: '31/12/1899' }))).toEqual([issue('birth_date', 'invalid')]);
+    expect(only({ birth_date: '01/01/1900' }).members[0]?.birthDate).toBe('1900-01-01');
+  });
+
+  it('every date form the date reader accepts works for a birth date', () => {
+    expect(only({ birth_date: '5/3/1988' }).members[0]?.birthDate).toBe('1988-03-05');
+    expect(only({ birth_date: '1988-03-05' }).members[0]?.birthDate).toBe('1988-03-05');
+    expect(only({ birth_date: new Date(Date.UTC(1988, 2, 5)) }).members[0]?.birthDate).toBe('1988-03-05');
+  });
+
+  it('an impossible, unreadable or numeric birth date is refused', () => {
+    expect(issuesOf(only({ birth_date: '30/02/1990' }))).toEqual([issue('birth_date', 'invalid')]);
+    expect(issuesOf(only({ birth_date: 'last spring' }))).toEqual([issue('birth_date', 'malformed')]);
+    expect(issuesOf(only({ birth_date: 19900515 }))).toEqual([issue('birth_date', 'malformed')]);
+  });
+
+  it('email blank is fine, "x@" is malformed', () => {
+    expect(only({ email: undefined }).members[0]?.email).toBeNull();
+    expect(issuesOf(only({ email: 'x@' }))).toEqual([issue('email', 'malformed')]);
+    expect(issuesOf(only({ email: 'no at sign.com' }))).toEqual([issue('email', 'malformed')]);
+    expect(issuesOf(only({ email: 12 }))).toEqual([issue('email', 'malformed')]);
+  });
+
+  it('an email with surrounding spaces is kept trimmed, a too long one is malformed', () => {
+    expect(only({ email: '  dana@example.com ' }).members[0]?.email).toBe('dana@example.com');
+    expect(issuesOf(only({ email: `${'a'.repeat(250)}@b.co` }))).toEqual([issue('email', 'malformed')]);
+  });
+
+  it('a bad email alone excludes the row, as the other cells do', () => {
+    const v = validateWorkbook(raw([member({ email: 'x@' }), member({ client_id: B, phone: '0500000002' })], []), ctx());
+    expect(v.members.map((m) => m.clientId)).toEqual([B]);
+  });
+});
+
+describe('todayInJerusalem', () => {
+  it('reads the date in Asia/Jerusalem, not in UTC', () => {
+    // 22:30 UTC on 21 November is 00:30 on 22 November in Israel (winter time, UTC+2); in summer it is UTC+3.
+    expect(todayInJerusalem(new Date('2026-11-21T22:30:00Z'))).toBe('2026-11-22');
+    expect(todayInJerusalem(new Date('2026-11-21T21:30:00Z'))).toBe('2026-11-21');
+    expect(todayInJerusalem(new Date('2026-07-21T21:30:00Z'))).toBe('2026-07-22');
   });
 });

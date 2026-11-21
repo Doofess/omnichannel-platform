@@ -3,8 +3,11 @@ import type { CellRead } from '../src/cells.js';
 import { readCell } from '../src/cells.js';
 import {
   activity,
+  birthDate,
   clientId,
+  email,
   fullName,
+  gender,
   localDate,
   packageKind,
   personNames,
@@ -82,6 +85,63 @@ describe('localDate', () => {
     [n(46081), bad('malformed')],
     [blank, bad('missing')],
   ])('%j', (cell, expected) => expect(localDate(cell)).toEqual(expected));
+});
+
+describe('gender', () => {
+  it.each([
+    [t('זכר'), ok('male')],
+    [t('נקבה'), ok('female')],
+    [t('אחר'), ok('other')],
+    [t('לא לציין'), ok('prefer_not_to_say')],
+    [t('לא  לציין'), ok('prefer_not_to_say')],
+    [t('male'), ok('male')],
+    [t('female'), ok('female')],
+    [t('other'), ok('other')],
+    [t('prefer_not_to_say'), ok('prefer_not_to_say')],
+    [t('  Female '), ok('female')],
+    [t('MALE'), ok('male')],
+    [t('robot'), bad('invalid')],
+    [t('constructor'), bad('invalid')],
+    [t('toString'), bad('invalid')],
+    [t('__proto__'), bad('invalid')],
+    [t('לא'), bad('invalid')],
+    [n(1), bad('malformed')],
+    [blank, bad('missing')],
+  ])('%j', (cell, expected) => expect(gender(cell)).toEqual(expected));
+
+  it('נקבה normalises to female', () => {
+    expect(gender(t('נקבה'))).toEqual(ok('female'));
+  });
+});
+
+describe('birthDate', () => {
+  const today = '2026-11-21';
+  it.each([
+    [t('15/05/1990'), ok('1990-05-15')],
+    [t('1990-05-15'), ok('1990-05-15')],
+    [d(new Date(Date.UTC(1990, 4, 15))), ok('1990-05-15')],
+    [t('21/11/2026'), ok('2026-11-21')],
+    [t('22/11/2026'), bad('invalid')],
+    [t('2030-01-01'), bad('invalid')],
+    [t('31/12/1899'), bad('invalid')],
+    [t('01/01/1900'), ok('1900-01-01')],
+    [t('30/02/1990'), bad('invalid')],
+    [t('15.05.1990'), bad('malformed')],
+    [n(32000), bad('malformed')],
+    [blank, bad('missing')],
+  ])('%j', (cell, expected) => expect(birthDate(cell, today)).toEqual(expected));
+});
+
+describe('email', () => {
+  it.each([
+    [t('dana@example.com'), ok('dana@example.com')],
+    [t('  dana@example.com '), ok('dana@example.com')],
+    [t('x@'), bad('malformed')],
+    [t('x@y'), bad('malformed')],
+    [t('a b@c.de'), bad('malformed')],
+    [n(5), bad('malformed')],
+    [blank, bad('missing')],
+  ])('%j', (cell, expected) => expect(email(cell)).toEqual(expected));
 });
 
 describe('activity', () => {
@@ -196,6 +256,12 @@ describe('personNames', () => {
     expect(personNames(cells('1234', undefined), 2)).toEqual(codes('invalid'));
     expect(personNames(cells(undefined, 'دانا'), 2)).toEqual(codes('invalid'));
     expect(personNames(cells('דנה', 'דנה'), 2)).toEqual(codes('invalid'));
+  });
+
+  it('v3_reads_the_two_name_columns_as_v2_does', () => {
+    expect(personNames(cells('דנה לוי', 'Dana Levi'), 3)).toEqual(names('דנה לוי', 'Dana Levi'));
+    expect(personNames(cells(undefined, undefined), 3)).toEqual(codes('missing'));
+    expect(personNames(cells('Dana', undefined), 3)).toEqual(codes('invalid'));
   });
 
   it('v2_refuses_a_name_over_120_characters_and_cells_that_are_not_text', () => {

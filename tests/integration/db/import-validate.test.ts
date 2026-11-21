@@ -8,7 +8,7 @@ import { openOperator, withOperator } from '../../../packages/member-import/src/
 import { repoRoot } from '../../../packages/member-import/src/paths.js';
 import { readWorkbook } from '../../../packages/member-import/src/reader.js';
 import { loadDigestInput } from '../../../packages/member-import/src/staging.js';
-import { validateWorkbook } from '../../../packages/member-import/src/validate.js';
+import { todayInJerusalem, validateWorkbook } from '../../../packages/member-import/src/validate.js';
 import { syntheticMobile } from '../../../packages/member-import/test/support/workbook.js';
 import { DATABASE_URL, owner } from './support/db.js';
 import { seedMember, seedStaff } from './support/fixtures.js';
@@ -71,7 +71,7 @@ describe('import CLI: template', () => {
     const ok = await runCli(['template', '--out', out], env);
     expect(ok).toEqual({ code: 0, lines: ['template written'] });
     const read = await readWorkbook(await readFile(out));
-    expect(read.templateVersion).toBe(2);
+    expect(read.templateVersion).toBe(3);
 
     const inRepo = await runCli(['template', '--out', join(repoRoot(), 'x.xlsx')], env);
     expect(inRepo).toEqual({ code: 2, lines: ['error PATH_IN_REPO'] });
@@ -95,7 +95,7 @@ describe('import CLI: stage', () => {
     expect(batch).toMatchObject({
       state: 'uploaded',
       source_system: 'legacy',
-      template_version: 1,
+      template_version: 3,
       trainer_mappings: {},
       row_count: 5,
       valid_count: 0,
@@ -259,6 +259,7 @@ describe('import CLI: validate', () => {
     }));
     const memory = validateWorkbook(await readWorkbook(bytes), {
       cutover: '2026-11-30',
+      today: todayInJerusalem(),
       staff: [
         { staffNumber: w.trainer.serial, staffId: w.trainer.staffId, displayName: 'x', kind: 'trainer' },
         { staffNumber: w.consultant.serial, staffId: w.consultant.staffId, displayName: 'x', kind: 'consultant' },
@@ -268,7 +269,7 @@ describe('import CLI: validate', () => {
     });
     expect(memory.orphanPackageRows).toHaveLength(1);
     const expected = computeDigest({
-      templateVersion: 1,
+      templateVersion: 3,
       sourceChecksum: createHash('sha256').update(bytes).digest('hex'),
       cutover: '2026-11-30',
       staffMappings: memory.staffMappings,

@@ -10572,7 +10572,10 @@
                   "level",
                   "sold_on",
                   "partner_remaining",
-                  "price_per_workout_minor"
+                  "price_per_workout_minor",
+                  "gender",
+                  "birth_date",
+                  "email"
                 ]
               },
               {

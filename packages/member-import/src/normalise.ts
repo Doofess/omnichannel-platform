@@ -1,5 +1,16 @@
-import { CLIENT_NUMBER, NAME_MAX, isEnglishName, isHebrewName, placeName } from '@omni/api-contract';
+import {
+  CLIENT_NUMBER,
+  GENDERS,
+  NAME_MAX,
+  isBirthDate,
+  isEmail,
+  isEnglishName,
+  isHebrewName,
+  placeName,
+  type Gender,
+} from '@omni/api-contract';
 import { normaliseText, type CellRead } from './cells.js';
+import { GENDER_WORDS } from './template-v3.js';
 
 export type Norm<T> = { ok: true; value: T } | { ok: false; code: 'missing' | 'malformed' | 'invalid' };
 
@@ -45,10 +56,10 @@ function nameColumn(c: CellRead | undefined, fits: (name: string) => boolean): N
 
 /**
  * A member's two names from one row. Version 1 has one `full_name`, checked as before and placed by its letters
- * (`placeName`); version 2 has `name_he` and `name_en`, each checked against the field rule, at least one present.
+ * (`placeName`); versions 2 and 3 have `name_he` and `name_en`, each checked against the field rule, at least one present.
  * A failure lists each distinct code once (`missing` only when both columns are empty).
  */
-export function personNames(cells: Readonly<Record<string, CellRead>>, version: 1 | 2): PersonNamesResult {
+export function personNames(cells: Readonly<Record<string, CellRead>>, version: 1 | 2 | 3): PersonNamesResult {
   if (version === 1) {
     const name = fullName(cells['full_name'] ?? { kind: 'blank' });
     return name.ok ? { ok: true, value: placeName(name.value) } : { ok: false, codes: [name.code] };
@@ -99,6 +110,38 @@ export function localDate(c: CellRead): Norm<string> {
     if (iso) return plainDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
     return fail('malformed');
   });
+}
+
+// The dropdown words and the wire values are in the same order (male, female, other, prefer_not_to_say), so zipping them
+// keeps the template and this parser together. A Map, not an object: a cell reading `constructor` must not match.
+const GENDER_BY_WORD: ReadonlyMap<string, Gender> = new Map(GENDER_WORDS.map((word, i) => [word, GENDERS[i]!]));
+
+/**
+ * The gender column (D468): the Hebrew words of the dropdown, or the four wire values (`GENDERS` of the API contract),
+ * English in any case. Blank is `missing`; the caller decides that this is an error (gender is required in v3).
+ */
+export function gender(c: CellRead): Norm<Gender> {
+  return withText(c, (text) => {
+    const byWord = GENDER_BY_WORD.get(text);
+    if (byWord !== undefined) return ok(byWord);
+    const wire = GENDERS.find((g) => g === text.toLowerCase());
+    return wire === undefined ? fail('invalid') : ok(wire);
+  });
+}
+
+/**
+ * The birth-date column: a date as `localDate` reads it, which must also be a birth date (`isBirthDate` of the API
+ * contract, the one rule: from 1900-01-01 to `today`, inclusive). `today` is the import's run date in Asia/Jerusalem.
+ */
+export function birthDate(c: CellRead, today: string): Norm<string> {
+  const date = localDate(c);
+  if (!date.ok) return date;
+  return isBirthDate(date.value, today) ? date : fail('invalid');
+}
+
+/** The email column: the shared rule (`isEmail` of the API contract); the text is already trimmed. */
+export function email(c: CellRead): Norm<string> {
+  return withText(c, (text) => (isEmail(text) ? ok(text) : fail('malformed')));
 }
 
 export function activity(c: CellRead): Norm<boolean> {

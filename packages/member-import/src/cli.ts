@@ -24,6 +24,7 @@ import {
 import { writeTemplate } from './template.js';
 import {
   probeKeys,
+  todayInJerusalem,
   validateWorkbook,
   type Collision,
   type PriceEntry,
@@ -239,7 +240,7 @@ async function runValidate(args: readonly string[], env: NodeJS.ProcessEnv, io: 
                    ${tx.array(keys.phones, 25)}::text[])`
       ).map((r) => ({ rowNumber: r.row_number, field: r.field, code: r.code }));
 
-      const validation = validateWorkbook(raw, { cutover: meta.cutover, staff, prices, collisions });
+      const validation = validateWorkbook(raw, { cutover: meta.cutover, today: todayInJerusalem(), staff, prices, collisions });
       await writeValidation(tx, ctx, batchId, validation);
       // Hash what staging now holds, the same read-back the apply will use.
       const digest = computeDigest(await loadDigestInput(tx, batchId));
