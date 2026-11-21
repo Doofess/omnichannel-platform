@@ -111,6 +111,36 @@ describe('writeReport', () => {
     expect(rowValues(ws, 3, 11)).toEqual([4, '01237', 'מנוי בדיקה ג', '+972500000003', 'לא פעיל', '31/01/2027', 'מאמן בדיקה', null, null, 0, 0]);
   });
 
+  it('the included sheet shows gender, birth date and email', async () => {
+    const validation = validateWorkbook(
+      raw([member({ client_id: '01236', phone: '0500000002', gender: 'נקבה', birth_date: '03/02/1985', email: 'dana@example.com' })], []),
+      ctx(),
+    );
+    const wb = await loadWorkbook(await writeReport({ batchId: BATCH, digestHex: DIGEST, cutover: '2026-11-30', validation, staff }));
+    const ws = wb.getWorksheet('ייובאו')!;
+    expect(rowValues(ws, 1, 14).slice(11)).toEqual(['מגדר', 'תאריך לידה', 'אימייל']);
+    expect(rowValues(ws, 2, 14).slice(11)).toEqual(['נקבה', '1985-02-03', 'dana@example.com']);
+  });
+
+  it('gender is shown by its Hebrew word', async () => {
+    const words: [string, string][] = [['זכר', 'זכר'], ['נקבה', 'נקבה'], ['אחר', 'אחר'], ['לא לציין', 'לא לציין'], ['female', 'נקבה'], ['prefer_not_to_say', 'לא לציין']];
+    const validation = validateWorkbook(
+      raw(words.map(([g], i) => member({ client_id: `0130${i}`, phone: `050000010${i}`, gender: g })), []),
+      ctx(),
+    );
+    const wb = await loadWorkbook(await writeReport({ batchId: BATCH, digestHex: DIGEST, cutover: '2026-11-30', validation, staff }));
+    const ws = wb.getWorksheet('ייובאו')!;
+    words.forEach(([, shown], i) => expect(ws.getCell(i + 2, 12).value).toBe(shown));
+  });
+
+  it('a member without an email has an empty cell', async () => {
+    const validation = validateWorkbook(raw([member({ email: undefined })], []), ctx());
+    const wb = await loadWorkbook(await writeReport({ batchId: BATCH, digestHex: DIGEST, cutover: '2026-11-30', validation, staff }));
+    const ws = wb.getWorksheet('ייובאו')!;
+    expect(ws.getCell(2, 12).value).toBe('זכר');
+    expect(ws.getCell(2, 14).value).toBeNull();
+  });
+
   it('a_v2_member_shows_the_hebrew_name_first_and_the_english_one_when_there_is_no_hebrew', async () => {
     const validation = validateWorkbook(
       raw(

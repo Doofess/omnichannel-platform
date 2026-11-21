@@ -11,6 +11,7 @@ import {
   STAFF_COLUMNS,
   STAFF_ROLE,
   SUMMARY_LABELS,
+  genderWord,
   reasonText,
 } from './report-text.js';
 import type { StaffEntry, Validation } from './validate.js';
@@ -69,7 +70,7 @@ export async function writeReport(input: ReportInput): Promise<Buffer> {
   }
 
   const staffName = new Map(input.staff.map((s) => [s.staffId, s.displayName]));
-  const included = sheet(wb, REPORT_SHEETS.included, INCLUDED_COLUMNS, [8, 14, 24, 16, 14, 14, 20, 20, 22, 10, 16]);
+  const included = sheet(wb, REPORT_SHEETS.included, INCLUDED_COLUMNS, [8, 14, 24, 16, 14, 14, 20, 20, 22, 10, 16, 12, 14, 28]);
   for (const m of v.members) {
     let count = 0;
     let left = 0;
@@ -94,6 +95,9 @@ export async function writeReport(input: ReportInput): Promise<Buffer> {
       m.partnerClientId,
       count,
       left,
+      m.gender === null ? null : genderWord(m.gender),
+      m.birthDate,
+      m.email,
     ]);
   }
 
