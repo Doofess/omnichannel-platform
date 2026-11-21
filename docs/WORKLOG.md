@@ -6326,3 +6326,28 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-150-phone-spellings`, PR #169.
+
+## November 21, 2026 — Claude — Issue #150: round 2 of the review of PR #169
+
+**Changed**
+- `apps/api/src/members/search.ts`: the marks are one exported list, `INVISIBLE_MARKS`, that the term's pattern is built from.
+- `apps/api/src/routes/members.ts`: the name arms compare the term with `translate(name, INVISIBLE_MARKS, '')`, so a name stored with a mark is found typed plainly and pasted with the mark.
+- `apps/api/test/member-search.test.ts`, `apps/api/test/members.test.ts`: each of the 16 marks alone; a name stored with a mark.
+- `packages/api-contract/src/members.ts`: the `search` comment says the term is read without white space at either end and the marks are ignored in the stored names too.
+- `docs/DECISIONS.md` (D490), `docs/pilot/DATA_MODEL_AND_API.md`: the same, and D490 states the `+972 0` and `00…` readings as accepted.
+
+**Decision source**
+- `/code-review high` of the head `27892d11` (five findings). Fixed: a name stored with a mark (names are stored as typed, only trimmed: `PersonName`, `packages/api-contract/src/members.ts:16`) was no longer found by pasting it, since only the term lost its marks. Written down, as the review suggested: the trim of the term (contract comment); `+972 0` read as `+972` and an all-digit `00…` term read as a phone too (D490; not changed, for the reasons in round 1's entry). Not changed: the fixture members renamed without a restore; no later test in `members.test.ts` reads those members' names, and the earlier search test renames them the same way.
+
+**Verification**
+- Before the route change the new route line failed (`members.test.ts:297`, `expected [] to deeply equal [ Array(1) ]`); after it, the five member search suites `Tests 70 passed (70)`.
+- The local run of ci.yml's steps: in the pull request comment before the merge.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head; if it still finds something that needs a change, ask the user how to go on.
+
+**Commit or PR**
+- Branch `fix/issue-150-phone-spellings`, PR #169.

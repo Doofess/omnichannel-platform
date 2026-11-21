@@ -1,9 +1,12 @@
 /**
  * The invisible and direction marks that pasting brings into a search term: the direction marks and isolates WhatsApp
  * and contact apps put around a copied number, the Arabic letter mark, the zero-width space, the word joiner, the
- * zero-width no-break space and the soft hyphen. They are dropped from the whole term, names included (issue 150, D490).
+ * zero-width no-break space and the soft hyphen. They are dropped from the whole term, names included (issue 150, D490),
+ * and the route drops them from the stored names it compares the term with, since a pasted name is stored as pasted.
  */
-const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
+export const INVISIBLE_MARKS = '\u00ad\u061c\u200b\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2060\u2066\u2067\u2068\u2069\ufeff';
+
+const INVISIBLE = new RegExp(`[${INVISIBLE_MARKS}]`, 'g');
 
 /**
  * What people type or paste between a phone's digits: any white space (the no-break ones too), hyphens and dashes (the

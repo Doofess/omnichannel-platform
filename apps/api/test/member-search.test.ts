@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchTerm, typedPhonePrefix } from '../src/members/search.js';
+import { INVISIBLE_MARKS, searchTerm, typedPhonePrefix } from '../src/members/search.js';
 
 describe('typedPhonePrefix', () => {
   it('turns a local number into its +972 prefix', () => {
@@ -66,6 +66,9 @@ describe('searchTerm', () => {
     expect(searchTerm('\u202bדנה\u202c \u2067לוי\u2069')).toBe('דנה לוי');
     expect(searchTerm('\u061c\ufeffDa\u00adna')).toBe('Dana');
     expect(searchTerm('\u200e\u200f')).toBe('');
+    // each mark alone, so the list the route hands to SQL is the list the term is cleaned of
+    expect(INVISIBLE_MARKS).toHaveLength(16);
+    for (const mark of INVISIBLE_MARKS) expect(searchTerm(`Da${mark}na`), mark.codePointAt(0)!.toString(16)).toBe('Dana');
   });
 
   it('then drops the white space at either end, so marks and spaces only are no term (#150)', () => {

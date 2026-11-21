@@ -291,6 +291,11 @@ describe('list', () => {
     expect(await found('\u200fDana Ma\u200brks\u200e')).toEqual([w.mA.memberId]);
     expect(await found('\u2067בן\u05beדוד\u2069')).toEqual([w.mOther.memberId]);
     expect(await found('בןדוד')).toEqual([]);
+    // a name stored with a mark (pasted that way) is found typed plainly, and pasted with the mark
+    await owner`update app.customers set name_en = ${'Noa\u200e Marked'}
+      where id = (select customer_id from app.member_records where id = ${w.mB.memberId})`;
+    expect(await found('Noa Marked')).toEqual([w.mB.memberId]);
+    expect(await found('Noa\u200e Marked')).toEqual([w.mB.memberId]);
     // a term of marks only, or of marks and spaces, is no search: the list is the same as without one
     expect((await found('\u200e \u200f')).sort()).toEqual(ids(await list(w, w.manager, 'manager', '?limit=100')).sort());
     expect((await found('\u200e\u200f')).sort()).toEqual(ids(await list(w, w.manager, 'manager', '?limit=100')).sort());
