@@ -6833,13 +6833,15 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 - `GET /api/v1/public/branches` 200 with one branch, "Example Branch"; `GET /api/v1/public/branches/e8c833f1-b178-4bed-8f75-c64340d5d789` 200 with the made-up address; the pilot branch's page 200.
 - Not done: a signed-in check, and opening the apps against staging to see the demo Branch tab.
 - Documents only; the three changed files stay LF-only.
-- `/code-review high` of PR #176: head `709deb11`, two nits, both fixed (the PR number here; INFRASTRUCTURE no longer calls the deployment the current one); head `155a41a7`, three nits, all fixed (INFRASTRUCTURE and STATUS say no signed-in check was run; the deploy's time instead of "evening"; the manifest in the list above).
+- `/code-review high` of PR #176: head `709deb11`, two nits, both fixed (the PR number here; INFRASTRUCTURE no longer calls the deployment the current one); head `155a41a7`, three nits, all fixed (INFRASTRUCTURE and STATUS say no signed-in check was run; the deploy's time instead of "evening"; the manifest in the list above); head `c4110745`, four nits, two fixed on the user's choice "Fix the two, final round (Recommended)" (AskUserQuestion, 2026-11-21: the signed-in check under Next action, "Israel time" in INFRASTRUCTURE) and two not changed ("the three changed files" are the three documents listed above, and an entry cannot name the commit that holds it; the gate's PR comment names the reviewed head).
 
 **Open questions**
 - None.
 
 **Next action**
-- The pre-merge review of this branch's pull request, then the user's word on the merge (CI is blocked by billing). Open after that: issues #165 (its remaining lines), #172, #85 and #48, and the L26 palette question.
+- The merge by admin bypass after the local run of ci.yml's steps (the user's word, 2026-11-21; CI is blocked by billing).
+- A signed-in check on staging is still to do, since `20261120000100_phone_one_kind` and `20261120000200_first_sign_in_details` touch sign-in: a store-review login through the app, or the plan R smoke check in INFRASTRUCTURE.
+- Open after that: issues #165 (its remaining lines), #172, #85 and #48, and the L26 palette question.
 
 **Commit or PR**
 - Branch `docs/staging-deploy-2026-11-21`, PR #176.
