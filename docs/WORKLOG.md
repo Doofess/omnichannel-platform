@@ -6616,3 +6616,23 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-153-demo-branch-profile`, PR #174.
+
+## November 21, 2026 — Claude — Issue #153: round 2 of the review of PR #174
+
+**Changed**
+- `packages/branch-setup/src/demo.ts` and `demo-cli.ts`: the seed and the command share one exported `DEMO_LISTED` constant, so a rename cannot turn the refusal into the generic `Failed:` line.
+
+**Decision source**
+- `/code-review high` of the head `4c800033` (three nits). Fixed: the command matched the refusal by its own copy of the string. Not changed: the check refusing every run on a database without migration `20261121000500`, since there any run creates the page if it is missing and the old function then lists it, which D492 and INFRASTRUCTURE already describe; `o.is_demo IS FALSE` beside `not o.is_demo` in `staging.ts`, the same for the NOT NULL column, and a nullable `is_demo` would mean revisiting every reader of it.
+
+**Verification**
+- `review-demo` DB suite: `Tests 27 passed (27)`; `tsc` of `packages/branch-setup` and `tests/integration` clean.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-153-demo-branch-profile`, PR #174.

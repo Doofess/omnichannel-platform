@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { boundTarget, checkTarget, connectOptions, extraQueryKeys, QUERY_KEYS_REFUSAL } from './args.js';
-import { DEMO_ORG_ID, seedDemo } from './demo.js';
+import { DEMO_LISTED, DEMO_ORG_ID, seedDemo } from './demo.js';
 
 const PHONE = /^\+[1-9]\d{7,14}$/;
 const USAGE = 'Usage: pnpm review:seed-demo [--confirm <first 8 of the demo organization id>]';
@@ -83,7 +83,7 @@ export async function demoMain(
       out('Refused: run as the database owner (postgres).');
       return 2;
     }
-    if (e instanceof Error && e.message === 'DEMO_LISTED') {
+    if (e instanceof Error && e.message === DEMO_LISTED) {
       out('Refused: this database would list the demo branch publicly. Apply migration 20261121000500 first (D492). Nothing was written.');
       return 2;
     }

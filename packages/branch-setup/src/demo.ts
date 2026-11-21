@@ -16,6 +16,9 @@ export const DEMO_IDS: DemoIds = {
   customerId: '0f3e8c52-2b1d-4c6a-9e7f-1a5b4d3c8e03',
 };
 
+/** What `seedDemo` throws when the public branch list would show the demo branch; `demoMain` prints its refusal. */
+export const DEMO_LISTED = 'DEMO_LISTED';
+
 /** Synthetic: the demo branch has no real WhatsApp number. */
 const DEMO_WHATSAPP = '+972500000001';
 
@@ -47,7 +50,7 @@ export async function seedDemo(
     created += await profile(tx, ids);
     // The page must not put the demo branch in the signed-out list (D492); throwing rolls the whole seed back.
     const listed = await tx`select 1 from app.public_branches() where branch_id = ${ids.branchId}`;
-    if (listed.length > 0) throw new Error('DEMO_LISTED');
+    if (listed.length > 0) throw new Error(DEMO_LISTED);
     created += await hours(tx, ids);
     created += await trainer(tx, ids, input.trainerPhone);
     created += await member(tx, ids, input.memberPhone);
