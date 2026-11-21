@@ -6840,4 +6840,4 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 - The pre-merge review of this branch's pull request, then the user's word on the merge (CI is blocked by billing). Open after that: issues #165 (its remaining lines), #172, #85 and #48, and the L26 palette question.
 
 **Commit or PR**
-- Branch `docs/staging-deploy-2026-11-21`, its pull request.
+- Branch `docs/staging-deploy-2026-11-21`, PR #176.
