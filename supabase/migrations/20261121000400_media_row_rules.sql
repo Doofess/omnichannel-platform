@@ -1,4 +1,4 @@
--- Issue #165: two rules on media rows that the guards of #164 left loose.
+-- Issue #165: three rules on media rows that the guards of #164 left loose.
 --
 -- 1. byte_size and attached_at are set only in the move to 'attached', and retired_at only in the move to 'retired'. With no
 -- state move, app_api leaves all three as they were; in pending -> attached it leaves retired_at as it was; in

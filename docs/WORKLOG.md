@@ -6177,3 +6177,28 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-165-leftovers`, PR #167.
+
+## November 21, 2026 — Claude — Issue #165: round 3 of the review of PR #167
+
+**Changed**
+- `supabase/migrations/20261121000400_media_row_rules.sql`: the header says three rules, as it lists.
+
+**Decision source**
+- `/code-review high` of the head `157ee6f1` (five findings). The user chose "Header fix, round 4" (2026-11-21, AskUserQuestion, the recommended option): fix the header, leave the draft as it is. Not changed, each for a reason in the code:
+  - The draft stamped with the base of the account read again after a conflict: `take` (on main, unchanged) keeps every field that is not locked, and the retry after that read sends them, so the draft brings back what the live form would have saved.
+  - A member photo row retired by the API outside `app.set_member_photo`: no such path; `retireMedia` has only staff callers, a member's attach leaves the row attached, and the API suite (with the member photo routes) passes against the tightened policy.
+  - An older photos answer on Windows landing after a newer one: a second call for an id starts only a minute after the first, and every call is cut at 30 s by the API client.
+  - The gate's keys: they are the local stack's published defaults, exported to every step as CI does, and the previous full gate ran the local Auth suites with them.
+
+**Verification**
+- The local run of ci.yml's steps on `157ee6f1`'s code: typecheck and test:hooks exit 0; domain `Tests 1294 passed (1294)`; desktop `Tests 1604 passed (1604)`; db `Tests 1651 passed (1651)`; api `Tests 2039 passed (2039)`.
+- This round changes one comment line only.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 4 of the review on the new head, then the merge by admin bypass with the local results posted.
+
+**Commit or PR**
+- Branch `fix/issue-165-leftovers`, PR #167.
