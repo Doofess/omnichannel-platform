@@ -6745,3 +6745,23 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `docs/issue-156-desktop-leftovers`, PR #175.
+
+## November 21, 2026 — Claude — Issue #156: round 3 of the review of PR #175
+
+**Changed**
+- `docs/pilot/DESKTOP_RELEASE.md` ("Forcing an update"): the deployment to redeploy is the one the staging host points at, from `vercel inspect gymbro-api-staging.vercel.app` (its `url`, status Ready), not the newest row of `vercel ls`, which can be a failed or unfinished build.
+
+**Decision source**
+- `/code-review high` of the head `280d1570` (four nits, docs only). The user chose "Fix the line, round 4 (Recommended)" (AskUserQuestion, 2026-11-21) for the redeploy target. Not changed: the first #156 entry's command without `--yes` and `--cwd`, since WORKLOG is append-only and the round-2 entry quotes the exact command; the two timings, which both say "about" and name different events (the installed file changed by about 15 s by the 5 s poll; the restarted app's check about 19 s after the first in the log); the November 20 paragraph, which already points to the `DESKTOP_MIN_VERSION` bullet by name.
+
+**Verification**
+- `vercel --cwd /c/dev/omnichannel-platform inspect gymbro-api-staging.vercel.app` (read only): `target production`, `status ● Ready`, `url https://gymbro-api-staging-pvfyxwnqe-rotemgrinhut.vercel.app`. Documents only otherwise; the line-ending counts are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 4 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`, PR #175.
