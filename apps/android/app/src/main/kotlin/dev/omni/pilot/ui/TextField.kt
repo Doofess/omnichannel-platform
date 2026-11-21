@@ -66,6 +66,8 @@ fun OmniTextField(
     enabled: Boolean = true,
     multiline: Boolean = false,
     maxLength: Int? = null,
+    /** A format sample shown in the empty field while it has focus (the label floats up then). */
+    placeholder: String? = null,
 ) {
     val c = LocalOmniColors.current
     val outer = LocalLayoutDirection.current
@@ -114,6 +116,7 @@ fun OmniTextField(
             minLines = if (multiline) 3 else 1,
             // The label keeps the screen's direction too, so "הדבקת קישור של Google Maps" reads in order; it still sits where the input starts.
             label = { CompositionLocalProvider(LocalLayoutDirection provides outer) { Text(label) } },
+            placeholder = placeholder?.let { { Text(it) } },
             isError = error != null,
             // The error keeps the screen's direction, so a Hebrew message under a left-to-right field reads and aligns right to left.
             supportingText = error?.let {

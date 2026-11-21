@@ -27,15 +27,18 @@ fun NameFields(
     onHe: (String) -> Unit,
     onEn: (String) -> Unit,
     maxLength: Int = NAME_MAX,
+    /** A field that cannot be edited (a name the account confirmed once, D467) shows its value disabled. */
+    heEnabled: Boolean = true,
+    enEnabled: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OmniTextField(
             value = nameHe, onValueChange = onHe, label = str(K.NAMES_HE), maxLength = maxLength,
-            error = heError?.let { str(it) }, modifier = Modifier.testTag("$prefix-he"),
+            error = heError?.let { str(it) }, modifier = Modifier.testTag("$prefix-he"), enabled = heEnabled,
         )
         OmniTextField(
             value = nameEn, onValueChange = onEn, label = str(K.NAMES_EN), maxLength = maxLength, ltr = true,
-            error = enError?.let { str(it) }, modifier = Modifier.testTag("$prefix-en"),
+            error = enError?.let { str(it) }, modifier = Modifier.testTag("$prefix-en"), enabled = enEnabled,
         )
         if (missing) Text(str(K.NAMES_ONE_REQUIRED), color = LocalOmniColors.current.danger, modifier = Modifier.testTag("names-missing"))
         MutedText(str(K.NAMES_HINT))

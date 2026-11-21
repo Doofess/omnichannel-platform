@@ -14,6 +14,9 @@ import dev.omni.pilot.api.model.BranchGalleryBody
 import dev.omni.pilot.api.model.BranchInfoBody
 import dev.omni.pilot.api.model.BranchLocationBody
 import dev.omni.pilot.api.model.CardBody
+import dev.omni.pilot.api.model.MemberPhotoBody
+import dev.omni.pilot.api.model.MyDetailsBody
+import dev.omni.pilot.api.model.MyDetailsResult
 import dev.omni.pilot.api.model.CertificateAddedEnvelope
 import dev.omni.pilot.api.model.CertificateBody
 import dev.omni.pilot.api.model.CertificateDeleteBody
@@ -189,6 +192,24 @@ suspend fun ApiClient.me(): Me = one("GET", "/me", Me.serializer())
 
 suspend fun ApiClient.putSignupProfile(body: SignupProfileBody, m: Mutation): Preferences =
     one("PUT", "/me/signup-profile", Preferences.serializer(), body, SignupProfileBody.serializer(), mutation = m)
+
+/**
+ * The details form (D464): every key is sent, so `name_he`, `name_en`, `email` and `home_address` go out as explicit JSON
+ * nulls when empty (the server's body is strict and a missing key is INVALID_REQUEST). No branch, no acting role.
+ */
+suspend fun ApiClient.putMyDetails(body: MyDetailsBody, m: Mutation): MyDetailsResult =
+    one(
+        "PUT",
+        "/me/details",
+        MyDetailsResult.serializer(),
+        withNulls(body, MyDetailsBody.serializer(), setOf("name_he", "name_en", "email", "home_address")),
+        JsonObject.serializer(),
+        mutation = m,
+    )
+
+/** Sets the signed-in member's own photo (acting role member); [MemberPhotoBody.expected_version] is the member row's version. */
+suspend fun ApiClient.putMyPhoto(branchId: String, body: MemberPhotoBody, m: Mutation): Member =
+    one("PUT", branchPath(branchId, "/members/me/photo"), Member.serializer(), body, MemberPhotoBody.serializer(), role = ActingRole.member, mutation = m)
 
 suspend fun ApiClient.patchPreferences(body: PreferencesBody, m: Mutation): Preferences =
     one("PATCH", "/me/preferences", Preferences.serializer(), body, PreferencesBody.serializer(), mutation = m)

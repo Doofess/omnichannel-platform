@@ -1,0 +1,148 @@
+package dev.omni.pilot.onboarding
+
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import dev.omni.pilot.api.model.Admission
+import dev.omni.pilot.api.model.Gender
+import dev.omni.pilot.api.model.Kind
+import dev.omni.pilot.api.model.Language
+import dev.omni.pilot.api.model.Locked
+import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.api.model.MeBranch
+import dev.omni.pilot.api.model.MyDetails
+import dev.omni.pilot.api.model.StaffRole
+import dev.omni.pilot.branch.edit.EditHarness
+import dev.omni.pilot.strings.Form
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.strings.StringContext
+import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.testing.editableText
+import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.upload.MediaUploader
+import dev.omni.pilot.upload.UploadBatch
+import dev.omni.pilot.upload.storageClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class DetailsFormScreenTest {
+    @get:Rule val rule = createComposeRule()
+    private val h = EditHarness()
+
+    @After fun tearDown() = h.close()
+
+    private fun exists(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    private fun me(kind: Kind, locked: List<String> = emptyList(), he: String? = null, en: String? = null, gender: Gender? = null, birth: String? = null): Me {
+        val staff = kind == Kind.staff
+        return Me(
+            account_id = "a1", account_version = 3, language = Language.he, profile_completion_required = true,
+            verified_phone_e164 = "+972501234567",
+            branches = listOf(
+                MeBranch(
+                    branch_id = "b1", admission = if (staff) null else Admission("admitted"), member_id = if (staff) null else "m1",
+                    staff_roles = if (staff) listOf(StaffRole.TRAINER) else emptyList(), staff_id = if (staff) "s1" else null,
+                ),
+            ),
+            capabilities = emptyList(), passkey_enrollment_available = false, pin_set = false,
+            details = MyDetails(kind, he, en, gender, birth, null, null, emptyList(), locked.map { Locked(it) }),
+        )
+    }
+
+    private fun show(me: Me): DetailsFormModel {
+        val model = DetailsFormModel(
+            h.fake.api, me, "b1", DetailsUploads(h.prep, UploadBatch(MediaUploader(h.fake.api, storageClient(), "b1"))),
+            {}, h.scope, { 0L },
+        )
+        rule.setOmni { DetailsFormScreen(model, onSignOut = {}) }
+        return model
+    }
+
+    @Test fun `a member sees the photo, names, gender, birth date, email and save, and no staff fields`() {
+        show(me(Kind.member))
+        for (tag in listOf("details-photo", "details-name-he", "details-name-en", "details-gender-male", "details-gender-female", "details-gender-other", "details-gender-prefer_not_to_say", "details-birth-date", "details-email", "details-save", "sign-out")) {
+            assertTrue(tag, exists(tag))
+        }
+        assertEquals(false, exists("details-address"))
+        assertEquals(false, exists("details-certificates"))
+    }
+
+    @Test fun `staff also see the home address and certificates`() {
+        show(me(Kind.staff))
+        rule.onNodeWithTag("details-address").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("details-certificates").performScrollTo()
+        assertTrue(exists("details-certificates"))
+    }
+
+    @Test fun `a locked field's tag is not enabled and the others are`() {
+        show(me(Kind.member, locked = listOf("name_he", "gender", "birth_date"), he = "דנה", gender = Gender.female, birth = "1990-04-12"))
+        rule.onNodeWithTag("details-name-he").assertIsNotEnabled()
+        rule.onNodeWithTag("details-gender-male").assertIsNotEnabled()
+        rule.onNodeWithTag("details-gender-female").assertIsNotEnabled().assertIsSelected()
+        rule.onNodeWithTag("details-birth-date").assertIsNotEnabled()
+        // The English name was empty, so it is still open; the email is never locked.
+        rule.onNodeWithTag("details-name-en").assertIsEnabled()
+        rule.onNodeWithTag("details-email").assertIsEnabled()
+    }
+
+    @Test fun `a locked birth date shows as DD slash MM slash YYYY`() {
+        show(me(Kind.member, locked = listOf("birth_date"), gender = Gender.female, birth = "1990-04-12"))
+        assertEquals("12/04/1990", rule.onNodeWithTag("details-birth-date").editableText())
+    }
+
+    @Test fun `an empty birth date field shows the DD slash MM slash YYYY placeholder`() {
+        show(me(Kind.member))
+        rule.onNodeWithTag("details-birth-date").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, rule.onAllNodesWithText(dev.omni.pilot.ui.BIRTH_DATE_PLACEHOLDER, useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `typing digits in the field shows slashes`() {
+        val model = show(me(Kind.member))
+        rule.onNodeWithTag("details-birth-date").performScrollTo().performTextInput("12041990")
+        rule.waitForIdle()
+        assertEquals("12/04/1990", model.state.value.birthDate)
+        assertEquals("12/04/1990", rule.onNodeWithTag("details-birth-date").editableText())
+    }
+
+    @Test fun `a first form has every field enabled`() {
+        show(me(Kind.member))
+        for (tag in listOf("details-name-he", "details-name-en", "details-gender-male", "details-birth-date", "details-email")) rule.onNodeWithTag(tag).assertIsEnabled()
+    }
+
+    @Test fun `choosing a gender puts the copy in its form`() {
+        val model = show(me(Kind.member))
+        val slash = hebrew(K.DETAILS_SUBTITLE)
+        assertEquals(1, rule.onAllNodesWithText(slash).fetchSemanticsNodes().size)
+        rule.onNodeWithTag("details-gender-male").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("male", model.state.value.gender)
+        val masculine = Strings.t(K.DETAILS_SUBTITLE, StringContext(Lang.he, Form.masculine))
+        assertEquals(1, rule.onAllNodesWithText(masculine).fetchSemanticsNodes().size)
+        rule.onNodeWithTag("details-gender-male").assertIsSelected()
+    }
+
+    @Test fun `save with nothing filled shows the required notes and sends nothing`() {
+        show(me(Kind.member))
+        rule.onNodeWithTag("details-save").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertTrue(exists("details-gender-error"))
+        assertTrue(exists("names-missing"))
+        assertTrue(h.fake.requests.isEmpty())
+    }
+}

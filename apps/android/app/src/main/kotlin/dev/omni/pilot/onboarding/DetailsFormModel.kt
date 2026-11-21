@@ -1,0 +1,609 @@
+package dev.omni.pilot.onboarding
+
+import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.ApiProblem
+import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.addCertificate
+import dev.omni.pilot.api.me
+import dev.omni.pilot.api.member
+import dev.omni.pilot.api.model.CardBody
+import dev.omni.pilot.api.model.CertificateBody
+import dev.omni.pilot.api.model.Gender
+import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.api.model.MemberPhotoBody
+import dev.omni.pilot.api.model.MyDetails
+import dev.omni.pilot.api.model.MyDetailsBody
+import dev.omni.pilot.api.myCard
+import dev.omni.pilot.api.newIdempotencyKey
+import dev.omni.pilot.api.putMyDetails
+import dev.omni.pilot.api.putMyPhoto
+import dev.omni.pilot.api.saveCard
+import dev.omni.pilot.auth.IdempotentCall
+import dev.omni.pilot.branch.edit.CERTIFICATES_MAX
+import dev.omni.pilot.branch.edit.CERTIFICATE_TITLE_MAX
+import dev.omni.pilot.branch.edit.CropRequest
+import dev.omni.pilot.branch.edit.PictureSlot
+import dev.omni.pilot.calendar.JerusalemTime
+import dev.omni.pilot.gate.STAFF_ORDER
+import dev.omni.pilot.gate.rolesAt
+import dev.omni.pilot.strings.Form
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.formFor
+import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.NAME_MAX
+import dev.omni.pilot.ui.birthDateFromIso
+import dev.omni.pilot.ui.birthDateToIso
+import dev.omni.pilot.ui.shapeBirthDate
+import dev.omni.pilot.ui.PersonDetails
+import dev.omni.pilot.ui.checkNames
+import dev.omni.pilot.upload.CropRect
+import dev.omni.pilot.upload.MediaPrep
+import dev.omni.pilot.upload.PhotoPurpose
+import dev.omni.pilot.upload.Prep
+import dev.omni.pilot.upload.PrepFailure
+import dev.omni.pilot.upload.PreparedCertificate
+import dev.omni.pilot.upload.PreparedFile
+import dev.omni.pilot.upload.UploadBatch
+import java.io.File
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** What the form needs to pick, crop and upload files: media preparation, the batch that remembers finished uploads, and the camera clean-up. */
+class DetailsUploads(val prep: MediaPrep, val batch: UploadBatch, val discardPick: (Uri) -> Unit = {})
+
+/** A certificate waiting for the Save: its title, the prepared file and preview, and a small picture of the preview. */
+data class DetailsCertificate(val title: String, val prepared: PreparedCertificate, val thumb: ImageBitmap?)
+
+/** A certificate being added: the prepared pick (null while it is prepared) and the title typed so far. */
+data class DetailsCertificateDraft(val title: String, val prepared: PreparedCertificate?, val thumb: ImageBitmap?)
+
+/**
+ * What the form holds. [errors] maps a field (`names`, `name_he`, `name_en`, `gender`, `birth_date`, `email`, `home_address`) to
+ * the catalog key of its message. [locked] names the fields the account confirmed once (D467): they show read-only and go back
+ * as received. [error] is an errorRef. [form] is the Hebrew form of address the screen reads in (the chosen gender, slash until chosen).
+ */
+data class DetailsState(
+    val staff: Boolean,
+    val nameHe: String = "",
+    val nameEn: String = "",
+    val gender: String? = null,
+    val birthDate: String = "",
+    val email: String = "",
+    val homeAddress: String = "",
+    val locked: Set<String> = emptySet(),
+    val errors: Map<String, String> = emptyMap(),
+    val photo: PictureSlot = PictureSlot.Keep,
+    val certificates: List<DetailsCertificate> = emptyList(),
+    val certificateDraft: DetailsCertificateDraft? = null,
+    val cropping: CropRequest? = null,
+    val preparing: Boolean = false,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val photoFailed: Boolean = false,
+    val done: Boolean = false,
+) {
+    val form: Form get() = formFor(PersonDetails.formForGender(gender))
+    fun isLocked(field: String): Boolean = field in locked
+}
+
+private const val THUMB_PX = 256
+private const val EMAIL_FIELD = "email"
+private val FIELDS = listOf("names", "name_he", "name_en", "gender", "birth_date", "email", "home_address")
+
+/**
+ * The first-sign-in details form (D464, D465, D467, S-08). A member gives a name in one language, gender and birth date (email
+ * optional); staff give both names, gender, birth date, email and home address. The rules are [PersonDetails]; the server
+ * decides again. Save sends `PUT /me/details`, then the optional photo (a member's to `members/me/photo`, staff's to their own
+ * card at [pilotBranchId], ruling 7) and staff's certificates; a failure after the details were saved still finishes
+ * ([onDone]) with the `details.photoFailed` note. A form that opens again after the account confirmed it once only fills what is
+ * empty: every field in `me.details.locked` is read-only and goes back exactly as `me.details` has it.
+ *
+ * [clock] is epoch milliseconds, read in Asia/Jerusalem for "the birth date is not in the future". [close] deletes every
+ * temp file this form made and cancels a pick being prepared.
+ */
+class DetailsFormModel(
+    private val api: ApiClient,
+    me: Me,
+    private val pilotBranchId: String,
+    private val uploads: DetailsUploads,
+    private val onDone: suspend () -> Unit,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val calls: IdempotentCall = IdempotentCall(),
+) : AutoCloseable {
+    // The account as last read: its version goes back with the write and its `locked` list says what is read-only.
+    private var me: Me = me
+    private val details: MyDetails? get() = me.details
+
+    private val _state = MutableStateFlow(initial(me.details))
+    val state: StateFlow<DetailsState> = _state.asStateFlow()
+
+    private val inFlight = AtomicBoolean(false)
+    private val lock = Any()
+    private var closed = false
+    private var pickJob: Job? = null
+    private var stagedPhoto: File? = null
+
+    private fun initial(d: MyDetails?) = DetailsState(
+        staff = d?.kind?.name == "staff",
+        nameHe = d?.name_he.orEmpty(),
+        nameEn = d?.name_en.orEmpty(),
+        gender = d?.gender?.name,
+        birthDate = birthDateFromIso(d?.birth_date),
+        email = d?.email.orEmpty(),
+        homeAddress = d?.home_address.orEmpty(),
+        locked = d?.locked?.map { it.value }?.toSet().orEmpty(),
+    )
+
+    /** Changes a field the person may edit; a locked field and a form that is saving ignore it. The field's own error goes away. */
+    private fun edit(field: String, change: (DetailsState) -> DetailsState) {
+        _state.update { s ->
+            if (s.isLocked(field) || s.busy) return@update s
+            val gone = if (field.startsWith("name")) setOf("names", "name_he", "name_en") else setOf(field)
+            change(s).let { it.copy(errors = it.errors - gone) }
+        }
+    }
+
+    fun setNameHe(v: String) = edit("name_he") { it.copy(nameHe = v.take(NAME_MAX)) }
+    fun setNameEn(v: String) = edit("name_en") { it.copy(nameEn = v.take(NAME_MAX)) }
+    fun setGender(v: String) = edit("gender") { if (v in PersonDetails.GENDERS) it.copy(gender = v) else it }
+    fun setBirthDate(v: String) = edit("birth_date") { it.copy(birthDate = shapeBirthDate(v)) }
+    fun setEmail(v: String) = edit(EMAIL_FIELD) { it.copy(email = v.take(PersonDetails.EMAIL_MAX + 1)) }
+    fun setHomeAddress(v: String) = edit("home_address") { it.copy(homeAddress = v.take(PersonDetails.ADDRESS_MAX + 1)) }
+
+    fun clearError() = _state.update { it.copy(error = null) }
+
+    // Photo ---------------------------------------------------------------------------------------------------------
+
+    /** The phone has no camera app to open. */
+    fun noCamera() = _state.update { it.copy(error = K.MEDIA_NO_CAMERA) }
+
+    /** A picture was chosen or taken: copied into media-prep at once (a picker grant is short-lived), then the crop screen opens on it. */
+    fun photoPicked(uri: Uri) {
+        val started = synchronized(lock) {
+            val s = _state.value
+            if (closed || s.busy || s.preparing || s.cropping != null) {
+                false
+            } else {
+                _state.update { it.copy(preparing = true, error = null) }
+                pickJob = scope.launch { stageAndCrop(uri) }
+                true
+            }
+        }
+        if (!started) uploads.discardPick(uri)
+    }
+
+    private suspend fun stageAndCrop(uri: Uri) {
+        var file: File? = null
+        var handedOver = false
+        try {
+            val copy = uploads.prep.stage(uri)
+            uploads.discardPick(uri)
+            when (copy) {
+                is Prep.Failed -> return fail(copy.reason)
+                is Prep.Ok -> file = copy.value
+            }
+            val fileUri = Uri.fromFile(file)
+            val image = uploads.prep.cropPreview(fileUri) ?: return fail(PrepFailure.Unreadable)
+            synchronized(lock) {
+                if (closed) return
+                stagedPhoto = file
+                handedOver = true
+                _state.update { it.copy(cropping = CropRequest(SLOT, fileUri, PhotoPurpose.MemberPhoto, image), preparing = false) }
+            }
+        } finally {
+            uploads.discardPick(uri)
+            if (!handedOver) file?.delete()
+        }
+    }
+
+    private fun fail(reason: PrepFailure) {
+        synchronized(lock) { if (!closed) _state.update { it.copy(error = reason.key, preparing = false) } }
+    }
+
+    /** The crop was chosen ([rect]) or skipped (null, the whole picture): prepare the file and show it in the round frame. */
+    fun cropApplied(rect: CropRect?) {
+        synchronized(lock) {
+            val pending = stagedPhoto ?: return
+            stagedPhoto = null
+            _state.update { it.copy(cropping = null, preparing = true) }
+            pickJob = scope.launch {
+                try {
+                    // The purpose picks nothing but the wire name of the small version; one member and staff photo are made the same way (D429).
+                    when (val result = uploads.prep.photo(Uri.fromFile(pending), PhotoPurpose.MemberPhoto, rect)) {
+                        is Prep.Failed -> fail(result.reason)
+                        is Prep.Ok -> setPhoto(result.value, uploads.prep.thumbnail(result.value, THUMB_PX))
+                    }
+                } finally {
+                    pending.delete()
+                    synchronized(lock) { if (!closed) _state.update { it.copy(preparing = false) } }
+                }
+            }
+        }
+    }
+
+    /** Back from the crop screen: the pick is dropped. */
+    fun cropCancelled() {
+        synchronized(lock) {
+            stagedPhoto?.delete()
+            stagedPhoto = null
+            _state.update { it.copy(cropping = null) }
+        }
+    }
+
+    /** Puts a prepared photo in the frame; one it replaces is deleted, and it is deleted at once if the form closed. */
+    internal fun setPhoto(file: PreparedFile, thumb: ImageBitmap?) {
+        val old = synchronized(lock) {
+            if (closed) {
+                uploads.prep.discard(file)
+                return
+            }
+            val before = _state.value.photo
+            _state.update { it.copy(photo = PictureSlot.New(file, thumb)) }
+            before
+        }
+        discardSlot(old)
+    }
+
+    fun removePhoto() {
+        val old = synchronized(lock) {
+            val before = _state.value.photo
+            _state.update { it.copy(photo = PictureSlot.Keep) }
+            before
+        }
+        discardSlot(old)
+    }
+
+    private fun discardSlot(slot: PictureSlot) {
+        if (slot is PictureSlot.New) {
+            uploads.batch.forget(slot.file)
+            uploads.prep.discard(slot.file)
+        }
+    }
+
+    // Certificates (staff) ------------------------------------------------------------------------------------------
+
+    /** A certificate source was chosen ([pdf]: a PDF, otherwise a photo): copied, then prepared with no crop (D342). */
+    fun certificatePicked(uri: Uri, pdf: Boolean) {
+        val started = synchronized(lock) {
+            val s = _state.value
+            if (closed || !s.staff || s.busy || s.preparing || s.cropping != null || s.certificates.size >= CERTIFICATES_MAX) {
+                false
+            } else {
+                _state.update { it.copy(preparing = true, error = null) }
+                pickJob = scope.launch { prepareCertificate(uri, pdf) }
+                true
+            }
+        }
+        if (!started) uploads.discardPick(uri)
+    }
+
+    private suspend fun prepareCertificate(uri: Uri, pdf: Boolean) {
+        var staged: File? = null
+        var ready: PreparedCertificate? = null
+        var accepted = false
+        var failure: PrepFailure? = null
+        try {
+            val copy = uploads.prep.stage(uri)
+            uploads.discardPick(uri)
+            val file = when (copy) {
+                is Prep.Failed -> {
+                    failure = if (pdf && copy.reason == PrepFailure.Unreadable) PrepFailure.PdfUnreadable else copy.reason
+                    return
+                }
+                is Prep.Ok -> copy.value.also { staged = it }
+            }
+            val fileUri = Uri.fromFile(file)
+            val made = if (pdf) uploads.prep.certificatePdf(fileUri) else uploads.prep.certificateImage(fileUri)
+            val done = when (made) {
+                is Prep.Failed -> {
+                    failure = made.reason
+                    return
+                }
+                is Prep.Ok -> made.value.also { ready = it }
+            }
+            val thumb = uploads.prep.thumbnail(done.preview, THUMB_PX)
+            accepted = synchronized(lock) {
+                if (closed) {
+                    false
+                } else {
+                    _state.value.certificateDraft?.prepared?.let { discardCertificate(it) }
+                    _state.update { s -> s.copy(certificateDraft = DetailsCertificateDraft(s.certificateDraft?.title.orEmpty(), done, thumb), preparing = false) }
+                    true
+                }
+            }
+        } finally {
+            uploads.discardPick(uri)
+            staged?.delete()
+            if (!accepted) ready?.let { discardCertificate(it) }
+            failure?.let { fail(it) }
+            synchronized(lock) { if (!closed) _state.update { it.copy(preparing = false) } }
+        }
+    }
+
+    private fun discardCertificate(cert: PreparedCertificate) {
+        uploads.batch.forget(cert.file)
+        uploads.batch.forget(cert.preview)
+        uploads.prep.discard(cert.file, cert.preview)
+    }
+
+    fun certificateTitle(t: String) = _state.update { s ->
+        s.certificateDraft?.let { s.copy(certificateDraft = it.copy(title = t.take(CERTIFICATE_TITLE_MAX))) } ?: s
+    }
+
+    /** Moves the drafted certificate into the list; it is uploaded on Save. A draft with no file or no title is not added. */
+    fun addCertificate() {
+        val added = synchronized(lock) {
+            val s = _state.value
+            val d = s.certificateDraft ?: return
+            val ready = d.prepared ?: return
+            val title = d.title.trim()
+            if (title.isEmpty() || title.length > CERTIFICATE_TITLE_MAX || s.certificates.size >= CERTIFICATES_MAX) return
+            _state.update { it.copy(certificates = it.certificates + DetailsCertificate(title, ready, d.thumb), certificateDraft = null) }
+            true
+        }
+        if (added) clearError()
+    }
+
+    /** The add was abandoned: the prepared files are deleted. */
+    fun certificateCancel() {
+        val draft = synchronized(lock) {
+            pickJob?.cancel()
+            val d = _state.value.certificateDraft
+            _state.update { it.copy(certificateDraft = null, preparing = false, error = null) }
+            d
+        }
+        draft?.prepared?.let { discardCertificate(it) }
+    }
+
+    fun removeCertificate(index: Int) {
+        val gone = synchronized(lock) {
+            val list = _state.value.certificates
+            val item = list.getOrNull(index) ?: return
+            _state.update { it.copy(certificates = list.filterIndexed { i, _ -> i != index }) }
+            item
+        }
+        discardCertificate(gone.prepared)
+    }
+
+    // Save ----------------------------------------------------------------------------------------------------------
+
+    private fun today(): String = Instant.ofEpochMilli(clock()).atZone(JerusalemTime.ZONE).toLocalDate().toString()
+
+    /** What each field holds as it goes to the server: a locked field exactly as `me.details` has it, the others trimmed (empty is null). */
+    private class Merged(val nameHe: String?, val nameEn: String?, val gender: String?, val birthDate: String?, val email: String?, val address: String?)
+
+    private fun merged(s: DetailsState, d: MyDetails?): Merged {
+        val names = checkNames(s.nameHe, s.nameEn)
+        fun blank(v: String): String? = v.trim().ifEmpty { null }
+        return Merged(
+            nameHe = if (s.isLocked("name_he")) d?.name_he else names.nameHe,
+            nameEn = if (s.isLocked("name_en")) d?.name_en else names.nameEn,
+            gender = if (s.isLocked("gender")) d?.gender?.name else s.gender,
+            // The field holds `DD/MM/YYYY`; the model and the body keep ISO. Text that is not a date yet is passed on as it is (it is
+            // present, so not "missing"; the check below says it is invalid) and never reaches the body.
+            birthDate = if (s.isLocked("birth_date")) d?.birth_date else blank(s.birthDate)?.let { birthDateToIso(it) ?: it },
+            email = blank(s.email),
+            // A member has no home address.
+            address = if (s.staff) blank(s.homeAddress) else null,
+        )
+    }
+
+    /** The field errors of [s] (empty: nothing to fix). Locked fields are never checked: they hold what the server has. */
+    private fun validate(s: DetailsState): Map<String, String> {
+        val m = merged(s, details)
+        val out = linkedMapOf<String, String>()
+        val missing = PersonDetails.missingDetails(
+            if (s.staff) "staff" else "member",
+            PersonDetails.Details(m.nameHe, m.nameEn, m.gender, m.birthDate, m.email, m.address),
+        )
+        for (field in missing) out[field] = missingKey(field)
+        // The letters of a name that is not locked (checked as the server does on a first form: with no stored name to compare).
+        val names = checkNames(
+            if (s.isLocked("name_he")) "" else s.nameHe,
+            if (s.isLocked("name_en")) "" else s.nameEn,
+        )
+        if (names.heError != null && "name_he" !in out) out["name_he"] = names.heError
+        if (names.enError != null && "name_en" !in out) out["name_en"] = names.enError
+        val birth = m.birthDate
+        if (birth != null && !s.isLocked("birth_date") && !PersonDetails.isBirthDate(birth, today())) out["birth_date"] = K.DETAILS_BIRTH_DATE_INVALID
+        if (m.email != null && !PersonDetails.isEmail(m.email)) out[EMAIL_FIELD] = K.DETAILS_EMAIL_INVALID
+        if (m.address != null && !PersonDetails.isHomeAddress(m.address)) out["home_address"] = K.DETAILS_REQUIRED
+        return out
+    }
+
+    private fun missingKey(field: String) = when (field) {
+        "names" -> K.NAMES_ONE_REQUIRED
+        "name_he", "name_en" -> K.DETAILS_BOTH_NAMES_REQUIRED
+        else -> K.DETAILS_REQUIRED
+    }
+
+    /** Starts a Save in the app scope. */
+    fun save() {
+        scope.launch { submit() }
+    }
+
+    /** The Save itself; a second call while one runs does nothing. */
+    suspend fun submit() {
+        if (!inFlight.compareAndSet(false, true)) return
+        try {
+            val s = _state.value
+            if (s.preparing || s.cropping != null || s.done) return
+            val errors = validate(s)
+            if (errors.isNotEmpty()) {
+                _state.update { it.copy(errors = errors, error = null) }
+                return
+            }
+            _state.update { it.copy(busy = true, errors = emptyMap(), error = null) }
+            if (!writeDetails()) return
+            val failed = !sendFiles()
+            if (failed) {
+                _state.update { it.copy(photoFailed = true) }
+                // The form is left at once, so the note is shown by the app's own feedback host, not by this screen.
+                Feedback.show(K.DETAILS_PHOTO_FAILED)
+            }
+            _state.update { it.copy(done = true) }
+            onDone()
+        } finally {
+            _state.update { it.copy(busy = false) }
+            inFlight.set(false)
+        }
+    }
+
+    private fun bodyFrom(s: DetailsState): MyDetailsBody {
+        val m = merged(s, details)
+        return MyDetailsBody(
+            name_he = m.nameHe,
+            name_en = m.nameEn,
+            gender = Gender.valueOf(m.gender ?: error("gender checked before sending")),
+            birth_date = m.birthDate ?: error("birth date checked before sending"),
+            email = m.email,
+            home_address = m.address,
+            expected_version = me.account_version,
+        )
+    }
+
+    /** `PUT /me/details`. After a `VERSION_CONFLICT` the account is read again once (its version and its locked list) and the write is sent again. */
+    private suspend fun writeDetails(): Boolean {
+        for (attempt in 0..1) {
+            val body = bodyFrom(_state.value)
+            try {
+                calls.run("details:$body") { key -> api.putMyDetails(body, Mutation(key)) }
+                return true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (attempt == 0 && e is ApiProblem && e.code == "VERSION_CONFLICT") {
+                    val fresh = try {
+                        api.me()
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (fresh != null) {
+                        take(fresh)
+                        continue
+                    }
+                }
+                if (e is ApiProblem && e.code == "DETAILS_INCOMPLETE") {
+                    _state.update { it.copy(errors = incompleteFields(it, e), error = null) }
+                } else {
+                    _state.update { it.copy(error = errorRef(e)) }
+                }
+                return false
+            }
+        }
+        return false
+    }
+
+    /** A newer account: its version goes back with the write, and a field it now locks shows the server's value. */
+    private fun take(fresh: Me) {
+        me = fresh
+        val d = fresh.details ?: return
+        val locked = d.locked.map { it.value }.toSet()
+        _state.update { s ->
+            s.copy(
+                locked = locked,
+                nameHe = if ("name_he" in locked) d.name_he.orEmpty() else s.nameHe,
+                nameEn = if ("name_en" in locked) d.name_en.orEmpty() else s.nameEn,
+                gender = if ("gender" in locked) d.gender?.name else s.gender,
+                birthDate = if ("birth_date" in locked) birthDateFromIso(d.birth_date) else s.birthDate,
+            )
+        }
+    }
+
+    /**
+     * `DETAILS_INCOMPLETE` names no field, so the fields are the ones this form's own check finds missing, then the ones
+     * `me.details.missing` lists, then any the answer names.
+     */
+    private fun incompleteFields(s: DetailsState, e: ApiProblem): Map<String, String> {
+        val m = merged(s, details)
+        val local = PersonDetails.missingDetails(
+            if (s.staff) "staff" else "member",
+            PersonDetails.Details(m.nameHe, m.nameEn, m.gender, m.birthDate, m.email, m.address),
+        )
+        val named = e.fieldErrors.map { it.field }.filter { it in FIELDS }
+        val fields = local.ifEmpty { named }.ifEmpty { details?.missing?.map { it.value }.orEmpty() }.ifEmpty { listOf(if (s.staff) "name_he" else "names") }
+        return fields.associateWith { missingKey(it) }
+    }
+
+    /** The photo, then the certificates. False when any of it failed (the details are already saved). */
+    private suspend fun sendFiles(): Boolean {
+        val s = _state.value
+        val photo = (s.photo as? PictureSlot.New)?.file
+        if (photo == null && s.certificates.isEmpty()) return true
+        val branch = me.branches.firstOrNull { it.branch_id == pilotBranchId } ?: return false
+        var ok = true
+        suspend fun step(block: suspend () -> Unit) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ok = false
+            }
+        }
+        if (!s.staff) {
+            if (photo == null) return true
+            step {
+                val memberId = branch.member_id ?: error("no member record")
+                val member = api.member(pilotBranchId, ActingRole.member, memberId)
+                val id = uploads.batch.ensure(ActingRole.member, listOf(photo)).single()
+                api.putMyPhoto(pilotBranchId, MemberPhotoBody(id, member.version), Mutation(newIdempotencyKey()))
+            }
+            return ok
+        }
+        val roles = rolesAt(me, pilotBranchId)
+        val role = STAFF_ORDER.firstOrNull { it in roles }
+        val staffId = branch.staff_id
+        if (role == null || staffId == null) return false
+        if (photo != null) {
+            step {
+                val card = api.myCard(pilotBranchId, role)
+                val id = uploads.batch.ensure(role, listOf(photo)).single()
+                api.saveCard(pilotBranchId, staffId, role, CardBody(photo_media_id = id, expected_version = card.version), emptySet(), Mutation(newIdempotencyKey()))
+            }
+        }
+        for (c in s.certificates) {
+            step {
+                // The preview first, then the file; the batch remembers what went up.
+                val ids = uploads.batch.ensure(role, listOf(c.prepared.preview, c.prepared.file))
+                api.addCertificate(pilotBranchId, staffId, role, CertificateBody(title = c.title, file_media_id = ids[1], preview_media_id = ids[0]), Mutation(newIdempotencyKey()))
+            }
+        }
+        return ok
+    }
+
+    // Leaving -------------------------------------------------------------------------------------------------------
+
+    /** The form is gone: cancels a pick in flight and deletes every temp file this form made. Safe to call twice. */
+    override fun close() {
+        val s = synchronized(lock) {
+            closed = true
+            pickJob?.cancel()
+            stagedPhoto?.delete()
+            stagedPhoto = null
+            _state.value
+        }
+        discardSlot(s.photo)
+        s.certificates.forEach { discardCertificate(it.prepared) }
+        s.certificateDraft?.prepared?.let { discardCertificate(it) }
+        _state.update { it.copy(cropping = null, preparing = false) }
+    }
+
+    companion object {
+        const val SLOT = "details-photo"
+    }
+}

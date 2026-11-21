@@ -8,7 +8,7 @@ enum class CropShape(val aspect: Float) {
 
 val PhotoPurpose.cropShape: CropShape
     get() = when (this) {
-        PhotoPurpose.StaffPhoto, PhotoPurpose.Gallery -> CropShape.Square
+        PhotoPurpose.StaffPhoto, PhotoPurpose.Gallery, PhotoPurpose.MemberPhoto -> CropShape.Square
         PhotoPurpose.StaffBackground, PhotoPurpose.BranchBackground -> CropShape.Wide
     }
 

@@ -1,0 +1,388 @@
+package dev.omni.pilot.onboarding
+
+import dev.omni.pilot.api.model.Admission
+import dev.omni.pilot.api.model.Gender
+import dev.omni.pilot.api.model.Kind
+import dev.omni.pilot.api.model.Language
+import dev.omni.pilot.api.model.Locked
+import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.api.model.MeBranch
+import dev.omni.pilot.api.model.Missing
+import dev.omni.pilot.api.model.MyDetails
+import dev.omni.pilot.api.model.StaffRole
+import dev.omni.pilot.branch.BranchFixtures
+import dev.omni.pilot.branch.edit.EditFixtures
+import dev.omni.pilot.branch.edit.EditHarness
+import dev.omni.pilot.members.MemberPageFixtures
+import dev.omni.pilot.strings.Form
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.strings.StringContext
+import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.upload.UploadBatch
+import dev.omni.pilot.upload.MediaUploader
+import dev.omni.pilot.upload.storageClient
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** The details form's model (D464, D465, D467): rules, the writes it sends, and the read-only fields of a reopened form. */
+@RunWith(RobolectricTestRunner::class)
+class DetailsFormModelTest {
+    private val h = EditHarness()
+    private var done = 0
+    private val today = Instant.parse("2026-11-21T09:00:00Z").toEpochMilli()
+
+    @Before fun clean() = Feedback.clear()
+
+    @After fun tearDown() = h.close()
+
+    private fun details(
+        kind: Kind = Kind.member,
+        he: String? = null,
+        en: String? = null,
+        gender: Gender? = null,
+        birth: String? = null,
+        email: String? = null,
+        address: String? = null,
+        locked: List<String> = emptyList(),
+        missing: List<String> = emptyList(),
+    ) = MyDetails(kind, he, en, gender, birth, email, address, missing.map { Missing(it) }, locked.map { Locked(it) })
+
+    private fun me(d: MyDetails?, version: Int = 7, staff: Boolean = d?.kind == Kind.staff) = Me(
+        account_id = "a1",
+        account_version = version,
+        language = Language.he,
+        profile_completion_required = true,
+        verified_phone_e164 = "+972501234567",
+        branches = listOf(
+            MeBranch(
+                branch_id = "b1",
+                admission = if (staff) null else Admission("admitted"),
+                member_id = if (staff) null else "m1",
+                staff_roles = if (staff) listOf(StaffRole.TRAINER) else emptyList(),
+                staff_id = if (staff) "s1" else null,
+            ),
+        ),
+        capabilities = emptyList(),
+        passkey_enrollment_available = false,
+        pin_set = false,
+        details = d,
+    )
+
+    private fun model(me: Me) = DetailsFormModel(
+        h.fake.api, me, "b1", DetailsUploads(h.prep, UploadBatch(MediaUploader(h.fake.api, storageClient(), "b1"))),
+        { done++ }, h.scope, { today },
+    )
+
+    private fun resultJson(d: MyDetails, version: Int = 8): String {
+        fun s(v: String?) = v?.let { "\"$it\"" } ?: "null"
+        return """{"account_version":$version,"details":{"kind":"${d.kind.name}","name_he":${s(d.name_he)},"name_en":${s(d.name_en)},""" +
+            """"gender":${s(d.gender?.name)},"birth_date":${s(d.birth_date)},"email":${s(d.email)},"home_address":${s(d.home_address)},""" +
+            """"missing":[],"locked":[${d.locked.joinToString(",") { "\"${it.value}\"" }}]}}"""
+    }
+
+    private fun putBody(i: Int = 0): JsonObject = Json.parseToJsonElement(h.fake.requestsTo("PUT", "/me/details")[i].body).jsonObject
+
+    private fun fillMember(m: DetailsFormModel) {
+        m.setNameHe("דנה כהן")
+        m.setGender("female")
+        m.setBirthDate("12041990")
+    }
+
+    private fun fillStaff(m: DetailsFormModel) {
+        fillMember(m)
+        m.setNameEn("Dana Cohen")
+        m.setEmail("dana@example.com")
+        m.setHomeAddress("Herzl 1, Tel Aviv")
+    }
+
+    @Test fun `prefills from me details`() {
+        val m = model(me(details(he = "דנה", en = "Dana", gender = Gender.female, birth = "1990-04-12", email = "d@example.com")))
+        val s = m.state.value
+        assertEquals("דנה", s.nameHe)
+        assertEquals("Dana", s.nameEn)
+        assertEquals("female", s.gender)
+        assertEquals("12/04/1990", s.birthDate)
+        assertEquals("d@example.com", s.email)
+        assertFalse(s.staff)
+    }
+
+    @Test fun `member needs one name, gender, birth date, email optional`() = runBlocking {
+        val m = model(me(details()))
+        m.submit()
+        assertEquals(setOf("names", "gender", "birth_date"), m.state.value.errors.keys)
+        assertEquals(K.NAMES_ONE_REQUIRED, m.state.value.errors["names"])
+        assertEquals(K.DETAILS_REQUIRED, m.state.value.errors["gender"])
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+        // One name, gender and birth date are enough: no email, no home address.
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(he = "דנה כהן", gender = Gender.female, birth = "1990-04-12"))))
+        fillMember(m)
+        m.submit()
+        assertTrue(m.state.value.errors.isEmpty())
+        assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
+        assertEquals(1, done)
+    }
+
+    @Test fun `staff needs all six`() = runBlocking {
+        val m = model(me(details(kind = Kind.staff)))
+        m.submit()
+        assertEquals(setOf("name_he", "name_en", "gender", "birth_date", "email", "home_address"), m.state.value.errors.keys)
+        assertEquals(K.DETAILS_BOTH_NAMES_REQUIRED, m.state.value.errors["name_en"])
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+    }
+
+    @Test fun `future birth date shows details birthDateInvalid`() = runBlocking {
+        val m = model(me(details()))
+        fillMember(m)
+        m.setBirthDate("22112026")
+        m.submit()
+        assertEquals(K.DETAILS_BIRTH_DATE_INVALID, m.state.value.errors["birth_date"])
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+        // Today in Asia/Jerusalem is accepted (the clock is 2026-11-21 11:00 there).
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(he = "דנה כהן", gender = Gender.female, birth = "2026-11-21"))))
+        m.setBirthDate("21112026")
+        m.submit()
+        assertNull(m.state.value.errors["birth_date"])
+        assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
+    }
+
+    @Test fun `an incomplete or impossible birth date shows birthDateInvalid, an empty one required`() = runBlocking {
+        val m = model(me(details()))
+        fillMember(m)
+        m.setBirthDate("1204")
+        m.submit()
+        assertEquals(K.DETAILS_BIRTH_DATE_INVALID, m.state.value.errors["birth_date"])
+        m.setBirthDate("31021990")
+        m.submit()
+        assertEquals(K.DETAILS_BIRTH_DATE_INVALID, m.state.value.errors["birth_date"])
+        m.setBirthDate("")
+        m.submit()
+        assertEquals(K.DETAILS_REQUIRED, m.state.value.errors["birth_date"])
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+    }
+
+    @Test fun `typed digits show as DD slash MM slash YYYY and go out as ISO`() = runBlocking {
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(he = "דנה כהן", gender = Gender.female, birth = "1990-04-12"))))
+        val m = model(me(details()))
+        fillMember(m)
+        assertEquals("12/04/1990", m.state.value.birthDate)
+        m.submit()
+        assertEquals(JsonPrimitive("1990-04-12"), putBody()["birth_date"])
+    }
+
+    @Test fun `every key goes out, empty ones as explicit nulls`() = runBlocking {
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(he = "דנה כהן", gender = Gender.female, birth = "1990-04-12"))))
+        val m = model(me(details(), version = 7))
+        fillMember(m)
+        m.submit()
+        val b = putBody()
+        assertEquals(JsonPrimitive("דנה כהן"), b["name_he"])
+        assertEquals(JsonNull, b["name_en"])
+        assertEquals(JsonNull, b["email"])
+        assertEquals(JsonNull, b["home_address"])
+        assertEquals(JsonPrimitive("female"), b["gender"])
+        assertEquals(JsonPrimitive("1990-04-12"), b["birth_date"])
+        assertEquals(JsonPrimitive(7), b["expected_version"])
+    }
+
+    @Test fun `save sends PUT me details then the photo, then certificates`() = runBlocking {
+        val d = details(kind = Kind.staff)
+        val m = model(me(d))
+        fillStaff(m)
+        m.photoPicked(h.gallery())
+        EditFixtures.waitFor(what = "the crop") { m.state.value.cropping != null }
+        m.cropApplied(null)
+        EditFixtures.waitFor(what = "the photo") { !m.state.value.preparing }
+        m.certificatePicked(h.gallery(), pdf = false)
+        EditFixtures.waitFor(what = "the certificate") { m.state.value.certificateDraft?.prepared != null }
+        m.certificateTitle("First aid")
+        m.addCertificate()
+        assertEquals(1, m.state.value.certificates.size)
+
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(kind = Kind.staff, he = "דנה כהן", en = "Dana Cohen"))))
+        h.fake.on("GET", "/branches/b1/me/card", EditFixtures.cardAnswer(EditFixtures.cardJson(version = 3)))
+        h.fake.on("PATCH", "/branches/b1/staff/s1/card", EditFixtures.cardAnswer(EditFixtures.cardJson(version = 4)))
+        val added = BranchFixtures.certificate("n1", "First aid", position = 1)
+        h.fake.on("POST", "/branches/b1/staff/s1/card/certificates", Answer.Reply(201, """{"data":{"certificate":$added,"card":${EditFixtures.cardJson(version = 5, certificates = listOf(added))}},"request_id":"r"}"""))
+        h.okPut(); h.okPut(); h.okPut()
+        m.submit()
+
+        val calls = h.fake.requests.map { "${it.method} ${it.path}" }
+        assertEquals(
+            listOf(
+                "PUT /me/details", "GET /branches/b1/me/card", "POST /branches/b1/media-uploads", "PATCH /branches/b1/staff/s1/card",
+                "POST /branches/b1/media-uploads", "POST /branches/b1/media-uploads", "POST /branches/b1/staff/s1/card/certificates",
+            ),
+            calls,
+        )
+        val patch = EditFixtures.body(h.fake.requestsTo("PATCH", "/branches/b1/staff/s1/card").single())
+        assertEquals(JsonPrimitive(3), patch["expected_version"])
+        assertNotNull(patch["photo_media_id"])
+        assertEquals(JsonPrimitive("First aid"), EditFixtures.body(h.fake.requestsTo("POST", "/branches/b1/staff/s1/card/certificates").single())["title"])
+        assertEquals(1, done)
+        assertFalse(m.state.value.photoFailed)
+        assertNull(Feedback.note.value)
+    }
+
+    @Test fun `a member photo goes to members me photo with the member version`() = runBlocking {
+        val m = model(me(details()))
+        fillMember(m)
+        m.photoPicked(h.gallery())
+        EditFixtures.waitFor(what = "the crop") { m.state.value.cropping != null }
+        m.cropApplied(null)
+        EditFixtures.waitFor(what = "the photo") { !m.state.value.preparing }
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(he = "דנה כהן", gender = Gender.female, birth = "1990-04-12"))))
+        h.fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberPageFixtures.json(version = 6)))
+        h.fake.on("PUT", "/branches/b1/members/me/photo", Answer.ok(MemberPageFixtures.json(version = 7)))
+        h.okPut()
+        m.submit()
+        val body = EditFixtures.body(h.fake.requestsTo("PUT", "/branches/b1/members/me/photo").single())
+        assertEquals(JsonPrimitive(6), body["expected_version"])
+        assertNotNull(body["photo_media_id"])
+        val reserve = h.fake.requestsTo("POST", "/branches/b1/media-uploads").single()
+        assertTrue(reserve.body, reserve.body.contains("\"member_photo\""))
+        assertEquals(1, done)
+    }
+
+    @Test fun `a photo failure after a saved PUT still finishes and shows details photoFailed`() = runBlocking {
+        val m = model(me(details()))
+        fillMember(m)
+        m.photoPicked(h.gallery())
+        EditFixtures.waitFor(what = "the crop") { m.state.value.cropping != null }
+        m.cropApplied(null)
+        EditFixtures.waitFor(what = "the photo") { !m.state.value.preparing }
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(he = "דנה כהן", gender = Gender.female, birth = "1990-04-12"))))
+        h.fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberPageFixtures.json(version = 6)))
+        h.fake.on("POST", "/branches/b1/media-uploads", Answer.problem(500, "TEMPORARILY_UNAVAILABLE"))
+        m.submit()
+        assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
+        assertEquals(1, done)
+        assertTrue(m.state.value.photoFailed)
+        assertNull(m.state.value.error)
+        assertEquals(K.DETAILS_PHOTO_FAILED, Feedback.note.value?.key)
+    }
+
+    @Test fun `DETAILS_INCOMPLETE from the server maps to field errors`() = runBlocking {
+        // The form's own check passes (a stale list on the server says otherwise), so the fields come from me.details.missing.
+        h.fake.on("PUT", "/me/details", Answer.problem(400, "DETAILS_INCOMPLETE"))
+        val m = model(me(details(missing = listOf("birth_date"))))
+        fillMember(m)
+        m.submit()
+        assertEquals(mapOf("birth_date" to K.DETAILS_REQUIRED), m.state.value.errors)
+        assertNull(m.state.value.error)
+        assertEquals(0, done)
+        assertFalse(m.state.value.busy)
+    }
+
+    @Test fun `form follows chosen gender`() {
+        val m = model(me(details()))
+        val he = StringContext(Lang.he, Form.slash)
+        assertEquals(Form.slash, m.state.value.form)
+        assertEquals("בדוק/י את הפרטים ומלא/י את מה שחסר.", Strings.t(K.DETAILS_SUBTITLE, he.copy(form = m.state.value.form)))
+        m.setGender("male")
+        assertEquals(Form.masculine, m.state.value.form)
+        assertEquals("בדוק את הפרטים ומלא את מה שחסר.", Strings.t(K.DETAILS_SUBTITLE, he.copy(form = m.state.value.form)))
+        m.setGender("female")
+        assertEquals("בדקי את הפרטים ומלאי את מה שחסר.", Strings.t(K.DETAILS_SUBTITLE, he.copy(form = m.state.value.form)))
+        m.setGender("other")
+        assertEquals(Form.slash, m.state.value.form)
+        m.setGender("prefer_not_to_say")
+        assertEquals(Form.slash, m.state.value.form)
+    }
+
+    @Test fun `locked fields are read-only and sent back as received`() = runBlocking {
+        // A stored legacy name with a trailing space: it must come back byte for byte, or the server answers 403.
+        val stored = details(he = "דנה כהן ", en = "Dana", gender = Gender.female, birth = "1990-04-12", email = null, locked = listOf("name_he", "name_en", "gender", "birth_date"))
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(stored.copy(email = "dana@example.com"))))
+        val m = model(me(stored))
+        assertEquals(setOf("name_he", "name_en", "gender", "birth_date"), m.state.value.locked)
+        m.setNameHe("אחר")
+        m.setNameEn("Other")
+        m.setGender("male")
+        m.setBirthDate("01012000")
+        val s = m.state.value
+        assertEquals("דנה כהן ", s.nameHe)
+        assertEquals("Dana", s.nameEn)
+        assertEquals("female", s.gender)
+        assertEquals("12/04/1990", s.birthDate)
+        // Email is never locked.
+        m.setEmail("dana@example.com")
+        m.submit()
+        val b = putBody()
+        assertEquals(JsonPrimitive("דנה כהן "), b["name_he"])
+        assertEquals(JsonPrimitive("Dana"), b["name_en"])
+        assertEquals(JsonPrimitive("female"), b["gender"])
+        assertEquals(JsonPrimitive("1990-04-12"), b["birth_date"])
+        assertEquals(JsonPrimitive("dana@example.com"), b["email"])
+        assertEquals(1, done)
+    }
+
+    @Test fun `a locked birth date is not validated against the clock and a locked gender follows the form`() = runBlocking {
+        val stored = details(he = "דנה", gender = Gender.male, birth = "2030-01-01", locked = listOf("name_he", "gender", "birth_date"))
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(stored)))
+        val m = model(me(stored))
+        assertEquals(Form.masculine, m.state.value.form)
+        m.submit()
+        assertTrue(m.state.value.errors.isEmpty())
+        assertEquals(JsonPrimitive("2030-01-01"), putBody()["birth_date"])
+    }
+
+    @Test fun `a first form locks nothing`() {
+        val m = model(me(details(he = "דנה", gender = Gender.female, birth = "1990-04-12")))
+        assertTrue(m.state.value.locked.isEmpty())
+        m.setNameHe("דנה כהן")
+        m.setGender("male")
+        m.setBirthDate("01011991")
+        assertEquals("דנה כהן", m.state.value.nameHe)
+        assertEquals("male", m.state.value.gender)
+        assertEquals("01/01/1991", m.state.value.birthDate)
+        assertFalse(m.state.value.isLocked("name_he"))
+    }
+
+    @Test fun `VERSION_CONFLICT reads me again and sends the new version with the new locked list`() = runBlocking {
+        val first = details()
+        val locked = details(he = "דנה", gender = Gender.female, birth = "1990-04-12", locked = listOf("name_he", "gender", "birth_date"))
+        var puts = 0
+        h.fake.on("PUT", "/me/details") {
+            puts++
+            if (puts == 1) Answer.problem(409, "VERSION_CONFLICT", "\"current_version\":9") else Answer.ok(resultJson(locked, 10))
+        }
+        h.fake.on(
+            "GET", "/me",
+            Answer.ok(
+                """{"account_id":"a1","account_version":9,"language":"he","profile_completion_required":true,"verified_phone_e164":"+972501234567",""" +
+                    """"branches":[{"branch_id":"b1","admission":"admitted","member_id":"m1","staff_roles":[]}],"capabilities":[],"passkey_enrollment_available":false,"pin_set":false,""" +
+                    """"details":{"kind":"member","name_he":"דנה","name_en":null,"gender":"female","birth_date":"1990-04-12","email":null,"home_address":null,"missing":[],"locked":["name_he","gender","birth_date"]}}""",
+            ),
+        )
+        val m = model(me(first, version = 7))
+        m.setNameHe("אחרת")
+        m.setGender("male")
+        m.setBirthDate("01012000")
+        m.submit()
+        assertEquals(2, h.fake.requestsTo("PUT", "/me/details").size)
+        assertEquals(JsonPrimitive(7), putBody(0)["expected_version"])
+        assertEquals(JsonPrimitive(9), putBody(1)["expected_version"])
+        assertEquals(JsonPrimitive("דנה"), putBody(1)["name_he"])
+        assertEquals(JsonPrimitive("female"), putBody(1)["gender"])
+        assertEquals(JsonPrimitive("1990-04-12"), putBody(1)["birth_date"])
+        assertEquals(1, done)
+    }
+}
