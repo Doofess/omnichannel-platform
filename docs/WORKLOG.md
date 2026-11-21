@@ -6656,3 +6656,24 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-153-demo-branch-profile`, PR #174.
+
+## November 21, 2026 — Claude — Issue #153: round 4 of the review of PR #174
+
+**Changed**
+- `docs/DECISIONS.md` (D492): the source column adds the user's round-3 answer and labels the rest as Claude's rulings: the refusal whenever the list would show the demo branch (so every run on a database without migration `20261121000500` is refused, even one that would create nothing), the `is_demo IS FALSE` filter and leaving an existing page as it is.
+- `docs/pilot/DESKTOP_RELEASE.md`: the public branch list leaves out demo organizations (D492).
+
+**Decision source**
+- `/code-review high` of the head `0d560e4c` (three nits, no code bug). The user chose "Fix both docs, round 5 (Recommended)" (AskUserQuestion, 2026-11-21) for the D492 label and the DESKTOP_RELEASE line. Not changed: an error class instead of the `DEMO_LISTED` message, since postgres.js's `sql.begin` re-throws the callback's own error after the rollback (the DB test reads `DEMO_LISTED` through it) and `NOT_OWNER` uses the same pattern.
+
+**Verification**
+- Documents only; the line-ending counts of both files are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 5 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-153-demo-branch-profile`, PR #174.
