@@ -84,7 +84,9 @@ export async function demoMain(
       return 2;
     }
     if (e instanceof Error && e.message === DEMO_LISTED) {
-      out('Refused: this database would list the demo branch publicly. Apply migration 20261121000500 first (D492). Nothing was written.');
+      out(
+        'Refused: this database would list the demo branch publicly. Apply migration 20261121000500 first, and check that the demo organization is marked is_demo (D492). Nothing was written.',
+      );
       return 2;
     }
     const code = typeof e === 'object' && e !== null && 'code' in e ? `${String(e.code)} ` : '';

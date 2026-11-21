@@ -6636,3 +6636,23 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-153-demo-branch-profile`, PR #174.
+
+## November 21, 2026 — Claude — Issue #153: round 3 of the review of PR #174
+
+**Changed**
+- `packages/branch-setup/src/demo-cli.ts`: the `DEMO_LISTED` refusal also says to check that the demo organization is marked `is_demo`, since an organization with the demo id that lacks the mark is listed too and the migration would not help there.
+
+**Decision source**
+- `/code-review high` of the head `e81be69e` (three nits). The user chose "Reword it, round 4 (Recommended)" for the refusal's wording (AskUserQuestion, 2026-11-21). Not changed: two seed runs at once, where the second fails on the page's unique key, rolls back and writes nothing, as the seed's other insert-if-missing steps do, and a re-run reports 0; checking the list only when the page is created, since on a database without the migration every run on a demo branch without a page creates it and the old function lists it, so that condition would refuse the same runs.
+
+**Verification**
+- `review-demo` DB suite: `Tests 27 passed (27)`; `tsc` of `packages/branch-setup` clean.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 4 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-153-demo-branch-profile`, PR #174.
