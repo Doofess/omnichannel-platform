@@ -157,7 +157,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const title = t(mode === 'add' ? 'staff.addTitle' : mode === 'roles' ? 'staff.changeRoles' : 'staff.removeTitle');
   const summary =
     mode === 'add'
-      ? t('staff.confirmAdd', { name: shownName(names.name_he, names.name_en, lang), phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
+      ? t('staff.confirmAdd', { name: shownName(names.name_he, names.name_en, lang) || t('person.noName'), phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
       : mode === 'remove'
         ? t('staff.confirmRemove', { name: person })
         : '';
@@ -217,6 +217,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
                   onHe={(v) => (setNameHe(v), setNameShown(null))}
                   onEn={(v) => (setNameEn(v), setNameShown(null))}
                   shown={nameShown}
+                  hint={false}
                 />
                 <TextField
                   label={t('staff.phone')}

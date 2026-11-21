@@ -15,6 +15,7 @@ export function NameFields({
   onHe,
   onEn,
   shown,
+  hint = true,
 }: {
   testIdPrefix: string;
   he: string;
@@ -22,6 +23,8 @@ export function NameFields({
   onHe: (v: string) => void;
   onEn: (v: string) => void;
   shown: Pick<NameCheck, 'heError' | 'enError' | 'missing'> | null;
+  /** The "fill in at least one" line; a form where names are optional hides it. */
+  hint?: boolean;
 }) {
   const { t } = useLocale();
   return (
@@ -51,7 +54,7 @@ export function NameFields({
           {t('names.oneRequired')}
         </p>
       ) : null}
-      <p className="appt-note">{t('names.hint')}</p>
+      {hint ? <p className="appt-note">{t('names.hint')}</p> : null}
     </>
   );
 }

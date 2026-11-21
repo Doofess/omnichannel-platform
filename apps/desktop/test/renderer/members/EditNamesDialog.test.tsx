@@ -8,7 +8,7 @@ import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { StaffPage } from '../../../src/renderer/staff/StaffPage';
 import { en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { cleanup, click, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
+import { cleanup, click, render, setNavigatorLanguage, stubMatchMedia, typeHalfDate, typeInto } from '../helpers';
 import { powersOf } from '../powers';
 
 beforeEach(() => {
@@ -199,6 +199,27 @@ describe('the details dialog on the member page (D467)', () => {
     expect(dlg(host).textContent).toContain('The birth date must be in the past.');
     expect(calls(call, 'updateMemberDetails')).toHaveLength(0);
   });
+
+  it('an incomplete birth date in the edit dialog shows the invalid message and sends nothing', async () => {
+    const { host, call } = mountMember('manager', { name_en: 'Dana', birth_date: '2000-06-15' } as Partial<Member>);
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    await typeHalfDate(id(dlg(host), 'edit-details-birth-date'));
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(dlg(host).textContent).toContain('The birth date must be in the past.');
+    expect(calls(call, 'updateMemberDetails')).toHaveLength(0);
+    expect(calls(call, 'updateMemberNames')).toHaveLength(0);
+  });
+
+  it('the edit dialog keeps the names hint (an edit still needs one name)', async () => {
+    const { host } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>);
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    expect(dlg(host).textContent).toContain('Fill in at least one of the two.');
+  });
 });
 
 describe('the names dialog on a staff row', () => {
@@ -255,6 +276,15 @@ describe('the staff edit form (D467)', () => {
     await flush();
     expect(calls(call, 'updateStaffNames')).toHaveLength(0);
     expect(calls(call, 'updateStaffDetails')[0]!.slice(1, 4)).toEqual(['b1', 's2', { gender: 'female', birth_date: '1990-02-03', expected_version: 5 }]);
+  });
+
+  it('an incomplete birth date in the staff edit form shows the invalid message and sends nothing', async () => {
+    const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { birth_date: '1990-02-03' });
+    await typeHalfDate(id(dlg(host), 'edit-details-birth-date'), '1990-02-03');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(dlg(host).textContent).toContain('The birth date must be in the past.');
+    expect(calls(call, 'updateStaffDetails')).toHaveLength(0);
   });
 
   it('names then details chain the staff row version', async () => {

@@ -56,6 +56,8 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const [birth, setBirth] = useState('');
   const [email, setEmail] = useState('');
   const [birthError, setBirthError] = useState(false);
+  // A half-typed date reads '' but is not an empty field: Continue refuses it.
+  const [birthPartial, setBirthPartial] = useState(false);
   const [emailError, setEmailError] = useState(false);
   const [activateNow, setActivateNow] = useState(false);
   const [nameShown, setNameShown] = useState<NameCheck | null>(null);
@@ -139,7 +141,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     const badName = names.heError !== null || names.enError !== null;
     const badPhone = e164 === null;
     const badClient = !CLIENT.test(client);
-    const badBirth = birth.trim() !== '' && !isBirthDate(birth.trim(), todayLocal().toString());
+    const badBirth = birthPartial || (birth.trim() !== '' && !isBirthDate(birth.trim(), todayLocal().toString()));
     const badEmail = email.trim() !== '' && !isEmail(email.trim());
     setNameShown({ ...names, missing: false });
     setPhoneError(badPhone);
@@ -223,7 +225,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
 
   const pending = reg.pending || act.pending || working;
   const summary = t(willActivate ? 'memberAdmin.confirmRegisterActive' : 'memberAdmin.confirmRegister', {
-    name: shownName(names.name_he, names.name_en, lang),
+    name: shownName(names.name_he, names.name_en, lang) || t('person.noName'),
     phone: e164 ? formatPhone(e164) : phone,
     number: client,
   });
@@ -293,6 +295,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
               onHe={(v) => (setNameHe(v), setNameShown(null))}
               onEn={(v) => (setNameEn(v), setNameShown(null))}
               shown={nameShown}
+              hint={false}
             />
             <TextField
               label={t('staff.phone')}
@@ -331,7 +334,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
               }}
               {...(clientBad ? { error: regFailure && regCode !== 'PHONE_INVALID' && fieldFailure ? failureText(regFailure) : t('memberAdmin.clientNumberHint') } : {})}
             />
-            <details className="reg-more" data-testid="register-more" open={gender !== null || birth !== '' || email !== '' || birthError || emailError || undefined}>
+            <details className="reg-more" data-testid="register-more" open={gender !== null || birth !== '' || birthPartial || email !== '' || birthError || emailError || undefined}>
               <summary>{t('register.moreDetails')}</summary>
               <div className="reg-more-body">
                 <GenderBirthFields
@@ -339,8 +342,8 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
                   gender={gender}
                   birth={birth}
                   onGender={setGender}
-                  onBirth={(v) => (setBirth(v), setBirthError(false))}
-                  birthError={birthError ? 'details.birthDateInvalid' : null}
+                  onBirth={(v, incomplete) => (setBirth(v), setBirthPartial(incomplete), setBirthError(false))}
+                  birthError={birthError || birthPartial ? 'details.birthDateInvalid' : null}
                 />
                 <TextField
                   label={t('details.email')}

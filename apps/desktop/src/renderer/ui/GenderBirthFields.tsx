@@ -31,7 +31,8 @@ export function GenderBirthFields({
   gender: Gender | null;
   birth: string;
   onGender: (g: Gender | null) => void;
-  onBirth: (v: string) => void;
+  /** `incomplete` is the browser's badInput: a half-typed date reads '' but is not an empty field. */
+  onBirth: (v: string, incomplete: boolean) => void;
   birthError?: StringKey | null | undefined;
   disabled?: boolean | undefined;
 }) {
@@ -66,7 +67,8 @@ export function GenderBirthFields({
         max={todayLocal().toString()}
         value={birth}
         disabled={disabled}
-        onChange={(e) => onBirth(e.target.value)}
+        onChange={(e) => onBirth(e.target.value, e.target.validity.badInput)}
+        onBlur={(e) => onBirth(e.target.value, e.target.validity.badInput)}
         {...(birthError ? { error: t(birthError) } : {})}
       />
     </>

@@ -60,6 +60,8 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
   const [birth, setBirth] = useState(person.birth_date ?? '');
   const [shown, setShown] = useState<NameCheck | null>(null);
   const [birthBad, setBirthBad] = useState(false);
+  // A half-typed date reads '' but is not a cleared field: it is refused, never sent as null.
+  const [birthPartial, setBirthPartial] = useState(false);
   const finished = useRef(false);
   const { blocked, markConflict } = useConflictBlock(versionOf(subject));
 
@@ -105,7 +107,7 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
     setShown(namesChanged ? check : null);
     const birthValue = birth.trim() === '' ? null : birth.trim();
     const birthChanged = birthValue !== (person.birth_date ?? null);
-    const bad = birthChanged && birthValue !== null && !isBirthDate(birthValue, todayLocal().toString());
+    const bad = birthPartial || (birthChanged && birthValue !== null && !isBirthDate(birthValue, todayLocal().toString()));
     setBirthBad(bad);
     if ((namesChanged && !check.ok) || bad) return;
     const detailsChanged = gender !== storedGender(person.gender) || birthChanged;
@@ -160,8 +162,8 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
           gender={gender}
           birth={birth}
           onGender={setGender}
-          onBirth={(v) => (setBirth(v), setBirthBad(false))}
-          birthError={birthBad ? 'details.birthDateInvalid' : null}
+          onBirth={(v, incomplete) => (setBirth(v), setBirthPartial(incomplete), setBirthBad(false))}
+          birthError={birthBad || birthPartial ? 'details.birthDateInvalid' : null}
         />
       </div>
     </Dialog>

@@ -53,14 +53,18 @@ export function DetailsForm({ me }: { me: Me }) {
   const call = useIdempotentCall();
   const { pending, run } = useSingleFlight();
 
-  const details = me.details;
-  const locked = (details?.locked ?? []) as readonly string[];
-  const isLocked = (f: LockedField) => locked.includes(f);
+  // The details the form works from: `me.details` at first, then what a reread of `me` answered (another device may have
+  // confirmed the form meanwhile, which locks fields).
+  const [details, setDetails] = useState<Me['details']>(me.details);
+  const lockedIn = (d: Me['details']) => (d?.locked ?? []) as readonly string[];
+  const isLocked = (f: LockedField) => lockedIn(details).includes(f);
 
   const [nameHe, setNameHe] = useState(details?.name_he ?? '');
   const [nameEn, setNameEn] = useState(details?.name_en ?? '');
   const [gender, setGender] = useState<Gender | null>(details?.gender ?? null);
   const [birth, setBirth] = useState(details?.birth_date ?? '');
+  // A half-typed date reads '' but is not an empty field: it says the date is not valid, not that it is required.
+  const [birthPartial, setBirthPartial] = useState(false);
   const [email, setEmail] = useState(details?.email ?? '');
   const [address, setAddress] = useState(details?.home_address ?? '');
   const [photo, setPhoto] = useState<PreparedRef | null>(null);
@@ -96,12 +100,13 @@ export function DetailsForm({ me }: { me: Me }) {
   };
 
   /** The fields' errors; a locked field is never checked, the held value goes back as it came. */
-  function validate(): { errors: Errors; body: Omit<MyDetailsBody, 'expected_version'> | null } {
+  function validate(d: Me['details']): { errors: Errors; body: Omit<MyDetailsBody, 'expected_version'> | null } {
+    const isLocked = (f: LockedField) => lockedIn(d).includes(f);
     const found: Errors = {};
     const today = todayLocal().toString();
     const names = checkNames(
       { he: nameHe, en: nameEn },
-      { he: details?.name_he ?? null, en: details?.name_en ?? null },
+      { he: d?.name_he ?? null, en: d?.name_en ?? null },
     );
     if (!isLocked('name_he')) {
       if (names.name_he === null) found.names = 'details.bothNamesRequired';
@@ -113,7 +118,8 @@ export function DetailsForm({ me }: { me: Me }) {
     }
     if (!isLocked('gender') && gender === null) found.gender = 'details.required';
     if (!isLocked('birth_date')) {
-      if (birth.trim() === '') found.birth_date = 'details.required';
+      if (birthPartial) found.birth_date = 'details.birthDateInvalid';
+      else if (birth.trim() === '') found.birth_date = 'details.required';
       else if (!isBirthDate(birth, today)) found.birth_date = 'details.birthDateInvalid';
     }
     if (email.trim() === '') found.email = 'details.required';
@@ -123,10 +129,10 @@ export function DetailsForm({ me }: { me: Me }) {
     return {
       errors: found,
       body: {
-        name_he: isLocked('name_he') ? (details?.name_he ?? null) : names.name_he,
-        name_en: isLocked('name_en') ? (details?.name_en ?? null) : names.name_en,
-        gender: isLocked('gender') ? (details?.gender ?? gender) : gender,
-        birth_date: isLocked('birth_date') ? (details?.birth_date ?? birth) : birth,
+        name_he: isLocked('name_he') ? (d?.name_he ?? null) : names.name_he,
+        name_en: isLocked('name_en') ? (d?.name_en ?? null) : names.name_en,
+        gender: isLocked('gender') ? (d?.gender ?? gender) : gender,
+        birth_date: isLocked('birth_date') ? (d?.birth_date ?? birth) : birth,
         email: email.trim(),
         home_address: address.trim(),
       },
@@ -157,10 +163,25 @@ export function DetailsForm({ me }: { me: Me }) {
     }
   }
 
+  /** Takes a fresh `me.details` into the form: the fields it now locks show the held values; what else was typed stays. */
+  function adopt(fresh: Me['details']) {
+    setDetails(fresh);
+    const held = lockedIn(fresh);
+    if (!fresh) return;
+    if (held.includes('name_he')) setNameHe(fresh.name_he ?? '');
+    if (held.includes('name_en')) setNameEn(fresh.name_en ?? '');
+    if (held.includes('gender')) setGender(fresh.gender ?? null);
+    if (held.includes('birth_date')) {
+      setBirth(fresh.birth_date ?? '');
+      setBirthPartial(false);
+    }
+  }
+
   const save = () =>
     run(async () => {
       setFailure(null);
-      const checked = validate();
+      let current = details;
+      let checked = validate(current);
       setErrors(checked.errors);
       if (!checked.body) return;
       let version = me.account_version;
@@ -172,12 +193,22 @@ export function DetailsForm({ me }: { me: Me }) {
           if (await savePhoto()) return finish();
           return setPhase('photo-failed');
         }
-        // Someone changed the account since it was read: read it again and retry once with the new version.
-        if (attempt === 0 && problemCode(r) === 'VERSION_CONFLICT') {
+        const code = problemCode(r);
+        // Someone changed the account since it was read (or confirmed this form on another device): read it again.
+        if ((attempt === 0 && code === 'VERSION_CONFLICT') || code === 'FORBIDDEN') {
           const fresh = await bridge.api.call('me');
           if (!isFailure(fresh)) {
-            version = fresh.data.account_version;
-            continue;
+            adopt(fresh.data.details);
+            // The form was completed elsewhere: the app leaves it, with no error.
+            if (fresh.data.profile_completion_required === false) return finish();
+            if (code === 'VERSION_CONFLICT') {
+              version = fresh.data.account_version;
+              current = fresh.data.details;
+              checked = validate(current);
+              setErrors(checked.errors);
+              if (!checked.body) return;
+              continue;
+            }
           }
         }
         setFailure(failureText(r));
@@ -291,7 +322,8 @@ export function DetailsForm({ me }: { me: Me }) {
             max={todayLocal().toString()}
             value={birth}
             disabled={isLocked('birth_date')}
-            onChange={(e) => setBirth(e.target.value)}
+            onChange={(e) => (setBirth(e.target.value), setBirthPartial(e.target.validity.badInput))}
+            onBlur={(e) => setBirthPartial(e.target.validity.badInput)}
             {...(errors.birth_date ? { error: tf(errors.birth_date) } : {})}
           />
           <div className="dt-field">

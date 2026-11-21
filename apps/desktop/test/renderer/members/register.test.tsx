@@ -6,7 +6,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { RegisterMemberDialog } from '../../../src/renderer/members/RegisterMemberDialog';
 import { en, member, must } from '../appointments/bookFixtures';
 import { installApi, type Handler } from '../calendar/fakeApi';
-import { cleanup, click, flush, render, setNavigatorLanguage, stubMatchMedia, typeCapped, typeInto } from '../helpers';
+import { cleanup, click, flush, render, setNavigatorLanguage, stubMatchMedia, typeCapped, typeHalfDate, typeInto } from '../helpers';
 
 beforeEach(() => {
   setNavigatorLanguage('en-US');
@@ -91,6 +91,30 @@ describe('RegisterMemberDialog', () => {
     expect(id(host, 'register-confirm')).toBeNull();
     expect(text(host)).toContain('The birth date must be in the past.');
     expect(text(host)).toContain('The email address is not valid.');
+  });
+
+  it('an incomplete birth date in the register dialog blocks the registration', async () => {
+    const { host, call } = mount('manager');
+    await fill(host);
+    await typeHalfDate(id(host, 'register-birth-date'));
+    expect(text(host)).toContain('The birth date must be in the past.');
+    await click(id(host, 'register-continue'));
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(text(host)).toContain('The birth date must be in the past.');
+    expect(calls(call, 'registerMember')).toHaveLength(0);
+  });
+
+  it('the register dialog has no names hint (names are optional)', async () => {
+    const { host } = mount('manager');
+    expect(text(host)).not.toContain('Fill in at least one of the two.');
+  });
+
+  it('a nameless registration confirms with the fallback, not an empty name', async () => {
+    const { host } = mount('manager');
+    await typeInto(id(host, 'register-phone'), '052-123-4567');
+    await typeInto(id(host, 'register-client'), '12345');
+    await click(id(host, 'register-continue'));
+    expect(text(host)).toContain('No name yet (');
   });
 
   it('sends name_he and name_en', async () => {

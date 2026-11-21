@@ -198,6 +198,23 @@ describe('add', () => {
     expect(calls(call, 'createStaff')[0]![2]).toEqual({ phone_e164: '+972501234567', roles: ['trainer'] });
   });
 
+  it('the add form has no names hint (names are optional)', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const w = await openAdd(host);
+    expect(w.textContent).not.toContain('Fill in at least one of the two.');
+  });
+
+  it('a nameless add confirms with the fallback, not an empty name', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const w = await openAdd(host);
+    await typeText(field(w, 'Phone'), '050-123 4567');
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    expect(w.textContent).toContain('No name yet (');
+  });
+
   it('add sends both names', async () => {
     const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
     await ready(host);

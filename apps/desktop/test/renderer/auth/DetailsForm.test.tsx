@@ -6,8 +6,8 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { DetailsForm } from '../../../src/renderer/auth/DetailsForm';
 import { en } from '../appointments/bookFixtures';
 import { installApi } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, flush, render, stubMatchMedia, typeInto } from '../helpers';
-import { installAuth } from './fakeAuth';
+import { buttonByText, cleanup, click, flush, render, stubMatchMedia, typeHalfDate, typeInto } from '../helpers';
+import { installAuth, problem } from './fakeAuth';
 
 const empty: MyDetails = { kind: 'staff', name_he: null, name_en: null, gender: null, birth_date: null, email: null, home_address: null, missing: [], locked: [] };
 const filled: MyDetails = {
@@ -132,6 +132,53 @@ describe('staff details form', () => {
     await click(save(host));
     expect(host.textContent).toContain('The birth date must be in the past.');
     expect(calls('putMyDetails')).toHaveLength(0);
+  });
+
+  it('an incomplete birth date reads as invalid, not as required, and sends nothing', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    await typeHalfDate(byId(host, 'details-birth-date'));
+    await click(save(host));
+    expect(host.textContent).toContain('The birth date must be in the past.');
+    expect(calls('putMyDetails')).toHaveLength(0);
+  });
+
+  it('a FORBIDDEN save refreshes me and leaves the form', async () => {
+    const done = { ...me(filled), profile_completion_required: false, account_version: 9 };
+    const host = mount(empty, { putMyDetails: () => problem('FORBIDDEN', 403), me: () => done });
+    await flush();
+    await fillAll(host);
+    await click(save(host));
+    await flush();
+    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['me'] });
+    expect(host.textContent).not.toContain('You are not allowed to do this.');
+  });
+
+  it('a FORBIDDEN save while the form is still required shows the error', async () => {
+    const host = mount(empty, { putMyDetails: () => problem('FORBIDDEN', 403), me: () => me(empty) });
+    await flush();
+    await fillAll(host);
+    await click(save(host));
+    await flush();
+    expect(host.textContent).toContain('You are not allowed to do this.');
+  });
+
+  it('a version conflict takes the fresh locked fields', async () => {
+    let n = 0;
+    const fresh: MyDetails = { ...filled, name_he: 'דנה כהן', name_en: 'Dana Cohen', locked: ['name_he', 'name_en'] };
+    const host = mount(empty, {
+      putMyDetails: (b: unknown) => (n++ === 0 ? problem('VERSION_CONFLICT', 409) : { account_version: 10, details: { ...fresh, ...(b as object) } }),
+      me: () => ({ ...me(fresh), account_version: 9 }),
+    });
+    await flush();
+    await fillAll(host);
+    await click(save(host));
+    await flush();
+    expect(calls('putMyDetails')).toHaveLength(2);
+    expect(calls('putMyDetails')[1]![1]).toMatchObject({ name_he: 'דנה כהן', name_en: 'Dana Cohen', expected_version: 9 });
+    expect(byId(host, 'details-name-he').disabled).toBe(true);
+    expect(byId(host, 'details-name-he').value).toBe('דנה כהן');
   });
 
   it('save sends PUT /me/details then the photo upload and certificates', async () => {
