@@ -82,7 +82,7 @@ class AuthRepository(
 
     /** After a code or desk sign-in: take the session the server minted. */
     suspend fun adoptVerified(session: SessionTokens) {
-        gateway.importSession(session.access_token, session.refresh_token)
+        gateway.importSession(session.access_token, session.refresh_token, session.expires_in)
     }
 
     fun consumeSessionEnded() {

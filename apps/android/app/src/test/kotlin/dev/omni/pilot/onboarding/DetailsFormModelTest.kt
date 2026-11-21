@@ -21,6 +21,7 @@ import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.upload.PhotoPurpose
 import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.MediaUploader
 import dev.omni.pilot.upload.storageClient
@@ -47,6 +48,8 @@ import org.robolectric.RobolectricTestRunner
 class DetailsFormModelTest {
     private val h = EditHarness()
     private var done = 0
+    // What the gate's reread answers: true when it read the account, false when it failed.
+    private var refreshed = true
     private val today = Instant.parse("2026-11-21T09:00:00Z").toEpochMilli()
 
     @Before fun clean() = Feedback.clear()
@@ -88,7 +91,7 @@ class DetailsFormModelTest {
 
     private fun model(me: Me) = DetailsFormModel(
         h.fake.api, me, "b1", DetailsUploads(h.prep, UploadBatch(MediaUploader(h.fake.api, storageClient(), "b1"))),
-        { done++ }, h.scope, { today },
+        { done++; refreshed }, h.scope, { today },
     )
 
     private fun resultJson(d: MyDetails, version: Int = 8): String {
@@ -384,5 +387,124 @@ class DetailsFormModelTest {
         assertEquals(JsonPrimitive("female"), putBody(1)["gender"])
         assertEquals(JsonPrimitive("1990-04-12"), putBody(1)["birth_date"])
         assertEquals(1, done)
+    }
+
+    private fun meJson(required: Boolean, details: String, version: Int = 9) =
+        """{"account_id":"a1","account_version":$version,"language":"he","profile_completion_required":$required,"verified_phone_e164":"+972501234567",""" +
+            """"branches":[{"branch_id":"b1","admission":"admitted","member_id":"m1","staff_roles":[]}],"capabilities":[],"passkey_enrollment_available":false,"pin_set":false,"details":$details}"""
+
+    private val lockedDetailsJson =
+        """{"kind":"member","name_he":"דנה","name_en":null,"gender":"female","birth_date":"1990-04-12","email":null,"home_address":null,"missing":[],"locked":["name_he","gender","birth_date"]}"""
+
+    private fun pickPhoto(m: DetailsFormModel) {
+        m.photoPicked(h.gallery())
+        EditFixtures.waitFor(what = "the crop") { m.state.value.cropping != null }
+        m.cropApplied(null)
+        EditFixtures.waitFor(what = "the photo") { !m.state.value.preparing }
+    }
+
+    @Test fun `a staff photo is reserved as staff_photo`() = runBlocking {
+        val m = model(me(details(kind = DetailsKind.staff)))
+        fillStaff(m)
+        pickPhoto(m)
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(kind = DetailsKind.staff, he = "דנה כהן", en = "Dana Cohen"))))
+        h.fake.on("GET", "/branches/b1/me/card", EditFixtures.cardAnswer(EditFixtures.cardJson(version = 3)))
+        h.fake.on("PATCH", "/branches/b1/staff/s1/card", EditFixtures.cardAnswer(EditFixtures.cardJson(version = 4)))
+        h.okPut()
+        m.submit()
+        val reserve = h.fake.requestsTo("POST", "/branches/b1/media-uploads").single()
+        assertTrue(reserve.body, reserve.body.contains("\"staff_photo\""))
+        assertFalse(reserve.body, reserve.body.contains("member_photo"))
+        assertFalse(m.state.value.photoFailed)
+    }
+
+    @Test fun `the crop request carries the staff purpose for staff and the member purpose for a member`() {
+        val staff = model(me(details(kind = DetailsKind.staff)))
+        staff.photoPicked(h.gallery())
+        EditFixtures.waitFor(what = "the crop") { staff.state.value.cropping != null }
+        assertEquals(PhotoPurpose.StaffPhoto, staff.state.value.cropping?.purpose)
+        val member = model(me(details()))
+        member.photoPicked(h.gallery())
+        EditFixtures.waitFor(what = "the crop") { member.state.value.cropping != null }
+        assertEquals(PhotoPurpose.MemberPhoto, member.state.value.cropping?.purpose)
+    }
+
+    @Test fun `after a saved form whose refresh failed, Save asks for the refresh again and sends no second PUT`() = runBlocking {
+        val m = model(me(details()))
+        fillMember(m)
+        pickPhoto(m)
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(he = "דנה כהן", gender = Gender.female, birth = "1990-04-12"))))
+        h.fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberPageFixtures.json(version = 6)))
+        h.fake.on("PUT", "/branches/b1/members/me/photo", Answer.ok(MemberPageFixtures.json(version = 7)))
+        h.okPut()
+        refreshed = false
+        m.submit()
+        assertEquals(1, done)
+        assertTrue(m.state.value.done)
+        // The gate could not read the account: the person sees the failed-load text, as the retry screen shows it.
+        assertEquals(K.COMMON_NETWORK_ERROR, m.state.value.error)
+        assertFalse(m.state.value.busy)
+        refreshed = true
+        m.submit()
+        assertEquals(2, done)
+        assertNull(m.state.value.error)
+        assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
+        assertEquals(1, h.fake.requestsTo("POST", "/branches/b1/media-uploads").size)
+        assertEquals(1, h.fake.requestsTo("PUT", "/branches/b1/members/me/photo").size)
+    }
+
+    @Test fun `a FORBIDDEN save asks the gate to refresh and shows no error`() = runBlocking {
+        h.fake.on("PUT", "/me/details", Answer.problem(403, "FORBIDDEN"))
+        h.fake.on("GET", "/me", Answer.ok(meJson(required = false, details = lockedDetailsJson)))
+        val m = model(me(details(), version = 7))
+        fillMember(m)
+        m.submit()
+        assertEquals(1, done)
+        assertNull(m.state.value.error)
+        assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
+        assertFalse(m.state.value.busy)
+    }
+
+    @Test fun `a FORBIDDEN save while the fresh me still requires the form takes its locked fields and shows the error`() = runBlocking {
+        h.fake.on("PUT", "/me/details", Answer.problem(403, "FORBIDDEN"))
+        h.fake.on("GET", "/me", Answer.ok(meJson(required = true, details = lockedDetailsJson)))
+        val m = model(me(details(), version = 7))
+        fillMember(m)
+        m.setNameHe("אחרת")
+        m.submit()
+        assertEquals(0, done)
+        assertEquals("FORBIDDEN", m.state.value.error)
+        assertEquals(setOf("name_he", "gender", "birth_date"), m.state.value.locked)
+        assertEquals("דנה", m.state.value.nameHe)
+        assertFalse(m.state.value.done)
+    }
+
+    @Test fun `a version conflict takes the fresh locked fields`() = runBlocking {
+        h.fake.on("PUT", "/me/details", Answer.problem(409, "VERSION_CONFLICT", "\"current_version\":9"))
+        h.fake.on("GET", "/me", Answer.ok(meJson(required = true, details = lockedDetailsJson)))
+        val m = model(me(details(), version = 7))
+        m.setNameHe("אחרת")
+        m.setGender("male")
+        m.setBirthDate("01012000")
+        m.submit()
+        // The retry meets the conflict again: the form now holds the server's fields, read-only, and shows the error.
+        assertEquals(2, h.fake.requestsTo("PUT", "/me/details").size)
+        assertEquals(setOf("name_he", "gender", "birth_date"), m.state.value.locked)
+        assertEquals("דנה", m.state.value.nameHe)
+        assertEquals("female", m.state.value.gender)
+        assertEquals("12/04/1990", m.state.value.birthDate)
+        assertEquals("VERSION_CONFLICT", m.state.value.error)
+        assertEquals(0, done)
+    }
+
+    @Test fun `a version conflict whose fresh me no longer requires the form asks the gate to refresh without a second PUT`() = runBlocking {
+        h.fake.on("PUT", "/me/details", Answer.problem(409, "VERSION_CONFLICT", "\"current_version\":9"))
+        h.fake.on("GET", "/me", Answer.ok(meJson(required = false, details = lockedDetailsJson)))
+        val m = model(me(details(), version = 7))
+        fillMember(m)
+        m.submit()
+        assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
+        assertEquals(1, done)
+        assertNull(m.state.value.error)
     }
 }

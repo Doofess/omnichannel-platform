@@ -262,7 +262,7 @@ private fun Summary(model: StaffWindowModel, s: StaffWindowState) {
     when (model.mode) {
         StaffMode.Add -> {
             val phone = dev.omni.pilot.onboarding.normalizePhone(s.phone.trim())?.let(::formatPhone) ?: s.phone
-            Text(str(K.STAFF_CONFIRM_ADD, "name" to s.shownName(LocalStrings.current.lang).ifEmpty { str(K.NAMES_NONE) }, "phone" to phone, "roles" to rolesText(s.selected)), color = c.text)
+            Text(str(K.STAFF_CONFIRM_ADD, "name" to s.shownName(LocalStrings.current.lang).ifEmpty { str(K.PERSON_NO_NAME) }, "phone" to phone, "roles" to rolesText(s.selected)), color = c.text)
             Text(
                 str(K.NAMES_CONFIRM, "he" to (s.nameHe.trim().ifEmpty { str(K.NAMES_NONE) }), "en" to (s.nameEn.trim().ifEmpty { str(K.NAMES_NONE) })),
                 color = c.text, modifier = Modifier.testTag("staff-names"),

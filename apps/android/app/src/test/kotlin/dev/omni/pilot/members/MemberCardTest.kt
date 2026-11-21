@@ -1,6 +1,13 @@
 package dev.omni.pilot.members
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -129,6 +136,25 @@ class MemberCardTest {
     @Test fun `the phone shows on the card, formatted`() {
         show(member())
         assertTrue(node("member-card-phone").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }.contains(formatPhone("+972501234567")))
+    }
+
+    private fun SemanticsNodeInteraction.layout(): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.first()
+    }
+
+    @Test @Config(fontScale = 1.3f) fun `a long name with the badge and the gender icon in a 360dp card at font scale 1_3 is not cut, and the phone sits below it`() {
+        rule.setOmni { Box(Modifier.width(360.dp)) { MemberCard(member(name = "David Cohen-Levi", gender = "male"), null, {}) } }
+        val name = node("member-card-name")
+        assertFalse("the name is cut", name.layout().hasVisualOverflow)
+        assertTrue(exists("member-card-badge") && exists("member-card-gender-male"))
+        val nameBox = name.fetchSemanticsNode().boundsInRoot
+        val phoneBox = node("member-card-phone").fetchSemanticsNode().boundsInRoot
+        assertTrue("the phone (${phoneBox.top}) is below the name (${nameBox.bottom})", phoneBox.top >= nameBox.bottom - 1f)
+        // The badge and the icon stay on the name's line.
+        val badgeBox = node("member-card-badge").fetchSemanticsNode().boundsInRoot
+        assertTrue("the badge shares the name's line", badgeBox.top < nameBox.bottom)
     }
 
     @Test fun `an inactive feminine member reads the feminine form for a masculine viewer`() {

@@ -44,13 +44,13 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 private fun MemberCredit?.credit(): PersonDetails.Credit? = this?.let { PersonDetails.Credit(it.available, it.expired_unused, it.bought) }
 
 /**
- * One row of the Members list (D471): the round photo on the start side (the user icon when there is none), then the name, the
- * activity badge (in the member's own form of address), the gender icon (male and female only) and the phone at the far end,
- * then the age and the workout line. The line comes from [PersonDetails.workoutLine]; a part that needs renewing is bold and in
+ * One row of the Members list (D471): the round photo on the start side (the user icon when there is none), then the name (it takes
+ * the width the badge and the icon leave), the activity badge (in the member's own form of address) and the gender icon (male and
+ * female only), the phone on its own line under the name, then the age and the workout line. The line comes from [PersonDetails.workoutLine]; a part that needs renewing is bold and in
  * the danger tone, so it never stands out by colour alone (D143). A receptionist's member carries no credit, so the line is
  * left out. [onPhotoExpired] says the picture's link no longer loads (the list reads the links again).
  * Tags: `member-card-<id>`, `member-card-photo`, `member-card-photo-icon`, `member-card-badge`, `member-card-gender-male|female`,
- * `member-card-phone`, `member-card-age`, `member-card-workouts`.
+ * `member-card-name`, `member-card-phone`, `member-card-age`, `member-card-workouts`.
  */
 @Composable
 fun MemberCard(member: Member, photo: PhotoRef?, onClick: () -> Unit, modifier: Modifier = Modifier, onPhotoExpired: () -> Unit = {}) {
@@ -78,8 +78,9 @@ fun MemberCard(member: Member, photo: PhotoRef?, onClick: () -> Unit, modifier: 
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // The name takes what the badge and the icon leave and is cut with an ellipsis only when it truly does not fit.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(member.display_name, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(member.display_name, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("member-card-name"))
                     StatusBadge(member, tag = "member-card-badge")
                     if (gender != null) {
                         Icon(
@@ -89,9 +90,8 @@ fun MemberCard(member: Member, photo: PhotoRef?, onClick: () -> Unit, modifier: 
                             modifier = Modifier.size(18.dp).testTag("member-card-gender-$gender"),
                         )
                     }
-                    Box(Modifier.weight(1f))
-                    Text(isolate(formatPhone(member.phone_e164)), color = c.text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.testTag("member-card-phone"))
                 }
+                Text(isolate(formatPhone(member.phone_e164)), color = c.text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.testTag("member-card-phone"))
                 if (member.age != null || parts.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         member.age?.let { Text(str(K.MEMBER_CARD_AGE, "n" to it), color = c.muted, modifier = Modifier.testTag("member-card-age")) }

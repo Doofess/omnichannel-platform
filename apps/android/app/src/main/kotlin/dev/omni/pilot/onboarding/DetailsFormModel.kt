@@ -117,7 +117,7 @@ class DetailsFormModel(
     me: Me,
     private val pilotBranchId: String,
     private val uploads: DetailsUploads,
-    private val onDone: suspend () -> Unit,
+    private val onDone: suspend () -> Boolean,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
     private val calls: IdempotentCall = IdempotentCall(),
@@ -200,13 +200,15 @@ class DetailsFormModel(
                 if (closed) return
                 stagedPhoto = file
                 handedOver = true
-                _state.update { it.copy(cropping = CropRequest(SLOT, fileUri, PhotoPurpose.MemberPhoto, image), preparing = false) }
+                _state.update { it.copy(cropping = CropRequest(SLOT, fileUri, photoPurpose(), image), preparing = false) }
             }
         } finally {
             uploads.discardPick(uri)
             if (!handedOver) file?.delete()
         }
     }
+
+    private fun photoPurpose(): PhotoPurpose = if (_state.value.staff) PhotoPurpose.StaffPhoto else PhotoPurpose.MemberPhoto
 
     private fun fail(reason: PrepFailure) {
         synchronized(lock) { if (!closed) _state.update { it.copy(error = reason.key, preparing = false) } }
@@ -220,8 +222,8 @@ class DetailsFormModel(
             _state.update { it.copy(cropping = null, preparing = true) }
             pickJob = scope.launch {
                 try {
-                    // The purpose picks nothing but the wire name of the small version; one member and staff photo are made the same way (D429).
-                    when (val result = uploads.prep.photo(Uri.fromFile(pending), PhotoPurpose.MemberPhoto, rect)) {
+                    // The purpose is the one the upload is reserved under: the server allows `member_photo` only for the acting role member.
+                    when (val result = uploads.prep.photo(Uri.fromFile(pending), photoPurpose(), rect)) {
                         is Prep.Failed -> fail(result.reason)
                         is Prep.Ok -> setPhoto(result.value, uploads.prep.thumbnail(result.value, THUMB_PX))
                     }
@@ -434,12 +436,20 @@ class DetailsFormModel(
         scope.launch { submit() }
     }
 
-    /** The Save itself; a second call while one runs does nothing. */
+    /**
+     * The Save itself; a second call while one runs does nothing. Once the details are saved (`done`) a Save writes nothing again:
+     * it only asks the gate to read the account again, which is what a failed first read left undone.
+     */
     suspend fun submit() {
         if (!inFlight.compareAndSet(false, true)) return
         try {
             val s = _state.value
-            if (s.preparing || s.cropping != null || s.done) return
+            if (s.preparing || s.cropping != null) return
+            if (s.done) {
+                _state.update { it.copy(busy = true, error = null) }
+                leave()
+                return
+            }
             val errors = validate(s)
             if (errors.isNotEmpty()) {
                 _state.update { it.copy(errors = errors, error = null) }
@@ -454,11 +464,16 @@ class DetailsFormModel(
                 Feedback.show(K.DETAILS_PHOTO_FAILED)
             }
             _state.update { it.copy(done = true) }
-            onDone()
+            leave()
         } finally {
             _state.update { it.copy(busy = false) }
             inFlight.set(false)
         }
+    }
+
+    /** Asks the gate to read the account again so it leaves the form; a failed read is shown as the failed load is (`common.networkError`). */
+    private suspend fun leave() {
+        if (!onDone()) _state.update { it.copy(error = K.COMMON_NETWORK_ERROR) }
     }
 
     private fun bodyFrom(s: DetailsState): MyDetailsBody {
@@ -474,7 +489,12 @@ class DetailsFormModel(
         )
     }
 
-    /** `PUT /me/details`. After a `VERSION_CONFLICT` the account is read again once (its version and its locked list) and the write is sent again. */
+    /**
+     * `PUT /me/details`. After a `VERSION_CONFLICT` the account is read again once (its version and its locked list) and the write is sent
+     * again. A `FORBIDDEN` (the form was confirmed on another device) reads it too. If the fresh account no longer requires the form it was
+     * completed elsewhere: that counts as saved, with no error, and the gate leaves the form. Otherwise the fresh details (locked list
+     * included) go into the form and the error shows.
+     */
     private suspend fun writeDetails(): Boolean {
         for (attempt in 0..1) {
             val body = bodyFrom(_state.value)
@@ -484,7 +504,8 @@ class DetailsFormModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (attempt == 0 && e is ApiProblem && e.code == "VERSION_CONFLICT") {
+                val reread = e is ApiProblem && (e.code == "FORBIDDEN" || (attempt == 0 && e.code == "VERSION_CONFLICT"))
+                if (reread) {
                     val fresh = try {
                         api.me()
                     } catch (ce: CancellationException) {
@@ -494,7 +515,8 @@ class DetailsFormModel(
                     }
                     if (fresh != null) {
                         take(fresh)
-                        continue
+                        if (!fresh.profile_completion_required) return true
+                        if (attempt == 0 && e is ApiProblem && e.code == "VERSION_CONFLICT") continue
                     }
                 }
                 if (e is ApiProblem && e.code == "DETAILS_INCOMPLETE") {

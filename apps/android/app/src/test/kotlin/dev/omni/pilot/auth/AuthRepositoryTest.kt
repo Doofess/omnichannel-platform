@@ -96,6 +96,11 @@ class AuthRepositoryTest {
         assertEquals(SessionStatus.Authenticated("u1"), repo.session.value)
     }
 
+    @Test fun `adoptVerified hands the server's expires_in through to the gateway`() = runBlocking {
+        repo.adoptVerified(SessionTokens(access_token = "acc", refresh_token = "ref", expires_in = 1800))
+        assertEquals(listOf(1800), gateway.importedExpiresIn)
+    }
+
     @Test fun `notice_after_session_revoked`() {
         gateway.status.value = SessionStatus.Authenticated("u1")
         assertFalse(repo.sessionEnded.value)

@@ -128,6 +128,8 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
         onEn = model::setNameEn,
         heEnabled = !state.isLocked("name_he") && !state.busy,
         enEnabled = !state.isLocked("name_en") && !state.busy,
+        // Staff give both names, so "fill in at least one of the two" would mislead them.
+        hint = !state.staff,
     )
 
     Column(Modifier.testTag("details-gender"), verticalArrangement = Arrangement.spacedBy(8.dp)) {

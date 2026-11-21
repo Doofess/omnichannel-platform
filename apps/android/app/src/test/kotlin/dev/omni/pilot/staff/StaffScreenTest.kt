@@ -182,6 +182,22 @@ class StaffScreenTest {
         assertEquals(K.FEEDBACK_STAFF_ADDED, Feedback.message.value)
     }
 
+    @Test fun `the add confirmation of a person with no name says no name yet, not none in brackets`() {
+        fake.on("GET", STAFF, list)
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-add") }
+        tap("staff-add")
+        rule.waitUntil(5_000) { exists("staff-dialog") }
+        type("staff-phone", "050-123 4567")
+        tap("staff-chip-trainer")
+        tap("staff-next")
+        rule.waitUntil(5_000) { exists("staff-summary") }
+        val sentence = hebrew(K.STAFF_CONFIRM_ADD, "name" to hebrew(K.PERSON_NO_NAME), "phone" to "050-123-4567", "roles" to role("trainer"))
+        assertTrue(sentence, within("staff-summary", sentence))
+        // The names line under it keeps the "none" word.
+        assertTrue(within("staff-summary", hebrew(K.NAMES_CONFIRM, "he" to hebrew(K.NAMES_NONE), "en" to hebrew(K.NAMES_NONE))))
+    }
+
     @Test fun `change roles keeps Continue off until something changed, then confirms the diff`() {
         fake.on("GET", STAFF, list)
         fake.on("POST", "$STAFF/s2/roles", Answer.ok(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer", "consultant"), version = 2)))

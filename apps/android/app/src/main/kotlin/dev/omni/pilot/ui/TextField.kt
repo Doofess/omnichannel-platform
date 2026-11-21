@@ -68,6 +68,10 @@ fun OmniTextField(
     maxLength: Int? = null,
     /** A format sample shown in the empty field while it has focus (the label floats up then). */
     placeholder: String? = null,
+    /** Rewrites what the keyboard or a paste produced before the field takes it, the cursor with it; the birth date uses it to hold only its digits. */
+    inputFilter: ((TextFieldValue) -> TextFieldValue)? = null,
+    /** Draws the text differently from what it holds (the birth date's slashes). Ignored for a [secure] field. */
+    transformation: VisualTransformation? = null,
 ) {
     val c = LocalOmniColors.current
     val outer = LocalLayoutDirection.current
@@ -98,7 +102,8 @@ fun OmniTextField(
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
         OutlinedTextField(
             value = local,
-            onValueChange = { next ->
+            onValueChange = { typed ->
+                val next = inputFilter?.invoke(typed) ?: typed
                 val limited = if (maxLength != null && next.text.length > maxLength) TextFieldValue(next.text.take(maxLength), next.selection) else next
                 val changed = limited.text != local.text
                 val step = abs(limited.text.length - local.text.length) <= 1
@@ -124,7 +129,7 @@ fun OmniTextField(
             },
             textStyle = LocalTextStyle.current.copy(textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content),
             keyboardOptions = KeyboardOptions(keyboardType = if (secure) KeyboardType.Password else keyboard),
-            visualTransformation = if (secure) PasswordVisualTransformation() else VisualTransformation.None,
+            visualTransformation = if (secure) PasswordVisualTransformation() else transformation ?: VisualTransformation.None,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = c.text,
                 unfocusedTextColor = c.text,

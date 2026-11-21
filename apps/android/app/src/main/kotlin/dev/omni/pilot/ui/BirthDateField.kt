@@ -2,7 +2,13 @@ package dev.omni.pilot.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import java.time.DateTimeException
 import java.time.LocalDate
 
@@ -14,16 +20,74 @@ const val BIRTH_DATE_PLACEHOLDER = "DD/MM/YYYY"
 
 private val TYPED = Regex("^(\\d{2})/(\\d{2})/(\\d{4})$")
 private val ISO = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
+private val PASTED_ISO = Regex("^\\s*(\\d{4})-(\\d{2})-(\\d{2})\\s*$")
+private val PASTED_DMY = Regex("^\\s*(\\d{2})[/.-](\\d{2})[/.-](\\d{4})\\s*$")
 
-/** What the field shows for what was typed: digits only (at most eight), a slash after the day and after the month. */
-fun shapeBirthDate(raw: String): String {
-    val digits = raw.filter { it in '0'..'9' }.take(8)
-    return buildString {
-        digits.forEachIndexed { i, ch ->
-            if (i == 2 || i == 4) append('/')
-            append(ch)
+private fun isDigit(c: Char) = c in '0'..'9'
+
+/** The digits of a whole pasted date (`YYYY-MM-DD`, or `DD/MM/YYYY` with `/`, `.` or `-`) in day-month-year order; null for any other text. */
+private fun pastedDate(raw: String): String? {
+    PASTED_ISO.matchEntire(raw)?.destructured?.let { (y, m, d) -> return d + m + y }
+    PASTED_DMY.matchEntire(raw)?.destructured?.let { (d, m, y) -> return d + m + y }
+    return null
+}
+
+/**
+ * What the field keeps of typed or pasted text: only digits, at most eight, in day-month-year order. A pasted text that is a whole
+ * date (`1990-04-12`, `12/04/1990`, `12.04.1990`, `12-04-1990`) is that date; anything else keeps its digits.
+ */
+fun birthDateDigits(raw: String): String = pastedDate(raw) ?: raw.filter(::isDigit).take(8)
+
+/** The digits as shown: a slash after the day and after the month (only once a digit follows it). */
+internal fun showBirthDate(digits: String): String = buildString {
+    digits.forEachIndexed { i, ch ->
+        if (i == 2 || i == 4) append('/')
+        append(ch)
+    }
+}
+
+/** What the field shows for what was typed or pasted: its digits with the slashes inserted. */
+fun shapeBirthDate(raw: String): String = showBirthDate(birthDateDigits(raw))
+
+/**
+ * Cursor positions between the digits the field keeps (original, 0..[length]) and the text it draws with two slashes (transformed).
+ * A position right after a slash is the position after the digit before it, so Backspace there deletes that digit.
+ */
+internal class BirthDateOffsets(private val length: Int) : OffsetMapping {
+    override fun originalToTransformed(offset: Int): Int {
+        val o = offset.coerceIn(0, length)
+        return when {
+            o <= 2 -> o
+            o <= 4 -> o + 1
+            else -> o + 2
         }
     }
+
+    override fun transformedToOriginal(offset: Int): Int {
+        val t = offset.coerceAtLeast(0)
+        val o = when {
+            t <= 2 -> t
+            t <= 5 -> t - 1
+            else -> t - 2
+        }
+        return o.coerceAtMost(length)
+    }
+}
+
+/** Draws the slashes over the digits the field holds. */
+internal val BirthDateTransformation = VisualTransformation { text ->
+    TransformedText(AnnotatedString(showBirthDate(text.text)), BirthDateOffsets(text.text.length))
+}
+
+/**
+ * The field's input rule: whatever the keyboard or a paste produced becomes the digits (see [birthDateDigits]). The selection moves
+ * with the digits that stay: a rejected key leaves the cursor where it was, and a pasted whole date puts it at the end.
+ */
+internal fun filterBirthDateInput(next: TextFieldValue): TextFieldValue {
+    val text = next.text
+    pastedDate(text)?.let { return TextFieldValue(it, TextRange(it.length)) }
+    fun kept(n: Int) = text.take(n.coerceIn(0, text.length)).filter(::isDigit).take(8).length
+    return TextFieldValue(text.filter(::isDigit).take(8), TextRange(kept(next.selection.start), kept(next.selection.end)))
 }
 
 /** Typed `DD/MM/YYYY` to the ISO `YYYY-MM-DD` the model and the API keep; null while the date is incomplete or does not exist (31/02/1990). */
@@ -46,9 +110,10 @@ fun birthDateFromIso(iso: String?): String {
 }
 
 /**
- * The birth date field: digits only on a number keyboard, shown as `DD/MM/YYYY` with the slashes inserted, always left to right
- * even inside the right-to-left screen. [value] is the typed text (see [birthDateFromIso] for a stored one); the model turns it
- * into ISO with [birthDateToIso]. The placeholder shows in the empty, focused field.
+ * The birth date field: digits only on a number keyboard, drawn as `DD/MM/YYYY`, always left to right even inside the right-to-left
+ * screen. The text field holds only the digits and a [VisualTransformation] draws the slashes, so a digit deleted in the middle
+ * leaves the cursor where it was. [value] and [onValueChange] carry the shaped text (see [shapeBirthDate], [birthDateFromIso] for a
+ * stored date); the model turns it into ISO with [birthDateToIso]. The placeholder shows in the empty, focused field.
  */
 @Composable
 fun BirthDateField(
@@ -60,7 +125,7 @@ fun BirthDateField(
     enabled: Boolean = true,
 ) {
     OmniTextField(
-        value = value,
+        value = birthDateDigits(value),
         onValueChange = { onValueChange(shapeBirthDate(it)) },
         label = label,
         modifier = modifier,
@@ -69,5 +134,7 @@ fun BirthDateField(
         error = error,
         enabled = enabled,
         placeholder = BIRTH_DATE_PLACEHOLDER,
+        inputFilter = ::filterBirthDateInput,
+        transformation = BirthDateTransformation,
     )
 }

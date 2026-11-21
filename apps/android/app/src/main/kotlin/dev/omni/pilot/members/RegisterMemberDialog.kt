@@ -98,7 +98,7 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                     val key = if (active) K.MEMBER_ADMIN_CONFIRM_REGISTER_ACTIVE else K.MEMBER_ADMIN_CONFIRM_REGISTER
                     val phone = normalizePhone(s.phone.trim())?.let(::formatPhone) ?: s.phone
                     Text(
-                        str(key, "name" to s.shownName(ctx.lang).ifEmpty { str(K.NAMES_NONE) }, "phone" to phone, "number" to s.clientNumber),
+                        str(key, "name" to s.shownName(ctx.lang).ifEmpty { str(K.PERSON_NO_NAME) }, "phone" to phone, "number" to s.clientNumber),
                         color = LocalOmniColors.current.text, modifier = Modifier.testTag("register-summary"),
                     )
                     Text(

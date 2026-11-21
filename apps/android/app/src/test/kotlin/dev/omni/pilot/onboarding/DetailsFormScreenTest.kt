@@ -67,7 +67,7 @@ class DetailsFormScreenTest {
     private fun show(me: Me): DetailsFormModel {
         val model = DetailsFormModel(
             h.fake.api, me, "b1", DetailsUploads(h.prep, UploadBatch(MediaUploader(h.fake.api, storageClient(), "b1"))),
-            {}, h.scope, { 0L },
+            { true }, h.scope, { 0L },
         )
         rule.setOmni { DetailsFormScreen(model, onSignOut = {}) }
         return model
@@ -80,6 +80,18 @@ class DetailsFormScreenTest {
         }
         assertEquals(false, exists("details-address"))
         assertEquals(false, exists("details-certificates"))
+    }
+
+    @Test fun `the member form shows the one-of-two name hint and the staff form does not`() {
+        val hint = hebrew(K.NAMES_HINT)
+        show(me(DetailsKind.member))
+        assertEquals(1, rule.onAllNodesWithText(hint).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `the staff form does not show the one-of-two name hint`() {
+        val hint = hebrew(K.NAMES_HINT)
+        show(me(DetailsKind.staff))
+        assertEquals(0, rule.onAllNodesWithText(hint).fetchSemanticsNodes().size)
     }
 
     @Test fun `staff also see the home address and certificates`() {

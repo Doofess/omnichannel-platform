@@ -115,6 +115,21 @@ class MembersScreenTest {
         assertEquals("""{"phone_e164":"+972521234567","client_number":"12345"}""", body)
     }
 
+    @Test fun `the register confirmation of a person with no name says no name yet, not none in brackets`() {
+        showAs(ActingRole.receptionist)
+        tap("members-register")
+        rule.waitUntil(5_000) { exists("register-dialog") }
+        type("register-phone", "0521234567")
+        type("register-client", "12345")
+        tap("register-continue")
+        rule.waitUntil(5_000) { exists("register-confirm") }
+        rule.onNodeWithTag("register-summary").assertTextEquals(
+            hebrew(K.MEMBER_ADMIN_CONFIRM_REGISTER, "name" to hebrew(K.PERSON_NO_NAME), "phone" to "052-123-4567", "number" to "12345"),
+        )
+        // The names line under it keeps the "none" word.
+        rule.onNodeWithTag("register-names").assertTextEquals(hebrew(K.NAMES_CONFIRM, "he" to hebrew(K.NAMES_NONE), "en" to hebrew(K.NAMES_NONE)))
+    }
+
     @Test fun `the inactive switch shows only with members activity`() {
         showAs(ActingRole.manager)
         assertTrue(exists("members-inactive"))
