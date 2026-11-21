@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 427522,
-      "sha256": "f6f9f3594d9b15f70a8a926042c73b396696c67d44f56b30f79fcf9323cbfd87"
+      "bytes": 427524,
+      "sha256": "9000568592087f40157ffe8b524c2e15c1c22cc1c3eb2b90778577a63916e8cd"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 44143,
-      "sha256": "4fedf942a2b83121e572526cf38072607b21fe647deb803391dd1021b1b6eca9"
+      "bytes": 44525,
+      "sha256": "b3c1e85c2d811589d132d539539f60953e43c757f1f79a5c005593de2f344d15"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 75229,
-      "sha256": "33a93aa7d8a7ee53237d42eb3fbc48a968ae6c246d9f69a8796b096733568091"
+      "bytes": 75531,
+      "sha256": "d97323d74b0869f4a8c037d8b18b0f438e62bb0c18ed2b97280c8f238cdffaf3"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 107314,
-      "sha256": "4af4cd0fb96821912e874e97cbabf6b65c680835ead8d21a8b0ed291aa0e7dc5"
+      "bytes": 107650,
+      "sha256": "fdc612f64687e3fd54900e80b09acb893cc33b86132bb19149c105e8d5ea779b"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 934469,
-      "sha256": "4a36f8798d23edd3386dce5d5597f7d94eb8141ae317fc610c66ae5788a1cdc0"
+      "bytes": 936857,
+      "sha256": "f5ce8dbefecf7589e1bbbf4914e3f02ad63b7e5c5f5d6cd00a416b655eb7a935"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3120,8 +3120,8 @@
     },
     {
       "path": "docs/pilot/DESKTOP_RELEASE.md",
-      "bytes": 8909,
-      "sha256": "953ae979ac020165fe6ef5b0b962b75ce26fcc358bbe7a31edc99e93498fd222"
+      "bytes": 9043,
+      "sha256": "86b208c41c6a7628fb0954cad8387239ccc6f0437985972ba2b16ca8b60a9d70"
     },
     {
       "path": "docs/superpowers/plans/2026-11-06-issue-cleanup.md",

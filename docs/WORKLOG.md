@@ -6677,3 +6677,27 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-153-demo-branch-profile`, PR #174.
+
+## November 21, 2026 — Claude — Issue #156: the Windows app's 0.2.0 leftovers
+
+**Changed**
+- Staging (on the user's go-ahead, AskUserQuestion, 2026-11-21: "Yes, set 0.2.1 and redeploy (Recommended)"): `vercel env update DESKTOP_MIN_VERSION --environment production --value 0.2.1` in `gymbro-api-staging` (type stays Secret), then `vercel redeploy` of the current build `gymbro-api-staging-3zr3d8lzc` (main at `0a2f2b5d`, unchanged) as `gymbro-api-staging-pvfyxwnqe`, aliased to the staging host. No database change.
+- This PC (the user's answer "Yes, run it on this PC (Recommended)"): `GymBro Staff Staging-Setup-0.2.0.exe /S` from the main checkout's `apps/desktop/release`, started once, then closed through its window and uninstalled with `/S`. The app data folder from November 6 was left as it was; the updater cache the run created was removed by the uninstall.
+- `docs/DECISIONS.md` (D448: "is tracked as issue #132"), `docs/pilot/DESKTOP_RELEASE.md` (the rollback's owner answer is its own step 3 and waiting for the PCs is optional; the older-version paragraph is now seen by hand), `docs/pilot/LAUNCH_READINESS.md` (W3: v0.1.0-v0.1.3 are removed; the November 21 checks), `docs/INFRASTRUCTURE.md` (the minimum version and the current deployment), `docs/STATUS.md`.
+
+**Decision source**
+- The user's two answers above; the three wording points are the issue's own. No new rule, so no D-row.
+
+**Verification**
+- The update log of the 0.2.0 app: `Found version 0.2.1`, `Cannot download differentially, fallback to full download` (the removed v0.2.0 blockmap), `New version 0.2.1 has been downloaded`, `Executing: ...Setup-0.2.1.exe with args: --updated,/S,--force-run`, then from the restarted app `Update for version 0.2.1 is not available`. The installed executable read 0.2.1.0 about 15 s after the start; its window process reported 0.2.1.0 before it was closed.
+- `GET https://gymbro-api-staging.vercel.app/api/v1/auth/configuration`: `x-desktop-version: 0.2.0` → 426 `CLIENT_UPDATE_REQUIRED`; `0.2.1` → 200; no header → 200.
+- Documents: the line-ending counts of every changed file are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- The pre-merge review, the local run of ci.yml's steps and the merge by admin bypass; then issue #165's remaining lines.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`; the PR is opened with this commit.
