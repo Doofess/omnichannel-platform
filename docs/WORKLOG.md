@@ -6521,3 +6521,26 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-170-update-log`.
+
+## November 21, 2026 — Claude — Issue #170: round 1 of the review of PR #173
+
+**Changed**
+- `apps/desktop/src/main/updateLog.ts`: a hard bound. If the roll still fails once the file reaches twice the cap, the file starts again with a WARN line saying so (keeping the newest lines). The first failed roll in a row is noted once, with its error code (`rolling to updater.log.old failed (EBUSY); writing on past the cap and trying again at each line`). The rename can be passed in (`opts.rename`, for tests, like `now`).
+- `apps/desktop/test/main/updateLog.test.ts`: the tests inject the failing rename (EBUSY, EPERM, a thrown non-Error) instead of a directory at the `.old` path, so they no longer depend on how the system renames onto a directory. The cap test gets an exact bound back: under the cap plus one line after every write while every roll succeeds, under the hard bound after a held roll. New: the file starts again at twice the cap while the roll keeps failing, and the newest line is kept.
+- `docs/STATUS.md`: the #170 line names the bound.
+
+**Decision source**
+- `/code-review high` of the head `0914ba54` (four findings), all four fixed. The first was important: with the roll in its own `try`, a roll that never succeeds (a read-only or long-held `updater.log.old`) let the file grow without limit, where before lines were dropped. The others: the failed roll left no trace; the cap test only proved that one roll happened; the directory trick depended on the system. Keeping the newest lines at the bound, rather than dropping new ones, is Claude's ruling: the log is read for the latest update problem.
+- The local run of ci.yml's steps started at `0914ba54` was stopped for this round, with its leftover processes stopped by PID.
+
+**Verification**
+- The new and changed tests against the previous head's `updateLog.ts`: `Tests 4 failed | 2 passed (6)`; with the fix ten runs in a row `10 × Tests 6 passed (6)`; `tsc -p apps/desktop/tsconfig.node.json` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 2 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-170-update-log`, PR #173.
