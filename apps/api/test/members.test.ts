@@ -291,7 +291,8 @@ describe('list', () => {
     expect(await found('\u200fDana Ma\u200brks\u200e')).toEqual([w.mA.memberId]);
     expect(await found('\u2067בן\u05beדוד\u2069')).toEqual([w.mOther.memberId]);
     expect(await found('בןדוד')).toEqual([]);
-    // a term of marks only is no search: the list is the same as without one
+    // a term of marks only, or of marks and spaces, is no search: the list is the same as without one
+    expect((await found('\u200e \u200f')).sort()).toEqual(ids(await list(w, w.manager, 'manager', '?limit=100')).sort());
     expect((await found('\u200e\u200f')).sort()).toEqual(ids(await list(w, w.manager, 'manager', '?limit=100')).sort());
   });
 

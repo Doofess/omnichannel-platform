@@ -6300,3 +6300,29 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-150-phone-spellings`.
+
+## November 21, 2026 — Claude — Issue #150: round 1 of the review of PR #169
+
+**Changed**
+- `apps/api/src/members/search.ts`: `searchTerm` also drops the white space at either end, after the marks.
+- `apps/api/test/member-search.test.ts`, `apps/api/test/members.test.ts`: a term of marks and spaces is no term (and no search); ` dana ` reads as `dana`.
+- `docs/DECISIONS.md` (D490): the ruling on the white space at either end.
+
+**Decision source**
+- `/code-review high` of the head `0eedd6a5` (four findings). Fixed: a pasted term of marks and a space (`<mark> <mark>`) survives both apps' trim, and after the marks were dropped it searched for a space, which is in nearly every name; before this PR it found nobody. Not changed, each for a reason in the code:
+  - An all-digit term starting `00` also read as a phone (`0012` adds phones starting `+12`): the arms are joined with `or` on purpose and the route's comment says so (`0712`); at most it adds members whose phone starts with that prefix.
+  - `+972 0` read as `+972`: the term `+972` already lists every Israeli member through the stored-phone arm; a prefix search narrows as typing goes on.
+  - The zero-width non-joiner and joiner and the variation selectors: they join letters in names (Arabic-script names, emoji), so they cannot be dropped from the whole term, and the user's list did not name them.
+
+**Verification**
+- Without the trim, the two new checks failed (`expected ' dana ' to be 'dana'`; the route list `[ …(8) ]` against `[ …(13) ]`); with it, `member-search.test.ts` and `members.test.ts` `Tests 32 passed (32)`.
+- The local run of ci.yml's steps: in the pull request comment before the merge.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 2 of the review on the new head, then the merge by admin bypass with the local results posted.
+
+**Commit or PR**
+- Branch `fix/issue-150-phone-spellings`, PR #169.

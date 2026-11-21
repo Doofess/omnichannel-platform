@@ -11,9 +11,12 @@ const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u20
  */
 const SEPARATORS = /[\s().\-\u05be\u2010-\u2015\u2212]/g;
 
-/** The search term without its invisible and direction marks (issue 150, D490); a term of marks only becomes empty. */
+/**
+ * The search term without its invisible and direction marks and then without the white space at either end (issue 150,
+ * D490), so a pasted `<mark> <mark>` is not a search for a space; a term of marks and white space only becomes empty.
+ */
 export function searchTerm(term: string): string {
-  return term.replace(INVISIBLE, '');
+  return term.replace(INVISIBLE, '').trim();
 }
 
 /**

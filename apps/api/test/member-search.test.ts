@@ -68,8 +68,14 @@ describe('searchTerm', () => {
     expect(searchTerm('\u200e\u200f')).toBe('');
   });
 
-  it('keeps everything else as typed: spaces, hyphens, the maqaf, digits, % and _', () => {
-    for (const term of ['Dana Levi', ' dana ', 'בן\u05beדוד', 'Ben-David', '050-970', '50%off', 'n_d']) {
+  it('then drops the white space at either end, so marks and spaces only are no term (#150)', () => {
+    expect(searchTerm(' dana ')).toBe('dana');
+    expect(searchTerm('\u200e \u200f')).toBe('');
+    expect(searchTerm('\u200fDana Levi \u200e')).toBe('Dana Levi');
+  });
+
+  it('keeps everything else as typed: inner spaces, hyphens, the maqaf, digits, % and _', () => {
+    for (const term of ['Dana Levi', 'dana  levi', 'בן\u05beדוד', 'Ben-David', '050-970', '50%off', 'n_d']) {
       expect(searchTerm(term), term).toBe(term);
     }
   });
