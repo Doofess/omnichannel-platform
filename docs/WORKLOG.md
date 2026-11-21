@@ -6807,3 +6807,41 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `docs/issue-156-desktop-leftovers`, PR #175.
+
+## November 21, 2026 — Claude — Staging brought up to `main` (`/staging-deploy`)
+
+**Changed (documents only; no code)**
+- `docs/INFRASTRUCTURE.md`: the staging row (migrations through `20261121000500`, API at `5ca1db1f`), a paragraph for the November 21 update, the demo seed's second run (D492) and the current deployment in the `DESKTOP_MIN_VERSION` bullet.
+- `docs/STATUS.md`: the November 21 state in the Staging line, and one line at the end.
+- `docs/WORKLOG.md`: this entry.
+- `FILE_MANIFEST.json`: the entries of the three documents.
+
+**What was done on staging (`gymbro-staging`, `gymbro-api-staging`)**
+- `main` at `5ca1db1f`, tree clean. `supabase db push --linked --dry-run` through `op run` listed exactly the 8 migrations newer than `20261119000100`, `20261119000500_trainee_colours` to `20261121000500_public_branches_skip_demo`, with no drift.
+- `ALTER ROLE postgres SET lock_timeout = '5s'` through `supabase db query --linked` (it runs as `postgres`; `rolconfig` read back with the limit), then `supabase db push --linked --yes`: all 8 applied, none hit the limit. `ALTER ROLE postgres RESET lock_timeout` after it; `rolconfig` is back to `search_path` only.
+- `supabase migration list --linked`: 133 local, 133 remote, none mismatched, the last `20261121000500`.
+- `vercel deploy --prod --yes` from the repo root: `dpl_5LMXgF8f8wc7QD2WpNfK227tKyeQ` (`gymbro-api-staging-3q6vx917w`, created 22:12 Israel time), Ready, aliased to `gymbro-api-staging.vercel.app`. The previous one, `gymbro-api-staging-pvfyxwnqe`, runs `0a2f2b5d` and was not checked as a rollback target.
+- `pnpm review:seed-demo --confirm 1e1fe872` through `op run` (`packages/branch-setup/.env.op` plus `REVIEW_LOGINS` from "GymBro staging - API keys"): "Created 1 rows.", the demo branch's page (D492).
+- Staging keeps `VERIFY_MODE=disabled`. No Vercel variable was changed, no message was sent, only made-up data was used.
+
+**Decision source**
+- The user's `/staging-deploy` of 2026-11-21, which the handoffs of issues #164, #165 and #153 left these migrations waiting for. The lock wait is the INFRASTRUCTURE paragraph (D491); the seed's second run is the INFRASTRUCTURE recipe and D492.
+
+**Verification**
+- `GET /api/v1/auth/configuration` 200; `GET /api/v1/me` without a token 401 `application/problem+json`, code `UNAUTHENTICATED`.
+- `x-desktop-version: 0.2.0` gets 426 and `0.2.1` gets 200 on the new deployment.
+- `GET /api/v1/public/branches` 200 with one branch, "Example Branch"; `GET /api/v1/public/branches/e8c833f1-b178-4bed-8f75-c64340d5d789` 200 with the made-up address; the pilot branch's page 200.
+- Not done: a signed-in check, and opening the apps against staging to see the demo Branch tab.
+- Documents only; the three changed files stay LF-only.
+- `/code-review high` of PR #176: head `709deb11`, two nits, both fixed (the PR number here; INFRASTRUCTURE no longer calls the deployment the current one); head `155a41a7`, three nits, all fixed (INFRASTRUCTURE and STATUS say no signed-in check was run; the deploy's time instead of "evening"; the manifest in the list above); head `c4110745`, four nits, two fixed on the user's choice "Fix the two, final round (Recommended)" (AskUserQuestion, 2026-11-21: the signed-in check under Next action, "Israel time" in INFRASTRUCTURE) and two not changed ("the three changed files" are the three documents listed above, and an entry cannot name the commit that holds it; the gate's PR comment names the reviewed head).
+
+**Open questions**
+- None.
+
+**Next action**
+- The merge by admin bypass after the local run of ci.yml's steps (the user's word, 2026-11-21; CI is blocked by billing).
+- A signed-in check on staging is still to do, since `20261120000100_phone_one_kind` and `20261120000200_first_sign_in_details` touch sign-in: a store-review login through the app, or the plan R smoke check in INFRASTRUCTURE.
+- Open after that: issues #165 (its remaining lines), #172, #85 and #48, and the L26 palette question.
+
+**Commit or PR**
+- Branch `docs/staging-deploy-2026-11-21`, PR #176.
