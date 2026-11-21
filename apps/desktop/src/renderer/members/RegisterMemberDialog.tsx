@@ -64,7 +64,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const moreFilled = gender !== null || birth !== '' || birthPartial || email !== '' || birthError || emailError;
   useEffect(() => {
     if (moreFilled) setMoreOpen(true);
-  }, [gender, birth, birthPartial, email, birthError, emailError]);
+  }, [moreFilled]);
   const [activateNow, setActivateNow] = useState(false);
   const [nameShown, setNameShown] = useState<NameCheck | null>(null);
   const [phoneError, setPhoneError] = useState(false);
