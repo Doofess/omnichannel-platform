@@ -6786,3 +6786,24 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `docs/issue-156-desktop-leftovers`, PR #175.
+
+## November 21, 2026 — Claude — Issue #156: round 5 of the review of PR #175
+
+**Changed**
+- `docs/pilot/DESKTOP_RELEASE.md` ("Forcing an update"): lifting the minimum is a `vercel env rm`, asked for by name before it runs and taking `--confirm-name`, not `--yes` (the November 20 note in INFRASTRUCTURE).
+- `docs/pilot/LAUNCH_READINESS.md` (W3): the November 21 check is marked "on this PC", like the November 6 one.
+
+**Decision source**
+- `/code-review high` of the head `639edb68` (three nits, no bug, docs only). The user chose "Fix both, round 6 (Recommended)" (AskUserQuestion, 2026-11-21). Not changed: the commands naming the staging project, since the document covers the staging app (product "GymBro Staff Staging", its own releases repository), the sentence names the staging host and production is not created.
+
+**Verification**
+- Documents only; the line-ending counts of the changed files are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 6 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`, PR #175.
