@@ -70,6 +70,7 @@ import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.LinkCoupleBody
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.MemberPhotoEntry
 import dev.omni.pilot.api.model.MonthlyReport
 import dev.omni.pilot.api.model.MoveBody
 import dev.omni.pilot.api.model.MyColours
@@ -441,6 +442,10 @@ suspend fun ApiClient.members(
             if (withWorkouts) put("with_workouts", "true")
         },
     )
+
+/** The signed photo links of up to 50 members (`ids`, comma separated); a member without a photo has no entry (D471). */
+suspend fun ApiClient.memberPhotos(branchId: String, role: ActingRole, ids: List<String>): List<MemberPhotoEntry> =
+    list("GET", branchPath(branchId, "/members/photos"), MemberPhotoEntry.serializer(), role = role, query = mapOf("ids" to ids.joinToString(","))).data
 
 suspend fun ApiClient.member(branchId: String, role: ActingRole, id: String): Member =
     one("GET", branchPath(branchId, "/members/${enc(id)}"), Member.serializer(), role = role)

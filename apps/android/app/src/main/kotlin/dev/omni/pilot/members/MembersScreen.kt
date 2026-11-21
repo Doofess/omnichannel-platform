@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Member
-import dev.omni.pilot.appointments.staff.MemberRow
 import dev.omni.pilot.appointments.staff.MemberSearchField
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.LocalStrings
@@ -45,6 +44,7 @@ import kotlinx.coroutines.launch
 fun MembersScreen(vm: MembersViewModel, role: ActingRole, onOpen: (Member) -> Unit, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
     val register by vm.register.collectAsState()
+    val photos by vm.photos.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(vm) { vm.load() }
     LaunchedEffect(vm) { vm.watch() }
@@ -90,7 +90,9 @@ fun MembersScreen(vm: MembersViewModel, role: ActingRole, onOpen: (Member) -> Un
                     }
                 }
             }
-            items(state.results, key = { it.id }) { m -> MemberRow(m, null, false, onOpen) }
+            items(state.results, key = { it.id }) { m ->
+                MemberCard(m, photos[m.id], onClick = { onOpen(m) }, onPhotoExpired = vm::photoExpired)
+            }
             if (state.nextCursor != null) {
                 item(key = "more") {
                     OmniButton(

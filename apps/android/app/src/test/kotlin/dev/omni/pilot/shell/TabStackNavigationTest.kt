@@ -130,8 +130,8 @@ class TabStackNavigationTest {
         tab("home")
         rule.waitUntil(5_000) { exists("home-members") }
         rule.onNodeWithTag("home-members").performClick()
-        rule.waitUntil(5_000) { exists("member-m1") }
-        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-card-m1") }
+        rule.onNodeWithTag("member-card-m1").performClick()
         rule.waitUntil(5_000) { exists("member-book") }
     }
 
@@ -350,8 +350,8 @@ class TabStackNavigationTest {
         staff("manager")
         rule.waitUntil(5_000) { exists("home-members") }
         rule.onNodeWithTag("home-members").performClick()
-        rule.waitUntil(5_000) { exists("member-m1") }
-        openAndBackAtOnce("member-m1", backs = 2)
+        rule.waitUntil(5_000) { exists("member-card-m1") }
+        openAndBackAtOnce("member-card-m1", backs = 2)
         rule.waitUntil(5_000) { exists("members") }
         assertTrue("the page that was opening is gone", !exists("member-page"))
         assertTrue("not Home", !exists("home"))
