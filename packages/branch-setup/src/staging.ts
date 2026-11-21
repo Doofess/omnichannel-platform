@@ -77,9 +77,9 @@ export async function replaceWithMadeUp(
   opts: { apply: boolean; lockTimeoutMs?: number },
 ): Promise<StagingStep[]> {
   const lockTimeoutMs = opts.lockTimeoutMs ?? STAGING_LOCK_TIMEOUT_MS;
-  // 0 would mean no limit at all.
-  if (!Number.isInteger(lockTimeoutMs) || lockTimeoutMs < 1) {
-    throw new Error('The lock timeout must be a whole number of milliseconds, at least 1');
+  // 0 would mean no limit at all; PostgreSQL takes at most 2147483647 ms.
+  if (!Number.isInteger(lockTimeoutMs) || lockTimeoutMs < 1 || lockTimeoutMs > 2_147_483_647) {
+    throw new Error('The lock timeout must be a whole number of milliseconds, from 1 to 2147483647');
   }
   const steps: StagingStep[] = [];
   try {

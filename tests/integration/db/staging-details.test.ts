@@ -246,7 +246,7 @@ describe('replaceWithMadeUp', () => {
     }
   });
 
-  it.each([0, -1, 1.5, Number.NaN])('refuses a lock timeout of %s and writes nothing', async (lockTimeoutMs) => {
+  it.each([0, -1, 1.5, Number.NaN, 2_147_483_648])('refuses a lock timeout of %s and writes nothing', async (lockTimeoutMs) => {
     const x = await build();
     const before = await snapshot(x);
     await expect(replaceWithMadeUp(owner, x.spec, { apply: true, lockTimeoutMs })).rejects.toThrow(/lock timeout/i);

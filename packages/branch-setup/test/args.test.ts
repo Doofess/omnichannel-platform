@@ -182,9 +182,33 @@ describe('a tunnel through the loopback address is not the local stack', () => {
   const REFUSE_UNKNOWN =
     'Refused: this database is not recognised as staging. Add --profile pilot to write the real pilot details, or correct SETUP_DATABASE_URL.';
 
-  it.each(TUNNELS)('chooseSpec refuses %s without --profile pilot and takes the pilot details with it', (_label, raw) => {
+  it.each(TUNNELS)('chooseSpec refuses %s without --profile pilot', (_label, raw) => {
     expect(chooseSpec(raw, undefined)).toEqual({ refusal: REFUSE_UNKNOWN });
+  });
+
+  const STAGING_USER = TUNNELS.filter(([, raw]) => decodeURIComponent(new URL(raw).username).endsWith(`.${REF}`));
+  const OTHER_USER = TUNNELS.filter(([, raw]) => !decodeURIComponent(new URL(raw).username).endsWith(`.${REF}`));
+
+  it.each(STAGING_USER)('chooseSpec refuses --profile pilot for %s, whose user is a staging role', (_label, raw) => {
+    expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: 'Refused: staging takes the made-up details (D448). Remove --profile pilot.' });
+  });
+
+  it.each(OTHER_USER)('chooseSpec takes the pilot details for %s with --profile pilot', (_label, raw) => {
     expect(chooseSpec(raw, 'pilot')).toEqual({ spec: LANDMARK });
+  });
+
+  it('refuses --profile pilot for any host whose user is a role of the staging project, in any case', () => {
+    for (const raw of [
+      `postgresql://app_operator.${REF}@127.0.0.1:6543/postgres`,
+      `postgresql://POSTGRES.${REF.toUpperCase()}@pooler.example:5432/postgres`,
+    ]) {
+      expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: 'Refused: staging takes the made-up details (D448). Remove --profile pilot.' });
+    }
+  });
+
+  it('splits the tunnel list both ways', () => {
+    expect(STAGING_USER.length).toBeGreaterThan(0);
+    expect(OTHER_USER.length).toBeGreaterThan(0);
   });
 
   it.each(TUNNELS)('checkTarget needs the confirm code for %s', (_label, raw) => {
@@ -340,8 +364,8 @@ describe('connectOptions', () => {
   const REMOTE_URL = `postgresql://postgres.${REF}@${POOLER_HOST}:5432/postgres`;
   const ssl = (raw: string) => postgres(raw, connectOptions(new URL(raw))).options.ssl;
 
-  it.each(['verify-full', 'verify-ca'])('keeps the stronger sslmode %s of a remote host', (mode) => {
-    expect(ssl(`${REMOTE_URL}?sslmode=${mode}`)).toBe(mode);
+  it.each(['verify-full', 'verify-ca'])('gives a remote host with the stronger sslmode %s the documented verify-full', (mode) => {
+    expect(ssl(`${REMOTE_URL}?sslmode=${mode}`)).toBe('verify-full');
   });
 
   it.each(['disable', 'allow', 'prefer', 'require'])('requires TLS for a remote host whose sslmode is %s', (mode) => {

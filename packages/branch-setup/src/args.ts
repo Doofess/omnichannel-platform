@@ -127,7 +127,19 @@ export function chooseSpec(url: string, profile: 'pilot' | undefined): { spec: S
     // not a URL: treated as an unrecognised database
   }
   if (isStagingTarget(url)) return profile === 'pilot' ? { refusal: REFUSE_STAGING_PILOT } : { spec: STAGING };
+  // A URL whose user is a role of the staging project (`<role>.<ref>`, the pooler's form) is staging on whatever host it
+  // reaches, a tunnel through 127.0.0.1 included: it never takes the real details either.
+  if (profile === 'pilot' && namesStagingUser(url)) return { refusal: REFUSE_STAGING_PILOT };
   return profile === 'pilot' ? { spec: LANDMARK } : { refusal: REFUSE_UNKNOWN_TARGET };
+}
+
+/** True when the URL's decoded user ends in `.<staging project ref>`; false for a URL or user that cannot be read. */
+function namesStagingUser(url: string): boolean {
+  try {
+    return decodeURIComponent(new URL(url).username).toLowerCase().endsWith(`.${STAGING_PROJECT_REF}`);
+  } catch {
+    return false;
+  }
 }
 
 /** The query keys of a database URL other than `sslmode` (see `isStagingTarget`: postgres.js would send them to the server). */
@@ -156,17 +168,17 @@ export function boundTarget(url: URL): { host: string; port: number; username: s
 /**
  * The options the three CLIs pass to postgres.js with the URL: the bound target, one connection and a connect timeout.
  * A remote target (anything `isLocalTarget` refuses) always gets TLS, whatever the URL's `sslmode` says (an explicit option
- * wins over `?sslmode=`): the URL's `verify-full` or `verify-ca` is kept, so a stronger mode is never lowered, and any
- * other value or none becomes `require` (encrypted, certificate not checked). The local stack gets no `ssl` key.
- * A kept `verify-full` or `verify-ca` connects only when Node trusts the server's CA (Supabase's is not in Node's store;
- * `NODE_EXTRA_CA_CERTS` naming its file adds it), and postgres.js checks the host name in both. Until launch item O30
- * builds that check, the env file keeps `sslmode=require`.
+ * wins over `?sslmode=`): the URL's `verify-full` or `verify-ca` becomes postgres.js's documented `verify-full` (certificate
+ * and host name checked), so a stronger mode is never lowered, and any other value or none becomes `require` (encrypted,
+ * certificate not checked). The local stack gets no `ssl` key.
+ * `verify-full` connects only when Node trusts the server's CA (Supabase's is not in Node's store; `NODE_EXTRA_CA_CERTS`
+ * naming its file adds it). Until launch item O30 builds that check, the env file keeps `sslmode=require`.
  */
 export function connectOptions(url: URL) {
   const target = boundTarget(url);
   const mode = url.searchParams.get('sslmode');
-  // postgres.js's types list only 'verify-full' beside 'require'; at runtime any other string, 'verify-ca' included, makes a verified connect.
-  const ssl = mode === 'verify-full' || mode === 'verify-ca' ? (mode as 'verify-full') : ('require' as const);
+  // Only the two values postgres.js documents: 'verify-ca' is mapped to 'verify-full', which checks at least as much.
+  const ssl = mode === 'verify-full' || mode === 'verify-ca' ? ('verify-full' as const) : ('require' as const);
   return {
     ...target,
     max: 1,

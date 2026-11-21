@@ -6402,3 +6402,26 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-155-branch-setup`, PR #171.
+
+## November 21, 2026 — Claude — Issue #155: round 2 of the review of PR #171
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `chooseSpec` refuses `--profile pilot` for a URL whose decoded user ends in `.<staging ref>` (a role of the staging project, the pooler's form) on any host, so a tunnel to staging's pooler can no longer take the real details with `--profile pilot --confirm`; `connectOptions` passes postgres.js's documented `verify-full` for both `verify-full` and `verify-ca`.
+- `packages/branch-setup/src/staging.ts`: the lock timeout is refused above 2147483647 ms too (PostgreSQL's limit), with the same message.
+- Tests: `packages/branch-setup/test/args.test.ts` (the tunnel list split into staging-role users, refused with `--profile pilot`, and others; another staging role and upper case; `verify-ca` gives `verify-full`), `tests/integration/db/staging-details.test.ts` (2147483648 ms refused).
+- `docs/DECISIONS.md` (D491 (1) and (2)), `docs/INFRASTRUCTURE.md`: the same.
+
+**Decision source**
+- `/code-review high` of the head `c2b5558e` (four findings). Fixed: the staging tunnel with `--profile pilot` (before this pull request such a tunnel took the real details with no flag at all; after round 1 it needed `--profile pilot` and `--confirm`; now it is refused); the missing upper bound (a larger value failed inside the transaction as `22023`); `verify-ca` passed as an undocumented string. Not changed: a local database on another port than 54322 counts as remote. That is D491 (2)'s ruling, it is refused before connecting (`--confirm`, or the unknown-target line), and CI sets no `DATABASE_URL`, so the tests use the 54322 default of `tests/integration/db/support/db.ts`.
+
+**Verification**
+- `vitest --project domain packages/branch-setup` `Tests 186 passed (186)`; the `staging-details`, `branch-setup-cli` and `review-demo` DB suites `Tests 86 passed (86)`. The new staging-role and upper-bound cases were written with the fix and not run against the previous head; the staging-role ones reverse an assertion that passed there (`chooseSpec(tunnel, 'pilot')` was `LANDMARK`).
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head; if it still finds something that needs a change, ask the user how to go on.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`, PR #171.
