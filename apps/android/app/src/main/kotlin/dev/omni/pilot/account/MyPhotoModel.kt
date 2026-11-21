@@ -74,9 +74,12 @@ class MyPhotoModel(
         ready = { loaded },
         canPick = { !it.busy },
         accept = { file, _ ->
-            // ATOMIC: the write starts even if the scope is cancelled first, so its finally discards the prepared file.
-            scope.launch(start = CoroutineStart.ATOMIC) { write(file) }
-            true
+            // Claimed here, under the picker's lock and before the picker clears `preparing`, so no second pick or a removal
+            // starts between this pick's end and its write. Not claimed (no member): the picker discards the file.
+            // ATOMIC: the write starts even if the scope is cancelled first, so its finally discards the file and ends busy.
+            val id = claim()
+            if (id != null) scope.launch(start = CoroutineStart.ATOMIC) { write(id, file) }
+            id != null
         },
     )
 
@@ -117,24 +120,24 @@ class MyPhotoModel(
 
     /** Removes the stored photo. */
     fun remove() {
-        // Read under the picker's lock, so the check sees one consistent pick state. A pick started after this check
-        // normally finishes after the removal and sets its photo; only one accepted while the removal is still in flight is
-        // discarded, since write() lets one run at a time.
-        val go = synchronized(picker.lock) {
+        // Checked and claimed under the picker's lock: from here the state is busy, so no pick starts until the removal ends.
+        val id = synchronized(picker.lock) {
             val s = _state.value
-            !closed && !s.busy && !s.preparing && s.cropping == null && s.photo != null
-        }
-        if (go) scope.launch { write(null) }
+            if (!closed && !s.busy && !s.preparing && s.cropping == null && s.photo != null) claim() else null
+        } ?: return
+        scope.launch(start = CoroutineStart.ATOMIC) { write(id, null) }
     }
 
-    /** Uploads [file] (null: no file, the photo is removed) and sets it. At most one write runs. */
-    private suspend fun write(file: PreparedFile?) {
-        val id = memberId
-        if (id == null || !inFlight.compareAndSet(false, true)) {
-            file?.let { uploads.prep.discard(it) }
-            return
-        }
+    /** Marks a write as running (busy) unless one already is or there is no member; called under the picker's lock. */
+    private fun claim(): String? {
+        val id = memberId ?: return null
+        if (!inFlight.compareAndSet(false, true)) return null
         _state.update { it.copy(busy = true, error = null) }
+        return id
+    }
+
+    /** Uploads [file] (null: no file, the photo is removed) and sets it, after [claim]; its finally ends the claim. */
+    private suspend fun write(id: String, file: PreparedFile?) {
         try {
             val mediaId = file?.let { uploads.batch.ensure(ActingRole.member, listOf(it)).single() }
             for (attempt in 0..1) {

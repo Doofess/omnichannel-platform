@@ -9,6 +9,12 @@ import dev.omni.pilot.upload.MediaUploader
 import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.storageClient
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -31,10 +37,10 @@ class MyPhotoModelTest {
 
     @After fun tearDown() = h.close()
 
-    private fun model() = MyPhotoModel(
+    private fun model(scope: CoroutineScope = h.scope) = MyPhotoModel(
         h.fake.api, "b1", "m1",
         DetailsUploads(h.prep, UploadBatch(MediaUploader(h.fake.api, storageClient(), "b1"))),
-        h.scope,
+        scope,
     )
 
     private fun withPhoto(json: String) =
@@ -116,6 +122,35 @@ class MyPhotoModelTest {
         assertTrue(h.fake.requestsTo("PUT", put).isEmpty())
     }
 
+    @Test fun `a prepared photo is busy before its write is dispatched, so no second pick starts in between`() = runBlocking {
+        h.fake.on("GET", member, Answer.ok(MemberPageFixtures.json(version = 6)))
+        h.fake.on("PUT", put, Answer.ok(withPhoto(MemberPageFixtures.json(version = 6))))
+        h.okPut()
+        val steps = StepDispatcher()
+        val m = model(steps.scope)
+        m.load()
+        m.photoPicked(h.gallery())
+        steps.runUntil("the crop") { m.state.value.cropping != null }
+        m.cropApplied(null)
+        steps.runUntil("the end of the preparation") { !m.state.value.preparing }
+        assertTrue("busy as soon as the preparation ends", m.state.value.busy)
+        steps.runUntil("the save") { !m.state.value.busy }
+        assertEquals(1, h.fake.requestsTo("PUT", put).size)
+        assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `a removal is busy before its write is dispatched, so no pick starts in between`() = runBlocking {
+        h.fake.on("GET", member, Answer.ok(withPhoto(MemberPageFixtures.json(version = 6))))
+        h.fake.on("PUT", put, Answer.ok(MemberPageFixtures.json(version = 7)))
+        val steps = StepDispatcher()
+        val m = model(steps.scope)
+        m.load()
+        m.remove()
+        assertTrue("busy at once", m.state.value.busy)
+        steps.runUntil("the removal") { !m.state.value.busy }
+        assertEquals(JsonNull, EditFixtures.body(h.fake.requestsTo("PUT", put).single())["photo_media_id"])
+    }
+
     @Test fun `back from the crop screen drops the copy and writes nothing`() = runBlocking {
         h.fake.on("GET", member, Answer.ok(MemberPageFixtures.json(version = 6)))
         val m = model()
@@ -128,5 +163,23 @@ class MyPhotoModelTest {
         assertTrue(h.leftovers().isEmpty())
         assertTrue(h.fake.requestsTo("PUT", put).isEmpty())
         assertFalse(m.state.value.busy)
+    }
+}
+
+/** Runs the model's coroutines one dispatch at a time on the test thread, so a test sees the state between two of them. */
+private class StepDispatcher : CoroutineDispatcher() {
+    private val queue = LinkedBlockingQueue<Runnable>()
+    val scope = CoroutineScope(SupervisorJob() + this)
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        queue.add(block)
+    }
+
+    /** Runs dispatches until [done] holds, waiting up to 5 s for each (file and network steps run on other threads). */
+    fun runUntil(what: String, done: () -> Boolean) {
+        while (!done()) {
+            val next = queue.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("timed out waiting for $what")
+            next.run()
+        }
     }
 }
