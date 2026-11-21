@@ -179,55 +179,40 @@ describe('isLocalTarget', () => {
 });
 
 describe('a tunnel through the loopback address is not the local stack', () => {
-  const REFUSE_UNKNOWN =
-    'Refused: this database is not recognised as staging. Add --profile pilot to write the real pilot details, or correct SETUP_DATABASE_URL.';
+  const REFUSE_TUNNEL =
+    "Refused: a loopback address other than the local stack (port 54322) is a tunnel, and tunnels are not supported (D491). Use the database's own address.";
+  const REFUSE_STAGING_USER = "Refused: the user is a role of the staging project, but the host is not staging's (D491). Correct SETUP_DATABASE_URL.";
 
-  it.each(TUNNELS)('chooseSpec refuses %s without --profile pilot', (_label, raw) => {
-    expect(chooseSpec(raw, undefined)).toEqual({ refusal: REFUSE_UNKNOWN });
-  });
-
-  const STAGING_USER = TUNNELS.filter(([, raw]) => decodeURIComponent(new URL(raw).username).endsWith(`.${REF}`));
-  const OTHER_USER = TUNNELS.filter(([, raw]) => !decodeURIComponent(new URL(raw).username).endsWith(`.${REF}`));
-
-  it.each(STAGING_USER)('chooseSpec refuses --profile pilot for %s, whose user is a staging role', (_label, raw) => {
-    expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: 'Refused: staging takes the made-up details (D448). Remove --profile pilot.' });
-  });
-
-  it.each(OTHER_USER)('chooseSpec refuses --profile pilot for %s, a tunnel', (_label, raw) => {
-    expect(chooseSpec(raw, 'pilot')).toEqual({
-      refusal:
-        "Refused: a loopback address other than the local stack (port 54322) is a tunnel, and tunnels are not supported (D491). Use the database's own address.",
-    });
+  // No refusal suggests a flag that is refused next: a tunnel is refused the same way with or without --profile pilot.
+  it.each(TUNNELS)('chooseSpec refuses %s with or without --profile pilot', (_label, raw) => {
+    expect(chooseSpec(raw, undefined)).toEqual({ refusal: REFUSE_TUNNEL });
+    expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: REFUSE_TUNNEL });
   });
 
   it.each([
     ['a tunnel to a direct host on 5432', 'postgresql://postgres@127.0.0.1:5432/postgres'],
     ['localhost on 6543', 'postgresql://postgres@localhost:6543/postgres'],
-  ])('chooseSpec refuses --profile pilot for %s, whose user is plain postgres', (_label, raw) => {
-    expect(chooseSpec(raw, 'pilot')).toEqual({
-      refusal:
-        "Refused: a loopback address other than the local stack (port 54322) is a tunnel, and tunnels are not supported (D491). Use the database's own address.",
-    });
+    ['another staging role on a pooler port', `postgresql://app_operator.${REF}@127.0.0.1:6543/postgres`],
+    ['the IPv6 loopback on 5432', 'postgresql://postgres@[::1]:5432/postgres'],
+  ])('chooseSpec refuses %s with or without --profile pilot', (_label, raw) => {
+    expect(chooseSpec(raw, undefined)).toEqual({ refusal: REFUSE_TUNNEL });
+    expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: REFUSE_TUNNEL });
+  });
+
+  it('refuses a staging role on a host that is not staging, with or without --profile pilot, in any case', () => {
+    for (const raw of [
+      `postgresql://postgres.${REF}@pooler.example:5432/postgres`,
+      `postgresql://POSTGRES.${REF.toUpperCase()}@aws-1-eu-central-1.pooler.supabase.com.example:5432/postgres`,
+    ]) {
+      expect(chooseSpec(raw, undefined)).toEqual({ refusal: REFUSE_STAGING_USER });
+      expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: REFUSE_STAGING_USER });
+    }
   });
 
   it('still takes the pilot details with --profile pilot for a remote host that is not staging', () => {
     expect(chooseSpec('postgresql://postgres.abcdefghijklmnopqrst@aws-1-eu-central-1.pooler.supabase.com:5432/postgres', 'pilot')).toEqual({
       spec: LANDMARK,
     });
-  });
-
-  it('refuses --profile pilot for any host whose user is a role of the staging project, in any case', () => {
-    for (const raw of [
-      `postgresql://app_operator.${REF}@127.0.0.1:6543/postgres`,
-      `postgresql://POSTGRES.${REF.toUpperCase()}@pooler.example:5432/postgres`,
-    ]) {
-      expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: 'Refused: staging takes the made-up details (D448). Remove --profile pilot.' });
-    }
-  });
-
-  it('splits the tunnel list both ways', () => {
-    expect(STAGING_USER.length).toBeGreaterThan(0);
-    expect(OTHER_USER.length).toBeGreaterThan(0);
   });
 
   it.each(TUNNELS)('checkTarget needs the confirm code for %s', (_label, raw) => {

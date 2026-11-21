@@ -6448,3 +6448,26 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-155-branch-setup`, PR #171.
+
+## November 21, 2026 — Claude — Issue #155: round 4 of the review of PR #171
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `chooseSpec` refuses every loopback address that is not the local stack with the tunnel line, with or without `--profile pilot`, and a staging role's user (`<role>.<ref>`) on a host that is not staging's with `Refused: the user is a role of the staging project, but the host is not staging's (D491). Correct SETUP_DATABASE_URL.`, with or without the flag. Before, the first refusal of both said to add `--profile pilot`, and the flag was then refused.
+- `packages/branch-setup/test/args.test.ts`: the tunnel cases (the five `TUNNELS`, plain `postgres` on 5432 and 6543, another staging role, `[::1]` on 5432) and the staging role on another host are refused the same way with and without the flag; a remote host that is not staging still takes the pilot details with it.
+- `docs/DECISIONS.md` (D491: the source column and (2)).
+
+**Decision source**
+- `/code-review high` of the head `076061a7` (four findings). The user, asked after round 4 (AskUserQuestion): "Fix it, round 5 (Recommended)" for finding 1, and "Open an issue (Recommended)" for finding 2. Fixed: a loopback address that is not the local stack was first told "Add --profile pilot", then refused with it. Not changed in this pull request: the member importer's own `--confirm` check (`packages/member-import/src/cli.ts`) treats any loopback host as local; it is older than this pull request and is now issue #172. Not changed: a tunnel that looks exactly like the local stack (loopback, port 54322, a user without a dot) counts as local; D491 says tunnels are not supported, and the commands run with the saved address. Not changed: a `verify-full` URL fails with Node's own certificate line until Node trusts Supabase's CA; the env file keeps `sslmode=require` until O30, and D491 and `docs/INFRASTRUCTURE.md` name `NODE_EXTRA_CA_CERTS`.
+- The local run of ci.yml's steps started at `076061a7` was stopped for this round, with its leftover processes stopped by PID.
+
+**Verification**
+- The new cases against the previous head's `args.ts`: `Tests 10 failed | 128 passed (138)`; with the fix `vitest --project domain packages/branch-setup` `Tests 187 passed (187)`, the three DB suites `Tests 86 passed (86)`, `tsc -p packages/branch-setup` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 5 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`, PR #171.

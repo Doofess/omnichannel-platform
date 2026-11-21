@@ -113,14 +113,17 @@ export function isStagingTarget(url: string): boolean {
 const REFUSE_STAGING_PILOT = 'Refused: staging takes the made-up details (D448). Remove --profile pilot.';
 const REFUSE_UNKNOWN_TARGET =
   'Refused: this database is not recognised as staging. Add --profile pilot to write the real pilot details, or correct SETUP_DATABASE_URL.';
-const REFUSE_TUNNEL_PILOT = `Refused: a loopback address other than the local stack (port ${LOCAL_STACK_PORT}) is a tunnel, and tunnels are not supported (D491). Use the database's own address.`;
+const REFUSE_TUNNEL = `Refused: a loopback address other than the local stack (port ${LOCAL_STACK_PORT}) is a tunnel, and tunnels are not supported (D491). Use the database's own address.`;
+const REFUSE_STAGING_USER_ELSEWHERE =
+  "Refused: the user is a role of the staging project, but the host is not staging's (D491). Correct SETUP_DATABASE_URL.";
 
 /**
  * Which details `branch-setup` writes when no spec is passed (D448). The local stack gets the real pilot details, with or
  * without the flag. The staging project gets the made-up ones, and `--profile pilot` there is refused. Any other database
  * is refused unless `--profile pilot` says the real details are meant, so a staging database under a new project id or a
- * mistyped URL never receives them by default. A loopback address that is not the local stack is a tunnel (D491): it is
- * refused with the flag too, since the database that takes the real details (production) is reached by its own address.
+ * mistyped URL never receives them by default. Two kinds of URL are refused with or without the flag (D491), so no
+ * refusal suggests a flag that is refused next: a loopback address that is not the local stack (a tunnel; the database
+ * that takes the real details, production, is reached by its own address), and a staging role's user on another host.
  */
 export function chooseSpec(url: string, profile: 'pilot' | undefined): { spec: SetupSpec } | { refusal: string } {
   let parsed: URL | null = null;
@@ -131,11 +134,11 @@ export function chooseSpec(url: string, profile: 'pilot' | undefined): { spec: S
   }
   if (parsed !== null && isLocalTarget(parsed)) return { spec: LANDMARK };
   if (isStagingTarget(url)) return profile === 'pilot' ? { refusal: REFUSE_STAGING_PILOT } : { spec: STAGING };
-  // A URL whose user is a role of the staging project (`<role>.<ref>`, the pooler's form) is staging on whatever host it
-  // reaches, a tunnel through 127.0.0.1 included: it never takes the real details either.
-  if (profile === 'pilot' && namesStagingUser(url)) return { refusal: REFUSE_STAGING_PILOT };
-  // Any other tunnel, such as one to a project's direct host on another port, where the user is plain `postgres`.
-  if (profile === 'pilot' && parsed !== null && isLocalHost(parsed.hostname)) return { refusal: REFUSE_TUNNEL_PILOT };
+  // Any tunnel: to a pooler (`<role>.<ref>`) or to a project's direct host on another port (plain `postgres`).
+  if (parsed !== null && isLocalHost(parsed.hostname)) return { refusal: REFUSE_TUNNEL };
+  // A role of the staging project (`<role>.<ref>`, the pooler's form) is staging on whatever host it reaches: it never takes
+  // the real details, and the made-up ones go only to the recognised staging address.
+  if (namesStagingUser(url)) return { refusal: REFUSE_STAGING_USER_ELSEWHERE };
   return profile === 'pilot' ? { spec: LANDMARK } : { refusal: REFUSE_UNKNOWN_TARGET };
 }
 
