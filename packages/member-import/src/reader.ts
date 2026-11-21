@@ -1,20 +1,17 @@
 import type ExcelJS from 'exceljs';
 import { loadWorkbook } from './xlsx-io.js';
 import { normaliseText, readCell, type CellRead } from './cells.js';
-import { DATA_FIRST_ROW, MEMBER_COLUMNS, PACKAGE_COLUMNS, SHEET, type Column } from './template-v1.js';
-import { MEMBER_COLUMNS_V2 } from './template-v2.js';
+import { DATA_FIRST_ROW, PACKAGE_COLUMNS, SHEET, type Column } from './template-v1.js';
 import { MEMBER_COLUMNS_V3 } from './template-v3.js';
 
-/**
- * The template versions the reader accepts: 1 (one `full_name` column), 2 (`name_he` and `name_en`) and 3 (also `gender`,
- * `birth_date` and `email`). Rows of versions 1 and 2 have no cells for the new columns; validation refuses each of them.
- */
-export const READABLE_VERSIONS = [1, 2, 3] as const;
-export type TemplateVersion = (typeof READABLE_VERSIONS)[number];
+/** The one template version the reader reads: 3, with `name_he`, `name_en`, `gender` (required in every row, D468), `birth_date` and `email`. */
+export const CURRENT_VERSION = 3;
+export type TemplateVersion = typeof CURRENT_VERSION;
 
-/** The Members sheet columns of a version. A file must have exactly this set, so a version 2 file with `full_name`, or a version 3 file without `gender`, is refused. */
-const memberColumns = (version: TemplateVersion): readonly Column[] =>
-  version === 1 ? MEMBER_COLUMNS : version === 2 ? MEMBER_COLUMNS_V2 : MEMBER_COLUMNS_V3;
+/** What the operator is told when a file of an older version is refused. */
+export const OUTDATED_HINT =
+  `Gender is required in every row, so a version ${CURRENT_VERSION} file is needed: ` +
+  'write a new template with "member-import template --out <file>" and copy the rows into it.';
 
 export type ImportFileErrorCode =
   | 'not_a_workbook'
@@ -91,20 +88,23 @@ function readRows(ws: ExcelJS.Worksheet, columns: readonly Column[]): RawRow[] {
   return rows;
 }
 
+/**
+ * Versions 1 and 2 cannot carry the required gender, so such a file is refused once, as a file (`template_outdated`),
+ * before any column is read. Anything that is none of 1, 2, 3 is `template_version`.
+ */
 function checkVersion(ws: ExcelJS.Worksheet): TemplateVersion {
   const read = readCell(ws.getCell('B1').value);
   const version = read.kind === 'number' ? read.value : read.kind === 'text' ? Number(read.text) : NaN;
-  const known = READABLE_VERSIONS.find((v) => v === version);
-  if (known === undefined) {
-    throw new ImportFileError(
-      'template_version',
-      `This template version is not supported (expected ${READABLE_VERSIONS.join(' or ')}).`,
-    );
+  if (version === 1 || version === 2) {
+    throw new ImportFileError('template_outdated', `This file uses template version ${version}. ${OUTDATED_HINT}`);
   }
-  return known;
+  if (version !== CURRENT_VERSION) {
+    throw new ImportFileError('template_version', `This template version is not supported (expected ${CURRENT_VERSION}).`);
+  }
+  return CURRENT_VERSION;
 }
 
-/** Reads the three sheets of a version 1, 2 or 3 workbook into raw cells, by column key. Rows whose mapped cells are all blank are skipped. */
+/** Reads the three sheets of a version 3 workbook into raw cells, by column key. Rows whose mapped cells are all blank are skipped. */
 export async function readWorkbook(bytes: Uint8Array): Promise<RawWorkbook> {
   let wb: ExcelJS.Workbook;
   try {
@@ -123,27 +123,7 @@ export async function readWorkbook(bytes: Uint8Array): Promise<RawWorkbook> {
   const templateVersion = checkVersion(info);
   return {
     templateVersion,
-    members: readRows(members, memberColumns(templateVersion)),
+    members: readRows(members, MEMBER_COLUMNS_V3),
     packages: readRows(packages, PACKAGE_COLUMNS),
   };
-}
-
-/** The version a filled file must have: the only one with the `gender` column, which every row needs (D468). */
-export const CURRENT_VERSION: TemplateVersion = 3;
-
-/** What the operator is told when a file of an older version is refused. */
-export const OUTDATED_HINT =
-  `Gender is required in every row, so a version ${CURRENT_VERSION} file is needed: ` +
-  'write a new template with "member-import template --out <file>" and copy the rows into it.';
-
-/**
- * `readWorkbook` for the commands that take a filled file. A version 1 or 2 file still parses, but none of its rows could
- * pass validation, so it is refused once, as a file (`template_outdated`), instead of row by row.
- */
-export async function readCurrentWorkbook(bytes: Uint8Array): Promise<RawWorkbook> {
-  const raw = await readWorkbook(bytes);
-  if (raw.templateVersion !== CURRENT_VERSION) {
-    throw new ImportFileError('template_outdated', `This file uses template version ${raw.templateVersion}. ${OUTDATED_HINT}`);
-  }
-  return raw;
 }

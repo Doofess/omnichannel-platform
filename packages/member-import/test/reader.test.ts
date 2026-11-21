@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { readCurrentWorkbook, readWorkbook } from '../src/reader.js';
-import { MEMBER_COLUMNS, SHEET } from '../src/template-v1.js';
-import { MEMBER_COLUMNS_V2 } from '../src/template-v2.js';
-import { MEMBER_COLUMNS_V3 } from '../src/template-v3.js';
-import { buildWorkbook, syntheticMobile } from './support/workbook.js';
+import { OUTDATED_HINT, readWorkbook } from '../src/reader.js';
+import { SHEET } from '../src/template-v1.js';
+import { MEMBER_COLUMNS_V3 } from '../src/template-v3.js';import { buildWorkbook, syntheticMobile } from './support/workbook.js';
 
-const col = (key: string): number => MEMBER_COLUMNS.findIndex((c) => c.key === key) + 1;
-const col2 = (key: string): number => MEMBER_COLUMNS_V2.findIndex((c) => c.key === key) + 1;
-const col3 = (key: string): number => MEMBER_COLUMNS_V3.findIndex((c) => c.key === key) + 1;
+const col = (key: string): number => MEMBER_COLUMNS_V3.findIndex((c) => c.key === key) + 1;
 const member = (n: number, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
   client_id: String(1000 + n),
   full_name: `מנוי בדיקה ${n}`,
@@ -29,29 +25,18 @@ describe('readWorkbook', () => {
     await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'sheet_missing' });
   });
 
-  it('accepts_v1_v2_and_v3', async () => {
-    const v1 = await readWorkbook(await buildWorkbook([member(1)], [], { version: 1 }));
-    expect(v1.templateVersion).toBe(1);
-    expect(v1.members[0]!.cells.full_name).toEqual({ kind: 'text', text: 'מנוי בדיקה 1' });
-    expect(v1.members[0]!.cells.name_he).toBeUndefined();
-
-    const v2 = await readWorkbook(
-      await buildWorkbook([{ client_id: '1001', name_he: 'דנה לוי', name_en: 'Dana Levi', phone: syntheticMobile(1).local, active: 'פעיל' }], [], {
-        version: 2,
-      }),
-    );
-    expect(v2.templateVersion).toBe(2);
-    expect(v2.members[0]!.cells.name_he).toEqual({ kind: 'text', text: 'דנה לוי' });
-    expect(v2.members[0]!.cells.name_en).toEqual({ kind: 'text', text: 'Dana Levi' });
-    expect(v2.members[0]!.cells.full_name).toBeUndefined();
-    expect(v2.members[0]!.cells.phone).toEqual({ kind: 'text', text: syntheticMobile(1).local });
+  it('reads_the_current_template', async () => {
+    const read = await readWorkbook(await buildWorkbook([member(1)], []));
+    expect(read.templateVersion).toBe(3);
+    expect(read.members[0]!.cells.name_he).toEqual({ kind: 'text', text: 'מנוי בדיקה 1' });
+    expect(read.members[0]!.cells.full_name).toBeUndefined();
+    expect(read.members[0]!.cells.phone).toEqual({ kind: 'text', text: syntheticMobile(1).local });
   });
 
   it('a_v3_file_reads_with_gender_birth_date_and_email', async () => {
     const bytes = await buildWorkbook(
       [{ client_id: '1001', name_he: 'דנה לוי', gender: 'נקבה', birth_date: '15/05/1990', email: 'dana@example.com', phone: syntheticMobile(1).local, active: 'פעיל' }],
       [],
-      { version: 3 },
     );
     const v3 = await readWorkbook(bytes);
     expect(v3.templateVersion).toBe(3);
@@ -61,26 +46,13 @@ describe('readWorkbook', () => {
     expect(v3.members[0]!.cells.phone).toEqual({ kind: 'text', text: syntheticMobile(1).local });
   });
 
-  it('a_v1_or_v2_file_has_no_gender_birth_date_or_email_cells', async () => {
-    const v1 = await readWorkbook(await buildWorkbook([member(1)], [], { version: 1 }));
-    const v2 = await readWorkbook(
-      await buildWorkbook([{ client_id: '1001', name_he: 'דנה', phone: syntheticMobile(1).local, active: 'פעיל' }], [], { version: 2 }),
-    );
-    for (const read of [v1, v2]) {
-      expect(read.members[0]!.cells.gender).toBeUndefined();
-      expect(read.members[0]!.cells.birth_date).toBeUndefined();
-      expect(read.members[0]!.cells.email).toBeUndefined();
-    }
-  });
-
-  it('a_v3_file_without_one_of_the_three_new_columns_is_refused', async () => {
-    for (const key of ['gender', 'birth_date', 'email']) {
+  it('a_v3_file_without_one_of_its_name_or_new_columns_is_refused', async () => {
+    for (const key of ['name_he', 'name_en', 'gender', 'birth_date', 'email']) {
       const bytes = await buildWorkbook([], [], {
-        version: 3,
         edit: (wb) => {
           const ws = wb.getWorksheet(SHEET.members)!;
-          ws.getCell(2, col3(key)).value = null;
-          ws.getCell(1, col3(key)).value = null;
+          ws.getCell(2, col(key)).value = null;
+          ws.getCell(1, col(key)).value = null;
         },
       });
       await expect(readWorkbook(bytes), key).rejects.toMatchObject({ code: 'header_mismatch' });
@@ -89,21 +61,8 @@ describe('readWorkbook', () => {
 
   it('a_v3_label_that_does_not_match_its_key_is_refused', async () => {
     const bytes = await buildWorkbook([], [], {
-      version: 3,
       edit: (wb) => {
-        wb.getWorksheet(SHEET.members)!.getCell(1, col3('gender')).value = 'אימייל';
-      },
-    });
-    await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'header_mismatch' });
-  });
-
-  it('a_v2_file_with_a_v3_column_is_refused', async () => {
-    const bytes = await buildWorkbook([], [], {
-      version: 2,
-      edit: (wb) => {
-        const ws = wb.getWorksheet(SHEET.members)!;
-        ws.getCell(2, MEMBER_COLUMNS_V2.length + 1).value = 'gender';
-        ws.getCell(1, MEMBER_COLUMNS_V2.length + 1).value = 'מגדר';
+        wb.getWorksheet(SHEET.members)!.getCell(1, col('gender')).value = 'אימייל';
       },
     });
     await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'header_mismatch' });
@@ -116,53 +75,17 @@ describe('readWorkbook', () => {
     await expect(readWorkbook(zero)).rejects.toMatchObject({ code: 'template_version' });
   });
 
-  it('a_v2_file_that_still_has_full_name_is_refused', async () => {
-    const bytes = await buildWorkbook([], [], {
-      version: 2,
-      edit: (wb) => {
-        const ws = wb.getWorksheet(SHEET.members)!;
-        // A version 2 file whose name_en column was turned back into the old full_name column.
-        ws.getCell(2, col2('name_en')).value = 'full_name';
-        ws.getCell(1, col2('name_en')).value = 'שם מלא';
-      },
-    });
-    await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'header_mismatch' });
-  });
-
-  it('a_v2_file_without_one_of_the_two_name_columns_is_refused', async () => {
-    for (const key of ['name_he', 'name_en']) {
-      const bytes = await buildWorkbook([], [], {
-        version: 2,
-        edit: (wb) => {
-          const ws = wb.getWorksheet(SHEET.members)!;
-          ws.getCell(2, col2(key)).value = null;
-          ws.getCell(1, col2(key)).value = null;
-        },
+  it('refuses_a_v1_and_a_v2_file_as_outdated', async () => {
+    // D468: gender is required in every row and only version 3 has the column, so an older file is refused once, as a file.
+    for (const version of [1, 2]) {
+      const bytes = await buildWorkbook([], [], { version });
+      await expect(readWorkbook(bytes), `v${version}`).rejects.toMatchObject({
+        name: 'ImportFileError',
+        code: 'template_outdated',
+        message: expect.stringContaining(OUTDATED_HINT),
       });
-      await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'header_mismatch' });
+      await expect(readWorkbook(bytes), `v${version}`).rejects.toThrow(`This file uses template version ${version}. `);
     }
-  });
-
-  it('a_v1_file_with_the_v2_name_columns_is_refused', async () => {
-    const bytes = await buildWorkbook([], [], {
-      version: 1,
-      edit: (wb) => {
-        const ws = wb.getWorksheet(SHEET.members)!;
-        ws.getCell(2, MEMBER_COLUMNS.length + 1).value = 'name_he';
-        ws.getCell(1, MEMBER_COLUMNS.length + 1).value = 'שם מלא בעברית';
-      },
-    });
-    await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'header_mismatch' });
-  });
-
-  it('a_v2_label_that_does_not_match_its_key_is_refused', async () => {
-    const bytes = await buildWorkbook([], [], {
-      version: 2,
-      edit: (wb) => {
-        wb.getWorksheet(SHEET.members)!.getCell(1, col2('name_he')).value = 'שם מלא באנגלית';
-      },
-    });
-    await expect(readWorkbook(bytes)).rejects.toMatchObject({ code: 'header_mismatch' });
   });
 
   it('refuses_a_label_that_does_not_match_its_key', async () => {
@@ -177,7 +100,7 @@ describe('readWorkbook', () => {
   it('refuses_an_unknown_missing_or_duplicate_key', async () => {
     const unknown = await buildWorkbook([], [], {
       edit: (wb) => {
-        wb.getWorksheet(SHEET.members)!.getCell(2, MEMBER_COLUMNS.length + 1).value = 'shoe_size';
+        wb.getWorksheet(SHEET.members)!.getCell(2, MEMBER_COLUMNS_V3.length + 1).value = 'shoe_size';
       },
     });
     await expect(readWorkbook(unknown)).rejects.toMatchObject({ code: 'header_mismatch' });
@@ -190,8 +113,8 @@ describe('readWorkbook', () => {
     const duplicate = await buildWorkbook([], [], {
       edit: (wb) => {
         const ws = wb.getWorksheet(SHEET.members)!;
-        ws.getCell(2, col('phone')).value = 'full_name';
-        ws.getCell(1, col('phone')).value = ws.getCell(1, col('full_name')).value;
+        ws.getCell(2, col('phone')).value = 'name_he';
+        ws.getCell(1, col('phone')).value = ws.getCell(1, col('name_he')).value;
       },
     });
     await expect(readWorkbook(duplicate)).rejects.toMatchObject({ code: 'header_mismatch' });
@@ -202,15 +125,15 @@ describe('readWorkbook', () => {
       edit: (wb) => {
         const ws = wb.getWorksheet(SHEET.members)!;
         for (let r = 1; r <= 4; r++) {
-          const a = ws.getCell(r, col('full_name')).value;
-          ws.getCell(r, col('full_name')).value = ws.getCell(r, col('phone')).value;
+          const a = ws.getCell(r, col('name_he')).value;
+          ws.getCell(r, col('name_he')).value = ws.getCell(r, col('phone')).value;
           ws.getCell(r, col('phone')).value = a;
         }
       },
     });
     const wb = await readWorkbook(bytes);
     expect(wb.members.map((r) => r.rowNumber)).toEqual([3, 4]);
-    expect(wb.members[0]!.cells.full_name).toEqual({ kind: 'text', text: 'מנוי בדיקה 1' });
+    expect(wb.members[0]!.cells.name_he).toEqual({ kind: 'text', text: 'מנוי בדיקה 1' });
     expect(wb.members[0]!.cells.phone).toEqual({ kind: 'text', text: syntheticMobile(1).local });
     expect(wb.members[1]!.cells.phone).toEqual({ kind: 'text', text: syntheticMobile(2).local });
   });
@@ -218,7 +141,7 @@ describe('readWorkbook', () => {
   it('skips_preformatted_blank_rows', async () => {
     const bytes = await buildWorkbook([member(1)], [], {
       edit: (wb) => {
-        wb.getWorksheet(SHEET.members)!.getCell(9, col('full_name')).value = '  ';
+        wb.getWorksheet(SHEET.members)!.getCell(9, col('name_he')).value = '  ';
       },
     });
     const wb = await readWorkbook(bytes);
@@ -239,7 +162,7 @@ describe('readWorkbook', () => {
       [],
     );
     const { members } = await readWorkbook(bytes);
-    expect(members[0]!.cells.full_name).toEqual({ kind: 'text', text: 'מנוי בדיקה א' });
+    expect(members[0]!.cells.name_he).toEqual({ kind: 'text', text: 'מנוי בדיקה א' });
     expect(members[0]!.cells.client_id).toEqual({ kind: 'text', text: '01234' });
     expect(members[0]!.cells.phone).toEqual({ kind: 'text', text: '0500001234' });
   });
@@ -247,8 +170,8 @@ describe('readWorkbook', () => {
   it('strips_bidi_marks_and_nbsp', async () => {
     const bytes = await buildWorkbook([member(1, { active: '‏פעיל‏' })], [], {
       edit: (wb) => {
-        const cell = wb.getWorksheet(SHEET.members)!.getCell(1, col('full_name'));
-        cell.value = `${String(cell.value)} `;
+        const cell = wb.getWorksheet(SHEET.members)!.getCell(1, col('name_he'));
+        cell.value = `${String(cell.value)} `;
       },
     });
     const { members } = await readWorkbook(bytes);
@@ -270,30 +193,5 @@ describe('readWorkbook', () => {
     expect(members[0]!.cells.trainer_no).toEqual({ kind: 'number', value: 12 });
     expect(members[0]!.cells.membership_expires_on).toEqual({ kind: 'date', date: new Date(Date.UTC(2026, 1, 28)) });
     expect(members[0]!.cells.consultant_no).toEqual({ kind: 'error' });
-  });
-});
-
-describe('readCurrentWorkbook', () => {
-  it('refuses_a_v1_and_a_v2_file_as_outdated', async () => {
-    // D468: gender is required in every row and only version 3 has the column, so an older file is refused once, as a file.
-    for (const version of [1, 2]) {
-      const bytes = await buildWorkbook([], [], { version });
-      await expect(readCurrentWorkbook(bytes), `v${version}`).rejects.toMatchObject({
-        name: 'ImportFileError',
-        code: 'template_outdated',
-      });
-    }
-  });
-
-  it('reads_a_v3_file', async () => {
-    const read = await readCurrentWorkbook(await buildWorkbook([], [], { version: 3 }));
-    expect(read.templateVersion).toBe(3);
-  });
-
-  it('keeps_the_other_file_errors', async () => {
-    await expect(readCurrentWorkbook(new Uint8Array([1, 2, 3, 4]))).rejects.toMatchObject({ code: 'not_a_workbook' });
-    await expect(readCurrentWorkbook(await buildWorkbook([], [], { version: 4 }))).rejects.toMatchObject({
-      code: 'template_version',
-    });
   });
 });

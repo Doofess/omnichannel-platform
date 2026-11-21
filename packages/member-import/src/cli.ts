@@ -10,7 +10,7 @@ import { assertOperatorLogin, branchOf, openOperator, withOperator, type Operato
 import { computeDigest } from './digest.js';
 import { ImportCliError, exitCodeOf, formatError } from './output.js';
 import { assertOutsideRepo, reportDir } from './paths.js';
-import { ImportFileError, OUTDATED_HINT, readCurrentWorkbook } from './reader.js';
+import { ImportFileError, OUTDATED_HINT, readWorkbook } from './reader.js';
 import { writeReport } from './report.js';
 import {
   batchStatus,
@@ -158,7 +158,7 @@ async function runStage(args: readonly string[], env: NodeJS.ProcessEnv, io: Cli
 
   await withConnection(url, async (sql) => {
     const bytes = await readInput(file);
-    const raw = await readCurrentWorkbook(bytes);
+    const raw = await readWorkbook(bytes);
     const checksum = createHash('sha256').update(bytes).digest();
     const ctx = await scopeOf(sql, operatorId, branchId);
     const memberRows = raw.members.map((r) => r.rowNumber);
@@ -211,7 +211,7 @@ async function runValidate(args: readonly string[], env: NodeJS.ProcessEnv, io: 
       const meta = await lockBatch(tx, batchId);
       if (meta.state === 'applied') throw new ImportCliError('IMPORT_ALREADY_EXISTS');
       if (meta.checksumHex !== checksumHex) throw new ImportCliError('CHECKSUM_MISMATCH');
-      const raw = await readCurrentWorkbook(bytes);
+      const raw = await readWorkbook(bytes);
       // Rows of an approved batch are frozen: the approval goes first, and the batch must be approved again.
       if (meta.approvedDigestHex !== null) await withdrawApproval(tx, batchId);
 
