@@ -6069,3 +6069,159 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/sign-in-details-leftovers`, PR #166.
+
+## November 21, 2026 — Claude — PR #166: the hand check after the merge
+
+**Changed**
+- Nothing in the repository. The results are a comment on issue #165.
+
+**Decision source**
+- The user asked for the hand check of PR #166 (issue #164, D486-D489) after its merge.
+
+**Verification**
+- November 21, 2026, main `d5f79711`: the Android debug app on the `omni_pixel` emulator and the Windows app built from source, both against the local stack with `VERIFY_MODE=dev` and the `seed:local` data. Every check passed and no code changed.
+- Android: the first-sign-in form opens for a manager, a trainer, a consultant and a member; the birth date sample reads "DD/MM/YYYY" under Hebrew; the typed text comes back after a real process kill (`adb shell am kill`, tried twice); a draft does not follow to another account; the required notes show and nothing is sent; a saved member form shows on Windows at once; a photo set for the first time shows after a minute and a change of the search text.
+- Windows: the form opens after the code and the PIN; the member pane's email line copies without direction marks; the late photo shows as on the phone.
+- Confirmed as written on issue #165: a photo taken away after the list loaded keeps showing. Not reachable by hand: "No name yet" in My details (the database refuses a nameless staff row, and a nameless person is sent to the details form).
+- Not checked: certificates, the form's photo crop, the camera path, English on the phone, dark mode.
+
+**Open questions**
+- None.
+
+**Next action**
+- The leftovers of issue #165 (the next entry).
+
+**Commit or PR**
+- None (no change).
+
+## November 21, 2026 — Claude — Issue #165: the leftovers that have an effect
+
+**Changed**
+- `supabase/migrations/20261121000400_media_row_rules.sql`: `app.guard_media_update` lets the API change `byte_size` and `attached_at` only in the move to `attached` and `retired_at` only in the move to `retired`; the staff arm of `media_objects_update` stops at member photo rows. Tests in `tests/integration/db/media-photo-guards.test.ts`.
+- `apps/android/.../members/MemberPhotos.kt` and `apps/desktop/src/renderer/members/MemberList.tsx`: every id is asked again after a minute, an answered call replaces the pictures of its own ids, a failed call changes nothing; the Windows minute runs on `performance.now()`. Tests in `MemberPhotosTest.kt` and `memberCard.test.tsx`.
+- `apps/android/.../onboarding/DetailsFormModel.kt`: `DetailsDraft.base` and `detailsBase`; a draft of another base is ignored, and a saved draft without a base is not restored. Tests in `DetailsFormModelTest.kt`.
+- `packages/member-import`: `readWorkbook` reads version 3 only and refuses versions 1 and 2 (`template_outdated`); `readCurrentWorkbook`, `READABLE_VERSIONS`, `fullName` and the version 1 branch of `personNames` are removed with their tests and the `rawV1` and `rawV2` fixtures; `fixture-digest.test.ts` pins the digest of the version 3 fixture.
+- `scripts/gate.sh` reads the local stack's keys when unset; `apps/api/test/sign-in-real.test.ts` builds its app in a hook.
+- `docs/DECISIONS.md` (the Issue #165 note, a sentence on the D444 row), `docs/pilot/DATA_MODEL_AND_API.md` (the reader reads version 3 only), `docs/STATUS.md`, the plan `docs/superpowers/plans/2026-11-21-issue-165-leftovers.md`.
+
+**Decision source**
+- The user, 2026-11-21: "go with 165", after the recommendation of one pull request with the leftovers that have an effect, without the lock-order lines. The details draft and the Windows clock come from the first comment on the issue and were added by Claude as lines with an effect. The rulings in the note are Claude's (implementation, not new rules).
+
+**Verification**
+- Seen failing first, then passing: the three new guard and policy tests (`Tests 3 failed | 14 passed (17)`, then `17 passed (17)`); the five photo tests on the phone and the six on Windows; the five draft tests (as compile errors); the refusal of a version 1 and 2 file by `readWorkbook`; `sign-in-real.test.ts` without a key (`Error: supabaseKey is required`, then `4 skipped`, exit 0; with the stack's key `4 passed`).
+- Android and Windows were built by one worker, the database rules by a second, the importer by a third (Sonnet workers; the main session read each diff and ran the checks).
+- After `npx supabase db reset`, the full gate with Android:
+- `typecheck ok`; db `Test Files 88 passed (88)`, `Tests 1650 passed (1650)`; api `Test Files 112 passed (112)`, `Tests 2039 passed (2039)` (with the stack's keys read by the script, so the local Auth suites ran); domain `Test Files 60 passed (60)`, `Tests 1294 passed (1294)`; desktop `Test Files 110 passed (110)`, `Tests 1604 passed (1604)`; hooks `tests 228`, `fail 0`.
+  - Android: `android: 2642 tests passed`, the debug APK built, `drift ok`, `kotlin models ok`, `strings ok`, `calendar vectors ok`. `gate exit 0`.
+- Not done: a hand check on the emulator or the Windows build of the photo recheck and of the draft.
+
+**Open questions**
+- None new. The lines left on issue #165 are listed in the note (item 8).
+
+**Next action**
+- The pre-merge review of the pull request, then the user's word on the merge (CI is blocked by billing). The migration joins the list that waits for staging.
+
+**Commit or PR**
+- Branch `fix/issue-165-leftovers`.
+
+## November 21, 2026 — Claude — Issue #165: the pre-merge review of PR #167
+
+**Changed**
+- `packages/member-import/src/template-v1.ts`, `template-v2.ts`, `template-v3.ts`: the doc comments say the reader refuses versions 1 and 2 (`template_outdated`) and reads version 3 only; they still said it read the old versions.
+- `packages/member-import/test/reader.test.ts`: two imports that had ended up on one line are on two.
+
+**Decision source**
+- `/code-review high` of the pull request's head `dd1642a3` (seven findings); the triage is Claude's and is recorded on the pull request. Fixed: the stale comments and the import line. Not changed, each for a reason in the code:
+  - A fresh signed link at every recheck: both clients key the picture cache on the member id and the link's path (`MemberCard.kt`, `photoRef` in `MemberCard.tsx`), so a re-signed link shows the cached picture without a load; a replaced photo has a new media id and so a new path.
+  - An older photos answer landing after a newer one: a second call for an id starts only a minute after the first, each call is cut at 30 s, and a reset drops the answers from before it.
+  - The 32-bit draft base: a changed set of details matches it about once in 2^32, and the restored text then shows in the form before Save.
+  - A saved draft whose restore gives null: Compose keeps no draft (the state starts as `null`), covered by `a saved draft without a base is not restored`.
+  - The staff arm stopping at member photo rows: no staff path calls `retireMedia` or `attachMedia` on them; `setMyPhoto` refuses every role but member, and `app.set_member_photo` retires the old pair.
+
+**Verification**
+- `@omni/member-import`: `Test Files 9 passed (9)`, `Tests 241 passed (241)`; `tsc --noEmit` reports nothing.
+- Only comments and one import line changed, so the full gate was not run again (the previous entry has the last full run).
+
+**Open questions**
+- None.
+
+**Next action**
+- The review of the new head, then the user's word on the merge (CI is blocked by billing).
+
+**Commit or PR**
+- Branch `fix/issue-165-leftovers`, PR #167.
+
+## November 21, 2026 — Claude — Issue #165: round 2 of the review of PR #167
+
+**Changed**
+- `supabase/migrations/20261121000400_media_row_rules.sql`: the member arm of `media_objects_update` checks `state = 'attached'`, so a member attaches their own photo rows and never retires them; the retire of the photo in a slot comes only from `app.set_member_photo`.
+- `tests/integration/db/media-photo-guards.test.ts`: the #164 test no longer has the member retire their own upload (staff still attach and retire); a new test has a member's retire of their slotted photo and its small version refused (`42501`) with both rows and the slot as they were.
+- `docs/DECISIONS.md` (item 5 of the Issue #165 note), `docs/STATUS.md` (the #165 line).
+
+**Decision source**
+- `/code-review high` of the head `d3ddb9e7` (five findings). Its first, from #164, was that a member could still retire the photo in their own slot; the user chose "Tighten in this PR" (2026-11-21, AskUserQuestion, the recommended option) and "Admin bypass after local CI" for the merge. Not changed, each for a reason in the code:
+  - The account version in the draft base: ruling R3 of the plan, covered by `a draft of an older account version is ignored`; the text is lost only after a process death during the form and an account change in that window, which is the safe side.
+  - The fixed number in `the base is the same in every process`: it is what pins the base across processes (the comment above it says so), and the Android run passed with it.
+  - The gate's local Auth suites: running them as CI does is the change; the gate prints a line when they skip, and the db suite already uses the same shared stack.
+  - New photo entries at every recheck: the recheck runs only on a change of the list, which re-renders the cards anyway, and the picture cache is keyed on the path, so nothing loads again.
+
+**Verification**
+- Seen failing first: `a member cannot retire their own photo row` (`promise resolved "[]" instead of rejecting`, `Tests 1 failed | 17 passed (18)`); after the migration change and `npx supabase db reset`, `Tests 18 passed (18)`.
+- The local run of ci.yml's steps on this code: in the pull request comment before the merge.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head, then the merge by admin bypass after the local CI results are posted.
+
+**Commit or PR**
+- Branch `fix/issue-165-leftovers`, PR #167.
+
+## November 21, 2026 — Claude — Issue #165: round 3 of the review of PR #167
+
+**Changed**
+- `supabase/migrations/20261121000400_media_row_rules.sql`: the header says three rules, as it lists.
+
+**Decision source**
+- `/code-review high` of the head `157ee6f1` (five findings). The user chose "Header fix, round 4" (2026-11-21, AskUserQuestion, the recommended option): fix the header, leave the draft as it is. Not changed, each for a reason in the code:
+  - The draft stamped with the base of the account read again after a conflict: `take` (on main, unchanged) keeps every field that is not locked, and the retry after that read sends them, so the draft brings back what the live form would have saved.
+  - A member photo row retired by the API outside `app.set_member_photo`: no such path; `retireMedia` has only staff callers, a member's attach leaves the row attached, and the API suite (with the member photo routes) passes against the tightened policy.
+  - An older photos answer on Windows landing after a newer one: a second call for an id starts only a minute after the first, and every call is cut at 30 s by the API client.
+  - The gate's keys: they are the local stack's published defaults, exported to every step as CI does, and the previous full gate ran the local Auth suites with them.
+
+**Verification**
+- The local run of ci.yml's steps on `157ee6f1`'s code: typecheck and test:hooks exit 0; domain `Tests 1294 passed (1294)`; desktop `Tests 1604 passed (1604)`; db `Tests 1651 passed (1651)`; api `Tests 2039 passed (2039)`.
+- This round changes one comment line only.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 4 of the review on the new head, then the merge by admin bypass with the local results posted.
+
+**Commit or PR**
+- Branch `fix/issue-165-leftovers`, PR #167.
+
+## November 21, 2026 — Claude — Issue #165: round 4 of the review of PR #167
+
+**Changed**
+- `docs/FRONTEND_PLAN.md` (member list cards, D471): the photos line describes the one-minute recheck and the rule that an answered call is the truth for its ids; it still said photos were fetched once per page.
+
+**Decision source**
+- `/code-review high` of the head `f79758fa` (five findings). The user chose "Fix the doc line, round 5" (2026-11-21, AskUserQuestion, the recommended option). Not changed, each for a reason in the code:
+  - The draft base after a conflict: the user kept it in round 3, for the reason in that entry.
+  - The fixed number in `the base is the same in every process` and the gate's keys: as in round 2.
+  - The `performance.now` spy in the Windows recheck tests' `setup`: it stays only when `setup` itself throws, and that test's failure is still the one reported.
+
+**Verification**
+- Documents only; the local CI results of the previous entry stand for the code.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 5 of the review on the new head, then the merge by admin bypass with the local results posted.
+
+**Commit or PR**
+- Branch `fix/issue-165-leftovers`, PR #167.

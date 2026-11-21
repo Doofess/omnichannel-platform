@@ -5,7 +5,7 @@ import { CODE_TEXT, FIELD_LABELS, REPORT_SHEETS, reasonText } from '../src/repor
 import { writeReport } from '../src/report.js';
 import { validateWorkbook } from '../src/validate.js';
 import { loadWorkbook } from '../src/xlsx-io.js';
-import { ctx, member, memberV2, pkg, raw, rawV1, staff } from './support/raw.js';
+import { ctx, member, memberV2, pkg, raw, staff } from './support/raw.js';
 
 const DIGEST = 'abcd' + '0123456789'.repeat(5) + '0123456789abcdef'.slice(0, 6) + '1234';
 const BATCH = '11111111-1111-4111-8111-111111111111';
@@ -52,8 +52,8 @@ describe('report text', () => {
     expect(reasonText([{ field: 'email', code: 'malformed' }])).toBe('אימייל: בפורמט שגוי');
   });
 
-  it('a_v1_member_is_listed_as_excluded_for_gender_and_birth_date', async () => {
-    const validation = validateWorkbook(rawV1([member()], []), ctx());
+  it('a_member_without_gender_or_birth_date_is_listed_as_excluded', async () => {
+    const validation = validateWorkbook(raw([member({ gender: undefined, birth_date: undefined })], []), ctx());
     const wb = await loadWorkbook(await writeReport({ batchId: BATCH, digestHex: DIGEST, cutover: '2026-11-30', validation, staff }));
     expect(allRows(wb.getWorksheet('לא ייובאו')!, 5)).toContainEqual([
       'חברים', 3, '01234', 'מנוי בדיקה א', 'מגדר: חסר; תאריך לידה: חסר',

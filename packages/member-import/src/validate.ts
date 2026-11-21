@@ -14,7 +14,7 @@ import {
   wholeNumber,
   type Norm,
 } from './normalise.js';
-import type { RawRow, RawWorkbook, TemplateVersion } from './reader.js';
+import type { RawRow, RawWorkbook } from './reader.js';
 
 export interface StaffEntry {
   staffNumber: number;
@@ -181,16 +181,15 @@ interface PackageRow {
 
 function readMember(
   row: RawRow,
-  version: TemplateVersion,
   today: string,
   staffKey: (kind: StaffEntry['kind'], no: number) => StaffEntry | undefined,
 ): MemberRow {
   const c: Cells = row.cells;
   const issues: Issue[] = [];
   const cell = (key: string): CellRead => c[key] ?? { kind: 'blank' };
-  // The names have one issue field (display_name) for both columns of version 2; the report says which row.
+  // The names have one issue field (display_name) for both columns; the report says which row.
   const clientId = take(issues, 'external_member_key', normaliseClientId(cell('client_id')));
-  const names = personNames(c, version);
+  const names = personNames(c);
   if (!names.ok) for (const code of names.codes) addIssue(issues, 'display_name', code);
   const m: MemberRow = {
     rowNumber: row.rowNumber,
@@ -340,7 +339,7 @@ export function validateWorkbook(raw: RawWorkbook, ctx: ValidationContext): Vali
   const staffEntry = (kind: StaffEntry['kind'], no: number): StaffEntry | undefined => staffByKey.get(`${kind}:${no}`);
 
   // 1-2. Normalise every cell.
-  const members = raw.members.map((row) => readMember(row, raw.templateVersion, ctx.today, staffEntry));
+  const members = raw.members.map((row) => readMember(row, ctx.today, staffEntry));
   const byClient = groupBy(members, (m) => m.clientId);
 
   // 3. Duplicates: every row that shares the value.

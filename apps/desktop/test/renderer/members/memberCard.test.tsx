@@ -103,15 +103,20 @@ describe('member list cards (D471)', () => {
     expect(tag(ms[0]!, 'photo')?.querySelector('img')).not.toBeNull();
   });
 
-  it('a member answered without a photo is asked for again once a minute has passed and the list is read again; one with a photo is not (#164)', async () => {
-    const ms = [member({ id: 'M1' }), member({ id: 'M2', display_name: 'Omer' })];
-    let now = 1_000_000;
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
-    try {
-      (window as unknown as { desktop: Record<string, unknown> }).desktop.media = { image: vi.fn().mockResolvedValue({ ok: true, data: 'data:image/png;base64,AAAA' }) };
+  describe('the photo recheck (#165)', () => {
+    type Answer = { ok: false; problem: { status: number; code: string; fieldErrors: never[] } } | { data: unknown[] };
+    const entry = (id: string, tagValue: string) => ({ member_id: id, url: `https://r/${id}-${tagValue}?t=1`, small_url: `https://r/${id}-${tagValue}-s?t=1`, expires_at: '2099-01-01T00:00:00Z' });
+    const failed: Answer = { ok: false, problem: { status: 500, code: 'INTERNAL', fieldErrors: [] } };
+
+    /** A list that reads again on a click, with the photos call answered by `answer(ids)` and the performance clock moved by hand. */
+    async function setup(ms: Member[], answer: (ids: string[]) => Answer) {
+      let now = 1_000_000;
+      const perf = vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const image = vi.fn().mockResolvedValue({ ok: true, data: 'data:image/png;base64,AAAA' });
+      (window as unknown as { desktop: Record<string, unknown> }).desktop.media = { image };
       const call = installApi({
         members: () => ({ data: [...ms], next_cursor: null }),
-        memberPhotos: () => ({ data: [{ member_id: 'M1', url: 'https://x/a?t=1', small_url: 'https://x/s?t=1', expires_at: '2099-01-01T00:00:00Z' }] }),
+        memberPhotos: (...args: unknown[]) => answer(args[1] as string[]),
       });
       function Host() {
         const [key, setKey] = useState(0);
@@ -130,20 +135,105 @@ describe('member list cards (D471)', () => {
       await flush();
       await flush();
       const asked = () => call.mock.calls.filter((c) => c[0] === 'memberPhotos').map((c) => c[2]);
-      expect(asked()).toEqual([['M1', 'M2']]);
-
-      now += 59_000;
-      await click(document.querySelector('[data-testid="read-again"]'));
-      await flush();
-      expect(asked()).toEqual([['M1', 'M2']]);
-
-      now += 1_000;
-      await click(document.querySelector('[data-testid="read-again"]'));
-      await flush();
-      expect(asked()).toEqual([['M1', 'M2'], ['M2']]);
-    } finally {
-      clock.mockRestore();
+      const readAgain = async (advance: number) => {
+        now += advance;
+        await click(document.querySelector('[data-testid="read-again"]'));
+        await flush();
+        await flush();
+      };
+      return { asked, readAgain, image, perf };
     }
+
+    it('a member is asked for again once a minute has passed and the list is read again, and not before', async () => {
+      const ms = [member({ id: 'M1' }), member({ id: 'M2', display_name: 'Omer' })];
+      const t = await setup(ms, () => ({ data: [entry('M1', '1')] }));
+      try {
+        expect(t.asked()).toEqual([['M1', 'M2']]);
+        await t.readAgain(59_000);
+        expect(t.asked()).toEqual([['M1', 'M2']]);
+        await t.readAgain(1_000);
+        expect(t.asked()).toEqual([['M1', 'M2'], ['M1', 'M2']]);
+      } finally {
+        t.perf.mockRestore();
+      }
+    });
+
+    it('a replaced photo shows the new link after the recheck', async () => {
+      const ms = [member({ id: 'MR' })];
+      let version = 'v1';
+      const t = await setup(ms, () => ({ data: [entry('MR', version)] }));
+      try {
+        expect(t.image).toHaveBeenCalledWith('https://r/MR-v1-s?t=1', false);
+        version = 'v2';
+        await t.readAgain(60_000);
+        expect(t.image).toHaveBeenCalledWith('https://r/MR-v2-s?t=1', false);
+      } finally {
+        t.perf.mockRestore();
+      }
+    });
+
+    it('a removed photo leaves the card after the recheck', async () => {
+      const ms = [member({ id: 'M1' })];
+      let has = true;
+      const t = await setup(ms, () => ({ data: has ? [entry('M1', '1')] : [] }));
+      try {
+        expect(tag(ms[0]!, 'photo')?.querySelector('img')).not.toBeNull();
+        has = false;
+        await t.readAgain(60_000);
+        expect(tag(ms[0]!, 'photo')?.querySelector('img')).toBeNull();
+        expect(tag(ms[0]!, 'photo')?.querySelector('svg[data-icon="user"]')).not.toBeNull();
+      } finally {
+        t.perf.mockRestore();
+      }
+    });
+
+    it('a failed recheck keeps the pictures already shown', async () => {
+      const ms = [member({ id: 'M1' })];
+      let ok = true;
+      const t = await setup(ms, () => (ok ? { data: [entry('M1', '1')] } : failed));
+      try {
+        ok = false;
+        await t.readAgain(60_000);
+        expect(t.asked().length).toBe(2);
+        expect(tag(ms[0]!, 'photo')?.querySelector('img')).not.toBeNull();
+      } finally {
+        t.perf.mockRestore();
+      }
+    });
+
+    it('a recheck drops only the ids of its own call', async () => {
+      const ma = member({ id: 'MA' });
+      const mb = member({ id: 'MB', display_name: 'Omer' });
+      const ms = [ma];
+      const state = { done: false };
+      const t = await setup(ms, (ids) => ({ data: ids.includes('MB') ? [entry('MB', '1')] : ids.length === 1 && ids[0] === 'MA' && state.done ? [] : [entry('MA', '1')] }));
+      try {
+        // MB joins the list 30 s later and is asked then; at 60 s only MA is due again.
+        ms.push(mb);
+        await t.readAgain(30_000);
+        expect(t.asked()).toEqual([['MA'], ['MB']]);
+        state.done = true;
+        await t.readAgain(30_000);
+        expect(t.asked()[2]).toEqual(['MA']);
+        expect(tag(ma, 'photo')?.querySelector('img')).toBeNull();
+        expect(tag(mb, 'photo')?.querySelector('img')).not.toBeNull();
+      } finally {
+        t.perf.mockRestore();
+      }
+    });
+
+    it('a system clock set back does not delay the recheck', async () => {
+      const ms = [member({ id: 'M1' })];
+      const t = await setup(ms, () => ({ data: [entry('M1', '1')] }));
+      const wall = vi.spyOn(Date, 'now').mockImplementation(() => 1);
+      try {
+        await t.readAgain(60_000);
+        expect(t.asked().length).toBe(2);
+      } finally {
+        wall.mockRestore();
+        t.perf.mockRestore();
+      }
+    });
   });
 
   it('a failed photos call leaves the cards without photos', async () => {

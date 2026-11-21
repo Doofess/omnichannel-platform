@@ -14,10 +14,8 @@ import { MemberCard, type MemberPhotoEntry } from './MemberCard';
 const DEBOUNCE_MS = 250;
 /** The photos call takes at most 50 ids. */
 const PHOTO_IDS = 50;
-/** How long an id answered without a photo waits before it is asked again (as on the phone, `NO_PHOTO_RETRY_NANOS`). */
-const NO_PHOTO_RETRY_MS = 60_000;
-/** The mark of an id answered with a photo: it is never asked again. */
-const HAS_PHOTO = Number.POSITIVE_INFINITY;
+/** How long an id waits after it was asked before it is asked again (as on the phone, `PHOTO_RECHECK_NANOS`). */
+const PHOTO_RECHECK_MS = 60_000;
 
 /**
  * The members list (phone `MembersScreen`). A trainer's list opens narrowed to their own trainees with a switch for
@@ -64,9 +62,9 @@ export function MemberList({
   const [active, setActive] = useState(-1);
   const seq = useRef(0);
   const [photos, setPhotos] = useState<Record<string, MemberPhotoEntry>>({});
-  // When the photos call was made for each id (answered or in flight), or HAS_PHOTO once a photo came back; a failed call
-  // takes its ids back out. An id answered without a photo is asked again after NO_PHOTO_RETRY_MS, at the next change of
-  // the list, so a photo set after the list loaded shows up.
+  // When the photos call was made for each id (answered or in flight, on the monotonic clock); a failed call takes its ids
+  // back out. Every id is asked again after PHOTO_RECHECK_MS, at the next change of the list, so a photo set, replaced or
+  // removed after the list loaded shows up.
   const askedPhotos = useRef(new Map<string, number>());
 
   useEffect(() => {
@@ -166,15 +164,16 @@ export function MemberList({
     }
   };
 
-  // Photos (D471): one call per loaded page for the ids not asked yet, 50 at most per call. A failed call leaves the cards
-  // without photos and takes its ids back out, so the next change of the list asks again; the list itself is never affected.
+  // Photos (D471): one call per loaded page for the ids not asked yet or asked a minute ago, 50 at most per call. An answered
+  // call is the truth for its ids: one it does not name loses its picture. A failed call changes nothing on screen and takes
+  // its ids back out, so the next change of the list asks again; the list itself is never affected.
   const askPhotos = useCallback(
     (ids: string[]) => {
       for (let i = 0; i < ids.length; i += PHOTO_IDS) {
         const chunk = ids.slice(i, i + PHOTO_IDS);
         const forOwner = shownFor.current;
         const asked = askedPhotos.current;
-        const at = Date.now();
+        const at = performance.now();
         for (const id of chunk) asked.set(id, at);
         void memberPhotos(branchId, chunk, role).then(
           (r) => {
@@ -183,8 +182,11 @@ export function MemberList({
               for (const id of chunk) asked.delete(id);
               return;
             }
-            for (const p of r.data.data) asked.set(p.member_id, HAS_PHOTO);
-            setPhotos((prev) => ({ ...prev, ...Object.fromEntries(r.data.data.map((p) => [p.member_id, p])) }));
+            setPhotos((prev) => {
+              const next = { ...prev };
+              for (const id of chunk) delete next[id];
+              return { ...next, ...Object.fromEntries(r.data.data.map((p) => [p.member_id, p])) };
+            });
           },
           () => {
             for (const id of chunk) asked.delete(id);
@@ -196,10 +198,10 @@ export function MemberList({
   );
   useEffect(() => {
     if (!members) return;
-    const now = Date.now();
+    const now = performance.now();
     const unasked = members.map((m) => m.id).filter((id) => {
       const at = askedPhotos.current.get(id);
-      return at === undefined || (at !== HAS_PHOTO && now - at >= NO_PHOTO_RETRY_MS);
+      return at === undefined || now - at >= PHOTO_RECHECK_MS;
     });
     if (unasked.length > 0) askPhotos(unasked);
   }, [members, askPhotos]);

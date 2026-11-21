@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { probeKeys, todayInJerusalem, validateWorkbook, type Issue } from '../src/validate.js';
-import { C20, T12, P_COUPLES_12_1, P_PERSONAL_12_2, ctx, member, memberV2, pkg, raw, rawV1, rawV2 } from './support/raw.js';
+import { C20, T12, P_COUPLES_12_1, P_PERSONAL_12_2, ctx, member, memberV2, pkg, raw } from './support/raw.js';
 
 const A = '01234';
 const B = '01235';
@@ -389,44 +389,6 @@ describe('validateWorkbook: names in two languages (L16, D443, D444)', () => {
     expect(excludedMember(en, A)?.fullName).toBe('Dana Levi');
   });
 
-  it('v1_full_name_placed_by_letters', () => {
-    // A version 1 row is refused for gender and birth date (D468), but its name is still read and placed.
-    const v = validateWorkbook(
-      rawV1(
-        [
-          member({ client_id: '01234', full_name: 'דנה לוי', phone: '0500000001' }),
-          member({ client_id: '01235', full_name: 'Dana Levi', phone: '0500000002' }),
-          member({ client_id: '01236', full_name: 'Moshe כהן', phone: '0500000003' }),
-        ],
-        [],
-      ),
-      ctx(),
-    );
-    expect(v.members).toEqual([]);
-    expect(v.excluded.map((e) => [e.clientId, e.fullName, e.issues])).toEqual([
-      ['01234', 'דנה לוי', [issue('gender', 'missing'), issue('birth_date', 'missing')]],
-      ['01235', 'Dana Levi', [issue('gender', 'missing'), issue('birth_date', 'missing')]],
-      ['01236', 'Moshe כהן', [issue('gender', 'missing'), issue('birth_date', 'missing')]],
-    ]);
-  });
-
-  it('v1_full_name_keeps_its_old_checks', () => {
-    const v = validateWorkbook(
-      rawV1(
-        [
-          member({ client_id: '01234', full_name: undefined, phone: '0500000001' }),
-          member({ client_id: '01235', full_name: 'א'.repeat(121), phone: '0500000002' }),
-          member({ client_id: '01236', full_name: 7, phone: '0500000003' }),
-        ],
-        [],
-      ),
-      ctx(),
-    );
-    const name = (id: string) => memberIssues(v, id).filter((i) => i.field === 'display_name');
-    expect(name('01234')).toEqual([issue('display_name', 'missing')]);
-    expect(name('01235')).toEqual([issue('display_name', 'invalid')]);
-    expect(name('01236')).toEqual([issue('display_name', 'malformed')]);
-  });
 });
 
 describe('validateWorkbook: gender, birth date and email (L25, L27, D468)', () => {
@@ -444,15 +406,6 @@ describe('validateWorkbook: gender, birth date and email (L25, L27, D468)', () =
     const v = only({ birth_date: undefined });
     expect(v.members).toEqual([]);
     expect(issuesOf(v)).toEqual([issue('birth_date', 'missing')]);
-  });
-
-  it('a v2 file reads and every row is refused for gender and birth_date', () => {
-    const v = validateWorkbook(rawV2([memberV2(), memberV2({ client_id: B, phone: '0500000002' })], [pkg()]), ctx());
-    expect(v.members).toEqual([]);
-    expect(v.excluded.filter((e) => e.sheet === 'members').map((e) => e.issues)).toEqual([
-      [issue('gender', 'missing'), issue('birth_date', 'missing')],
-      [issue('gender', 'missing'), issue('birth_date', 'missing')],
-    ]);
   });
 
   it('the gender words and wire values normalise onto the four wire values', () => {

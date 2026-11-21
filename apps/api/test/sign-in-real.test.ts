@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { decodeJwt } from 'jose';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import { randomPhone, registerPhone, seedBranch, seedMember, seedStaff, seedStaffActor } from '../../../tests/integration/db/support/fixtures.js';
 import { supabaseSessionMinter } from '../src/auth/session-minter.js';
@@ -21,22 +21,27 @@ if (SECRET_KEY === undefined) {
 type Json = { data: { account_id: string; session: { access_token: string } } };
 
 describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', () => {
-  const t = testApp({
-    sessionMinter: supabaseSessionMinter({ url: SUPABASE_URL, secretKey: SECRET_KEY ?? '' }),
-    // A wide per-device limit so consecutive PIN tries of one test reach the PIN check.
-    publicLimits: { pinDevice: { bucket: `pin-device:${randomUUID()}`, max: 100, windowSeconds: 1 } },
-    // GoTrue signs with its own key, so the claims are read rather than verified (the token came from the Auth server
-    // a moment ago in this test).
-    verifyJwt: async (token) => {
-      const claims = decodeJwt(token);
-      return {
-        sub: claims.sub ?? '',
-        sessionId: String(claims['session_id'] ?? ''),
-        aal: String(claims['aal'] ?? 'aal1'),
-        iat: claims.iat ?? 0,
-        exp: claims.exp ?? 0,
-      };
-    },
+  // Built in a hook, not in the suite body: the body also runs when the suite is skipped, and the minter's client
+  // refuses an empty key, which failed the whole file instead of skipping it (issue #165).
+  let t!: ReturnType<typeof testApp>;
+  beforeAll(() => {
+    t = testApp({
+      sessionMinter: supabaseSessionMinter({ url: SUPABASE_URL, secretKey: SECRET_KEY ?? '' }),
+      // A wide per-device limit so consecutive PIN tries of one test reach the PIN check.
+      publicLimits: { pinDevice: { bucket: `pin-device:${randomUUID()}`, max: 100, windowSeconds: 1 } },
+      // GoTrue signs with its own key, so the claims are read rather than verified (the token came from the Auth server
+      // a moment ago in this test).
+      verifyJwt: async (token) => {
+        const claims = decodeJwt(token);
+        return {
+          sub: claims.sub ?? '',
+          sessionId: String(claims['session_id'] ?? ''),
+          aal: String(claims['aal'] ?? 'aal1'),
+          iat: claims.iat ?? 0,
+          exp: claims.exp ?? 0,
+        };
+      },
+    });
   });
   afterAll(async () => {
     await t.db.$client.end({ timeout: 1 });

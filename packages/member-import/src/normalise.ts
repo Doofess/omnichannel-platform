@@ -6,7 +6,6 @@ import {
   isEmail,
   isEnglishName,
   isHebrewName,
-  placeName,
   type Gender,
 } from '@omni/api-contract';
 import { normaliseText, type CellRead } from './cells.js';
@@ -29,10 +28,6 @@ export function clientId(c: CellRead): Norm<string> {
   return withText(c, (text) => (CLIENT_NUMBER.test(text) ? ok(text) : fail('invalid')));
 }
 
-export function fullName(c: CellRead): Norm<string> {
-  return withText(c, (text) => ([...text].length <= NAME_MAX ? ok(text) : fail('invalid')));
-}
-
 export interface PersonNames {
   name_he: string | null;
   name_en: string | null;
@@ -42,7 +37,7 @@ type NameCode = 'missing' | 'malformed' | 'invalid';
 export type PersonNamesResult = { ok: true; value: PersonNames } | { ok: false; codes: NameCode[] };
 
 /**
- * One name column of a version 2 file (D443): blank is no name, a cell of the wrong kind is `malformed`, text over
+ * One name column (D443): blank is no name, a cell of the wrong kind is `malformed`, text over
  * NAME_MAX characters or in the wrong script (`isHebrewName` / `isEnglishName` of the API contract, the one letter
  * rule) is `invalid`. The cell text is already trimmed and collapsed.
  */
@@ -55,15 +50,10 @@ function nameColumn(c: CellRead | undefined, fits: (name: string) => boolean): N
 }
 
 /**
- * A member's two names from one row. Version 1 has one `full_name`, checked as before and placed by its letters
- * (`placeName`); versions 2 and 3 have `name_he` and `name_en`, each checked against the field rule, at least one present.
+ * A member's two names from one row: `name_he` and `name_en`, each checked against the field rule, at least one present.
  * A failure lists each distinct code once (`missing` only when both columns are empty).
  */
-export function personNames(cells: Readonly<Record<string, CellRead>>, version: 1 | 2 | 3): PersonNamesResult {
-  if (version === 1) {
-    const name = fullName(cells['full_name'] ?? { kind: 'blank' });
-    return name.ok ? { ok: true, value: placeName(name.value) } : { ok: false, codes: [name.code] };
-  }
+export function personNames(cells: Readonly<Record<string, CellRead>>): PersonNamesResult {
   const he = nameColumn(cells['name_he'], isHebrewName);
   const en = nameColumn(cells['name_en'], isEnglishName);
   const codes: NameCode[] = [];

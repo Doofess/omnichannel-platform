@@ -66,10 +66,12 @@ class DetailsUploads(val prep: MediaPrep, val batch: UploadBatch, val discardPic
 /**
  * The text typed in the form, kept across process death and handed back as the model's starting draft. The picked photo and
  * the drafted certificates are files and are not kept. [accountId] is whose text it is: the saved draft outlives the process and
- * the session, so a form opened for another account ignores it.
+ * the session, so a form opened for another account ignores it. [base] ties it to the details it started from ([detailsBase]): a
+ * form whose account version or served details differ ignores it.
  */
 data class DetailsDraft(
     val accountId: String,
+    val base: Int,
     val nameHe: String = "",
     val nameEn: String = "",
     val gender: String? = null,
@@ -81,8 +83,9 @@ data class DetailsDraft(
         /** For `rememberSaveable`: a map of the non-null fields. */
         val Saver: Saver<DetailsDraft, Any> = Saver(
             save = { d ->
-                buildMap<String, String> {
+                buildMap<String, Any> {
                     put("accountId", d.accountId)
+                    put("base", d.base)
                     put("nameHe", d.nameHe); put("nameEn", d.nameEn); put("birthDate", d.birthDate)
                     put("email", d.email); put("homeAddress", d.homeAddress)
                     d.gender?.let { put("gender", it) }
@@ -90,17 +93,47 @@ data class DetailsDraft(
             },
             restore = { v ->
                 @Suppress("UNCHECKED_CAST")
-                val m = v as Map<String, String>
-                DetailsDraft(m["accountId"].orEmpty(), m["nameHe"].orEmpty(), m["nameEn"].orEmpty(), m["gender"], m["birthDate"].orEmpty(), m["email"].orEmpty(), m["homeAddress"].orEmpty())
+                val m = v as Map<String, Any>
+                // A draft saved without a base (an older build) is not restored: it cannot be tied to anything.
+                (m["base"] as? Int)?.let { base ->
+                    fun str(k: String) = m[k] as? String ?: ""
+                    DetailsDraft(str("accountId"), base, str("nameHe"), str("nameEn"), m["gender"] as? String, str("birthDate"), str("email"), str("homeAddress"))
+                }
             },
         )
 
-        /** [Saver] for a draft that may not exist yet: nothing is saved until the person typed something. */
+        /**
+         * [Saver] for a draft that may not exist yet. The model's draft is saved from the form's first state on, so this holds a draft
+         * before anything is typed; that is harmless, because the draft is tied to the details it started from and a form whose
+         * details differ ignores it.
+         */
         val Optional: Saver<DetailsDraft?, Any> = Saver(
             save = { d -> d?.let { with(Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(it) } } },
             restore = { Saver.restore(it) },
         )
     }
+}
+
+/** The form's starting state for the details the server gave (none: an empty member form). */
+private fun initialDetails(d: MyDetails?) = DetailsState(
+    staff = d?.kind?.name == "staff",
+    nameHe = d?.name_he.orEmpty(),
+    nameEn = d?.name_en.orEmpty(),
+    gender = d?.gender?.name,
+    birthDate = birthDateFromIso(d?.birth_date),
+    email = d?.email.orEmpty(),
+    homeAddress = d?.home_address.orEmpty(),
+    locked = d?.locked?.map { it.value }?.toSet().orEmpty(),
+)
+
+/**
+ * A fingerprint of what the form started from: the account version and the six detail values the server gave. Built from strings
+ * only (no enum or object identity), so it is the same number in every process. A manager's edit of a staff member's details
+ * changes these values without changing the account version.
+ */
+internal fun detailsBase(me: Me): Int {
+    val s = initialDetails(me.details)
+    return listOf(me.account_version.toString(), s.nameHe, s.nameEn, s.gender ?: "", s.birthDate, s.email, s.homeAddress).hashCode()
 }
 
 /** A certificate waiting for the Save: its title, the prepared file and preview, and a small picture of the preview. */
@@ -171,7 +204,7 @@ class DetailsFormModel(
     private var me: Me = me
     private val details: MyDetails? get() = me.details
 
-    private val _state = MutableStateFlow(withDraft(initial(me.details), draft))
+    private val _state = MutableStateFlow(withDraft(initialDetails(me.details), draft))
     val state: StateFlow<DetailsState> = _state.asStateFlow()
 
     private val inFlight = AtomicBoolean(false)
@@ -180,19 +213,8 @@ class DetailsFormModel(
     private var pickJob: Job? = null
     private var stagedPhoto: File? = null
 
-    private fun initial(d: MyDetails?) = DetailsState(
-        staff = d?.kind?.name == "staff",
-        nameHe = d?.name_he.orEmpty(),
-        nameEn = d?.name_en.orEmpty(),
-        gender = d?.gender?.name,
-        birthDate = birthDateFromIso(d?.birth_date),
-        email = d?.email.orEmpty(),
-        homeAddress = d?.home_address.orEmpty(),
-        locked = d?.locked?.map { it.value }?.toSet().orEmpty(),
-    )
-
     private fun withDraft(s: DetailsState, d: DetailsDraft?): DetailsState {
-        if (d == null || d.accountId != me.account_id) return s
+        if (d == null || d.accountId != me.account_id || d.base != detailsBase(me)) return s
         fun keep(field: String) = !s.isLocked(field)
         return s.copy(
             nameHe = if (keep("name_he")) d.nameHe else s.nameHe,
@@ -205,7 +227,7 @@ class DetailsFormModel(
     }
 
     /** The typed text as it is now, for the screen to keep. */
-    fun draft(): DetailsDraft = _state.value.let { DetailsDraft(me.account_id, it.nameHe, it.nameEn, it.gender, it.birthDate, it.email, it.homeAddress) }
+    fun draft(): DetailsDraft = _state.value.let { DetailsDraft(me.account_id, detailsBase(me), it.nameHe, it.nameEn, it.gender, it.birthDate, it.email, it.homeAddress) }
 
     /** Changes a field the person may edit; a locked field and a form that is saving ignore it. The field's own error goes away. */
     private fun edit(field: String, change: (DetailsState) -> DetailsState) {

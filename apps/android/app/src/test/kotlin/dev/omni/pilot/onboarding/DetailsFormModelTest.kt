@@ -529,8 +529,9 @@ class DetailsFormModelTest {
     }
 
     @Test fun `a locked field keeps the server value over the draft`() {
-        val d = DetailsDraft(accountId = "a1", nameHe = "אחר", nameEn = "Other", gender = "male", birthDate = "01/01/2000", email = "x@example.com", homeAddress = "")
-        val m = modelFrom(me(details(he = "דנה", gender = Gender.female, birth = "1990-04-12", locked = listOf("name_he", "gender", "birth_date"))), d)
+        val served = me(details(he = "דנה", gender = Gender.female, birth = "1990-04-12", locked = listOf("name_he", "gender", "birth_date")))
+        val d = DetailsDraft(accountId = "a1", base = detailsBase(served), nameHe = "אחר", nameEn = "Other", gender = "male", birthDate = "01/01/2000", email = "x@example.com", homeAddress = "")
+        val m = modelFrom(served, d)
         val s = m.state.value
         assertEquals("דנה", s.nameHe)
         assertEquals("female", s.gender)
@@ -555,15 +556,56 @@ class DetailsFormModelTest {
         assertEquals("", s.homeAddress)
     }
 
+    @Test fun `a draft whose details were changed elsewhere is ignored`() {
+        val first = model(me(details(kind = DetailsKind.staff, email = "old@example.com")))
+        fillStaff(first)
+        val changed = me(details(kind = DetailsKind.staff, email = "new@example.com"))
+        val s = modelFrom(changed, first.draft()).state.value
+        assertEquals("", s.nameHe)
+        assertEquals("", s.nameEn)
+        assertEquals(null, s.gender)
+        assertEquals("", s.birthDate)
+        assertEquals("new@example.com", s.email)
+        assertEquals("", s.homeAddress)
+    }
+
+    @Test fun `a draft of an older account version is ignored`() {
+        val first = model(me(details(kind = DetailsKind.staff), version = 7))
+        fillStaff(first)
+        val s = modelFrom(me(details(kind = DetailsKind.staff), version = 8), first.draft()).state.value
+        assertEquals("", s.nameHe)
+        assertEquals("", s.email)
+    }
+
+    @Test fun `a draft of unchanged details is restored`() {
+        val first = model(me(details(kind = DetailsKind.staff, email = "old@example.com")))
+        fillStaff(first)
+        val s = modelFrom(me(details(kind = DetailsKind.staff, email = "old@example.com")), first.draft()).state.value
+        assertEquals("דנה כהן", s.nameHe)
+        assertEquals("dana@example.com", s.email)
+    }
+
+    // The fingerprint is built from strings only, so a draft saved by a killed process still matches in the new one.
+    @Test fun `the base is the same in every process`() {
+        assertEquals(BASE_OF_FIXED_ME, detailsBase(me(details(kind = DetailsKind.staff, he = "דנה", en = "Dana", gender = Gender.female, birth = "1990-04-12", email = "d@example.com", address = "Herzl 1"))))
+    }
+
+    @Test fun `a saved draft without a base is not restored`() {
+        val d = DetailsDraft(accountId = "a1", base = 123, nameHe = "דנה")
+        val saved = with(DetailsDraft.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) } as Map<*, *>
+        assertNull(DetailsDraft.Saver.restore(saved.filterKeys { it != "base" }))
+        assertEquals(d, DetailsDraft.Saver.restore(saved))
+    }
+
     @Test fun `the draft survives the saver`() {
-        val d = DetailsDraft(accountId = "a1", nameHe = "דנה", gender = null, birthDate = "12/04/1990", email = "d@example.com")
+        val d = DetailsDraft(accountId = "a1", base = 123, nameHe = "דנה", gender = null, birthDate = "12/04/1990", email = "d@example.com")
         val saved = with(DetailsDraft.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }
         assertEquals(d, DetailsDraft.Saver.restore(saved!!))
     }
 
     // What process death does to the saved value: it is written to a Parcel and read back by another class loader's rules.
     @Test fun `the saved draft comes back from a Parcel`() {
-        val d = DetailsDraft(accountId = "a1", nameHe = "דנה", nameEn = "Dana", gender = "female", birthDate = "12/04/1990", email = "d@example.com", homeAddress = "Herzl 1")
+        val d = DetailsDraft(accountId = "a1", base = 123, nameHe = "דנה", nameEn = "Dana", gender = "female", birthDate = "12/04/1990", email = "d@example.com", homeAddress = "Herzl 1")
         val saved = with(DetailsDraft.Optional) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }
         val parcel = android.os.Parcel.obtain()
         try {
@@ -590,5 +632,9 @@ class DetailsFormModelTest {
         m.submit()
         assertFalse(m.state.value.saved)
         assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
+    }
+
+    private companion object {
+        const val BASE_OF_FIXED_ME = -350687962
     }
 }

@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 417932,
-      "sha256": "1f8b8951cdf3e46b96d9882ccfab2e2e1448b8340dd603982261cf3afd4f9960"
+      "bytes": 421035,
+      "sha256": "e87fc6f4e580b072ba64c3b27e077796a94b6197e36f4d61d34066ffe545d222"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 91524,
-      "sha256": "7a6a69dd44f8fcd9f46a395c63bc06ff41f31ab908255c7d94994756c8c30e39"
+      "bytes": 91785,
+      "sha256": "62e0b60e6ee7b5a088972ad201e359603a63ebd1336f6dc675af48f4827242e4"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 259385,
-      "sha256": "4b973075b9ddae8c6c431e0d3e49c1da44d90b2e96161908ffce80b43192625b"
+      "bytes": 259321,
+      "sha256": "7c15c7ccb41e0f7f3b989adb516becb3b4beb1fa9e3e7c9842691db5fb052eb9"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 104127,
-      "sha256": "d13da37e9fb0cfe22e1cdd491f5e5a28e9a12ede518a063224628cb808dd4fe9"
+      "bytes": 105078,
+      "sha256": "4c761553beb343b8694e15e116cbad34464dd3e7bd2452270668c2cc3c30cd2b"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 880875,
-      "sha256": "75bfdce9c01478fecf8c139df1aa7bdf43f9b14aed17e9e4c187cf8291f5d051"
+      "bytes": 893709,
+      "sha256": "c3b957aba366e1a36d3ba361420ae7fb431f783df63d4fa78fdde6521698c3bd"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3327,6 +3327,11 @@
       "path": "docs/superpowers/plans/2026-11-21-sign-in-details-leftovers.md",
       "bytes": 21940,
       "sha256": "3be9365e0b8471600f85948a40595f225a6729025b1467ef0a33238137720e5c"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-21-issue-165-leftovers.md",
+      "bytes": 15893,
+      "sha256": "d8cbbaedef22145c1f9ae19bf5cdea0385cc7e87ef6bde92506c515a3d9985b9"
     }
   ]
 }

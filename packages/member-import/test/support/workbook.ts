@@ -38,18 +38,18 @@ function setMemberHeader(ws: ExcelJS.Worksheet, columns: readonly Column[]): voi
 }
 
 /**
- * Starts from the template and fills rows from row 3, by column key. `version` 1 (the default) gives a version 1
- * workbook with `full_name`; 3 gives the version 3 columns (`name_he`, `name_en`, `gender`, `birth_date`, `email`), and a
- * row given with the old `full_name` key becomes a version 3 row with a default gender and birth date (`asV3Row`); any
- * other number gives the version 2 columns. The number is written into the info sheet as the version, so 4 or 0 makes a
- * file the reader must refuse.
+ * Starts from the template and fills rows from row 3, by column key. `version` 3 (the default) gives the current
+ * columns (`name_he`, `name_en`, `gender`, `birth_date`, `email`), and a row given with the old `full_name` key becomes
+ * a version 3 row with a default gender and birth date (`asV3Row`). 1 and 2 write the old column sets, only so that the
+ * reader's refusal of them can be tested; any other number also gets the version 2 columns. The number is written into
+ * the info sheet as the version, so 4 or 0 makes a file the reader must refuse.
  */
 export async function buildWorkbook(
   members: Record<string, unknown>[],
   packages: Record<string, unknown>[],
   opts: { version?: number; edit?: (wb: ExcelJS.Workbook) => void } = {},
 ): Promise<Buffer> {
-  const version = opts.version ?? 1;
+  const version = opts.version ?? 3;
   const memberColumns = version === 1 ? MEMBER_COLUMNS : version === 3 ? MEMBER_COLUMNS_V3 : MEMBER_COLUMNS_V2;
   const wb = await loadWorkbook(await writeTemplate());
   const membersSheet = wb.getWorksheet(SHEET.members)!;
