@@ -6498,3 +6498,72 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-155-branch-setup`, PR #171.
+
+## November 21, 2026 — Claude — Issue #170: the Windows update log keeps its lines when the roll fails
+
+**Changed**
+- `apps/desktop/src/main/updateLog.ts`: the roll to `<file>.old` has its own `try`. When the rename fails (another process holding the old file for a moment, EPERM or EBUSY on Windows), the line is still appended, the file goes over its cap for a while, and the next write tries the roll again. Before, the rename and the append shared one `try`, so every line was lost until a roll succeeded.
+- `apps/desktop/test/main/updateLog.test.ts`: a new test makes the `.old` path a directory, so every roll fails, and checks that all twenty lines are written; once the path is free, the next write rolls the oversized file and starts a new one with that line alone. The cap test no longer asserts an exact size bound (a held roll lets the file pass its cap on purpose, which made it fail at random under load); it checks the roll, the `.old` file and the last line.
+- `docs/STATUS.md`: a line for this issue, and the #155 line corrected: since review rounds 3 and 4 of PR #171, `branch-setup` refuses a tunnel with or without `--profile pilot`, where the line still said it gets the remote rules.
+
+**Decision source**
+- Issue #170 (found by a desktop test that failed once in a local CI run for PR #169); the user, 2026-11-21 (AskUserQuestion): "Next, after #155 (Recommended)", a pull request of its own. The fix is the one the issue proposed. No new rule.
+- Android (D431): not paired. The phone app has no update log of its own (Play installs its updates); nothing in `apps/android/app/src/main` rolls a log file.
+
+**Verification**
+- The new test against the old `updateLog.ts`: `Tests 1 failed | 3 passed (4)` (`expected '... INFO line 0 …' to contain 'line 3 '`); with the fix `Tests 4 passed (4)`, ten runs in a row `10 × Tests 4 passed (4)`; `pnpm typecheck` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- The pre-merge review, the local run of ci.yml's steps and the merge by admin bypass; then issue #153.
+
+**Commit or PR**
+- Branch `fix/issue-170-update-log`.
+
+## November 21, 2026 — Claude — Issue #170: round 1 of the review of PR #173
+
+**Changed**
+- `apps/desktop/src/main/updateLog.ts`: a hard bound. If the roll still fails once the file reaches twice the cap, the file starts again with a WARN line saying so (keeping the newest lines). The first failed roll in a row is noted once, with its error code (`rolling to updater.log.old failed (EBUSY); writing on past the cap and trying again at each line`). The rename can be passed in (`opts.rename`, for tests, like `now`).
+- `apps/desktop/test/main/updateLog.test.ts`: the tests inject the failing rename (EBUSY, EPERM, a thrown non-Error) instead of a directory at the `.old` path, so they no longer depend on how the system renames onto a directory. The cap test gets an exact bound back: under the cap plus one line after every write while every roll succeeds, under the hard bound after a held roll. New: the file starts again at twice the cap while the roll keeps failing, and the newest line is kept.
+- `docs/STATUS.md`: the #170 line names the bound.
+
+**Decision source**
+- `/code-review high` of the head `0914ba54` (four findings), all four fixed. The first was important: with the roll in its own `try`, a roll that never succeeds (a read-only or long-held `updater.log.old`) let the file grow without limit, where before lines were dropped. The others: the failed roll left no trace; the cap test only proved that one roll happened; the directory trick depended on the system. Keeping the newest lines at the bound, rather than dropping new ones, is Claude's ruling: the log is read for the latest update problem.
+- The local run of ci.yml's steps started at `0914ba54` was stopped for this round, with its leftover processes stopped by PID.
+
+**Verification**
+- The new and changed tests against the previous head's `updateLog.ts`: `Tests 4 failed | 2 passed (6)`; with the fix ten runs in a row `10 × Tests 6 passed (6)`; `tsc -p apps/desktop/tsconfig.node.json` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 2 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-170-update-log`, PR #173.
+
+## November 21, 2026 — Claude — Issue #170: round 2 of the review of PR #173
+
+**Changed**
+- `apps/desktop/src/main/updateLog.ts`: at twice the cap with the roll still failing, the file is now cut to its newest whole lines (up to the cap) under the note `rolling to updater.log.old failed (<code>) up to twice the cap, so this file was cut to its newest lines`. Round 1 emptied it, although its text said the newest lines were kept. The note and the cut have their own `try`, so the line is written even when they fail. The comment gives the true bound: the file under twice the cap plus a line or two, the two files together under about four times the cap (a late roll can move a file of twice the cap to `.old`).
+- `apps/desktop/test/main/updateLog.test.ts`: the cut test checks at every cut that the note is the first line, that the line just written and the twelve before it are kept, that every line is whole, and that at least two cuts happen. The cap test also checks that a roll succeeded and produced `updater.log.old`.
+- `docs/STATUS.md`: the #170 line says the file is cut to its newest lines.
+
+**Decision source**
+- `/code-review high` of the head `34ecf423` (five findings). Fixed: the cut emptied the file (important); the bound in the comment (three times the cap) was wrong; the note or the cut throwing skipped the line; the cap test did not check that a roll succeeded. Not changed: `rollFailing` stays set after a cut, so no second "writing on past the cap" note appears until a roll succeeds. The roll has not succeeded since, so it is one failure, and the cut's note at the top of the file names it and its code.
+- The local run of ci.yml's steps started at `34ecf423` was stopped: the files changed under it during this round.
+
+**Verification**
+- The changed tests against the previous head's `updateLog.ts`: `Tests 1 failed | 5 passed (6)` (the cut test: the file did not keep its newest lines); with the fix ten runs in a row `10 × Tests 6 passed (6)`; `tsc -p apps/desktop/tsconfig.node.json` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-170-update-log`, PR #173.
