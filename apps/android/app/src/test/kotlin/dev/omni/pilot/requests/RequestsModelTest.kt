@@ -101,6 +101,40 @@ class RequestsModelTest {
         assertEquals("common.networkError", m.state.value.error)
     }
 
+    // Issue #152: the three lists are different states, so they stay three calls, but they are sent together.
+    @Test fun `the three lists are asked for at once, not one after another`() = runBlocking {
+        fake.on("GET", BASE) { RequestFixtures.list() }
+        val held = fake.hold("GET", BASE)
+        val m = model()
+        val loading = launch(Dispatchers.IO) { m.refresh() }
+        try {
+            awaitUntil { fake.requestsTo("GET", BASE).size == 3 }
+        } finally {
+            held.release()
+        }
+        loading.join()
+        assertEquals(setOf("state=open", "state=approved", "state=rejected"), fake.requestsTo("GET", BASE).map { it.query }.toSet())
+        assertTrue(m.state.value.loaded)
+        assertNull(m.state.value.error)
+    }
+
+    @Test fun `one failed list of the three keeps the rows shown and shows the error`() = runBlocking {
+        var failApproved = false
+        fake.on("GET", BASE) { r ->
+            when {
+                r.query == "state=open" -> RequestFixtures.list(json(id = "r1"))
+                r.query == "state=approved" && failApproved -> Answer.NetworkFailure
+                else -> RequestFixtures.list()
+            }
+        }
+        val m = model()
+        m.refresh()
+        failApproved = true
+        m.refresh()
+        assertEquals(listOf("r1"), m.state.value.open.map { it.id })
+        assertEquals("common.networkError", m.state.value.error)
+    }
+
     @Test fun `a change event refreshes`() = runBlocking {
         fake.on("GET", BASE) { r ->
             val open = fake.requestsTo("GET", BASE).count { it.query == "state=open" }

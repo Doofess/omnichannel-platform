@@ -6225,3 +6225,51 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-165-leftovers`, PR #167.
+
+## November 21, 2026 — Claude — Issue #165: round 5 of the review of PR #167 (recorded late)
+
+**Changed**
+- Nothing: round 5 left no finding that needed a change, so PR #167 merged at the reviewed head `9b7d0991` (merge `9e02d18a`). This entry was left out of that PR because it would have been a new head needing another review.
+
+**Decision source**
+- `/code-review high` of the head `9b7d0991` (five findings), each not changed for a reason in the code: the locked set and the kind not in the draft base (`withDraft` takes both from the current account); the `as? Int` restore (the saved map keeps an Int, and a draft without a base is dropped on purpose); the clocks during sleep (at worst a recheck waits one more awake minute); the gate's warning checking one key (`supabase status -o env` prints both together); other retire paths for a member photo row (none found; the db and api suites pass).
+
+**Verification**
+- The local run of ci.yml's steps posted on PR #167 before the merge (typecheck and test:hooks exit 0; domain 1294, desktop 1604, db 1651, api 2039 passed).
+
+**Open questions**
+- None.
+
+**Next action**
+- None for PR #167; issue #165's remaining lines stay on the issue.
+
+**Commit or PR**
+- PR #167, merged as `9e02d18a`.
+
+## November 21, 2026 — Claude — Issue #152: Home sends its three request lists at once (Android)
+
+**Changed**
+- `apps/android/app/src/main/kotlin/dev/omni/pilot/requests/RequestsModel.kt`: `reload()` sends the open, approved and rejected lists together (`coroutineScope` with three `async`) instead of one after another; one failed list still fails the read and keeps the rows shown.
+- `apps/android/app/src/test/kotlin/dev/omni/pilot/requests/RequestsModelTest.kt`: two tests: the three lists are all asked for while the first answer is held, and one failed list of the three keeps the rows and shows the error.
+- `docs/STATUS.md`: one line.
+
+**Decision source**
+- Issue #152 (seen during the L28 Frankfurt run). What it asked:
+  - Which parts of Home ask: only the requests section (`Tabs.kt` keeps one `RequestsModel` per role; `HomeScreen` refreshes it once). The three calls are three different lists, since the server lists one state per call (`apps/api/src/credit-requests/list.ts`), and Home shows both the open rows and the recent decisions (`RequestViews.kt`). So they cannot share one call; they now go out together, and a Home open waits about one round trip for them instead of three.
+  - Windows (D431): not paired, because it already sends them together: the sidebar badge and the Requests page share one react-query of the open list, and `useRecentDecisions` sends approved and rejected with `Promise.all` when that page opens.
+- Not taken (Claude's choice): a contract change that lists several states in one call. It would touch the OpenAPI contract, the generated Kotlin and both clients, and save server work but no waiting beyond what sending the calls together already saves.
+- No decision row: no requirement changed.
+
+**Verification**
+- The new test `the three lists are asked for at once, not one after another` failed before the change (`IllegalStateException: timed out`, `8 tests completed, 1 failed`) and passes after it; all 54 tests in `dev.omni.pilot.requests` pass.
+- `bash scripts/android-gate.sh`: `android: 2644 tests passed` (two more than before), the debug APK built, the drift, Kotlin model, strings and calendar vector checks ok.
+- The local run of ci.yml's steps: in the pull request comment before the merge (no file outside `apps/android` and the documents changed).
+
+**Open questions**
+- None.
+
+**Next action**
+- The pre-merge review of the PR, then the merge by admin bypass with the local results posted (the user's standing answer for this batch); then issue #150.
+
+**Commit or PR**
+- Branch `fix/issue-152-credit-requests`.
