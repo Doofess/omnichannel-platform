@@ -37,7 +37,7 @@ import { createPackage, extendExpiry, listCredits, listPackages } from '../membe
 import { grantFreeWorkout } from '../sales/free-workout.js';
 import { memberPurchases } from '../sales/history.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
-import { typedPhonePrefix } from '../members/search.js';
+import { INVISIBLE_MARKS, searchTerm, typedPhonePrefix } from '../members/search.js';
 import { registerMember } from '../members/register.js';
 import { photoRows, preparePhoto, setMyPhoto, signPhotos, withOwnPhoto, type StoredPhotoResult } from '../members/photo.js';
 import type { Prepared } from '../cards/save.js';
@@ -69,19 +69,24 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
 
     const result = await withActor(deps.db, actor, async (tx) => {
       const where: SQL[] = [];
-      // `position` is a plain substring test, so % and _ in the search text are literal.
-      if (query.search !== undefined && query.search !== '') {
-        const term = query.search;
+      // `position` is a plain substring test, so % and _ in the search text are literal. Every arm reads the term
+      // without its invisible and direction marks, and a term of marks only is no search (D490).
+      const term = searchTerm(query.search ?? '');
+      if (term !== '') {
         // An all-digit term also matches the client number by prefix (D286). It is digits only, so it holds no LIKE wildcard.
         const byNumber = /^[0-9]+$/.test(term) ? sql` or cn.client_number like ${term + '%'}` : sql``;
         // A phone as people write it also matches the stored number by prefix: the local form (050...) as +97250...,
-        // and either form with spaces, hyphens and the like (D480). The arms are joined with `or` on purpose: a term such
-        // as 0712 finds the client number 0712... and a phone that starts 071-2..., and the list shows both by name.
+        // and either form with spaces, hyphens and the like (D480); a leading 00 as the plus and +972 (0) as +972 (D490).
+        // The arms are joined with `or` on purpose: a term such as 0712 finds the client number 0712... and a phone that
+        // starts 071-2..., and the list shows both by name.
         const typedPhone = typedPhonePrefix(term);
         const byTypedPhone =
           typedPhone === null || typedPhone === term ? sql`` : sql` or starts_with(m.phone_e164, ${typedPhone}::text)`;
+        // A stored name keeps the marks it was pasted with, so they are dropped from it too before the comparison (D490).
+        const nameHe = sql`lower(translate(coalesce(c.name_he, ''), ${INVISIBLE_MARKS}::text, ''))`;
+        const nameEn = sql`lower(translate(coalesce(c.name_en, ''), ${INVISIBLE_MARKS}::text, ''))`;
         where.push(
-          sql`(position(lower(${term}::text) in lower(coalesce(c.name_he, ''))) > 0 or position(lower(${term}::text) in lower(coalesce(c.name_en, ''))) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber}${byTypedPhone})`,
+          sql`(position(lower(${term}::text) in ${nameHe}) > 0 or position(lower(${term}::text) in ${nameEn}) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber}${byTypedPhone})`,
         );
       }
       if (query.phone_e164 !== undefined) where.push(sql`m.phone_e164 = ${query.phone_e164}`);

@@ -269,6 +269,38 @@ describe('list', () => {
     expect(await found('07123')).toEqual([w.mB.memberId]);
   });
 
+  it('a phone with +972 (0), with 00 or with rarer marks between the digits finds the member; marks are dropped from names too (#150)', async () => {
+    const found = async (q: string) => ids(await list(w, w.manager, 'manager', `?search=${encodeURIComponent(q)}&limit=100`));
+    const phone = String((await owner`select phone_e164 as phone from app.member_records where id = ${w.mNone.memberId}`)[0]!['phone']);
+    const national = phone.slice(4);
+    // the trunk zero in brackets after the country code, and the 00 international prefix
+    expect(await found(`+972 (0)${national.slice(0, 2)}-${national.slice(2)}`)).toEqual([w.mNone.memberId]);
+    expect(await found(`00972-${national.slice(0, 2)}-${national.slice(2)}`)).toEqual([w.mNone.memberId]);
+    expect(await found(`00972 (0)${national.slice(0, -2)}`)).toContain(w.mNone.memberId);
+    // a zero-width space, a word joiner, an Arabic letter mark and the Hebrew maqaf between the digits
+    expect(await found(`0${national.slice(0, 2)}\u200b${national.slice(2, 5)}\u2060${national.slice(5)}`)).toEqual([w.mNone.memberId]);
+    expect(await found(`\u061c0${national.slice(0, 2)}\u05be${national.slice(2)}`)).toEqual([w.mNone.memberId]);
+    // a 00 number that matches no stored phone finds nobody by phone
+    expect(await found('00972509999999')).toEqual([]);
+
+    // names: an invisible or direction mark in the term no longer hides the name; the maqaf in a name is kept
+    await owner`update app.customers set name_en = 'Dana Marks'
+      where id = (select customer_id from app.member_records where id = ${w.mA.memberId})`;
+    await owner`update app.customers set name_he = ${'בן\u05beדוד'}
+      where id = (select customer_id from app.member_records where id = ${w.mOther.memberId})`;
+    expect(await found('\u200fDana Ma\u200brks\u200e')).toEqual([w.mA.memberId]);
+    expect(await found('\u2067בן\u05beדוד\u2069')).toEqual([w.mOther.memberId]);
+    expect(await found('בןדוד')).toEqual([]);
+    // a name stored with a mark (pasted that way) is found typed plainly, and pasted with the mark
+    await owner`update app.customers set name_en = ${'Noa\u200e Marked'}
+      where id = (select customer_id from app.member_records where id = ${w.mB.memberId})`;
+    expect(await found('Noa Marked')).toEqual([w.mB.memberId]);
+    expect(await found('Noa\u200e Marked')).toEqual([w.mB.memberId]);
+    // a term of marks only, or of marks and spaces, is no search: the list is the same as without one
+    expect((await found('\u200e \u200f')).sort()).toEqual(ids(await list(w, w.manager, 'manager', '?limit=100')).sort());
+    expect((await found('\u200e\u200f')).sort()).toEqual(ids(await list(w, w.manager, 'manager', '?limit=100')).sort());
+  });
+
   it('filters by exact phone, assigned trainer and active; pages with a cursor', async () => {
     const phone = (await owner`select phone_e164 as phone from app.member_records where id = ${w.mB.memberId}`)[0]!['phone'];
     expect(ids(await list(w, w.manager, 'manager', `?phone_e164=${encodeURIComponent(phone)}`))).toEqual([w.mB.memberId]);

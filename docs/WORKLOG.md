@@ -6273,3 +6273,81 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-152-credit-requests`.
+
+## November 21, 2026 — Claude — Issue #150: more ways a phone is written in the member search (D490)
+
+**Changed**
+- `apps/api/src/members/search.ts`: `searchTerm` drops the invisible and direction marks from a search term; `typedPhonePrefix` reads a leading `00` as the plus, drops the trunk 0 written after `+972`, and takes the maqaf as a separator (the soft hyphen and the direction marks moved from its separators to the marks `searchTerm` drops).
+- `apps/api/src/routes/members.ts`: every arm of the member search reads the term through `searchTerm`, and a term of marks only is no search.
+- `apps/api/test/member-search.test.ts`, `apps/api/test/members.test.ts`: the new spellings, the marks in phones and names, the maqaf kept in a Hebrew name, and a term of marks only.
+- `packages/api-contract/src/members.ts`: the `search` comment (a source comment only; no generated file changes).
+- `docs/DECISIONS.md` (D490), `docs/pilot/DATA_MODEL_AND_API.md` (`B/members` row), `docs/STATUS.md`.
+
+**Decision source**
+- The user, 2026-11-21 (AskUserQuestion on issue #150, the recommended option "Read them all"): `+9720…` and `+972 (0)…` read as `+972…`, a leading `00` plus a country code as `+…`, invisible and direction marks dropped from the whole term, names included.
+- Claude's rulings, recorded in D490: the zero-width no-break space and the soft hyphen count among the invisible marks; the Hebrew maqaf (in the issue's list) is a phone separator only, since it is visible and joins the parts of a Hebrew double name, so dropping it from the whole term would hide such a name; a term that is only marks is treated as no search.
+
+**Verification**
+- Before the change: `member-search.test.ts` `Tests 6 failed | 4 passed (10)` (`searchTerm is not a function`, `expected '+9720509700000' to be '+972509700000'`, `00: expected '+9720' to be null`); the new route test failed on main's code (`expected [] to deeply equal [ Array(1) ]`), and with the new `search.ts` but main's route it failed at the name line (`members.test.ts:291`).
+- After it: `member-search.test.ts`, `members.test.ts`, `client-number.test.ts` and `members-list-names.test.ts` `Tests 57 passed (57)`.
+- The local run of ci.yml's steps: in the pull request comment before the merge.
+
+**Open questions**
+- None.
+
+**Next action**
+- The pre-merge review of the PR, then the merge by admin bypass with the local results posted (the user's standing answer for this batch); then issue #155.
+
+**Commit or PR**
+- Branch `fix/issue-150-phone-spellings`.
+
+## November 21, 2026 — Claude — Issue #150: round 1 of the review of PR #169
+
+**Changed**
+- `apps/api/src/members/search.ts`: `searchTerm` also drops the white space at either end, after the marks.
+- `apps/api/test/member-search.test.ts`, `apps/api/test/members.test.ts`: a term of marks and spaces is no term (and no search); ` dana ` reads as `dana`.
+- `docs/DECISIONS.md` (D490): the ruling on the white space at either end.
+
+**Decision source**
+- `/code-review high` of the head `0eedd6a5` (four findings). Fixed: a pasted term of marks and a space (`<mark> <mark>`) survives both apps' trim, and after the marks were dropped it searched for a space, which is in nearly every name; before this PR it found nobody. Not changed, each for a reason in the code:
+  - An all-digit term starting `00` also read as a phone (`0012` adds phones starting `+12`): the arms are joined with `or` on purpose and the route's comment says so (`0712`); at most it adds members whose phone starts with that prefix.
+  - `+972 0` read as `+972`: the term `+972` already lists every Israeli member through the stored-phone arm; a prefix search narrows as typing goes on.
+  - The zero-width non-joiner and joiner and the variation selectors: they join letters in names (Arabic-script names, emoji), so they cannot be dropped from the whole term, and the user's list did not name them.
+
+**Verification**
+- Without the trim, the two new checks failed (`expected ' dana ' to be 'dana'`; the route list `[ …(8) ]` against `[ …(13) ]`); with it, `member-search.test.ts` and `members.test.ts` `Tests 32 passed (32)`.
+- The local run of ci.yml's steps: in the pull request comment before the merge.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 2 of the review on the new head, then the merge by admin bypass with the local results posted.
+
+**Commit or PR**
+- Branch `fix/issue-150-phone-spellings`, PR #169.
+
+## November 21, 2026 — Claude — Issue #150: round 2 of the review of PR #169
+
+**Changed**
+- `apps/api/src/members/search.ts`: the marks are one exported list, `INVISIBLE_MARKS`, that the term's pattern is built from.
+- `apps/api/src/routes/members.ts`: the name arms compare the term with `translate(name, INVISIBLE_MARKS, '')`, so a name stored with a mark is found typed plainly and pasted with the mark.
+- `apps/api/test/member-search.test.ts`, `apps/api/test/members.test.ts`: each of the 16 marks alone; a name stored with a mark.
+- `packages/api-contract/src/members.ts`: the `search` comment says the term is read without white space at either end and the marks are ignored in the stored names too.
+- `docs/DECISIONS.md` (D490), `docs/pilot/DATA_MODEL_AND_API.md`: the same, and D490 states the `+972 0` and `00…` readings as accepted.
+
+**Decision source**
+- `/code-review high` of the head `27892d11` (five findings). Fixed: a name stored with a mark (names are stored as typed, only trimmed: `PersonName`, `packages/api-contract/src/members.ts:16`) was no longer found by pasting it, since only the term lost its marks. Written down, as the review suggested: the trim of the term (contract comment); `+972 0` read as `+972` and an all-digit `00…` term read as a phone too (D490; not changed, for the reasons in round 1's entry). Not changed: the fixture members renamed without a restore; no later test in `members.test.ts` reads those members' names, and the earlier search test renames them the same way.
+
+**Verification**
+- Before the route change the new route line failed (`members.test.ts:297`, `expected [] to deeply equal [ Array(1) ]`); after it, the five member search suites `Tests 70 passed (70)`.
+- The local run of ci.yml's steps: in the pull request comment before the merge.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head; if it still finds something that needs a change, ask the user how to go on.
+
+**Commit or PR**
+- Branch `fix/issue-150-phone-spellings`, PR #169.
