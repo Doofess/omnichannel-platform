@@ -6591,3 +6591,28 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-153-demo-branch-profile`; the PR is opened with this commit.
+
+## November 21, 2026 — Claude — Issue #153: round 1 of the review of PR #174
+
+**Changed**
+- `packages/branch-setup/src/demo.ts`: after creating the page, `seedDemo` checks `app.public_branches()`; if it lists the demo branch (a database without migration `20261121000500`), it throws `DEMO_LISTED` and the transaction writes nothing. The doc comments are re-wrapped and say the demo branch is made up in every environment, so its page reuses staging's made-up address.
+- `packages/branch-setup/src/demo-cli.ts`: `DEMO_LISTED` prints a refusal naming the migration (exit 2).
+- `tests/integration/db/review-demo.test.ts`: the seed refuses and writes no branch or page when the list would show the demo branch (an organization with the demo id that is not marked `is_demo` stands in for the old function).
+- `apps/api/test/branch-info.test.ts`: `GET /public/branches` leaves out a branch of an `is_demo` organization while its own page answers 200.
+- `docs/DECISIONS.md` (D492) and `docs/INFRASTRUCTURE.md`: the address is the same made-up one everywhere; the seed refuses while the list would still show the demo branch.
+
+**Decision source**
+- `/code-review high` of the head `b3afd124` (four nits), all fixed: the seed could run before the migration and list the demo branch; the comment read as if the address were staging's only; no API-level test of the list; the long comment line. The standing batch answer covers the merge.
+
+**Verification**
+- The refusal test against the seed without the check: `Tests 1 failed | 26 passed (27)` (`promise resolved "{ created: 21 }" instead of rejecting`); with it `Tests 27 passed (27)`.
+- The new API case against the old `app.public_branches()`: `expected [ { …(3) } ] to have a length of +0 but got 1`; with the migration's function `Tests 26 passed (26)`. `pnpm typecheck` clean.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 2 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-153-demo-branch-profile`, PR #174.

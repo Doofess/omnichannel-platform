@@ -141,6 +141,18 @@ describe('GET /public/branches', () => {
     expect(rows).toEqual([{ branch_id: lb.branchId, name_he: 'סניף בדיקה', name_en: 'סניף בדיקה' }]);
     expect(after.headers.get('cache-control')).toBe('public, max-age=60');
   });
+
+  it('leaves out a branch of a demo organization, whose own page still answers (D492)', async () => {
+    const demo = await seedBranch();
+    await seedBranchProfile(demo);
+    await owner`update app.organizations set is_demo = true where id = ${demo.orgId}`;
+    const list = await pub('/branches');
+    expect(list.status).toBe(200);
+    expect((list.body['data'] as Json[]).filter((i) => i.branch_id === demo.branchId)).toHaveLength(0);
+    const page = await pub(`/branches/${demo.branchId}`);
+    expect(page.status).toBe(200);
+    expect(page.body['data'].branch.branch_id).toBe(demo.branchId);
+  });
 });
 
 describe('GET /public/branches/:branch_id', () => {

@@ -222,6 +222,18 @@ describe('seedDemo', () => {
     expect(listed).toContain(normal.branchId);
   });
 
+  it('refuses, and writes nothing, when the public branch list would show the demo branch (D492)', async () => {
+    // An organization with the demo id that is not marked is_demo stands in for a database where app.public_branches()
+    // does not yet leave demo organizations out (migration 20261121000500 not applied): either way the list shows it.
+    const one = ids();
+    await owner`insert into app.organizations (id, name) values (${one.orgId}, ${'unmarked-' + one.orgId})`;
+    await expect(seedDemo(owner, { memberPhone: randomPhone(), trainerPhone: randomPhone(), ids: one })).rejects.toThrow(
+      'DEMO_LISTED',
+    );
+    expect((await owner`select 1 from app.branches where id = ${one.branchId}`).length).toBe(0);
+    expect((await owner`select 1 from app.branch_profiles where branch_id = ${one.branchId}`).length).toBe(0);
+  });
+
   it('refuses a login that is not the database owner, and writes nothing', async () => {
     const one = ids();
     const notOwner = postgres(roleUrl('app_operator', 'local-only-operator'), { max: 1, onnotice: () => {} });

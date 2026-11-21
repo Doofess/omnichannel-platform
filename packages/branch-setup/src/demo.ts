@@ -23,10 +23,12 @@ type Tx = postgres.TransactionSql;
 
 /**
  * Creates the demo organization the store reviewers sign in to (`is_demo = true`): one branch with Landmark's regular
- * hours, a profile with the made-up staging address, a trainer (staff row in state `invited` with a trainer grant, so it links to the reviewer's account at the first
- * code sign-in, as branch-setup's first manager does) and a registered member assigned to that trainer. Idempotent: every
- * row is looked up by its fixed id first, and a second run creates 0. One transaction; must run as the database owner,
- * since only the owner may set `is_demo`. Returns the number of rows created.
+ * hours and a page with a made-up address, a trainer (staff row in state `invited` with a trainer grant, so it links to
+ * the reviewer's account at the first code sign-in, as branch-setup's first manager does) and a registered member
+ * assigned to that trainer. Idempotent: every row is looked up by its fixed id first, and a second run creates 0. One
+ * transaction; must run as the database owner, since only the owner may set `is_demo`. Returns the number of rows
+ * created. Throws `DEMO_LISTED`, writing nothing, if the public branch list would then show the demo branch (a database
+ * without migration `20261121000500`, D492).
  */
 export async function seedDemo(
   sql: postgres.Sql,
@@ -43,6 +45,9 @@ export async function seedDemo(
     }
     created += await organizationAndBranch(tx, ids);
     created += await profile(tx, ids);
+    // The page must not put the demo branch in the signed-out list (D492); throwing rolls the whole seed back.
+    const listed = await tx`select 1 from app.public_branches() where branch_id = ${ids.branchId}`;
+    if (listed.length > 0) throw new Error('DEMO_LISTED');
     created += await hours(tx, ids);
     created += await trainer(tx, ids, input.trainerPhone);
     created += await member(tx, ids, input.memberPhone);
@@ -76,7 +81,10 @@ async function organizationAndBranch(tx: Tx, ids: DemoIds): Promise<number> {
   return n;
 }
 
-/** The made-up address staging uses (D448), so the reviewer's Branch tab has a page. No photos, pin or phone numbers. */
+/**
+ * The demo branch is made up in every environment, so its page reuses the made-up address staging uses (D448, D492) and
+ * the reviewer's Branch tab has something to show. No photos, pin or phone numbers. A page already there is left as it is.
+ */
 async function profile(tx: Tx, ids: DemoIds): Promise<number> {
   return (
     await tx`
