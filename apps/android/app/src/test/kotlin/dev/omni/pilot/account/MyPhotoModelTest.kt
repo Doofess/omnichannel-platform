@@ -8,11 +8,13 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.upload.MediaUploader
 import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.storageClient
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -43,6 +45,7 @@ class MyPhotoModelTest {
         h.fake.on("PUT", put, Answer.ok(withPhoto(MemberPageFixtures.json(version = 6))))
         h.okPut()
         val m = model()
+        m.load()
         m.photoPicked(h.gallery())
         EditFixtures.waitFor(what = "the crop") { m.state.value.cropping != null }
         m.cropApplied(null)
@@ -69,10 +72,11 @@ class MyPhotoModelTest {
     }
 
     @Test fun `a version conflict reads the member again once and retries`() = runBlocking {
-        h.fake.on("GET", member, Answer.ok(MemberPageFixtures.json(version = 6)), Answer.ok(MemberPageFixtures.json(version = 8)))
+        h.fake.on("GET", member, Answer.ok(MemberPageFixtures.json(version = 6)), Answer.ok(MemberPageFixtures.json(version = 6)), Answer.ok(MemberPageFixtures.json(version = 8)))
         h.fake.on("PUT", put, Answer.problem(409, "VERSION_CONFLICT", "\"current_version\":8"), Answer.ok(MemberPageFixtures.json(version = 9)))
         h.okPut()
         val m = model()
+        m.load()
         m.photoPicked(h.gallery())
         EditFixtures.waitFor(what = "the crop") { m.state.value.cropping != null }
         m.cropApplied(null)
@@ -80,5 +84,49 @@ class MyPhotoModelTest {
         val versions = h.fake.requestsTo("PUT", put).map { EditFixtures.body(it)["expected_version"] }
         assertEquals(listOf(JsonPrimitive(6), JsonPrimitive(8)), versions)
         assertEquals("the file went up once", 1, h.fake.requestsTo("POST", "/branches/b1/media-uploads").size)
+    }
+
+    @Test fun `a pick before the member has loaded is held and runs after the load`() = runBlocking {
+        h.fake.on("GET", member, Answer.ok(MemberPageFixtures.json(version = 6)))
+        val m = model()
+        m.photoPicked(h.gallery())
+        Thread.sleep(300)
+        assertNull("the pick waits for the load", m.state.value.cropping)
+        assertFalse(m.state.value.preparing)
+        m.load()
+        EditFixtures.waitFor(what = "the crop after the load") { m.state.value.cropping != null }
+        m.cropCancelled()
+        assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `closing during a pick leaves nothing in media prep`() = runBlocking {
+        h.fake.on("GET", member, Answer.ok(MemberPageFixtures.json(version = 6)))
+        val m = model()
+        m.load()
+        val gate = CountDownLatch(1)
+        h.gate = gate
+        m.photoPicked(h.gallery())
+        EditFixtures.waitFor(what = "the copy to start") { m.state.value.preparing }
+        m.close()
+        gate.countDown()
+        EditFixtures.waitFor(what = "the pick to clean up") { h.leftovers().isEmpty() }
+        Thread.sleep(200)
+        assertTrue(h.leftovers().isEmpty())
+        assertNull(m.state.value.cropping)
+        assertTrue(h.fake.requestsTo("PUT", put).isEmpty())
+    }
+
+    @Test fun `back from the crop screen drops the copy and writes nothing`() = runBlocking {
+        h.fake.on("GET", member, Answer.ok(MemberPageFixtures.json(version = 6)))
+        val m = model()
+        m.load()
+        m.photoPicked(h.gallery())
+        EditFixtures.waitFor(what = "the crop") { m.state.value.cropping != null }
+        assertFalse(h.leftovers().isEmpty())
+        m.cropCancelled()
+        assertNull(m.state.value.cropping)
+        assertTrue(h.leftovers().isEmpty())
+        assertTrue(h.fake.requestsTo("PUT", put).isEmpty())
+        assertFalse(m.state.value.busy)
     }
 }
