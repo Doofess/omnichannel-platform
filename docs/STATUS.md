@@ -141,7 +141,7 @@ Staging deploy (2026-11-09, D394, a docs PR): staging has the 17 sign-in migrati
 
 See [INFRASTRUCTURE](INFRASTRUCTURE.md). Live WhatsApp codes (`VERIFY_MODE=whatsapp`) still wait for the Meta template and the user's go-ahead.
 
-Windows staff app 0.2.0 (2026-11-09, a docs PR): the first release with phone sign-in and the PIN (P3), built from `882c9698` and published to `Doofess/gymbro-desktop-releases`. Staging's `DESKTOP_MIN_VERSION` is 0.2.0, so 0.1.4 and earlier show "Update required". Since November 17, 2026 that release is removed from the public repository and 0.2.1 is the only one (D447); the minimum version is 0.2.1 since November 21, 2026 (issue #156).
+Windows staff app 0.2.0 (2026-11-09, a docs PR): the first release with phone sign-in and the PIN (P3), built from `882c9698` and published to `Doofess/gymbro-desktop-releases`. Staging's `DESKTOP_MIN_VERSION` was then set to 0.2.0, so 0.1.4 and earlier show "Update required". Since November 17, 2026 that release is removed from the public repository and 0.2.1 is the only one (D447); the minimum version is 0.2.1 since November 21, 2026 (issue #156).
 
 An app build admits accounts only at its one built-in branch. The demo accounts are admitted at the demo branch and pending at Landmark, so a Landmark build stops them at "waiting for approval". Per D395, the demo numbers are the owner's own testing for now, and store review isn't needed yet. How a store build reaches the demo branch waits until store submission is planned.
 

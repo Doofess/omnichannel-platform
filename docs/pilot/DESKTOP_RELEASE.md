@@ -48,7 +48,7 @@ Staff download the `.exe` from the releases page and run it. The build is unsign
 
 ## Forcing an update
 
-After a release that every PC must have, raise `DESKTOP_MIN_VERSION` on Vercel to that version, then redeploy the API (Vercel → Deployments → Redeploy): Vercel applies environment changes only to new deployments, and the API reads the value when it starts. Older apps then show "Update required" (D364). Clear the variable and redeploy to lift it.
+After a release that every PC must have, raise `DESKTOP_MIN_VERSION` on Vercel to that version, then redeploy the API (Vercel → Deployments → Redeploy): Vercel applies environment changes only to new deployments, and the API reads the value when it starts. From the main checkout, which is linked to the project, that is `vercel env update DESKTOP_MIN_VERSION --environment production --value <version> --yes`, then `vercel ls gymbro-api-staging --environment production` for the current deployment and `vercel redeploy <its URL>`, which rebuilds the same code with the new value (as on November 21, 2026, issue #156). Then check that `GET /api/v1/auth/configuration` with `x-desktop-version: <an older version>` answers 426 and with the new one 200. Older apps then show "Update required" (D364). Clear the variable and redeploy to lift it.
 
 ## Rollback
 
@@ -56,7 +56,7 @@ Publish a higher version built from the older commit. Never delete a release to 
 
 The one reason to delete a release is that it holds something that must not be public: something the search in "What a release must not hold" finds, or a secret (D447). It is never a way to roll back. In this order:
 1. Publish the replacement and run that search on it.
-2. Where it can be done, let the installed PCs update to the replacement first, and keep a private copy of one older installer for step 5. Waiting for the PCs is optional: a PC that updates after the deletion downloads the whole installer instead of the difference (below).
+2. Keep a private copy of one older installer for step 5. Letting the installed PCs update to the replacement first is preferred but not required: a PC that updates only after the deletion still updates, downloading the whole installer instead of the difference (below).
 3. Ask the user and wait for their answer: a deleted release cannot be brought back, and deleting does not recall copies already downloaded.
 4. `gh release delete v<version> --repo Doofess/gymbro-desktop-releases --cleanup-tag`.
 5. Check that `https://github.com/Doofess/gymbro-desktop-releases/releases/latest/download/latest.yml` names the replacement, then update a PC that is on an older version (or install the kept copy and let it update) and look at its update log.

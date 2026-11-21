@@ -6701,3 +6701,25 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `docs/issue-156-desktop-leftovers`; the PR is opened with this commit.
+
+## November 21, 2026 — Claude — Issue #156: round 1 of the review of PR #175
+
+**Changed**
+- `docs/STATUS.md`: the 0.2.0 release line says the minimum version "was then set to 0.2.0", so the paragraph states one current value (0.2.1).
+- `docs/pilot/DESKTOP_RELEASE.md`: the rollback's step 2 states one rule (letting the PCs update first is preferred, not required); "Forcing an update" gives the CLI steps used on November 21 (`vercel env update`, `vercel ls`, `vercel redeploy`) and the 426/200 check.
+- `docs/pilot/LAUNCH_READINESS.md` (W3): the sign-out-before-install check is "not run yet", no longer "the staging Supabase project is paused".
+
+**Decision source**
+- `/code-review high` of the head `6b754493` (five findings, docs only), all fixed; the fifth, the previous entry's "the PR is opened with this commit", is answered here: that entry is commit `6b75449364e285b1ed34f730715ba7e9cae47eea`, PR #175.
+
+**Verification**
+- Documents only; the line-ending counts of the changed files are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 2 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`, PR #175.
