@@ -124,6 +124,12 @@ export function MyDetails({
         {t('account.details')}
       </h2>
       {failure ? <Banner tone="danger" onDismiss={() => setFailure(null)}>{failure}</Banner> : null}
+      {/* Before the list, not in it: a value without a label would shift every row of the two-column list by one cell. */}
+      {details.name_he == null && details.name_en == null ? (
+        <span className="account-hint" data-testid="my-name-none">
+          {t('person.noName')}
+        </span>
+      ) : null}
       <dl className="account-facts">
         {readOnly
           .filter(([, value]) => value)

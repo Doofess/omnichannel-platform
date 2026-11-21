@@ -142,7 +142,7 @@ export function MemberPane({
         </p>
         {genderKey ? (
           <p className="mp-line" data-testid="member-gender">
-            {t('details.gender')}: {t(genderKey)}
+            {t('common.labelValue', { label: t('details.gender'), value: t(genderKey) })}
           </p>
         ) : null}
         {member.age != null ? (
@@ -152,12 +152,12 @@ export function MemberPane({
         ) : null}
         {member.birth_date ? (
           <p className="mp-line" data-testid="member-birth-date">
-            {t('details.birthDate')}: {dates.long(parseDay(member.birth_date))}
+            {t('common.labelValue', { label: t('details.birthDate'), value: dates.long(parseDay(member.birth_date)) })}
           </p>
         ) : null}
         {member.email ? (
           <p className="mp-line" data-testid="member-email">
-            {t('details.email')}: <bdi dir="ltr">{member.email}</bdi>
+            {t('common.labelValue', { label: t('details.email'), value: `⁦${member.email}⁩` })}
           </p>
         ) : null}
         {member.membership_expires_on ? <p className="mp-line">{t('member.expires', { date: dates.long(parseDay(member.membership_expires_on)) })}</p> : null}
