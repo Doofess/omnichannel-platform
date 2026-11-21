@@ -36,15 +36,34 @@ export function isLocalHost(hostname: string): boolean {
   return LOCAL_HOSTS.has(hostname);
 }
 
+/** The `[db] port` in `supabase/config.toml`: where the local stack listens (a test compares the two). */
+export const LOCAL_STACK_PORT = 54322;
+
+/**
+ * True only for the local Supabase stack: a loopback host, the stack's port (an empty port is 5432) and a user name with
+ * no '.' (the pooler's user form is `<role>.<project ref>`, and no local role has a dot). A tunnel or port-forward to
+ * staging or production through 127.0.0.1 therefore counts as remote: it needs `--confirm` or `--profile pilot` and gets
+ * TLS. `checkTarget`, `chooseSpec` and `connectOptions` all use this one function, so no URL is local for one and
+ * remote for another. A tunnel to the direct host on port 54322 as `postgres` still cannot be told apart from the local
+ * stack; the documents say tunnels are not supported.
+ */
+export function isLocalTarget(url: URL): boolean {
+  if (!isLocalHost(url.hostname)) return false;
+  if ((url.port === '' ? 5432 : Number(url.port)) !== LOCAL_STACK_PORT) return false;
+  try {
+    return !decodeURIComponent(url.username).includes('.');
+  } catch {
+    return false;
+  }
+}
+
 /** A database other than the local stack needs the first 8 characters of the branch id (the importer's rule). */
 export function checkTarget(url: string, branchId: string, confirm: string | undefined): 'ok' | 'CONFIRM_REQUIRED' {
-  let host: string;
   try {
-    host = new URL(url).hostname;
+    if (isLocalTarget(new URL(url))) return 'ok';
   } catch {
     return 'CONFIRM_REQUIRED';
   }
-  if (isLocalHost(host)) return 'ok';
   return confirm === branchId.slice(0, 8) ? 'ok' : 'CONFIRM_REQUIRED';
 }
 
@@ -102,13 +121,11 @@ const REFUSE_UNKNOWN_TARGET =
  * mistyped URL never receives them by default.
  */
 export function chooseSpec(url: string, profile: 'pilot' | undefined): { spec: SetupSpec } | { refusal: string } {
-  let host = '';
   try {
-    host = new URL(url).hostname;
+    if (isLocalTarget(new URL(url))) return { spec: LANDMARK };
   } catch {
     // not a URL: treated as an unrecognised database
   }
-  if (isLocalHost(host)) return { spec: LANDMARK };
   if (isStagingTarget(url)) return profile === 'pilot' ? { refusal: REFUSE_STAGING_PILOT } : { spec: STAGING };
   return profile === 'pilot' ? { spec: LANDMARK } : { refusal: REFUSE_UNKNOWN_TARGET };
 }
@@ -137,16 +154,21 @@ export function boundTarget(url: URL): { host: string; port: number; username: s
 }
 
 /**
- * The options both CLIs pass to postgres.js with the URL: the bound target, one connection and a connect timeout. With
- * `requireTls` a remote host always gets TLS (an explicit option wins over `?sslmode=`), the local stack never.
+ * The options the three CLIs pass to postgres.js with the URL: the bound target, one connection and a connect timeout.
+ * A remote target (anything `isLocalTarget` refuses) always gets TLS, whatever the URL's `sslmode` says (an explicit option
+ * wins over `?sslmode=`): the URL's `verify-full` or `verify-ca` is kept, so a stronger mode is never lowered, and any
+ * other value or none becomes `require` (encrypted, certificate not checked). The local stack gets no `ssl` key.
  */
-export function connectOptions(url: URL, opts: { requireTls: boolean }) {
+export function connectOptions(url: URL) {
   const target = boundTarget(url);
+  const mode = url.searchParams.get('sslmode');
+  // postgres.js's types list only 'verify-full' beside 'require'; at runtime any other string, 'verify-ca' included, makes a verified connect.
+  const ssl = mode === 'verify-full' || mode === 'verify-ca' ? (mode as 'verify-full') : ('require' as const);
   return {
     ...target,
     max: 1,
     connect_timeout: 10,
     onnotice: () => {},
-    ...(opts.requireTls && !isLocalHost(target.host) ? { ssl: 'require' as const } : {}),
+    ...(isLocalTarget(url) ? {} : { ssl }),
   };
 }

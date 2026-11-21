@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
-import { checkTarget } from './args.js';
+import { boundTarget, checkTarget, connectOptions, extraQueryKeys, QUERY_KEYS_REFUSAL } from './args.js';
 import { DEMO_ORG_ID, seedDemo } from './demo.js';
 
 const PHONE = /^\+[1-9]\d{7,14}$/;
@@ -45,10 +45,16 @@ export async function demoMain(
   }
   const raw = env['SETUP_DATABASE_URL']?.trim() ?? '';
   let url: URL;
+  let target: ReturnType<typeof boundTarget>;
   try {
     url = new URL(raw);
+    target = boundTarget(url);
   } catch {
     out('Refused: SETUP_DATABASE_URL is not a database URL.');
+    return 2;
+  }
+  if (extraQueryKeys(url).length > 0) {
+    out(QUERY_KEYS_REFUSAL);
     return 2;
   }
   // checkTarget compares against the first 8 characters of the id it is given: here the demo organization's.
@@ -65,9 +71,8 @@ export async function demoMain(
   // postgres.js decodes the URL password; the WHATWG setter would leave '%' as it is, so encode it fully first.
   if (password !== undefined && password !== '') url.password = encodeURIComponent(password);
 
-  const database = decodeURIComponent(url.pathname.slice(1)) || 'postgres';
-  out(`Target: ${url.hostname}:${url.port || '5432'}/${database} as ${decodeURIComponent(url.username)}`);
-  const sql = postgres(url.toString(), { max: 1, connect_timeout: 10, onnotice: () => {} });
+  out(`Target: ${target.host}:${target.port}/${target.database} as ${target.username}`);
+  const sql = postgres(url.toString(), connectOptions(url));
   try {
     const { created } = await seedDemo(sql, phones);
     out(`Created ${created} rows.`);

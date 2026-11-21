@@ -53,6 +53,9 @@ export function leftovers(found: Record<string, unknown>, spec: SetupSpec): stri
   });
 }
 
+/** How long `replaceWithMadeUp` waits for a row lock another session holds. */
+export const STAGING_LOCK_TIMEOUT_MS = 10_000;
+
 class DryRun extends Error {}
 
 type Tx = postgres.TransactionSql;
@@ -63,15 +66,25 @@ type Tx = postgres.TransactionSql;
  * are the same code. Opening hours and special dates are not touched. An UPDATE runs only for a group whose values
  * differ, so a second run changes nothing (not even a row's version). No audit row: this is operator maintenance of
  * made-up data on staging, and `app.audit_log` has no operator-only branch action.
+ *
+ * The row locks (the profile and its photos, in `plan` too) wait at most `lockTimeoutMs` (default `STAGING_LOCK_TIMEOUT_MS`)
+ * for another session, then fail with SQLSTATE 55P03 and nothing is written. The limit is set inside the transaction, as
+ * the member import does: the staging URL goes through Supabase's pooler, where a startup parameter may not pass.
  */
 export async function replaceWithMadeUp(
   sql: postgres.Sql,
   spec: SetupSpec,
-  opts: { apply: boolean },
+  opts: { apply: boolean; lockTimeoutMs?: number },
 ): Promise<StagingStep[]> {
+  const lockTimeoutMs = opts.lockTimeoutMs ?? STAGING_LOCK_TIMEOUT_MS;
+  // 0 would mean no limit at all.
+  if (!Number.isInteger(lockTimeoutMs) || lockTimeoutMs < 1) {
+    throw new Error('The lock timeout must be a whole number of milliseconds, at least 1');
+  }
   const steps: StagingStep[] = [];
   try {
     await sql.begin(async (tx) => {
+      await tx`select set_config('lock_timeout', ${`${lockTimeoutMs}ms`}, true)`;
       const [who] = await tx<{ u: string }[]>`select session_user::text as u`;
       if (who?.u !== 'postgres') throw new Error('NOT_OWNER');
       const [branch] = await tx<{ name_he: string; name_en: string | null; whatsapp: string | null }[]>`
@@ -263,7 +276,11 @@ async function verify(tx: Tx, spec: SetupSpec, media: string[]): Promise<void> {
   }
 }
 
-/** Reports, never changes, every other active branch of a non-demo organization: it is public too (ids only, no names). */
+/**
+ * Reports, never changes, every other active branch of a non-demo organization: it is public too (ids only, no names).
+ * A branch of the pilot organization itself is told apart: the organization's name was just replaced, so its page now shows
+ * the made-up organization name even though the branch's own details are untouched.
+ */
 async function otherBranches(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Promise<void> {
   const rows = await tx<{ branch_id: string; organization_id: string }[]>`
     select b.id::text as branch_id, b.organization_id::text as organization_id
@@ -273,10 +290,11 @@ async function otherBranches(tx: Tx, spec: SetupSpec, steps: StagingStep[]): Pro
        and exists (select 1 from app.branch_profiles p where p.organization_id = b.organization_id and p.branch_id = b.id)
      order by b.organization_id, b.id`;
   for (const r of rows) {
-    steps.push({
-      kind: 'attention',
-      what: `other active branch ${r.branch_id} of organization ${r.organization_id} is public and was not changed`,
-    });
+    const what =
+      r.organization_id === spec.orgId
+        ? `other active branch ${r.branch_id} of the pilot organization ${r.organization_id} is public: its page now shows the made-up organization name, and its own details were not changed`
+        : `other active branch ${r.branch_id} of organization ${r.organization_id} is public and was not changed`;
+    steps.push({ kind: 'attention', what });
   }
 }
 

@@ -233,6 +233,27 @@ describe('demoMain', () => {
     expect(l.out).toEqual(['Refused: add --confirm 1e1fe872 for a non-local database.']);
   });
 
+  it.each([
+    ['a user key', 'postgresql://postgres@127.0.0.1:1/postgres?user=other'],
+    ['a database key', 'postgresql://postgres@127.0.0.1:1/postgres?database=other'],
+    ['sslmode with another key', 'postgresql://postgres@127.0.0.1:1/postgres?sslmode=require&options=x'],
+  ])('refuses %s in the query, before connecting', async (_label, url) => {
+    const l = lines();
+    const code = await demoMain([], { SETUP_DATABASE_URL: url, REVIEW_LOGINS: logins(randomPhone(), randomPhone()) }, l.push);
+    expect(code).toBe(2);
+    expect(l.out).toEqual(['Refused: SETUP_DATABASE_URL may carry only sslmode after the "?".']);
+  });
+
+  it.each([
+    ['user', 'postgresql://%zz@127.0.0.1:1/postgres'],
+    ['database', 'postgresql://postgres@127.0.0.1:1/%zz'],
+  ])('refuses a malformed percent-encoding in the %s as not a database URL, before connecting', async (_label, url) => {
+    const l = lines();
+    const code = await demoMain([], { SETUP_DATABASE_URL: url, REVIEW_LOGINS: logins(randomPhone(), randomPhone()) }, l.push);
+    expect(code).toBe(2);
+    expect(l.out).toEqual(['Refused: SETUP_DATABASE_URL is not a database URL.']);
+  });
+
   it.each([undefined, '', 'not json', '[]', JSON.stringify([{ phone_e164: '+972500000099', code: '246810' }])])(
     'refuses REVIEW_LOGINS %j, which does not name a member and a trainer',
     async (value) => {

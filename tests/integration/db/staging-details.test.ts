@@ -6,7 +6,7 @@ import { LANDMARK, STAGING, type SetupSpec } from '../../../packages/branch-setu
 import { stagingMain } from '../../../packages/branch-setup/src/staging-cli.js';
 import { PUBLIC_FIELDS, replaceWithMadeUp, type StagingStep } from '../../../packages/branch-setup/src/staging.js';
 import { DATABASE_URL, owner } from './support/db.js';
-import { seedBranch, seedBranchProfile, seedMedia, seedStaff, type Branch } from './support/fixtures.js';
+import { seedBranch, seedBranchIn, seedBranchProfile, seedMedia, seedStaff, type Branch } from './support/fixtures.js';
 import { IMPORT_URL } from './support/imports.js';
 
 const OPERATOR = randomUUID();
@@ -189,11 +189,26 @@ describe('replaceWithMadeUp', () => {
     await owner`update app.branches set status = 'inactive' where id = ${inactive.branchId}`;
     const snap = async (c: Branch) => owner`
       select to_jsonb(o) as o, to_jsonb(b) as b from app.organizations o join app.branches b on b.organization_id = o.id where b.id = ${c.branchId}`;
+    const sibling = await seedBranchIn(x.b.orgId);
+    await seedBranchProfile(sibling);
     const before = await snap(other);
+    const siblingRows = async () => owner`
+      select to_jsonb(b) as b, (select to_jsonb(p) from app.branch_profiles p where p.branch_id = b.id) as p
+        from app.branches b where b.id = ${sibling.branchId}`;
+    const siblingBefore = await siblingRows();
 
     const steps = await replaceWithMadeUp(owner, x.spec, { apply: true });
 
     const attention = steps.filter((s) => s.kind === 'attention');
+    const siblingLine = attention.filter((s) => s.what.includes(sibling.branchId));
+    expect(siblingLine).toHaveLength(1);
+    expect(siblingLine[0]!.what).toBe(
+      `other active branch ${sibling.branchId} of the pilot organization ${x.b.orgId} is public: its page now shows the made-up organization name, and its own details were not changed`,
+    );
+    expect(siblingLine[0]!.what).not.toContain('is public and was not changed');
+    expect(await siblingRows()).toEqual(siblingBefore);
+    const otherLine = attention.find((s) => s.what.includes(other.branchId))!;
+    expect(otherLine.what).toBe(`other active branch ${other.branchId} of organization ${other.orgId} is public and was not changed`);
     expect(attention.some((s) => s.what.includes(other.branchId) && s.what.includes(other.orgId))).toBe(true);
     expect(attention.some((s) => s.what.includes(demo.branchId))).toBe(false);
     expect(attention.some((s) => s.what.includes(inactive.branchId))).toBe(false);
@@ -207,7 +222,7 @@ describe('replaceWithMadeUp', () => {
     const x = await build();
     await replaceWithMadeUp(owner, x.spec, { apply: true });
     const holder = postgres(DATABASE_URL, { max: 1, onnotice: () => {} });
-    const impatient = postgres(DATABASE_URL, { max: 1, onnotice: () => {}, connection: { lock_timeout: 500 } });
+    const impatient = postgres(DATABASE_URL, { max: 1, onnotice: () => {} });
     try {
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
@@ -220,15 +235,22 @@ describe('replaceWithMadeUp', () => {
       });
       await lockTaken;
       // Everything is already made up, so no UPDATE would need the row: only the locking read can wait for it.
-      await expect(replaceWithMadeUp(impatient, x.spec, { apply: true })).rejects.toMatchObject({ code: '55P03' });
+      await expect(replaceWithMadeUp(impatient, x.spec, { apply: true, lockTimeoutMs: 500 })).rejects.toMatchObject({ code: '55P03' });
       release();
       await holding;
-      const steps = await replaceWithMadeUp(impatient, x.spec, { apply: true });
+      const steps = await replaceWithMadeUp(impatient, x.spec, { apply: true, lockTimeoutMs: 500 });
       expect(steps.filter((s) => s.kind !== 'attention').map((s) => s.kind)).toEqual(['keep', 'keep', 'keep', 'keep']);
     } finally {
       await holder.end({ timeout: 1 });
       await impatient.end({ timeout: 1 });
     }
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])('refuses a lock timeout of %s and writes nothing', async (lockTimeoutMs) => {
+    const x = await build();
+    const before = await snapshot(x);
+    await expect(replaceWithMadeUp(owner, x.spec, { apply: true, lockTimeoutMs })).rejects.toThrow(/lock timeout/i);
+    expect(await snapshot(x)).toEqual(before);
   });
 
   it('retires a photo whose small version is not attached, and leaves that small row alone', async () => {
@@ -344,7 +366,11 @@ describe('replaceWithMadeUp', () => {
 
 describe('stagingMain', () => {
   const lines: string[] = [];
-  const run = async (argv: string[], url: string | undefined, deps?: { isStaging: (u: string) => boolean; spec: SetupSpec }) => {
+  const run = async (
+    argv: string[],
+    url: string | undefined,
+    deps?: { isStaging: (u: string) => boolean; spec: SetupSpec; lockTimeoutMs?: number },
+  ) => {
     lines.length = 0;
     const code = await stagingMain(argv, { SETUP_DATABASE_URL: url }, (l) => lines.push(l), deps);
     return code;
@@ -401,6 +427,36 @@ describe('stagingMain', () => {
     expect(lines.at(-1)).toBe('Done.');
     const [br] = await owner`select name_en from app.branches where id = ${x.b.branchId}`;
     expect(br!['name_en']).toBe('Example Branch');
+  });
+
+  it('says another session holds the profile when a lock wait runs out, and succeeds once it is released', async () => {
+    const x = await build();
+    const before = await snapshot(x);
+    const holder = postgres(DATABASE_URL, { max: 1, onnotice: () => {} });
+    try {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let locked!: () => void;
+      const lockTaken = new Promise<void>((resolve) => (locked = resolve));
+      const holding = holder.begin(async (tx) => {
+        await tx`select 1 from app.branch_profiles where branch_id = ${x.b.branchId} for update`;
+        locked();
+        await held;
+      });
+      await lockTaken;
+      const deps = { isStaging: () => true, spec: x.spec, lockTimeoutMs: 500 };
+      expect(await run(['apply'], DATABASE_URL, deps)).toBe(1);
+      expect(lines.at(-1)).toBe(
+        'Failed: 55P03 (another session holds the branch profile or its photos). Nothing was written. Try again in a minute.',
+      );
+      expect(await snapshot(x)).toEqual(before);
+      release();
+      await holding;
+      expect(await run(['apply'], DATABASE_URL, deps)).toBe(0);
+      expect(lines.at(-1)).toBe('Done.');
+    } finally {
+      await holder.end({ timeout: 1 });
+    }
   });
 
   it('refuses a login that is not the owner', async () => {

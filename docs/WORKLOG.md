@@ -6351,3 +6351,30 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-150-phone-spellings`, PR #169.
+
+## November 21, 2026 — Claude — Issue #155: the operator commands' TLS, tunnels, lock wait and wording (D491)
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `isLocalTarget(url)` (a loopback host, port `LOCAL_STACK_PORT` 54322 and a user name without a dot) decides "local" in `checkTarget`, `chooseSpec` and `connectOptions`; `connectOptions(url)` gives every remote target TLS, keeping a `verify-full` or `verify-ca` from the URL and raising anything else to `require` (the `requireTls` option is gone).
+- `packages/branch-setup/src/cli.ts`, `staging-cli.ts`, `demo-cli.ts`: all three connect with `connectOptions(url)`. `review:seed-demo` also binds the target it prints (`boundTarget`), refuses a query key other than `sslmode` and refuses a malformed percent-encoding as not a database URL, all before connecting.
+- `packages/branch-setup/src/staging.ts`: `replaceWithMadeUp` sets `lock_timeout` inside its transaction (`STAGING_LOCK_TIMEOUT_MS`, 10 s; `lockTimeoutMs` for the tests; anything but a whole number of at least 1 is refused). `otherBranches` words the line for another branch of the pilot organization apart. `staging-cli.ts` prints `Failed: 55P03 (another session holds the branch profile or its photos). Nothing was written. Try again in a minute.` for a lock wait that runs out.
+- `packages/branch-setup/src/index.ts`: exports `isLocalTarget` and `LOCAL_STACK_PORT`.
+- Tests: `packages/branch-setup/test/args.test.ts` (the port matches `supabase/config.toml`; tunnel forms for `isLocalTarget`, `chooseSpec`, `checkTarget` and `connectOptions`; the TLS modes), `tests/integration/db/staging-details.test.ts` (the pilot organization's other branch; the lock test now uses the option; the lock-timeout refusal; `stagingMain`'s try-again line), `tests/integration/db/review-demo.test.ts` (the query-key and malformed-URL refusals).
+- Docs: `docs/DECISIONS.md` (D491), `docs/pilot/LAUNCH_READINESS.md` (O30), `docs/INFRASTRUCTURE.md` (the commands paragraph: TLS for all three, what counts as local, tunnels not supported, the lock wait, the other-branch line), `docs/STATUS.md`.
+
+**Decision source**
+- Issue #155 item 5: the user's answer "Before production (Recommended)" (AskUserQuestion, 2026-11-21): no certificate check now, launch item O30 before production.
+- Items 1-4 and the move of `review:seed-demo` onto the shared URL rules: Claude's rulings, recorded in D491. The issue offered two ways for item 2 (remote rules for a `postgres.<ref>` user, or documents saying tunnels are unsupported); both are done, plus the port.
+
+**Verification**
+- A Sonnet worker wrote the code test first. I read the diff, then checked the two new `review:seed-demo` tests myself against main's `demo-cli.ts`: `Tests 5 failed | 1 passed | 19 skipped (25)`; with the new file back the three DB suites (`staging-details`, `branch-setup-cli`, `review-demo`) `Tests 85 passed (85)`, and `vitest --project domain packages/branch-setup` `Tests 179 passed (179)`. The local run of ci.yml's steps: in the pull request comment before the merge.
+- Nothing was run against staging; no `plan` or `apply` was needed.
+
+**Open questions**
+- None. Not changed: `branch-setup` itself (`runSetup`) takes the phone advisory lock and one `for update` and still has no wait limit; the issue named `staging:details` only.
+
+**Next action**
+- The pre-merge review of the pull request, the local CI run, the merge by admin bypass (the batch's standing answer); then issue #170.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`.
