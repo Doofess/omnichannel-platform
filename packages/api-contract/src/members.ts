@@ -170,7 +170,7 @@ export type RegisterMemberBody = z.output<typeof RegisterMemberBody>;
 
 /** Member list query string; every value is text on the wire. `limit` (1-100) and `cursor` are checked by the API. */
 export const MemberListQuery = z.strictObject({
-  /** Matches the name anywhere, the phone by prefix (also typed in the local form, 050..., which the server reads as +972..., and with spaces or hyphens in either form), and, when the term is all digits, the client number by prefix. */
+  /** Matches the name anywhere, the phone by prefix (also typed in the local form, 050..., which the server reads as +972..., with 00 for the plus or +972 (0), and with spaces or hyphens in any form), and, when the term is all digits, the client number by prefix. Invisible and direction marks in the term are ignored. */
   search: z.string().optional(),
   phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.').optional(),
   assigned_trainer_id: z.guid().optional(),

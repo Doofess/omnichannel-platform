@@ -6273,3 +6273,30 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-152-credit-requests`.
+
+## November 21, 2026 — Claude — Issue #150: more ways a phone is written in the member search (D490)
+
+**Changed**
+- `apps/api/src/members/search.ts`: `searchTerm` drops the invisible and direction marks from a search term; `typedPhonePrefix` reads a leading `00` as the plus, drops the trunk 0 written after `+972`, and takes the maqaf as a separator (the soft hyphen and the direction marks moved from its separators to the marks `searchTerm` drops).
+- `apps/api/src/routes/members.ts`: every arm of the member search reads the term through `searchTerm`, and a term of marks only is no search.
+- `apps/api/test/member-search.test.ts`, `apps/api/test/members.test.ts`: the new spellings, the marks in phones and names, the maqaf kept in a Hebrew name, and a term of marks only.
+- `packages/api-contract/src/members.ts`: the `search` comment (a source comment only; no generated file changes).
+- `docs/DECISIONS.md` (D490), `docs/pilot/DATA_MODEL_AND_API.md` (`B/members` row), `docs/STATUS.md`.
+
+**Decision source**
+- The user, 2026-11-21 (AskUserQuestion on issue #150, the recommended option "Read them all"): `+9720…` and `+972 (0)…` read as `+972…`, a leading `00` plus a country code as `+…`, invisible and direction marks dropped from the whole term, names included.
+- Claude's rulings, recorded in D490: the zero-width no-break space and the soft hyphen count among the invisible marks; the Hebrew maqaf (in the issue's list) is a phone separator only, since it is visible and joins the parts of a Hebrew double name, so dropping it from the whole term would hide such a name; a term that is only marks is treated as no search.
+
+**Verification**
+- Before the change: `member-search.test.ts` `Tests 6 failed | 4 passed (10)` (`searchTerm is not a function`, `expected '+9720509700000' to be '+972509700000'`, `00: expected '+9720' to be null`); the new route test failed on main's code (`expected [] to deeply equal [ Array(1) ]`), and with the new `search.ts` but main's route it failed at the name line (`members.test.ts:291`).
+- After it: `member-search.test.ts`, `members.test.ts`, `client-number.test.ts` and `members-list-names.test.ts` `Tests 57 passed (57)`.
+- The local run of ci.yml's steps: in the pull request comment before the merge.
+
+**Open questions**
+- None.
+
+**Next action**
+- The pre-merge review of the PR, then the merge by admin bypass with the local results posted (the user's standing answer for this batch); then issue #155.
+
+**Commit or PR**
+- Branch `fix/issue-150-phone-spellings`.
