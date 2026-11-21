@@ -271,7 +271,7 @@ describe('the form of address follows gender', () => {
     expect(await read()).toEqual(['feminine', 'feminine']);
   });
 
-  it('gender null leaves an existing form_of_address', async () => {
+  it("gender null clears the record's form_of_address; a bound account keeps its own (D493)", async () => {
     const b = await seedBranch();
     const m = await seedMemberActor(b);
     const customerId = await customerOf(m.memberId);
@@ -279,8 +279,30 @@ describe('the form of address follows gender', () => {
     await owner`update app.customers set gender = null where id = ${customerId}`;
     const [c] = await owner`select gender, form_of_address from app.customers where id = ${customerId}`;
     const [a] = await owner`select form_of_address from app.app_accounts where id = ${m.accountId}`;
-    expect({ ...c }).toEqual({ gender: null, form_of_address: 'feminine' });
+    expect({ ...c }).toEqual({ gender: null, form_of_address: null });
     expect(a?.['form_of_address']).toBe('feminine');
+  });
+
+  it("a staff row's cleared gender clears its form_of_address; the bound account keeps its own (D493)", async () => {
+    const b = await seedBranch();
+    const staff = await seedStaffActor(b, 'trainer');
+    await owner`update app.staff_members set gender = 'male' where id = ${staff.staffId!}`;
+    await owner`update app.staff_members set gender = null where id = ${staff.staffId!}`;
+    const [s] = await owner`select gender, form_of_address from app.staff_members where id = ${staff.staffId!}`;
+    const [a] = await owner`select form_of_address from app.app_accounts where id = ${staff.accountId}`;
+    expect({ ...s }).toEqual({ gender: null, form_of_address: null });
+    expect(a?.['form_of_address']).toBe('masculine');
+  });
+
+  it('a gender set again after a clear gives its form back', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const customerId = await customerOf(m.memberId);
+    await owner`update app.customers set gender = 'female' where id = ${customerId}`;
+    await owner`update app.customers set gender = null where id = ${customerId}`;
+    await owner`update app.customers set gender = 'male' where id = ${customerId}`;
+    const [c] = await owner`select gender, form_of_address from app.customers where id = ${customerId}`;
+    expect({ ...c }).toEqual({ gender: 'male', form_of_address: 'masculine' });
   });
 
   it('backfill: masculine becomes male, feminine female, prefer_not_to_say stays null', async () => {
@@ -1207,6 +1229,15 @@ describe('the form of address follows a new link, and a birth date edit leaves i
     await admit(b, m.actor);
     expect(await owner`select 1 from app.member_auth_bindings where account_id = ${m.actor.accountId} and revoked_at is null`).toHaveLength(1);
     expect(await formOf(m.actor.accountId)).toBe('masculine');
+  });
+
+  it('an account bound after its record lost its gender gets no form (D493)', async () => {
+    const b = await seedBranch();
+    const m = await memberWithGender(b, 'male');
+    await owner`update app.customers set gender = null where id = ${m.customerId}`;
+    await admit(b, m.actor);
+    expect(await owner`select 1 from app.member_auth_bindings where account_id = ${m.actor.accountId} and revoked_at is null`).toHaveLength(1);
+    expect(await formOf(m.actor.accountId)).toBeNull();
   });
 
   it("a record without a gender leaves the account's form null", async () => {
