@@ -6567,3 +6567,113 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-170-update-log`, PR #173.
+
+## November 21, 2026 — Claude — Issue #153: the store-review demo branch gets a page, and the public list leaves it out
+
+**Changed**
+- `packages/branch-setup/src/demo.ts`: `seedDemo` also creates the demo branch's profile with the made-up staging address (`STAGING.addressHe` and `addressEn`, D448), nothing else; it skips a branch that has one, so a second run still creates 0.
+- `supabase/migrations/20261121000500_public_branches_skip_demo.sql`: `app.public_branches()` leaves out organizations marked `is_demo` (`is_demo IS FALSE`; the column is NOT NULL). Same signature, so `CREATE OR REPLACE`; `app.public_branch_info` is unchanged.
+- `tests/integration/db/review-demo.test.ts`: the demo branch has a profile with only the two addresses (no pin, place id, phones or photos), a second run creates 0 and keeps an edited profile, its own page answers, and `app.public_branches()` lists a normal branch with a profile but not the demo branch.
+- `docs/DECISIONS.md` (D492), `docs/STATUS.md`, `docs/INFRASTRUCTURE.md` (the `REVIEW_LOGINS` line), `docs/pilot/DATA_MODEL_AND_API.md` (the `GET /public/branches` row).
+
+**Decision source**
+- The user's answers on issue #153 (AskUserQuestion, 2026-11-21): "Seed a made-up profile (Recommended)", "Hide demo from the list (Recommended)" and "Yes, after the merge (Recommended)" for running the seed on staging again. The `IS FALSE` filter and the skip on an existing profile are Claude's.
+
+**Verification**
+- Against the old seed: `Tests 1 failed | 25 passed (26)` (`expected [] to have a length of 1 but got +0`, no profile). Against the old `app.public_branches()` with the new seed: `Tests 1 failed | 25 passed (26)` (`expected [ …(1010) ] to not include` the demo branch). With both changes: `Tests 26 passed (26)`.
+- `review-demo`, `profile-cards`, `branch-setup`, `staging-details` and `person-details` DB suites: `Tests 182 passed (182)`; `apps/api/test/branch-info.test.ts`: `Tests 25 passed (25)`; `pnpm typecheck` clean. The full local run of ci.yml's steps follows the review.
+
+**Open questions**
+- None.
+
+**Next action**
+- The pre-merge review, the local run of ci.yml's steps and the merge by admin bypass. On staging, after the user's `/staging-deploy` applies `20261121000500`: `pnpm review:seed-demo` again through `op run`, then `GET /api/v1/public/branches/<demo branch>` should answer 200 and the list should not show it.
+
+**Commit or PR**
+- Branch `fix/issue-153-demo-branch-profile`; the PR is opened with this commit.
+
+## November 21, 2026 — Claude — Issue #153: round 1 of the review of PR #174
+
+**Changed**
+- `packages/branch-setup/src/demo.ts`: after creating the page, `seedDemo` checks `app.public_branches()`; if it lists the demo branch (a database without migration `20261121000500`), it throws `DEMO_LISTED` and the transaction writes nothing. The doc comments are re-wrapped and say the demo branch is made up in every environment, so its page reuses staging's made-up address.
+- `packages/branch-setup/src/demo-cli.ts`: `DEMO_LISTED` prints a refusal naming the migration (exit 2).
+- `tests/integration/db/review-demo.test.ts`: the seed refuses and writes no branch or page when the list would show the demo branch (an organization with the demo id that is not marked `is_demo` stands in for the old function).
+- `apps/api/test/branch-info.test.ts`: `GET /public/branches` leaves out a branch of an `is_demo` organization while its own page answers 200.
+- `docs/DECISIONS.md` (D492) and `docs/INFRASTRUCTURE.md`: the address is the same made-up one everywhere; the seed refuses while the list would still show the demo branch.
+
+**Decision source**
+- `/code-review high` of the head `b3afd124` (four nits), all fixed: the seed could run before the migration and list the demo branch; the comment read as if the address were staging's only; no API-level test of the list; the long comment line. The standing batch answer covers the merge.
+
+**Verification**
+- The refusal test against the seed without the check: `Tests 1 failed | 26 passed (27)` (`promise resolved "{ created: 21 }" instead of rejecting`); with it `Tests 27 passed (27)`.
+- The new API case against the old `app.public_branches()`: `expected [ { …(3) } ] to have a length of +0 but got 1`; with the migration's function `Tests 26 passed (26)`. `pnpm typecheck` clean.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 2 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-153-demo-branch-profile`, PR #174.
+
+## November 21, 2026 — Claude — Issue #153: round 2 of the review of PR #174
+
+**Changed**
+- `packages/branch-setup/src/demo.ts` and `demo-cli.ts`: the seed and the command share one exported `DEMO_LISTED` constant, so a rename cannot turn the refusal into the generic `Failed:` line.
+
+**Decision source**
+- `/code-review high` of the head `4c800033` (three nits). Fixed: the command matched the refusal by its own copy of the string. Not changed: the check refusing every run on a database without migration `20261121000500`, since there any run creates the page if it is missing and the old function then lists it, which D492 and INFRASTRUCTURE already describe; `o.is_demo IS FALSE` beside `not o.is_demo` in `staging.ts`, the same for the NOT NULL column, and a nullable `is_demo` would mean revisiting every reader of it.
+
+**Verification**
+- `review-demo` DB suite: `Tests 27 passed (27)`; `tsc` of `packages/branch-setup` and `tests/integration` clean.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-153-demo-branch-profile`, PR #174.
+
+## November 21, 2026 — Claude — Issue #153: round 3 of the review of PR #174
+
+**Changed**
+- `packages/branch-setup/src/demo-cli.ts`: the `DEMO_LISTED` refusal also says to check that the demo organization is marked `is_demo`, since an organization with the demo id that lacks the mark is listed too and the migration would not help there.
+
+**Decision source**
+- `/code-review high` of the head `e81be69e` (three nits). The user chose "Reword it, round 4 (Recommended)" for the refusal's wording (AskUserQuestion, 2026-11-21). Not changed: two seed runs at once, where the second fails on the page's unique key, rolls back and writes nothing, as the seed's other insert-if-missing steps do, and a re-run reports 0; checking the list only when the page is created, since on a database without the migration every run on a demo branch without a page creates it and the old function lists it, so that condition would refuse the same runs.
+
+**Verification**
+- `review-demo` DB suite: `Tests 27 passed (27)`; `tsc` of `packages/branch-setup` clean.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 4 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-153-demo-branch-profile`, PR #174.
+
+## November 21, 2026 — Claude — Issue #153: round 4 of the review of PR #174
+
+**Changed**
+- `docs/DECISIONS.md` (D492): the source column adds the user's round-3 answer and labels the rest as Claude's rulings: the refusal whenever the list would show the demo branch (so every run on a database without migration `20261121000500` is refused, even one that would create nothing), the `is_demo IS FALSE` filter and leaving an existing page as it is.
+- `docs/pilot/DESKTOP_RELEASE.md`: the public branch list leaves out demo organizations (D492).
+
+**Decision source**
+- `/code-review high` of the head `0d560e4c` (three nits, no code bug). The user chose "Fix both docs, round 5 (Recommended)" (AskUserQuestion, 2026-11-21) for the D492 label and the DESKTOP_RELEASE line. Not changed: an error class instead of the `DEMO_LISTED` message, since postgres.js's `sql.begin` re-throws the callback's own error after the rollback (the DB test reads `DEMO_LISTED` through it) and `NOT_OWNER` uses the same pattern.
+
+**Verification**
+- Documents only; the line-ending counts of both files are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 5 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-153-demo-branch-profile`, PR #174.

@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { LANDMARK } from './spec.js';
+import { LANDMARK, STAGING } from './spec.js';
 
 /** The fixed ids of the store reviewers' demo organization, so every environment has the same one and a re-run finds it. */
 export const DEMO_ORG_ID = '1e1fe872-d2de-4884-9ba0-1b8394577bd7';
@@ -16,6 +16,9 @@ export const DEMO_IDS: DemoIds = {
   customerId: '0f3e8c52-2b1d-4c6a-9e7f-1a5b4d3c8e03',
 };
 
+/** What `seedDemo` throws when the public branch list would show the demo branch; `demoMain` prints its refusal. */
+export const DEMO_LISTED = 'DEMO_LISTED';
+
 /** Synthetic: the demo branch has no real WhatsApp number. */
 const DEMO_WHATSAPP = '+972500000001';
 
@@ -23,10 +26,12 @@ type Tx = postgres.TransactionSql;
 
 /**
  * Creates the demo organization the store reviewers sign in to (`is_demo = true`): one branch with Landmark's regular
- * hours, a trainer (staff row in state `invited` with a trainer grant, so it links to the reviewer's account at the first
- * code sign-in, as branch-setup's first manager does) and a registered member assigned to that trainer. Idempotent: every
- * row is looked up by its fixed id first, and a second run creates 0. One transaction; must run as the database owner,
- * since only the owner may set `is_demo`. Returns the number of rows created.
+ * hours and a page with a made-up address, a trainer (staff row in state `invited` with a trainer grant, so it links to
+ * the reviewer's account at the first code sign-in, as branch-setup's first manager does) and a registered member
+ * assigned to that trainer. Idempotent: every row is looked up by its fixed id first, and a second run creates 0. One
+ * transaction; must run as the database owner, since only the owner may set `is_demo`. Returns the number of rows
+ * created. Throws `DEMO_LISTED`, writing nothing, if the public branch list would then show the demo branch (a database
+ * without migration `20261121000500`, D492).
  */
 export async function seedDemo(
   sql: postgres.Sql,
@@ -42,6 +47,10 @@ export async function seedDemo(
       await tx`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || ${phone}::text, 0))`;
     }
     created += await organizationAndBranch(tx, ids);
+    created += await profile(tx, ids);
+    // The page must not put the demo branch in the signed-out list (D492); throwing rolls the whole seed back.
+    const listed = await tx`select 1 from app.public_branches() where branch_id = ${ids.branchId}`;
+    if (listed.length > 0) throw new Error(DEMO_LISTED);
     created += await hours(tx, ids);
     created += await trainer(tx, ids, input.trainerPhone);
     created += await member(tx, ids, input.memberPhone);
@@ -73,6 +82,19 @@ async function organizationAndBranch(tx: Tx, ids: DemoIds): Promise<number> {
        where not exists (select 1 from app.branch_pilot_settings where branch_id = ${ids.branchId})`
   ).count;
   return n;
+}
+
+/**
+ * The demo branch is made up in every environment, so its page reuses the made-up address staging uses (D448, D492) and
+ * the reviewer's Branch tab has something to show. No photos, pin or phone numbers. A page already there is left as it is.
+ */
+async function profile(tx: Tx, ids: DemoIds): Promise<number> {
+  return (
+    await tx`
+      insert into app.branch_profiles (organization_id, branch_id, address_he, address_en)
+      select ${ids.orgId}::uuid, ${ids.branchId}::uuid, ${STAGING.addressHe}::text, ${STAGING.addressEn}::text
+       where not exists (select 1 from app.branch_profiles where branch_id = ${ids.branchId})`
+  ).count;
 }
 
 async function hours(tx: Tx, ids: DemoIds): Promise<number> {
