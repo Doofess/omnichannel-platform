@@ -36,6 +36,7 @@ describe('updater file logger', () => {
     const file = join(dir, 'updater.log');
     const renames: string[] = [];
     let failed = 0;
+    let rolled = 0;
     const log = createFileLogger(file, {
       maxBytes: 200,
       rename: (from, to) => {
@@ -46,6 +47,7 @@ describe('updater file logger', () => {
           failed++; // a scanner holding the old file for a moment (issue #170)
           throw e;
         }
+        rolled++;
       },
     });
     for (let i = 0; i < 20; i++) {
@@ -56,6 +58,10 @@ describe('updater file logger', () => {
     }
     expect(renames.length).toBeGreaterThanOrEqual(5);
     expect(new Set(renames)).toEqual(new Set([`${file}.old`]));
+    // The first roll has no old file to collide with; without a held one, every roll succeeds.
+    expect(rolled).toBeGreaterThanOrEqual(failed === 0 ? 5 : 1);
+    expect(existsSync(`${file}.old`)).toBe(true);
+    expect(readFileSync(`${file}.old`, 'utf8')).toContain('INFO line ');
     expect(readFileSync(file, 'utf8')).toContain('line 19');
   });
 
@@ -80,18 +86,31 @@ describe('updater file logger', () => {
     expect(readFileSync(file, 'utf8')).toMatch(/^\S+ INFO after the hold\n$/);
   });
 
-  it('starts the file again at twice the cap while the roll keeps failing, keeping the newest lines', () => {
+  it('cuts the file to its newest lines at twice the cap while the roll keeps failing', () => {
     const file = join(dir, 'updater.log');
-    const log = createFileLogger(file, { maxBytes: 200, rename: held('EPERM') });
-    for (let i = 0; i < 60; i++) {
+    const log = createFileLogger(file, { maxBytes: 1000, rename: held('EPERM') });
+    let cuts = 0;
+    let before = 0;
+    for (let i = 0; i < 100; i++) {
       log.info(`line ${i} ${'x'.repeat(30)}`);
-      // Twice the cap, plus the line that says the file started again and one line.
-      expect(statSync(file).size).toBeLessThan(2 * 200 + 250);
+      const size = statSync(file).size;
+      if (size < before) {
+        cuts++;
+        // A cut keeps the newest whole lines up to the cap, under the note: the line just written and the ones before it.
+        const text = readFileSync(file, 'utf8');
+        expect(text).toMatch(/^\S+ WARN rolling to updater\.log\.old failed \(EPERM\) up to twice the cap, so this file was cut to its newest lines\n\S+ INFO line \d+ x+\n/);
+        for (let j = i - 12; j <= i; j++) expect(text).toContain(`INFO line ${j} `);
+        expect(size).toBeGreaterThan(1000);
+      }
+      before = size;
+      // Twice the cap, plus the note and one line.
+      expect(size).toBeLessThan(2 * 1000 + 250);
     }
+    expect(cuts).toBeGreaterThanOrEqual(2);
     const text = readFileSync(file, 'utf8');
-    expect(text).toContain('line 59 ');
-    expect(text).toContain('rolling to updater.log.old failed (EPERM) up to twice the cap, so this file started again');
-    expect(text).not.toContain('line 0 ');
+    expect(text).not.toContain('INFO line 0 ');
+    // Every line is whole: each one after the note starts with a time stamp.
+    for (const l of text.trimEnd().split('\n')) expect(l).toMatch(/^\d{4}-\d\d-\d\dT\S+Z (INFO|WARN) /);
     expect(existsSync(`${file}.old`)).toBe(false);
   });
 

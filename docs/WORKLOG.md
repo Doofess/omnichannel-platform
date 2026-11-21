@@ -6544,3 +6544,26 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-170-update-log`, PR #173.
+
+## November 21, 2026 — Claude — Issue #170: round 2 of the review of PR #173
+
+**Changed**
+- `apps/desktop/src/main/updateLog.ts`: at twice the cap with the roll still failing, the file is now cut to its newest whole lines (up to the cap) under the note `rolling to updater.log.old failed (<code>) up to twice the cap, so this file was cut to its newest lines`. Round 1 emptied it, although its text said the newest lines were kept. The note and the cut have their own `try`, so the line is written even when they fail. The comment gives the true bound: the file under twice the cap plus a line or two, the two files together under about four times the cap (a late roll can move a file of twice the cap to `.old`).
+- `apps/desktop/test/main/updateLog.test.ts`: the cut test checks at every cut that the note is the first line, that the line just written and the twelve before it are kept, that every line is whole, and that at least two cuts happen. The cap test also checks that a roll succeeded and produced `updater.log.old`.
+- `docs/STATUS.md`: the #170 line says the file is cut to its newest lines.
+
+**Decision source**
+- `/code-review high` of the head `34ecf423` (five findings). Fixed: the cut emptied the file (important); the bound in the comment (three times the cap) was wrong; the note or the cut throwing skipped the line; the cap test did not check that a roll succeeded. Not changed: `rollFailing` stays set after a cut, so no second "writing on past the cap" note appears until a roll succeeds. The roll has not succeeded since, so it is one failure, and the cut's note at the top of the file names it and its code.
+- The local run of ci.yml's steps started at `34ecf423` was stopped: the files changed under it during this round.
+
+**Verification**
+- The changed tests against the previous head's `updateLog.ts`: `Tests 1 failed | 5 passed (6)` (the cut test: the file did not keep its newest lines); with the fix ten runs in a row `10 × Tests 6 passed (6)`; `tsc -p apps/desktop/tsconfig.node.json` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-170-update-log`, PR #173.
