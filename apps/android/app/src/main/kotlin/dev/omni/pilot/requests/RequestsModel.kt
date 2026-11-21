@@ -11,7 +11,9 @@ import dev.omni.pilot.onboarding.errorRef
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -86,16 +88,23 @@ class RequestsModel(
         reload()
     }
 
-    /** Reads the three lists again; true when fresh rows arrived (the decision window's conflict step needs to know). */
+    /**
+     * Reads the three lists again, all three at once (each state is its own call, issue #152); true when fresh rows arrived
+     * (the decision window's conflict step needs to know). One failed list fails the read: the rows shown stay.
+     */
     internal suspend fun reload(): Boolean = mutex.withLock {
         if (!sees) {
             _state.value = RequestsState(loaded = true)
             return@withLock true
         }
         try {
-            val open = openOldestFirst(api.creditRequests(acting.branchId, acting.role, "open"))
-            val approved = api.creditRequests(acting.branchId, acting.role, "approved")
-            val rejected = api.creditRequests(acting.branchId, acting.role, "rejected")
+            val (openRows, approved, rejected) = coroutineScope {
+                val o = async { api.creditRequests(acting.branchId, acting.role, "open") }
+                val a = async { api.creditRequests(acting.branchId, acting.role, "approved") }
+                val r = async { api.creditRequests(acting.branchId, acting.role, "rejected") }
+                Triple(o.await(), a.await(), r.await())
+            }
+            val open = openOldestFirst(openRows)
             val decidable = open.count { mayDecide(it, acting.powers, acting.staffId) }
             _state.value = RequestsState(open, recentDecisions(approved, rejected), decidable, loaded = true)
             true
