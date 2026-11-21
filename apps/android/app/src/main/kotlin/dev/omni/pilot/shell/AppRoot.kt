@@ -282,6 +282,16 @@ class AppServices(
     }
 }
 
+/** The details form's model under [key]. The typed text outlives the process (the model does not): it is the starting draft of a model made after process death. */
+@Composable
+internal fun rememberDetailsModel(me: Me, services: AppServices, key: String): DetailsFormModel {
+    val app = LocalContext.current.applicationContext
+    var typed by rememberSaveable(stateSaver = DetailsDraft.Optional) { mutableStateOf<DetailsDraft?>(null) }
+    val model = services.retained(key) { services.details(me, typed) { discardCapture(app, it) } }
+    LaunchedEffect(model) { model.state.collect { typed = model.draft() } }
+    return model
+}
+
 /**
  * Theme and strings follow the account (or the device while signed out); the gate decides the screen. Nothing is
  * routed while the gate is still loading, so the sign-in screen never flashes on a cold start.
@@ -343,12 +353,7 @@ private fun Routed(services: AppServices) {
                 GateRoute.Details -> {
                     val me = gate.me
                     if (me != null) {
-                        val app = LocalContext.current.applicationContext
-                        // The typed text outlives the process (the model does not): it is the starting draft of a model made after process death.
-                        var typed by rememberSaveable(stateSaver = DetailsDraft.Optional) { mutableStateOf<DetailsDraft?>(null) }
-                        val model = services.retained(gate.route.name) { services.details(me, typed) { discardCapture(app, it) } }
-                        LaunchedEffect(model) { model.state.collect { typed = model.draft() } }
-                        DetailsFormScreen(model, signOut)
+                        DetailsFormScreen(rememberDetailsModel(me, services, gate.route.name), signOut)
                     }
                 }
                 GateRoute.Pending -> PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut)

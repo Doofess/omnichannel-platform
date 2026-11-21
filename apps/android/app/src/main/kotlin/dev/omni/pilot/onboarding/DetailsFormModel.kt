@@ -26,6 +26,8 @@ import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.branch.edit.CERTIFICATES_MAX
 import dev.omni.pilot.branch.edit.CERTIFICATE_TITLE_MAX
 import dev.omni.pilot.branch.edit.CropRequest
+import dev.omni.pilot.branch.edit.PhotoPicker
+import dev.omni.pilot.branch.edit.PickState
 import dev.omni.pilot.branch.edit.PictureSlot
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.gate.STAFF_ORDER
@@ -208,10 +210,27 @@ class DetailsFormModel(
     val state: StateFlow<DetailsState> = _state.asStateFlow()
 
     private val inFlight = AtomicBoolean(false)
-    private val lock = Any()
+
+    // The shared pick pipeline for the photo. The purpose is the one the upload is reserved under: the server allows `member_photo`
+    // only for the acting role member.
+    private val picker = PhotoPicker(
+        state = _state,
+        view = { PickState(it.preparing, it.cropping, it.error) },
+        with = { s, p -> s.copy(preparing = p.preparing, cropping = p.cropping, error = p.error) },
+        prep = uploads.prep,
+        scope = scope,
+        discardPick = uploads.discardPick,
+        purpose = if (_state.value.staff) PhotoPurpose.StaffPhoto else PhotoPurpose.MemberPhoto,
+        slot = SLOT,
+        ready = { true },
+        canPick = { !it.busy && !it.saved },
+        accept = ::acceptPhoto,
+    )
+
+    // One lock for the photo pick and the certificate pick, so each sees the other's `preparing` atomically.
+    private val lock = picker.lock
     private var closed = false
     private var pickJob: Job? = null
-    private var stagedPhoto: File? = null
 
     private fun withDraft(s: DetailsState, d: DetailsDraft?): DetailsState {
         if (d == null || d.accountId != me.account_id || d.base != detailsBase(me)) return s
@@ -250,95 +269,27 @@ class DetailsFormModel(
     // Photo ---------------------------------------------------------------------------------------------------------
 
     /** The phone has no camera app to open. */
-    fun noCamera() = _state.update { it.copy(error = K.MEDIA_NO_CAMERA) }
+    fun noCamera() = picker.noCamera()
 
     /** A picture was chosen or taken: copied into media-prep at once (a picker grant is short-lived), then the crop screen opens on it. */
-    fun photoPicked(uri: Uri) {
-        val started = synchronized(lock) {
-            val s = _state.value
-            if (closed || s.busy || s.saved || s.preparing || s.cropping != null) {
-                false
-            } else {
-                _state.update { it.copy(preparing = true, error = null) }
-                pickJob = scope.launch { stageAndCrop(uri) }
-                true
-            }
-        }
-        if (!started) uploads.discardPick(uri)
-    }
+    fun photoPicked(uri: Uri) = picker.picked(uri)
 
-    private suspend fun stageAndCrop(uri: Uri) {
-        var file: File? = null
-        var handedOver = false
-        try {
-            val copy = uploads.prep.stage(uri)
-            uploads.discardPick(uri)
-            when (copy) {
-                is Prep.Failed -> return fail(copy.reason)
-                is Prep.Ok -> file = copy.value
-            }
-            val fileUri = Uri.fromFile(file)
-            val image = uploads.prep.cropPreview(fileUri) ?: return fail(PrepFailure.Unreadable)
-            synchronized(lock) {
-                if (closed) return
-                stagedPhoto = file
-                handedOver = true
-                _state.update { it.copy(cropping = CropRequest(SLOT, fileUri, photoPurpose(), image), preparing = false) }
-            }
-        } finally {
-            uploads.discardPick(uri)
-            if (!handedOver) file?.delete()
-        }
-    }
+    /** The crop was chosen ([rect]) or skipped (null, the whole picture): prepare the file and show it in the round frame. */
+    fun cropApplied(rect: CropRect?) = picker.cropApplied(rect)
 
-    private fun photoPurpose(): PhotoPurpose = if (_state.value.staff) PhotoPurpose.StaffPhoto else PhotoPurpose.MemberPhoto
+    /** Back from the crop screen: the pick is dropped. */
+    fun cropCancelled() = picker.cropCancelled()
 
     private fun fail(reason: PrepFailure) {
         synchronized(lock) { if (!closed) _state.update { it.copy(error = reason.key, preparing = false) } }
     }
 
-    /** The crop was chosen ([rect]) or skipped (null, the whole picture): prepare the file and show it in the round frame. */
-    fun cropApplied(rect: CropRect?) {
-        synchronized(lock) {
-            val pending = stagedPhoto ?: return
-            stagedPhoto = null
-            _state.update { it.copy(cropping = null, preparing = true) }
-            pickJob = scope.launch {
-                try {
-                    // The purpose is the one the upload is reserved under: the server allows `member_photo` only for the acting role member.
-                    when (val result = uploads.prep.photo(Uri.fromFile(pending), photoPurpose(), rect)) {
-                        is Prep.Failed -> fail(result.reason)
-                        is Prep.Ok -> setPhoto(result.value, uploads.prep.thumbnail(result.value, THUMB_PX))
-                    }
-                } finally {
-                    pending.delete()
-                    synchronized(lock) { if (!closed) _state.update { it.copy(preparing = false) } }
-                }
-            }
-        }
-    }
-
-    /** Back from the crop screen: the pick is dropped. */
-    fun cropCancelled() {
-        synchronized(lock) {
-            stagedPhoto?.delete()
-            stagedPhoto = null
-            _state.update { it.copy(cropping = null) }
-        }
-    }
-
-    /** Puts a prepared photo in the frame; one it replaces is deleted, and it is deleted at once if the form closed. */
-    internal fun setPhoto(file: PreparedFile, thumb: ImageBitmap?) {
-        val old = synchronized(lock) {
-            if (closed) {
-                uploads.prep.discard(file)
-                return
-            }
-            val before = _state.value.photo
-            _state.update { it.copy(photo = PictureSlot.New(file, thumb)) }
-            before
-        }
+    /** Puts a prepared photo in the frame (called under the picker's lock); one it replaces is deleted. */
+    private fun acceptPhoto(file: PreparedFile, thumb: ImageBitmap?): Boolean {
+        val old = _state.value.photo
+        _state.update { it.copy(photo = PictureSlot.New(file, thumb)) }
         discardSlot(old)
+        return true
     }
 
     fun removePhoto() {
@@ -699,11 +650,10 @@ class DetailsFormModel(
         val s = synchronized(lock) {
             closed = true
             pickJob?.cancel()
-            stagedPhoto?.delete()
-            stagedPhoto = null
             _state.value
         }
-        discardSlot(s.photo)
+        picker.close()
+        discardSlot(_state.value.photo)
         s.certificates.forEach { discardCertificate(it.prepared) }
         s.certificateDraft?.prepared?.let { discardCertificate(it) }
         _state.update { it.copy(cropping = null, preparing = false) }

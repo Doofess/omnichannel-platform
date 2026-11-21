@@ -11,20 +11,19 @@ import dev.omni.pilot.api.model.MemberPhotoBody
 import dev.omni.pilot.api.putMyPhoto
 import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.branch.edit.CropRequest
+import dev.omni.pilot.branch.edit.PhotoPicker
+import dev.omni.pilot.branch.edit.PickState
 import dev.omni.pilot.onboarding.DetailsUploads
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.upload.CropRect
 import dev.omni.pilot.upload.PhotoPurpose
-import dev.omni.pilot.upload.Prep
-import dev.omni.pilot.upload.PrepFailure
 import dev.omni.pilot.upload.PreparedFile
-import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,14 +58,39 @@ class MyPhotoModel(
     val state: StateFlow<MyPhotoState> = _state.asStateFlow()
 
     private val inFlight = AtomicBoolean(false)
-    private val lock = Any()
+    @Volatile private var loaded = false
     private var closed = false
-    private var pickJob: Job? = null
-    private var staged: File? = null
+
+    // The shared pick pipeline: a pick before the member has loaded is held and replayed by load(). A prepared file is written at once.
+    private val picker = PhotoPicker(
+        state = _state,
+        view = { PickState(it.preparing, it.cropping, it.error) },
+        with = { s, p -> s.copy(preparing = p.preparing, cropping = p.cropping, error = p.error) },
+        prep = uploads.prep,
+        scope = scope,
+        discardPick = uploads.discardPick,
+        purpose = PhotoPurpose.MemberPhoto,
+        slot = SLOT,
+        ready = { loaded },
+        canPick = { !it.busy },
+        accept = { file, _ ->
+            // Claimed here, under the picker's lock and before the picker clears `preparing`, so no second pick or a removal
+            // starts between this pick's end and its write. Not claimed (no member): the picker discards the file.
+            // ATOMIC: the write starts even if the scope is cancelled first, so its finally discards the file and ends busy.
+            val id = claim()
+            if (id != null) scope.launch(start = CoroutineStart.ATOMIC) { write(id, file) }
+            id != null
+        },
+    )
 
     /** Reads the member for the photo that shows; a failed read leaves the frame empty and is shown as the error. */
     suspend fun load() {
-        val id = memberId ?: return
+        val id = memberId
+        if (id == null) {
+            loaded = true
+            picker.replay()
+            return
+        }
         try {
             val member = api.member(branchId, ActingRole.member, id)
             _state.update { it.copy(photo = member.photo) }
@@ -75,102 +99,45 @@ class MyPhotoModel(
         } catch (e: Exception) {
             _state.update { it.copy(error = errorRef(e)) }
         }
+        // The load landed (a failed read too: the write reads the member again): a pick held until now runs.
+        loaded = true
+        picker.replay()
     }
 
     fun clearError() = _state.update { it.copy(error = null) }
 
     /** The phone has no camera app to open. */
-    fun noCamera() = _state.update { it.copy(error = K.MEDIA_NO_CAMERA) }
-
-    private val idle: Boolean get() = _state.value.let { !it.busy && !it.preparing && it.cropping == null }
+    fun noCamera() = picker.noCamera()
 
     /** A picture was chosen or taken: copied into media-prep at once (a picker grant is short-lived), then the crop screen opens on it. */
-    fun photoPicked(uri: Uri) {
-        val started = synchronized(lock) {
-            if (closed || !idle) {
-                false
-            } else {
-                _state.update { it.copy(preparing = true, error = null) }
-                pickJob = scope.launch { stageAndCrop(uri) }
-                true
-            }
-        }
-        if (!started) uploads.discardPick(uri)
-    }
-
-    private suspend fun stageAndCrop(uri: Uri) {
-        var file: File? = null
-        var handedOver = false
-        try {
-            val copy = uploads.prep.stage(uri)
-            uploads.discardPick(uri)
-            when (copy) {
-                is Prep.Failed -> return fail(copy.reason)
-                is Prep.Ok -> file = copy.value
-            }
-            val fileUri = Uri.fromFile(file)
-            val image = uploads.prep.cropPreview(fileUri) ?: return fail(PrepFailure.Unreadable)
-            synchronized(lock) {
-                if (closed) return
-                staged = file
-                handedOver = true
-                _state.update { it.copy(cropping = CropRequest(SLOT, fileUri, PhotoPurpose.MemberPhoto, image), preparing = false) }
-            }
-        } finally {
-            uploads.discardPick(uri)
-            if (!handedOver) file?.delete()
-        }
-    }
-
-    private fun fail(reason: PrepFailure) {
-        synchronized(lock) { if (!closed) _state.update { it.copy(error = reason.key, preparing = false) } }
-    }
+    fun photoPicked(uri: Uri) = picker.picked(uri)
 
     /** The crop was chosen ([rect]) or skipped (null, the whole picture): prepare the file, upload it and set it as the photo. */
-    fun cropApplied(rect: CropRect?) {
-        synchronized(lock) {
-            val pending = staged ?: return
-            staged = null
-            _state.update { it.copy(cropping = null, preparing = true) }
-            pickJob = scope.launch {
-                var prepared: PreparedFile? = null
-                try {
-                    when (val result = uploads.prep.photo(Uri.fromFile(pending), PhotoPurpose.MemberPhoto, rect)) {
-                        is Prep.Failed -> fail(result.reason)
-                        is Prep.Ok -> prepared = result.value
-                    }
-                } finally {
-                    pending.delete()
-                    synchronized(lock) { if (!closed) _state.update { it.copy(preparing = false) } }
-                }
-                if (prepared != null) write(prepared)
-            }
-        }
-    }
+    fun cropApplied(rect: CropRect?) = picker.cropApplied(rect)
 
     /** Back from the crop screen: the pick is dropped. */
-    fun cropCancelled() {
-        synchronized(lock) {
-            staged?.delete()
-            staged = null
-            _state.update { it.copy(cropping = null) }
-        }
-    }
+    fun cropCancelled() = picker.cropCancelled()
 
     /** Removes the stored photo. */
     fun remove() {
-        if (!synchronized(lock) { !closed && idle && _state.value.photo != null }) return
-        scope.launch { write(null) }
+        // Checked and claimed under the picker's lock: from here the state is busy, so no pick starts until the removal ends.
+        val id = synchronized(picker.lock) {
+            val s = _state.value
+            if (!closed && !s.busy && !s.preparing && s.cropping == null && s.photo != null) claim() else null
+        } ?: return
+        scope.launch(start = CoroutineStart.ATOMIC) { write(id, null) }
     }
 
-    /** Uploads [file] (null: no file, the photo is removed) and sets it. At most one write runs. */
-    private suspend fun write(file: PreparedFile?) {
-        val id = memberId
-        if (id == null || !inFlight.compareAndSet(false, true)) {
-            file?.let { uploads.prep.discard(it) }
-            return
-        }
+    /** Marks a write as running (busy) unless one already is or there is no member; called under the picker's lock. */
+    private fun claim(): String? {
+        val id = memberId ?: return null
+        if (!inFlight.compareAndSet(false, true)) return null
         _state.update { it.copy(busy = true, error = null) }
+        return id
+    }
+
+    /** Uploads [file] (null: no file, the photo is removed) and sets it, after [claim]; its finally ends the claim. */
+    private suspend fun write(id: String, file: PreparedFile?) {
         try {
             val mediaId = file?.let { uploads.batch.ensure(ActingRole.member, listOf(it)).single() }
             for (attempt in 0..1) {
@@ -204,13 +171,8 @@ class MyPhotoModel(
     }
 
     override fun close() {
-        synchronized(lock) {
-            closed = true
-            pickJob?.cancel()
-            staged?.delete()
-            staged = null
-            _state.update { it.copy(cropping = null, preparing = false) }
-        }
+        synchronized(picker.lock) { closed = true }
+        picker.close()
     }
 
     companion object {

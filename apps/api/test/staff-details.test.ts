@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { connect, owner } from '../../../tests/integration/db/support/db.js';
+import type postgres from 'postgres';
+import { applyApiContext, connect, owner } from '../../../tests/integration/db/support/db.js';
 import { randomPhone, seedBranchIn, seedStaffActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { seedBookingWorld, type BookingWorld, type Person } from './support/booking.js';
 import { testApp, tokenFor } from './support/harness.js';
@@ -210,6 +211,32 @@ describe('lock order and the columns a details edit writes (issue #164)', () => 
       const res = await call;
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(await formOf(s.accountId)).toBe('masculine');
+    } finally {
+      await holder.end({ timeout: 5 });
+    }
+  });
+
+  it("a gender edit that waited for the person's own details save answers VERSION_CONFLICT, never a 503 or a deadlock", async () => {
+    const s = await person();
+    const version = await versionOf(s.staffId);
+    const holder = connect();
+    try {
+      await holder`begin`;
+      await holder`set local lock_timeout = '10s'`;
+      // The person's own save, as app_api with the account context of a /me call; it keeps its locks until the commit.
+      await holder`set local role app_api`;
+      const ctx = { orgId: '', branchId: '', actor: { ...s, role: 'account' as const } };
+      await applyApiContext(holder as unknown as postgres.TransactionSql, ctx);
+      const [pid] = await holder`select pg_backend_pid() as pid`;
+      await holder`select app.set_my_details(${null}::text, ${'Dana Levi'}::text, ${'other'}::text, ${BIRTH}::date, ${EMAIL}::text, ${ADDRESS}::text)`;
+      const call = patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: BIRTH, expected_version: version });
+      await waitUntilBlockedBy(pid!['pid'] as number);
+      await holder`commit`;
+      // The person's save ran first and moved the staff row's version (its touch trigger), so the manager's edit, which
+      // carried the old version, is refused once it gets the locks: the manager reads again. The person's save stands.
+      expectProblem(await call, 409, 'VERSION_CONFLICT');
+      expect((await stored(s.staffId))['gender']).toBe('other');
+      expect(await formOf(s.accountId)).toBe('prefer_not_to_say');
     } finally {
       await holder.end({ timeout: 5 });
     }

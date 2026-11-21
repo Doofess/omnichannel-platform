@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 40377,
-      "sha256": "ce4a69c03bfaa2513b5131612e021ddbef35350a2c2e846da77dc439eb3a8c50"
+      "bytes": 41777,
+      "sha256": "17058393e30f52e2ada7ea31b33fef035905dbc2b133f1e18cc80dca6abd93d4"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 427524,
-      "sha256": "9000568592087f40157ffe8b524c2e15c1c22cc1c3eb2b90778577a63916e8cd"
+      "bytes": 431398,
+      "sha256": "86402c2df5c546216a99ccbaae91e3e88f1c1010c73648d8df62fa13b15e6534"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 46811,
-      "sha256": "7defb961eefe327ee0ec23b7ed0fac9c9fcf125f5f68e2729139ebbb0b7af0da"
+      "bytes": 47028,
+      "sha256": "83a92e58ff6456082192e15ebea930844d879cdb6d53d3fe63e3192ecb2b5bda"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 108270,
-      "sha256": "90bdab0fe12fbdf2eae980cdc15264c53ec09b308596bd64e7b54a2a2730b255"
+      "bytes": 109102,
+      "sha256": "d44520fb7b1bfeaba52bdded624dc6585a8711a026cce315cc7d46c009b3eeea"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 947977,
-      "sha256": "9430a9e5fbd7249f41ff78705e51805f7f8dd0c21012511fd9b9c147f1a31a01"
+      "bytes": 953928,
+      "sha256": "75a204d1efa5b8ca7931ba118a57981a124c59b04ab6c9e897013c8bf10954ad"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3332,6 +3332,11 @@
       "path": "docs/superpowers/plans/2026-11-21-issue-165-leftovers.md",
       "bytes": 15893,
       "sha256": "d8cbbaedef22145c1f9ae19bf5cdea0385cc7e87ef6bde92506c515a3d9985b9"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-21-issue-165-close.md",
+      "bytes": 17480,
+      "sha256": "037fd57ccdbb6625074a92586679b4dfc86c883d7231e23596b2f3dcbe9b8882"
     }
   ]
 }

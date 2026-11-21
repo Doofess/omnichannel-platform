@@ -13,6 +13,7 @@ import dev.omni.pilot.api.model.StaffRole
 import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.branch.edit.EditFixtures
 import dev.omni.pilot.branch.edit.EditHarness
+import dev.omni.pilot.branch.edit.PictureSlot
 import dev.omni.pilot.members.MemberPageFixtures
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
@@ -26,6 +27,7 @@ import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.MediaUploader
 import dev.omni.pilot.upload.storageClient
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -421,6 +423,45 @@ class DetailsFormModelTest {
         assertTrue(reserve.body, reserve.body.contains("\"staff_photo\""))
         assertFalse(reserve.body, reserve.body.contains("member_photo"))
         assertFalse(m.state.value.photoFailed)
+    }
+
+    @Test fun `closing during a pick leaves nothing in media prep`() {
+        val m = model(me(details()))
+        val gate = CountDownLatch(1)
+        h.gate = gate
+        m.photoPicked(h.gallery())
+        EditFixtures.waitFor(what = "the copy to start") { m.state.value.preparing }
+        m.close()
+        gate.countDown()
+        EditFixtures.waitFor(what = "the pick to clean up") { h.leftovers().isEmpty() }
+        Thread.sleep(200)
+        assertTrue(h.leftovers().isEmpty())
+        assertNull(m.state.value.cropping)
+        assertTrue(m.state.value.photo is PictureSlot.Keep)
+    }
+
+    @Test fun `save while a photo is being prepared sends nothing until it is ready`() = runBlocking {
+        val m = model(me(details()))
+        fillMember(m)
+        val gate = CountDownLatch(1)
+        h.gate = gate
+        m.photoPicked(h.gallery())
+        EditFixtures.waitFor(what = "the copy to start") { m.state.value.preparing }
+        m.submit()
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+        gate.countDown()
+        EditFixtures.waitFor(what = "the crop") { m.state.value.cropping != null }
+        m.submit()
+        assertTrue("the open crop screen also holds the save", h.fake.requestsTo("PUT", "/me/details").isEmpty())
+        m.cropApplied(null)
+        EditFixtures.waitFor(what = "the photo") { !m.state.value.preparing && m.state.value.photo is PictureSlot.New }
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(he = "דנה כהן", gender = Gender.female, birth = "1990-04-12"))))
+        h.fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberPageFixtures.json(version = 6)))
+        h.fake.on("PUT", "/branches/b1/members/me/photo", Answer.ok(MemberPageFixtures.json(version = 7)))
+        h.okPut()
+        m.submit()
+        assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
+        assertEquals(1, h.fake.requestsTo("PUT", "/branches/b1/members/me/photo").size)
     }
 
     @Test fun `the crop request carries the staff purpose for staff and the member purpose for a member`() {
