@@ -181,7 +181,8 @@ describe('isLocalTarget', () => {
 describe('a tunnel through the loopback address is not the local stack', () => {
   const REFUSE_TUNNEL =
     "Refused: a loopback address other than the local stack (port 54322) is a tunnel, and tunnels are not supported (D491). Use the database's own address.";
-  const REFUSE_STAGING_USER = "Refused: the user is a role of the staging project, but the host is not staging's (D491). Correct SETUP_DATABASE_URL.";
+  const REFUSE_STAGING_USER =
+    'Refused: the user names the staging project, but this is not the recognised staging address (D491). Correct SETUP_DATABASE_URL.';
 
   // No refusal suggests a flag that is refused next: a tunnel is refused the same way with or without --profile pilot.
   it.each(TUNNELS)('chooseSpec refuses %s with or without --profile pilot', (_label, raw) => {
@@ -199,10 +200,12 @@ describe('a tunnel through the loopback address is not the local stack', () => {
     expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: REFUSE_TUNNEL });
   });
 
-  it('refuses a staging role on a host that is not staging, with or without --profile pilot, in any case', () => {
+  it('refuses a staging role at an address that is not the recognised staging one, with or without --profile pilot, in any case', () => {
     for (const raw of [
       `postgresql://postgres.${REF}@pooler.example:5432/postgres`,
       `postgresql://POSTGRES.${REF.toUpperCase()}@aws-1-eu-central-1.pooler.supabase.com.example:5432/postgres`,
+      // staging's own pooler with a role other than postgres: the line must not say the host is wrong
+      `postgresql://app_operator.${REF}@aws-1-eu-central-1.pooler.supabase.com:5432/postgres`,
     ]) {
       expect(chooseSpec(raw, undefined)).toEqual({ refusal: REFUSE_STAGING_USER });
       expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: REFUSE_STAGING_USER });

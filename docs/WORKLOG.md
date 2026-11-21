@@ -6471,3 +6471,30 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-155-branch-setup`, PR #171.
+
+## November 21, 2026 — Claude — Issue #155: round 5 of the review of PR #171
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: the staging-role refusal now reads `Refused: the user names the staging project, but this is not the recognised staging address (D491). Correct SETUP_DATABASE_URL.` Round 4's line ("the host is not staging's") was untrue for staging's own pooler with a role other than `postgres`, such as `app_operator.<ref>`.
+- `packages/branch-setup/test/args.test.ts`: the new line, and `app_operator.<ref>` on staging's pooler among the refused cases.
+- `docs/DECISIONS.md` (D491: the source column and (2)).
+
+**Decision source**
+- `/code-review high` of the head `f83d2e50` (five findings). The user, asked after round 5 (AskUserQuestion): "Fix the line, round 6 (Recommended)". Not changed, each for a reason in the code:
+  - The fixed local port 54322: D491 (2)'s ruling, triaged in rounds 1 and 2; the tunnel line names the port.
+  - `verify-ca` passed as postgres.js's `verify-full`: no change in what is checked. postgres.js 3.4.9 sets `rejectUnauthorized = false` only for `require`, `allow` and `prefer` (`node_modules/postgres/src/connection.js:283-284`); any other string, `verify-ca` before this pull request included, gets Node's default chain and host name check.
+  - `review:seed-demo` accepts a loopback address with `--confirm`: the same guard as for any database that is not the local stack, as D491 (2) says; the demo writes made-up rows only.
+  - `LOCALHOST` in capitals counts as remote (the WHATWG parser keeps a `postgresql:` host's case): it fails closed, refused or not connecting before anything is written.
+- The local run of ci.yml's steps started at `f83d2e50` was stopped for this round, with its leftover processes stopped by PID.
+
+**Verification**
+- The changed test against the previous head's `args.ts`: `Tests 1 failed | 137 passed (138)`; with the fix `vitest --project domain packages/branch-setup` `Tests 187 passed (187)`, the three DB suites `Tests 86 passed (86)`, `tsc -p packages/branch-setup` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 6 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`, PR #171.

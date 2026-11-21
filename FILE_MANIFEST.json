@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 425586,
-      "sha256": "260484b7beae6ea1d1c979a8ba33f96f4ff9a1afc6cd6486861d6888a3589f49"
+      "bytes": 425777,
+      "sha256": "855cd516cbec34fcdd2dfb054fbf4e8903c3d43b6c52b98fb50802165a81035d"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 917294,
-      "sha256": "fd0bc620ab168d652d2d4c803af18350952656acd42260bf5fc366bf28f0cde3"
+      "bytes": 919580,
+      "sha256": "b45981ac868bc3201c11fd305c72eb0843fdfba65ed74893054801294c778236"
     },
     {
       "path": "FILE_MANIFEST.json",
