@@ -13,10 +13,12 @@ const credit = (available: number, bought = true, expired_unused = 0) => ({ avai
 const card = (m: Member) => must(document.querySelector(`[role="option"][data-member-id="${m.id}"]`), `card ${m.id}`);
 const tag = (m: Member, name: string) => card(m).querySelector(`[data-testid="member-card-${name}"]`);
 
-function mount(members: Member[], handlers: Record<string, Handler> = {}, role: 'manager' | 'receptionist' = 'manager') {
+const he = { language: 'he', form_of_address: 'masculine' } as const;
+
+function mount(members: Member[], handlers: Record<string, Handler> = {}, role: 'manager' | 'receptionist' = 'manager', me: typeof en | typeof he = en) {
   const call = installApi({ members: () => ({ data: members, next_cursor: null }), memberPhotos: () => ({ data: [] }), ...handlers });
   render(
-    <Providers me={en}>
+    <Providers me={me}>
       <MemberList branchId="b1" role={role} ownStaffId="S1" selectedId={null} onPick={() => {}} />
     </Providers>,
   );
@@ -24,6 +26,13 @@ function mount(members: Member[], handlers: Record<string, Handler> = {}, role: 
 }
 
 describe('member list cards (D471)', () => {
+  it('the badge reads in the member form of address, not the viewer one', async () => {
+    const m = member({ id: 'M1', active: false, form_of_address: 'feminine' } as Partial<Member>);
+    mount([m], {}, 'manager', he);
+    await flush();
+    expect(card(m).querySelector('.mp-badge')?.textContent).toBe('לא פעילה');
+  });
+
   it('never-bought hides the type', async () => {
     const m = member({ id: 'M1', credit: credit(0, false), couples_credit: credit(4) } as Partial<Member>);
     mount([m]);

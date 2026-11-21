@@ -2,7 +2,7 @@ import type { MediaRef, Member, MemberPhotoList } from '@omni/api-contract';
 import { workoutLine, type Credit, type WorkoutPart } from '@omni/client-core/details';
 import { formatPhone } from '@omni/client-core';
 import { Fragment } from 'react';
-import { useT } from '../app/Providers';
+import { useLocale } from '../app/Providers';
 import { Icon } from '../ui/Icon';
 import { RemoteImage } from '../ui/RemoteImage';
 
@@ -26,7 +26,7 @@ const photoRef = (p: MemberPhotoEntry): MediaRef => ({
  * the list. A part that needs renewing is bold and in the danger tone, so it never stands out by colour alone.
  */
 export function MemberCard({ member: m, photo, onPhotoExpired }: { member: Member; photo: MemberPhotoEntry | undefined; onPhotoExpired?: (() => void) | undefined }) {
-  const t = useT();
+  const { t, tAbout } = useLocale();
   const parts = workoutLine(creditOf(m.credit), creditOf(m.couples_credit));
   const gender = m.gender === 'male' || m.gender === 'female' ? m.gender : null;
   const partText = (p: WorkoutPart) =>
@@ -39,7 +39,7 @@ export function MemberCard({ member: m, photo, onPhotoExpired }: { member: Membe
       </span>
       <span className="ml-head">
         <span className="ml-name">{m.display_name}</span>
-        <span className={m.active ? 'mp-badge mp-badge-active' : 'mp-badge mp-badge-inactive'}>{t(m.active ? 'member.badgeActive' : 'member.badgeInactive')}</span>
+        <span className={m.active ? 'mp-badge mp-badge-active' : 'mp-badge mp-badge-inactive'}>{tAbout(m.form_of_address, m.active ? 'member.badgeActive' : 'member.badgeInactive')}</span>
         {gender ? (
           <span className="ml-gender" role="img" aria-label={t(`gender.${gender}`)} data-testid={`member-card-gender-${gender}`}>
             <Icon name={`gender-${gender}`} size={18} />
