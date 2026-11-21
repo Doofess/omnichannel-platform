@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 44514,
-      "sha256": "1a5a95e99ce92ac9f9a3513cf99893a64307491631a72dac5340c7208d950f07"
+      "bytes": 44608,
+      "sha256": "0e2fdd1c36575951244d51b57ad8eeb3f0559f013f4fe909235d49427b2e7c62"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 941475,
-      "sha256": "322c92f36a0f68194ba29f82459dcba8bcd9431ecefbbc5ae9b9281be015e52f"
+      "bytes": 942790,
+      "sha256": "c1af4effb44e9a255c425b798ad51022a94e4f772b65f8d2eedaad201e597012"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3120,8 +3120,8 @@
     },
     {
       "path": "docs/pilot/DESKTOP_RELEASE.md",
-      "bytes": 9721,
-      "sha256": "6e8ccbd588b87f774e320cf9b0afe2ae924bdf784950c71bc62fa770d67f189c"
+      "bytes": 9858,
+      "sha256": "480d6966fe3199ed342741371bd471148bff80cb56ed67dd6d9a195184db5d91"
     },
     {
       "path": "docs/superpowers/plans/2026-11-06-issue-cleanup.md",

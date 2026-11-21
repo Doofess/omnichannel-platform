@@ -6765,3 +6765,24 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `docs/issue-156-desktop-leftovers`, PR #175.
+
+## November 21, 2026 — Claude — Issue #156: round 4 of the review of PR #175
+
+**Changed**
+- `docs/pilot/DESKTOP_RELEASE.md` ("Forcing an update"): `vercel env update` runs as a command of its own, and the steps go on only once it printed `✓ Updated`, since the value is a hidden Secret that `vercel env ls` cannot show.
+- `docs/INFRASTRUCTURE.md` (`DESKTOP_MIN_VERSION`): `gymbro-api-staging-pvfyxwnqe` is named as the current staging deployment (the same code, `main` at `0a2f2b5d`, with the new value).
+
+**Decision source**
+- `/code-review high` of the head `a7912915` (four nits, docs only). The user chose "Fix both lines, round 5 (Recommended)" (AskUserQuestion, 2026-11-21). Not changed: the first #156 entry's command, since WORKLOG is append-only and the round-2 entry quotes the exact command; rollback step 2's "preferred but not required", which points to the paragraph below that says the fallback was seen once (November 21) and marks the mid-download case as not yet seen.
+
+**Verification**
+- Documents only; the line-ending counts of the changed files are unchanged.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 5 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`, PR #175.
