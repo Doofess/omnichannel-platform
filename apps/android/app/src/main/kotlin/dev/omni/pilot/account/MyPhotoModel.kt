@@ -117,8 +117,9 @@ class MyPhotoModel(
 
     /** Removes the stored photo. */
     fun remove() {
-        // Read under the picker's lock, so the check sees one consistent pick state. A pick that starts before the write marks
-        // itself busy loses to it: write() lets one run at a time and discards the other's file.
+        // Read under the picker's lock, so the check sees one consistent pick state. A pick started after this check
+        // normally finishes after the removal and sets its photo; only one accepted while the removal is still in flight is
+        // discarded, since write() lets one run at a time.
         val go = synchronized(picker.lock) {
             val s = _state.value
             !closed && !s.busy && !s.preparing && s.cropping == null && s.photo != null
