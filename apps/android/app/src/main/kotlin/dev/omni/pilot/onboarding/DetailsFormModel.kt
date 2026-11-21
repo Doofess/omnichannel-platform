@@ -64,10 +64,12 @@ import kotlinx.coroutines.launch
 class DetailsUploads(val prep: MediaPrep, val batch: UploadBatch, val discardPick: (Uri) -> Unit = {})
 
 /**
- * The text typed in the form, kept across process death (6d) and handed back as the model's starting draft. The picked photo and
- * the drafted certificates are files and are not kept.
+ * The text typed in the form, kept across process death and handed back as the model's starting draft. The picked photo and
+ * the drafted certificates are files and are not kept. [accountId] is whose text it is: the saved draft outlives the process and
+ * the session, so a form opened for another account ignores it.
  */
 data class DetailsDraft(
+    val accountId: String,
     val nameHe: String = "",
     val nameEn: String = "",
     val gender: String? = null,
@@ -80,6 +82,7 @@ data class DetailsDraft(
         val Saver: Saver<DetailsDraft, Any> = Saver(
             save = { d ->
                 buildMap<String, String> {
+                    put("accountId", d.accountId)
                     put("nameHe", d.nameHe); put("nameEn", d.nameEn); put("birthDate", d.birthDate)
                     put("email", d.email); put("homeAddress", d.homeAddress)
                     d.gender?.let { put("gender", it) }
@@ -88,7 +91,7 @@ data class DetailsDraft(
             restore = { v ->
                 @Suppress("UNCHECKED_CAST")
                 val m = v as Map<String, String>
-                DetailsDraft(m["nameHe"].orEmpty(), m["nameEn"].orEmpty(), m["gender"], m["birthDate"].orEmpty(), m["email"].orEmpty(), m["homeAddress"].orEmpty())
+                DetailsDraft(m["accountId"].orEmpty(), m["nameHe"].orEmpty(), m["nameEn"].orEmpty(), m["gender"], m["birthDate"].orEmpty(), m["email"].orEmpty(), m["homeAddress"].orEmpty())
             },
         )
 
@@ -149,7 +152,7 @@ private val FIELDS = listOf("names", "name_he", "name_en", "gender", "birth_date
  * ([onDone]) with the `details.photoFailed` note. A form that opens again after the account confirmed it once only fills what is
  * empty: every field in `me.details.locked` is read-only and goes back exactly as `me.details` has it.
  *
- * [draft] is the text typed before the process died; a locked field ignores it.
+ * [draft] is the text typed before the process died; a locked field ignores it, and so does a form opened for another account.
  * [clock] is epoch milliseconds, read in Asia/Jerusalem for "the birth date is not in the future". [close] deletes every
  * temp file this form made and cancels a pick being prepared.
  */
@@ -189,7 +192,7 @@ class DetailsFormModel(
     )
 
     private fun withDraft(s: DetailsState, d: DetailsDraft?): DetailsState {
-        if (d == null) return s
+        if (d == null || d.accountId != me.account_id) return s
         fun keep(field: String) = !s.isLocked(field)
         return s.copy(
             nameHe = if (keep("name_he")) d.nameHe else s.nameHe,
@@ -202,7 +205,7 @@ class DetailsFormModel(
     }
 
     /** The typed text as it is now, for the screen to keep. */
-    fun draft(): DetailsDraft = _state.value.let { DetailsDraft(it.nameHe, it.nameEn, it.gender, it.birthDate, it.email, it.homeAddress) }
+    fun draft(): DetailsDraft = _state.value.let { DetailsDraft(me.account_id, it.nameHe, it.nameEn, it.gender, it.birthDate, it.email, it.homeAddress) }
 
     /** Changes a field the person may edit; a locked field and a form that is saving ignore it. The field's own error goes away. */
     private fun edit(field: String, change: (DetailsState) -> DetailsState) {

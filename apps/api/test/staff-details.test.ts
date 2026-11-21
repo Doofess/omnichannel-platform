@@ -214,6 +214,28 @@ describe('lock order and the columns a details edit writes (issue #164)', () => 
       await holder.end({ timeout: 5 });
     }
   });
+
+  it('a phone that moved while the edit waited is read again: the answer comes from the row as it is now, not a 503', async () => {
+    const s = await person();
+    const [row] = await owner`select phone_e164 from app.staff_members where id = ${s.staffId}`;
+    const version = await versionOf(s.staffId);
+    const holder = connect();
+    try {
+      await holder`begin`;
+      await holder`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${'phone:' + (row!['phone_e164'] as string)}, 0))`;
+      const [pid] = await holder`select pg_backend_pid() as pid`;
+      const call = patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: BIRTH, expected_version: version });
+      await waitUntilBlockedBy(pid!['pid'] as number);
+      // The ordered lock read the old phone; the phone moves before the lock is granted, so the first try ends with SQLSTATE 40001.
+      await holder`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${s.staffId}`;
+      await holder`commit`;
+      const res = await call;
+      // The rerun locks by the new phone and finds the row's version moved with it.
+      expect({ status: res.status, code: res.body['code'] }, JSON.stringify(res.body)).toEqual({ status: 409, code: 'VERSION_CONFLICT' });
+    } finally {
+      await holder.end({ timeout: 5 });
+    }
+  });
 });
 
 async function waitUntilBlockedBy(holderPid: number): Promise<void> {

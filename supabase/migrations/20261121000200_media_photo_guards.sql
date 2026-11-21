@@ -57,7 +57,7 @@ $$;
 -- update policy on media rows shows only the rows their own account uploaded, so the API could not (a photo uploaded from
 -- an earlier account stayed 'attached'). Same signature, checks and errors as before. Lock order: the media rows in id
 -- order (the new row, the current row and its small version), then the member record. The current photo is read first
--- without a lock to know what to lock; if it differs once the record is locked, SQLSTATE 40001 (the API retries it).
+-- without a lock to know what to lock; if it differs once the record is locked, SQLSTATE 40001 (the photo route runs its transaction again).
 CREATE OR REPLACE FUNCTION app.set_member_photo(p_member_id uuid, p_media_id uuid) RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''

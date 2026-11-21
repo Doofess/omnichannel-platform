@@ -471,6 +471,32 @@ describe('POST /staff/{id}/roles', () => {
     }
   });
 
+  it.each(['roles', 'deactivate'] as const)(
+    'a phone that moved while a %s call waited is read again: the answer comes from the row as it is now, not a 503 (issue #164)',
+    async (kind) => {
+      const s = await seedStaffActor(w.b, 'trainer', { write: true });
+      const version = Number((await staffRow(s.staffId!))['version']);
+      const holder = connect();
+      try {
+        await holder`begin`;
+        await holder`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${'phone:' + s.phone!}, 0))`;
+        const [pid] = await holder`select pg_backend_pid() as pid`;
+        const call =
+          kind === 'roles'
+            ? rolesCall(w.manager, 'manager', s.staffId!, { add: ['receptionist'], remove: [], expected_version: version })
+            : deactivate(w.manager, 'manager', s.staffId!, { expected_version: version });
+        await waitUntilBlockedBy(pid!['pid'] as number);
+        // The ordered lock read the old phone; the phone moves before the lock is granted, so the first try ends with SQLSTATE 40001.
+        await holder`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${s.staffId!}`;
+        await holder`commit`;
+        // The rerun locks by the new phone and finds the row's version moved with it.
+        expectProblem(await call, 409, 'VERSION_CONFLICT');
+      } finally {
+        await holder.end({ timeout: 5 });
+      }
+    },
+  );
+
   it('a fitness manager and a trainer get 403', async () => {
     const person = await invitedTrainer();
     const body = { add: ['consultant'], remove: [], expected_version: person['version'] };

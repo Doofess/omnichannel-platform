@@ -9,8 +9,9 @@
 -- row. The API calls it before it locks and reads the staff row (changeStaffRoles, deactivateStaff, updateStaffDetails).
 
 -- 1. The function. The phone and the account are read without a lock to know what to lock; after the staff row is locked
--- they are read again, and a person whose phone or account moved meanwhile makes the call raise 40001, which the API
--- retries (apps/api/src/ops/idempotency.ts) and otherwise answers as the retryable 503.
+-- they are read again, and a person whose phone or account moved meanwhile makes the call raise 40001. The three
+-- routes run their transaction again on it (retryTransientDb, apps/api/src/ops/idempotency.ts); past the retries it is the
+-- retryable 503.
 CREATE FUNCTION app.lock_staff_in_order(p_staff_id uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''

@@ -10,12 +10,17 @@
 
 -- 1. Link triggers -----------------------------------------------------------------------------------------------------
 -- SECURITY DEFINER: the caller (a sign-in, a desk approval, a staff link) has no right to write app_accounts directly.
--- Lock order: admit_account, desk_sign_in_bind, recovery_complete and sign_in_bind have the account row locked or freshly
--- inserted before they write the binding or link the staff rows, so the UPDATE here takes nothing new. The one path that
--- has not is app.link_staff_for_phone (a manager adds a person whose account already proved the phone): it holds the phone
--- lock and the invited staff row, then this trigger takes the account row. app.set_my_details goes the other way (account,
--- then the account's staff rows), but it only reaches rows already linked to the account, and the invited row is not linked
--- until this transaction commits, so the two never wait on each other in a cycle.
+-- Lock order: admit_account, desk_sign_in_bind and recovery_complete have the account row locked or freshly inserted
+-- before they write the binding or link the staff rows, so the UPDATE here takes nothing new. Two paths reach it holding
+-- staff rows and not the account row: app.link_staff_for_phone (a manager adds a person whose account already proved the
+-- phone) and app.sign_in_bind for an account that already exists; both link through app.link_staff_rows, which locks every
+-- staff row of the phone it may link. The trigger writes only when an invited row is linked to an account whose form is
+-- still empty. app.set_my_details goes the other way (account, then the account's staff rows):
+--   - link_staff_for_phone: no cycle. It locks the rows of one organization, where a phone has one staff row, and that
+--     row is not the account's until this transaction commits.
+--   - sign_in_bind: a cycle is possible when the account already has a linked staff row of that phone in one organization,
+--     an invited row of it in another, an empty form, and saves its details in the same instant. One of the two then ends
+--     with a deadlock error, a retryable 503. Left as is; the follow-up issue of #164 lists it.
 CREATE FUNCTION app.account_form_on_link() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''

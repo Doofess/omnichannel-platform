@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { owner } from '../../../tests/integration/db/support/db.js';
+import { connect, owner } from '../../../tests/integration/db/support/db.js';
 import {
   assignTrainer,
   seedAccount,
@@ -119,6 +119,33 @@ describe('PUT /members/me/photo', () => {
     expect(cleared.body['data'].photo).toBeNull();
     expect(await slotOf(member.memberId)).toBeNull();
     expect((await rowsOf(second.id, second.smallId)).map((r) => r.state)).toEqual(['retired', 'retired']);
+  });
+
+  it('a slot that moved while the write waited on the old photo is read again: VERSION_CONFLICT, not a 503 (issue #164)', async () => {
+    // The current photo came from an earlier account, so the member's row policy hides it and only set_member_photo locks it.
+    const m = await seedMemberActor(b);
+    const old = await seedPhoto(m.memberId, await seedAccount());
+    const version = await versionOf(m.memberId);
+    const holder = connect();
+    try {
+      await holder`begin`;
+      await holder`select 1 from app.media_objects where id = ${old.id} for update`;
+      const [pid] = await holder`select pg_backend_pid() as pid`;
+      const call = putPhoto(m, 'member', null, version);
+      for (let i = 0; ; i++) {
+        const [r] = await owner`select 1 as blocked from pg_stat_activity where ${pid!['pid'] as number} = any(pg_blocking_pids(pid))`;
+        if (r) break;
+        if (i >= 100) throw new Error('the photo write never waited on the old photo row');
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      // Another device clears the slot meanwhile: the function's unlocked read is stale and the first try ends with SQLSTATE 40001.
+      await holder`update app.member_records set photo_media_id = null where id = ${m.memberId}`;
+      await holder`commit`;
+      expectProblem(await call, 409, 'VERSION_CONFLICT');
+      expect(await slotOf(m.memberId)).toBeNull();
+    } finally {
+      await holder.end({ timeout: 5 });
+    }
   });
 
   it('a stale expected_version is VERSION_CONFLICT and leaves the slot and the upload alone', async () => {

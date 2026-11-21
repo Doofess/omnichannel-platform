@@ -125,7 +125,7 @@ async function liveRolesHere(tx: Tx, staffId: string): Promise<StaffRole[]> {
  * Takes the staff member's locks in the documented order (the phone advisory lock, the account row, then the staff row;
  * issue #164) before `lockStaff` locks the row. A write that reaches a trigger (the form-of-address follow of a gender
  * change, the phone-kind guard of a revive) would otherwise meet app.set_my_details and the phone attach in the reverse
- * order. A person whose phone or account moved meanwhile raises SQLSTATE 40001, which the API retries.
+ * order. A person whose phone or account moved meanwhile raises SQLSTATE 40001, and the routes run the transaction again (retryTransientDb).
  */
 async function lockStaffInOrder(tx: Tx, staffId: string): Promise<void> {
   await tx.execute(sql`select app.lock_staff_in_order(${staffId}::uuid)`);

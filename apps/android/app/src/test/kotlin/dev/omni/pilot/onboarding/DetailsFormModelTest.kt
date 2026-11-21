@@ -529,7 +529,7 @@ class DetailsFormModelTest {
     }
 
     @Test fun `a locked field keeps the server value over the draft`() {
-        val d = DetailsDraft(nameHe = "אחר", nameEn = "Other", gender = "male", birthDate = "01/01/2000", email = "x@example.com", homeAddress = "")
+        val d = DetailsDraft(accountId = "a1", nameHe = "אחר", nameEn = "Other", gender = "male", birthDate = "01/01/2000", email = "x@example.com", homeAddress = "")
         val m = modelFrom(me(details(he = "דנה", gender = Gender.female, birth = "1990-04-12", locked = listOf("name_he", "gender", "birth_date"))), d)
         val s = m.state.value
         assertEquals("דנה", s.nameHe)
@@ -539,15 +539,31 @@ class DetailsFormModelTest {
         assertEquals("x@example.com", s.email)
     }
 
+    // The saved draft outlives the process, and the next person to sign in on this phone must not get it.
+    @Test fun `a draft saved for another account is ignored`() {
+        val first = model(me(details(kind = DetailsKind.staff)))
+        fillStaff(first)
+        val draft = first.draft()
+        assertEquals("a1", draft.accountId)
+        val other = me(details(kind = DetailsKind.staff)).copy(account_id = "a2")
+        val s = modelFrom(other, draft).state.value
+        assertEquals("", s.nameHe)
+        assertEquals("", s.nameEn)
+        assertEquals(null, s.gender)
+        assertEquals("", s.birthDate)
+        assertEquals("", s.email)
+        assertEquals("", s.homeAddress)
+    }
+
     @Test fun `the draft survives the saver`() {
-        val d = DetailsDraft(nameHe = "דנה", gender = null, birthDate = "12/04/1990", email = "d@example.com")
+        val d = DetailsDraft(accountId = "a1", nameHe = "דנה", gender = null, birthDate = "12/04/1990", email = "d@example.com")
         val saved = with(DetailsDraft.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }
         assertEquals(d, DetailsDraft.Saver.restore(saved!!))
     }
 
     // What process death does to the saved value: it is written to a Parcel and read back by another class loader's rules.
     @Test fun `the saved draft comes back from a Parcel`() {
-        val d = DetailsDraft(nameHe = "דנה", nameEn = "Dana", gender = "female", birthDate = "12/04/1990", email = "d@example.com", homeAddress = "Herzl 1")
+        val d = DetailsDraft(accountId = "a1", nameHe = "דנה", nameEn = "Dana", gender = "female", birthDate = "12/04/1990", email = "d@example.com", homeAddress = "Herzl 1")
         val saved = with(DetailsDraft.Optional) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }
         val parcel = android.os.Parcel.obtain()
         try {
