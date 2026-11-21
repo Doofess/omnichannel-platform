@@ -33,6 +33,8 @@ describe('member page details (#164)', () => {
     const line = (tid: string) => must(host.querySelector(`[data-testid="${tid}"]`), tid).textContent ?? '';
     expect(line('member-gender')).toBe('Gender: Female');
     expect(line('member-birth-date')).toBe('Birth date: ⁦15⁩ June ⁦2000⁩');
-    expect(line('member-email')).toBe('Email: ⁦dana@example.com⁩');
+    // The address is isolated by an element, not by direction marks: a copied line must paste as a plain address.
+    expect(line('member-email')).toBe('Email: dana@example.com');
+    expect(must(host.querySelector('[data-testid="member-email"] bdi[dir="ltr"]'), 'email bdi').textContent).toBe('dana@example.com');
   });
 });

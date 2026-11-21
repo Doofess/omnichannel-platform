@@ -6046,3 +6046,26 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/sign-in-details-leftovers`, PR #166.
+
+## November 21, 2026 — Claude — PR #166: the pre-merge review, second round
+
+**Changed**
+- `apps/desktop/src/renderer/members/MemberPane.tsx`: the email is back in `<bdi dir="ltr">`, inside the `common.labelValue` pattern. The branch had put it between direction marks in the text, and a copied line carried them.
+- `apps/api/src/routes/members.ts`: the comment on the photo route's retry says what the second run answers (a VERSION_CONFLICT when the version moved with the slot, not a 503). No code change.
+- `docs/DECISIONS.md`: the Issue #164 note names the personal fields the phone keeps in its saved state, and the email line.
+
+**Decision source**
+- The review of head `1cedea44` (`/code-review high`): eight findings, one graded important by the reviewer. The triage is mine and is posted on the pull request. Fixed: the email line (code, test first) and the retry comment. Not changed, each with the reason found in the code: the `sign_in_bind` lock cycle (it needs one phone with a linked staff row in one organization and an invited row in another; the pilot has one organization, the two-companies case is deferred by D489, the outcome is one retryable 503, and it is in issue #165); the `saved` mark cleared after a successful reread (`/me` stops requiring the form once the write is accepted, `apps/api/src/routes/me.ts`, so the form is left; before this branch the fields were never locked); pending to retired (no API statement does it); the saved draft (kept, now named in the note); the photos asked again after a minute (one call per 50 ids, at most once a minute per id, only when the list changes); the table locks of `20261121000100` (the issue asked for the check under a lock; `docs/INFRASTRUCTURE.md` says to set a `lock_timeout`).
+
+**Verification**
+- Seen failing first: `label and value read through the shared pattern; the email stays in one left-to-right run` (`expected 'Email: \u2066dana@example.com\u2069' to be 'Email: dana@example.com'`), then passing.
+- After the fix: `typecheck` exit 0; `test:desktop` 1599 passed (110 files). The API suite was not run again: its only change is a comment.
+
+**Open questions**
+- None new.
+
+**Next action**
+- The review of the new head (the third round; if it still finds something that needs a change, the user decides how to go on), the record, then the user's word on the merge.
+
+**Commit or PR**
+- Branch `fix/sign-in-details-leftovers`, PR #166.

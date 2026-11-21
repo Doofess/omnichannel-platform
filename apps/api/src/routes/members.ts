@@ -157,7 +157,8 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
         prepare: (tx) => preparePhoto(tx, actor, deps.store, body),
         render: (stored) => withOwnPhoto(deps.store, stored, dateNow(deps)),
         // app.set_member_photo raises SQLSTATE 40001 when the slot moved while it waited for the old photo's row; the write
-        // is database-only (the stored file was read in `prepare`), so it is run again.
+        // is database-only (the stored file was read in `prepare`), so it is run again and answers from the member as it
+        // is now: a VERSION_CONFLICT the app reads again for, when the version moved with the slot, instead of a 503.
         retryTransientDb: true,
       },
     );
