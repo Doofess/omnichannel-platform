@@ -98,65 +98,6 @@
         }
       }
     },
-    "/me/signup-profile": {
-      "put": {
-        "operationId": "putSignupProfile",
-        "summary": "Save the form of address chosen at sign-up",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SignupProfileBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Preferences"
-                    },
-                    "operation_id": {
-                      "type": "string"
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
     "/me/details": {
       "put": {
         "operationId": "putMyDetails",
@@ -9569,14 +9510,6 @@
             "type": "string",
             "pattern": "^\\+[1-9]\\d{7,14}$"
           },
-          "form_of_address": {
-            "type": "string",
-            "enum": [
-              "masculine",
-              "feminine",
-              "prefer_not_to_say"
-            ]
-          },
           "roles": {
             "minItems": 1,
             "maxItems": 8,
@@ -11805,14 +11738,6 @@
               "en"
             ]
           },
-          "form_of_address": {
-            "type": "string",
-            "enum": [
-              "masculine",
-              "feminine",
-              "prefer_not_to_say"
-            ]
-          },
           "expected_version": {
             "type": "integer",
             "minimum": 1
@@ -12408,14 +12333,6 @@
             "type": "string",
             "pattern": "^[0-9]{4,5}$"
           },
-          "form_of_address": {
-            "type": "string",
-            "enum": [
-              "masculine",
-              "feminine",
-              "prefer_not_to_say"
-            ]
-          },
           "name_he": {
             "type": "string",
             "minLength": 1,
@@ -12748,28 +12665,6 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
-        "additionalProperties": false
-      },
-      "SignupProfileBody": {
-        "type": "object",
-        "properties": {
-          "form_of_address": {
-            "type": "string",
-            "enum": [
-              "masculine",
-              "feminine",
-              "prefer_not_to_say"
-            ]
-          },
-          "expected_version": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "required": [
-          "form_of_address",
-          "expected_version"
-        ],
         "additionalProperties": false
       },
       "StaffCard": {

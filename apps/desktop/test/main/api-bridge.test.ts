@@ -1,8 +1,13 @@
 import { ApiNetworkError, ApiProblem } from '@omni/api-client';
 import { describe, expect, it, vi } from 'vitest';
 import { createApiBridge, toBridgeResult } from '../../src/main/api-bridge';
+import { ALLOWED_METHODS } from '../../src/shared/bridge';
 
 describe('api bridge', () => {
+  it('does not list the retired putSignupProfile (D464)', () => {
+    expect(ALLOWED_METHODS as readonly string[]).not.toContain('putSignupProfile');
+  });
+
   it('unknown method is refused', async () => {
     const me = vi.fn();
     const bridge = createApiBridge(() => ({ me, secretAdminThing: vi.fn() }));

@@ -6,7 +6,6 @@ import { Gender } from './details.js';
 
 // Staff administration (plan 30, Task 7; D137, D297, D298). Request schemas are strict, responses tolerant (envelope.ts).
 
-const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
 const REASON = z.string().trim().min(1).max(500);
 /** A role in a request body. `area_manager` and `chain_admin` parse, and the API refuses them (ROLE_GRANT_FORBIDDEN, D297). */
 export const StaffRoleInput = z.enum(STAFF_ROLES);
@@ -59,7 +58,6 @@ export type StaffList = z.output<typeof StaffList>;
 export const CreateStaffBody = z.strictObject({
   display_name: z.string().trim().min(1).max(120).optional(),
   phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
-  form_of_address: FORM_OF_ADDRESS.optional(),
   roles: z.array(StaffRoleInput).min(1).max(8),
   name_he: PersonName.optional(),
   name_en: PersonName.optional(),

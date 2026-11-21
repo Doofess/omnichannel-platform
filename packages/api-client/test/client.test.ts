@@ -98,6 +98,11 @@ describe('phone sign-in client calls', () => {
 });
 
 describe('api client', () => {
+  it('has no putSignupProfile (D464)', () => {
+    const { client } = setup(() => json(okPrefs));
+    expect(client).not.toHaveProperty('putSignupProfile');
+  });
+
   it('reads the branch price list with the acting role and parses the response envelope', async () => {
     const prices = [{ price_id: 'p1', kind: 'personal', size: 12, level: 2, price_minor: 210000, version: 1 }];
     const { client, calls } = setup(() => json({ data: { prices }, request_id: 'r1' }));

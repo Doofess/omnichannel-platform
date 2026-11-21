@@ -260,9 +260,9 @@ export async function createStaff(
   try {
     await tx.transaction(async (sp) => {
       await sp.execute(sql`
-        insert into app.staff_members (id, organization_id, display_name, name_he, name_en, form_of_address, state, phone_e164)
+        insert into app.staff_members (id, organization_id, display_name, name_he, name_en, state, phone_e164)
         values (${id}::uuid, ${who.org}::uuid, ${names.name_he ?? names.name_en}, ${names.name_he}, ${names.name_en},
-                ${body.form_of_address ?? null}, 'invited', ${body.phone_e164})`);
+                'invited', ${body.phone_e164})`);
     });
   } catch (err) {
     if (pgSqlState(err) === '23505' && pgConstraint(err) === STAFF_PHONE_KEY) throw new DomainError('STAFF_PHONE_TAKEN');

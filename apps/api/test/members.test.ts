@@ -72,16 +72,23 @@ describe('register', () => {
     }
   });
 
+  it('form_of_address in the body is 400 INVALID_REQUEST (D464) and no member is created', async () => {
+    const phone = randomPhone();
+    expectProblem(await register(w, w.receptionist, 'receptionist', { display_name: 'New', client_number: num(), phone_e164: phone, form_of_address: 'feminine' }), 400, 'INVALID_REQUEST');
+    const n = (await owner`select count(*)::int as n from app.member_records where branch_id = ${w.b.branchId} and phone_e164 = ${phone}`)[0]!['n'];
+    expect(n).toBe(0);
+  });
+
   it('each registering staff role (receptionist, manager) registers a phone: 201, inactive, not bookable, registered (D094, D220, D466)', async () => {
     for (const [role, actor] of staff()) {
       const phone = randomPhone();
-      const res = await register(w, actor, role, { display_name: `  New ${role}  `, client_number: num(), phone_e164: phone, form_of_address: 'feminine' });
+      const res = await register(w, actor, role, { display_name: `  New ${role}  `, client_number: num(), phone_e164: phone });
       expect(res.status, JSON.stringify(res.body)).toBe(201);
       const m = res.body['data'];
       expect(m).toMatchObject({
         branch_id: w.b.branchId,
         display_name: `New ${role}`,
-        form_of_address: 'feminine',
+        form_of_address: null,
         phone_e164: phone,
         active: false,
         bookable: false,

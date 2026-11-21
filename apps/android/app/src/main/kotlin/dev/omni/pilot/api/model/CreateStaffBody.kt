@@ -7,7 +7,6 @@ import kotlinx.serialization.Serializable
 data class CreateStaffBody(
     val display_name: String? = null,
     val phone_e164: String,
-    val form_of_address: FormOfAddress? = null,
     val roles: List<StaffRoleInput>,
     val name_he: String? = null,
     val name_en: String? = null,

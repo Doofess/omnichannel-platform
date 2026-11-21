@@ -12,7 +12,6 @@ const open = <const T extends readonly [string, ...string[]]>(known: T) => z.uni
 export const MEMBER_ADMISSION_STATES = ['registered', 'revoked'] as const;
 /** The gym's own member number (D286, D305): 4 or 5 digits, leading zeros kept, so always text. */
 export const CLIENT_NUMBER = /^[0-9]{4,5}$/;
-const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
 /** One name field of a person (L16): trimmed, 1 to NAME_MAX characters. The letter rule is checked by hand (NAME_INVALID). */
 export const PersonName = z.string().trim().min(1).max(NAME_MAX);
 
@@ -157,7 +156,6 @@ export const RegisterMemberBody = z.strictObject({
   display_name: z.string().trim().min(1).max(120).optional(),
   phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
   client_number: z.string().regex(CLIENT_NUMBER, 'Must be 4 or 5 digits.'),
-  form_of_address: FORM_OF_ADDRESS.optional(),
   name_he: PersonName.optional(),
   name_en: PersonName.optional(),
   /**

@@ -130,23 +130,18 @@ describe('account routes', () => {
     for (const role of s.data.branches[0]?.staff_roles ?? []) expect(STAFF_ROLES).toContain(role);
   });
 
-  it('PUT /me/signup-profile and PATCH /me/preferences', async () => {
+  it('PATCH /me/preferences', async () => {
     const u = await seedVerifiedActor();
     const token = await tokenFor(u);
     const me = await parsed(await send('GET', '/me', token), 200, Ok(MeStrict));
     const first = await parsed(
-      await send('PUT', '/me/signup-profile', token, { form_of_address: 'feminine', expected_version: me.data.account_version }),
+      await send('PATCH', '/me/preferences', token, { language: 'en', expected_version: me.data.account_version }),
       200,
       Ok(strict.preferences),
     );
-    const second = await parsed(
-      await send('PATCH', '/me/preferences', token, { language: 'en', expected_version: first.data.version }),
-      200,
-      Ok(strict.preferences),
-    );
-    expect(second.data).toMatchObject({ language: 'en', form_of_address: 'feminine' });
+    expect(first.data).toMatchObject({ language: 'en' });
 
-    await invalid(await send('PUT', '/me/signup-profile', token, { form_of_address: 'other', expected_version: 1 }));
+    await invalid(await send('PATCH', '/me/preferences', token, { form_of_address: 'feminine', expected_version: first.data.version }));
     await invalid(await send('PATCH', '/me/preferences', token, { expected_version: 1 }));
     await invalid(await send('POST', '/auth/signout', token, { installation_id: 'nope' }));
   });

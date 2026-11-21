@@ -15,7 +15,6 @@ import {
   SignInCodeBody,
   SignInVerifyBody,
   SignoutBody,
-  SignupProfileBody,
 } from '../requests.js';
 import {
   AdmissionResult,
@@ -399,7 +398,6 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
   BranchInfoBody,
   BranchLocationBody,
   BranchGalleryBody,
-  SignupProfileBody,
   MyDetailsBody,
   MyContactBody,
   PreferencesBody,
@@ -486,15 +484,6 @@ export const ROUTES: Route[] = [
     response: { kind: 'one', schema: AuthConfiguration },
   },
   { method: 'GET', path: '/me', operationId: 'me', summary: 'The signed-in account', ...read, response: { kind: 'one', schema: Me } },
-  {
-    method: 'PUT',
-    path: '/me/signup-profile',
-    operationId: 'putSignupProfile',
-    summary: 'Save the form of address chosen at sign-up',
-    ...mutate,
-    body: SignupProfileBody,
-    response: { kind: 'one', schema: Preferences },
-  },
   {
     method: 'PUT',
     path: '/me/details',

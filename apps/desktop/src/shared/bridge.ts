@@ -57,7 +57,6 @@ export const ALLOWED_METHODS = [
   'me',
   'myColours',
   'observances',
-  'putSignupProfile',
   'putMyDetails',
   'patchMyDetails',
   'patchPreferences',

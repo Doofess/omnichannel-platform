@@ -8,7 +8,6 @@ import {
   MyDetailsBody,
   PreferencesBody,
   SignoutBody,
-  SignupProfileBody,
   type Gender,
   type LockedField,
   type MyDetails,
@@ -155,20 +154,6 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
     return ok(c, data);
   });
 
-  routes.put('/me/signup-profile', async (c) => {
-    const body = parseBody(await jsonObject(c), SignupProfileBody);
-    return runIdempotent(c, 'me.signup_profile', body, async (tx) => {
-      await lockAccountVersion(tx, body.expected_version);
-      const rows = await tx.execute<PreferencesRow>(sql`
-        update app.app_accounts set form_of_address = ${body.form_of_address}
-        where id = app.ctx_account()
-        returning preferred_language as language, form_of_address, version::int as version, updated_at::text as updated_at`);
-      const row = rows[0];
-      if (row === undefined) throw new DomainError('NOT_FOUND');
-      return { status: 200, data: preferencesData(row) };
-    });
-  });
-
   routes.put('/me/details', async (c) => {
     const body = parseBody(await jsonObject(c), MyDetailsBody);
     const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE).toString();
@@ -248,8 +233,7 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
       await lockAccountVersion(tx, body.expected_version);
       const rows = await tx.execute<PreferencesRow>(sql`
         update app.app_accounts
-        set preferred_language = coalesce(${body.language ?? null}::text, preferred_language),
-            form_of_address = coalesce(${body.form_of_address ?? null}::text, form_of_address)
+        set preferred_language = coalesce(${body.language ?? null}::text, preferred_language)
         where id = app.ctx_account()
         returning preferred_language as language, form_of_address, version::int as version, updated_at::text as updated_at`);
       const row = rows[0];

@@ -34,16 +34,6 @@ export const he: Record<StringKey, HeEntry> = {
   'legal.terms': 'תנאי השימוש',
   'legal.privacy': 'מדיניות הפרטיות',
 
-  'formOfAddress.title': 'איך לפנות אליך?', // verbatim (S-08 title)
-  'formOfAddress.subtitle': g(
-    'הבחירה קובעת רק את הניסוח בעברית. שנה אותה בכל עת במסך "הגדרות".',
-    'הבחירה קובעת רק את הניסוח בעברית. שני אותה בכל עת במסך "הגדרות".',
-    'הבחירה קובעת רק את הניסוח בעברית. שנה/י אותה בכל עת במסך "הגדרות".',
-  ),
-  'formOfAddress.masculine': 'לשון זכר', // verbatim
-  'formOfAddress.feminine': 'לשון נקבה', // verbatim
-  'formOfAddress.preferNotToSay': 'מעדיף/ה לא לציין', // verbatim
-
   'phone.title': 'אימות מספר טלפון', // verbatim (S-02 title)
   'phone.field': 'מספר טלפון',
   'phone.send': 'שליחת קוד בוואטסאפ',
@@ -144,10 +134,6 @@ export const he: Record<StringKey, HeEntry> = {
   'account.language.label': 'שפה', // verbatim
   'account.language.he': 'עברית', // verbatim
   'account.language.en': 'English', // verbatim
-  'account.form.label': 'פנייה', // verbatim
-  'account.form.masculine': 'זכר', // verbatim
-  'account.form.feminine': 'נקבה', // verbatim
-  'account.form.preferNotToSay': 'לא לציין', // verbatim
   'account.roles.label': 'תפקיד פעיל',
   'account.role.member': g('מתאמן', 'מתאמנת', 'מתאמן/ת'),
   'account.role.trainer': g('מאמן', 'מאמנת', 'מאמן/ת'),

@@ -15,13 +15,6 @@ export const en = {
   'legal.terms': 'Terms of use',
   'legal.privacy': 'Privacy policy',
 
-  'formOfAddress.title': 'How should we address you?',
-  'formOfAddress.subtitle':
-    'This only sets the Hebrew wording. You can change it any time in Settings.',
-  'formOfAddress.masculine': 'Masculine',
-  'formOfAddress.feminine': 'Feminine',
-  'formOfAddress.preferNotToSay': 'Prefer not to say',
-
   'phone.title': 'Verify your phone number',
   'phone.field': 'Phone number',
   'phone.send': 'Send code by WhatsApp',
@@ -100,10 +93,6 @@ export const en = {
   'account.language.label': 'Language',
   'account.language.he': 'עברית',
   'account.language.en': 'English',
-  'account.form.label': 'Form of address',
-  'account.form.masculine': 'Masculine',
-  'account.form.feminine': 'Feminine',
-  'account.form.preferNotToSay': 'Prefer not to say',
   'account.roles.label': 'Active role',
   'account.role.member': 'Member',
   'account.role.trainer': 'Trainer',

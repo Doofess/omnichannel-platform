@@ -29,7 +29,6 @@ import {
   SignoutBody,
   SeriesList,
   SeriesWriteResult,
-  SignupProfileBody,
   StandingSeries,
   StandingSlotBody,
   StopSeriesBody,
@@ -75,11 +74,11 @@ describe('request schemas are strict', () => {
     expect(AdmissionCheckBody.safeParse({ branch_id: ID, organization_id: ID }).success).toBe(false);
   });
 
-  it('PreferencesBody needs a language or a form of address', () => {
+  it('PreferencesBody needs a language and refuses a form of address (D464)', () => {
     expect(PreferencesBody.safeParse({ expected_version: 1 }).success).toBe(false);
     expect(PreferencesBody.safeParse({ language: 'en', expected_version: 1 }).success).toBe(true);
-    expect(SignupProfileBody.safeParse({ form_of_address: 'feminine', expected_version: 2 }).success).toBe(true);
-    expect(SignupProfileBody.safeParse({ form_of_address: 'other', expected_version: 2 }).success).toBe(false);
+    expect(PreferencesBody.safeParse({ form_of_address: 'feminine', expected_version: 1 }).success).toBe(false);
+    expect(PreferencesBody.safeParse({ language: 'en', form_of_address: 'feminine', expected_version: 1 }).success).toBe(false);
     expect(SignoutBody.safeParse({}).success).toBe(true);
     expect(SignoutBody.safeParse({ installation_id: 'nope' }).success).toBe(false);
   });

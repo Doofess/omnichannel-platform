@@ -430,13 +430,6 @@ describe('PUT /me/details', () => {
     const u = await newUser();
     await expectProblem(await call('PUT', '/me/details', u.token, memberForm(1)), 404, 'NOT_FOUND');
   });
-
-  it('signup-profile still works until Task 12b', async () => {
-    const u = await newUser();
-    const res = await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'prefer_not_to_say', expected_version: 1 });
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as Envelope).data).toMatchObject({ form_of_address: 'prefer_not_to_say', version: 2 });
-  });
 });
 
 describe('PATCH /me/details', () => {

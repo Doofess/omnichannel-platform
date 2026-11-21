@@ -126,7 +126,6 @@ import {
   type RevokeDeviceBody,
   type ProblemCode,
   type SignoutBody,
-  type SignupProfileBody,
   type MyContactBody,
   type MyDetailsBody,
   type UploadBody,
@@ -374,8 +373,6 @@ export function createApiClient(o: ApiClientOptions) {
     setCoupleColour: async (branchId: string, coupleId: string, key: ColourKeyWire | null, role: ActingRole): Promise<void> => {
       await call('PUT', `/branches/${e(branchId)}/couples/${e(coupleId)}/my-colour`, z.unknown(), { body: { colour_key: key }, role });
     },
-    putSignupProfile: (b: SignupProfileBody, m?: Mutation) =>
-      one('PUT', '/me/signup-profile', Preferences, { body: b, mutation: m, mutating: true }),
     // The first-sign-in details form (D464): the whole form at once, against the account version.
     putMyDetails: (b: MyDetailsBody, m?: Mutation) =>
       one('PUT', '/me/details', MyDetailsResult, { body: b, mutation: m, mutating: true }),

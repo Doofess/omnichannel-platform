@@ -52,13 +52,13 @@ export async function registerMember(
   // as the Hebrew-first copy. A client may be registered with no name at all (D466).
   const names = checkedNames(body, undefined, { allowNone: true });
   // D466: gender, birth date and email are optional and checked by the shared rules. A gender sets the form of address
-  // (D464): the database trigger writes it on insert and wins over a legacy `form_of_address`, so the body says the same.
+  // (D464): the database trigger writes it on insert; the same value is inserted so the response says the same.
   const gender = body.gender ?? null;
   const birthDate = body.birth_date === undefined ? null : body.birth_date;
   if (birthDate !== null && !isBirthDate(birthDate, today.toString())) throw new DomainError('DETAILS_INVALID');
   const email = body.email === undefined || body.email.trim() === '' ? null : body.email.trim();
   if (email !== null && !isEmail(email)) throw new DomainError('DETAILS_INVALID');
-  const form = formForGender(gender) ?? body.form_of_address ?? null;
+  const form = formForGender(gender) ?? null;
   await tx.execute(sql`
     insert into app.customers (id, organization_id, display_name, name_he, name_en, form_of_address, gender, birth_date, email)
     values (${customerId}::uuid, ${org}::uuid, ${names.name_he ?? names.name_en}, ${names.name_he}, ${names.name_en}, ${form},
