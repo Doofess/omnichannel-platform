@@ -5963,3 +5963,31 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/first-sign-in-details`, from `b945733f`; the pull request follows.
+
+## November 21, 2026 — Claude — PR #163: the two pre-merge reviews, the copy approved
+
+**Changed**
+- From the first review (`96099bf1`): `MemberPhotos.kt` gives back every id of a cancelled load, and the Kotlin email rule names the Unicode spaces that the TypeScript rule's `\s` covers.
+- From the second review: `isHomeAddress` counts characters (code points) in `packages/api-contract/src/details.ts` and `PersonDetails.kt`, as the database CHECK does with `char_length`; the Windows details form (`apps/desktop/src/renderer/auth/DetailsForm.tsx`) checks a prefilled name by its letters on a first form, as the server and the Android form do. Tests: two cases in `packages/client-core/test/details-vectors.json`, one in `DetailsForm.test.tsx`.
+- `AppRootTest.kt`: the member Branch tab test waits for the card request as well as the card's frame (it failed once in the gate with an empty request list and passed three times alone).
+- The plan (`docs/superpowers/plans/2026-11-19-first-sign-in-details.md`) notes the copy approval.
+
+**Decision source**
+- The user, November 21, 2026: the new Hebrew copy in the plan's table is approved, and PR #163 may merge by admin bypass after the review is recorded (GitHub's CI is still blocked by billing).
+- The review triage is mine: of the eleven findings in two rounds, four were fixed and seven left with the reason found in the code; the triage is posted on the pull request.
+
+**Verification**
+- On the tree with the second review's fixes, local stack: `typecheck` exit 0; `test:hooks` exit 0; `test` 1307 passed (59 files); `test:desktop` 1593 passed (109 files); `test:db` 1623 passed (86 files); `test:api` 2031 passed (112 files); `openapi:check` exit 0.
+- The Android gate: first run 2616 of 2617 (the `AppRootTest` case above); after the test fix `android: 2617 tests passed` with `drift ok`, `kotlin models ok`, `strings ok`, `calendar vectors ok`.
+- Seen failing first: the one-emoji address case on TypeScript (1 failed of 56), and the Windows form test against the old code (`expected [...] to have a length of +0 but got 1`). The Kotlin address rule was changed before its test ran, so its failure was not seen.
+- Not done: no hand check after these two fixes; nothing on staging.
+
+**Open questions**
+- Issue #164 lists what was left out of the pull request: two lock orders that can end one of two same-instant requests as a retryable 503, database hardening, the form of address with several records, import messages and app minors. The Android birth date sample `DD/MM/YYYY` is in that list; it is outside the string catalog and not part of the approved table.
+- Still for the user to confirm, from the entry above: the D467 reach, that staff may clear a gender or birth date, and the Windows date order. Privacy stays with counsel.
+
+**Next action**
+- The review of the new head, the record, then the merge by admin bypass. After it: L28 and L30 rebase and rerun `strings:kotlin` and the OpenAPI generators; the migrations go to staging with a `lock_timeout`.
+
+**Commit or PR**
+- Branch `feat/first-sign-in-details`, PR #163.

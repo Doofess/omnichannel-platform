@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 867059,
-      "sha256": "92254c89b3a1b216c04353736524273bb215ea7e28da4f162ab51a67e45eaa81"
+      "bytes": 870151,
+      "sha256": "3ba017ef183d006352d2b5698199b2d4600c310b810dc4b154af3d79b351a1a7"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3250,8 +3250,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-19-first-sign-in-details.md",
-      "bytes": 104577,
-      "sha256": "023a530fde35ecf18ad71a44a992b7e0fd57d6b7df38e9772817dd7a0cf6b7e4"
+      "bytes": 104639,
+      "sha256": "265a32f6efbc5fc2e9d17a50ef359bcc5686093737ff642334c9f8b1dfecf501"
     },
     {
       "path": "docs/superpowers/plans/2026-11-19-trainee-colours.md",
