@@ -20,8 +20,15 @@ fun cardViewer(acting: ActingContext, staffId: String): CardViewer = when {
     else -> CardViewer.Other
 }
 
-/** Card pictures and certificates need the trainer or consultant role, or `cards.manage` (the server's `routes/media.ts` rule). */
-fun mayUploadCardFiles(role: ActingRole, p: StaffPowers): Boolean =
+/**
+ * The card photo and certificates: the person's own card in any staff role ([owner], the server's `staff_photo`, `certificate_file` and
+ * `certificate_preview` rule), or the trainer or consultant role, or `cards.manage` (the manager family) on a card they may edit.
+ */
+fun mayUploadCardFiles(role: ActingRole, p: StaffPowers, owner: Boolean = false): Boolean =
+    owner || mayUploadCardBackground(role, p)
+
+/** The card background stays with the trainer, the consultant and `cards.manage`, on the owner's own card too (`staff_background`; `backgroundAllowed` on Windows). */
+fun mayUploadCardBackground(role: ActingRole, p: StaffPowers): Boolean =
     role == ActingRole.trainer || role == ActingRole.consultant || p.manageCards
 
 const val BIO_MAX = 1000

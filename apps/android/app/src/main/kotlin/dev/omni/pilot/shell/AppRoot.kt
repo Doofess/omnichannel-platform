@@ -64,6 +64,7 @@ import dev.omni.pilot.onboarding.AdmissionChecker
 import dev.omni.pilot.onboarding.DeskSignInModel
 import dev.omni.pilot.onboarding.DeskSignInScreen
 import dev.omni.pilot.onboarding.DeskTicketStore
+import dev.omni.pilot.account.MyPhotoModel
 import dev.omni.pilot.onboarding.DetailsFormModel
 import dev.omni.pilot.onboarding.DetailsFormScreen
 import dev.omni.pilot.onboarding.DetailsUploads
@@ -163,6 +164,13 @@ class AppServices(
         onDone = { gate.refreshMe() }, scope = scope, clock = clock,
     )
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
+
+    /** A member's own photo in Settings (D467), over the same media steps as the details form. [discardPick] drops a camera capture. */
+    fun myPhoto(memberId: String?, discardPick: (android.net.Uri) -> Unit = {}) = MyPhotoModel(
+        api, pilotBranchId, memberId,
+        DetailsUploads(prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), discardPick),
+        scope,
+    )
     fun appointmentColours() = AppointmentColoursViewModel(api, scope)
     fun acting(role: ActingRole, me: Me) = ActingContext(api, pilotBranchId, role, me)
     fun home(acting: ActingContext) = HomeViewModel(api, acting)

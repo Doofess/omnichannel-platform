@@ -369,18 +369,35 @@ class CardEditModelTest {
         assertEquals(0, h.reserved.get())
     }
 
-    @Test fun `a receptionist owner may not upload, may still save text, and picks are dropped`() {
+    @Test fun `a receptionist owner may upload a photo but not a background, and a background pick is dropped`() {
         h.fake.on("GET", cardPath(), cardAnswer(cardJson()))
         h.fake.on("PATCH", cardPath(), cardAnswer(cardJson(version = 4, bio = "Edited")))
         val m = h.model(h.acting(ActingRole.receptionist, "s1")).also { runBlocking { it.load() } }
-        assertFalse(m.state.value.mayUpload)
+        assertTrue(m.state.value.mayUpload)
+        assertFalse(m.state.value.mayBackground)
         val capture = h.capture()
-        m.picked(SLOT_PHOTO, capture)
+        m.picked(SLOT_BACKGROUND, capture)
         assertNull(m.state.value.cropping)
         assertTrue("the dropped capture is deleted", h.leftovers().isEmpty())
+        m.removePicture(SLOT_BACKGROUND)
+        assertEquals(PictureSlot.Keep, m.state.value.draft.background)
+        m.picked(SLOT_PHOTO, h.gallery())
+        EditFixtures.waitFor(what = "the crop") { m.state.value.cropping != null }
+    }
+
+    @Test fun `a receptionist owner may still save text`() {
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson()))
+        h.fake.on("PATCH", cardPath(), cardAnswer(cardJson(version = 4, bio = "Edited")))
+        val m = h.model(h.acting(ActingRole.receptionist, "s1")).also { runBlocking { it.load() } }
         m.setBio("Edited")
         m.saveAndWait()
         assertEquals(setOf("bio", "expected_version"), body(patch.single()).keys)
+    }
+
+    @Test fun `a trainer owner may upload a background`() {
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson()))
+        val m = h.model(h.acting(ActingRole.trainer, "s1")).also { runBlocking { it.load() } }
+        assertTrue(m.state.value.mayBackground)
     }
 
     @Test fun `a picture chosen before the card is loaded is kept, and the crop opens once it is`() {

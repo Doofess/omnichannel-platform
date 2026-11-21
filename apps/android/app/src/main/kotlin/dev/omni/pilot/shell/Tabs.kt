@@ -564,7 +564,15 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         tab == Tab.Settings -> {
                             // Colours belong to the account, not to a role: one model, kept across a role switch.
                             val colours = services.retained("Home:colours") { services.appointmentColours() }
-                            SettingsScreen(account, colours, me, roles, services.pilotBranchId)
+                            // A member's own photo (shown while the acting role is member) and, for staff, the own card in the card editor.
+                            val memberId = me.branches.firstOrNull { it.branch_id == services.pilotBranchId }?.member_id
+                            val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                            val photo = memberId?.let { id -> services.retained("Home:myPhoto:$id") { services.myPhoto(id) { discardCapture(app, it) } } }
+                            SettingsScreen(
+                                account, colours, me, roles, services.pilotBranchId,
+                                photo = photo,
+                                onOpenCard = { staffId -> nav.navigate("branch/card/${android.net.Uri.encode(staffId)}/edit") },
+                            )
                         }
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
@@ -868,7 +876,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     // the camera or file result that comes back reaches a page that can take it. Without that entry (it was
                     // popped) there is nothing to add to, and nothing is built.
                     val editEntry = remember(backStack) { runCatching { nav.getBackStackEntry(BRANCH_CARD_EDIT) }.getOrNull() }
-                    if (editEntry != null && mayUploadCardFiles(role, acting.staff) && cardViewer(acting, id) != CardViewer.Other) {
+                    if (editEntry != null && mayUploadCardFiles(role, acting.staff, owner = cardViewer(acting, id) == CardViewer.Owner) && cardViewer(acting, id) != CardViewer.Other) {
                         val vm = cardEditor(services, nav, role, acting, id, editEntry)
                         CertificateAddScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
                     }

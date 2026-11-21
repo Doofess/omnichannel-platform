@@ -15,6 +15,7 @@ import dev.omni.pilot.api.model.BranchInfoBody
 import dev.omni.pilot.api.model.BranchLocationBody
 import dev.omni.pilot.api.model.CardBody
 import dev.omni.pilot.api.model.MemberPhotoBody
+import dev.omni.pilot.api.model.MyContactBody
 import dev.omni.pilot.api.model.MyDetailsBody
 import dev.omni.pilot.api.model.MyDetailsResult
 import dev.omni.pilot.api.model.CertificateAddedEnvelope
@@ -207,9 +208,34 @@ suspend fun ApiClient.putMyDetails(body: MyDetailsBody, m: Mutation): MyDetailsR
         mutation = m,
     )
 
-/** Sets the signed-in member's own photo (acting role member); [MemberPhotoBody.expected_version] is the member row's version. */
+/**
+ * Changes the signed-in person's own email and, for staff, home address (D467); answers like [putMyDetails]. A field left null is not
+ * sent; [clearEmail] sends `"email":null` (a member may clear it; staff never do).
+ */
+suspend fun ApiClient.patchMyDetails(body: MyContactBody, m: Mutation, clearEmail: Boolean = false): MyDetailsResult =
+    one(
+        "PATCH",
+        "/me/details",
+        MyDetailsResult.serializer(),
+        withNulls(body, MyContactBody.serializer(), if (clearEmail) setOf("email") else emptySet()),
+        JsonObject.serializer(),
+        mutation = m,
+    )
+
+/**
+ * Sets or removes (a null [MemberPhotoBody.photo_media_id], always sent) the signed-in member's own photo (acting role member);
+ * [MemberPhotoBody.expected_version] is the member row's version.
+ */
 suspend fun ApiClient.putMyPhoto(branchId: String, body: MemberPhotoBody, m: Mutation): Member =
-    one("PUT", branchPath(branchId, "/members/me/photo"), Member.serializer(), body, MemberPhotoBody.serializer(), role = ActingRole.member, mutation = m)
+    one(
+        "PUT",
+        branchPath(branchId, "/members/me/photo"),
+        Member.serializer(),
+        withNulls(body, MemberPhotoBody.serializer(), setOf("photo_media_id")),
+        JsonObject.serializer(),
+        role = ActingRole.member,
+        mutation = m,
+    )
 
 suspend fun ApiClient.patchPreferences(body: PreferencesBody, m: Mutation): Preferences =
     one("PATCH", "/me/preferences", Preferences.serializer(), body, PreferencesBody.serializer(), mutation = m)

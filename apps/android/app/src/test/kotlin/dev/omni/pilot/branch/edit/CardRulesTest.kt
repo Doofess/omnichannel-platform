@@ -46,13 +46,24 @@ class CardRulesTest {
         assertEquals(CardButtons(edit = false, manage = false), cardButtons(acting(ActingRole.vice_manager, "s9"), "s1"))
     }
 
-    @Test fun `upload needs trainer, consultant or cards manage`() {
+    @Test fun `upload needs trainer, consultant or cards manage, or the owner's own card in any staff role`() {
         val receptionist = acting(ActingRole.receptionist, "s1")
         assertFalse(mayUploadCardFiles(ActingRole.receptionist, receptionist.staff))
+        assertTrue(mayUploadCardFiles(ActingRole.receptionist, receptionist.staff, owner = true))
         assertTrue(mayUploadCardFiles(ActingRole.trainer, receptionist.staff))
         assertTrue(mayUploadCardFiles(ActingRole.consultant, receptionist.staff))
         val manager = acting(ActingRole.vice_manager, "s9", "cards.manage")
         assertTrue(mayUploadCardFiles(ActingRole.vice_manager, manager.staff))
+        val fitness = acting(ActingRole.fitness_manager, "s2")
+        assertTrue(mayUploadCardFiles(ActingRole.fitness_manager, fitness.staff, owner = true))
+    }
+
+    @Test fun `the background stays with trainer, consultant and cards manage, even on the owner's own card`() {
+        val receptionist = acting(ActingRole.receptionist, "s1")
+        assertFalse(mayUploadCardBackground(ActingRole.receptionist, receptionist.staff))
+        assertTrue(mayUploadCardBackground(ActingRole.trainer, receptionist.staff))
+        assertTrue(mayUploadCardBackground(ActingRole.consultant, receptionist.staff))
+        assertTrue(mayUploadCardBackground(ActingRole.vice_manager, acting(ActingRole.vice_manager, "s9", "cards.manage").staff))
     }
 
     @Test fun `the phone switch is offered to the owner always and to a manager only while on`() {

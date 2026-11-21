@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The card editor as a full screen (D277, plan 37b ruling 9): photo and background with choose, take and remove, the bio
- * with its counter, the phone switch, one address per network, a manager's reason, and Save. A role that may not upload
+ * with its counter, the phone switch, one address per network, a manager's reason, and Save. A role that may not upload (never the owner of the card)
  * sees `cardEdit.mediaNeedsRole` instead of the picture controls; `media_complete: false` hides them with
  * `branch.mediaUnavailable`. While a pick waits for its crop, [CropScreen] covers the form. [onDone] runs once after a
  * save. Android's back leaves without saving and is swallowed while a Save is out.
@@ -127,19 +127,22 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
             fallback = { Avatar(card.display_name, 96.dp) },
             tag = "card-edit-photo",
         )
-        PictureSlotEditor(
-            label = str(K.CARD_EDIT_BACKGROUND),
-            slot = state.draft.background,
-            storedId = card.background?.media_id,
-            storedUrl = card.background?.url,
-            wide = true,
-            controls = controls,
-            enabled = idle,
-            source = backgroundSource,
-            onRemove = { model.removePicture(SLOT_BACKGROUND) },
-            fallback = {},
-            tag = "card-edit-background",
-        )
+        // The background stays with the trainer, the consultant and the manager family, on their own card too.
+        if (state.mayBackground) {
+            PictureSlotEditor(
+                label = str(K.CARD_EDIT_BACKGROUND),
+                slot = state.draft.background,
+                storedId = card.background?.media_id,
+                storedUrl = card.background?.url,
+                wide = true,
+                controls = controls,
+                enabled = idle,
+                source = backgroundSource,
+                onRemove = { model.removePicture(SLOT_BACKGROUND) },
+                fallback = {},
+                tag = "card-edit-background",
+            )
+        }
         if (!controls) MutedText(str(K.BRANCH_MEDIA_UNAVAILABLE), Modifier.testTag("card-edit-media-locked"))
         if (state.busy) Text(str(K.MEDIA_UPLOADING), color = c.muted, modifier = Modifier.testTag("card-edit-uploading"))
     }

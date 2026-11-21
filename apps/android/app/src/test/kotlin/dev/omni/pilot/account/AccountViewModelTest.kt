@@ -9,6 +9,7 @@ import dev.omni.pilot.shell.Prefs
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
+import dev.omni.pilot.testing.detailsJson
 import dev.omni.pilot.testing.meJson
 import java.io.File
 import java.util.UUID
@@ -40,9 +41,10 @@ class AccountViewModelTest {
 
     private var version = 3
     private var meFails = false
+    private var details: String? = null
 
     private fun vm(): AccountViewModel {
-        env.fake.on("GET", "/me") { if (meFails) Answer.problem(500, "INTERNAL") else Answer.ok(meJson(version = version)) }
+        env.fake.on("GET", "/me") { if (meFails) Answer.problem(500, "INTERNAL") else Answer.ok(meJson(version = version, details = details)) }
         runBlocking { env.gate.state.first { !it.loading } }
         return AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
     }
@@ -125,5 +127,74 @@ class AccountViewModelTest {
         version = 5
         v.setLanguage(Lang.en)
         assertEquals(listOf("3", "4", "5"), sentVersions())
+    }
+
+    private val contact = "/me/details"
+    private fun contactResult(v: Int = 4) = Answer.ok("""{"account_version":$v,"details":${detailsJson(email = "new@example.com")}}""")
+    private fun contactVersions() = env.fake.requestsTo("PATCH", contact).map {
+        Json.parseToJsonElement(it.body).jsonObject["expected_version"]!!.jsonPrimitive.content
+    }
+
+    @Test fun `a contact save that meets a version conflict reads me again once and retries with the fresh version`() = runBlocking {
+        details = detailsJson(email = "old@example.com")
+        env.fake.on("PATCH", contact, Answer.problem(409, "VERSION_CONFLICT", "\"current_version\":4"), contactResult(5))
+        val v = vm()
+        version = 4
+        v.saveContact("new@example.com", "")
+        assertEquals(listOf("3", "4"), contactVersions())
+        assertEquals(null, v.state.value.error)
+        val keys = env.fake.requestsTo("PATCH", contact).map { it.headers["idempotency-key"] }
+        assertNotEquals(keys[0], keys[1])
+    }
+
+    @Test fun `a second conflict is not retried again`() = runBlocking {
+        details = detailsJson(email = "old@example.com")
+        val conflict = Answer.problem(409, "VERSION_CONFLICT", "\"current_version\":4")
+        env.fake.on("PATCH", contact, conflict, conflict, contactResult(5))
+        val v = vm()
+        version = 4
+        v.saveContact("new@example.com", "")
+        assertEquals(listOf("3", "4"), contactVersions())
+        assertNotNull(v.state.value.error)
+    }
+
+    @Test fun `a saved contact refreshes me so the screen shows the stored value`() = runBlocking {
+        details = detailsJson(email = "old@example.com")
+        env.fake.on("PATCH", contact, contactResult())
+        val v = vm()
+        details = detailsJson(email = "new@example.com")
+        version = 4
+        v.saveContact("new@example.com", "")
+        assertEquals("new@example.com", env.gate.state.value.me!!.details!!.email)
+        assertEquals(true, v.state.value.saved)
+    }
+
+    @Test fun `a member with an email and a blank field clears it with an explicit null`() = runBlocking {
+        details = detailsJson(email = "old@example.com")
+        env.fake.on("PATCH", contact, contactResult())
+        val v = vm()
+        v.saveContact("  ", "")
+        val body = Json.parseToJsonElement(env.fake.requestsTo("PATCH", contact).single().body).jsonObject
+        assertEquals(kotlinx.serialization.json.JsonNull, body["email"])
+        assertEquals(null, v.state.value.error)
+    }
+
+    @Test fun `a staff member's empty email or address sends nothing and names the field`() = runBlocking {
+        details = detailsJson(kind = "staff", en = "Dana", email = "a@b.co", address = "Herzl 1")
+        val v = vm()
+        v.saveContact("", "Herzl 1")
+        assertEquals(mapOf("email" to "details.required"), v.state.value.fieldErrors)
+        v.saveContact("a@b.co", " ")
+        assertEquals(mapOf("home_address" to "details.required"), v.state.value.fieldErrors)
+        assertEquals(0, env.fake.requestsTo("PATCH", contact).size)
+    }
+
+    @Test fun `an address is never sent for a member`() = runBlocking {
+        details = detailsJson(email = null)
+        env.fake.on("PATCH", contact, contactResult())
+        val v = vm()
+        v.saveContact("new@example.com", "Herzl 1")
+        val body = Json.parseToJsonElement(env.fake.requestsTo("PATCH", contact).single().body).jsonObject
+        assertEquals(setOf("email", "expected_version"), body.keys)
     }
 }
