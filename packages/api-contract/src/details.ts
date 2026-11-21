@@ -42,8 +42,9 @@ export function isEmail(s: string): boolean {
   return t.length <= EMAIL_MAX && EMAIL_RE.test(t);
 }
 
+/** The length is in characters (code points), as the database CHECK counts it with `char_length`. */
 export function isHomeAddress(s: string): boolean {
-  const n = s.trim().length;
+  const n = [...s.trim()].length;
   return n >= ADDRESS_MIN && n <= ADDRESS_MAX;
 }
 

@@ -104,10 +104,8 @@ export function DetailsForm({ me }: { me: Me }) {
     const isLocked = (f: LockedField) => lockedIn(d).includes(f);
     const found: Errors = {};
     const today = todayLocal().toString();
-    const names = checkNames(
-      { he: nameHe, en: nameEn },
-      { he: d?.name_he ?? null, en: d?.name_en ?? null },
-    );
+    // No stored names to compare with: the server checks every name of a form that is not locked, the prefilled one too.
+    const names = checkNames({ he: nameHe, en: nameEn });
     if (!isLocked('name_he')) {
       if (names.name_he === null) found.names = 'details.bothNamesRequired';
       else if (names.heError) found.name_he = names.heError;

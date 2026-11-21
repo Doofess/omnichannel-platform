@@ -37,6 +37,8 @@
     { "in": { "s": "x" }, "out": false },
     { "in": { "s": " x " }, "out": false },
     { "in": { "s": "xy" }, "out": true },
+    { "in": { "s": "😀" }, "out": false },
+    { "in": { "s": "😀😀" }, "out": true },
     { "in": { "s": "Herzl 1, Tel Aviv" }, "out": true },
     { "in": { "s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }, "out": true },
     { "in": { "s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }, "out": false }

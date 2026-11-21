@@ -269,6 +269,15 @@ describe('staff details form', () => {
     expect(host.textContent).not.toContain('The birth date must be in the past.');
   });
 
+  it('a first form checks a prefilled name by its letters, as the server does', async () => {
+    // not confirmed yet: nothing is locked, and the server checks every name of a first form, the stored one too
+    const host = mount({ ...filled, name_he: 'Dana 1' });
+    await flush();
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(0);
+    expect(host.textContent).toContain('The Hebrew name must be in Hebrew letters.');
+  });
+
   it('a first form locks nothing', async () => {
     const host = mount(empty);
     await flush();

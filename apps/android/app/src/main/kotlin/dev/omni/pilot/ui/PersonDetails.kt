@@ -45,8 +45,10 @@ object PersonDetails {
         return t.length <= EMAIL_MAX && EMAIL_RE.matches(t)
     }
 
+    /** The length is in characters (code points), as the database CHECK counts it with `char_length`. */
     fun isHomeAddress(s: String): Boolean {
-        val n = s.trim().length
+        val t = s.trim()
+        val n = t.codePointCount(0, t.length)
         return n >= ADDRESS_MIN && n <= ADDRESS_MAX
     }
 
