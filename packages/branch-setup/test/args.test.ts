@@ -193,8 +193,27 @@ describe('a tunnel through the loopback address is not the local stack', () => {
     expect(chooseSpec(raw, 'pilot')).toEqual({ refusal: 'Refused: staging takes the made-up details (D448). Remove --profile pilot.' });
   });
 
-  it.each(OTHER_USER)('chooseSpec takes the pilot details for %s with --profile pilot', (_label, raw) => {
-    expect(chooseSpec(raw, 'pilot')).toEqual({ spec: LANDMARK });
+  it.each(OTHER_USER)('chooseSpec refuses --profile pilot for %s, a tunnel', (_label, raw) => {
+    expect(chooseSpec(raw, 'pilot')).toEqual({
+      refusal:
+        "Refused: a loopback address other than the local stack (port 54322) is a tunnel, and tunnels are not supported (D491). Use the database's own address.",
+    });
+  });
+
+  it.each([
+    ['a tunnel to a direct host on 5432', 'postgresql://postgres@127.0.0.1:5432/postgres'],
+    ['localhost on 6543', 'postgresql://postgres@localhost:6543/postgres'],
+  ])('chooseSpec refuses --profile pilot for %s, whose user is plain postgres', (_label, raw) => {
+    expect(chooseSpec(raw, 'pilot')).toEqual({
+      refusal:
+        "Refused: a loopback address other than the local stack (port 54322) is a tunnel, and tunnels are not supported (D491). Use the database's own address.",
+    });
+  });
+
+  it('still takes the pilot details with --profile pilot for a remote host that is not staging', () => {
+    expect(chooseSpec('postgresql://postgres.abcdefghijklmnopqrst@aws-1-eu-central-1.pooler.supabase.com:5432/postgres', 'pilot')).toEqual({
+      spec: LANDMARK,
+    });
   });
 
   it('refuses --profile pilot for any host whose user is a role of the staging project, in any case', () => {
@@ -364,7 +383,7 @@ describe('connectOptions', () => {
   const REMOTE_URL = `postgresql://postgres.${REF}@${POOLER_HOST}:5432/postgres`;
   const ssl = (raw: string) => postgres(raw, connectOptions(new URL(raw))).options.ssl;
 
-  it.each(['verify-full', 'verify-ca'])('gives a remote host with the stronger sslmode %s the documented verify-full', (mode) => {
+  it.each(['verify-full', 'verify-ca', 'VERIFY-FULL', 'Verify-Ca'])('gives a remote host with the stronger sslmode %s the documented verify-full', (mode) => {
     expect(ssl(`${REMOTE_URL}?sslmode=${mode}`)).toBe('verify-full');
   });
 

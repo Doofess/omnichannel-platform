@@ -113,23 +113,29 @@ export function isStagingTarget(url: string): boolean {
 const REFUSE_STAGING_PILOT = 'Refused: staging takes the made-up details (D448). Remove --profile pilot.';
 const REFUSE_UNKNOWN_TARGET =
   'Refused: this database is not recognised as staging. Add --profile pilot to write the real pilot details, or correct SETUP_DATABASE_URL.';
+const REFUSE_TUNNEL_PILOT = `Refused: a loopback address other than the local stack (port ${LOCAL_STACK_PORT}) is a tunnel, and tunnels are not supported (D491). Use the database's own address.`;
 
 /**
  * Which details `branch-setup` writes when no spec is passed (D448). The local stack gets the real pilot details, with or
  * without the flag. The staging project gets the made-up ones, and `--profile pilot` there is refused. Any other database
  * is refused unless `--profile pilot` says the real details are meant, so a staging database under a new project id or a
- * mistyped URL never receives them by default.
+ * mistyped URL never receives them by default. A loopback address that is not the local stack is a tunnel (D491): it is
+ * refused with the flag too, since the database that takes the real details (production) is reached by its own address.
  */
 export function chooseSpec(url: string, profile: 'pilot' | undefined): { spec: SetupSpec } | { refusal: string } {
+  let parsed: URL | null = null;
   try {
-    if (isLocalTarget(new URL(url))) return { spec: LANDMARK };
+    parsed = new URL(url);
   } catch {
     // not a URL: treated as an unrecognised database
   }
+  if (parsed !== null && isLocalTarget(parsed)) return { spec: LANDMARK };
   if (isStagingTarget(url)) return profile === 'pilot' ? { refusal: REFUSE_STAGING_PILOT } : { spec: STAGING };
   // A URL whose user is a role of the staging project (`<role>.<ref>`, the pooler's form) is staging on whatever host it
   // reaches, a tunnel through 127.0.0.1 included: it never takes the real details either.
   if (profile === 'pilot' && namesStagingUser(url)) return { refusal: REFUSE_STAGING_PILOT };
+  // Any other tunnel, such as one to a project's direct host on another port, where the user is plain `postgres`.
+  if (profile === 'pilot' && parsed !== null && isLocalHost(parsed.hostname)) return { refusal: REFUSE_TUNNEL_PILOT };
   return profile === 'pilot' ? { spec: LANDMARK } : { refusal: REFUSE_UNKNOWN_TARGET };
 }
 
@@ -176,7 +182,8 @@ export function boundTarget(url: URL): { host: string; port: number; username: s
  */
 export function connectOptions(url: URL) {
   const target = boundTarget(url);
-  const mode = url.searchParams.get('sslmode');
+  // Read in any case, so `VERIFY-FULL` is not lowered to `require`.
+  const mode = url.searchParams.get('sslmode')?.toLowerCase();
   // Only the two values postgres.js documents: 'verify-ca' is mapped to 'verify-full', which checks at least as much.
   const ssl = mode === 'verify-full' || mode === 'verify-ca' ? ('verify-full' as const) : ('require' as const);
   return {

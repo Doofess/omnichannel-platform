@@ -6425,3 +6425,26 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-155-branch-setup`, PR #171.
+
+## November 21, 2026 — Claude — Issue #155: round 3 of the review of PR #171
+
+**Changed**
+- `packages/branch-setup/src/args.ts`: `chooseSpec` refuses `--profile pilot` for every loopback address that is not the local stack (`Refused: a loopback address other than the local stack (port 54322) is a tunnel, and tunnels are not supported (D491). Use the database's own address.`), after the staging-role refusal; `connectOptions` reads `sslmode` in any case.
+- `packages/branch-setup/test/args.test.ts`: the tunnels with a user that is not a staging role, and two with plain `postgres`, are refused with `--profile pilot`; a remote host that is not staging still takes the pilot details with it; `VERIFY-FULL` and `Verify-Ca` give `verify-full`.
+- `docs/DECISIONS.md` (D491: the source column, (1) and (2)), `docs/INFRASTRUCTURE.md`: the same.
+
+**Decision source**
+- `/code-review high` of the head `2af5d212` (five findings). The user, asked after round 3 (AskUserQuestion): "Fix both, round 4 (Recommended)", for findings 1 and 3. Fixed: a tunnel to a project's direct host on a port other than 54322 still took the real details with `--profile pilot --confirm`, since its user is plain `postgres`; `sslmode=VERIFY-FULL` was read as `require` (postgres.js alone would have verified it). Not changed: `::1` and `[::1]` listed as local although postgres.js 3.4.9 cannot connect to an IPv6 literal (round 1): the run fails before it writes; `branch-setup`'s own run has no lock wait limit (older than this pull request, noted in this issue's first entry); the demo command's refusal line does not say why a database counts as non-local (D491 and `docs/INFRASTRUCTURE.md` say it).
+- The local run of ci.yml's steps started at `a234a2c1` failed one DB test, "names other public branches and leaves them alone": it loaded round 1's new code with the old test text (the two edits landed mid-run; `Expected: ... now shows ...`, `Received: ... shows the organization's name ...`). The run started at `2af5d212` was stopped for this round, with its leftover API test processes stopped by PID.
+
+**Verification**
+- The six new cases against the previous head's `args.ts`: `Tests 6 failed | 136 passed (142)`; with the fix `vitest --project domain packages/branch-setup` `Tests 191 passed (191)`, the three DB suites `Tests 86 passed (86)`, `tsc -p packages/branch-setup` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 4 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `fix/issue-155-branch-setup`, PR #171.
