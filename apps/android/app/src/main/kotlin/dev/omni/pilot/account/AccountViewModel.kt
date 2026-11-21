@@ -4,7 +4,6 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
-import dev.omni.pilot.api.model.FormOfAddress
 import dev.omni.pilot.api.model.Kind
 import dev.omni.pilot.api.model.Language
 import dev.omni.pilot.api.model.MyContactBody
@@ -22,7 +21,6 @@ import dev.omni.pilot.requests.RequestChanges
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.shell.Prefs
-import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.theme.ThemePreference
 import java.util.concurrent.atomic.AtomicBoolean
@@ -76,15 +74,6 @@ class AccountViewModel(
             AppointmentChanges.changedAll()
             RequestChanges.changed(LANGUAGE_CHANGED)
         }
-    }
-
-    suspend fun setForm(choice: Form) {
-        val wire = when (choice) {
-            Form.masculine -> FormOfAddress.masculine
-            Form.feminine -> FormOfAddress.feminine
-            Form.slash -> FormOfAddress.prefer_not_to_say
-        }
-        patch("form:$wire") { v -> PreferencesBody(form_of_address = wire, expected_version = v) }
     }
 
     /** The field's own error goes away as soon as it is edited again. */

@@ -102,7 +102,6 @@ import dev.omni.pilot.api.model.SignInCodeIssued
 import dev.omni.pilot.api.model.SignInCompleted
 import dev.omni.pilot.api.model.SignInVerifyBody
 import dev.omni.pilot.api.model.SignoutBody
-import dev.omni.pilot.api.model.SignupProfileBody
 import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.api.model.StopSeriesBody
@@ -192,9 +191,6 @@ private fun inbox(branchId: String, rest: String = "") = "/branches/${enc(branch
 suspend fun ApiClient.authConfiguration(): AuthConfiguration = one("GET", "/auth/configuration", AuthConfiguration.serializer())
 
 suspend fun ApiClient.me(): Me = one("GET", "/me", Me.serializer())
-
-suspend fun ApiClient.putSignupProfile(body: SignupProfileBody, m: Mutation): Preferences =
-    one("PUT", "/me/signup-profile", Preferences.serializer(), body, SignupProfileBody.serializer(), mutation = m)
 
 /**
  * The details form (D464): every key is sent, so `name_he`, `name_en`, `email` and `home_address` go out as explicit JSON
