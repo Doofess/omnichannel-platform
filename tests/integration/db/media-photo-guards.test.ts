@@ -266,3 +266,97 @@ describe('media row updates by app_api', () => {
     await c`rollback`;
   });
 });
+
+// Issue #165: byte_size and attached_at change only in the move to attached, retired_at only in the move to retired, and a
+// staff member's update does not reach a member's photo rows.
+describe('media row rules (#165)', () => {
+  const staffUpdate = async (b: Branch, fn: (tx: postgres.TransactionSql) => Promise<unknown>) =>
+    asApi(ctxOf(b, await seedStaffActor(b, 'manager', { write: true })), fn);
+
+  it('app_api cannot change byte_size, attached_at or retired_at without a state move', async () => {
+    const b = await seedBranch();
+    const row = await seedMedia(b, 'staff_photo');
+    const bad = [
+      (tx: postgres.TransactionSql) => tx`update app.media_objects set byte_size = 5 where id = ${row.id}`,
+      (tx: postgres.TransactionSql) => tx`update app.media_objects set attached_at = now() where id = ${row.id}`,
+      (tx: postgres.TransactionSql) => tx`update app.media_objects set retired_at = now() where id = ${row.id}`,
+    ];
+    for (const fn of bad) await expectRule(staffUpdate(b, fn), 'FORBIDDEN');
+    expect(await stateOf(row.id)).toEqual({ state: 'attached', retired: false });
+    const [r] = await owner`select byte_size from app.media_objects where id = ${row.id}`;
+    expect(r?.['byte_size']).toBe(1000);
+  });
+
+  it('an attach cannot set retired_at, and a retire cannot change byte_size or attached_at', async () => {
+    const b = await seedBranch();
+    const pending = await seedMedia(b, 'staff_photo', { state: 'pending' });
+    const attached = await seedMedia(b, 'staff_photo');
+    await expectRule(
+      staffUpdate(
+        b,
+        (tx) =>
+          tx`update app.media_objects set state = 'attached', byte_size = 1000, attached_at = now(), retired_at = now() where id = ${pending.id}`,
+      ),
+      'FORBIDDEN',
+    );
+    await expectRule(
+      staffUpdate(b, (tx) => tx`update app.media_objects set state = 'retired', retired_at = now(), byte_size = 5 where id = ${attached.id}`),
+      'FORBIDDEN',
+    );
+    await expectRule(
+      staffUpdate(b, (tx) => tx`update app.media_objects set state = 'retired', retired_at = now(), attached_at = now() where id = ${attached.id}`),
+      'FORBIDDEN',
+    );
+    expect((await stateOf(pending.id)).state).toBe('pending');
+    expect((await stateOf(attached.id)).state).toBe('attached');
+  });
+
+  it('a staff member\'s update does not reach a member\'s photo row', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const attached = await seedMedia(b, 'member_photo', { uploadedBy: m.accountId, small: {} });
+    const pending = await seedMedia(b, 'member_photo', { uploadedBy: m.accountId, state: 'pending', small: {} });
+    const retire = (id: string) => (tx: postgres.TransactionSql) =>
+      tx`update app.media_objects set state = 'retired', retired_at = now() where id = ${id} returning id`;
+    const attach = (id: string) => (tx: postgres.TransactionSql) =>
+      tx`update app.media_objects set state = 'attached', byte_size = 1000, attached_at = now() where id = ${id} returning id`;
+    expect(await staffUpdate(b, retire(attached.id))).toHaveLength(0);
+    expect(await staffUpdate(b, retire(attached.smallId!))).toHaveLength(0);
+    expect(await staffUpdate(b, attach(pending.id))).toHaveLength(0);
+    expect(await staffUpdate(b, attach(pending.smallId!))).toHaveLength(0);
+    expect(await stateOf(attached.id)).toEqual({ state: 'attached', retired: false });
+    expect(await stateOf(attached.smallId!)).toEqual({ state: 'attached', retired: false });
+    expect((await stateOf(pending.id)).state).toBe('pending');
+    expect((await stateOf(pending.smallId!)).state).toBe('pending');
+  });
+
+  it('the member still attaches their own photo row, and staff still attach and retire rows of the other purposes', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const own = await seedMedia(b, 'member_photo', { uploadedBy: m.accountId, state: 'pending', small: {} });
+    for (const id of [own.id, own.smallId!]) {
+      const rows = await asApi(
+        ctxOf(b, m),
+        (tx) => tx`update app.media_objects set state = 'attached', byte_size = 1000, attached_at = now() where id = ${id} returning id`,
+      );
+      expect(rows).toHaveLength(1);
+    }
+    expect((await stateOf(own.id)).state).toBe('attached');
+    expect((await stateOf(own.smallId!)).state).toBe('attached');
+
+    for (const purpose of ['staff_photo', 'staff_background', 'certificate_preview', 'branch_background', 'branch_gallery'] as const) {
+      const row = await seedMedia(b, purpose, { state: 'pending' });
+      const up = await staffUpdate(
+        b,
+        (tx) => tx`update app.media_objects set state = 'attached', byte_size = 1000, attached_at = now() where id = ${row.id} returning id`,
+      );
+      expect(up).toHaveLength(1);
+      const down = await staffUpdate(
+        b,
+        (tx) => tx`update app.media_objects set state = 'retired', retired_at = now() where id = ${row.id} returning id`,
+      );
+      expect(down).toHaveLength(1);
+      expect(await stateOf(row.id)).toEqual({ state: 'retired', retired: true });
+    }
+  });
+});
