@@ -37,13 +37,16 @@ export type MeBranch = z.output<typeof MeBranch>;
 
 const DETAIL_FIELDS = ['name_he', 'name_en', 'names', 'gender', 'birth_date', 'email', 'home_address'] as const;
 
+/** Which record the details belong to. A named schema, so the Kotlin model is `DetailsKind`, not a bare `Kind`. */
+export const DetailsKind = z.enum(['member', 'staff']);
+
 /**
  * The person behind the account, for the details form and Settings (D464, D467). `missing` lists what the form still
  * needs (`names` for a client with neither name); it is empty once the person is complete. `home_address` is always
  * null for a client.
  */
 export const MyDetails = z.object({
-  kind: z.enum(['member', 'staff']),
+  kind: DetailsKind,
   name_he: z.string().nullable(),
   name_en: z.string().nullable(),
   gender: Gender.nullable(),

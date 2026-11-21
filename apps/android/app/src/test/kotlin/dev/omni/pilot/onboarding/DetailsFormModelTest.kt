@@ -2,7 +2,7 @@ package dev.omni.pilot.onboarding
 
 import dev.omni.pilot.api.model.Admission
 import dev.omni.pilot.api.model.Gender
-import dev.omni.pilot.api.model.Kind
+import dev.omni.pilot.api.model.DetailsKind
 import dev.omni.pilot.api.model.Language
 import dev.omni.pilot.api.model.Locked
 import dev.omni.pilot.api.model.Me
@@ -54,7 +54,7 @@ class DetailsFormModelTest {
     @After fun tearDown() = h.close()
 
     private fun details(
-        kind: Kind = Kind.member,
+        kind: DetailsKind = DetailsKind.member,
         he: String? = null,
         en: String? = null,
         gender: Gender? = null,
@@ -65,7 +65,7 @@ class DetailsFormModelTest {
         missing: List<String> = emptyList(),
     ) = MyDetails(kind, he, en, gender, birth, email, address, missing.map { Missing(it) }, locked.map { Locked(it) })
 
-    private fun me(d: MyDetails?, version: Int = 7, staff: Boolean = d?.kind == Kind.staff) = Me(
+    private fun me(d: MyDetails?, version: Int = 7, staff: Boolean = d?.kind == DetailsKind.staff) = Me(
         account_id = "a1",
         account_version = version,
         language = Language.he,
@@ -141,7 +141,7 @@ class DetailsFormModelTest {
     }
 
     @Test fun `staff needs all six`() = runBlocking {
-        val m = model(me(details(kind = Kind.staff)))
+        val m = model(me(details(kind = DetailsKind.staff)))
         m.submit()
         assertEquals(setOf("name_he", "name_en", "gender", "birth_date", "email", "home_address"), m.state.value.errors.keys)
         assertEquals(K.DETAILS_BOTH_NAMES_REQUIRED, m.state.value.errors["name_en"])
@@ -203,7 +203,7 @@ class DetailsFormModelTest {
     }
 
     @Test fun `save sends PUT me details then the photo, then certificates`() = runBlocking {
-        val d = details(kind = Kind.staff)
+        val d = details(kind = DetailsKind.staff)
         val m = model(me(d))
         fillStaff(m)
         m.photoPicked(h.gallery())
@@ -216,7 +216,7 @@ class DetailsFormModelTest {
         m.addCertificate()
         assertEquals(1, m.state.value.certificates.size)
 
-        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(kind = Kind.staff, he = "דנה כהן", en = "Dana Cohen"))))
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(kind = DetailsKind.staff, he = "דנה כהן", en = "Dana Cohen"))))
         h.fake.on("GET", "/branches/b1/me/card", EditFixtures.cardAnswer(EditFixtures.cardJson(version = 3)))
         h.fake.on("PATCH", "/branches/b1/staff/s1/card", EditFixtures.cardAnswer(EditFixtures.cardJson(version = 4)))
         val added = BranchFixtures.certificate("n1", "First aid", position = 1)

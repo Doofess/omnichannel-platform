@@ -23,7 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.Gender
-import dev.omni.pilot.api.model.Kind
+import dev.omni.pilot.api.model.DetailsKind
 import dev.omni.pilot.api.model.MyDetails
 import dev.omni.pilot.branch.Avatar
 import dev.omni.pilot.calendar.longDate
@@ -79,7 +79,7 @@ internal fun MyDetailsSection(
 ) {
     val state by vm.state.collectAsState()
     val scope = rememberCoroutineScope()
-    val staff = details.kind == Kind.staff
+    val staff = details.kind == DetailsKind.staff
     // The fields start from what is stored and follow it when the account is read again after a save.
     var email by rememberSaveable(details.email) { mutableStateOf(details.email.orEmpty()) }
     var address by rememberSaveable(details.home_address) { mutableStateOf(details.home_address.orEmpty()) }

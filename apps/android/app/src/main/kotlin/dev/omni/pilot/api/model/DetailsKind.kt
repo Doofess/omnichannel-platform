@@ -5,7 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class Kind {
+enum class DetailsKind {
     @SerialName("member") member,
     @SerialName("staff") staff,
 }

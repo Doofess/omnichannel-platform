@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class MyDetails(
-    val kind: Kind,
+    val kind: DetailsKind,
     val name_he: String?,
     val name_en: String?,
     val gender: Gender?,

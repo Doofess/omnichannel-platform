@@ -4,7 +4,7 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
-import dev.omni.pilot.api.model.Kind
+import dev.omni.pilot.api.model.DetailsKind
 import dev.omni.pilot.api.model.Language
 import dev.omni.pilot.api.model.MyContactBody
 import dev.omni.pilot.api.patchMyDetails
@@ -91,7 +91,7 @@ class AccountViewModel(
         try {
             val me = gate.state.value.me ?: return
             val details = me.details ?: return
-            val staff = details.kind == Kind.staff
+            val staff = details.kind == DetailsKind.staff
             val newEmail = email.trim()
             val newAddress = address.trim()
             val emailChanged = newEmail != details.email.orEmpty()

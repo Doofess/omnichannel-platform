@@ -10036,6 +10036,13 @@
           "state"
         ]
       },
+      "DetailsKind": {
+        "type": "string",
+        "enum": [
+          "member",
+          "staff"
+        ]
+      },
       "Device": {
         "type": "object",
         "properties": {
@@ -11255,11 +11262,7 @@
         "type": "object",
         "properties": {
           "kind": {
-            "type": "string",
-            "enum": [
-              "member",
-              "staff"
-            ]
+            "$ref": "#/components/schemas/DetailsKind"
           },
           "name_he": {
             "type": [
