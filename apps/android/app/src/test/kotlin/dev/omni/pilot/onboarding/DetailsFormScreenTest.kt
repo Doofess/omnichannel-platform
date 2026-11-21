@@ -31,9 +31,11 @@ import dev.omni.pilot.testing.setOmni
 import dev.omni.pilot.upload.MediaUploader
 import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.storageClient
+import dev.omni.pilot.ui.Feedback
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +45,8 @@ import org.robolectric.RobolectricTestRunner
 class DetailsFormScreenTest {
     @get:Rule val rule = createComposeRule()
     private val h = EditHarness()
+
+    @Before fun clearNotes() = Feedback.clear()
 
     @After fun tearDown() = h.close()
 
