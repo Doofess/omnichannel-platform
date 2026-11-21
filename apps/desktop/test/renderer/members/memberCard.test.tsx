@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Member } from '@omni/api-contract';
+import { useState } from 'react';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { MemberList } from '../../../src/renderer/members/MemberList';
 import { en, member, must } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { cleanup, render, stubMatchMedia } from '../helpers';
+import { cleanup, click, render, stubMatchMedia } from '../helpers';
 
 beforeEach(() => stubMatchMedia(() => false));
 afterEach(cleanup);
@@ -100,6 +101,49 @@ describe('member list cards (D471)', () => {
     // The small link is the one drawn in the list.
     expect(image).toHaveBeenCalledWith('https://x/s?t=1', false);
     expect(tag(ms[0]!, 'photo')?.querySelector('img')).not.toBeNull();
+  });
+
+  it('a member answered without a photo is asked for again once a minute has passed and the list is read again; one with a photo is not (#164)', async () => {
+    const ms = [member({ id: 'M1' }), member({ id: 'M2', display_name: 'Omer' })];
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      (window as unknown as { desktop: Record<string, unknown> }).desktop.media = { image: vi.fn().mockResolvedValue({ ok: true, data: 'data:image/png;base64,AAAA' }) };
+      const call = installApi({
+        members: () => ({ data: [...ms], next_cursor: null }),
+        memberPhotos: () => ({ data: [{ member_id: 'M1', url: 'https://x/a?t=1', small_url: 'https://x/s?t=1', expires_at: '2099-01-01T00:00:00Z' }] }),
+      });
+      function Host() {
+        const [key, setKey] = useState(0);
+        return (
+          <>
+            <button type="button" data-testid="read-again" onClick={() => setKey((k) => k + 1)} />
+            <MemberList branchId="b1" role="manager" ownStaffId="S1" selectedId={null} refreshKey={key} onPick={() => {}} />
+          </>
+        );
+      }
+      render(
+        <Providers me={en}>
+          <Host />
+        </Providers>,
+      );
+      await flush();
+      await flush();
+      const asked = () => call.mock.calls.filter((c) => c[0] === 'memberPhotos').map((c) => c[2]);
+      expect(asked()).toEqual([['M1', 'M2']]);
+
+      now += 59_000;
+      await click(document.querySelector('[data-testid="read-again"]'));
+      await flush();
+      expect(asked()).toEqual([['M1', 'M2']]);
+
+      now += 1_000;
+      await click(document.querySelector('[data-testid="read-again"]'));
+      await flush();
+      expect(asked()).toEqual([['M1', 'M2'], ['M2']]);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('a failed photos call leaves the cards without photos', async () => {

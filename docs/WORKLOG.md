@@ -6024,3 +6024,25 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/sign-in-details-leftovers`, from `526134de`; the pull request follows.
+
+## November 21, 2026 — Claude — PR #166: the pre-merge review, first round
+
+**Changed**
+- `apps/desktop/src/renderer/members/MemberList.tsx`: a member answered without a photo is asked for again once a minute has passed and the list changes; a member with a photo is not asked again. This pairs the phone's fix (D431). The entry above listed the late member photo as "Android only"; that was wrong, the Windows list had the same behaviour.
+- `docs/DECISIONS.md`: the earlier note about the birth date placeholder points to D487; the Issue #164 note names the `common.labelValue` pattern and the Windows pairing. `docs/STATUS.md`: the late member photo is in both apps.
+
+**Decision source**
+- The review of head `c4f167db` (`/code-review high`): five findings, all graded minor by the reviewer. The triage is mine and is posted on the pull request: one fixed in code (the Windows pairing), one fixed in the documents (the stale placeholder note), three not changed with the reason found in the code (no API statement moves a media row from pending to retired; the form's file controls are disabled while it is frozen and the save runs in the app's own scope; the typed text in the saved state is what the issue asked to keep, and it is tagged with the account).
+
+**Verification**
+- Seen failing first: `a member answered without a photo is asked for again once a minute has passed and the list is read again; one with a photo is not (#164)` (`expected [ [ 'M1', 'M2' ] ] to deeply equal [ [ 'M1', 'M2' ], [ 'M2' ] ]`), then passing.
+- After the fix: `typecheck` exit 0; `test:desktop` 1599 passed (110 files). The other suites were not run again; nothing outside `apps/desktop` and `docs/` changed since the full gate of the entry above.
+
+**Open questions**
+- None new.
+
+**Next action**
+- The review of the new head, the record, then the user's word on the merge (CI on GitHub is still blocked by billing).
+
+**Commit or PR**
+- Branch `fix/sign-in-details-leftovers`, PR #166.
