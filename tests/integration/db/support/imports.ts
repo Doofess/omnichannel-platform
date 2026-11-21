@@ -64,7 +64,7 @@ export async function seedImportWorld(): Promise<ImportWorld> {
   return { b, trainer, trainer2, consultant, manager, dir };
 }
 
-/** Builds a workbook from the template and writes it into the world's folder. Returns its path. */
+/** Builds a workbook from the template and writes it into the world's folder. Returns its path. The file is a version 3 one unless `version` says otherwise. */
 export async function writeFile(
   w: ImportWorld,
   members: Record<string, unknown>[],
@@ -72,7 +72,7 @@ export async function writeFile(
   opts: { version?: number } = {},
 ): Promise<string> {
   const path = join(w.dir, `${randomUUID()}.xlsx`);
-  await writeFileToDisk(path, await buildWorkbook(members, packages, opts));
+  await writeFileToDisk(path, await buildWorkbook(members, packages, { version: 3, ...opts }));
   return path;
 }
 

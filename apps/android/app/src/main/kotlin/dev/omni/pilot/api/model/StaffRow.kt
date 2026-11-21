@@ -14,4 +14,8 @@ data class StaffRow(
     val version: Int,
     val name_he: String? = null,
     val name_en: String? = null,
+    val gender: String? = null,
+    val birth_date: String? = null,
+    val email: String? = null,
+    val home_address: String? = null,
 )

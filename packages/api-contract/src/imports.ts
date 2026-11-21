@@ -22,6 +22,9 @@ export const IMPORT_ISSUE_FIELDS = [
   'sold_on',
   'partner_remaining',
   'price_per_workout_minor',
+  'gender',
+  'birth_date',
+  'email',
 ] as const;
 export type ImportIssueField = (typeof IMPORT_ISSUE_FIELDS)[number];
 
@@ -37,6 +40,7 @@ export const IMPORT_ISSUE_CODES = [
   'not_listed',
   'mismatch',
   'cascade',
+  'staff_phone',
 ] as const;
 export type ImportIssueCode = (typeof IMPORT_ISSUE_CODES)[number];
 

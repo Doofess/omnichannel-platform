@@ -6,6 +6,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class PreferencesBody(
     val language: Language? = null,
-    val form_of_address: FormOfAddress? = null,
     val expected_version: Int,
 )

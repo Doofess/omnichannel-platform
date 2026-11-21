@@ -13,4 +13,5 @@ export const staffList = (...a: Args<'staffList'>) => api().call('staffList', ..
 export const createStaff = (...a: Args<'createStaff'>) => api().call('createStaff', ...a);
 export const changeStaffRoles = (...a: Args<'changeStaffRoles'>) => api().call('changeStaffRoles', ...a);
 export const updateStaffNames = (...a: Args<'updateStaffNames'>) => api().call('updateStaffNames', ...a);
+export const updateStaffDetails = (...a: Args<'updateStaffDetails'>) => api().call('updateStaffDetails', ...a);
 export const deactivateStaff = (...a: Args<'deactivateStaff'>) => api().call('deactivateStaff', ...a);

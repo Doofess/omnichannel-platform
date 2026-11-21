@@ -16,7 +16,20 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextReplacement
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.onboarding.DetailsUploads
+import dev.omni.pilot.testing.detailsJson
+import dev.omni.pilot.upload.MediaPrep
+import dev.omni.pilot.upload.MediaUploader
+import dev.omni.pilot.upload.UploadBatch
+import dev.omni.pilot.upload.storageClient
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.gate.rolesAt
 import dev.omni.pilot.shell.Prefs
@@ -68,20 +81,33 @@ class SettingsScreenTest {
         memberName: String? = null,
         colours: Answer = typesJson(2),
         lang: Lang = Lang.he,
+        details: String? = null,
+        staffId: String? = null,
+        memberId: String? = null,
+        photo: Boolean = false,
     ) {
-        env.fake.on("GET", "/me", Answer.ok(meJson(admission = admission, staff = staff, staffName = name, memberName = memberName)))
+        env.fake.on("GET", "/me", Answer.ok(meJson(admission = admission, staff = staff, staffName = name, memberName = memberName, details = details, staffId = staffId, memberId = memberId)))
         env.fake.on("GET", "/me/colours", colours)
         runBlocking { env.gate.state.first { !it.loading } }
         val me = env.gate.state.value.me!!
         val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
         val coloursVm = AppointmentColoursViewModel(env.fake.api, env.scope)
         val roles = rolesAt(me, env.branchId)
+        val photoVm = if (photo) MyPhotoModel(env.fake.api, env.branchId, memberId, myPhotoUploads(), env.scope) else null
         rule.setOmni(lang) {
-            CompositionLocalProvider(LocalExternalLinks provides ExternalLinks { url -> opened += url; linkResult }) { SettingsScreen(vm, coloursVm, me, roles, env.branchId) }
+            CompositionLocalProvider(LocalExternalLinks provides ExternalLinks { url -> opened += url; linkResult }) {
+                SettingsScreen(vm, coloursVm, me, roles, env.branchId, photo = photoVm, onOpenCard = { cards += it })
+            }
         }
     }
 
     private val opened = mutableListOf<String>()
+    private val cards = mutableListOf<String>()
+
+    private fun myPhotoUploads() = DetailsUploads(
+        MediaPrep(open = { null }, dir = File(System.getProperty("java.io.tmpdir"), "settings-prep-${UUID.randomUUID()}")),
+        UploadBatch(MediaUploader(env.fake.api, storageClient(), env.branchId)),
+    )
     private var linkResult = true
 
     @Test fun `when no app can open a legal link the note shows and nothing crashes`() {
@@ -126,7 +152,7 @@ class SettingsScreenTest {
         show(emptyList())
         val phone = rule.onNodeWithTag("phone").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
         assertTrue(phone, phone.contains(0x2066.toChar() + "050-123-4567" + 0x2069.toChar()))
-        for (t in listOf("theme-light", "theme-dark", "theme-system", "lang-he", "lang-en", "form-masculine", "form-feminine", "form-neutral", "sign-out")) {
+        for (t in listOf("theme-light", "theme-dark", "theme-system", "lang-he", "lang-en", "sign-out")) {
             rule.onNodeWithTag(t).assertExists()
         }
     }
@@ -245,6 +271,125 @@ class SettingsScreenTest {
         rule.onNodeWithTag("sign-out").performScrollTo().performClick()
         rule.waitUntil(5_000) { env.gateway.calls.contains("signOutLocal") }
         assertEquals(SessionStatus.NotAuthenticated, env.gateway.status.value)
+    }
+
+    // My details (D467) ----------------------------------------------------------------------------------------------
+
+    private fun text(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+
+    private fun result(version: Int = 4, details: String) = Answer.ok("""{"account_version":$version,"details":$details}""")
+
+    private fun patches() = env.fake.requestsTo("PATCH", "/me/details")
+
+    private fun patchBody() = Json.parseToJsonElement(patches().single().body).jsonObject
+
+    private fun save() = rule.onNodeWithTag("my-details-save").performScrollTo().performClick()
+
+    private fun staffDetails(email: String? = "dana@example.com", address: String? = "Herzl 1, Tel Aviv") =
+        detailsJson(kind = "staff", he = "דנה כהן", en = "Dana Cohen", email = email, address = address)
+
+    @Test fun `settings shows no form-of-address choice and shows my details`() {
+        show(emptyList(), details = detailsJson(email = "old@example.com"))
+        for (t in listOf("form-masculine", "form-feminine", "form-neutral")) assertTrue(t, !has(t))
+        rule.onNodeWithTag("settings-details").assertExists()
+        rule.onNodeWithTag("my-name-he").assertTextEquals("דנה כהן")
+        assertEquals(hebrew(K.GENDER_FEMALE), text("my-gender"))
+        rule.onNodeWithTag("my-email").assertExists()
+        assertTrue(!has("my-address"))
+        assertTrue(!has("my-card"))
+    }
+
+    @Test fun `the birth date is shown as a long date and never as ISO`() {
+        show(emptyList(), details = detailsJson(birth = "1990-04-12"))
+        val shown = text("my-birth-date")
+        assertTrue(shown, !shown.contains("1990-04-12") && !shown.contains("-04-"))
+        assertTrue(shown, shown.contains("1990") && shown.contains(hebrew("calendar.month.4")))
+    }
+
+    @Test fun `a person with no name shows the no-name fallback`() {
+        show(emptyList(), details = detailsJson(he = null, en = null))
+        rule.onNodeWithTag("my-name-none").assertTextEquals(hebrew(K.PERSON_NO_NAME))
+        assertTrue(!has("my-name-he") && !has("my-name-en"))
+    }
+
+    @Test fun `names, gender and birth date have no edit control`() {
+        show(emptyList(), details = detailsJson())
+        // Only the email field takes text for a member; staff also have the home address.
+        assertEquals(1, rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
+        for (t in listOf("my-name-he", "my-name-en", "my-gender", "my-birth-date")) {
+            assertTrue(t, rule.onAllNodesWithTag(t).fetchSemanticsNodes().all { !it.config.contains(SemanticsActions.SetText) && !it.config.contains(SemanticsActions.OnClick) })
+        }
+    }
+
+    @Test fun `staff have email and home address and no other text field`() {
+        show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails())
+        assertEquals(2, rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
+        rule.onNodeWithTag("my-address").assertExists()
+    }
+
+    @Test fun `email edit sends PATCH me details`() {
+        show(emptyList(), details = detailsJson(email = null))
+        env.fake.on("PATCH", "/me/details", result(details = detailsJson(email = "dana@example.com")))
+        rule.onNodeWithTag("my-email").performScrollTo().performTextReplacement("dana@example.com")
+        save()
+        rule.waitUntil(5_000) { patches().isNotEmpty() }
+        val body = patchBody()
+        assertEquals("dana@example.com", body["email"]!!.jsonPrimitive.content)
+        assertEquals("3", body["expected_version"]!!.jsonPrimitive.content)
+        assertTrue(body.keys.toString(), "home_address" !in body)
+    }
+
+    @Test fun `a member can clear their email`() {
+        show(emptyList(), details = detailsJson(email = "old@example.com"))
+        env.fake.on("PATCH", "/me/details", result(details = detailsJson(email = null)))
+        rule.onNodeWithTag("my-email").performScrollTo().performTextReplacement("")
+        save()
+        rule.waitUntil(5_000) { patches().isNotEmpty() }
+        assertEquals(JsonNull, patchBody()["email"])
+    }
+
+    @Test fun `a staff member cannot save an empty email`() {
+        show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails())
+        rule.onNodeWithTag("my-email").performScrollTo().performTextReplacement("")
+        save()
+        rule.waitForIdle()
+        assertTrue(patches().isEmpty())
+        assertTrue(rule.onAllNodesWithText(hebrew(K.DETAILS_REQUIRED)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun `a staff member cannot save an empty home address`() {
+        show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails())
+        rule.onNodeWithTag("my-address").performScrollTo().performTextReplacement("")
+        save()
+        rule.waitForIdle()
+        assertTrue(patches().isEmpty())
+        assertTrue(rule.onAllNodesWithText(hebrew(K.DETAILS_REQUIRED)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun `an invalid email is refused before sending`() {
+        show(emptyList(), details = detailsJson())
+        rule.onNodeWithTag("my-email").performScrollTo().performTextReplacement("not-an-email")
+        save()
+        rule.waitForIdle()
+        assertTrue(patches().isEmpty())
+        assertTrue(rule.onAllNodesWithText(hebrew(K.DETAILS_EMAIL_INVALID)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun `staff get the photo and certificates button that opens their own card`() {
+        show(listOf("receptionist"), admission = null, staffId = "s7", details = staffDetails())
+        rule.onNodeWithTag("my-card").performScrollTo().performClick()
+        assertEquals(listOf("s7"), cards)
+    }
+
+    @Test fun `a member sees the photo control and no card button`() {
+        show(emptyList(), memberId = "m1", details = detailsJson(), photo = true)
+        rule.onNodeWithTag("my-photo").assertExists()
+        assertTrue(!has("my-card"))
+    }
+
+    @Test fun `staff see no member photo control`() {
+        show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails())
+        assertTrue(!has("my-photo"))
     }
 
     @Test fun `sign out calls AuthRepository signOut`() {

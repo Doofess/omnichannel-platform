@@ -1,4 +1,13 @@
-import { NAME_MAX, isEnglishName, isHebrewName, placeName, type Member, type UpdateMemberNamesBody } from '@omni/api-contract';
+import {
+  NAME_MAX,
+  isBirthDate,
+  isEnglishName,
+  isHebrewName,
+  placeName,
+  type Member,
+  type UpdateMemberDetailsBody,
+  type UpdateMemberNamesBody,
+} from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
@@ -32,11 +41,14 @@ export function nameInput(raw: Record<string, unknown>): NameBody {
  * The route's check of a raw create body, before the body is parsed: NAME_INVALID for no name or a name in the wrong script.
  * A blank legacy `display_name` on its own stays a field error of the body schema (INVALID_REQUEST), as it was before L16.
  */
-export function checkRawNames(raw: Record<string, unknown>): void {
+export function checkRawNames(raw: Record<string, unknown>, opts: NameOptions = {}): void {
   const input = nameInput(raw);
   if (input.name_he === undefined && input.name_en === undefined && input.display_name !== undefined && input.display_name.trim() === '') return;
-  checkedNames(input);
+  checkedNames(input, undefined, opts);
 }
+
+/** `allowNone`: a create may carry no name at all (a client registered by reception, D466). Staff and edits still need one. */
+export type NameOptions = { allowNone?: boolean };
 
 /**
  * The names a request ends with, or NAME_INVALID. Each name is trimmed and an empty one is null; at least one must remain;
@@ -50,21 +62,25 @@ export function checkRawNames(raw: Record<string, unknown>): void {
 export function namesOrProblem(
   body: NameBody,
   stored?: { name_he: string | null; name_en: string | null },
+  opts: NameOptions = {},
 ): NameFields | 'NAME_INVALID' {
   const clean = (v: string | null | undefined): string | null => {
     const t = (v ?? '').trim();
     return t === '' ? null : t;
   };
+  // D466: only a create (no stored names) with `allowNone` may end with no name; an edit that would leave none stays
+  // NAME_INVALID (the database's NAME_REQUIRED is the backstop).
+  const noneOk = opts.allowNone === true && stored === undefined;
   let he: string | null;
   let en: string | null;
   if (stored === undefined && body.name_he === undefined && body.name_en === undefined) {
-    if (body.display_name === undefined) return 'NAME_INVALID';
+    if (body.display_name === undefined) return noneOk ? { name_he: null, name_en: null } : 'NAME_INVALID';
     ({ name_he: he, name_en: en } = placeName(body.display_name));
   } else {
     he = body.name_he === undefined && stored !== undefined ? clean(stored.name_he) : clean(body.name_he);
     en = body.name_en === undefined && stored !== undefined ? clean(stored.name_en) : clean(body.name_en);
   }
-  if (he === null && en === null) return 'NAME_INVALID';
+  if (he === null && en === null) return noneOk ? { name_he: null, name_en: null } : 'NAME_INVALID';
   if ((he ?? '').length > NAME_MAX || (en ?? '').length > NAME_MAX) return 'NAME_INVALID';
   // The letter rule applies to the fields the request gave; a legacy display_name was placed by its letters already.
   const given = stored !== undefined || body.name_he !== undefined || body.name_en !== undefined;
@@ -79,8 +95,9 @@ export function namesOrProblem(
 export function checkedNames(
   body: NameBody,
   stored?: { name_he: string | null; name_en: string | null },
+  opts: NameOptions = {},
 ): NameFields {
-  const names = namesOrProblem(body, stored);
+  const names = namesOrProblem(body, stored, opts);
   if (names === 'NAME_INVALID') throw new DomainError('NAME_INVALID');
   return names;
 }
@@ -110,6 +127,36 @@ export async function updateMemberNames(
   const unchanged = names.name_he === stored.name_he && names.name_en === stored.name_en;
   if (!unchanged) {
     await audit(tx, actor, who, { memberId, action: 'member.names', before: stored, after: names, reason: null, operationId });
+  }
+  return loadMemberView(tx, actor, memberId, today);
+}
+
+/**
+ * Changes a member's gender and birth date (D467): members.edit_names with the reach of the names (a trainer only for their
+ * own trainee, which app.set_member_details decides). A birth date outside 1900-01-01 to today (Asia/Jerusalem) is
+ * DETAILS_INVALID. The version is the member card's. Setting what is stored changes nothing and writes no audit row; a change
+ * writes `member.details` with gender and birth date before and after, in this transaction. There is no email here: only
+ * the client changes it (D467), and the strict body refuses the key. An unknown member, or one the actor cannot read, is NOT_FOUND.
+ */
+export async function updateMemberDetails(
+  tx: Tx,
+  actor: ActorContext,
+  memberId: string,
+  body: UpdateMemberDetailsBody,
+  operationId: string,
+  today: Temporal.PlainDate,
+): Promise<Member> {
+  const who = await whoIs(tx, actor, 'members.edit_names');
+  const current = await loadMemberView(tx, actor, memberId, today);
+  if (body.birth_date !== null && !isBirthDate(body.birth_date, today.toString())) throw new DomainError('DETAILS_INVALID');
+  // A viewer who may write holds the reach that shows the birth date; the function refuses anyone else before the audit row.
+  const before = { gender: current.gender ?? null, birth_date: current.birth_date ?? null };
+  const after = { gender: body.gender, birth_date: body.birth_date };
+
+  await tx.execute(sql`
+    select app.set_member_details(${memberId}::uuid, ${body.expected_version}::bigint, ${after.gender}::text, ${after.birth_date}::date)`);
+  if (before.gender !== after.gender || before.birth_date !== after.birth_date) {
+    await audit(tx, actor, who, { memberId, action: 'member.details', before, after, reason: null, operationId });
   }
   return loadMemberView(tx, actor, memberId, today);
 }

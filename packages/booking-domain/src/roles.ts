@@ -73,8 +73,10 @@ const GRANTS = {
   // The trainer's "own trainees" limit is relational and comes with plan 31.
   'history.read_counts': [T, C, R, ...FAMILY],
   'reports.branch_totals': FAMILY,
-  'members.register': STAFF_ROLES,
-  // D442: whoever may register a member may edit that member's two names (a trainer only for their own trainees).
+  // D466: registering a client is for receptionists and the manager family without the fitness manager.
+  'members.register': [R, ...FAMILY_NO_FITNESS],
+  // D442: every staff role may edit a member's two names and, with D467, gender and birth date (a trainer only for their own
+  // trainees); this is wider than members.register since D466.
   'members.edit_names': STAFF_ROLES,
   'members.edit_client_number': FAMILY_NO_FITNESS,
   'members.reassign_trainer': [C, ...FAMILY],

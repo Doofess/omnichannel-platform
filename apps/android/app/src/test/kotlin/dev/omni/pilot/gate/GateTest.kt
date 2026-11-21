@@ -29,6 +29,7 @@ class GateTest {
         capabilities = emptyList(),
         passkey_enrollment_available = false,
         pin_set = false,
+        details = null,
     )
 
     private fun route(m: Me) = nextRoute(GateInput.Loaded(m, branch))
@@ -38,8 +39,14 @@ class GateTest {
     }
 
     @Test fun `gate - profile completion comes after the phone and before admission`() {
-        assertEquals(GateRoute.FormOfAddress, route(me(profileRequired = true, branches = listOf(branchEntry(admission = "admitted")))))
-        assertEquals(GateRoute.FormOfAddress, route(me(profileRequired = true)))
+        assertEquals(GateRoute.Details, route(me(profileRequired = true, branches = listOf(branchEntry(admission = "admitted")))))
+        assertEquals(GateRoute.Details, route(me(profileRequired = true)))
+    }
+
+    @Test fun `profile_completion_required routes to Details`() {
+        // The flag alone decides (details may be absent from the account); a staff member goes to the same route.
+        assertEquals(GateRoute.Details, route(me(profileRequired = true, branches = listOf(branchEntry(roles = listOf(StaffRole.TRAINER))))))
+        assertEquals(GateRoute.Home, route(me(profileRequired = false, branches = listOf(branchEntry(admission = "admitted")))))
     }
 
     @Test fun `gate - nothing at the pilot branch goes to pending`() {

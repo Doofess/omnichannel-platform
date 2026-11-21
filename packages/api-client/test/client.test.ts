@@ -98,6 +98,11 @@ describe('phone sign-in client calls', () => {
 });
 
 describe('api client', () => {
+  it('has no putSignupProfile (D464)', () => {
+    const { client } = setup(() => json(okPrefs));
+    expect(client).not.toHaveProperty('putSignupProfile');
+  });
+
   it('reads the branch price list with the acting role and parses the response envelope', async () => {
     const prices = [{ price_id: 'p1', kind: 'personal', size: 12, level: 2, price_minor: 210000, version: 1 }];
     const { client, calls } = setup(() => json({ data: { prices }, request_id: 'r1' }));
@@ -126,6 +131,28 @@ describe('api client', () => {
     expect(headers(calls[0]!).get('idempotency-key')).toMatch(/^[\x21-\x7e]{16,128}$/);
     await client.patchPreferences({ language: 'he', expected_version: 1 }, { idempotencyKey: 'k'.repeat(20) });
     expect(headers(calls[1]!).get('idempotency-key')).toBe('k'.repeat(20));
+  });
+
+  it('putMyDetails sends PUT /me/details with an Idempotency-Key and parses the result', async () => {
+    const details = { kind: 'staff', name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'd@x.test', home_address: 'Dizengoff 1', missing: [], locked: [] };
+    const { client, calls } = setup(() => json({ data: { account_version: 5, details }, request_id: 'r' }));
+    const body = { name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'd@x.test', home_address: 'Dizengoff 1', expected_version: 4 } as const;
+    expect(await client.putMyDetails(body, { idempotencyKey: 'k'.repeat(20) })).toEqual({ account_version: 5, details });
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/me/details');
+    expect(calls[0]!.init.method).toBe('PUT');
+    expect(headers(calls[0]!).get('idempotency-key')).toBe('k'.repeat(20));
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual(body);
+  });
+
+  it('patchMyDetails sends PATCH /me/details with an Idempotency-Key and parses the result', async () => {
+    const details = { kind: 'staff', name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'new@x.test', home_address: 'Dizengoff 1', missing: [], locked: [] };
+    const { client, calls } = setup(() => json({ data: { account_version: 6, details }, request_id: 'r' }));
+    const body = { email: 'new@x.test', expected_version: 5 } as const;
+    expect(await client.patchMyDetails(body, { idempotencyKey: 'k'.repeat(20) })).toEqual({ account_version: 6, details });
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/me/details');
+    expect(calls[0]!.init.method).toBe('PATCH');
+    expect(headers(calls[0]!).get('idempotency-key')).toBe('k'.repeat(20));
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual(body);
   });
 
   it('reads the personal colours and writes them without an idempotency key', async () => {
@@ -895,6 +922,20 @@ describe('appointment action client (plan 19)', () => {
     expect(headers(w[0]!).get('x-acting-role')).toBe('manager');
   });
 
+  it('the details writes send PATCH, path, body and key (D467)', async () => {
+    const { client, calls } = setup(() => wrap(memberCard));
+    await client.updateMemberDetails('b1', 'm1', { gender: 'female', birth_date: '2000-06-15', expected_version: 2 }, 'receptionist', { idempotencyKey: 'k1' });
+    const row = { staff_id: 's1', staff_number: 1, display_name: 'A', phone_e164: null, state: 'active', roles: ['trainer'], version: 1 };
+    const { client: c2, calls: w } = setup(() => wrap(row));
+    await c2.updateStaffDetails('b1', 's1', { gender: null, birth_date: null, expected_version: 1 }, 'manager', { idempotencyKey: 'k2' });
+    expect([calls[0]!.init.method, new URL(calls[0]!.url).pathname]).toEqual(['PATCH', '/api/v1/branches/b1/members/m1/details']);
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ gender: 'female', birth_date: '2000-06-15', expected_version: 2 });
+    expect(headers(calls[0]!).get('idempotency-key')).toBe('k1');
+    expect([w[0]!.init.method, new URL(w[0]!.url).pathname]).toEqual(['PATCH', '/api/v1/branches/b1/staff/s1/details']);
+    expect(JSON.parse(String(w[0]!.init.body))).toEqual({ gender: null, birth_date: null, expected_version: 1 });
+    expect(headers(w[0]!).get('x-acting-role')).toBe('manager');
+  });
+
   it('members sends phone_e164 and active=false (plan 38)', async () => {
     const { client, calls } = setup(() => json({ data: [], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' }));
     await client.members('b1', 'manager', { phone_e164: '+972521234567', active: false });
@@ -909,6 +950,16 @@ describe('appointment action client (plan 19)', () => {
     expect(new URL(calls[0]!.url).searchParams.get('with_workouts')).toBe('true');
     await client.members('b1', 'trainer', { assigned_trainer_id: 't1' });
     expect(new URL(calls[1]!.url).searchParams.has('with_workouts')).toBe(false);
+  });
+
+  it('memberPhotos GETs members/photos with the ids as one comma list (D471)', async () => {
+    const entry = { member_id: 'm1', url: 'https://x/a?t=1', small_url: null, expires_at: '2026-11-21T10:00:00Z' };
+    const { client, calls } = setup(() => json({ data: [entry], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' }));
+    const out = await client.memberPhotos('b1', ['m1', 'm2'], 'manager');
+    expect(new URL(calls[0]!.url).pathname).toBe('/api/v1/branches/b1/members/photos');
+    expect(new URL(calls[0]!.url).searchParams.get('ids')).toBe('m1,m2');
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
+    expect(out.data).toEqual([entry]);
   });
 
   it('consultantAssignments GETs the list and reassignConsultant POSTs consultant-assignments', async () => {

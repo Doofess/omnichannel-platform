@@ -98,10 +98,10 @@
         }
       }
     },
-    "/me/signup-profile": {
+    "/me/details": {
       "put": {
-        "operationId": "putSignupProfile",
-        "summary": "Save the form of address chosen at sign-up",
+        "operationId": "putMyDetails",
+        "summary": "Save the details form completed at first sign-in",
         "security": [
           {
             "bearer": []
@@ -120,7 +120,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SignupProfileBody"
+                "$ref": "#/components/schemas/MyDetailsBody"
               }
             }
           }
@@ -138,7 +138,64 @@
                   ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/Preferences"
+                      "$ref": "#/components/schemas/MyDetailsResult"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchMyDetails",
+        "summary": "Change the email, or for staff the home address",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyContactBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MyDetailsResult"
                     },
                     "operation_id": {
                       "type": "string"
@@ -3612,10 +3669,149 @@
         }
       }
     },
+    "/branches/{branch_id}/members/photos": {
+      "get": {
+        "operationId": "memberPhotos",
+        "summary": "Photo links of up to 50 members, only those the caller can see and that have one",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MemberPhotoEntry"
+                      }
+                    },
+                    "page": {
+                      "$ref": "#/components/schemas/Page"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/members/me/photo": {
+      "put": {
+        "operationId": "putMyPhoto",
+        "summary": "Set or remove the signed-in member's own photo (acting role member)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberPhotoBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Member"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/branches/{branch_id}/members/{id}": {
       "get": {
         "operationId": "getMember",
-        "summary": "One member (staff)",
+        "summary": "One member (staff, or the member themself)",
         "security": [
           {
             "bearer": []
@@ -3797,6 +3993,84 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateMemberNamesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Member"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/members/{id}/details": {
+      "patch": {
+        "operationId": "updateMemberDetails",
+        "summary": "Change a member's gender and birth date (members.edit_names)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberDetailsBody"
               }
             }
           }
@@ -4234,6 +4508,84 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateStaffNamesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StaffRow"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/staff/{id}/details": {
+      "patch": {
+        "operationId": "updateStaffDetails",
+        "summary": "Change a staff member's gender and birth date (staff.admin)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffDetailsBody"
               }
             }
           }
@@ -9158,14 +9510,6 @@
             "type": "string",
             "pattern": "^\\+[1-9]\\d{7,14}$"
           },
-          "form_of_address": {
-            "type": "string",
-            "enum": [
-              "masculine",
-              "feminine",
-              "prefer_not_to_say"
-            ]
-          },
           "roles": {
             "minItems": 1,
             "maxItems": 8,
@@ -9692,6 +10036,13 @@
           "state"
         ]
       },
+      "DetailsKind": {
+        "type": "string",
+        "enum": [
+          "member",
+          "staff"
+        ]
+      },
       "Device": {
         "type": "object",
         "properties": {
@@ -10161,7 +10512,10 @@
                   "level",
                   "sold_on",
                   "partner_remaining",
-                  "price_per_workout_minor"
+                  "price_per_workout_minor",
+                  "gender",
+                  "birth_date",
+                  "email"
                 ]
               },
               {
@@ -10185,7 +10539,8 @@
                   "collision",
                   "not_listed",
                   "mismatch",
-                  "cascade"
+                  "cascade",
+                  "staff_phone"
                 ]
               },
               {
@@ -10316,6 +10671,16 @@
           },
           "pin_set": {
             "type": "boolean"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -10327,7 +10692,8 @@
           "branches",
           "capabilities",
           "passkey_enrollment_available",
-          "pin_set"
+          "pin_set",
+          "details"
         ]
       },
       "MeBranch": {
@@ -10555,6 +10921,38 @@
           },
           "couple_colour": {
             "$ref": "#/components/schemas/TraineeColour"
+          },
+          "gender": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birth_date": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -10589,12 +10987,90 @@
           },
           "override_consumptions": {
             "type": "integer"
+          },
+          "bought": {
+            "type": "boolean"
           }
         },
         "required": [
           "available",
           "expired_unused",
-          "override_consumptions"
+          "override_consumptions",
+          "bought"
+        ]
+      },
+      "MemberPhoto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "small_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "small_url",
+          "expires_at"
+        ]
+      },
+      "MemberPhotoBody": {
+        "type": "object",
+        "properties": {
+          "photo_media_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "photo_media_id",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "MemberPhotoEntry": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "small_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "small_url",
+          "expires_at",
+          "member_id"
         ]
       },
       "MembershipExpiryBody": {
@@ -10758,6 +11234,204 @@
         },
         "required": [
           "types"
+        ]
+      },
+      "MyContactBody": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "home_address": {
+            "type": "string"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "MyDetails": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DetailsKind"
+          },
+          "name_he": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "male",
+                  "female",
+                  "other",
+                  "prefer_not_to_say"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birth_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "home_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name_he",
+                "name_en",
+                "names",
+                "gender",
+                "birth_date",
+                "email",
+                "home_address"
+              ],
+              "x-open-enum": true
+            }
+          },
+          "locked": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name_he",
+                "name_en",
+                "gender",
+                "birth_date"
+              ],
+              "x-open-enum": true
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "name_he",
+          "name_en",
+          "gender",
+          "birth_date",
+          "email",
+          "home_address",
+          "missing",
+          "locked"
+        ]
+      },
+      "MyDetailsBody": {
+        "type": "object",
+        "properties": {
+          "name_he": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female",
+              "other",
+              "prefer_not_to_say"
+            ]
+          },
+          "birth_date": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "home_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "name_he",
+          "name_en",
+          "gender",
+          "birth_date",
+          "email",
+          "home_address",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "MyDetailsResult": {
+        "type": "object",
+        "properties": {
+          "account_version": {
+            "type": "integer"
+          },
+          "details": {
+            "$ref": "#/components/schemas/MyDetails"
+          }
+        },
+        "required": [
+          "account_version",
+          "details"
         ]
       },
       "Notification": {
@@ -11065,14 +11739,6 @@
             "enum": [
               "he",
               "en"
-            ]
-          },
-          "form_of_address": {
-            "type": "string",
-            "enum": [
-              "masculine",
-              "feminine",
-              "prefer_not_to_say"
             ]
           },
           "expected_version": {
@@ -11670,14 +12336,6 @@
             "type": "string",
             "pattern": "^[0-9]{4,5}$"
           },
-          "form_of_address": {
-            "type": "string",
-            "enum": [
-              "masculine",
-              "feminine",
-              "prefer_not_to_say"
-            ]
-          },
           "name_he": {
             "type": "string",
             "minLength": 1,
@@ -11687,6 +12345,21 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female",
+              "other",
+              "prefer_not_to_say"
+            ]
+          },
+          "birth_date": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
           }
         },
         "required": [
@@ -11995,28 +12668,6 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
-        "additionalProperties": false
-      },
-      "SignupProfileBody": {
-        "type": "object",
-        "properties": {
-          "form_of_address": {
-            "type": "string",
-            "enum": [
-              "masculine",
-              "feminine",
-              "prefer_not_to_say"
-            ]
-          },
-          "expected_version": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "required": [
-          "form_of_address",
-          "expected_version"
-        ],
         "additionalProperties": false
       },
       "StaffCard": {
@@ -12330,6 +12981,30 @@
           },
           "name_en": {
             "type": "string"
+          },
+          "gender": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "birth_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "home_address": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12892,6 +13567,43 @@
         ],
         "additionalProperties": false
       },
+      "UpdateMemberDetailsBody": {
+        "type": "object",
+        "properties": {
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "male",
+                  "female",
+                  "other",
+                  "prefer_not_to_say"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birth_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "gender",
+          "birth_date",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
       "UpdateMemberNamesBody": {
         "type": "object",
         "properties": {
@@ -12944,6 +13656,43 @@
         ],
         "additionalProperties": false
       },
+      "UpdateStaffDetailsBody": {
+        "type": "object",
+        "properties": {
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "male",
+                  "female",
+                  "other",
+                  "prefer_not_to_say"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birth_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "gender",
+          "birth_date",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
       "UpdateStaffNamesBody": {
         "type": "object",
         "properties": {
@@ -12982,7 +13731,8 @@
               "certificate_file",
               "certificate_preview",
               "branch_background",
-              "branch_gallery"
+              "branch_gallery",
+              "member_photo"
             ]
           },
           "content_type": {

@@ -275,7 +275,10 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && rule.onAllTags("team-row-s1") }
         assertTrue(rule.onAllTags("branch-hours"))
         tap("team-row-s1")
-        rule.waitUntil(5_000) { rule.onAllTags("staff-card") }
+        // The card's frame can show before its request is recorded, so wait for both.
+        rule.waitUntil(5_000) {
+            rule.onAllTags("staff-card") && env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).isNotEmpty()
+        }
         assertEquals("member", env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).last().headers["x-acting-role"])
         assertTrue(!rule.onAllTags("card-back"))
         rule.systemBack()

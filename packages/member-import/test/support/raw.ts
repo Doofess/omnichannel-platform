@@ -2,6 +2,8 @@ import type { CellRead } from '../../src/cells.js';
 import type { RawRow, RawWorkbook } from '../../src/reader.js';
 import { MEMBER_COLUMNS, PACKAGE_COLUMNS, DATA_FIRST_ROW, type Column } from '../../src/template-v1.js';
 import { MEMBER_COLUMNS_V2 } from '../../src/template-v2.js';
+import { MEMBER_COLUMNS_V3 } from '../../src/template-v3.js';
+import { asV3Row } from './v3.js';
 import type { PriceEntry, StaffEntry, ValidationContext } from '../../src/validate.js';
 
 /** undefined is a blank cell, a string a text cell, a number a number cell and a Date a date cell. */
@@ -24,11 +26,23 @@ function rows(columns: readonly Column[], data: Record<string, unknown>[], first
   });
 }
 
-/** Builds raw rows by column key. Members start at row 3 and packages at `packagesFrom` (default 3). */
-export function raw(members: Record<string, unknown>[], packages: Record<string, unknown>[], packagesFrom = DATA_FIRST_ROW): RawWorkbook {
+/** Builds a version 1 workbook's raw rows by column key (`full_name`, no gender or birth date). Members start at row 3 and packages at `packagesFrom` (default 3). */
+export function rawV1(members: Record<string, unknown>[], packages: Record<string, unknown>[], packagesFrom = DATA_FIRST_ROW): RawWorkbook {
   return {
     templateVersion: 1,
     members: rows(MEMBER_COLUMNS, members, DATA_FIRST_ROW),
+    packages: rows(PACKAGE_COLUMNS, packages, packagesFrom),
+  };
+}
+
+/**
+ * The same for the current version 3 workbook: a member row given with the old `full_name` key becomes `name_he`, and
+ * gender and birth date get defaults unless the row names them (`asV3Row`).
+ */
+export function raw(members: Record<string, unknown>[], packages: Record<string, unknown>[], packagesFrom = DATA_FIRST_ROW): RawWorkbook {
+  return {
+    templateVersion: 3,
+    members: rows(MEMBER_COLUMNS_V3, members.map(asV3Row), DATA_FIRST_ROW),
     packages: rows(PACKAGE_COLUMNS, packages, packagesFrom),
   };
 }
@@ -91,6 +105,7 @@ export const prices: PriceEntry[] = [P_PERSONAL_12_2, P_PERSONAL_6_1, P_COUPLES_
 
 export const ctx = (over: Partial<ValidationContext> = {}): ValidationContext => ({
   cutover: '2026-11-30',
+  today: '2026-11-21',
   staff,
   prices,
   collisions: [],

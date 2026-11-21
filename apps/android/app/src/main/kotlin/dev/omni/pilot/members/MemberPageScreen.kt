@@ -196,10 +196,11 @@ private fun StateSection(member: Member, gates: MemberGates, onNames: () -> Unit
         )
         if (gates.canEditNames) {
             OmniButton(
-                str(K.NAMES_EDIT), onClick = onNames, variant = ButtonVariant.Secondary,
+                str(K.DETAILS_EDIT), onClick = onNames, variant = ButtonVariant.Secondary,
                 modifier = Modifier.padding(top = 4.dp).testTag("member-edit-names"), icon = AppIcons.PencilSimple,
             )
         }
+        MemberFacts(member)
         StatusBadge(member)
         member.membership_expires_on?.let { iso ->
             val date = runCatching { LocalDate.parse(iso) }.getOrNull()
@@ -208,9 +209,12 @@ private fun StateSection(member: Member, gates: MemberGates, onNames: () -> Unit
     }
 }
 
-/** A pill sized to its text: success colour for an active member, danger for an inactive one; tinted so it reads in both themes. */
+/**
+ * A pill sized to its text: success colour for an active member, danger for an inactive one; tinted so it reads in both themes.
+ * It reads in the member's own form of address. [tag] replaces the page's `member-active` / `member-inactive` tags.
+ */
 @Composable
-private fun StatusBadge(member: Member) {
+internal fun StatusBadge(member: Member, tag: String? = null) {
     val c = LocalOmniColors.current
     val color = if (member.active) c.success else c.danger
     val shape = RoundedCornerShape(50)
@@ -223,7 +227,7 @@ private fun StatusBadge(member: Member) {
             .background(color.copy(alpha = 0.1f), shape)
             .border(1.dp, color, shape)
             .padding(horizontal = 10.dp, vertical = 2.dp)
-            .testTag(if (member.active) "member-active" else "member-inactive"),
+            .testTag(tag ?: if (member.active) "member-active" else "member-inactive"),
     )
 }
 

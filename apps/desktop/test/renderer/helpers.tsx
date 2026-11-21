@@ -72,6 +72,16 @@ export async function typeInto(el: Element | null | undefined, value: string): P
   });
 }
 
+/**
+ * Leaves a date input half-typed: first a whole date, then the browser's view of an incomplete one (the value reads ''
+ * while validity.badInput is set; jsdom has no real badInput, so the test defines it).
+ */
+export async function typeHalfDate(el: Element | null | undefined, whole = '2000-06-15'): Promise<void> {
+  await typeInto(el, whole);
+  Object.defineProperty(el!, 'validity', { value: { badInput: true }, configurable: true });
+  await typeInto(el, '');
+}
+
 /** As typeInto, but first cut to the input's maxlength, as a browser does with typed or pasted text (jsdom does not). */
 export async function typeCapped(el: Element | null | undefined, value: string): Promise<void> {
   if (!(el instanceof HTMLInputElement)) throw new Error('typeCapped: input not found');

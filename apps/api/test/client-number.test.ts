@@ -71,12 +71,11 @@ const numberRows = async (clientNumber: string): Promise<number> =>
   ] as number;
 
 describe('registering with a client number', () => {
-  it('returns client_number to staff, for every staff role that registers', async () => {
+  it('returns client_number to staff, for every staff role that registers (D466)', async () => {
     const staff: [string, Actor][] = [
-      ['trainer', w.trainerA],
-      ['consultant', w.consultant],
       ['receptionist', w.receptionist],
       ['manager', w.manager],
+      ['vice_manager', vice],
     ];
     for (const [role, actor] of staff) {
       const number = freshNumber();
@@ -84,6 +83,22 @@ describe('registering with a client number', () => {
       expect(res.status, `${role}: ${JSON.stringify(res.body)}`).toBe(201);
       expect(res.body['data']['client_number'], role).toBe(number);
       expect(await numberRows(number), role).toBe(1);
+    }
+  });
+
+  it('a trainer, a consultant and the fitness manager are refused with STAFF_GRANT_REQUIRED and nothing is written (D466)', async () => {
+    const staff: [string, Actor][] = [
+      ['trainer', w.trainerA],
+      ['consultant', w.consultant],
+      ['fitness_manager', fitness],
+    ];
+    for (const [role, actor] of staff) {
+      const number = freshNumber();
+      const phone = randomPhone();
+      expectProblem(await register(actor, role, { display_name: `Reg ${role}`, phone_e164: phone, client_number: number }), 403, 'STAFF_GRANT_REQUIRED');
+      expect(await numberRows(number), role).toBe(0);
+      const [row] = await owner`select count(*)::int as n from app.member_records where organization_id = ${w.b.orgId} and phone_e164 = ${phone}`;
+      expect(row?.['n'], role).toBe(0);
     }
   });
 
@@ -112,10 +127,19 @@ describe('registering with a client number', () => {
     expect(await numberRows(first.number)).toBe(1);
   });
 
-  it('a trainer who cannot see the first member also gets CLIENT_NUMBER_TAKEN', async () => {
+  // Before D466 this case was a trainer who cannot see the first member and still gets CLIENT_NUMBER_TAKEN. Only trainers
+  // have a narrowed view of members and a trainer can no longer register, so no registrar is left who cannot see the first
+  // member. What the case covers now: a refused role cannot probe whether a number is taken (the answer is the grant
+  // refusal, not CLIENT_NUMBER_TAKEN), and a registrar who is not the first one's registrar gets the taken answer.
+  it('a trainer is refused rather than told the number is taken; another registrar is told it is taken', async () => {
     const first = await registered();
     expectProblem(
       await register(w.trainerB, 'trainer', { display_name: 'Dup number', phone_e164: randomPhone(), client_number: first.number }),
+      403,
+      'STAFF_GRANT_REQUIRED',
+    );
+    expectProblem(
+      await register(vice, 'vice_manager', { display_name: 'Dup number', phone_e164: randomPhone(), client_number: first.number }),
       409,
       'CLIENT_NUMBER_TAKEN',
     );

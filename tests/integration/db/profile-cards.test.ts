@@ -760,8 +760,10 @@ describe('branch information', () => {
     );
     await upd(`latitude = 32.0, longitude = 34.8, location_verified_by_staff_id = '${mgr}', location_verified_at = now()`);
     await expectSqlState(upd(`location_verified_at = null`), '23514');
-    await expectSqlState(upd(`reception_phone_e164 = '0501234567'`), '23514');
-    await upd(`reception_phone_e164 = '+97235550100', customer_service_phone_e164 = null`);
+    // the reception phone column is gone (D411); the same phone-shape check is now held by the customer-service phone
+    await expectSqlState(upd(`customer_service_phone_e164 = '0501234567'`), '23514');
+    await upd(`customer_service_phone_e164 = '+97235550100'`);
+    await upd(`customer_service_phone_e164 = null`);
     await expectSqlState(upd(`address_en = '   '`), '23514');
     await expectSqlState(upd(`address_he = '${'x'.repeat(301)}'`), '23514');
     await expectRule(upd(`branch_id = '${randomUUID()}'`), 'FORBIDDEN');
@@ -828,7 +830,7 @@ describe('public definer reads', () => {
       update app.branch_profiles set
         latitude = 32.0661, longitude = 34.7933, google_place_id = 'ChIJtest',
         location_verified_by_staff_id = ${manager.staffId as string}, location_verified_at = now(),
-        reception_phone_e164 = '+97235550100', customer_service_phone_e164 = '+97235550101',
+        customer_service_phone_e164 = '+97235550101',
         background_media_id = ${bg.id}, gallery_media_ids = ${[g2.id, g1.id]}::uuid[]
       where id = ${profile}`;
     await owner`update app.branches set name_en = 'Test Branch' where id = ${b.branchId}`;
@@ -852,7 +854,6 @@ describe('public definer reads', () => {
         'longitude',
         'name_en',
         'name_he',
-        'reception_phone_e164',
         'whatsapp_phone_e164',
         'version',
       ].sort(),
@@ -862,7 +863,7 @@ describe('public definer reads', () => {
     expect(r['address_en']).toBe('1 Test Street, Tel Aviv');
     expect(Number(r['latitude'])).toBeCloseTo(32.0661, 4);
     expect(r['whatsapp_phone_e164']).toBe('+972500000001');
-    expect(r['reception_phone_e164']).toBe('+97235550100');
+    expect(r['customer_service_phone_e164']).toBe('+97235550101');
     expect(r['background_media_id']).toBe(bg.id);
     expect(r['background_object_path']).toBe(bg.objectPath);
     expect(r['background_content_type']).toBe('image/jpeg');

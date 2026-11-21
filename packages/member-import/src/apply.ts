@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Gender } from '@omni/api-contract';
 import postgres from 'postgres';
 import { withOperator, type OperatorContext } from './db.js';
 import { computeDigest, type DigestInput } from './digest.js';
@@ -42,6 +43,9 @@ interface MemberPlan {
   clientId: string;
   nameHe: string | null;
   nameEn: string | null;
+  gender: Gender | null;
+  birthDate: string | null;
+  email: string | null;
   phone: string;
   active: boolean;
   membershipExpiresOn: string | null;
@@ -111,6 +115,9 @@ function planOf(input: DigestInput): Plan {
     clientId: m.clientId,
     nameHe: m.nameHe,
     nameEn: m.nameEn,
+    gender: m.gender,
+    birthDate: m.birthDate,
+    email: m.email,
     phone: m.phone,
     active: m.active,
     membershipExpiresOn: m.membershipExpiresOn,
@@ -339,13 +346,17 @@ async function write(
 
   expectRows(
     await tx`
-      insert into app.customers (id, organization_id, display_name, name_he, name_en)
-      select x.id::uuid, ${orgId}::uuid, coalesce(x.name_he, x.name_en, ''), x.name_he, x.name_en
+      insert into app.customers (id, organization_id, display_name, name_he, name_en, gender, birth_date, email)
+      select x.id::uuid, ${orgId}::uuid, coalesce(x.name_he, x.name_en, ''), x.name_he, x.name_en, x.gender,
+             x.birth_date::date, x.email
         from unnest(
                ${text(tx, members.map((m) => m.customerId))}::text[],
                ${text(tx, members.map((m) => m.nameHe))}::text[],
-               ${text(tx, members.map((m) => m.nameEn))}::text[])
-             as x (id, name_he, name_en)`,
+               ${text(tx, members.map((m) => m.nameEn))}::text[],
+               ${text(tx, members.map((m) => m.gender))}::text[],
+               ${text(tx, members.map((m) => m.birthDate))}::text[],
+               ${text(tx, members.map((m) => m.email))}::text[])
+             as x (id, name_he, name_en, gender, birth_date, email)`,
     n,
   );
   expectRows(

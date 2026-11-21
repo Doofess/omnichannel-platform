@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { STAFF_ROLES } from '@omni/booking-domain';
+import { Gender, LOCKABLE_FIELDS } from './details.js';
 
 // Values the server may extend are open: the known ones are listed for the client's switch statements, and any other
 // string still parses (an old app shows a generic row or hides the feature instead of failing the whole response).
@@ -34,6 +35,37 @@ export const MeBranch = z.object({
 });
 export type MeBranch = z.output<typeof MeBranch>;
 
+const DETAIL_FIELDS = ['name_he', 'name_en', 'names', 'gender', 'birth_date', 'email', 'home_address'] as const;
+
+/** Which record the details belong to. A named schema, so the Kotlin model is `DetailsKind`, not a bare `Kind`. */
+export const DetailsKind = z.enum(['member', 'staff']);
+
+/**
+ * The person behind the account, for the details form and Settings (D464, D467). `missing` lists what the form still
+ * needs (`names` for a client with neither name); it is empty once the person is complete. `home_address` is always
+ * null for a client.
+ */
+export const MyDetails = z.object({
+  kind: DetailsKind,
+  name_he: z.string().nullable(),
+  name_en: z.string().nullable(),
+  gender: Gender.nullable(),
+  birth_date: z.string().nullable(),
+  email: z.string().nullable(),
+  home_address: z.string().nullable(),
+  missing: z.array(open(DETAIL_FIELDS)),
+  /** The fields a reopened form shows read-only (D467): the held name_he, name_en, gender and birth_date. Empty on a first form. */
+  locked: z.array(open(LOCKABLE_FIELDS)),
+});
+export type MyDetails = z.output<typeof MyDetails>;
+
+/** What PUT and PATCH /me/details answer: the account's new version and the details as GET /me now shows them. */
+export const MyDetailsResult = z.object({
+  account_version: z.number().int(),
+  details: MyDetails,
+});
+export type MyDetailsResult = z.output<typeof MyDetailsResult>;
+
 export const Me = z.object({
   account_id: z.string(),
   account_version: z.number().int(),
@@ -47,6 +79,8 @@ export const Me = z.object({
   passkey_enrollment_available: z.boolean(),
   /** Whether a Windows PIN is set for the account. */
   pin_set: z.boolean(),
+  /** Null for an account linked to no person (still waiting for admission). */
+  details: MyDetails.nullable(),
 });
 export type Me = z.output<typeof Me>;
 

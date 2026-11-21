@@ -68,7 +68,7 @@ export function MembersPage({
           <TitleIcon name="users" />
           {t('members.title')}
         </h1>
-        {role ? (
+        {role && staff.registersMembers ? (
           <Button variant="primary" icon="add" data-testid="members-register" onClick={() => setRegistering(true)}>
             {t('memberAdmin.register')}
           </Button>

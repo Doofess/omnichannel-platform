@@ -116,7 +116,7 @@ describe('member types', () => {
 });
 
 describe('noCreditCode', () => {
-  const c = (available: number, expired_unused: number) => ({ available, expired_unused, override_consumptions: 0 });
+  const c = (available: number, expired_unused: number) => ({ available, expired_unused, override_consumptions: 0, bought: available > 0 || expired_unused > 0 });
   it('noCreditCode_is_PACKAGE_EXPIRED_when_workouts_are_left_only_in_expired_packages', () => {
     expect(noCreditCode(c(0, 2))).toBe('PACKAGE_EXPIRED');
   });

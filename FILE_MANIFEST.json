@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 37897,
-      "sha256": "8f23045795c6014e5fd6d2287e4e8c19c706cc155ca394196894918faae95ffe"
+      "bytes": 46025,
+      "sha256": "e4c44149443b1058ff03757c3144900ebef34cc4e8f36fc6815df9aebd944dc3"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -470,8 +470,8 @@
     },
     {
       "path": "docs/AUTH_AND_PILOT.md",
-      "bytes": 4997,
-      "sha256": "33d238e1f82e7ca383f329131bb672840871cf597a8430614e5e3f8730df423f"
+      "bytes": 5659,
+      "sha256": "f5702527c3bea374aaaf77bf03f2c140ccb7e95ea1e26efe29491e20d3ea7e4f"
     },
     {
       "path": "docs/BRANCH_INFORMATION.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 31894,
-      "sha256": "ba9fbe0298db97c71c4f059316578d4b565356881526b7672d1131e0a915419f"
+      "bytes": 40377,
+      "sha256": "ce4a69c03bfaa2513b5131612e021ddbef35350a2c2e846da77dc439eb3a8c50"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 400263,
-      "sha256": "3bb6c177834245591536a1cb70b54fa71560e2402283a7eac09bfce861d954da"
+      "bytes": 411420,
+      "sha256": "33115f370a18f3b532eed15ca1fb2e1e23bc3eacb46c98ae26bf792eefd2f859"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 84020,
-      "sha256": "2d42b0acdf0f330c14dd7232006da4b16185944fd8764454b5bd5bd40d7cdc5b"
+      "bytes": 91524,
+      "sha256": "7a6a69dd44f8fcd9f46a395c63bc06ff41f31ab908255c7d94994756c8c30e39"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -630,13 +630,13 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 32241,
-      "sha256": "616b9d212799b2b268f53d254d71c6f0ee8bf435fbb1b9b49a47bac8b7b59a73"
+      "bytes": 35337,
+      "sha256": "82a2f278d041be82879af1b3d954efea5cc49241bfda630bdb78bc5ebce4b68d"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
-      "bytes": 19760,
-      "sha256": "18e894117c90fda3ba5ed0f4f3de6341547c7f467e694f599f0c4af54501e208"
+      "bytes": 20925,
+      "sha256": "35b1711a1b28b70eb3a0b188494d3861c43941d1e290b19a024557bd2de1b41d"
     },
     {
       "path": "docs/pilot/BENCHMARKS.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 251905,
-      "sha256": "11e970cc03a5ebca8dcf43828f1abfa6f1c683beb72b2699c8e7c05ecaec30d2"
+      "bytes": 259267,
+      "sha256": "5c01ca2499706045793c5b755e873e887a84cc82e0dbaf0c437505f71ac40213"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 72722,
-      "sha256": "d05953d2d393b8d8b3bbc7f9bba5dc15467aeaa149a3b916b6b8e15b5e055f60"
+      "bytes": 74388,
+      "sha256": "699f2ad553ac4e4a3bd2ead54f5169ac809a57d797bf8706efcc77c267a5f815"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -755,13 +755,13 @@
     },
     {
       "path": "docs/STAFF_MEMBER_FLOWS.md",
-      "bytes": 20219,
-      "sha256": "94b4fef4a8e5b959659a123c51acb3dbebd2e136df9947b0e98fe87c5caffc08"
+      "bytes": 22964,
+      "sha256": "b19d38a7b7b9d574822dd510ad24f642219bf3cb7df22aa3306c331fa76cf6f3"
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 101767,
-      "sha256": "9bfce4246a292be8ac04f020e4eb2b51464de8504934c9ae91e3c6796d799973"
+      "bytes": 102854,
+      "sha256": "1539eafcc5f07d5b9dba9d17bf75830480d0347fdfc474cf56f49fd5b387180b"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 858149,
-      "sha256": "96aecdcf85d4c96eb31267b4c55bf6f1b9f1f4318dcd141cdb2e582f2416c7e2"
+      "bytes": 870151,
+      "sha256": "3ba017ef183d006352d2b5698199b2d4600c310b810dc4b154af3d79b351a1a7"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3185,8 +3185,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-11-android-change-list.md",
-      "bytes": 69499,
-      "sha256": "c5722589bb7a9714dd2ca5684b1957073ea65bd52621db594050af7ed0f8c45c"
+      "bytes": 69797,
+      "sha256": "f8646add0c03083393a28e005d2fb83735db00b84329ba0f71ddca33fb4c2776"
     },
     {
       "path": "docs/superpowers/plans/2026-11-16-media-hardening.md",
@@ -3250,8 +3250,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-19-first-sign-in-details.md",
-      "bytes": 104577,
-      "sha256": "023a530fde35ecf18ad71a44a992b7e0fd57d6b7df38e9772817dd7a0cf6b7e4"
+      "bytes": 104639,
+      "sha256": "265a32f6efbc5fc2e9d17a50ef359bcc5686093737ff642334c9f8b1dfecf501"
     },
     {
       "path": "docs/superpowers/plans/2026-11-19-trainee-colours.md",

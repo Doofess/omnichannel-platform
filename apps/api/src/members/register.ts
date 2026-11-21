@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { nameIn, type Member, type RegisterMemberBody } from '@omni/api-contract';
+import { formForGender, isBirthDate, isEmail, type Member, type RegisterMemberBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
 import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
+import { type Viewer } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { pgConstraint, pgSqlState } from '../http/problem.js';
 import { checkedNames } from './names.js';
@@ -37,19 +38,31 @@ export async function registerMember(
   const staffRows = await tx.execute<{ id: string | null }>(sql`select app.actor_staff_id()::text as id`);
   const staffId = staffRows[0]?.id ?? null;
   if (staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
+  // D466: registering is for receptionists and the manager family without the fitness manager. Asked here so that a
+  // trainer or consultant gets the grant answer, not the row policy's unmapped 42501 (the policies still hold it).
+  const canRows = await tx.execute<{ ok: boolean }>(sql`select app.actor_can('members.register') as ok`);
+  if (canRows[0]?.ok !== true) throw new DomainError('STAFF_GRANT_REQUIRED');
 
   await tx.execute(sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || ${body.phone_e164}::text, 0))`);
 
   const customerId = randomUUID();
   const memberId = randomUUID();
   const registryId = randomUUID();
-  const form = body.form_of_address ?? null;
   // The route has checked the names; the legacy display_name is placed by its letters. The sync trigger keeps display_name
-  // as the Hebrew-first copy.
-  const names = checkedNames(body);
+  // as the Hebrew-first copy. A client may be registered with no name at all (D466).
+  const names = checkedNames(body, undefined, { allowNone: true });
+  // D466: gender, birth date and email are optional and checked by the shared rules. A gender sets the form of address
+  // (D464): the database trigger writes it on insert; the same value is inserted so the response says the same.
+  const gender = body.gender ?? null;
+  const birthDate = body.birth_date === undefined ? null : body.birth_date;
+  if (birthDate !== null && !isBirthDate(birthDate, today.toString())) throw new DomainError('DETAILS_INVALID');
+  const email = body.email === undefined || body.email.trim() === '' ? null : body.email.trim();
+  if (email !== null && !isEmail(email)) throw new DomainError('DETAILS_INVALID');
+  const form = formForGender(gender) ?? null;
   await tx.execute(sql`
-    insert into app.customers (id, organization_id, display_name, name_he, name_en, form_of_address)
-    values (${customerId}::uuid, ${org}::uuid, ${names.name_he ?? names.name_en}, ${names.name_he}, ${names.name_en}, ${form})`);
+    insert into app.customers (id, organization_id, display_name, name_he, name_en, form_of_address, gender, birth_date, email)
+    values (${customerId}::uuid, ${org}::uuid, ${names.name_he ?? names.name_en}, ${names.name_he}, ${names.name_en}, ${form},
+            ${gender}, ${birthDate}::date, ${email})`);
   // The client number goes in right after its customer (the deferred customers_require_number trigger checks it at
   // commit), in its own savepoint so that its unique violation is told apart from a phone conflict by constraint name.
   try {
@@ -85,11 +98,17 @@ export async function registerMember(
     values (${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${registryId}::uuid, 'register', ${actor.role},
             ${actor.accountId}::uuid, ${staffId}::uuid, ${actor.sessionId}::uuid)`);
 
+  // The shown name comes from the database's own pick, so a client registered without a name reads as its fallback (D466).
+  const [shown] = await tx.execute<{ n: string }>(
+    sql`select app.name_in(${names.name_he}::text, ${names.name_en}::text, ${actor.viewerLang ?? 'he'}::text) as n`,
+  );
+  const shownName = shown!.n;
+
   return projectMember(
     {
       id: memberId,
       branch_id: branch,
-      display_name: nameIn(names.name_he, names.name_en, actor.viewerLang ?? 'he'),
+      display_name: shownName,
       name_he: names.name_he,
       name_en: names.name_en,
       form_of_address: form,
@@ -104,19 +123,22 @@ export async function registerMember(
       consultant_id: null,
       consultant_name: null,
       couple_id: null,
+      gender,
+      birth_date: birthDate,
+      email,
     },
     today,
     // a new member has no packages; a receptionist and a trainer who is not their trainer never see workout credit
     // (D133); a receptionist sees counselling credit and a trainer does not (plan 21, ruling 4)
     {
-      credit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
-      couplesCredit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
+      credit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0, bought: false } : null,
+      couplesCredit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0, bought: false } : null,
       counsellingCredit:
         seesCounsellingCredit(actor.role)
-          ? { available: 0, expired_unused: 0, override_consumptions: 0 }
+          ? { available: 0, expired_unused: 0, override_consumptions: 0, bought: false }
           : null,
     },
     null,
-    'staff',
+    { role: actor.role as Viewer['role'], accountId: actor.accountId, staffId, memberId: null },
   );
 }

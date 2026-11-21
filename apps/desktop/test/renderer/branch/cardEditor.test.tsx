@@ -308,3 +308,36 @@ describe('card editor', () => {
     expect(calls('saveCard')[0]!.slice(1, 4)).toEqual(['b1', 'S9', { expected_version: 3, bio: 'Hi', reason: 'Typo' }]);
   });
 });
+
+describe('card editor on the owner own card in a role without a team card', () => {
+  const mountAs = (role: 'receptionist' | 'consultant' | 'manager', c: StaffCard) =>
+    render(
+      <Providers me={en}>
+        <BranchDialogs action={{ kind: 'editCard', staffId: 'S1' }} branchId="b1" role={role} staff={powersOf(role)} info={info} card={c} viewer="owner" reload={reload} close={close} />
+      </Providers>,
+    );
+  const labels = (host: HTMLElement) => [...host.querySelectorAll('[role="group"]')].map((g) => g.textContent ?? '');
+
+  it('shows photo and certificate controls to a receptionist, and no background control', async () => {
+    const host = mountAs('receptionist', card({ roles: [] }));
+    await flush();
+    expect(labels(host).some((l) => l.startsWith('Photo'))).toBe(true);
+    expect(labels(host).some((l) => l.startsWith('Background'))).toBe(false);
+    expect(host.querySelector('[data-testid="cert-add"]')).not.toBeNull();
+    await chooseFor(host, 'Photo');
+    await flush();
+    await click(saveButton(host));
+    await flush(6);
+    expect(media.upload).toHaveBeenCalledWith('tok-photo', 'staff_photo', 'receptionist');
+    expect(calls('saveCard')[0]!.slice(1, 5)).toEqual(['b1', 'S1', { expected_version: 3, photo_media_id: 'id-tok-photo' }, 'receptionist']);
+  });
+
+  it('keeps the background control for a consultant and a manager', async () => {
+    for (const role of ['consultant', 'manager'] as const) {
+      const host = mountAs(role, card({ roles: [] }));
+      await flush();
+      expect(labels(host).some((l) => l.startsWith('Background')), role).toBe(true);
+      cleanup();
+    }
+  });
+});

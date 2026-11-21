@@ -170,7 +170,7 @@ private fun StaffRowCard(
             if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED))
             row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
             if (canEditNames) {
-                OmniButton(str(K.NAMES_EDIT), onClick = onNames, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("staff-names"), icon = AppIcons.PencilSimple)
+                OmniButton(str(K.DETAILS_EDIT), onClick = onNames, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("staff-names"), icon = AppIcons.PencilSimple)
             }
             if (canChange || canRemove) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,7 +193,7 @@ private fun StaffRowCard(
  * The centred window that adds a staff member, changes their roles or removes them from the branch (D332-D334, D278): the
  * form, then the confirmation, then the send. [onDone] closes it after the write; [onDismiss] closes it without. The role chips
  * come from the model (what the actor may grant, locked ones disabled).
- * Tags: `staff-dialog`, `staff-error`, `staff-name-he`, `staff-name-en`, `names-missing`, `staff-names`, `staff-phone`, `staff-form-<x>`, `staff-chip-<role>`, `staff-roles-error`,
+ * Tags: `staff-dialog`, `staff-error`, `staff-name-he`, `staff-name-en`, `names-missing`, `staff-names`, `staff-phone`, `staff-chip-<role>`, `staff-roles-error`,
  * `staff-reason`, `staff-cancel`, `staff-next`, `staff-summary`, `staff-back`, `staff-confirm`.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -220,15 +220,11 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
                 }
             } else {
                 if (mode == StaffMode.Add) {
-                    NameFields("staff-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn)
+                    NameFields("staff-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn, hint = false)
                     OmniTextField(
                         value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE), keyboard = KeyboardType.Phone, ltr = true,
                         error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("staff-phone"),
                     )
-                    MutedText(str(K.ACCOUNT_FORM_LABEL))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((value, key) in FORM_CHOICES) ChoiceChip(str(key), s.form == value, "staff-form-$value") { model.setForm(value) }
-                    }
                 } else {
                     s.row?.let { Text(it.display_name, color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("staff-person")) }
                 }
@@ -259,12 +255,6 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
     }
 }
 
-private val FORM_CHOICES = listOf(
-    "masculine" to K.ACCOUNT_FORM_MASCULINE,
-    "feminine" to K.ACCOUNT_FORM_FEMININE,
-    "prefer_not_to_say" to K.ACCOUNT_FORM_PREFER_NOT_TO_SAY,
-)
-
 /** What the confirmation says: the new person with their roles, the roles added and removed, or the removal. */
 @Composable
 private fun Summary(model: StaffWindowModel, s: StaffWindowState) {
@@ -272,7 +262,7 @@ private fun Summary(model: StaffWindowModel, s: StaffWindowState) {
     when (model.mode) {
         StaffMode.Add -> {
             val phone = dev.omni.pilot.onboarding.normalizePhone(s.phone.trim())?.let(::formatPhone) ?: s.phone
-            Text(str(K.STAFF_CONFIRM_ADD, "name" to s.shownName(LocalStrings.current.lang), "phone" to phone, "roles" to rolesText(s.selected)), color = c.text)
+            Text(str(K.STAFF_CONFIRM_ADD, "name" to s.shownName(LocalStrings.current.lang).ifEmpty { str(K.PERSON_NO_NAME) }, "phone" to phone, "roles" to rolesText(s.selected)), color = c.text)
             Text(
                 str(K.NAMES_CONFIRM, "he" to (s.nameHe.trim().ifEmpty { str(K.NAMES_NONE) }), "en" to (s.nameEn.trim().ifEmpty { str(K.NAMES_NONE) })),
                 color = c.text, modifier = Modifier.testTag("staff-names"),

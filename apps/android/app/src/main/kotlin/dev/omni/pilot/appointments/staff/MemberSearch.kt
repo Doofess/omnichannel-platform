@@ -55,6 +55,8 @@ fun MemberSearch(
     selectedId: String? = null,
     /** A line drawn under the empty-result text (tag `member-hint`). */
     hint: String? = null,
+    /** One result row. The default is the booking list's own row (L30), so a caller that passes nothing is unchanged. */
+    row: @Composable (Member) -> Unit = { m -> MemberRow(m, disabledReason(m), m.id == selectedId, onPick) },
 ) {
     Column(modifier.fillMaxWidth().testTag("member-search-box"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MemberSearchField(text, onSearch)
@@ -63,7 +65,7 @@ fun MemberSearch(
             MutedText(str(K.APPOINTMENTS_NO_MEMBERS), Modifier.testTag("member-none"))
             hint?.let { MutedText(it, Modifier.testTag("member-hint")) }
         }
-        for (m in results) MemberRow(m, disabledReason(m), m.id == selectedId, onPick)
+        for (m in results) row(m)
     }
 }
 

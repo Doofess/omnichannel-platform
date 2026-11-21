@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.account.AppointmentColoursViewModel
@@ -63,8 +64,10 @@ import dev.omni.pilot.onboarding.AdmissionChecker
 import dev.omni.pilot.onboarding.DeskSignInModel
 import dev.omni.pilot.onboarding.DeskSignInScreen
 import dev.omni.pilot.onboarding.DeskTicketStore
-import dev.omni.pilot.onboarding.FormOfAddressScreen
-import dev.omni.pilot.onboarding.FormOfAddressViewModel
+import dev.omni.pilot.account.MyPhotoModel
+import dev.omni.pilot.onboarding.DetailsFormModel
+import dev.omni.pilot.onboarding.DetailsFormScreen
+import dev.omni.pilot.onboarding.DetailsUploads
 import dev.omni.pilot.onboarding.PendingScreen
 import dev.omni.pilot.onboarding.PendingViewModel
 import dev.omni.pilot.onboarding.PhoneScreen
@@ -86,6 +89,7 @@ import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.upload.MediaPrep
 import dev.omni.pilot.upload.MediaUploader
+import dev.omni.pilot.upload.discardCapture
 import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.storageClient
 import dev.omni.pilot.ui.Banner
@@ -153,8 +157,20 @@ class AppServices(
     fun desk() = DeskSignInModel(api, deskTickets, installationId, pilotBranchId, finisher, scope, Dispatchers.IO)
     fun phone(desk: DeskSignInModel = desk()) = PhoneViewModel(api, IdempotentCall(), clock, installationId, finisher, desk, scope)
     fun pending() = PendingViewModel(checker, clock, scope)
-    fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)
+    /** The first-sign-in details form over the account just read; a save moves the gate on by reading `/me` again. [discardPick] drops a camera capture. */
+    fun details(me: Me, discardPick: (android.net.Uri) -> Unit = {}) = DetailsFormModel(
+        api, me, pilotBranchId,
+        DetailsUploads(prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), discardPick),
+        onDone = { gate.refreshMe() }, scope = scope, clock = clock,
+    )
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
+
+    /** A member's own photo in Settings (D467), over the same media steps as the details form. [discardPick] drops a camera capture. */
+    fun myPhoto(memberId: String?, discardPick: (android.net.Uri) -> Unit = {}) = MyPhotoModel(
+        api, pilotBranchId, memberId,
+        DetailsUploads(prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), discardPick),
+        scope,
+    )
     fun appointmentColours() = AppointmentColoursViewModel(api, scope)
     fun acting(role: ActingRole, me: Me) = ActingContext(api, pilotBranchId, role, me)
     fun home(acting: ActingContext) = HomeViewModel(api, acting)
@@ -320,7 +336,13 @@ private fun Routed(services: AppServices) {
                         )
                     }
                 }
-                GateRoute.FormOfAddress -> FormOfAddressScreen(services.retained(gate.route.name) { services.formOfAddress() }, signOut)
+                GateRoute.Details -> {
+                    val me = gate.me
+                    if (me != null) {
+                        val app = LocalContext.current.applicationContext
+                        DetailsFormScreen(services.retained(gate.route.name) { services.details(me) { discardCapture(app, it) } }, signOut)
+                    }
+                }
                 GateRoute.Pending -> PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut)
                 GateRoute.Retry -> Screen(title = null) {
                     Banner(str(K.COMMON_NETWORK_ERROR), tone = BannerTone.Danger, modifier = Modifier.testTag("retry-banner"))

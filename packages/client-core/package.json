@@ -16,6 +16,7 @@
     "./requests": "./src/requests.ts",
     "./sales": "./src/sales.ts",
     "./staff": "./src/staff.ts",
+    "./details": "./src/details.ts",
     "./parseMapsLink": "./src/parseMapsLink.ts",
     "./theme": "./src/theme.ts",
     "./legal": "./src/legal.ts"

@@ -4,7 +4,7 @@ import type { Me } from '@omni/api-contract';
 import { Providers } from '../../src/renderer/app/Providers';
 import { AccountPage } from '../../src/renderer/account/AccountPage';
 import type { StaffRole } from '../../src/renderer/app/actingRole';
-import { buttonByText, cleanup, pasteInto, render, stubMatchMedia } from './helpers';
+import { buttonByText, cleanup, click, pasteInto, render, stubMatchMedia, typeInto } from './helpers';
 import { problem } from './auth/fakeAuth';
 import { installApi } from './calendar/fakeApi';
 
@@ -22,11 +22,24 @@ const me = (role: string, extra: Record<string, unknown> = {}): Me =>
     ...extra,
   }) as unknown as Me;
 
+const details = {
+  kind: 'staff',
+  name_he: 'דנה לוי',
+  name_en: 'Dana Levi',
+  gender: 'female',
+  birth_date: '1990-02-03',
+  email: 'dana@x.test',
+  home_address: 'Dizengoff 1',
+  missing: [],
+  locked: ['name_he', 'name_en', 'gender', 'birth_date'],
+};
+
 const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
 
 function install(changePin: (current: string, pin: string) => Promise<unknown> = async () => ({ ok: true, data: null })) {
   const setIdleMinutes = vi.fn(async (n: number) => ({ ok: true, data: n }));
-  const call = vi.fn(async () => ({ ok: true, data: { language: 'en', version: 5, updated_at: 'x' } }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const call = vi.fn<(...a: any[]) => Promise<unknown>>(async () => ({ ok: true, data: { language: 'en', version: 5, updated_at: 'x' } }));
   const signOut = vi.fn(async () => ({ ok: true, data: null }));
   const changePinSpy = vi.fn(changePin);
   (window as unknown as { desktop: unknown }).desktop = {
@@ -159,7 +172,7 @@ describe('settings page (D425, D426)', () => {
     const host = render(
       <Providers me={{ language: 'en', form_of_address: 'feminine' }}>
         <AccountPage
-          me={me('trainer', { pin_set: true })}
+          me={me('trainer', { pin_set: true, details })}
           branchId="b1"
           displayName="Dana Levi"
           themePreference="system"
@@ -175,7 +188,7 @@ describe('settings page (D425, D426)', () => {
       ['name', host.querySelector('[data-testid="account-name"]')],
       ['role', host.querySelector('[data-testid="account-role"]')],
       ['phone', host.querySelector('.account-phone')],
-      ['form', host.querySelector('[data-form]')],
+      ['details', host.querySelector('[data-testid="account-details"]')],
       ['switch', host.querySelector('[data-acting-role]')],
       ['pin', host.querySelector('#account-pin')],
       ['idle', host.querySelector('[data-idle-value]')],
@@ -197,7 +210,7 @@ describe('settings page (D425, D426)', () => {
     const host = render(
       <Providers me={{ language: 'en', form_of_address: 'feminine' }}>
         <AccountPage
-          me={me('trainer', { pin_set: true })}
+          me={me('trainer', { pin_set: true, details })}
           branchId="b1"
           displayName="Dana Levi"
           themePreference="system"
@@ -215,7 +228,7 @@ describe('settings page (D425, D426)', () => {
     expect(display.id).not.toBe('');
     expect(section.querySelector('[data-theme-choice]')).toBeTruthy();
     expect(section.querySelector('[data-language]')).toBeTruthy();
-    for (const other of ['#account-colours', '#account-pin', '[data-idle-value]', '[data-sign-out]', '[data-form]']) {
+    for (const other of ['#account-colours', '#account-pin', '[data-idle-value]', '[data-sign-out]', '[data-testid="account-details"]']) {
       expect(section.querySelector(other), other).toBeNull();
     }
     // The PIN and the idle time belong to the account part, so they come before the Display heading.
@@ -265,19 +278,75 @@ describe('account page', () => {
     expect(setIdleMinutes).toHaveBeenCalledWith(30);
   });
 
-  it('a form-of-address change patches preferences with the account version', async () => {
+  it('shows no form-of-address choice and shows my details read-only', async () => {
+    install();
+    const host = mount('trainer', { me: me('trainer', { details }) });
+    await flush();
+    expect(host.querySelector('[data-form]')).toBeNull();
+    const section = host.querySelector('[data-testid="account-details"]')!;
+    expect(section.querySelector('h2')!.textContent).toBe('My details');
+    for (const text of ['Dana Levi', 'דנה לוי', 'Female', 'February', '1990']) expect(section.textContent, text).toContain(text);
+    // the birth date reads as a date, not as the stored value
+    expect(section.textContent).not.toContain('1990-02-03');
+    // Names, gender and birth date are not editable here (D467): only the email and the home address are inputs.
+    expect([...section.querySelectorAll('input')].map((i) => i.getAttribute('data-testid'))).toEqual(['account-email', 'account-address']);
+  });
+
+  it('an email edit sends PATCH /me/details with the account version', async () => {
     const { call } = install();
     const changed = vi.fn();
-    const host = mount('trainer', { onMeChanged: changed });
+    const host = mount('trainer', { me: me('trainer', { details }), onMeChanged: changed });
     await flush();
-    act(() => host.querySelector<HTMLElement>('[data-form="masculine"]')!.click());
+    await typeInto(host.querySelector('[data-testid="account-email"]'), 'new@x.test');
+    await click(host.querySelector('[data-testid="account-details-save"]'));
     await flush();
-    expect(call).toHaveBeenCalledWith(
-      'patchPreferences',
-      { form_of_address: 'masculine', expected_version: 4 },
-      { idempotencyKey: expect.any(String) },
-    );
+    expect(call).toHaveBeenCalledWith('patchMyDetails', { email: 'new@x.test', expected_version: 4 }, { idempotencyKey: expect.any(String) });
     expect(changed).toHaveBeenCalled();
+  });
+
+  it('an invalid email is not sent', async () => {
+    const { call } = install();
+    const host = mount('trainer', { me: me('trainer', { details }) });
+    await flush();
+    await typeInto(host.querySelector('[data-testid="account-email"]'), 'nope');
+    await click(host.querySelector('[data-testid="account-details-save"]'));
+    await flush();
+    expect(call).not.toHaveBeenCalledWith('patchMyDetails', expect.anything(), expect.anything());
+    expect(host.textContent).toContain('The email address is not valid.');
+  });
+
+  it('a version conflict reads the account again and retries once', async () => {
+    const { call } = install();
+    call.mockImplementation(async (method: string, ...rest: unknown[]) => {
+      if (method === 'me') return { ok: true, data: me('trainer', { details, account_version: 6 }) };
+      if (method === 'myColours') return { ok: true, data: { types: [] } };
+      if (method !== 'patchMyDetails') return { ok: true, data: null };
+      return (rest[0] as { expected_version: number }).expected_version === 4
+        ? { ok: false, problem: { status: 409, code: 'VERSION_CONFLICT', fieldErrors: [] } }
+        : { ok: true, data: { account_version: 7, details } };
+    });
+    const host = mount('trainer', { me: me('trainer', { details }) });
+    await flush();
+    await typeInto(host.querySelector('[data-testid="account-address"]'), 'Ibn Gabirol 5');
+    await click(host.querySelector('[data-testid="account-details-save"]'));
+    await flush();
+    const sent = call.mock.calls.filter((c) => c[0] === 'patchMyDetails').map((c) => (c[1] as { expected_version: number }).expected_version);
+    expect(sent).toEqual([4, 6]);
+  });
+
+  it('photo and certificates opens the card editor on my own card', async () => {
+    const { call } = install();
+    call.mockImplementation(async (method: string) =>
+      method === 'myCard'
+        ? { ok: true, data: { staff_id: 'S1', display_name: 'Dana', roles: [], bio: null, photo: null, background: null, certificates: [], social_links: [], phone: null, phone_visible: false, version: 3, media_complete: true } }
+        : { ok: true, data: { types: [] } },
+    );
+    const host = mount('receptionist', { me: me('receptionist', { details }) });
+    await flush();
+    await click(buttonByText(host, 'Photo and certificates'));
+    await flush();
+    expect(call).toHaveBeenCalledWith('myCard', 'b1', 'receptionist');
+    expect(document.body.querySelector('[data-testid="card-save"]')).not.toBeNull();
   });
 
   it('choosing a theme reports the preference and sign out calls the bridge', async () => {

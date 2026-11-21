@@ -34,16 +34,6 @@ export const he: Record<StringKey, HeEntry> = {
   'legal.terms': 'תנאי השימוש',
   'legal.privacy': 'מדיניות הפרטיות',
 
-  'formOfAddress.title': 'איך לפנות אליך?', // verbatim (S-08 title)
-  'formOfAddress.subtitle': g(
-    'הבחירה קובעת רק את הניסוח בעברית. שנה אותה בכל עת במסך "הגדרות".',
-    'הבחירה קובעת רק את הניסוח בעברית. שני אותה בכל עת במסך "הגדרות".',
-    'הבחירה קובעת רק את הניסוח בעברית. שנה/י אותה בכל עת במסך "הגדרות".',
-  ),
-  'formOfAddress.masculine': 'לשון זכר', // verbatim
-  'formOfAddress.feminine': 'לשון נקבה', // verbatim
-  'formOfAddress.preferNotToSay': 'מעדיף/ה לא לציין', // verbatim
-
   'phone.title': 'אימות מספר טלפון', // verbatim (S-02 title)
   'phone.field': 'מספר טלפון',
   'phone.send': 'שליחת קוד בוואטסאפ',
@@ -122,6 +112,8 @@ export const he: Record<StringKey, HeEntry> = {
   'team.role.trainer': 'אימונים',
   'team.role.consultant': 'ייעוץ',
   'account.myCard': 'הכרטיס שלי',
+  'account.details': 'הפרטים שלי',
+  'account.photoAndCertificates': 'תמונה ותעודות',
   'branch.edit': 'עריכת דף הסניף',
   'tabs.settings': 'הגדרות',
   'settings.title': 'הגדרות',
@@ -142,10 +134,6 @@ export const he: Record<StringKey, HeEntry> = {
   'account.language.label': 'שפה', // verbatim
   'account.language.he': 'עברית', // verbatim
   'account.language.en': 'English', // verbatim
-  'account.form.label': 'פנייה', // verbatim
-  'account.form.masculine': 'זכר', // verbatim
-  'account.form.feminine': 'נקבה', // verbatim
-  'account.form.preferNotToSay': 'לא לציין', // verbatim
   'account.roles.label': 'תפקיד פעיל',
   'account.role.member': g('מתאמן', 'מתאמנת', 'מתאמן/ת'),
   'account.role.trainer': g('מאמן', 'מאמנת', 'מאמן/ת'),
@@ -467,6 +455,43 @@ export const he: Record<StringKey, HeEntry> = {
   'names.editTitle': 'עריכת השם של {name}',
   'names.confirm': 'השם יישמר כך: {he} / {en}.',
   'names.none': '(ללא)',
+  // The details form, gender and the member card (D464, D465, D471): pending the user's approval.
+  'details.title': 'הפרטים שלך',
+  'details.subtitle': g(
+    'בדוק את הפרטים ומלא את מה שחסר.',
+    'בדקי את הפרטים ומלאי את מה שחסר.',
+    'בדוק/י את הפרטים ומלא/י את מה שחסר.',
+  ),
+  'details.optional': 'לא חובה',
+  'details.gender': 'מגדר',
+  'gender.male': 'זכר',
+  'gender.female': 'נקבה',
+  'gender.other': 'אחר',
+  'gender.preferNotToSay': 'מעדיף/ה לא לציין',
+  'details.birthDate': 'תאריך לידה',
+  'details.birthDateInvalid': 'תאריך הלידה צריך להיות בעבר.',
+  'details.email': 'אימייל',
+  'details.emailHelp': 'לפנייה בלבד. הכניסה לאפליקציה נשארת בקוד בוואטסאפ.',
+  'details.emailInvalid': 'כתובת האימייל אינה תקינה.',
+  'details.homeAddress': 'כתובת מגורים',
+  'details.required': 'צריך למלא את השדה הזה.',
+  'details.bothNamesRequired': 'צריך למלא שם בעברית וגם באנגלית.',
+  'details.certificates': 'תעודות',
+  'details.save': 'שמירה והמשך',
+  'details.photoFailed': g(
+    'הפרטים נשמרו, אבל התמונה לא. נסה שוב במסך "הגדרות".',
+    'הפרטים נשמרו, אבל התמונה לא. נסי שוב במסך "הגדרות".',
+    'הפרטים נשמרו, אבל התמונה לא. נסה/י שוב במסך "הגדרות".',
+  ),
+  'details.edit': 'עריכת פרטים',
+  'details.editTitle': 'עריכת הפרטים של {name}',
+  'register.moreDetails': 'פרטים נוספים (לא חובה)',
+  'person.noName': 'ללא שם',
+  'memberCard.personal': 'אישיים: {n}',
+  'memberCard.couples': 'זוגיים: {n}',
+  'memberCard.personalRenew': 'אישיים: צריך לחדש',
+  'memberCard.couplesRenew': 'זוגיים: צריך לחדש',
+  'memberCard.age': 'גיל {n}',
   'member.expires': 'המנוי בתוקף עד {date}',
   'member.badgeActive': g('פעיל', 'פעילה', 'פעיל/ה'),
   'member.badgeInactive': g('לא פעיל', 'לא פעילה', 'לא פעיל/ה'),

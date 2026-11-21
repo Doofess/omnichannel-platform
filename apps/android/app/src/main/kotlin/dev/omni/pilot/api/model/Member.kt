@@ -28,4 +28,9 @@ data class Member(
     val name_en: String? = null,
     val trainee_colour: TraineeColour? = null,
     val couple_colour: TraineeColour? = null,
+    val gender: String? = null,
+    val age: Int? = null,
+    val birth_date: String? = null,
+    val email: String? = null,
+    val photo: MemberPhoto? = null,
 )

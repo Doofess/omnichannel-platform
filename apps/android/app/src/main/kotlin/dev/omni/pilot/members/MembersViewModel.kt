@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * What the Members list shows. [all] is the trainer's "all members" switch; [ownStaffId] the trainer's own card id
@@ -52,6 +53,32 @@ class MembersViewModel(
     private val lists: MemberListCache = MemberListCache(),
 ) {
     private val role: ActingRole = acting.role
+
+    private val photoMap = MemberPhotos(api, acting.branchId, role)
+
+    /** The photos of the members listed so far (D471), by member id. */
+    val photos: StateFlow<Map<String, PhotoRef>> get() = photoMap.photos
+
+    private var lastExpiredRead = Long.MIN_VALUE
+
+    /** Asks for the photos of [rows] on the app scope: a slow or failed call never holds up or breaks the list. */
+    private fun askPhotos(rows: List<Member>) {
+        if (rows.isEmpty()) return
+        scope.launch { photoMap.ask(rows.map { it.id }) }
+    }
+
+    /**
+     * A card's picture link no longer loads (it expired): the rows on screen are asked for again, at most once a minute so a
+     * link that keeps failing cannot loop.
+     */
+    fun photoExpired() {
+        val now = nanoTime()
+        if (lastExpiredRead != Long.MIN_VALUE && now - lastExpiredRead < EXPIRED_COOLDOWN_NANOS) return
+        lastExpiredRead = now
+        photoMap.reset()
+        askPhotos(_state.value.results)
+    }
+
     private val _state = MutableStateFlow(MembersState())
     val state: StateFlow<MembersState> = _state.asStateFlow()
     private val gen = AtomicInteger()
@@ -63,9 +90,12 @@ class MembersViewModel(
     /** The "inactive only" filter is offered to the roles holding `members.activity` (D335, D345). */
     val mayFilterInactive: Boolean get() = acting.staff.setsActivity
 
-    /** Opens the register window (every staff role); an open one is kept. [activationReason] is the fixed reason text of "activate now". */
+    /** `members.register` (D466): receptionists and managers; a trainer, a consultant and the fitness manager do not register. */
+    val mayRegister: Boolean get() = role.isStaff() && acting.staff.registersMembers
+
+    /** Opens the register window ([mayRegister] only); an open one is kept. [activationReason] is the fixed reason text of "activate now". */
     fun openRegister(activationReason: () -> String) {
-        if (!role.isStaff()) return
+        if (!mayRegister) return
         _register.update { it ?: RegisterMemberModel(api, acting, scope, acting.staff.setsActivity, activationReason) }
     }
 
@@ -138,6 +168,7 @@ class MembersViewModel(
             val sameQuery = _state.value.let { n -> n.text == s.text && n.all == s.all && n.inactiveOnly == s.inactiveOnly }
             if (mine == gen.get() && sameQuery) {
                 _state.update { it.copy(results = it.results + page.data.filter { m -> it.results.none { r -> r.id == m.id } }, nextCursor = page.page?.takeIf { p -> p.has_more }?.next_cursor, loadingMore = false, error = null) }
+                askPhotos(page.data)
             }
         } catch (e: CancellationException) {
             if (mine == gen.get()) _state.update { it.copy(loadingMore = false) }
@@ -170,6 +201,7 @@ class MembersViewModel(
             }
             if (mine == gen.get()) {
                 _state.update { it.copy(listed = true, results = page.data, searched = true, error = null, nextCursor = page.page?.takeIf { p -> p.has_more }?.next_cursor, loadingMore = false, refreshing = false) }
+                askPhotos(page.data)
                 // Only the first page of the opening query, and only while it is the query on screen, is kept (the cache drops a read begun before a sign-out).
                 if (opening(s)) lists.put(listKey, page.data, startedIn)
             }
@@ -185,3 +217,5 @@ class MembersViewModel(
         }
     }
 }
+
+private const val EXPIRED_COOLDOWN_NANOS = 60_000_000_000L

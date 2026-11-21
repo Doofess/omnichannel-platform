@@ -11,7 +11,7 @@ import { flush } from '../calendar/fakeApi';
 import { powersOf } from '../powers';
 import { dialogOf, en, installBookApi, member, must, pickMember, selectOption } from './bookFixtures';
 
-const credit = (available: number) => ({ available, expired_unused: 0, override_consumptions: 0 });
+const credit = (available: number) => ({ available, expired_unused: 0, override_consumptions: 0, bought: available > 0 });
 const linked = (over: Partial<Member> = {}) =>
   member({ id: 'M2', display_name: 'Dana Linked', couple_id: 'K1', couples_credit: credit(2), partner: { member_id: 'M3', display_name: 'Partner P', couples_available: 3 } as never, ...over });
 
@@ -183,7 +183,7 @@ describe('the trainer member-first form', () => {
     installBookApi();
     const host = mountDialog('trainer', {
       initial: undefined,
-      member: linked({ credit: { available: 0, expired_unused: 2, override_consumptions: 0 }, couples_credit: credit(0) }),
+      member: linked({ credit: { available: 0, expired_unused: 2, override_consumptions: 0, bought: true }, couples_credit: credit(0) }),
     });
     await flush();
     expect(dlg(host).textContent).toContain(errorMessage('PACKAGE_EXPIRED', { lang: 'en', form: 'slash' }));

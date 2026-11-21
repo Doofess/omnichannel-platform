@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -47,7 +48,7 @@ class MembersScreenTest {
         fake.on("GET", "/branches/b1/members", page(listOf(row)))
         val vm = MembersViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), 0)
         rule.setOmni { MembersScreen(vm, ActingRole.manager, onOpen = { opened += it.id }) }
-        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.waitUntil(5_000) { exists("member-card-m1") }
     }
 
     /** The screen as [role] holds its full ROLE_PERMISSIONS entry; a trainer with no card has no list. */
@@ -56,7 +57,7 @@ class MembersScreenTest {
         if (role == ActingRole.trainer) fake.on("GET", "/branches/b1/me/card", Answer.problem(404, "NOT_FOUND"))
         val vm = MembersViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), 0)
         rule.setOmni { MembersScreen(vm, role, onOpen = { opened += it.id }) }
-        rule.waitUntil(5_000) { exists("members-register") }
+        rule.waitUntil(5_000) { exists("members") }
     }
 
     private fun type(tag: String, text: String) = rule.onNodeWithTag(tag).performScrollTo().performTextInput(text)
@@ -69,17 +70,16 @@ class MembersScreenTest {
 
     @Test fun `an inactive member opens from the Members list`() {
         show(MemberFixtures.member(bookable = false))
-        rule.onNodeWithTag("member-m1").assertIsEnabled().performClick()
+        rule.onNodeWithTag("member-card-m1").assertIsEnabled().performClick()
         assertEquals(listOf("m1"), opened)
     }
 
     @Test fun `rows show workouts and couples workouts left`() {
         val couple = MemberFixtures.member(credit = 5)
-            .replace(""""couples_credit":null""", """"couples_credit":{"available":3,"expired_unused":0,"override_consumptions":0}""")
+            .replace(""""couples_credit":null""", """"couples_credit":{"available":3,"expired_unused":0,"override_consumptions":0,"bought":true}""")
             .replace(""""couple_id":null""", """"couple_id":"c1"""")
         show(couple)
-        rule.onNodeWithTag("member-m1").assertTextContains(hebrew(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to 5), substring = true)
-        rule.onNodeWithTag("member-m1").assertTextContains(hebrew(K.MEMBER_COUPLES_LEFT, "n" to 3), substring = true)
+        rule.onNodeWithTag("member-card-workouts", useUnmergedTree = true).assertTextEquals(hebrew(K.MEMBER_CARD_PERSONAL, "n" to 5) + " · " + hebrew(K.MEMBER_CARD_COUPLES, "n" to 3))
     }
 
     @Test fun `register shows for a receptionist and for a trainer with no own card`() {
@@ -87,10 +87,47 @@ class MembersScreenTest {
         assertTrue(exists("members-register"))
     }
 
-    @Test fun `register shows for a trainer whose list is hidden`() {
+    @Test fun `a trainer sees no register button`() {
         showAs(ActingRole.trainer)
-        assertTrue(exists("members-register"))
-        assertFalse("no list without a card", exists("member-m1"))
+        assertFalse(exists("members-register"))
+        assertFalse("no list without a card", exists("member-card-m1"))
+    }
+
+    @Test fun `a fitness manager sees no register button`() {
+        showAs(ActingRole.fitness_manager)
+        assertFalse(exists("members-register"))
+    }
+
+    @Test fun `a receptionist registers with phone and client number only`() {
+        fake.on("POST", "/branches/b1/members", Answer.ok(MemberFixtures.member()))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()))
+        showAs(ActingRole.receptionist)
+        tap("members-register")
+        rule.waitUntil(5_000) { exists("register-dialog") }
+        assertFalse("the form-of-address choice is gone", exists("register-form-masculine"))
+        type("register-phone", "0521234567")
+        type("register-client", "12345")
+        tap("register-continue")
+        rule.waitUntil(5_000) { exists("register-confirm") }
+        tap("register-confirm")
+        rule.waitUntil(5_000) { opened == listOf("m1") }
+        val body = fake.requestsTo("POST", "/branches/b1/members").single().body
+        assertEquals("""{"phone_e164":"+972521234567","client_number":"12345"}""", body)
+    }
+
+    @Test fun `the register confirmation of a person with no name says no name yet, not none in brackets`() {
+        showAs(ActingRole.receptionist)
+        tap("members-register")
+        rule.waitUntil(5_000) { exists("register-dialog") }
+        type("register-phone", "0521234567")
+        type("register-client", "12345")
+        tap("register-continue")
+        rule.waitUntil(5_000) { exists("register-confirm") }
+        rule.onNodeWithTag("register-summary").assertTextEquals(
+            hebrew(K.MEMBER_ADMIN_CONFIRM_REGISTER, "name" to hebrew(K.PERSON_NO_NAME), "phone" to "052-123-4567", "number" to "12345"),
+        )
+        // The names line under it keeps the "none" word.
+        rule.onNodeWithTag("register-names").assertTextEquals(hebrew(K.NAMES_CONFIRM, "he" to hebrew(K.NAMES_NONE), "en" to hebrew(K.NAMES_NONE)))
     }
 
     @Test fun `the inactive switch shows only with members activity`() {
@@ -167,12 +204,12 @@ class MembersScreenTest {
         fake.on("GET", "/branches/b1/members", *answers.toTypedArray())
         val vm = MembersViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(), 0)
         rule.setOmni { MembersScreen(vm, ActingRole.manager, onOpen = { opened += it.id }) }
-        rule.waitUntil(5_000) { exists("member-m0") }
+        rule.waitUntil(5_000) { exists("member-card-m0") }
     }
 
     @Test fun `the list is lazy and shows load more when there are more`() {
         showPages(rows(0, 60), next = "c1")
-        assertFalse("only the first rows are composed", exists("member-m59"))
+        assertFalse("only the first rows are composed", exists("member-card-m59"))
         rule.onNodeWithTag("members-list").performScrollToNode(hasTestTag("members-more"))
         rule.onNodeWithTag("members-more").assertExists().assertTextContains(hebrew(K.APPOINTMENTS_LOAD_MORE))
     }
@@ -182,8 +219,8 @@ class MembersScreenTest {
         rule.onNodeWithTag("members-more").performScrollTo().performClick()
         rule.waitUntil(5_000) { !exists("members-more") }
         assertEquals(2, fake.requestsTo("GET", "/branches/b1/members").size)
-        rule.onNodeWithTag("members-list").performScrollToNode(hasTestTag("member-m4"))
-        rule.onNodeWithTag("member-m4").assertExists()
+        rule.onNodeWithTag("members-list").performScrollToNode(hasTestTag("member-card-m4"))
+        rule.onNodeWithTag("member-card-m4").assertExists()
     }
 
     @Test fun `the register button, switches and search field stay above the rows`() {
@@ -191,7 +228,7 @@ class MembersScreenTest {
         val top = { tag: String -> rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top }
         assertTrue(top("members-register") < top("members-inactive"))
         assertTrue(top("members-inactive") < top("member-search"))
-        assertTrue(top("member-search") < top("member-m0"))
+        assertTrue(top("member-search") < top("member-card-m0"))
     }
 
     /** An earlier open of the screen leaves the first page kept; the next open then answers only when its held request is released. */
@@ -213,13 +250,13 @@ class MembersScreenTest {
         rule.onNodeWithTag("members-refreshing")
             .assertTextContains(hebrew(K.MEMBERS_REFRESHING), substring = true)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
-        assertTrue("the kept rows show under it", exists("member-m1"))
+        assertTrue("the kept rows show under it", exists("member-card-m1"))
         val top = { tag: String -> rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top }
         assertTrue(top("member-search") < top("members-refreshing"))
-        assertTrue(top("members-refreshing") < top("member-m1"))
+        assertTrue(top("members-refreshing") < top("member-card-m1"))
         hold.release()
-        rule.waitUntil(5_000) { exists("member-m2") && !exists("members-refreshing") }
-        assertFalse(exists("member-m1"))
+        rule.waitUntil(5_000) { exists("member-card-m2") && !exists("members-refreshing") }
+        assertFalse(exists("member-card-m1"))
     }
 
     @Test fun `no refreshing line without a kept list`() {
@@ -230,7 +267,7 @@ class MembersScreenTest {
         rule.waitUntil(5_000) { hold.isReached }
         assertFalse(exists("members-refreshing"))
         hold.release()
-        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.waitUntil(5_000) { exists("member-card-m1") }
         assertFalse(exists("members-refreshing"))
     }
 }

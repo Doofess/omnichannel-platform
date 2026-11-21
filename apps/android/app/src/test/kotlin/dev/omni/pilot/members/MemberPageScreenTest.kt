@@ -2,6 +2,7 @@ package dev.omni.pilot.members
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -326,6 +327,49 @@ class MemberPageScreenTest {
     @Test fun `staff on their own member record see no edit names action`() {
         show(me = MemberFixtures.meFor(ActingRole.manager).let { me -> me.copy(branches = me.branches.map { it.copy(member_id = "m1") }) })
         assertFalse(exists("member-edit-names"))
+    }
+
+    // ---- gender, age, birth date and email (D467) ----
+
+    @Test fun `About shows age 26 for 2000-06-15 on 2026-06-15`() {
+        var longBirth = ""
+        val vm = program(ActingRole.manager, MemberPageFixtures.json(gender = "female", age = 26, birthDate = "2000-06-15", email = "dana@example.com"), emptyList())
+        rule.setOmni {
+            longBirth = longDate(LocalDate.of(2000, 6, 15))
+            MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {})
+        }
+        rule.waitUntil(5_000) { exists("member-age") }
+        rule.onNodeWithTag("member-age").performScrollTo().assertTextEquals(hebrew(K.MEMBER_CARD_AGE, "n" to 26))
+        rule.onNodeWithTag("member-gender").performScrollTo().assertTextContains(hebrew(K.GENDER_FEMALE), substring = true)
+        val birth = rule.onNodeWithTag("member-birth-date").performScrollTo()
+        birth.assertTextContains(longBirth, substring = true)
+        assertFalse("a date is never shown as ISO", texts(birth).contains("2000-06-15"))
+    }
+
+    @Test fun `About shows gender and age only when the member carries no birth_date or email`() {
+        show(role = ActingRole.trainer, member = MemberPageFixtures.json(gender = "male", age = 31))
+        assertTrue(exists("member-gender"))
+        assertTrue(exists("member-age"))
+        assertFalse(exists("member-birth-date"))
+        assertFalse(exists("member-email"))
+    }
+
+    @Test fun `About shows the email as text with no edit action`() {
+        show(member = MemberPageFixtures.json(email = "dana@example.com"))
+        val email = rule.onNodeWithTag("member-email").performScrollTo()
+        email.assertTextContains("dana@example.com", substring = true)
+        email.assertHasNoClickAction()
+        assertFalse(exists("member-edit-email"))
+    }
+
+    @Test fun `the edit details dialog has no email field`() {
+        show(member = MemberPageFixtures.json(nameHe = "דנה", nameEn = "Dana", email = "dana@example.com"), me = meOther())
+        rule.onNodeWithTag("member-edit-names").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("edit-names-dialog") }
+        assertTrue(exists("edit-details-gender-female") && exists("edit-details-birth-date"))
+        assertFalse(exists("edit-details-email"))
+        assertFalse(exists("edit-details-address"))
+        rule.onNodeWithTag("member-edit-names").assertTextEquals(hebrew(K.DETAILS_EDIT))
     }
 
     // ---- sign out of all devices and the number change (plan P2, Task 6) ----

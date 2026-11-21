@@ -8,6 +8,7 @@ enum class PhotoPurpose(val wire: String) {
     StaffBackground("staff_background"),
     BranchBackground("branch_background"),
     Gallery("branch_gallery"),
+    MemberPhoto("member_photo"),
 }
 
 /**

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { checkNames, formatPhone, shownName, type NameCheck } from '@omni/client-core';
+import { checkNames, formatPhone, shownName, todayLocal, type NameCheck } from '@omni/client-core';
+import { isBirthDate, isEmail, type Gender } from '@omni/client-core/details';
 import type { ActivityBody, Member, RegisterMemberBody } from '@omni/api-contract';
 import { normalizePhone } from '../auth/support';
 import { useFailureText } from '../app/failure';
@@ -9,6 +10,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { useFeedback } from '../ui/FeedbackDialog';
+import { GenderBirthFields } from '../ui/GenderBirthFields';
 import { NameFields } from '../ui/NameFields';
 import { TextField } from '../ui/TextField';
 import { fetchMembers } from '../appointments/api';
@@ -28,18 +30,11 @@ export type RegisterMemberDialogProps = {
   onClose: () => void;
 };
 
-const FORMS = [
-  ['masculine', 'account.form.masculine'],
-  ['feminine', 'account.form.feminine'],
-  ['prefer_not_to_say', 'account.form.preferNotToSay'],
-] as const;
-type Form = (typeof FORMS)[number][0];
-
 const CLIENT = /^[0-9]{4,5}$/;
 const code = (f: { kind: string; code?: string } | null) => (f && f.kind === 'problem' ? (f.code ?? null) : null);
 
 /**
- * A staff member registers a member's phone with the client number (D094, D286), in two steps (form, confirmation); a role
+ * A receptionist or manager registers a member's phone with the client number (D094, D286, D466; names, gender, birth date and email are optional), in two steps (form, confirmation); a role
  * with `members.activity` can activate the membership at once (D345). Register and activate are two writes with their own
  * keys: once register has answered, this dialog keeps the answered member and never sends register again. A lost activation
  * answer retries under the same key, a conflict re-reads the member and the retry sends its new version.
@@ -57,7 +52,13 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const [nameEn, setNameEn] = useState('');
   const [phone, setPhone] = useState('');
   const [client, setClient] = useState('');
-  const [form, setForm] = useState<Form | null>(null);
+  const [gender, setGender] = useState<Gender | null>(null);
+  const [birth, setBirth] = useState('');
+  const [email, setEmail] = useState('');
+  const [birthError, setBirthError] = useState(false);
+  // A half-typed date reads '' but is not an empty field: Continue refuses it.
+  const [birthPartial, setBirthPartial] = useState(false);
+  const [emailError, setEmailError] = useState(false);
   const [activateNow, setActivateNow] = useState(false);
   const [nameShown, setNameShown] = useState<NameCheck | null>(null);
   const [phoneError, setPhoneError] = useState(false);
@@ -101,7 +102,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const reg = useSubmit<RegisterMemberBody, Member>(async (body, m) => {
     const r = await registerMember(branchId, body, role, m);
     const c = !r.ok && 'problem' in r ? r.problem.code : null;
-    if (c === 'PHONE_INVALID' || c === 'CLIENT_NUMBER_INVALID' || c === 'CLIENT_NUMBER_TAKEN' || c === 'PHONE_ALREADY_REGISTERED') setStep('form');
+    if (c === 'PHONE_INVALID' || c === 'CLIENT_NUMBER_INVALID' || c === 'CLIENT_NUMBER_TAKEN' || c === 'PHONE_ALREADY_REGISTERED' || c === 'PHONE_IS_STAFF') setStep('form');
     return r;
   });
   const act = useSubmit<ActivityBody & { member_id: string }, Member>(async ({ member_id, ...body }, m) => {
@@ -115,10 +116,10 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
 
   const regFailure = reg.failure;
   const regCode = code(regFailure);
-  const phoneBad = phoneError || regCode === 'PHONE_INVALID';
+  const phoneBad = phoneError || regCode === 'PHONE_INVALID' || regCode === 'PHONE_IS_STAFF';
   const clientBad = clientError || regCode === 'CLIENT_NUMBER_INVALID' || regCode === 'CLIENT_NUMBER_TAKEN';
   const existing = regCode === 'PHONE_ALREADY_REGISTERED';
-  const fieldFailure = regCode === 'PHONE_INVALID' || regCode === 'CLIENT_NUMBER_INVALID' || regCode === 'CLIENT_NUMBER_TAKEN';
+  const fieldFailure = regCode === 'PHONE_INVALID' || regCode === 'CLIENT_NUMBER_INVALID' || regCode === 'CLIENT_NUMBER_TAKEN' || regCode === 'PHONE_IS_STAFF';
 
   // Each edit makes an "open existing" lookup that is still out stale: its answer opens nothing.
   const lookupGen = useRef(0);
@@ -136,13 +137,18 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   };
 
   const next = () => {
-    const badName = !names.ok;
+    // Names are optional (D466): a field that is filled must still be in its own letters.
+    const badName = names.heError !== null || names.enError !== null;
     const badPhone = e164 === null;
     const badClient = !CLIENT.test(client);
-    setNameShown(names);
+    const badBirth = birthPartial || (birth.trim() !== '' && !isBirthDate(birth.trim(), todayLocal().toString()));
+    const badEmail = email.trim() !== '' && !isEmail(email.trim());
+    setNameShown({ ...names, missing: false });
     setPhoneError(badPhone);
     setClientError(badClient);
-    if (badName || badPhone || badClient) return;
+    setBirthError(badBirth);
+    setEmailError(badEmail);
+    if (badName || badPhone || badClient || badBirth || badEmail) return;
     reg.reset();
     setStep('confirm');
   };
@@ -176,7 +182,9 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
         ...(names.name_en !== null ? { name_en: names.name_en } : {}),
         phone_e164: e164!,
         client_number: client,
-        ...(form ? { form_of_address: form } : {}),
+        ...(gender ? { gender } : {}),
+        ...(birth.trim() !== '' ? { birth_date: birth.trim() } : {}),
+        ...(email.trim() !== '' ? { email: email.trim() } : {}),
       });
       if (!r?.ok) {
         end();
@@ -217,7 +225,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
 
   const pending = reg.pending || act.pending || working;
   const summary = t(willActivate ? 'memberAdmin.confirmRegisterActive' : 'memberAdmin.confirmRegister', {
-    name: shownName(names.name_he, names.name_en, lang),
+    name: shownName(names.name_he, names.name_en, lang) || t('person.noName'),
     phone: e164 ? formatPhone(e164) : phone,
     number: client,
   });
@@ -287,6 +295,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
               onHe={(v) => (setNameHe(v), setNameShown(null))}
               onEn={(v) => (setNameEn(v), setNameShown(null))}
               shown={nameShown}
+              hint={false}
             />
             <TextField
               label={t('staff.phone')}
@@ -301,7 +310,14 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
                 setPhoneError(false);
                 edited();
               }}
-              {...(phoneBad ? { error: failureText({ kind: 'problem', code: 'PHONE_INVALID', problem: { status: 400, code: 'PHONE_INVALID', fieldErrors: [] } }) } : {})}
+              {...(phoneBad
+                ? {
+                    error:
+                      regCode === 'PHONE_IS_STAFF' && regFailure
+                        ? failureText(regFailure)
+                        : failureText({ kind: 'problem', code: 'PHONE_INVALID', problem: { status: 400, code: 'PHONE_INVALID', fieldErrors: [] } }),
+                  }
+                : {})}
             />
             <TextField
               label={t('memberAdmin.clientNumber')}
@@ -318,16 +334,29 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
               }}
               {...(clientBad ? { error: regFailure && regCode !== 'PHONE_INVALID' && fieldFailure ? failureText(regFailure) : t('memberAdmin.clientNumberHint') } : {})}
             />
-            <div className="st-choice" role="group" aria-label={t('account.form.label')}>
-              <p className="appt-lead">{t('account.form.label')}</p>
-              <div className="chip-row">
-                {FORMS.map(([value, key]) => (
-                  <button key={value} type="button" className="chip" data-form={value} aria-pressed={form === value} onClick={() => setForm(form === value ? null : value)}>
-                    {t(key)}
-                  </button>
-                ))}
+            <details className="reg-more" data-testid="register-more" open={gender !== null || birth !== '' || birthPartial || email !== '' || birthError || emailError || undefined}>
+              <summary>{t('register.moreDetails')}</summary>
+              <div className="reg-more-body">
+                <GenderBirthFields
+                  testIdPrefix="register"
+                  gender={gender}
+                  birth={birth}
+                  onGender={setGender}
+                  onBirth={(v, incomplete) => (setBirth(v), setBirthPartial(incomplete), setBirthError(false))}
+                  birthError={birthError || birthPartial ? 'details.birthDateInvalid' : null}
+                />
+                <TextField
+                  label={t('details.email')}
+                  data-testid="register-email"
+                  type="email"
+                  dir="ltr"
+                  autoComplete="off"
+                  value={email}
+                  onChange={(e) => (setEmail(e.target.value), setEmailError(false))}
+                  {...(emailError ? { error: t('details.emailInvalid') } : {})}
+                />
               </div>
-            </div>
+            </details>
             {mayActivate ? (
               <label className="ml-all">
                 <input type="checkbox" data-testid="register-activate" checked={activateNow} onChange={(e) => setActivateNow(e.target.checked)} />

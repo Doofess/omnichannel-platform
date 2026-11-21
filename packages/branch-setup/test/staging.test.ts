@@ -16,7 +16,6 @@ function clean(): Record<string, unknown> {
     google_place_id: null,
     location_verified_by_staff_id: null,
     location_verified_at: null,
-    reception_phone_e164: null,
     customer_service_phone_e164: null,
     background_media_id: null,
     gallery: [],

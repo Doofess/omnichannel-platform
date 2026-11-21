@@ -8,7 +8,6 @@ import dev.omni.pilot.api.createStaff
 import dev.omni.pilot.api.deactivateStaff
 import dev.omni.pilot.api.model.CreateStaffBody
 import dev.omni.pilot.api.model.DeactivateStaffBody
-import dev.omni.pilot.api.model.FormOfAddress
 import dev.omni.pilot.api.model.StaffRoleInput
 import dev.omni.pilot.api.model.StaffRolesBody
 import dev.omni.pilot.api.model.StaffRow
@@ -34,7 +33,7 @@ enum class StaffMode { Add, Roles, Remove }
 
 /**
  * What a staff window holds. [row] is the person as last read (roles and remove; after a conflict it is the winner's row).
- * [selected] are the chosen role names; [form] the optional form of address. [confirming] is the second step. [error] is an
+ * [selected] are the chosen role names. [confirming] is the second step. [error] is an
  * errorRef. [dead] says the window can no longer succeed (the error stays, Confirm is off). [done] is the catalog key of the
  * feedback text once the write went through.
  */
@@ -42,7 +41,6 @@ data class StaffWindowState(
     val nameHe: String = "",
     val nameEn: String = "",
     val phone: String = "",
-    val form: String? = null,
     val selected: List<String> = emptyList(),
     val reason: String = "",
     val heError: String? = null,
@@ -64,12 +62,10 @@ data class StaffWindowState(
 
 private const val REASON_MAX = 500
 private const val NOT_FOUND = "NOT_FOUND"
-private val BACK_TO_FORM = setOf("PHONE_INVALID", "STAFF_PHONE_TAKEN")
+private val BACK_TO_FORM = setOf("PHONE_INVALID", "STAFF_PHONE_TAKEN", "PHONE_IS_CLIENT")
 
 /** The answers after which this window can no longer succeed: the error stays, Confirm turns off and the list reloads (every mode). */
 private val DEAD = setOf("ROLE_GRANT_FORBIDDEN", "LAST_OWN_MANAGER_ROLE", NOT_FOUND)
-
-private val FORMS = mapOf("masculine" to FormOfAddress.masculine, "feminine" to FormOfAddress.feminine, "prefer_not_to_say" to FormOfAddress.prefer_not_to_say)
 
 /** What one send holds. */
 private sealed interface StaffWrite {
@@ -178,12 +174,6 @@ class StaffWindowModel(
 
     fun setPhone(text: String) = edit { it.copy(phone = text, phoneError = false) }
 
-    /** Picks the form of address; picking the chosen one again clears it (nothing chosen sends no field). */
-    fun setForm(form: String) {
-        if (form !in FORMS) return
-        edit { it.copy(form = if (it.form == form) null else form) }
-    }
-
     fun setReason(text: String) = edit {
         val next = text.take(REASON_MAX)
         it.copy(reason = next, reasonError = if (next.isNotBlank()) false else it.reasonError)
@@ -202,8 +192,9 @@ class StaffWindowModel(
             val names = checkNames(s.nameHe, s.nameEn)
             val badPhone = normalizePhone(s.phone.trim()) == null
             val badRoles = s.selected.isEmpty()
-            _state.update { it.copy(heError = names.heError, enError = names.enError, namesMissing = names.missing, phoneError = badPhone, rolesError = badRoles) }
-            if (!names.ok || badPhone || badRoles) return
+            val namesOk = names.heError == null && names.enError == null
+            _state.update { it.copy(heError = names.heError, enError = names.enError, namesMissing = false, phoneError = badPhone, rolesError = badRoles) }
+            if (!namesOk || badPhone || badRoles) return
         } else {
             val badReason = s.reason.isBlank()
             _state.update { it.copy(reasonError = badReason) }
@@ -231,10 +222,10 @@ class StaffWindowModel(
             StaffMode.Add -> {
                 val phone = normalizePhone(s.phone.trim()) ?: return null
                 val names = checkNames(s.nameHe, s.nameEn)
-                if (!names.ok || s.selected.isEmpty()) return null
+                if (names.heError != null || names.enError != null || s.selected.isEmpty()) return null
                 StaffWrite.Add(
                     CreateStaffBody(
-                        phone_e164 = phone, form_of_address = s.form?.let { FORMS[it] },
+                        phone_e164 = phone,
                         roles = sortRoles(s.selected).map { StaffRoleInput.valueOf(it) }, name_he = names.nameHe, name_en = names.nameEn,
                     ),
                 )

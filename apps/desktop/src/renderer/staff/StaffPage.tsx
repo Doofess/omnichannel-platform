@@ -94,7 +94,7 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                 {editable ? (
                   <span className="st-actions">
                     <Button variant="secondary" icon="edit" data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)}>
-                      {t('names.edit')}
+                      {t('details.edit')}
                     </Button>
                     <Button variant="secondary" icon="edit" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
                       {t('staff.changeRoles')}

@@ -156,3 +156,20 @@
   gap: var(--space-s);
 }
 
+
+/* My details: the read-only facts as label and value rows, then the two editable fields. */
+.account-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-s) var(--space-l);
+  margin: 0;
+}
+.account-fact {
+  display: contents;
+}
+.account-fact dd {
+  margin: 0;
+}
+.account-edit {
+  align-items: stretch;
+}

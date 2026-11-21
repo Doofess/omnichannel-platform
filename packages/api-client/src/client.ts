@@ -26,6 +26,7 @@ import {
   DeviceRevoked,
   Me,
   Member,
+  MemberPhotoEntry,
   MyColoursResponseSchema,
   ObservancesResponseSchema,
   Notification,
@@ -39,6 +40,7 @@ import {
   OkList,
   OverlapConflict as OverlapConflictSchema,
   PreparedReminder,
+  MyDetailsResult,
   Preferences,
   Provider,
   Problem,
@@ -96,7 +98,9 @@ import {
   type MembershipExpiryBody,
   type RegisterMemberBody,
   type UpdateClientNumberBody,
+  type UpdateMemberDetailsBody,
   type UpdateMemberNamesBody,
+  type UpdateStaffDetailsBody,
   type UpdateStaffNamesBody,
   type ReassignConsultantBody,
   type StandingSeries,
@@ -122,7 +126,8 @@ import {
   type RevokeDeviceBody,
   type ProblemCode,
   type SignoutBody,
-  type SignupProfileBody,
+  type MyContactBody,
+  type MyDetailsBody,
   type UploadBody,
   type VisibilityBody,
 } from '@omni/api-contract';
@@ -368,8 +373,11 @@ export function createApiClient(o: ApiClientOptions) {
     setCoupleColour: async (branchId: string, coupleId: string, key: ColourKeyWire | null, role: ActingRole): Promise<void> => {
       await call('PUT', `/branches/${e(branchId)}/couples/${e(coupleId)}/my-colour`, z.unknown(), { body: { colour_key: key }, role });
     },
-    putSignupProfile: (b: SignupProfileBody, m?: Mutation) =>
-      one('PUT', '/me/signup-profile', Preferences, { body: b, mutation: m, mutating: true }),
+    // The first-sign-in details form (D464): the whole form at once, against the account version.
+    putMyDetails: (b: MyDetailsBody, m?: Mutation) =>
+      one('PUT', '/me/details', MyDetailsResult, { body: b, mutation: m, mutating: true }),
+    patchMyDetails: (b: MyContactBody, m?: Mutation) =>
+      one('PATCH', '/me/details', MyDetailsResult, { body: b, mutation: m, mutating: true }),
     patchPreferences: (b: PreferencesBody, m?: Mutation) =>
       one('PATCH', '/me/preferences', Preferences, { body: b, mutation: m, mutating: true }),
     signOut: async (b?: SignoutBody, m?: Mutation): Promise<void> => {
@@ -562,6 +570,9 @@ export function createApiClient(o: ApiClientOptions) {
       q?: { search?: string; assigned_trainer_id?: string; phone_e164?: string; active?: boolean; with_workouts?: boolean; limit?: number; cursor?: string },
     ): Promise<OkList<Member>> =>
       (await call('GET', `/branches/${e(branchId)}/members`, OkList(Member), { role, query: qs(q) })) as OkList<Member>,
+    /** D471: the photos of up to 50 members the viewer can see, as one comma list; a member without a photo has no entry. */
+    memberPhotos: async (branchId: string, ids: string[], role: ActingRole): Promise<OkList<MemberPhotoEntry>> =>
+      (await call('GET', `/branches/${e(branchId)}/members/photos`, OkList(MemberPhotoEntry), { role, query: qs({ ids: ids.join(',') }) })) as OkList<MemberPhotoEntry>,
     member: (branchId: string, id: string, role: ActingRole): Promise<Member> =>
       one('GET', `/branches/${e(branchId)}/members/${e(id)}`, Member, { role }),
     // Member administration (plan 38, D345): register, correct the client number, activity and membership expiry.
@@ -571,6 +582,8 @@ export function createApiClient(o: ApiClientOptions) {
       write('PATCH', `/branches/${e(branchId)}/members/${e(memberId)}/client-number`, Member, b, role, m),
     updateMemberNames: (branchId: string, memberId: string, b: UpdateMemberNamesBody, role: ActingRole, m?: Mutation): Promise<Member> =>
       write('PATCH', `/branches/${e(branchId)}/members/${e(memberId)}/names`, Member, b, role, m),
+    updateMemberDetails: (branchId: string, memberId: string, b: UpdateMemberDetailsBody, role: ActingRole, m?: Mutation): Promise<Member> =>
+      write('PATCH', `/branches/${e(branchId)}/members/${e(memberId)}/details`, Member, b, role, m),
     setMemberActivity: (branchId: string, memberId: string, b: ActivityBody, role: ActingRole, m?: Mutation): Promise<Member> =>
       write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/activity`, Member, b, role, m),
     setMembershipExpiry: (branchId: string, memberId: string, b: MembershipExpiryBody, role: ActingRole, m?: Mutation): Promise<Member> =>
@@ -675,6 +688,8 @@ export function createApiClient(o: ApiClientOptions) {
       write('POST', `/branches/${e(branchId)}/staff/${e(staffId)}/roles`, StaffRow, b, role, m),
     updateStaffNames: (branchId: string, staffId: string, b: UpdateStaffNamesBody, role: ActingRole, m?: Mutation): Promise<StaffRow> =>
       write('PATCH', `/branches/${e(branchId)}/staff/${e(staffId)}/names`, StaffRow, b, role, m),
+    updateStaffDetails: (branchId: string, staffId: string, b: UpdateStaffDetailsBody, role: ActingRole, m?: Mutation): Promise<StaffRow> =>
+      write('PATCH', `/branches/${e(branchId)}/staff/${e(staffId)}/details`, StaffRow, b, role, m),
     deactivateStaff: (branchId: string, staffId: string, b: DeactivateStaffBody, role: ActingRole, m?: Mutation): Promise<StaffRow> =>
       write('POST', `/branches/${e(branchId)}/staff/${e(staffId)}/deactivate`, StaffRow, b, role, m),
     purchases: (branchId: string, memberId: string, role: ActingRole): Promise<PurchaseHistory> =>

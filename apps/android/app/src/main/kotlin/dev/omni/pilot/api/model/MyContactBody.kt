@@ -4,7 +4,8 @@ package dev.omni.pilot.api.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class SignupProfileBody(
-    val form_of_address: FormOfAddress,
+data class MyContactBody(
+    val email: String? = null,
+    val home_address: String? = null,
     val expected_version: Int,
 )

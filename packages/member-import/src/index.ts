@@ -1,5 +1,6 @@
 export * from './template-v1.js';
-export * from './template-v2.js';
+export { MEMBER_COLUMNS_V2 } from './template-v2.js';
+export * from './template-v3.js';
 export { writeTemplate } from './template.js';
 export * from './cells.js';
 export * from './reader.js';

@@ -313,7 +313,7 @@ describe('PUT /branches/:branch_id/branch-info', () => {
     expect((await profileOf(wb.branchId))['version']).toBe(1);
   });
 
-  it('refuses reception_phone_e164 (D411), and ignores a reception number stored before it', async () => {
+  it('refuses reception_phone_e164 (D411), and the column and the page field are gone', async () => {
     const wb = await seedBranch();
     const wm = (await seedStaffActor(wb, 'manager', { write: true })) as Manager;
     const body = { ...INFO, background_media_id: null, expected_version: 0 };
@@ -324,15 +324,16 @@ describe('PUT /branches/:branch_id/branch-info', () => {
     expect(created.status).toBe(200);
     expect(Object.keys(created.body['data'].branch.phones).sort()).toEqual(['customer_service', 'whatsapp']);
 
-    // a page from before D411 still holds a reception number: it is not read, and a save leaves it alone
-    await owner`update app.branch_profiles set reception_phone_e164 = '+97235550100' where branch_id = ${wb.branchId}`;
+    // the column was dropped with the first-sign-in-details migration: nothing can hold a reception number any more
+    expect(
+      await owner`select 1 from information_schema.columns
+                   where table_schema = 'app' and table_name = 'branch_profiles' and column_name = 'reception_phone_e164'`,
+    ).toHaveLength(0);
     const version = (await profileOf(wb.branchId))['version'] as number;
     const saved = await put(wb, wm, 'manager', '', { ...body, address_en: '9 Third Street', expected_version: version });
     expect(saved.status).toBe(200);
     expect(saved.body['data'].branch).toMatchObject({ address_en: '9 Third Street', version: version + 1 });
     expect(saved.body['data'].branch.phones).not.toHaveProperty('reception');
-    const row = (await owner`select reception_phone_e164 from app.branch_profiles where branch_id = ${wb.branchId}`)[0] as Json;
-    expect(row['reception_phone_e164']).toBe('+97235550100');
     const read = await pub(`/branches/${wb.branchId}`);
     expect(read.body['data'].branch.phones).not.toHaveProperty('reception');
   });

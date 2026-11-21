@@ -29,7 +29,6 @@ import {
   SignoutBody,
   SeriesList,
   SeriesWriteResult,
-  SignupProfileBody,
   StandingSeries,
   StandingSlotBody,
   StopSeriesBody,
@@ -75,11 +74,11 @@ describe('request schemas are strict', () => {
     expect(AdmissionCheckBody.safeParse({ branch_id: ID, organization_id: ID }).success).toBe(false);
   });
 
-  it('PreferencesBody needs a language or a form of address', () => {
+  it('PreferencesBody needs a language and refuses a form of address (D464)', () => {
     expect(PreferencesBody.safeParse({ expected_version: 1 }).success).toBe(false);
     expect(PreferencesBody.safeParse({ language: 'en', expected_version: 1 }).success).toBe(true);
-    expect(SignupProfileBody.safeParse({ form_of_address: 'feminine', expected_version: 2 }).success).toBe(true);
-    expect(SignupProfileBody.safeParse({ form_of_address: 'other', expected_version: 2 }).success).toBe(false);
+    expect(PreferencesBody.safeParse({ form_of_address: 'feminine', expected_version: 1 }).success).toBe(false);
+    expect(PreferencesBody.safeParse({ language: 'en', form_of_address: 'feminine', expected_version: 1 }).success).toBe(false);
     expect(SignoutBody.safeParse({}).success).toBe(true);
     expect(SignoutBody.safeParse({ installation_id: 'nope' }).success).toBe(false);
   });
@@ -103,7 +102,28 @@ describe('response schemas tolerate additive server changes', () => {
     branches: [{ branch_id: ID, staff_roles: [] }],
     capabilities: [],
     passkey_enrollment_available: false,
+    details: null,
   };
+
+  it('Me carries details as an object or null, and requires the key', () => {
+    const details = {
+      kind: 'member',
+      name_he: null,
+      name_en: 'Dana Levi',
+      gender: 'female',
+      birth_date: '1990-05-17',
+      email: null,
+      home_address: null,
+      missing: ['somefuturefield'],
+      locked: ['name_en', 'somefuturefield'],
+    };
+    expect(Me.parse({ ...me, details }).details?.gender).toBe('female');
+    expect(Me.parse({ ...me, details }).details?.locked).toEqual(['name_en', 'somefuturefield']);
+    const { locked: _l, ...withoutLocked } = details;
+    expect(Me.safeParse({ ...me, details: withoutLocked }).success).toBe(false);
+    const { details: _d, ...withoutDetails } = me;
+    expect(Me.safeParse(withoutDetails).success).toBe(false);
+  });
 
   it('Me carries the verified phone as a string or null', () => {
     expect(Me.parse({ ...me, verified_phone_e164: '+972500001234' }).verified_phone_e164).toBe('+972500001234');

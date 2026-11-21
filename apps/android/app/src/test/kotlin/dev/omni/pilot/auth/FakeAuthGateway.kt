@@ -12,6 +12,9 @@ class FakeAuthGateway(initial: SessionStatus = SessionStatus.NotAuthenticated) :
     val calls: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     var accessToken: String? = "jwt-1"
 
+    /** The lifetimes (seconds) [importSession] was given, in order. */
+    val importedExpiresIn: MutableList<Int> = java.util.concurrent.CopyOnWriteArrayList()
+
     /** When set, [signOutLocal] suspends on it before the status flips, to hold a sign-out in flight. */
     var signOutGate: CompletableDeferred<Unit>? = null
 
@@ -24,8 +27,9 @@ class FakeAuthGateway(initial: SessionStatus = SessionStatus.NotAuthenticated) :
     /** When set, [importSession] throws it (after recording the call), like a session the kit cannot take. */
     @Volatile var importError: Throwable? = null
 
-    override suspend fun importSession(access: String, refresh: String) {
+    override suspend fun importSession(access: String, refresh: String, expiresIn: Int) {
         calls += "import:$access:$refresh"
+        importedExpiresIn += expiresIn
         importError?.let { throw it }
         importGate?.await()
         status.value = SessionStatus.Authenticated("u1")

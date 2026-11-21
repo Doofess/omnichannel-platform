@@ -24,6 +24,7 @@ import {
 import { writeTemplate } from './template.js';
 import {
   probeKeys,
+  todayInJerusalem,
   validateWorkbook,
   type Collision,
   type PriceEntry,
@@ -230,7 +231,7 @@ async function runValidate(args: readonly string[], env: NodeJS.ProcessEnv, io: 
       ).map((r) => ({ id: r.id, kind: r.kind, size: Number(r.size), level: Number(r.level), priceMinor: Number(r.price_minor) }));
       const keys = probeKeys(raw);
       const collisions: Collision[] = (
-        await tx<{ row_number: number; field: Collision['field']; code: 'collision' }[]>`
+        await tx<{ row_number: number; field: Collision['field']; code: Collision['code'] }[]>`
           select row_number, field, code
             from app.import_collisions(
                    ${batchId}::uuid,
@@ -239,7 +240,7 @@ async function runValidate(args: readonly string[], env: NodeJS.ProcessEnv, io: 
                    ${tx.array(keys.phones, 25)}::text[])`
       ).map((r) => ({ rowNumber: r.row_number, field: r.field, code: r.code }));
 
-      const validation = validateWorkbook(raw, { cutover: meta.cutover, staff, prices, collisions });
+      const validation = validateWorkbook(raw, { cutover: meta.cutover, today: todayInJerusalem(), staff, prices, collisions });
       await writeValidation(tx, ctx, batchId, validation);
       // Hash what staging now holds, the same read-back the apply will use.
       const digest = computeDigest(await loadDigestInput(tx, batchId));

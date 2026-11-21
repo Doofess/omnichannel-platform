@@ -720,7 +720,9 @@ export type MediaPurposeName =
   | 'staff_photo_small'
   | 'staff_background_small'
   | 'branch_background_small'
-  | 'branch_gallery_small';
+  | 'branch_gallery_small'
+  | 'member_photo'
+  | 'member_photo_small';
 
 /**
  * A media_objects row (plan 16). `state` defaults to `attached` (with a byte size); `pending` leaves it unset.

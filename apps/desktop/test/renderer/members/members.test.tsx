@@ -121,13 +121,14 @@ describe('members section', () => {
 
   it('the list row takes the count the member page reads, so a package write is not stale in the list', async () => {
     // The list was read before the change (a write in this window or another desk PC); the page's read is newer.
-    const fresh = member({ id: 'M1', display_name: 'Dana Levi', credit: { available: 6, expired_unused: 0, override_consumptions: 0 } });
-    const { host } = mount('manager', { member: () => fresh });
+    const fresh = member({ id: 'M1', display_name: 'Dana Levi', credit: { available: 6, expired_unused: 0, override_consumptions: 0, bought: true } });
+    const listed = member({ id: 'M1', display_name: 'Dana Levi', credit: { available: 5, expired_unused: 0, override_consumptions: 0, bought: true } });
+    const { host } = mount('manager', { member: () => fresh, members: () => ({ data: [listed, omer], next_cursor: null }) });
     await flush();
-    expect(option(host, 'Dana Levi').textContent).toContain('Workouts left: 5');
+    expect(option(host, 'Dana Levi').textContent).toContain('Personal: 5');
     await click(option(host, 'Dana Levi'));
     await flush();
-    expect(option(host, 'Dana Levi').textContent).toContain('Workouts left: 6');
+    expect(option(host, 'Dana Levi').textContent).toContain('Personal: 6');
     expect(host.querySelectorAll('[role="option"]').length).toBe(2);
   });
 
@@ -270,6 +271,16 @@ describe('member administration in the list', () => {
     expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', {}]);
   });
 
+  it('a trainer sees no register button; a receptionist does (D466)', async () => {
+    const t = mount('trainer');
+    await flush();
+    expect(t.host.querySelector('[data-testid="members-register"]')).toBeNull();
+    cleanup();
+    const r = mount('receptionist');
+    await flush();
+    expect(r.host.querySelector('[data-testid="members-register"]')).not.toBeNull();
+  });
+
   it('the list reads again after a registration', async () => {
     const registered = member({ id: 'M9', display_name: 'New Person', phone_e164: '+972521234567', active: false, version: 1 });
     let n = 0;
@@ -332,5 +343,42 @@ describe('member administration in the list', () => {
     await flush();
     await flush();
     expect(calls(call, 'members').length).toBeGreaterThan(before);
+  });
+});
+
+describe('the member page details (D464, D467)', () => {
+  const show = async (over: Partial<Member>) => {
+    const { host } = mount('manager', { member: () => member({ id: 'M1', ...over }) }, { selectedId: 'M1' });
+    await flush();
+    return host;
+  };
+  const section = (host: HTMLElement) => must(host.querySelector<HTMLElement>('[data-testid="section-state"]'), 'state section');
+
+  it('shows gender, age, birth date as a long date and the email as plain text', async () => {
+    const host = await show({ gender: 'female', age: 26, birth_date: '2000-06-15', email: 'dana@example.com' } as Partial<Member>);
+    const s = section(host);
+    expect(s.textContent).toContain('Female');
+    expect(s.textContent).toContain('Age 26');
+    expect((s.textContent ?? '').replace(/[⁦⁩]/g, '')).toMatch(/June 15, 2000|15 June 2000/);
+    expect(s.textContent).not.toContain('2000-06-15');
+    expect(s.textContent).toContain('dana@example.com');
+  });
+
+  it('shows gender and age only when the document carries no birth date or email (D467)', async () => {
+    const host = await show({ gender: 'male', age: 31 } as Partial<Member>);
+    const s = section(host);
+    expect(s.textContent).toContain('Male');
+    expect(s.textContent).toContain('Age 31');
+    expect(s.textContent).not.toContain('Birth date');
+    expect(s.textContent).not.toContain('Email');
+  });
+
+  it('shows the email as read-only text with no edit action and no form-of-address line', async () => {
+    const host = await show({ gender: 'female', age: 26, email: 'dana@example.com', form_of_address: 'feminine' } as Partial<Member>);
+    const s = section(host);
+    expect(s.textContent).not.toContain('Form of address');
+    expect([...s.querySelectorAll('input')].some((i) => i.value === 'dana@example.com')).toBe(false);
+    const line = must([...s.querySelectorAll('p')].find((p) => p.textContent?.includes('dana@example.com')), 'email line');
+    expect(line.querySelector('button, a, input')).toBeNull();
   });
 });

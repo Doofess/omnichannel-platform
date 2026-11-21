@@ -195,6 +195,8 @@ Decisions D464, D465, D466, D467, D468, D471 and D473 in `docs/DECISIONS.md`, ro
 
 ## Copy for the user's approval (before merge)
 
+Approved by the user on November 21, 2026 (the table below).
+
 Hebrew new to this plan; English beside it. `g(m / f / slash)` marks gendered text. Reused approved keys are not listed.
 
 | Key | Hebrew | English |

@@ -163,7 +163,7 @@ describe('member_records admin guard', () => {
     });
   });
 
-  it('inserts: any staff role registers an inactive member; an active one is refused (D094, D220)', async () => {
+  it('inserts: members.register roles register an inactive member; an active one is refused (D094, D220, D466)', async () => {
     const b = await seedBranch();
     const register = (active: boolean) => async (tx: postgres.TransactionSql) => {
       const staffId = (await tx`select app.actor_staff_id() as s`)[0]?.['s'] as string;
@@ -181,14 +181,20 @@ describe('member_records admin guard', () => {
                  (id, organization_id, branch_id, member_id, phone_e164, registered_by_staff_id)
                values (${randomUUID()}, ${b.orgId}, ${b.branchId}, ${memberId}, ${phone}, ${staffId})`;
     };
-    for (const role of ['trainer', 'receptionist', 'consultant', 'manager'] as const) {
+    // D466: members.register is the receptionist and the manager family without the fitness manager; trainers and
+    // consultants no longer register clients, so even an inactive registration is refused for them.
+    for (const role of ['receptionist', 'manager'] as const) {
       const actor = await staffOf(b, role);
       await dry(b, actor, register(false));
       await expectSqlState(asApi(ctxOf(b, actor), register(true)), '42501');
     }
-    // committed once, for a trainer, to prove it is not only a dry-run effect
-    const trainer = await staffOf(b, 'trainer');
-    await asApi(ctxOf(b, trainer), register(false));
+    for (const role of ['trainer', 'consultant'] as const) {
+      const actor = await staffOf(b, role);
+      await expectSqlState(asApi(ctxOf(b, actor), register(false)), '42501');
+    }
+    // committed once, for a receptionist, to prove it is not only a dry-run effect
+    const receptionist = await staffOf(b, 'receptionist');
+    await asApi(ctxOf(b, receptionist), register(false));
   });
 
   it('app_worker may read membership_expires_on', async () => {

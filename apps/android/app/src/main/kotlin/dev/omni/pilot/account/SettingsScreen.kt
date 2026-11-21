@@ -1,6 +1,8 @@
 package dev.omni.pilot.account
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -22,6 +24,7 @@ import androidx.compose.ui.Modifier
 import dev.omni.pilot.appointments.detail.LocalExternalLinks
 import dev.omni.pilot.appointments.detail.openOrNote
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -32,11 +35,9 @@ import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.home.displayNameFor
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.staff.isStaff
-import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
-import dev.omni.pilot.strings.formFor
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
@@ -51,6 +52,8 @@ import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.theme.ThemePreference
+import dev.omni.pilot.upload.CropScreen
+import dev.omni.pilot.upload.cropShape
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -87,7 +90,7 @@ private fun <T> ChipRow(label: String, options: List<Triple<String, String, T>>,
 
 /** A section's heading, a heading for TalkBack. */
 @Composable
-private fun SectionHeading(text: String, tag: String) {
+internal fun SectionHeading(text: String, tag: String) {
     Text(
         text,
         color = LocalOmniColors.current.text,
@@ -110,6 +113,10 @@ fun SettingsScreen(
     roles: List<ActingRole>,
     branchId: String,
     modifier: Modifier = Modifier,
+    /** The member's own photo (null: none offered). Shown only while the acting role is member. */
+    photo: MyPhotoModel? = null,
+    /** Opens the person's own card in the card editor (owner mode); null hides the button. Gets the person's staff id. */
+    onOpenCard: ((staffId: String) -> Unit)? = null,
 ) {
     val state by vm.state.collectAsState()
     val theme by vm.theme.collectAsState(ThemePreference.system)
@@ -120,7 +127,10 @@ fun SettingsScreen(
     val acting = resolveActingRole(roles, storedRole)
     val name = displayNameFor(me, branchId, acting)
 
-    Screen(title = str(K.SETTINGS_TITLE), icon = AppIcons.GearSix, modifier = modifier) {
+    val photoState = photo?.let { it.state.collectAsState().value }
+    val cropping = photoState?.cropping
+    Box(modifier.fillMaxSize()) {
+    Screen(title = str(K.SETTINGS_TITLE), icon = AppIcons.GearSix, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
         OmniCard(onClick = null, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -136,15 +146,6 @@ fun SettingsScreen(
                         Text(isolate(formatPhone(phone)), color = c.text, modifier = Modifier.testTag("phone"))
                     }
                 }
-                ChipRow(
-                    str(K.ACCOUNT_FORM_LABEL),
-                    listOf(
-                        Triple("form-masculine", str(K.ACCOUNT_FORM_MASCULINE), Form.masculine),
-                        Triple("form-feminine", str(K.ACCOUNT_FORM_FEMININE), Form.feminine),
-                        Triple("form-neutral", str(K.ACCOUNT_FORM_PREFER_NOT_TO_SAY), Form.slash),
-                    ),
-                    formFor(me.form_of_address?.name),
-                ) { scope.launch { vm.setForm(it) } }
                 if (roles.size > 1) {
                     ChipRow(
                         str(K.ACCOUNT_ROLES_LABEL),
@@ -153,6 +154,18 @@ fun SettingsScreen(
                     ) { scope.launch { vm.setRole(it) } }
                 }
             }
+        }
+        val details = me.details
+        if (details != null) {
+            val staffId = me.branches.firstOrNull { it.branch_id == branchId }?.staff_id
+            MyDetailsSection(
+                vm = vm,
+                details = details,
+                photo = if (photo != null && acting == ActingRole.member) photo else null,
+                cardStaffId = if (acting != null && acting.isStaff()) staffId else null,
+                onOpenCard = onOpenCard,
+                displayName = name.orEmpty(),
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionHeading(str(K.SETTINGS_DISPLAY), "settings-display")
@@ -192,6 +205,16 @@ fun SettingsScreen(
             variant = ButtonVariant.Secondary,
             modifier = Modifier.testTag("sign-out"),
         )
+    }
+    if (cropping != null && photo != null) {
+        CropScreen(
+            image = cropping.image,
+            shape = cropping.purpose.cropShape,
+            onApply = { photo.cropApplied(it) },
+            onSkip = { photo.cropApplied(null) },
+            onBack = photo::cropCancelled,
+        )
+    }
     }
 }
 

@@ -12,4 +12,5 @@ enum class Purpose {
     @SerialName("certificate_preview") certificate_preview,
     @SerialName("branch_background") branch_background,
     @SerialName("branch_gallery") branch_gallery,
+    @SerialName("member_photo") member_photo,
 }

@@ -13,10 +13,10 @@ sealed interface GateInput {
     data object MeFailed : GateInput
 }
 
-enum class GateRoute { PhoneSignIn, FormOfAddress, Pending, Home, Retry }
+enum class GateRoute { PhoneSignIn, Details, Pending, Home, Retry }
 
 /**
- * Phone sign-in (one route for the phone, the code and, later, the desk ticket), profile, admission, home. A session
+ * Phone sign-in (one route for the phone, the code and, later, the desk ticket), details form, admission, home. A session
  * means a verified phone, so the gate reads neither the phone nor a desk request from `me`.
  */
 fun nextRoute(input: GateInput): GateRoute = when (input) {
@@ -25,7 +25,7 @@ fun nextRoute(input: GateInput): GateRoute = when (input) {
     is GateInput.Loaded -> {
         val me = input.me
         when {
-            me.profile_completion_required -> GateRoute.FormOfAddress
+            me.profile_completion_required -> GateRoute.Details
             rolesAt(me, input.pilotBranchId).isEmpty() -> GateRoute.Pending
             else -> GateRoute.Home
         }

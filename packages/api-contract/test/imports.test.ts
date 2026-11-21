@@ -11,8 +11,9 @@ describe('import issue vocabulary', () => {
     expect(IMPORT_ISSUE_FIELDS).toEqual(
       expect.arrayContaining(['external_member_key', 'mapped_trainer_staff_id', 'membership_expires_on', 'packages', 'price_per_workout_minor']),
     );
-    expect(IMPORT_ISSUE_FIELDS).toHaveLength(18);
-    expect(IMPORT_ISSUE_CODES).toEqual(expect.arrayContaining(['collision', 'zero_credit', 'not_listed', 'mismatch', 'cascade']));
-    expect(IMPORT_ISSUE_CODES).toHaveLength(11);
+    expect(IMPORT_ISSUE_FIELDS).toEqual(expect.arrayContaining(['gender', 'birth_date', 'email']));
+    expect(IMPORT_ISSUE_FIELDS).toHaveLength(21);
+    expect(IMPORT_ISSUE_CODES).toEqual(expect.arrayContaining(['collision', 'zero_credit', 'not_listed', 'mismatch', 'cascade', 'staff_phone']));
+    expect(IMPORT_ISSUE_CODES).toHaveLength(12);
   });
 });

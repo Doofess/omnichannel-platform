@@ -3,13 +3,18 @@ import { loadWorkbook } from './xlsx-io.js';
 import { normaliseText, readCell, type CellRead } from './cells.js';
 import { DATA_FIRST_ROW, MEMBER_COLUMNS, PACKAGE_COLUMNS, SHEET, type Column } from './template-v1.js';
 import { MEMBER_COLUMNS_V2 } from './template-v2.js';
+import { MEMBER_COLUMNS_V3 } from './template-v3.js';
 
-/** The template versions the reader accepts: 1 (one `full_name` column) and 2 (`name_he` and `name_en`). */
-export const READABLE_VERSIONS = [1, 2] as const;
+/**
+ * The template versions the reader accepts: 1 (one `full_name` column), 2 (`name_he` and `name_en`) and 3 (also `gender`,
+ * `birth_date` and `email`). Rows of versions 1 and 2 have no cells for the new columns; validation refuses each of them.
+ */
+export const READABLE_VERSIONS = [1, 2, 3] as const;
 export type TemplateVersion = (typeof READABLE_VERSIONS)[number];
 
-/** The Members sheet columns of a version. A file must have exactly this set, so a version 2 file with `full_name` is refused. */
-const memberColumns = (version: TemplateVersion): readonly Column[] => (version === 1 ? MEMBER_COLUMNS : MEMBER_COLUMNS_V2);
+/** The Members sheet columns of a version. A file must have exactly this set, so a version 2 file with `full_name`, or a version 3 file without `gender`, is refused. */
+const memberColumns = (version: TemplateVersion): readonly Column[] =>
+  version === 1 ? MEMBER_COLUMNS : version === 2 ? MEMBER_COLUMNS_V2 : MEMBER_COLUMNS_V3;
 
 export type ImportFileErrorCode = 'not_a_workbook' | 'sheet_missing' | 'template_version' | 'header_mismatch';
 
@@ -94,7 +99,7 @@ function checkVersion(ws: ExcelJS.Worksheet): TemplateVersion {
   return known;
 }
 
-/** Reads the three sheets of a version 1 or 2 workbook into raw cells, by column key. Rows whose mapped cells are all blank are skipped. */
+/** Reads the three sheets of a version 1, 2 or 3 workbook into raw cells, by column key. Rows whose mapped cells are all blank are skipped. */
 export async function readWorkbook(bytes: Uint8Array): Promise<RawWorkbook> {
   let wb: ExcelJS.Workbook;
   try {

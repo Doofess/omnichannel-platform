@@ -20,9 +20,10 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.glass.OmniDialog
 
 /**
- * The names window (L16, a centred pop-up like the client-number window): the Hebrew and the English name, then Confirm.
+ * The details window (L16, D467; a centred pop-up like the client-number window): the Hebrew and the English name, gender and
+ * birth date, then Confirm. No email and no home address.
  * [onDone] closes it after the write; [onDismiss] closes it without.
- * Tags: `edit-names-dialog`, `edit-names-error`, `edit-names-he`, `edit-names-en`, `names-missing`, `edit-names-confirm`.
+ * Tags: `edit-names-dialog`, `edit-names-error`, `edit-names-he`, `edit-names-en`, `names-missing`, `edit-details-gender-<value>`, `edit-details-birth-date`, `edit-names-confirm`.
  */
 @Composable
 fun EditNamesDialog(model: EditNamesModel, onDone: () -> Unit, onDismiss: () -> Unit) {
@@ -31,7 +32,7 @@ fun EditNamesDialog(model: EditNamesModel, onDone: () -> Unit, onDismiss: () -> 
     val done by model.done.collectAsState()
     LaunchedEffect(done) { if (done) onDone() }
     OmniDialog(
-        title = str(K.NAMES_EDIT_TITLE, "name" to model.displayName), onDismiss = onDismiss, dismissEnabled = !s.busy,
+        title = str(K.DETAILS_EDIT_TITLE, "name" to model.displayName), onDismiss = onDismiss, dismissEnabled = !s.busy,
         canDismiss = { !model.state.value.busy }, testTag = "edit-names-dialog",
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -39,6 +40,10 @@ fun EditNamesDialog(model: EditNamesModel, onDone: () -> Unit, onDismiss: () -> 
             NameFields(
                 prefix = "edit-names", nameHe = s.nameHe, nameEn = s.nameEn, heError = s.heError, enError = s.enError, missing = s.missing,
                 onHe = model::setNameHe, onEn = model::setNameEn,
+            )
+            GenderBirthFields(
+                prefix = "edit-details", gender = s.gender, birthDate = s.birthDate, birthError = s.birthError,
+                onGender = model::setGender, onBirthDate = model::setBirthDate, enabled = !s.busy,
             )
             OmniButton(str(K.STAFF_CONFIRM), onClick = model::submit, busy = s.busy, modifier = Modifier.testTag("edit-names-confirm"))
         }

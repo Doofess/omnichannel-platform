@@ -2,12 +2,11 @@ package dev.omni.pilot.members
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -37,12 +36,6 @@ import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
-
-private val FORM_CHOICES = listOf(
-    "masculine" to K.ACCOUNT_FORM_MASCULINE,
-    "feminine" to K.ACCOUNT_FORM_FEMININE,
-    "prefer_not_to_say" to K.ACCOUNT_FORM_PREFER_NOT_TO_SAY,
-)
 
 /**
  * A switch row of the Members screen and the register window: the whole row toggles, the switch only shows the state.
@@ -76,12 +69,11 @@ internal fun SwitchRow(label: String, checked: Boolean, tag: String, enabled: Bo
  * D286, D345): the form, then the confirmation, then the writes. When the registration is saved but the activation is not,
  * it offers the retry and the member's page. [onDismiss] closes it; the screen closes it when [RegisterMemberModel.open] or
  * [RegisterMemberModel.closed] fires. The close cross is off while a write or the follow-up read is out.
- * Tags: `register-dialog`, `register-error`, `register-name-he`, `register-name-en`, `names-missing`, `register-names`, `register-phone`, `register-client`, `register-form-<x>`,
+ * Tags: `register-dialog`, `register-error`, `register-name-he`, `register-name-en`, `names-missing`, `register-names`, `register-phone`, `register-client`, `register-more-details`, `register-gender-<x>`, `register-birth-date`, `register-email`,
  * `register-activate`, `register-starts-inactive`, `register-open-existing`, `register-existing-not-found`,
  * `register-cancel`, `register-continue`, `register-summary`, `register-back`, `register-confirm`,
  * `register-activation-failed`, `register-retry`, `register-open-member`.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
     val ctx = LocalStrings.current
@@ -106,7 +98,7 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                     val key = if (active) K.MEMBER_ADMIN_CONFIRM_REGISTER_ACTIVE else K.MEMBER_ADMIN_CONFIRM_REGISTER
                     val phone = normalizePhone(s.phone.trim())?.let(::formatPhone) ?: s.phone
                     Text(
-                        str(key, "name" to s.shownName(ctx.lang), "phone" to phone, "number" to s.clientNumber),
+                        str(key, "name" to s.shownName(ctx.lang).ifEmpty { str(K.PERSON_NO_NAME) }, "phone" to phone, "number" to s.clientNumber),
                         color = LocalOmniColors.current.text, modifier = Modifier.testTag("register-summary"),
                     )
                     Text(
@@ -119,7 +111,7 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                     }
                 }
                 else -> {
-                    NameFields("register-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn)
+                    NameFields("register-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn, hint = false)
                     OmniTextField(
                         value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE), keyboard = KeyboardType.Phone, ltr = true,
                         error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("register-phone"),
@@ -131,10 +123,16 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                         error = s.clientNumberError?.let { resolveError(it, ctx) }, modifier = Modifier.testTag("register-client"),
                     )
                     MutedText(str(K.MEMBER_ADMIN_CLIENT_NUMBER_HINT))
-                    MutedText(str(K.ACCOUNT_FORM_LABEL))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((value, key) in FORM_CHOICES) ChoiceChip(str(key), s.form == value, "register-form-$value") { model.setForm(value) }
-                    }
+                    // Optional, so it sits under the two required fields and says so (D466).
+                    Text(str(K.REGISTER_MORE_DETAILS), color = LocalOmniColors.current.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("register-more-details"))
+                    GenderBirthFields(
+                        prefix = "register", gender = s.gender, birthDate = s.birthDate, birthError = s.birthError,
+                        onGender = model::setGender, onBirthDate = model::setBirthDate,
+                    )
+                    OmniTextField(
+                        value = s.email, onValueChange = model::setEmail, label = str(K.DETAILS_EMAIL), keyboard = KeyboardType.Email, ltr = true,
+                        error = s.emailError?.let { str(it) }, modifier = Modifier.testTag("register-email"),
+                    )
                     if (model.mayActivate) {
                         SwitchRow(str(K.MEMBER_ADMIN_ACTIVATE_NOW), s.activateNow, "register-activate", onChange = model::setActivateNow)
                     } else {

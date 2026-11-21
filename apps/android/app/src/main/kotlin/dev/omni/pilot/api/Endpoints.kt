@@ -14,6 +14,10 @@ import dev.omni.pilot.api.model.BranchGalleryBody
 import dev.omni.pilot.api.model.BranchInfoBody
 import dev.omni.pilot.api.model.BranchLocationBody
 import dev.omni.pilot.api.model.CardBody
+import dev.omni.pilot.api.model.MemberPhotoBody
+import dev.omni.pilot.api.model.MyContactBody
+import dev.omni.pilot.api.model.MyDetailsBody
+import dev.omni.pilot.api.model.MyDetailsResult
 import dev.omni.pilot.api.model.CertificateAddedEnvelope
 import dev.omni.pilot.api.model.CertificateBody
 import dev.omni.pilot.api.model.CertificateDeleteBody
@@ -56,7 +60,9 @@ import dev.omni.pilot.api.model.ExtendExpiryBody
 import dev.omni.pilot.api.model.MembershipExpiryBody
 import dev.omni.pilot.api.model.RegisterMemberBody
 import dev.omni.pilot.api.model.UpdateClientNumberBody
+import dev.omni.pilot.api.model.UpdateMemberDetailsBody
 import dev.omni.pilot.api.model.UpdateMemberNamesBody
+import dev.omni.pilot.api.model.UpdateStaffDetailsBody
 import dev.omni.pilot.api.model.UpdateStaffNamesBody
 import dev.omni.pilot.api.model.FreeWorkoutBody
 import dev.omni.pilot.api.model.FreeWorkoutRequestBody
@@ -64,6 +70,7 @@ import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.LinkCoupleBody
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.MemberPhotoEntry
 import dev.omni.pilot.api.model.MonthlyReport
 import dev.omni.pilot.api.model.MoveBody
 import dev.omni.pilot.api.model.MyColours
@@ -96,7 +103,6 @@ import dev.omni.pilot.api.model.SignInCodeIssued
 import dev.omni.pilot.api.model.SignInCompleted
 import dev.omni.pilot.api.model.SignInVerifyBody
 import dev.omni.pilot.api.model.SignoutBody
-import dev.omni.pilot.api.model.SignupProfileBody
 import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.api.model.StopSeriesBody
@@ -187,8 +193,48 @@ suspend fun ApiClient.authConfiguration(): AuthConfiguration = one("GET", "/auth
 
 suspend fun ApiClient.me(): Me = one("GET", "/me", Me.serializer())
 
-suspend fun ApiClient.putSignupProfile(body: SignupProfileBody, m: Mutation): Preferences =
-    one("PUT", "/me/signup-profile", Preferences.serializer(), body, SignupProfileBody.serializer(), mutation = m)
+/**
+ * The details form (D464): every key is sent, so `name_he`, `name_en`, `email` and `home_address` go out as explicit JSON
+ * nulls when empty (the server's body is strict and a missing key is INVALID_REQUEST). No branch, no acting role.
+ */
+suspend fun ApiClient.putMyDetails(body: MyDetailsBody, m: Mutation): MyDetailsResult =
+    one(
+        "PUT",
+        "/me/details",
+        MyDetailsResult.serializer(),
+        withNulls(body, MyDetailsBody.serializer(), setOf("name_he", "name_en", "email", "home_address")),
+        JsonObject.serializer(),
+        mutation = m,
+    )
+
+/**
+ * Changes the signed-in person's own email and, for staff, home address (D467); answers like [putMyDetails]. A field left null is not
+ * sent; [clearEmail] sends `"email":null` (a member may clear it; staff never do).
+ */
+suspend fun ApiClient.patchMyDetails(body: MyContactBody, m: Mutation, clearEmail: Boolean = false): MyDetailsResult =
+    one(
+        "PATCH",
+        "/me/details",
+        MyDetailsResult.serializer(),
+        withNulls(body, MyContactBody.serializer(), if (clearEmail) setOf("email") else emptySet()),
+        JsonObject.serializer(),
+        mutation = m,
+    )
+
+/**
+ * Sets or removes (a null [MemberPhotoBody.photo_media_id], always sent) the signed-in member's own photo (acting role member);
+ * [MemberPhotoBody.expected_version] is the member row's version.
+ */
+suspend fun ApiClient.putMyPhoto(branchId: String, body: MemberPhotoBody, m: Mutation): Member =
+    one(
+        "PUT",
+        branchPath(branchId, "/members/me/photo"),
+        Member.serializer(),
+        withNulls(body, MemberPhotoBody.serializer(), setOf("photo_media_id")),
+        JsonObject.serializer(),
+        role = ActingRole.member,
+        mutation = m,
+    )
 
 suspend fun ApiClient.patchPreferences(body: PreferencesBody, m: Mutation): Preferences =
     one("PATCH", "/me/preferences", Preferences.serializer(), body, PreferencesBody.serializer(), mutation = m)
@@ -396,6 +442,10 @@ suspend fun ApiClient.members(
             if (withWorkouts) put("with_workouts", "true")
         },
     )
+
+/** The signed photo links of up to 50 members (`ids`, comma separated); a member without a photo has no entry (D471). */
+suspend fun ApiClient.memberPhotos(branchId: String, role: ActingRole, ids: List<String>): List<MemberPhotoEntry> =
+    list("GET", branchPath(branchId, "/members/photos"), MemberPhotoEntry.serializer(), role = role, query = mapOf("ids" to ids.joinToString(","))).data
 
 suspend fun ApiClient.member(branchId: String, role: ActingRole, id: String): Member =
     one("GET", branchPath(branchId, "/members/${enc(id)}"), Member.serializer(), role = role)
@@ -606,6 +656,22 @@ suspend fun ApiClient.updateMemberNames(branchId: String, role: ActingRole, memb
         mutation = m,
     )
 
+/**
+ * Changes a member's gender and birth date (`members.edit_names`, D467); null clears one. The body is the generated one, and both
+ * keys are always written (an explicit null clears, which the default JSON would drop). There is no email here: only the client
+ * changes their own.
+ */
+suspend fun ApiClient.updateMemberDetails(branchId: String, role: ActingRole, memberId: String, body: UpdateMemberDetailsBody, m: Mutation): Member =
+    one(
+        "PATCH",
+        memberPath(branchId, memberId, "/details"),
+        Member.serializer(),
+        withNulls(body, UpdateMemberDetailsBody.serializer(), setOf("gender", "birth_date")),
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
+
 suspend fun ApiClient.setMemberActivity(branchId: String, role: ActingRole, memberId: String, body: ActivityBody, m: Mutation): Member =
     one("POST", memberPath(branchId, memberId, "/activity"), Member.serializer(), body, ActivityBody.serializer(), role = role, mutation = m)
 
@@ -745,6 +811,18 @@ suspend fun ApiClient.updateStaffNames(branchId: String, role: ActingRole, staff
             put("name_en", body.name_en?.let { JsonPrimitive(it) } ?: JsonNull)
             put("expected_version", JsonPrimitive(body.expected_version))
         },
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
+
+/** Changes a staff member's gender and birth date (`staff.admin`, D467); written like [updateMemberDetails]. */
+suspend fun ApiClient.updateStaffDetails(branchId: String, role: ActingRole, staffId: String, body: UpdateStaffDetailsBody, m: Mutation): StaffRow =
+    one(
+        "PATCH",
+        staffPath(branchId, staffId, "/details"),
+        StaffRow.serializer(),
+        withNulls(body, UpdateStaffDetailsBody.serializer(), setOf("gender", "birth_date")),
         JsonObject.serializer(),
         role = role,
         mutation = m,

@@ -86,6 +86,40 @@ export async function teamMember(tx: Tx, staffId: string): Promise<{ displayName
   return row === undefined ? null : { displayName: row.display_name, roles: rolesOf(row.roles) };
 }
 
+/**
+ * The owner's own name and live roles here, for a staff member that `branch_team()` does not list (a receptionist, a
+ * manager-family role without a trainer or consultant grant; ruling 7). Read under the owner's row policies, so it answers for
+ * the actor's own staff row only. Null when there is no live grant in this branch.
+ */
+async function ownerMember(tx: Tx, actor: ActorContext, staffId: string): Promise<{ displayName: string; roles: string[] } | null> {
+  const rows = await tx.execute<TeamRow>(sql`
+    select sm.id::text as staff_id, app.shown_name(sm.name_he, sm.name_en) as display_name,
+           pg_catalog.array_agg(distinct g.role order by g.role) as roles
+    from app.staff_members sm
+    join app.staff_role_grants g on g.organization_id = sm.organization_id and g.staff_id = sm.id
+    where sm.id = ${staffId}::uuid and sm.organization_id = ${actor.orgId}::uuid and sm.state = 'active'
+      and g.branch_id = ${actor.branchId}::uuid and g.revoked_at is null and g.can_read
+    group by sm.id, sm.name_he, sm.name_en`);
+  const row = rows[0];
+  return row === undefined ? null : { displayName: row.display_name, roles: rolesOf(row.roles) };
+}
+
+/**
+ * Whose card this is, for a reader or a writer: a trainer or consultant on the team, or the owner themself in any staff role
+ * (ruling 7). Everyone else gets null, so a card of a receptionist is there for its owner and for nobody else, and members
+ * still reach trainer and consultant cards only.
+ */
+export async function cardSubject(
+  tx: Tx,
+  actor: ActorContext,
+  access: CardAccess,
+  staffId: string,
+): Promise<{ displayName: string; roles: string[] } | null> {
+  const listed = await teamMember(tx, staffId);
+  if (listed !== null) return listed;
+  return access.isOwner ? ownerMember(tx, actor, staffId) : null;
+}
+
 /** The card row of `staffId` in the actor's branch, optionally locked. */
 export async function cardRow(tx: Tx, actor: ActorContext, staffId: string, lock = false): Promise<CardRow | null> {
   const rows = await tx.execute<CardRow>(sql`
@@ -116,9 +150,9 @@ async function mediaRows(tx: Tx, ids: readonly string[]): Promise<Map<string, Me
 
 /** Null when the staff member is not on the team or the card is hidden from this reader. */
 export async function readCard(tx: Tx, actor: ActorContext, staffId: string): Promise<CardData | null> {
-  const member = await teamMember(tx, staffId);
-  if (member === null) return null;
   const access = await cardAccess(tx, actor, staffId);
+  const member = await cardSubject(tx, actor, access, staffId);
+  if (member === null) return null;
   const row = await cardRow(tx, actor, staffId);
   if (row !== null && row.hidden && !access.privileged) return null;
 

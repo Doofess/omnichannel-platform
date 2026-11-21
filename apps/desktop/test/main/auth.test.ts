@@ -62,6 +62,7 @@ const me = (staffRoles: string[] = ['trainer']) => ({
   capabilities: [],
   passkey_enrollment_available: false,
   pin_set: true,
+  details: null,
 });
 const card = (photoUrl: string | null = null) => ({
   card: {

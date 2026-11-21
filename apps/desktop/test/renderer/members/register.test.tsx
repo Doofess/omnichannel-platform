@@ -6,7 +6,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { RegisterMemberDialog } from '../../../src/renderer/members/RegisterMemberDialog';
 import { en, member, must } from '../appointments/bookFixtures';
 import { installApi, type Handler } from '../calendar/fakeApi';
-import { cleanup, click, flush, render, setNavigatorLanguage, stubMatchMedia, typeCapped, typeInto } from '../helpers';
+import { cleanup, click, flush, render, setNavigatorLanguage, stubMatchMedia, typeCapped, typeHalfDate, typeInto } from '../helpers';
 
 beforeEach(() => {
   setNavigatorLanguage('en-US');
@@ -49,14 +49,72 @@ const confirm = (host: HTMLElement) => click(id(host, 'register-confirm'));
 const text = (host: HTMLElement) => host.textContent ?? '';
 
 describe('RegisterMemberDialog', () => {
-  it('continue with a blank name, an unreadable phone or a three-digit client number marks the fields and stays on the form', async () => {
+  it('continue with an unreadable phone or a three-digit client number marks the fields and stays on the form; a blank name is no error (D466)', async () => {
     const { host } = mount('manager');
     await typeInto(id(host, 'register-client'), '123');
     await typeInto(id(host, 'register-phone'), 'abc');
     await click(id(host, 'register-continue'));
     expect(id(host, 'register-confirm')).toBeNull();
     expect(host.querySelectorAll('[aria-invalid="true"]').length).toBe(2);
-    expect(text(host)).toContain('Enter a name in Hebrew or in English.');
+    expect(text(host)).not.toContain('Enter a name in Hebrew or in English.');
+  });
+
+  it('a receptionist registers with phone and client number only', async () => {
+    const { host, call } = mount('receptionist');
+    await typeInto(id(host, 'register-phone'), '052-123-4567');
+    await typeInto(id(host, 'register-client'), '12345');
+    await click(id(host, 'register-continue'));
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'registerMember')[0]![2]).toEqual({ phone_e164: '+972521234567', client_number: '12345' });
+  });
+
+  it('the more-details group sends gender, birth date and email', async () => {
+    const { host, call } = mount('manager');
+    await fill(host);
+    expect(text(host)).toContain('More details (optional)');
+    await click(id(host, 'register-gender-female'));
+    await typeInto(id(host, 'register-birth-date'), '2000-06-15');
+    await typeInto(id(host, 'register-email'), ' dana@example.com ');
+    await click(id(host, 'register-continue'));
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'registerMember')[0]![2]).toEqual({ ...BODY, gender: 'female', birth_date: '2000-06-15', email: 'dana@example.com' });
+  });
+
+  it('a bad email or a birth date in the future is marked and nothing moves on', async () => {
+    const { host } = mount('manager');
+    await fill(host);
+    await typeInto(id(host, 'register-birth-date'), '2999-01-01');
+    await typeInto(id(host, 'register-email'), 'not-an-email');
+    await click(id(host, 'register-continue'));
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(text(host)).toContain('The birth date must be in the past.');
+    expect(text(host)).toContain('The email address is not valid.');
+  });
+
+  it('an incomplete birth date in the register dialog blocks the registration', async () => {
+    const { host, call } = mount('manager');
+    await fill(host);
+    await typeHalfDate(id(host, 'register-birth-date'));
+    expect(text(host)).toContain('The birth date must be in the past.');
+    await click(id(host, 'register-continue'));
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(text(host)).toContain('The birth date must be in the past.');
+    expect(calls(call, 'registerMember')).toHaveLength(0);
+  });
+
+  it('the register dialog has no names hint (names are optional)', async () => {
+    const { host } = mount('manager');
+    expect(text(host)).not.toContain('Fill in at least one of the two.');
+  });
+
+  it('a nameless registration confirms with the fallback, not an empty name', async () => {
+    const { host } = mount('manager');
+    await typeInto(id(host, 'register-phone'), '052-123-4567');
+    await typeInto(id(host, 'register-client'), '12345');
+    await click(id(host, 'register-continue'));
+    expect(text(host)).toContain('No name yet (');
   });
 
   it('sends name_he and name_en', async () => {
@@ -105,14 +163,14 @@ describe('RegisterMemberDialog', () => {
     expect(onRegistered).toHaveBeenCalledWith(fresh);
   });
 
-  it('the chosen form of address goes with the body', async () => {
+  it('there is no form-of-address choice and the body never carries form_of_address (D464)', async () => {
     const { host, call } = mount('manager');
     await fill(host);
-    await click(host.querySelector('[data-form="feminine"]'));
+    expect(host.querySelector('[data-form]')).toBeNull();
     await click(id(host, 'register-continue'));
     await confirm(host);
     await flush();
-    expect(calls(call, 'registerMember')[0]![2]).toEqual({ ...BODY, form_of_address: 'feminine' });
+    expect(calls(call, 'registerMember')[0]![2]).not.toHaveProperty('form_of_address');
   });
 
   it('activate now sends register, then activity with the answered version and the fixed reason', async () => {
@@ -232,6 +290,20 @@ describe('RegisterMemberDialog', () => {
     await flush();
     expect(calls(call, 'members')[0]).toEqual(['members', 'b1', 'manager', { phone_e164: '+972521234567' }]);
     expect(onRegistered).toHaveBeenCalledWith(fresh);
+  });
+
+  it('PHONE_IS_STAFF returns to the form and shows errors.PHONE_IS_STAFF under the phone', async () => {
+    const { host, onRegistered } = mount('receptionist', { registerMember: () => problem('PHONE_IS_STAFF') });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(id(host, 'register-continue')).not.toBeNull();
+    expect((id(host, 'register-phone') as HTMLInputElement).value).toBe('052-123-4567');
+    expect(id(host, 'register-phone')!.getAttribute('aria-invalid')).toBe('true');
+    expect(text(host)).toContain("This number belongs to a staff member. A number can be a client's or a staff member's, not both.");
+    expect(id(host, 'register-open-existing')).toBeNull();
+    expect(onRegistered).not.toHaveBeenCalled();
   });
 
   it('a lookup that answers after the phone was edited opens nothing', async () => {

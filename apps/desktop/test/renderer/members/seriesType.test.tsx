@@ -17,7 +17,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const credit = (available: number) => ({ available, expired_unused: 0, override_consumptions: 0 });
+const credit = (available: number) => ({ available, expired_unused: 0, override_consumptions: 0, bought: available > 0 });
 const linked = (over: Partial<Member> = {}): Partial<Member> => ({
   couple_id: 'c1',
   couples_credit: credit(2),

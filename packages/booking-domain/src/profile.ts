@@ -8,7 +8,8 @@ export type SmallMediaPurpose =
   | 'staff_photo_small'
   | 'staff_background_small'
   | 'branch_background_small'
-  | 'branch_gallery_small';
+  | 'branch_gallery_small'
+  | 'member_photo_small';
 
 export type MediaPurpose =
   | 'staff_photo'
@@ -17,6 +18,7 @@ export type MediaPurpose =
   | 'certificate_preview'
   | 'branch_background'
   | 'branch_gallery'
+  | 'member_photo'
   | SmallMediaPurpose;
 
 export type MediaContentType = 'image/jpeg' | 'image/png' | 'application/pdf';
@@ -34,6 +36,8 @@ export const MEDIA_RULES: Record<MediaPurpose, { types: readonly MediaContentTyp
   branch_gallery: { types: IMAGE_TYPES, maxBytes: 5_242_880 },
   certificate_file: { types: ['image/jpeg', 'image/png', 'application/pdf'], maxBytes: 10_485_760 },
   certificate_preview: { types: IMAGE_TYPES, maxBytes: 1_048_576 },
+  member_photo: { types: IMAGE_TYPES, maxBytes: 5_242_880 },
+  member_photo_small: { types: ['image/jpeg'], maxBytes: SMALL_MEDIA.maxBytes },
   staff_photo_small: { types: ['image/jpeg'], maxBytes: SMALL_MEDIA.maxBytes },
   staff_background_small: { types: ['image/jpeg'], maxBytes: SMALL_MEDIA.maxBytes },
   branch_background_small: { types: ['image/jpeg'], maxBytes: SMALL_MEDIA.maxBytes },
@@ -51,6 +55,8 @@ export function smallPurposeOf(purpose: MediaPurpose): SmallMediaPurpose | null 
       return 'branch_background_small';
     case 'branch_gallery':
       return 'branch_gallery_small';
+    case 'member_photo':
+      return 'member_photo_small';
     default:
       return null;
   }

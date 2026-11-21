@@ -1,8 +1,11 @@
-import { nameIn, type ImportIssueCode, type ImportIssueField } from '@omni/api-contract';
+import { nameIn, type Gender, type ImportIssueCode, type ImportIssueField } from '@omni/api-contract';
 import type { CellRead } from './cells.js';
 import {
   activity,
+  birthDate as normaliseBirthDate,
   clientId as normaliseClientId,
+  email as normaliseEmail,
+  gender as normaliseGender,
   personNames,
   localDate,
   packageKind,
@@ -31,12 +34,14 @@ export interface PriceEntry {
 export interface Collision {
   rowNumber: number;
   field: 'external_member_key' | 'phone_e164';
-  code: 'collision';
+  code: 'collision' | 'staff_phone';
 }
 
 export interface ValidationContext {
   /** The cutover date, YYYY-MM-DD. */
   cutover: string;
+  /** The import's run date in Asia/Jerusalem, YYYY-MM-DD (`todayInJerusalem`): a birth date after it is invalid. */
+  today: string;
   staff: StaffEntry[];
   prices: PriceEntry[];
   collisions: Collision[];
@@ -54,6 +59,10 @@ export interface IncludedMember {
   clientId: string;
   nameHe: string | null;
   nameEn: string | null;
+  /** Always set by validation; null only in the read-back of a batch staged before template version 3. */
+  gender: Gender | null;
+  birthDate: string | null;
+  email: string | null;
   phone: string;
   active: boolean;
   membershipExpiresOn: string | null;
@@ -136,6 +145,9 @@ interface MemberRow {
   clientId: string | null;
   nameHe: string | null;
   nameEn: string | null;
+  gender: Gender | null;
+  birthDate: string | null;
+  email: string | null;
   phone: string | null;
   active: boolean | null;
   membershipExpiresOn: string | null;
@@ -170,6 +182,7 @@ interface PackageRow {
 function readMember(
   row: RawRow,
   version: TemplateVersion,
+  today: string,
   staffKey: (kind: StaffEntry['kind'], no: number) => StaffEntry | undefined,
 ): MemberRow {
   const c: Cells = row.cells;
@@ -185,6 +198,10 @@ function readMember(
     clientId,
     nameHe: names.ok ? names.value.name_he : null,
     nameEn: names.ok ? names.value.name_en : null,
+    // Required in every row (D468): a version 1 or 2 file has no such cells, so each of its rows is missing both.
+    gender: take(issues, 'gender', normaliseGender(cell('gender'))),
+    birthDate: take(issues, 'birth_date', normaliseBirthDate(cell('birth_date'), today)),
+    email: takeOptional(issues, 'email', cell('email'), normaliseEmail),
     phone: take(issues, 'phone_e164', normalisePhone(cell('phone'))),
     active: take(issues, 'active', activity(cell('active'))),
     membershipExpiresOn: takeOptional(issues, 'membership_expires_on', cell('membership_expires_on'), localDate),
@@ -313,12 +330,17 @@ export function probeKeys(raw: RawWorkbook): { rowNumbers: number[]; clientIds: 
   return out;
 }
 
+/** Today's date in Asia/Jerusalem as YYYY-MM-DD (the en-CA format is year-month-day). */
+export function todayInJerusalem(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
 export function validateWorkbook(raw: RawWorkbook, ctx: ValidationContext): Validation {
   const staffByKey = new Map(ctx.staff.map((s) => [`${s.kind}:${s.staffNumber}`, s]));
   const staffEntry = (kind: StaffEntry['kind'], no: number): StaffEntry | undefined => staffByKey.get(`${kind}:${no}`);
 
   // 1-2. Normalise every cell.
-  const members = raw.members.map((row) => readMember(row, raw.templateVersion, staffEntry));
+  const members = raw.members.map((row) => readMember(row, raw.templateVersion, ctx.today, staffEntry));
   const byClient = groupBy(members, (m) => m.clientId);
 
   // 3. Duplicates: every row that shares the value.
@@ -411,6 +433,9 @@ export function validateWorkbook(raw: RawWorkbook, ctx: ValidationContext): Vali
       clientId: m.clientId!,
       nameHe: m.nameHe,
       nameEn: m.nameEn,
+      gender: m.gender!,
+      birthDate: m.birthDate!,
+      email: m.email,
       phone: m.phone!,
       active: m.active!,
       membershipExpiresOn: m.membershipExpiresOn,

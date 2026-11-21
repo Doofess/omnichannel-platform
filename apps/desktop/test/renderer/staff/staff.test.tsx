@@ -185,6 +185,36 @@ describe('add', () => {
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
   });
 
+  it('adds a staff member with phone and roles only (D466)', async () => {
+    const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'No name', ['trainer']) });
+    await ready(host);
+    const w = await openAdd(host);
+    await typeText(field(w, 'Phone'), '050-123 4567');
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    expect(w.querySelector('[data-testid="names-missing"]')).toBeNull();
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
+    expect(calls(call, 'createStaff')[0]![2]).toEqual({ phone_e164: '+972501234567', roles: ['trainer'] });
+  });
+
+  it('the add form has no names hint (names are optional)', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const w = await openAdd(host);
+    expect(w.textContent).not.toContain('Fill in at least one of the two.');
+  });
+
+  it('a nameless add confirms with the fallback, not an empty name', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const w = await openAdd(host);
+    await typeText(field(w, 'Phone'), '050-123 4567');
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    expect(w.textContent).toContain('No name yet (');
+  });
+
   it('add sends both names', async () => {
     const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
     await ready(host);
@@ -198,17 +228,17 @@ describe('add', () => {
     expect(calls(call, 'createStaff')[0]![2]).toEqual({ name_he: 'אדם חדש', name_en: 'New Person', phone_e164: '+972501234567', roles: ['trainer'] });
   });
 
-  it('sends the chosen form of address', async () => {
+  it('has no form-of-address choice and sends no form_of_address (D464)', async () => {
     const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
     await ready(host);
     const w = await openAdd(host);
     await fillAdd(w);
     await click(chip(w, 'trainer'));
-    await click(must(w.querySelector('[data-form="feminine"]'), 'form'));
+    expect(w.querySelector('[data-form]')).toBeNull();
     await press(w, 'Continue');
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
-    expect((calls(call, 'createStaff')[0]![2] as Record<string, unknown>).form_of_address).toBe('feminine');
+    expect(calls(call, 'createStaff')[0]![2]).not.toHaveProperty('form_of_address');
   });
 
   it('STAFF_PHONE_TAKEN returns to the form with its text', async () => {
@@ -220,6 +250,19 @@ describe('add', () => {
     await press(w, 'Continue');
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(w.textContent).toContain('This number already belongs to another staff member.'));
+    expect(field(w, 'Full name in English').value).toBe('  New Person ');
+    expect(buttonByText(w, 'Continue')).not.toBeNull();
+  });
+
+  it('PHONE_IS_CLIENT returns to the add form', async () => {
+    const { host } = mount('manager', { createStaff: () => problem('PHONE_IS_CLIENT') });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(w.textContent).toContain("This number belongs to a client. A number can be a client's or a staff member's, not both."));
     expect(field(w, 'Full name in English').value).toBe('  New Person ');
     expect(buttonByText(w, 'Continue')).not.toBeNull();
   });

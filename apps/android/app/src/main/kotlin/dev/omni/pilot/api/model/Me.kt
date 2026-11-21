@@ -15,4 +15,5 @@ data class Me(
     val capabilities: List<String>,
     val passkey_enrollment_available: Boolean,
     val pin_set: Boolean,
+    val details: MyDetails?,
 )

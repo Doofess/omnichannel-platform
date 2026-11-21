@@ -83,14 +83,24 @@ class CardEditScreenTest {
         assertFalse(shown(hebrew("cardEdit.mediaNeedsRole")))
     }
 
-    @Test fun `a receptionist owner sees the role note and no picture controls`() {
+    @Test fun `card editor shows photo controls to a receptionist on their own card`() {
         show(ActingRole.receptionist)
-        assertTrue(shown(hebrew("cardEdit.mediaNeedsRole")))
-        assertEquals(0, count(hebrew("media.pick")))
-        assertEquals(0, count(hebrew("media.takePhoto")))
-        assertFalse(exists("card-edit-photo"))
-        // The text fields are still there.
+        assertFalse(shown(hebrew("cardEdit.mediaNeedsRole")))
+        assertFalse(exists("card-edit-needs-role"))
+        assertTrue(exists("card-edit-photo"))
+        assertEquals("one picture, so one choose button", 1, count(hebrew("media.pick")))
+        assertEquals(1, count(hebrew("media.takePhoto")))
         assertTrue(exists("card-edit-bio"))
+    }
+
+    @Test fun `the background control stays hidden for a receptionist on their own card and shown for a trainer`() {
+        show(ActingRole.receptionist)
+        assertFalse(exists("card-edit-background"))
+    }
+
+    @Test fun `the background control is shown for a trainer on their own card`() {
+        show(ActingRole.trainer)
+        assertTrue(exists("card-edit-background"))
     }
 
     @Test fun `media_complete false hides the picture buttons and says why`() {

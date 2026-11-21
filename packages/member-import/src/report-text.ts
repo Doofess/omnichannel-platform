@@ -1,6 +1,18 @@
-import type { ImportIssueCode, ImportIssueField } from '@omni/api-contract';
+import { GENDERS } from '@omni/api-contract';
+import type { Gender, ImportIssueCode, ImportIssueField } from '@omni/api-contract';
 import { MEMBER_COLUMNS, PACKAGE_COLUMNS } from './template-v1.js';
+import { GENDER_WORDS, MEMBER_COLUMNS_V3 } from './template-v3.js';
 import type { Issue } from './validate.js';
+
+// Field labels are the template labels, so the report and the template cannot drift apart.
+const templateLabel = (columns: typeof MEMBER_COLUMNS, key: string): string => {
+  const column = columns.find((c) => c.key === key);
+  if (!column) throw new Error(`no template column ${key}`);
+  return column.label;
+};
+const member = (key: string): string => templateLabel(MEMBER_COLUMNS, key);
+const pkg = (key: string): string => templateLabel(PACKAGE_COLUMNS, key);
+const memberV3 = (key: string): string => templateLabel(MEMBER_COLUMNS_V3, key);
 
 /** The Hebrew of the named report. The user approved it as written (plan, "Hebrew strings for the user's approval"). */
 export const REPORT_SHEETS = {
@@ -37,6 +49,9 @@ export const INCLUDED_COLUMNS = [
   'בן/בת זוג – מספר לקוח',
   'חבילות',
   'אימונים שנותרו',
+  memberV3('gender'),
+  memberV3('birth_date'),
+  memberV3('email'),
 ] as const;
 
 export const STAFF_COLUMNS = ['מספר עובד', 'שם', 'תפקיד'] as const;
@@ -51,18 +66,15 @@ export const ACTIVITY_TEXT = { active: 'פעיל', inactive: 'לא פעיל' } a
 
 export const KIND_TEXT = { personal: 'אישי', couples: 'זוגי', counselling: 'ייעוץ' } as const;
 
-// Field labels are the template labels, so the report and the template cannot drift apart.
-const templateLabel = (columns: typeof MEMBER_COLUMNS, key: string): string => {
-  const column = columns.find((c) => c.key === key);
-  if (!column) throw new Error(`no template column ${key}`);
-  return column.label;
-};
-const member = (key: string): string => templateLabel(MEMBER_COLUMNS, key);
-const pkg = (key: string): string => templateLabel(PACKAGE_COLUMNS, key);
+/** A gender as the Hebrew word the template accepts for it (the same order as `GENDERS`, as `normalise.ts` reads it). */
+export const genderWord = (g: Gender): string => GENDER_WORDS[GENDERS.indexOf(g)]!;
 
 export const FIELD_LABELS: Record<ImportIssueField, string> = {
   external_member_key: member('client_id'),
   display_name: member('full_name'),
+  gender: memberV3('gender'),
+  birth_date: memberV3('birth_date'),
+  email: memberV3('email'),
   phone_e164: member('phone'),
   active: member('active'),
   membership_expires_on: member('membership_expires_on'),
@@ -89,6 +101,7 @@ export const CODE_TEXT: Record<ImportIssueCode, string> = {
   duplicate: 'מופיע יותר מפעם אחת בקובץ',
   foreign: 'לא נמצא',
   collision: 'כבר קיים במערכת',
+  staff_phone: 'שייך לעובד',
   not_listed: 'לא מופיע במחירון',
   mismatch: 'לא תואם לבן/בת הזוג',
   cascade: 'נפסל בגלל שורה קשורה',

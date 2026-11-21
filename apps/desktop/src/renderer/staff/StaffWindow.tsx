@@ -33,12 +33,6 @@ export type StaffWindowProps = {
   onClose: () => void;
 };
 
-const FORMS = [
-  ['masculine', 'account.form.masculine'],
-  ['feminine', 'account.form.feminine'],
-  ['prefer_not_to_say', 'account.form.preferNotToSay'],
-] as const;
-type Form = (typeof FORMS)[number][0];
 
 type Body = CreateStaffBody | StaffRolesBody | DeactivateStaffBody;
 
@@ -60,7 +54,6 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const [nameHe, setNameHe] = useState('');
   const [nameEn, setNameEn] = useState('');
   const [phone, setPhone] = useState('');
-  const [form, setForm] = useState<Form | null>(null);
   const [reason, setReason] = useState('');
   const [cur, setCur] = useState<StaffRow | null>(row ?? null);
   const [selected, setSelected] = useState<string[]>(() => (mode === 'roles' ? sortRoles(row?.roles ?? []) : []));
@@ -94,7 +87,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
           ? await changeStaffRoles(branchId, row!.staff_id, body as StaffRolesBody, role, m)
           : await deactivateStaff(branchId, row!.staff_id, body as DeactivateStaffBody, role, m);
     const code = !r.ok && 'problem' in r ? r.problem.code : null;
-    if (code === 'PHONE_INVALID' || code === 'STAFF_PHONE_TAKEN') {
+    if (code === 'PHONE_INVALID' || code === 'STAFF_PHONE_TAKEN' || code === 'PHONE_IS_CLIENT') {
       setStep('form');
     } else if (code !== null && DEAD.includes(code)) {
       setDead(true);
@@ -118,10 +111,11 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
 
   const next = () => {
     if (mode === 'add') {
-      const badName = !names.ok;
+      // D466: a staff member is added with the phone and the roles; a name is optional, and one that is typed keeps its letter rule.
+      const badName = names.heError !== null || names.enError !== null;
       const badPhone = e164 === null;
       const badRoles = selected.length === 0;
-      setNameShown(names);
+      setNameShown({ ...names, missing: false });
       setPhoneError(badPhone);
       setRolesError(badRoles);
       if (badName || badPhone || badRoles) return;
@@ -143,7 +137,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
     if (dead || (mode !== 'add' && cur === null)) return;
     const body: Body =
       mode === 'add'
-        ? { ...(names.name_he !== null ? { name_he: names.name_he } : {}), ...(names.name_en !== null ? { name_en: names.name_en } : {}), phone_e164: e164!, ...(form ? { form_of_address: form } : {}), roles: sortRoles(selected) as CreateStaffBody['roles'] }
+        ? { ...(names.name_he !== null ? { name_he: names.name_he } : {}), ...(names.name_en !== null ? { name_en: names.name_en } : {}), phone_e164: e164!, roles: sortRoles(selected) as CreateStaffBody['roles'] }
         : mode === 'roles'
           ? { add: diff.add, remove: diff.remove, reason: trimmedReason, expected_version: cur!.version }
           : { reason: trimmedReason, expected_version: cur!.version };
@@ -163,7 +157,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const title = t(mode === 'add' ? 'staff.addTitle' : mode === 'roles' ? 'staff.changeRoles' : 'staff.removeTitle');
   const summary =
     mode === 'add'
-      ? t('staff.confirmAdd', { name: shownName(names.name_he, names.name_en, lang), phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
+      ? t('staff.confirmAdd', { name: shownName(names.name_he, names.name_en, lang) || t('person.noName'), phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
       : mode === 'remove'
         ? t('staff.confirmRemove', { name: person })
         : '';
@@ -223,6 +217,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
                   onHe={(v) => (setNameHe(v), setNameShown(null))}
                   onEn={(v) => (setNameEn(v), setNameShown(null))}
                   shown={nameShown}
+                  hint={false}
                 />
                 <TextField
                   label={t('staff.phone')}
@@ -237,16 +232,6 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
                   }}
                   {...(phoneError ? { error: failureText(PHONE_BAD) } : {})}
                 />
-                <div className="st-choice" role="group" aria-label={t('account.form.label')}>
-                  <p className="appt-lead">{t('account.form.label')}</p>
-                  <div className="chip-row">
-                    {FORMS.map(([value, key]) => (
-                      <button key={value} type="button" className="chip" data-form={value} aria-pressed={form === value} onClick={() => setForm(form === value ? null : value)}>
-                        {t(key)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </>
             ) : (
               <p className="st-person">{person}</p>

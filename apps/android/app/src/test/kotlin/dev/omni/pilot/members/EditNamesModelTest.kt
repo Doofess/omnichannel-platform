@@ -18,6 +18,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -35,10 +36,17 @@ class EditNamesModelTest {
 
     private fun saved(version: Int = 4) = Answer.ok(MemberPageFixtures.json(version = version, nameHe = "דנה", nameEn = "Dana"))
 
+    // 2026-06-15 12:00 in Asia/Jerusalem.
+    private val today = java.time.ZonedDateTime.of(2026, 6, 15, 12, 0, 0, 0, dev.omni.pilot.calendar.JerusalemTime.ZONE).toInstant().toEpochMilli()
+
     private fun model(onConflict: suspend () -> Boolean = { reloads++; true }) = EditNamesModel(
         fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(),
-        { current?.let { NamesSubject.Member(it) } }, onConflict, newKey = { "key-${keys++}" },
+        { current?.let { NamesSubject.Member(it) } }, onConflict, newKey = { "key-${keys++}" }, clock = { today },
     )
+
+    private val details = "/branches/b1/members/m1/details"
+
+    private fun detailsBody(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("PATCH", details)[i].body).jsonObject
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("PATCH", path)[i].body).jsonObject
 
@@ -108,6 +116,114 @@ class EditNamesModelTest {
         m.setNameEn("Danny")
         assertTrue(m.confirm())
         assertEquals(K.FEEDBACK_NAMES, Feedback.message.value)
+    }
+
+    @Test fun `edit details dialog sends names then details with one expected_version chain`() = runBlocking {
+        fake.on("PATCH", path, saved(version = 4))
+        fake.on("PATCH", details, Answer.ok(MemberPageFixtures.json(version = 5, nameHe = "דנה", nameEn = "Danny", gender = "female", birthDate = "2000-06-15")))
+        val m = model()
+        m.setNameEn("Danny")
+        m.setGender("female")
+        m.setBirthDate("15/06/2000")
+        assertTrue(m.confirm())
+        assertEquals("names first, with the page's version", "3", body()["expected_member_version"]!!.jsonPrimitive.content)
+        assertEquals("details second, with the version the names call answered", "4", detailsBody()["expected_version"]!!.jsonPrimitive.content)
+        assertEquals("female", detailsBody()["gender"]!!.jsonPrimitive.content)
+        assertEquals("2000-06-15", detailsBody()["birth_date"]!!.jsonPrimitive.content)
+        assertEquals("${key(0)}:details", fake.requestsTo("PATCH", details)[0].headers["idempotency-key"])
+        assertFalse("no email in an edit of another person", "email" in detailsBody())
+        assertFalse("no home address in an edit of another person", "home_address" in detailsBody())
+    }
+
+    @Test fun `only names changed sends no details call`() = runBlocking {
+        fake.on("PATCH", path, saved())
+        val m = model()
+        m.setNameEn("Danny")
+        assertTrue(m.confirm())
+        assertTrue(fake.requestsTo("PATCH", details).isEmpty())
+    }
+
+    @Test fun `only the details changed sends no names call, with the member's own version`() = runBlocking {
+        fake.on("PATCH", details, Answer.ok(MemberPageFixtures.json(version = 4, gender = "male")))
+        val m = model()
+        m.setGender("male")
+        assertTrue(m.confirm())
+        assertTrue(fake.requestsTo("PATCH", path).isEmpty())
+        assertEquals("3", detailsBody()["expected_version"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `nothing changed closes without a call`() = runBlocking {
+        val m = model()
+        assertTrue(m.confirm())
+        assertTrue(fake.requests.isEmpty())
+    }
+
+    @Test fun `a member registered without a name can still get a gender`() = runBlocking {
+        current = MemberPageFixtures.member(version = 3)
+        fake.on("PATCH", details, Answer.ok(MemberPageFixtures.json(version = 4, gender = "other")))
+        val m = model()
+        m.setGender("other")
+        assertTrue(m.confirm())
+        assertTrue("names were not checked: they did not change", fake.requestsTo("PATCH", path).isEmpty())
+        assertFalse(m.state.value.missing)
+    }
+
+    @Test fun `clearing the gender and the birth date sends explicit nulls`() = runBlocking {
+        current = MemberPageFixtures.member(version = 3, nameHe = "דנה", nameEn = "Dana", gender = "female", birthDate = "2000-06-15")
+        fake.on("PATCH", details, Answer.ok(MemberPageFixtures.json(version = 4)))
+        val m = model()
+        assertEquals("female", m.state.value.gender)
+        assertEquals("15/06/2000", m.state.value.birthDate)
+        m.setGender("female")
+        m.setBirthDate("")
+        assertNull(m.state.value.gender)
+        assertTrue(m.confirm())
+        assertEquals(JsonNull, detailsBody()["gender"])
+        assertEquals(JsonNull, detailsBody()["birth_date"])
+    }
+
+    @Test fun `a bad birth date is refused with its key and sends nothing`() = runBlocking {
+        val m = model()
+        m.setBirthDate("15/06/2027")
+        assertFalse(m.confirm())
+        assertEquals(K.DETAILS_BIRTH_DATE_INVALID, m.state.value.birthError)
+        m.setBirthDate("15/06")
+        assertFalse(m.confirm())
+        assertEquals(K.DETAILS_BIRTH_DATE_INVALID, m.state.value.birthError)
+        assertTrue(fake.requests.isEmpty())
+    }
+
+    @Test fun `a conflict on the details call reloads and keeps the input`() = runBlocking {
+        fake.on("PATCH", details, Answer.problem(409, "VERSION_CONFLICT"))
+        val m = model { reloads++; current = MemberPageFixtures.member(version = 6, nameHe = "דנה", nameEn = "Dana"); true }
+        m.setGender("male")
+        assertFalse(m.confirm())
+        assertEquals(1, reloads)
+        assertEquals("VERSION_CONFLICT", m.state.value.error)
+        assertEquals("male", m.state.value.gender)
+    }
+
+    @Test fun `a staff row sends names then details to the staff endpoints`() = runBlocking {
+        val np = "/branches/b1/staff/s1/names"
+        val dp = "/branches/b1/staff/s1/details"
+        fake.on("PATCH", np, Answer.ok(StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 3)))
+        fake.on("PATCH", dp, Answer.ok(StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 4, gender = "female", birthDate = "1990-01-31")))
+        val row = dev.omni.pilot.api.OmniJson.json.decodeFromString(
+            dev.omni.pilot.api.model.StaffRow.serializer(), StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 2, nameHe = "נועה"),
+        )
+        val m = EditNamesModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(),
+            { NamesSubject.Staff(row) }, { true }, newKey = { "key-${keys++}" }, clock = { today },
+        )
+        m.setNameEn("Noa")
+        m.setGender("female")
+        m.setBirthDate("31/01/1990")
+        assertTrue(m.confirm())
+        val d = Json.parseToJsonElement(fake.requestsTo("PATCH", dp)[0].body).jsonObject
+        assertEquals("3", d["expected_version"]!!.jsonPrimitive.content)
+        assertEquals("female", d["gender"]!!.jsonPrimitive.content)
+        assertEquals("1990-01-31", d["birth_date"]!!.jsonPrimitive.content)
+        assertEquals(setOf("gender", "birth_date", "expected_version"), d.keys)
     }
 
     @Test fun `a staff row sends expected_version`() = runBlocking {

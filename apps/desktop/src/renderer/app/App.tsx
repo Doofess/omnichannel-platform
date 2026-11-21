@@ -7,7 +7,7 @@ import { salesPowers, seesSales } from '@omni/client-core/sales';
 import { staffPowers } from '@omni/client-core/staff';
 import type { SessionEndReason } from '../../shared/bridge';
 import { AuthCard } from '../auth/AuthCard';
-import { FormOfAddress } from '../auth/FormOfAddress';
+import { DetailsForm } from '../auth/DetailsForm';
 import { desktopRoute } from '../auth/gate';
 import { IdleWarning } from '../auth/IdleWarning';
 import { Pending } from '../auth/Pending';
@@ -313,8 +313,8 @@ function Gate({ g }: { g: GateState }) {
     case 'set-pin':
       screen = g.accountId ? <SetPin accountId={g.accountId} onDone={g.pinDone} onSignOut={() => void bridge.auth.signOut()} /> : null;
       break;
-    case 'form-of-address':
-      screen = me ? <FormOfAddress me={me} /> : null;
+    case 'details':
+      screen = me ? <DetailsForm me={me} /> : null;
       break;
     case 'pending':
       screen = <Pending />;

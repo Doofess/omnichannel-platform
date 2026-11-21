@@ -59,22 +59,36 @@ const read = (world: BookingWorld, actor: Actor, role: string, id: string) =>
 
 describe('register', () => {
   const staff = (): [string, Actor][] => [
-    ['trainer', w.trainerA],
-    ['consultant', w.consultant],
     ['receptionist', w.receptionist],
     ['manager', w.manager],
   ];
 
-  it('each staff role (trainer, consultant, receptionist, manager) registers a phone: 201, inactive, not bookable, registered (D094, D220)', async () => {
+  it('a trainer and a consultant are refused with STAFF_GRANT_REQUIRED and no member is created (D466)', async () => {
+    for (const [role, actor] of [['trainer', w.trainerA], ['consultant', w.consultant]] as [string, Actor][]) {
+      const phone = randomPhone();
+      expectProblem(await register(w, actor, role, { display_name: `New ${role}`, client_number: num(), phone_e164: phone }), 403, 'STAFF_GRANT_REQUIRED');
+      const n = (await owner`select count(*)::int as n from app.member_records where branch_id = ${w.b.branchId} and phone_e164 = ${phone}`)[0]!['n'];
+      expect(n, role).toBe(0);
+    }
+  });
+
+  it('form_of_address in the body is 400 INVALID_REQUEST (D464) and no member is created', async () => {
+    const phone = randomPhone();
+    expectProblem(await register(w, w.receptionist, 'receptionist', { display_name: 'New', client_number: num(), phone_e164: phone, form_of_address: 'feminine' }), 400, 'INVALID_REQUEST');
+    const n = (await owner`select count(*)::int as n from app.member_records where branch_id = ${w.b.branchId} and phone_e164 = ${phone}`)[0]!['n'];
+    expect(n).toBe(0);
+  });
+
+  it('each registering staff role (receptionist, manager) registers a phone: 201, inactive, not bookable, registered (D094, D220, D466)', async () => {
     for (const [role, actor] of staff()) {
       const phone = randomPhone();
-      const res = await register(w, actor, role, { display_name: `  New ${role}  `, client_number: num(), phone_e164: phone, form_of_address: 'feminine' });
+      const res = await register(w, actor, role, { display_name: `  New ${role}  `, client_number: num(), phone_e164: phone });
       expect(res.status, JSON.stringify(res.body)).toBe(201);
       const m = res.body['data'];
       expect(m).toMatchObject({
         branch_id: w.b.branchId,
         display_name: `New ${role}`,
-        form_of_address: 'feminine',
+        form_of_address: null,
         phone_e164: phone,
         active: false,
         bookable: false,
@@ -122,11 +136,14 @@ describe('register', () => {
     );
   });
 
-  it('the same phone twice is PHONE_ALREADY_REGISTERED (also for a trainer who cannot see the first member)', async () => {
+  // Before D466 a trainer, who cannot see the first member, also got PHONE_ALREADY_REGISTERED. A trainer no longer registers
+  // (the refusal is the grant answer, so a refused role cannot probe for a registered phone), and every registrar sees
+  // all members, so the case now covers a second registrar and the refused trainer.
+  it('the same phone twice is PHONE_ALREADY_REGISTERED; a trainer is refused, not told the phone is taken', async () => {
     const phone = randomPhone();
     expect((await register(w, w.receptionist, 'receptionist', { display_name: 'First', client_number: num(), phone_e164: phone })).status).toBe(201);
     expectProblem(await register(w, w.manager, 'manager', { display_name: 'Second dup', client_number: num(), phone_e164: phone }), 409, 'PHONE_ALREADY_REGISTERED');
-    expectProblem(await register(w, w.trainerB, 'trainer', { display_name: 'Third dup', client_number: num(), phone_e164: phone }), 409, 'PHONE_ALREADY_REGISTERED');
+    expectProblem(await register(w, w.trainerB, 'trainer', { display_name: 'Third dup', client_number: num(), phone_e164: phone }), 403, 'STAFF_GRANT_REQUIRED');
     const n = (await owner`select count(*)::int as n from app.member_records where branch_id = ${w.b.branchId} and phone_e164 = ${phone}`)[0]!['n'];
     expect(n).toBe(1);
     // the losing attempts left no customer behind
@@ -302,11 +319,11 @@ describe('read', () => {
       membership_expires_on: null,
       admission_state: 'registered',
       assigned_trainer: { staff_id: w.trainerA.staffId, display_name: trainerName },
-      credit: { available: left, expired_unused: 0, override_consumptions: 0 },
+      credit: { available: left, expired_unused: 0, override_consumptions: 0, bought: true },
       // plan 15: no partner, and the couples credit is a separate (empty) figure
       couple_id: null,
       partner: null,
-      couples_credit: { available: 0, expired_unused: 0, override_consumptions: 0 },
+      couples_credit: { available: 0, expired_unused: 0, override_consumptions: 0, bought: false },
     });
     expectProblem(await read(w, w.mA, 'member', w.mOther.memberId), 404, 'NOT_FOUND');
     expectProblem(await read(w, w.mA, 'member', randomUUID()), 404, 'NOT_FOUND');
@@ -356,6 +373,6 @@ describe('read', () => {
     await seedPackage(w.b, w.mNone.memberId, { count: 4, expiresOn: '2027-01-04' });
     const res = await read(w, w.manager, 'manager', w.mNone.memberId);
     expect(res.status).toBe(200);
-    expect(res.body['data']['credit']).toEqual({ available: 4, expired_unused: 3, override_consumptions: 0 });
+    expect(res.body['data']['credit']).toEqual({ available: 4, expired_unused: 3, override_consumptions: 0, bought: true });
   });
 });

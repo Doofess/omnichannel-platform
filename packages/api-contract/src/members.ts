@@ -3,6 +3,7 @@ import { TraineeColourSchema } from './colours.js';
 import { PHONE_E164 } from './requests.js';
 import { OkList } from './envelope.js';
 import { NAME_MAX } from './names.js';
+import { Gender } from './details.js';
 
 // Member administration (plan 14). Request schemas are strict, responses tolerant (see envelope.ts).
 
@@ -11,7 +12,6 @@ const open = <const T extends readonly [string, ...string[]]>(known: T) => z.uni
 export const MEMBER_ADMISSION_STATES = ['registered', 'revoked'] as const;
 /** The gym's own member number (D286, D305): 4 or 5 digits, leading zeros kept, so always text. */
 export const CLIENT_NUMBER = /^[0-9]{4,5}$/;
-const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
 /** One name field of a person (L16): trimmed, 1 to NAME_MAX characters. The letter rule is checked by hand (NAME_INVALID). */
 export const PersonName = z.string().trim().min(1).max(NAME_MAX);
 
@@ -19,6 +19,7 @@ export const MemberCredit = z.object({
   available: z.number().int(),
   expired_unused: z.number().int(),
   override_consumptions: z.number().int(),
+  bought: z.boolean(),
 });
 export type MemberCredit = z.output<typeof MemberCredit>;
 
@@ -36,6 +37,10 @@ export const CouplePartner = z.object({
   couples_available: z.number().int().nullable().optional(),
 });
 export type CouplePartner = z.output<typeof CouplePartner>;
+
+/** Signed read links for one member's photo; `small_url` is null when the picture has no small version (D429). */
+export const MemberPhoto = z.object({ url: z.string(), small_url: z.string().nullable(), expires_at: z.string() });
+export type MemberPhoto = z.output<typeof MemberPhoto>;
 
 /**
  * A member as the actor may see them. `credit` is null for a receptionist and for a trainer who is not the member's
@@ -88,11 +93,58 @@ export const Member = z.object({
    * condition as `trainee_colour` and only while the member has a live couple (`couple_id` not null).
    */
   couple_colour: TraineeColourSchema.optional(),
+  /**
+   * The details of D464-D467, last so that the generated Kotlin constructor keeps its order, and all optional so that an
+   * older body still parses. `gender` and `age` go to every staff viewer who can see the member and to the member
+   * themself; `age` is whole years on the request's local date (Asia/Jerusalem), never stored. `birth_date` (YYYY-MM-DD)
+   * and `email` go only to staff who may edit the member's names (a trainer only for their own trainees) and to the member
+   * themself: elsewhere the keys are left out, not null, so a client cannot tell hidden from empty.
+   */
+  gender: z.string().nullable().optional(),
+  age: z.number().int().nullable().optional(),
+  birth_date: z.string().optional(),
+  email: z.string().optional(),
+  /**
+   * The member's own photo (D464), signed links. Only the member reading themself gets the key (null when there is no
+   * photo, or left out when the photo exists but its links could not be made now); every other viewer, staff included,
+   * gets it left out. Staff read photos through `GET /members/photos`. Last, after the details.
+   */
+  photo: MemberPhoto.nullable().optional(),
 });
 export type Member = z.output<typeof Member>;
 
 export const MemberList = OkList(Member);
 export type MemberList = z.output<typeof MemberList>;
+
+/** The most member ids one `GET /members/photos` call takes. */
+export const MEMBER_PHOTOS_MAX = 50;
+
+/**
+ * `PUT /members/me/photo`, acting role `member`: the member's own photo, or null to remove it. `photo_media_id` is a
+ * pending upload of purpose `member_photo` made by this member; the small version is read from the database, never named.
+ */
+export const MemberPhotoBody = z.strictObject({
+  photo_media_id: z.guid().nullable(),
+  expected_version: z.number().int().min(0),
+});
+export type MemberPhotoBody = z.output<typeof MemberPhotoBody>;
+
+/** `GET /members/photos?ids=`: 1 to 50 member ids, comma separated; repeated ids count towards the 50. */
+export const MemberPhotosQuery = z.strictObject({
+  ids: z
+    .string()
+    .refine((v) => {
+      const parts = v.split(',');
+      return parts.length >= 1 && parts.length <= MEMBER_PHOTOS_MAX && parts.every((p) => z.guid().safeParse(p).success);
+    }, `Must be 1 to ${MEMBER_PHOTOS_MAX} member ids separated by commas.`),
+});
+export type MemberPhotosQuery = z.output<typeof MemberPhotosQuery>;
+
+/** One member's photo links; a member without a photo has no entry. */
+export const MemberPhotoEntry = MemberPhoto.extend({ member_id: z.string() });
+export type MemberPhotoEntry = z.output<typeof MemberPhotoEntry>;
+export const MemberPhotoList = OkList(MemberPhotoEntry);
+export type MemberPhotoList = z.output<typeof MemberPhotoList>;
 
 /**
  * The phone is checked by hand first (a malformed number is PHONE_INVALID), then the client number (CLIENT_NUMBER_INVALID);
@@ -104,9 +156,15 @@ export const RegisterMemberBody = z.strictObject({
   display_name: z.string().trim().min(1).max(120).optional(),
   phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
   client_number: z.string().regex(CLIENT_NUMBER, 'Must be 4 or 5 digits.'),
-  form_of_address: FORM_OF_ADDRESS.optional(),
   name_he: PersonName.optional(),
   name_en: PersonName.optional(),
+  /**
+   * Optional at registration (D466). The rules are applied by hand (DETAILS_INVALID): a birth date is a real date from
+   * 1900-01-01 to today in Asia/Jerusalem, an email matches the shared email rule. A gender sets the form of address (D464).
+   */
+  gender: Gender.optional(),
+  birth_date: z.string().optional(),
+  email: z.string().optional(),
 });
 export type RegisterMemberBody = z.output<typeof RegisterMemberBody>;
 
@@ -203,6 +261,19 @@ export const UpdateMemberNamesBody = z.strictObject({
   expected_member_version: z.number().int().min(1),
 });
 export type UpdateMemberNamesBody = z.output<typeof UpdateMemberNamesBody>;
+
+/**
+ * Change a member's gender and birth date (D467): members.edit_names, a trainer only for their own trainees. Both fields
+ * are sent; null clears one. There is no `email`: after registration only the client changes it, in Settings, so the
+ * strict body refuses the key (INVALID_REQUEST). A birth date that is not a real date from 1900-01-01 to today in
+ * Asia/Jerusalem is DETAILS_INVALID, checked by hand. `expected_version` is the member card's `version`.
+ */
+export const UpdateMemberDetailsBody = z.strictObject({
+  gender: Gender.nullable(),
+  birth_date: z.string().nullable(),
+  expected_version: z.number().int().min(1),
+});
+export type UpdateMemberDetailsBody = z.output<typeof UpdateMemberDetailsBody>;
 
 /**
  * Enter a purchased package (D101). A `personal` or `couples` entry is sold from the branch price list (plan 31): it names

@@ -433,9 +433,9 @@ class CertificatesTest {
 
     // A pick that comes back before the card is loaded (task 8b) ----------------------------------------------------
 
-    private fun unloaded(json: String = cardJson(), role: ActingRole = ActingRole.trainer): CardEditModel {
+    private fun unloaded(json: String = cardJson(), role: ActingRole = ActingRole.trainer, actor: String = "s1"): CardEditModel {
         h.fake.on("GET", cardPath(), cardAnswer(json))
-        return h.model(h.acting(role, "s1"))
+        return h.model(h.acting(role, actor))
     }
 
     @Test fun `a certificate chosen before the card loads is prepared once it does`() {
@@ -494,8 +494,8 @@ class CertificatesTest {
         assertTrue(h.leftovers().isEmpty())
     }
 
-    @Test fun `a held pick of a receptionist owner is refused at replay`() {
-        val m = unloaded(role = ActingRole.receptionist)
+    @Test fun `a held pick of someone who may not upload is refused at replay`() {
+        val m = unloaded(role = ActingRole.receptionist, actor = "s9")
         m.certificatePicked(h.capture(), pdf = false)
         runBlocking { m.load() }
         assertNull(m.state.value.certificateDraft)
@@ -515,9 +515,9 @@ class CertificatesTest {
         waitFor(what = "the prepared PDF") { m.state.value.certificateDraft?.prepared != null }
     }
 
-    @Test fun `a receptionist owner cannot add, and twelve certificates is the limit`() {
+    @Test fun `a receptionist who is not the owner cannot add, and twelve certificates is the limit`() {
         h.fake.on("GET", cardPath(), cardAnswer(three()))
-        val r = h.model(h.acting(ActingRole.receptionist, "s1")).also { runBlocking { it.load() } }
+        val r = h.model(h.acting(ActingRole.receptionist, "s9")).also { runBlocking { it.load() } }
         r.certificatePicked(h.gallery(), pdf = false)
         assertNull(r.state.value.certificateDraft)
         assertFalse(r.state.value.preparing)
@@ -530,9 +530,16 @@ class CertificatesTest {
         assertTrue(h.leftovers().isEmpty())
     }
 
-    @Test fun `a receptionist owner cannot rename, move or remove a certificate (ruling 2)`() {
+    @Test fun `a receptionist owner can add a certificate to their own card`() {
         h.fake.on("GET", cardPath(), cardAnswer(three()))
         val r = h.model(h.acting(ActingRole.receptionist, "s1")).also { runBlocking { it.load() } }
+        r.certificatePicked(h.gallery(), pdf = false)
+        waitFor(what = "the prepared certificate") { r.state.value.certificateDraft?.prepared != null }
+    }
+
+    @Test fun `a receptionist who is not the owner cannot rename, move or remove a certificate`() {
+        h.fake.on("GET", cardPath(), cardAnswer(three()))
+        val r = h.model(h.acting(ActingRole.receptionist, "s9")).also { runBlocking { it.load() } }
         h.fake.on("PATCH", certPath("c2"), answerWith(cert("c1", 1, 5), cert("c2", 2, 8), cert("c3", 3, 9)))
         h.fake.on("POST", certPath("c2", "/remove"), answerWith(cert("c1", 1, 5), cert("c3", 2, 10)))
         r.renameCertificate("c2", "New")

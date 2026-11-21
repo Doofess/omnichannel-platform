@@ -182,6 +182,22 @@ class StaffScreenTest {
         assertEquals(K.FEEDBACK_STAFF_ADDED, Feedback.message.value)
     }
 
+    @Test fun `the add confirmation of a person with no name says no name yet, not none in brackets`() {
+        fake.on("GET", STAFF, list)
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-add") }
+        tap("staff-add")
+        rule.waitUntil(5_000) { exists("staff-dialog") }
+        type("staff-phone", "050-123 4567")
+        tap("staff-chip-trainer")
+        tap("staff-next")
+        rule.waitUntil(5_000) { exists("staff-summary") }
+        val sentence = hebrew(K.STAFF_CONFIRM_ADD, "name" to hebrew(K.PERSON_NO_NAME), "phone" to "050-123-4567", "roles" to role("trainer"))
+        assertTrue(sentence, within("staff-summary", sentence))
+        // The names line under it keeps the "none" word.
+        assertTrue(within("staff-summary", hebrew(K.NAMES_CONFIRM, "he" to hebrew(K.NAMES_NONE), "en" to hebrew(K.NAMES_NONE))))
+    }
+
     @Test fun `change roles keeps Continue off until something changed, then confirms the diff`() {
         fake.on("GET", STAFF, list)
         fake.on("POST", "$STAFF/s2/roles", Answer.ok(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer", "consultant"), version = 2)))
@@ -337,5 +353,32 @@ class StaffScreenTest {
         tap("edit-names-confirm")
         rule.waitUntil(5_000) { fake.requestsTo("PATCH", "$STAFF/s2/names").isNotEmpty() }
         assertTrue(fake.requestsTo("PATCH", "$STAFF/s2/names")[0].body.contains("\"expected_version\":5"))
+    }
+
+    @Test fun `the staff edit form has no email or home address field`() {
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 5, nameHe = "אבי")))
+        show(ActingRole.vice_manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-names").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("edit-names-dialog") }
+        assertTrue(exists("edit-details-gender-male") && exists("edit-details-birth-date"))
+        assertFalse(exists("edit-details-email"))
+        assertFalse(exists("edit-details-address"))
+    }
+
+    @Test fun `staff edit sends gender and birth date to the details endpoint`() {
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 5, nameHe = "אבי")))
+        fake.on("PATCH", "$STAFF/s2/details", Answer.ok(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 6, gender = "male", birthDate = "1990-01-31")))
+        show(ActingRole.vice_manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-names").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("edit-names-dialog") }
+        tap("edit-details-gender-male")
+        type("edit-details-birth-date", "31011990")
+        tap("edit-names-confirm")
+        rule.waitUntil(5_000) { fake.requestsTo("PATCH", "$STAFF/s2/details").isNotEmpty() }
+        val body = fake.requestsTo("PATCH", "$STAFF/s2/details")[0].body
+        assertTrue(body, body.contains("\"gender\":\"male\"") && body.contains("\"birth_date\":\"1990-01-31\"") && body.contains("\"expected_version\":5"))
+        assertTrue("no names call when the names did not change", fake.requestsTo("PATCH", "$STAFF/s2/names").isEmpty())
     }
 }

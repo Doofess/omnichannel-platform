@@ -1,16 +1,19 @@
 import type { Member } from '@omni/api-contract';
-import { formatPhone } from '@omni/client-core';
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useT } from '../app/Providers';
+import { useExpiryReload } from '../branch/useBranch';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { fetchMembers } from '../appointments/api';
-import type { ActingRole } from './api';
+import { memberPhotos, type ActingRole } from './api';
 import { keepMemberList, memberListGeneration, memberListKey, readMemberList, removeMemberList } from './listCache';
+import { MemberCard, type MemberPhotoEntry } from './MemberCard';
 
 const DEBOUNCE_MS = 250;
+/** The photos call takes at most 50 ids. */
+const PHOTO_IDS = 50;
 
 /**
  * The members list (phone `MembersScreen`). A trainer's list opens narrowed to their own trainees with a switch for
@@ -56,6 +59,9 @@ export function MemberList({
   const [failure, setFailure] = useState<Failure | null>(null);
   const [active, setActive] = useState(-1);
   const seq = useRef(0);
+  const [photos, setPhotos] = useState<Record<string, MemberPhotoEntry>>({});
+  // The ids the photos call was already made for (answered or in flight); a failed call takes its ids back out.
+  const askedPhotos = useRef(new Set<string>());
 
   useEffect(() => {
     const id = setTimeout(() => setSearch(text.trim()), DEBOUNCE_MS);
@@ -87,6 +93,8 @@ export function MemberList({
     if (shownFor.current !== owner) {
       shownFor.current = owner;
       shownList.current = null;
+      askedPhotos.current = new Set();
+      setPhotos({});
       setMembers(null);
     }
     if (waiting) {
@@ -151,6 +159,45 @@ export function MemberList({
       setNext(r.data.page?.has_more ? (r.data.page.next_cursor ?? null) : null);
     }
   };
+
+  // Photos (D471): one call per loaded page for the ids not asked yet, 50 at most per call. A failed call leaves the cards
+  // without photos and takes its ids back out, so the next change of the list asks again; the list itself is never affected.
+  const askPhotos = useCallback(
+    (ids: string[]) => {
+      for (let i = 0; i < ids.length; i += PHOTO_IDS) {
+        const chunk = ids.slice(i, i + PHOTO_IDS);
+        const forOwner = shownFor.current;
+        const asked = askedPhotos.current;
+        for (const id of chunk) asked.add(id);
+        void memberPhotos(branchId, chunk, role).then(
+          (r) => {
+            if (forOwner !== shownFor.current || asked !== askedPhotos.current) return;
+            if (!r.ok) {
+              for (const id of chunk) asked.delete(id);
+              return;
+            }
+            setPhotos((prev) => ({ ...prev, ...Object.fromEntries(r.data.data.map((p) => [p.member_id, p])) }));
+          },
+          () => {
+            for (const id of chunk) asked.delete(id);
+          },
+        );
+      }
+    },
+    [branchId, role],
+  );
+  useEffect(() => {
+    if (!members) return;
+    const unasked = members.map((m) => m.id).filter((id) => !askedPhotos.current.has(id));
+    if (unasked.length > 0) askPhotos(unasked);
+  }, [members, askPhotos]);
+  // A link the storage no longer honours: read the photos of the rows on screen again (at most once per cooldown).
+  const photoExpired = useExpiryReload(
+    useCallback(() => {
+      askedPhotos.current = new Set();
+      if (members) askPhotos(members.map((m) => m.id));
+    }, [members, askPhotos]),
+  );
 
   const list = waiting ? [] : (members ?? []);
   const optionId = (i: number) => `${listId}-${i}`;
@@ -222,15 +269,11 @@ export function MemberList({
             aria-selected={m.id === selectedId}
             data-active={i === active || undefined}
             data-inactive={!m.active || undefined}
+            data-member-id={m.id}
             className="ml-option"
             onClick={() => onPick(m)}
           >
-            <span className="ml-name">{m.display_name}</span>
-            <bdi dir="ltr" className="ml-phone">
-              {formatPhone(m.phone_e164)}
-            </bdi>
-            {!m.active ? <span className="ml-tag">{t('appointments.memberInactive')}</span> : null}
-            {m.credit ? <span className="ml-meta">{t('appointments.workoutsLeft', { n: m.credit.available })}</span> : null}
+            <MemberCard member={m} photo={photos[m.id]} onPhotoExpired={photoExpired} />
           </li>
         ))}
       </ul>

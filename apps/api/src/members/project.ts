@@ -1,8 +1,8 @@
-import type { CouplePartner, Member } from '@omni/api-contract';
+import { ageOn, type CouplePartner, type Member } from '@omni/api-contract';
 import { DomainError, ROLE, creditSummary, memberActiveOn, type ColourKey, type FundingPackage } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
-import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
+import { hasPermission, seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
 import type { ActingRole, ActorContext, Tx } from '../db/client.js';
 import { memberDirectory, packageKindOf, type Viewer } from '../booking/load.js';
 import { timed } from '../obs/timing.js';
@@ -34,9 +34,17 @@ export type MemberCardRow = {
   consultant_id: string | null;
   consultant_name: string | null;
   couple_id: string | null;
+  /**
+   * The details of D464-D467, read raw: `projectMember` decides who gets which, and computes the age on the request's
+   * local date (never in SQL).
+   */
+  gender?: string | null;
+  birth_date?: string | null;
+  email?: string | null;
 };
 
 export const MEMBER_COLUMNS = sql`m.id::text as id, m.branch_id::text as branch_id, app.shown_name(c.name_he, c.name_en) as display_name, c.name_he, c.name_en, c.form_of_address,
+  c.gender, c.birth_date::text as birth_date, c.email,
   m.phone_e164, cn.client_number, m.active, m.membership_expires_on::text as membership_expires_on, m.admission_state,
   m.version::int as version, ta.trainer_staff_id::text as trainer_id,
   (select app.shown_name(s.name_he, s.name_en) from app.staff_members s where s.id = ta.trainer_staff_id) as trainer_name,
@@ -70,17 +78,34 @@ export type MemberViewer = 'staff' | 'member';
 export const viewerOf = (role: ActingRole): MemberViewer => (role === 'member' ? 'member' : 'staff');
 
 /**
+ * Whether the viewer also sees the member's birth date and email (D467, "As proposed"): the member themself, and staff who
+ * may edit the member's names (`members.edit_names`) within its reach, which for a trainer is their own current trainees.
+ * Gender and age are not decided here: every viewer who can read the member gets them. This is the one place that decides
+ * the two keys, for the list, the single read and every response that returns a Member.
+ */
+function seesPersonalDetails(viewer: Viewer, row: Pick<MemberCardRow, 'id' | 'trainer_id'>): boolean {
+  if (viewer.role === 'member') return viewer.memberId === row.id;
+  if (!hasPermission(viewer.role, 'members.edit_names')) return false;
+  if (viewer.role === ROLE.trainer) return viewer.staffId !== null && viewer.staffId === row.trainer_id;
+  return true;
+}
+
+/**
  * The wire body of a member; the credits are null where the actor may not see them. `partner` is the live partner's name,
  * which a member viewer gets only from app.member_partner() (D225). `client_number` is in the body only for a staff
- * viewer (D286): for a member the key is absent, not null.
+ * viewer (D286): for a member the key is absent, not null. `gender` and `age` (whole years on `today`, Asia/Jerusalem) go
+ * to every viewer; `birth_date` and `email` only where `seesPersonalDetails` holds, and otherwise the keys are left out.
  */
 export function projectMember(
   row: MemberCardRow,
   today: Temporal.PlainDate,
   credits: CreditPair,
   partner: CouplePartner | null,
-  viewer: MemberViewer,
+  actingViewer: Viewer,
 ): Member {
+  const viewer = viewerOf(actingViewer.role);
+  const birth = row.birth_date ?? null;
+  const personal = seesPersonalDetails(actingViewer, row);
   const expiry = row.membership_expires_on === null ? null : Temporal.PlainDate.from(row.membership_expires_on);
   return {
     id: row.id,
@@ -106,6 +131,10 @@ export function projectMember(
     couple_id: row.couple_id,
     partner,
     version: row.version,
+    gender: row.gender ?? null,
+    age: birth === null ? null : ageOn(birth, today.toString()),
+    ...(personal && birth !== null ? { birth_date: birth } : {}),
+    ...(personal && typeof row.email === 'string' ? { email: row.email } : {}),
   };
 }
 
@@ -182,7 +211,7 @@ export async function loadMemberViews(
             ...partner,
             couples_available: seesCredit(viewer, r) ? (credit.get(partner.member_id)?.couplesCredit?.available ?? null) : null,
           };
-    return projectMember(r, today, pair, shown, viewerOf(viewer.role));
+    return projectMember(r, today, pair, shown, viewer);
   });
 }
 
@@ -269,6 +298,7 @@ async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDat
         available: s.available,
         expired_unused: s.expiredUnused,
         override_consumptions: overrideCount.get(`${id}:${kind}`) ?? 0,
+        bought: s.bought,
       };
     };
     out.set(id, {

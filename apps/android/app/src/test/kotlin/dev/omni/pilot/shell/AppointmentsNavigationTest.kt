@@ -389,8 +389,8 @@ class AppointmentsNavigationTest {
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("home-members") }
         rule.onNodeWithTag("home-members").performClick()
-        rule.waitUntil(5_000) { exists("member-m1") }
-        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-card-m1") }
+        rule.onNodeWithTag("member-card-m1").performClick()
         rule.waitUntil(5_000) { exists("member-page") }
     }
 

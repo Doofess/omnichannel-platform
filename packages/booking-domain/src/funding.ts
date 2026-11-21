@@ -57,21 +57,23 @@ export function selectFundingPackage(
   return { ok: true, packageId: first.id };
 }
 
-/** Remaining workouts split into usable today and unused on expired packages; expiry day is inclusive (D135). */
+/** Remaining workouts (and whether any package of the kind exists, used up or expired included) split into usable today and unused on expired packages; expiry day is inclusive (D135). */
 export function creditSummary(
   packages: readonly FundingPackage[],
   today: Temporal.PlainDate,
   kind: PackageKind = 'personal',
-): { available: number; expiredUnused: number } {
+): { available: number; expiredUnused: number; bought: boolean } {
   let available = 0;
   let expiredUnused = 0;
+  let bought = false;
   for (const p of packages) {
     if (p.kind !== kind) continue;
+    bought = true;
     const left = p.count - p.used;
     if (p.expiresOn !== null && Temporal.PlainDate.compare(p.expiresOn, today) < 0) expiredUnused += left;
     else available += left;
   }
-  return { available, expiredUnused };
+  return { available, expiredUnused, bought };
 }
 
 /** Both partners' couples funding (D205); each side is reported even when the other fails. */

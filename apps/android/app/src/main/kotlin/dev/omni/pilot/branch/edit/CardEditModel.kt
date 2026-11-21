@@ -72,6 +72,8 @@ data class CardEditState(
     val draft: CardDraft = CardDraft("", false, SOCIAL_PLATFORMS.map { LinkDraft(it, "") }),
     val viewer: CardViewer = CardViewer.Other,
     val mayUpload: Boolean = false,
+    /** The background control: the trainer, the consultant and `cards.manage`, never a receptionist or fitness manager on their own card. */
+    val mayBackground: Boolean = false,
     /** The server says pictures cannot be changed right now (`media_complete: false`); text still saves. */
     val mediaLocked: Boolean = false,
     /** A Save is out. */
@@ -142,7 +144,7 @@ private fun changesOf(s: CardEditState): Changes {
         phone = d.phoneVisible != (card.phone_visible ?: false),
         links = before != after,
         photo = d.photo.takeIf { pictures } ?: PictureSlot.Keep,
-        background = d.background.takeIf { pictures } ?: PictureSlot.Keep,
+        background = d.background.takeIf { pictures && s.mayBackground } ?: PictureSlot.Keep,
     )
 }
 
@@ -181,7 +183,8 @@ class CardEditModel(
     private val _state = MutableStateFlow(
         CardEditState(
             viewer = cardViewer(acting, staffId),
-            mayUpload = mayUploadCardFiles(acting.role, acting.staff),
+            mayUpload = mayUploadCardFiles(acting.role, acting.staff, owner = cardViewer(acting, staffId) == CardViewer.Owner),
+            mayBackground = mayUploadCardBackground(acting.role, acting.staff),
         ),
     )
     val state: StateFlow<CardEditState> = _state.asStateFlow()
@@ -329,7 +332,8 @@ class CardEditModel(
         else -> null
     }
 
-    private fun canChangePictures(s: CardEditState) = s.mayUpload && !s.mediaLocked && !s.working && s.card != null
+    private fun canChangePictures(s: CardEditState, slot: String) =
+        s.mayUpload && (slot != SLOT_BACKGROUND || s.mayBackground) && !s.mediaLocked && !s.working && s.card != null
 
     /** The phone has no camera app to open. */
     fun noCamera() = _state.update { it.copy(error = K.MEDIA_NO_CAMERA) }
@@ -348,7 +352,7 @@ class CardEditModel(
             if (purpose != null && holdLocked(HeldPick.Picture(slot, uri), replaced)) {
                 keep = true
                 false
-            } else if (closed || purpose == null || !canChangePictures(s) || s.preparing || s.cropping != null) {
+            } else if (closed || purpose == null || !canChangePictures(s, slot) || s.preparing || s.cropping != null) {
                 false
             } else {
                 _state.update { it.copy(preparing = true, error = null) }
@@ -456,7 +460,7 @@ class CardEditModel(
         var changed = false
         _state.update { s ->
             old.set(slotOf(s, slot))
-            changed = canChangePictures(s) && !s.preparing
+            changed = canChangePictures(s, slot) && !s.preparing
             if (changed) withSlot(s, slot, PictureSlot.Remove) else s
         }
         if (!changed) return

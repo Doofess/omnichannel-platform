@@ -17,7 +17,10 @@ describe('staff_members.phone_e164 (D167)', () => {
     const text = readFileSync(MIGRATION, 'utf8');
     const m = /-- backfill:begin\n([\s\S]*?)-- backfill:end/.exec(text);
     expect(m, 'the migration marks its backfill statement').not.toBeNull();
-    const backfill = m![1]!;
+    // The statement runs on this test's two rows only: over the whole table it would also copy the number of any other
+    // test's linked staff row with no phone, and D473 refuses a copy onto a number a client of the organization holds.
+    const stripped = m![1]!.trimEnd();
+    expect(stripped.endsWith(';'), 'the backfill is one statement').toBe(true);
     const b = await seedBranch();
     const phone = randomPhone();
     const accountId = await seedAccount();
@@ -33,7 +36,7 @@ describe('staff_members.phone_e164 (D167)', () => {
     try {
       await owner.begin(async (tx) => {
         await tx`update app.staff_members set phone_e164 = null where id in (${staffId}, ${unlinkedId})`;
-        await tx.unsafe(backfill);
+        await tx.unsafe(`${stripped.slice(0, -1)} AND sm.id IN ('${staffId}', '${unlinkedId}');`);
         const rows = await tx`select id, phone_e164 from app.staff_members where id in (${staffId}, ${unlinkedId})`;
         for (const r of rows) phones[r['id'] as string] = r['phone_e164'];
         throw new Rollback();

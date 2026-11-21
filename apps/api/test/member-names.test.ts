@@ -104,10 +104,16 @@ describe('registering a member with names', () => {
     expect(await storedNames(both.body['data']['id'])).toMatchObject({ name_he: HE, name_en: null });
   });
 
-  it('missing_both_is_name_invalid', async () => {
-    expectProblem(await register(w.receptionist, 'receptionist', {}), 400, 'NAME_INVALID');
-    expectProblem(await register(w.receptionist, 'receptionist', { name_he: '   ', name_en: '  ' }), 400, 'NAME_INVALID');
-    // a name in the wrong script is the same answer, and it comes before the client number is looked at
+  it('missing_both_registers_a_nameless_member_and_a_wrong_script_is_name_invalid', async () => {
+    // D466: a create may carry no name at all (the fields left out)
+    const res = await register(w.receptionist, 'receptionist', {});
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']['name_he']).toBeUndefined();
+    expect(res.body['data']['name_en']).toBeUndefined();
+    expect(await storedNames(res.body['data']['id'])).toMatchObject({ name_he: null, name_en: null });
+    // a name field that is sent but blank is still a field error of the body schema, as a blank display_name is
+    expectProblem(await register(w.receptionist, 'receptionist', { name_he: '   ', name_en: '  ' }), 400, 'INVALID_REQUEST');
+    // a name in the wrong script is NAME_INVALID, and it comes before the client number is looked at
     expectProblem(await register(w.receptionist, 'receptionist', { name_he: EN }), 400, 'NAME_INVALID');
     expectProblem(await register(w.receptionist, 'receptionist', { name_en: HE, client_number: '12' }), 400, 'NAME_INVALID');
     expectProblem(await register(w.receptionist, 'receptionist', { name_en: EN, client_number: '12' }), 400, 'CLIENT_NUMBER_INVALID');

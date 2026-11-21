@@ -6,13 +6,14 @@ import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.member
 import dev.omni.pilot.api.members
 import dev.omni.pilot.api.model.ActivityBody
-import dev.omni.pilot.api.model.FormOfAddress
+import dev.omni.pilot.api.model.Gender
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.RegisterMemberBody
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.registerMember
 import dev.omni.pilot.api.setMemberActivity
 import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.onboarding.normalizePhone
 import dev.omni.pilot.strings.K
@@ -20,8 +21,11 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.NAME_MAX
+import dev.omni.pilot.ui.PersonDetails
+import dev.omni.pilot.ui.birthDateToIso
 import dev.omni.pilot.ui.checkNames
 import dev.omni.pilot.ui.shownName
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -34,7 +38,8 @@ import kotlinx.coroutines.launch
 
 /**
  * What the register window holds. [clientNumberError] is the errorRef code shown under the client-number field (a local
- * check or the server's). [confirming] is the second step. [error] is an errorRef shown as a banner. [registered] is the
+ * check or the server's). [gender], [birthDate] (typed `DD/MM/YYYY`) and [email] are the optional "more details", with [birthError]
+ * and [emailError] their `details.*Invalid` keys. [confirming] is the second step. [error] is an errorRef shown as a banner. [registered] is the
  * member once the register write was answered: from then on register is never sent again. [activationFailed] says the
  * registration is saved but the follow-up activation was not done. [existing] is the duplicate-phone state (the window
  * offers the member already registered), [existingNotFound] says that member could not be listed.
@@ -44,7 +49,11 @@ data class RegisterMemberState(
     val nameEn: String = "",
     val phone: String = "",
     val clientNumber: String = "",
-    val form: String? = null,
+    val gender: String? = null,
+    val birthDate: String = "",
+    val email: String = "",
+    val birthError: String? = null,
+    val emailError: String? = null,
     val activateNow: Boolean = false,
     val heError: String? = null,
     val enError: String? = null,
@@ -64,11 +73,12 @@ data class RegisterMemberState(
 }
 
 private const val CLIENT_NUMBER_INVALID = "CLIENT_NUMBER_INVALID"
+private const val BAD_BIRTH = "bad"
 private val CLIENT_NUMBER = Regex("^[0-9]{4,5}$")
-private val FORMS = mapOf("masculine" to FormOfAddress.masculine, "feminine" to FormOfAddress.feminine, "prefer_not_to_say" to FormOfAddress.prefer_not_to_say)
 
 /**
- * The register window (plan 38, D094, D286, D345; port of the desktop `RegisterMemberDialog`): a form, a confirmation
+ * The register window (plan 38, D094, D286, D345, D466; port of the desktop `RegisterMemberDialog`): a form (phone and client number
+ * required; names, gender, birth date and email optional, a typed name still passes its letter rule), a confirmation
  * ([next], [confirm]), then up to two writes and a read.
  *
  * - Register and activate are two intents, each a [ConfirmedWrite]. Once register was answered the window keeps the answered
@@ -80,7 +90,8 @@ private val FORMS = mapOf("masculine" to FormOfAddress.masculine, "feminine" to 
  *   [closed] turns true (a trainer cannot read a member they do not train): the window closes with the feedback.
  * - One press at a time: a press while a write or that read is out does nothing, and a finished window sends nothing more.
  *
- * `PHONE_INVALID`, `CLIENT_NUMBER_INVALID` and `CLIENT_NUMBER_TAKEN` go back to the form and mark the field.
+ * `PHONE_INVALID`, `CLIENT_NUMBER_INVALID` and `CLIENT_NUMBER_TAKEN` go back to the form and mark the field. `PHONE_IS_STAFF`
+ * (D473) goes back with that error's text.
  * `PHONE_ALREADY_REGISTERED` goes back with the error and [openExisting].
  */
 class RegisterMemberModel(
@@ -90,6 +101,7 @@ class RegisterMemberModel(
     val mayActivate: Boolean,
     private val activationReason: () -> String,
     newKey: () -> String = ::newIdempotencyKey,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _state = MutableStateFlow(RegisterMemberState())
     val state: StateFlow<RegisterMemberState> = _state.asStateFlow()
@@ -164,10 +176,24 @@ class RegisterMemberModel(
     fun setClientNumber(text: String) =
         edit { it.copy(clientNumber = text.filter { c -> c in '0'..'9' }.take(5), clientNumberError = null, existing = false, existingNotFound = false, error = null) }
 
-    /** Picks the form of address; picking the chosen one again clears it (nothing chosen sends no field). */
-    fun setForm(form: String) {
-        if (form !in FORMS) return
-        edit { it.copy(form = if (it.form == form) null else form) }
+    /** Picks the gender; picking the chosen one again clears it (nothing chosen sends no field). */
+    fun setGender(value: String) {
+        if (value !in PersonDetails.GENDERS) return
+        edit { it.copy(gender = if (it.gender == value) null else value) }
+    }
+
+    fun setBirthDate(typed: String) = edit { it.copy(birthDate = typed, birthError = null) }
+
+    fun setEmail(text: String) = edit { it.copy(email = text.take(PersonDetails.EMAIL_MAX), emailError = null) }
+
+    private fun today(): String = Instant.ofEpochMilli(clock()).atZone(JerusalemTime.ZONE).toLocalDate().toString()
+
+    /** The birth date as ISO: null when blank, [BAD_BIRTH] when it is typed but not a real date up to today. */
+    private fun birthIso(typed: String): String? {
+        val t = typed.trim()
+        if (t.isEmpty()) return null
+        val iso = birthDateToIso(t) ?: return BAD_BIRTH
+        return if (PersonDetails.isBirthDate(iso, today())) iso else BAD_BIRTH
     }
 
     /** Ignored unless the acting role may activate (`members.activity`). */
@@ -183,11 +209,15 @@ class RegisterMemberModel(
         val names = checkNames(s.nameHe, s.nameEn)
         val badPhone = normalizePhone(s.phone.trim()) == null
         val badClient = !CLIENT_NUMBER.matches(s.clientNumber)
+        val badBirth = birthIso(s.birthDate) == BAD_BIRTH
+        val badEmail = s.email.isNotBlank() && !PersonDetails.isEmail(s.email)
+        val namesOk = names.heError == null && names.enError == null
         _state.update {
             it.copy(
-                heError = names.heError, enError = names.enError, namesMissing = names.missing, phoneError = badPhone, clientNumberError = if (badClient) CLIENT_NUMBER_INVALID else null,
+                heError = names.heError, enError = names.enError, namesMissing = false, phoneError = badPhone, clientNumberError = if (badClient) CLIENT_NUMBER_INVALID else null,
+                birthError = if (badBirth) K.DETAILS_BIRTH_DATE_INVALID else null, emailError = if (badEmail) K.DETAILS_EMAIL_INVALID else null,
                 existing = false, existingNotFound = false, error = null,
-                confirming = !(!names.ok || badPhone || badClient),
+                confirming = namesOk && !badPhone && !badClient && !badBirth && !badEmail,
             )
         }
     }
@@ -286,10 +316,15 @@ class RegisterMemberModel(
         if (!s.confirming) return null
         val phone = normalizePhone(s.phone.trim()) ?: return null
         val names = checkNames(s.nameHe, s.nameEn)
-        if (!names.ok || !CLIENT_NUMBER.matches(s.clientNumber)) return null
+        if (names.heError != null || names.enError != null || !CLIENT_NUMBER.matches(s.clientNumber)) return null
+        val birth = birthIso(s.birthDate)
+        if (birth == BAD_BIRTH) return null
+        val email = s.email.trim().ifEmpty { null }
+        if (email != null && !PersonDetails.isEmail(email)) return null
         return RegisterMemberBody(
-            phone_e164 = phone, client_number = s.clientNumber, form_of_address = s.form?.let { FORMS[it] },
+            phone_e164 = phone, client_number = s.clientNumber,
             name_he = names.nameHe, name_en = names.nameEn,
+            gender = s.gender?.let { w -> Gender.entries.first { it.name == w } }, birth_date = birth, email = email,
         )
     }
 
@@ -300,6 +335,7 @@ class RegisterMemberModel(
                 "PHONE_INVALID" -> it.copy(confirming = false, phoneError = true)
                 CLIENT_NUMBER_INVALID, "CLIENT_NUMBER_TAKEN" -> it.copy(confirming = false, clientNumberError = code)
                 "PHONE_ALREADY_REGISTERED" -> it.copy(confirming = false, existing = true, error = code)
+                "PHONE_IS_STAFF" -> it.copy(confirming = false, error = code)
                 else -> it.copy(error = errorRef(e))
             }
         }

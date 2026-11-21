@@ -99,6 +99,8 @@ fun meJson(
     staffName: String? = null,
     /** `member_display_name` of the branch entry; null leaves it out. */
     memberName: String? = null,
+    /** The `details` object as JSON (see [detailsJson]); null leaves it `null`. */
+    details: String? = null,
 ): String {
     val staffIdJson = (if (staffId == null) "" else ""","staff_id":"$staffId"""") +
         (if (staffName == null) "" else ""","staff_display_name":"$staffName"""") +
@@ -123,7 +125,22 @@ fun meJson(
     return """{"account_id":"a1","account_version":$version,"language":"$language"$formJson,""" +
         """"profile_completion_required":$profileRequired,"verified_phone_e164":"+972501234567",""" +
         """"branches":[{"branch_id":"$branch"$admissionJson$memberJson$activeJson$staffIdJson,"staff_roles":[$staffJson]$grantsJson}],""" +
-        """"capabilities":[],"passkey_enrollment_available":false,"pin_set":false}"""
+        """"capabilities":[],"passkey_enrollment_available":false,"pin_set":false,"details":${details ?: "null"}}"""
+}
+
+/** `me.details` as the server sends it. [kind] is `member` or `staff`; every field but the two names may be null. */
+fun detailsJson(
+    kind: String = "member",
+    he: String? = "דנה כהן",
+    en: String? = null,
+    gender: String? = "female",
+    birth: String? = "1990-04-12",
+    email: String? = null,
+    address: String? = null,
+): String {
+    fun s(v: String?) = v?.let { "\"$it\"" } ?: "null"
+    return """{"kind":"$kind","name_he":${s(he)},"name_en":${s(en)},"gender":${s(gender)},"birth_date":${s(birth)},""" +
+        """"email":${s(email)},"home_address":${s(address)},"missing":[],"locked":["name_he","gender","birth_date"]}"""
 }
 
 /** Android's back while a pop-up window is open: it goes to that window (a Dialog), not to the activity under it. */

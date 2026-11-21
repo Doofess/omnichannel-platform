@@ -22,6 +22,8 @@ data class StaffPowers(
     val editsClientNumber: Boolean,
     /** Edit a member's Hebrew and English names (`members.edit_names`, L16). */
     val editsNames: Boolean,
+    /** Register a member's phone (`members.register`, D466): receptionists and the manager family except the fitness manager. */
+    val registersMembers: Boolean,
     /** Mirrors mayHandleConsultants on the server: the consultant role or manage_consultant_meetings. */
     val handlesConsultants: Boolean,
     val sellsPersonal: Boolean,
@@ -63,6 +65,7 @@ fun staffPowers(permissions: Set<String>, role: ActingRole): StaffPowers {
         setsActivity = has("members.activity"),
         editsClientNumber = has("members.edit_client_number"),
         editsNames = has("members.edit_names"),
+        registersMembers = has("members.register"),
         // Ruling carried from the TypeScript: a consultant whose permission list is absent (empty here) handles nothing.
         handlesConsultants = (permissions.isNotEmpty() && role == ActingRole.consultant) || manageMeetings,
         sellsPersonal = has("packages.sell"),

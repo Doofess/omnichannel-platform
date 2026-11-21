@@ -151,21 +151,25 @@ describe('customer_numbers: who reads and who writes', () => {
   });
 
   it('a member + trainer account acting as member sees 0 rows', async () => {
+    // D473: a phone is a client's or a staff member's of one organization, so within one organization an account cannot be
+    // both. The dual account is a member in organization A and a trainer in organization B (allowed: the rule is per
+    // organization), on the same verified phone.
     const b = await seedBranch();
+    const staffBranch = await seedBranch();
     const member = await seedMemberActor(b);
+    const [acct] = await owner`select verified_phone_e164 as phone from app.app_accounts where id = ${member.accountId}`;
     const staffId = randomUUID();
     await owner.begin(async (tx) => {
       await tx`insert into app.staff_members (id, organization_id, account_id, display_name, state, phone_e164)
-               select ${staffId}, ${b.orgId}, ${member.accountId}, 'dual', 'active', verified_phone_e164
-               from app.app_accounts where id = ${member.accountId}`;
+               values (${staffId}, ${staffBranch.orgId}, ${member.accountId}, 'dual', 'active', ${acct?.['phone'] as string})`;
       await tx`insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
-               values (${b.orgId}, ${b.branchId}, ${staffId}, 'trainer', true, true)`;
+               values (${staffBranch.orgId}, ${staffBranch.branchId}, ${staffId}, 'trainer', true, true)`;
     });
-    const { memberId } = await memberWith(b, '7006');
-    await trainerOf(b, staffId, memberId);
-    // control: the same account acting as trainer does read the number of its trainee
+    const { memberId } = await memberWith(staffBranch, '7006');
+    await trainerOf(staffBranch, staffId, memberId);
+    // control: the same account acting as trainer in organization B does read the number of its trainee
     const asTrainer = await asApi(
-      ctxOf(b, { ...member, role: 'trainer', staffId }),
+      ctxOf(staffBranch, { ...member, role: 'trainer', staffId }),
       (tx) => tx`select client_number from app.customer_numbers`,
     );
     expect(asTrainer.map((r) => r['client_number'])).toEqual(['7006']);

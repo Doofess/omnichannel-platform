@@ -8,6 +8,12 @@ const LRI = '⁦';
 const PDI = '⁩';
 
 describe('catalogs', () => {
+  it('keep no form-of-address copy (D464)', () => {
+    for (const catalog of [en, he]) {
+      expect(Object.keys(catalog).filter((k) => k.startsWith('formOfAddress.') || k.startsWith('account.form.'))).toEqual([]);
+    }
+  });
+
   it('every en key exists in he and vice versa', () => {
     expect(Object.keys(he).sort()).toEqual(Object.keys(en).sort());
   });

@@ -66,14 +66,17 @@ class GateViewModel(
         return result
     }
 
-    /** Reads `/me` again and re-derives the route. A failure keeps what was shown, or gives [GateRoute.Retry] when nothing was. */
-    suspend fun refreshMe() = read(started)
+    /**
+     * Reads `/me` again and re-derives the route. A failure keeps what was shown, or gives [GateRoute.Retry] when nothing was.
+     * False when the read failed; true when the account was read (or a newer read already had it, or the session is gone and there is nothing to read).
+     */
+    suspend fun refreshMe(): Boolean = read(started)
 
-    private suspend fun read(ticket: Long) {
+    private suspend fun read(ticket: Long): Boolean =
         readLock.withLock {
-            if (answeredFrom > ticket) return
+            if (answeredFrom > ticket) return@withLock true
             val status = auth.session.value
-            if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return
+            if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return@withLock true
             if (_state.value.me == null) _state.value = _state.value.copy(loading = true)
             val mine = ++started
             val me = try {
@@ -84,7 +87,7 @@ class GateViewModel(
                 null
             }
             // The session may have ended while the read was in flight: the NotAuthenticated state is already set.
-            if (auth.session.value == SessionStatus.NotAuthenticated) return
+            if (auth.session.value == SessionStatus.NotAuthenticated) return@withLock true
             val before = _state.value
             _state.value = when {
                 me != null -> GateState(nextRoute(GateInput.Loaded(me, pilotBranchId)), me, loading = false)
@@ -92,6 +95,6 @@ class GateViewModel(
                 else -> GateState(nextRoute(GateInput.MeFailed), null, loading = false)
             }
             if (me != null) answeredFrom = mine
+            me != null
         }
-    }
 }

@@ -25,6 +25,8 @@ export type StaffPowers = {
   editsClientNumber: boolean;
   /** Edit a member's Hebrew and English names (`members.edit_names`, L16). */
   editsNames: boolean;
+  /** Register a member's phone (`members.register`, D466): receptionists and the manager family except the fitness manager. */
+  registersMembers: boolean;
   managesStanding: boolean;
   managesAvailability: boolean;
   staffAdmin: boolean;
@@ -58,6 +60,7 @@ export function staffPowers(permissions: readonly string[] | undefined, role: st
     setsActivity: has('members.activity'),
     editsClientNumber: has('members.edit_client_number'),
     editsNames: has('members.edit_names'),
+    registersMembers: has('members.register'),
     managesStanding: has('standing.manage_any'),
     managesAvailability: has('availability.manage_any'),
     staffAdmin: has('staff.admin'),

@@ -24,8 +24,10 @@ export const purchases = (...a: Args<'purchases'>) => api().call('purchases', ..
 export const registerMember = (...a: Args<'registerMember'>) => api().call('registerMember', ...a);
 export const updateClientNumber = (...a: Args<'updateClientNumber'>) => api().call('updateClientNumber', ...a);
 export const updateMemberNames = (...a: Args<'updateMemberNames'>) => api().call('updateMemberNames', ...a);
+export const updateMemberDetails = (...a: Args<'updateMemberDetails'>) => api().call('updateMemberDetails', ...a);
 export const setMemberActivity = (...a: Args<'setMemberActivity'>) => api().call('setMemberActivity', ...a);
 export const setMembershipExpiry = (...a: Args<'setMembershipExpiry'>) => api().call('setMembershipExpiry', ...a);
+export const memberPhotos = (...a: Args<'memberPhotos'>) => api().call('memberPhotos', ...a);
 export const readMember = (...a: Args<'member'>) => api().call('member', ...a);
 export const setMemberColour = (...a: Args<'setMemberColour'>) => api().call('setMemberColour', ...a);
 export const setCoupleColour = (...a: Args<'setCoupleColour'>) => api().call('setCoupleColour', ...a);

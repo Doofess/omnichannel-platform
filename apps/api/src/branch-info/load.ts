@@ -118,7 +118,6 @@ export function sundayOf(now: Date): Temporal.PlainDate {
 
 /** Null for an unknown branch, an inactive one or one without a profile. */
 export async function readBranchInfo(tx: Tx, branchId: string, now: Date): Promise<BranchInfoData | null> {
-  // The function still returns reception_phone_e164; the column is unused since D411 and is not read here.
   const rows = await tx.execute<InfoRow>(sql`select * from app.public_branch_info(${branchId}::uuid)`);
   const info = rows[0];
   if (info === undefined) return null;

@@ -1,0 +1,90 @@
+{
+  "ageOn": [
+    { "in": { "birth": "2004-02-29", "today": "2025-02-28" }, "out": 20 },
+    { "in": { "birth": "2004-02-29", "today": "2025-03-01" }, "out": 21 },
+    { "in": { "birth": "2004-02-29", "today": "2028-02-29" }, "out": 24 },
+    { "in": { "birth": "2000-06-15", "today": "2026-06-14" }, "out": 25 },
+    { "in": { "birth": "2000-06-15", "today": "2026-06-15" }, "out": 26 },
+    { "in": { "birth": "2000-06-15", "today": "2000-06-15" }, "out": 0 },
+    { "in": { "birth": "1990-12-31", "today": "2026-01-01" }, "out": 35 }
+  ],
+  "isBirthDate": [
+    { "in": { "s": "2026-11-21", "today": "2026-11-20" }, "out": false },
+    { "in": { "s": "1899-12-31", "today": "2026-11-20" }, "out": false },
+    { "in": { "s": "2026-11-20", "today": "2026-11-20" }, "out": true },
+    { "in": { "s": "2025-02-29", "today": "2026-11-20" }, "out": false },
+    { "in": { "s": "1900-01-01", "today": "2026-11-20" }, "out": true },
+    { "in": { "s": "1990-05-17", "today": "2026-11-20" }, "out": true },
+    { "in": { "s": "2004-02-29", "today": "2026-11-20" }, "out": true },
+    { "in": { "s": "1990-13-01", "today": "2026-11-20" }, "out": false },
+    { "in": { "s": "1990-5-17", "today": "2026-11-20" }, "out": false },
+    { "in": { "s": "", "today": "2026-11-20" }, "out": false }
+  ],
+  "isEmail": [
+    { "in": { "s": " a@b.co " }, "out": true },
+    { "in": { "s": "dana.levi@example.com" }, "out": true },
+    { "in": { "s": "a@b" }, "out": false },
+    { "in": { "s": "a b@c.co" }, "out": false },
+    { "in": { "s": "a\u00a0b@c.co" }, "out": false },
+    { "in": { "s": "a\u2009b@c.co" }, "out": false },
+    { "in": { "s": "\u00a0a@b.co\u00a0" }, "out": true },
+    { "in": { "s": "@b.co" }, "out": false },
+    { "in": { "s": "" }, "out": false },
+    { "in": { "s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co" }, "out": true },
+    { "in": { "s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co" }, "out": false }
+  ],
+  "isHomeAddress": [
+    { "in": { "s": "x" }, "out": false },
+    { "in": { "s": " x " }, "out": false },
+    { "in": { "s": "xy" }, "out": true },
+    { "in": { "s": "😀" }, "out": false },
+    { "in": { "s": "😀😀" }, "out": true },
+    { "in": { "s": "Herzl 1, Tel Aviv" }, "out": true },
+    { "in": { "s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }, "out": true },
+    { "in": { "s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }, "out": false }
+  ],
+  "formForGender": [
+    { "in": { "g": "male" }, "out": "masculine" },
+    { "in": { "g": "female" }, "out": "feminine" },
+    { "in": { "g": "other" }, "out": "prefer_not_to_say" },
+    { "in": { "g": "prefer_not_to_say" }, "out": "prefer_not_to_say" },
+    { "in": { "g": null }, "out": null }
+  ],
+  "missingDetails": [
+    {
+      "in": { "kind": "member", "d": { "name_he": null, "name_en": null, "gender": null, "birth_date": null, "email": null, "home_address": null } },
+      "out": ["names", "gender", "birth_date"]
+    },
+    {
+      "in": { "kind": "staff", "d": { "name_he": "דנה", "name_en": null, "gender": null, "birth_date": null, "email": null, "home_address": null } },
+      "out": ["name_en", "gender", "birth_date", "email", "home_address"]
+    },
+    {
+      "in": { "kind": "member", "d": { "name_he": "דנה", "name_en": null, "gender": "female", "birth_date": "1990-05-17", "email": null, "home_address": null } },
+      "out": []
+    },
+    {
+      "in": { "kind": "staff", "d": { "name_he": null, "name_en": null, "gender": "male", "birth_date": "1990-05-17", "email": "a@b.co", "home_address": "Herzl 1" } },
+      "out": ["name_he", "name_en"]
+    },
+    {
+      "in": { "kind": "staff", "d": { "name_he": "דנה", "name_en": "Dana", "gender": "male", "birth_date": "1990-05-17", "email": "a@b.co", "home_address": "Herzl 1" } },
+      "out": []
+    }
+  ],
+  "workoutLine": [
+    { "in": { "credit": null, "couples": null }, "out": [] },
+    { "in": { "credit": { "available": 0, "expired_unused": 0, "bought": false }, "couples": null }, "out": [] },
+    { "in": { "credit": { "available": 0, "expired_unused": 2, "bought": true }, "couples": null }, "out": [{ "kind": "personal", "state": "renew", "n": 0 }] },
+    { "in": { "credit": { "available": 3, "expired_unused": 0, "bought": true }, "couples": null }, "out": [{ "kind": "personal", "state": "count", "n": 3 }] },
+    {
+      "in": { "credit": { "available": 0, "expired_unused": 0, "bought": true }, "couples": { "available": 1, "expired_unused": 0, "bought": true } },
+      "out": [{ "kind": "personal", "state": "renew", "n": 0 }, { "kind": "couples", "state": "count", "n": 1 }]
+    },
+    {
+      "in": { "credit": { "available": 5, "expired_unused": 0, "bought": true }, "couples": { "available": 0, "expired_unused": 1, "bought": true } },
+      "out": [{ "kind": "personal", "state": "count", "n": 5 }, { "kind": "couples", "state": "renew", "n": 0 }]
+    },
+    { "in": { "credit": null, "couples": { "available": 2, "expired_unused": 0, "bought": true } }, "out": [{ "kind": "couples", "state": "count", "n": 2 }] }
+  ]
+}

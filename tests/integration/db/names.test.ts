@@ -120,16 +120,16 @@ describe('constraints', () => {
     const b = await seedBranch();
     const { customerId } = await seedMember(b);
     await owner`update app.customers set name_en = ${EN} where id = ${customerId}`;
-    await expectSqlState(
+    // D466: the names are optional at registration, so a table CHECK no longer holds them; the sync trigger refuses an
+    // update that would take both names from a person who had one.
+    await expectRule(
       owner`update app.customers set name_he = null, name_en = null where id = ${customerId}`,
-      '23514',
-      'customers_name_present',
+      'NAME_REQUIRED',
     );
     const staff = await seedStaffActor(b, 'trainer');
-    await expectSqlState(
+    await expectRule(
       owner`update app.staff_members set name_he = null, name_en = null where id = ${staff.staffId!}`,
-      '23514',
-      'staff_members_name_present',
+      'NAME_REQUIRED',
     );
   });
 
@@ -192,7 +192,8 @@ describe('app.name_in and app.shown_name', () => {
       both: HE,
       only_en: EN,
       only_he: HE,
-      neither: null,
+      // D466: a person with no name at all reads as "ללא שם" (Hebrew first when the viewer language is unset)
+      neither: 'ללא שם',
       in_null: HE,
       in_he: HE,
       in_en: EN,
@@ -246,7 +247,7 @@ describe('app.set_member_names', () => {
     expect(v2).toBe(v1 + 1);
     const [c2] = await owner`select name_he, name_en, display_name from app.customers where id = ${customerId}`;
     expect({ ...c2 }).toEqual({ name_he: null, name_en: EN, display_name: EN });
-    await expectSqlState(setNames(b, mgr, memberId, v2, null, null), '23514', 'customers_name_present');
+    await expectRule(setNames(b, mgr, memberId, v2, null, null), 'NAME_REQUIRED');
     expect(await memberVersion(memberId)).toBe(v2);
   });
 

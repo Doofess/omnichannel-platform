@@ -198,7 +198,7 @@ describe('GET and PATCH /staff/:staff_id/card', () => {
     expect((await getCard(member, 'member', t.staffId)).body['data'].card.phone).toBeNull();
   });
 
-  it('a receptionist has no card (NOT_FOUND) and a trainer cannot edit another trainer\'s card (FORBIDDEN)', async () => {
+  it("a receptionist's card is read by its owner only (others NOT_FOUND) and a trainer cannot edit another trainer's card (FORBIDDEN)", async () => {
     expectProblem(await getCard(member, 'member', receptionist.staffId!), 404, 'NOT_FOUND');
     expectProblem(await getCard(manager, 'manager', receptionist.staffId!), 404, 'NOT_FOUND');
     expectProblem(await getCard(member, 'member', randomUUID()), 404, 'NOT_FOUND');
@@ -206,7 +206,10 @@ describe('GET and PATCH /staff/:staff_id/card', () => {
     const a = await trainer();
     const c = await trainer();
     expectProblem(await patchCard(a, 'trainer', c.staffId, { bio: 'mine now', expected_version: 0 }), 403, 'FORBIDDEN');
-    expectProblem(await patchCard(receptionist, 'receptionist', receptionist.staffId!, { bio: 'x', expected_version: 0 }), 404, 'NOT_FOUND');
+    const own = await seedStaffActor(b, 'receptionist', { write: true });
+    const saved = await patchCard(own, 'receptionist', own.staffId!, { bio: 'x', expected_version: 0 });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(saved.body['data'].card.roles).toEqual(['receptionist']);
     expectProblem(await patchCard(member, 'member', c.staffId, { bio: 'x', expected_version: 0 }), 403, 'FORBIDDEN');
   });
 
@@ -843,9 +846,14 @@ describe('GET /me/card (plan 17, ruling 1)', () => {
     expect((await call(t, 'trainer', 'GET', '/me/card')).body['data'].card.staff_id).toBe(t.staffId);
   });
 
-  it('GET /me/card is NOT_FOUND for a receptionist-only account and for a member', async () => {
-    expectProblem(await call(receptionist, 'receptionist', 'GET', '/me/card'), 404, 'NOT_FOUND');
-    expectProblem(await call(manager, 'manager', 'GET', '/me/card'), 404, 'NOT_FOUND');
+  it('GET /me/card is the owner view for a receptionist-only and a manager-only account (ruling 7), and NOT_FOUND for a member', async () => {
+    const mine = await seedStaffActor(b, 'receptionist', { write: true });
+    const desk = await call(mine, 'receptionist', 'GET', '/me/card');
+    expect(desk.status, JSON.stringify(desk.body)).toBe(200);
+    expect(desk.body['data'].card).toMatchObject({ staff_id: mine.staffId, roles: ['receptionist'], version: 0, phone_visible: false });
+    const boss = await call(manager, 'manager', 'GET', '/me/card');
+    expect(boss.status).toBe(200);
+    expect(boss.body['data'].card).toMatchObject({ staff_id: manager.staffId, roles: ['manager'], version: 0 });
     expectProblem(await call(member, 'member', 'GET', '/me/card'), 404, 'NOT_FOUND');
   });
 });

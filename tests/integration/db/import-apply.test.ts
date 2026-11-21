@@ -70,7 +70,8 @@ describe('import apply: the standard file', () => {
       from app.customer_numbers cn join app.customers c on c.id = cn.customer_id
       where cn.organization_id = ${org} order by cn.client_number`;
     expect(numbers.map((n) => n['client_number'])).toEqual(['01234', '1235', '1236', '1238']);
-    expect(numbers.every((n) => n['form_of_address'] === null)).toBe(true);
+    // The form of address is no longer left empty: the database sets it from the gender (the test file's default is male).
+    expect(numbers.every((n) => n['form_of_address'] === 'masculine')).toBe(true);
     expect(await importedCustomers(w)).toBe(4);
     const [excluded] = await owner`
       select count(*)::int as n from app.customers where organization_id = ${org} and display_name = 'מנוי בדיקה ד'`;
@@ -371,9 +372,9 @@ describe('import apply: collisions', () => {
 });
 
 describe('import apply: names in two languages (L16)', () => {
-  // The standard file's five members, with the one name of each given as version 2 name columns. Row 4 (1237) is left
+  // The standard file's five members, with the one name of each given as the version 3 name columns (gender and birth date default). Row 4 (1237) is left
   // out by its invalid phone, as in the standard file.
-  const v2Members = (w: ImportWorld): Record<string, unknown>[] => {
+  const nameMembers = (w: ImportWorld): Record<string, unknown>[] => {
     const names: Record<string, { name_he?: string; name_en?: string }> = {
       '01234': { name_he: 'דנה לוי', name_en: 'Dana Levi' },
       '1235': { name_he: 'רון כהן' },
@@ -394,7 +395,7 @@ describe('import apply: names in two languages (L16)', () => {
     const w = await seedImportWorld();
     const std = STANDARD_FILE(w);
     const env = importEnv(w.dir);
-    const file = await writeFile(w, v2Members(w), std.packages, { version: 2 });
+    const file = await writeFile(w, nameMembers(w), std.packages);
     const { id, digest } = await stageValidateApprove(w, env, file);
 
     const staged = await owner`
@@ -407,7 +408,7 @@ describe('import apply: names in two languages (L16)', () => {
       [7, 'valid', 'נועה בדיקה', 'Noa Test', 'נועה בדיקה'],
     ]);
     const [batch] = await owner`select template_version from app.import_batches where id = ${id}`;
-    expect(batch?.['template_version']).toBe(2);
+    expect(batch?.['template_version']).toBe(3);
 
     const r = await runCli(applyArgs(w, id, digest), env);
     expect(r).toEqual({ code: 0, lines: [`batch ${id} applied: 4 members, 4 packages, 1 left out`] });
@@ -419,31 +420,80 @@ describe('import apply: names in two languages (L16)', () => {
     ]);
   });
 
-  it('a_v1_file_places_its_one_name_by_its_letters', async () => {
+  it('a_v1_file_reads_but_every_row_is_refused_for_gender_and_birth_date', async () => {
+    // D468: no default is invented for the two required columns, so nothing of an old file reaches the database.
     const w = await seedImportWorld();
     const std = STANDARD_FILE(w);
-    const members = std.members.map((m, i) => ({
-      ...m,
-      full_name: ['דנה לוי', 'Dana Levi', 'Moshe כהן', 'מנוי בדיקה ד', 'נועה בדיקה'][i],
-    }));
+    const env = importEnv(w.dir);
+    const { id } = await stageValidateApprove(w, env, await writeFile(w, std.members, std.packages, { version: 1 }));
+    const [batch] = await owner`select template_version, valid_count, error_count from app.import_batches where id = ${id}`;
+    expect(batch).toMatchObject({ template_version: 1, valid_count: 0, error_count: 5 });
+    const rows = await owner`select row_number, state, issues from app.import_rows where batch_id = ${id} order by row_number`;
+    expect(rows.map((r) => r['state'])).toEqual(['error', 'error', 'error', 'error', 'error']);
+    for (const r of rows) {
+      const issues = (r['issues'] as { field: string; code: string }[]).map((i) => `${i.field}:${i.code}`);
+      expect(issues).toEqual(expect.arrayContaining(['gender:missing', 'birth_date:missing']));
+    }
+    expect(await importedCustomers(w)).toBe(0);
+  });
+
+  it('apply writes gender and the form follows', async () => {
+    const w = await seedImportWorld();
+    const std = STANDARD_FILE(w);
+    const details = [
+      { gender: 'זכר', birth_date: '15/05/1990', email: 'dana@example.com' },
+      { gender: 'נקבה', birth_date: '01/01/1900' },
+      { gender: 'other', birth_date: '1985-12-31' },
+      { gender: 'לא לציין', birth_date: '02/02/2000' },
+      { gender: 'Female', birth_date: '29/02/2000', email: '  noa@example.com ' },
+    ];
+    const members = std.members.map((m, i) => ({ ...m, ...details[i] }));
     const env = importEnv(w.dir);
     const { id, digest } = await stageValidateApprove(w, env, await writeFile(w, members, std.packages));
-    const [batch] = await owner`select template_version from app.import_batches where id = ${id}`;
-    expect(batch?.['template_version']).toBe(1);
-    expect((await runCli(applyArgs(w, id, digest), env)).code).toBe(0);
-    expect((await customersByNumber(w)).map((c) => [c['no'], c['name_he'], c['name_en'], c['display_name']])).toEqual([
-      ['01234', 'דנה לוי', null, 'דנה לוי'],
-      ['1235', null, 'Dana Levi', 'Dana Levi'],
-      ['1236', 'Moshe כהן', null, 'Moshe כהן'],
-      ['1238', 'נועה בדיקה', null, 'נועה בדיקה'],
+
+    const staged = await owner`
+      select row_number, gender, birth_date::text as birth_date, email from app.import_rows
+      where batch_id = ${id} and state = 'valid' order by row_number`;
+    expect(staged.map((r) => [r['row_number'], r['gender'], r['birth_date'], r['email']])).toEqual([
+      [3, 'male', '1990-05-15', 'dana@example.com'],
+      [4, 'female', '1900-01-01', null],
+      [5, 'other', '1985-12-31', null],
+      [7, 'female', '2000-02-29', 'noa@example.com'],
     ]);
+
+    const r = await runCli(applyArgs(w, id, digest), env);
+    expect(r).toEqual({ code: 0, lines: [`batch ${id} applied: 4 members, 4 packages, 1 left out`] });
+    const customers = await owner`
+      select cn.client_number as no, c.gender, c.birth_date::text as birth_date, c.email, c.form_of_address
+      from app.customers c join app.customer_numbers cn on cn.customer_id = c.id
+      where cn.organization_id = ${w.b.orgId} order by cn.client_number`;
+    expect(customers.map((c) => [c['no'], c['gender'], c['birth_date'], c['email'], c['form_of_address']])).toEqual([
+      ['01234', 'male', '1990-05-15', 'dana@example.com', 'masculine'],
+      ['1235', 'female', '1900-01-01', null, 'feminine'],
+      ['1236', 'other', '1985-12-31', null, 'prefer_not_to_say'],
+      ['1238', 'female', '2000-02-29', 'noa@example.com', 'feminine'],
+    ]);
+  });
+
+  it('a_gender_changed_in_staging_after_approval_aborts_the_apply', async () => {
+    const w = await seedImportWorld();
+    const env = importEnv(w.dir);
+    const std = STANDARD_FILE(w);
+    const { id, digest } = await stageValidateApprove(w, env, await writeFile(w, nameMembers(w), std.packages));
+    await owner.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.import_rows set gender = 'female' where batch_id = ${id} and row_number = 3`;
+    });
+    const r = await runCli(applyArgs(w, id, digest), env);
+    expect(r).toEqual({ code: 1, lines: ['error IMPORT_APPROVAL_REQUIRED'] });
+    expect(await customersByNumber(w)).toHaveLength(0);
   });
 
   it('a_name_changed_in_staging_after_approval_aborts_the_apply', async () => {
     const w = await seedImportWorld();
     const env = importEnv(w.dir);
     const std = STANDARD_FILE(w);
-    const { id, digest } = await stageValidateApprove(w, env, await writeFile(w, v2Members(w), std.packages, { version: 2 }));
+    const { id, digest } = await stageValidateApprove(w, env, await writeFile(w, nameMembers(w), std.packages));
     await owner.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`update app.import_rows set name_en = 'Dana Other' where batch_id = ${id} and row_number = 3`;

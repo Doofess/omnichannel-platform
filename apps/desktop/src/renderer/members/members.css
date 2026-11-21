@@ -67,11 +67,53 @@
   outline-offset: 2px;
 }
 .ml-option {
+  /* The card (D471): the round photo on the start side, spanning its two lines; line 1 the name, badge, gender and phone, line 2 age and workouts. */
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 var(--space-s);
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 0 var(--space-m);
   padding: var(--space-s) var(--space-m);
   cursor: pointer;
+}
+.ml-photo {
+  grid-row: 1 / span 2;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--text) 8%, transparent);
+  color: var(--muted);
+}
+.ml-photo-img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.ml-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--space-s);
+  min-inline-size: 0;
+}
+.ml-gender {
+  display: inline-flex;
+  color: var(--muted);
+}
+.ml-head .ml-phone {
+  margin-inline-start: auto;
+}
+.ml-sub {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+/* A package that needs renewing: the danger tone and bold, so colour is never the only cue (D143). */
+.ml-renew {
+  color: var(--danger);
+  font-weight: 700;
 }
 .ml-option + .ml-option {
   border-block-start: 1px solid var(--border);
@@ -93,18 +135,9 @@
 .ml-name {
   font-weight: 600;
 }
-.ml-phone,
-.ml-meta {
+.ml-phone {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-.ml-tag {
-  justify-self: end;
-  padding-inline: var(--space-s);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  color: var(--muted);
-  font-size: 0.85em;
 }
 .mp-badge {
   padding: 0.1em var(--space-s);
@@ -121,10 +154,6 @@
 .mp-badge-inactive {
   color: var(--danger);
   background: color-mix(in oklch, var(--danger), transparent 90%);
-}
-.ml-meta {
-  grid-column: 2;
-  justify-self: end;
 }
 
 .mp {
@@ -349,4 +378,25 @@
   .mp-colour:hover {
     background: color-mix(in oklch, var(--text) 8%, transparent);
   }
+}
+
+/* The optional details of the register dialog: a quiet disclosure, the same surface as the form around it. */
+.reg-more {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: var(--space-s);
+}
+.reg-more > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+}
+.reg-more > summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.reg-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding-block-start: var(--space-m);
 }

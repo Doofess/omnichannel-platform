@@ -86,14 +86,16 @@ describe('GET /auth/configuration', () => {
 });
 
 describe('GET /me', () => {
-  it('a new account needs profile completion and has no verified phone', async () => {
+  it('a new account, linked to no person, has no form (details null) and no verified phone', async () => {
     const u = await newUser();
     const data = await me(u.token);
     expect(data).toEqual({
       account_id: u.userId,
       account_version: 1,
       language: 'he',
-      profile_completion_required: true,
+      // D464 ruling 1: the details form is for an account linked to a person; this one waits for admission.
+      profile_completion_required: false,
+      details: null,
       verified_phone_e164: null,
       branches: [],
       capabilities: [],
@@ -338,19 +340,28 @@ describe('GET /me', () => {
 });
 
 describe('PATCH /me/preferences', () => {
-  it('updates language and form of address and returns the new version', async () => {
+  it('updates language and returns the new version', async () => {
     const u = await newUser();
-    const res = await call('PATCH', '/me/preferences', u.token, {
-      language: 'en',
-      form_of_address: 'masculine',
-      expected_version: 1,
-    });
+    const res = await call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: 1 });
     expect(res.status).toBe(200);
     const data = ((await res.json()) as Envelope).data ?? {};
-    expect(data).toMatchObject({ language: 'en', form_of_address: 'masculine', version: 2 });
+    expect(data).toMatchObject({ language: 'en', version: 2 });
     expect(typeof data['updated_at']).toBe('string');
-    const [row] = await owner`select preferred_language, form_of_address, version::int as v from app.app_accounts where id = ${u.userId}`;
-    expect(row).toMatchObject({ preferred_language: 'en', form_of_address: 'masculine', v: 2 });
+    const [row] = await owner`select preferred_language, version::int as v from app.app_accounts where id = ${u.userId}`;
+    expect(row).toMatchObject({ preferred_language: 'en', v: 2 });
+  });
+
+  it('form_of_address is 400 INVALID_REQUEST (D464), alone or with language, and nothing changes', async () => {
+    const u = await newUser();
+    for (const body of [
+      { form_of_address: 'masculine', expected_version: 1 },
+      { language: 'en', form_of_address: 'masculine', expected_version: 1 },
+    ]) {
+      const p = await expectProblem(await call('PATCH', '/me/preferences', u.token, body), 400, 'INVALID_REQUEST');
+      expect(p.field_errors?.map((e) => e.field)).toContain('form_of_address');
+    }
+    const [row] = await owner`select preferred_language as l, version::int as v from app.app_accounts where id = ${u.userId}`;
+    expect(row).toMatchObject({ l: 'he', v: 1 });
   });
 
   it('changes only the fields given', async () => {
@@ -422,7 +433,7 @@ describe('PATCH /me/preferences', () => {
     const u = await newUser();
     const [a, b] = await Promise.all([
       call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: 1 }),
-      call('PATCH', '/me/preferences', u.token, { form_of_address: 'feminine', expected_version: 1 }),
+      call('PATCH', '/me/preferences', u.token, { language: 'he', expected_version: 1 }),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
     const [row] = await owner`select version::int as v from app.app_accounts where id = ${u.userId}`;
@@ -439,44 +450,10 @@ describe('PATCH /me/preferences', () => {
 });
 
 describe('PUT /me/signup-profile', () => {
-  it('sets the form of address and completes the profile', async () => {
+  it('is gone (D464): 404', async () => {
     const u = await newUser();
     const res = await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'prefer_not_to_say', expected_version: 1 });
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as Envelope).data).toMatchObject({
-      form_of_address: 'prefer_not_to_say',
-      language: 'he',
-      version: 2,
-    });
-    expect((await me(u.token))['profile_completion_required']).toBe(false);
-  });
-
-  it('stale version → 409 with current_version; bad or extra fields → 400', async () => {
-    const u = await newUser();
-    await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'masculine', expected_version: 1 });
-    const p = await expectProblem(
-      await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'feminine', expected_version: 1 }),
-      409,
-      'VERSION_CONFLICT',
-    );
-    expect(p.current_version).toBe(2);
-    await expectProblem(await call('PUT', '/me/signup-profile', u.token, { expected_version: 2 }), 400, 'INVALID_REQUEST');
-    await expectProblem(await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'other', expected_version: 2 }), 400, 'INVALID_REQUEST');
-    const extra = await expectProblem(
-      await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'feminine', expected_version: 2, language: 'en' }),
-      400,
-      'INVALID_REQUEST',
-    );
-    expect(extra.field_errors?.map((e) => e.field)).toContain('language');
-  });
-
-  it('needs an Idempotency-Key', async () => {
-    const u = await newUser();
-    await expectProblem(
-      await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'masculine', expected_version: 1 }, null),
-      400,
-      'IDEMPOTENCY_KEY_REQUIRED',
-    );
+    expect(res.status).toBe(404);
   });
 });
 
