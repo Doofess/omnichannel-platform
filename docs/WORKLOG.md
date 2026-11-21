@@ -6202,3 +6202,26 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-165-leftovers`, PR #167.
+
+## November 21, 2026 — Claude — Issue #165: round 4 of the review of PR #167
+
+**Changed**
+- `docs/FRONTEND_PLAN.md` (member list cards, D471): the photos line describes the one-minute recheck and the rule that an answered call is the truth for its ids; it still said photos were fetched once per page.
+
+**Decision source**
+- `/code-review high` of the head `f79758fa` (five findings). The user chose "Fix the doc line, round 5" (2026-11-21, AskUserQuestion, the recommended option). Not changed, each for a reason in the code:
+  - The draft base after a conflict: the user kept it in round 3, for the reason in that entry.
+  - The fixed number in `the base is the same in every process` and the gate's keys: as in round 2.
+  - The `performance.now` spy in the Windows recheck tests' `setup`: it stays only when `setup` itself throws, and that test's failure is still the one reported.
+
+**Verification**
+- Documents only; the local CI results of the previous entry stand for the code.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 5 of the review on the new head, then the merge by admin bypass with the local results posted.
+
+**Commit or PR**
+- Branch `fix/issue-165-leftovers`, PR #167.
