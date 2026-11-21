@@ -6814,12 +6814,13 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 - `docs/INFRASTRUCTURE.md`: the staging row (migrations through `20261121000500`, API at `5ca1db1f`), a paragraph for the November 21 update, the demo seed's second run (D492) and the current deployment in the `DESKTOP_MIN_VERSION` bullet.
 - `docs/STATUS.md`: the November 21 state in the Staging line, and one line at the end.
 - `docs/WORKLOG.md`: this entry.
+- `FILE_MANIFEST.json`: the entries of the three documents.
 
 **What was done on staging (`gymbro-staging`, `gymbro-api-staging`)**
 - `main` at `5ca1db1f`, tree clean. `supabase db push --linked --dry-run` through `op run` listed exactly the 8 migrations newer than `20261119000100`, `20261119000500_trainee_colours` to `20261121000500_public_branches_skip_demo`, with no drift.
 - `ALTER ROLE postgres SET lock_timeout = '5s'` through `supabase db query --linked` (it runs as `postgres`; `rolconfig` read back with the limit), then `supabase db push --linked --yes`: all 8 applied, none hit the limit. `ALTER ROLE postgres RESET lock_timeout` after it; `rolconfig` is back to `search_path` only.
 - `supabase migration list --linked`: 133 local, 133 remote, none mismatched, the last `20261121000500`.
-- `vercel deploy --prod --yes` from the repo root: `dpl_5LMXgF8f8wc7QD2WpNfK227tKyeQ` (`gymbro-api-staging-3q6vx917w`), Ready, aliased to `gymbro-api-staging.vercel.app`. The previous one, `gymbro-api-staging-pvfyxwnqe`, runs `0a2f2b5d` and was not checked as a rollback target.
+- `vercel deploy --prod --yes` from the repo root: `dpl_5LMXgF8f8wc7QD2WpNfK227tKyeQ` (`gymbro-api-staging-3q6vx917w`, created 22:12 Israel time), Ready, aliased to `gymbro-api-staging.vercel.app`. The previous one, `gymbro-api-staging-pvfyxwnqe`, runs `0a2f2b5d` and was not checked as a rollback target.
 - `pnpm review:seed-demo --confirm 1e1fe872` through `op run` (`packages/branch-setup/.env.op` plus `REVIEW_LOGINS` from "GymBro staging - API keys"): "Created 1 rows.", the demo branch's page (D492).
 - Staging keeps `VERIFY_MODE=disabled`. No Vercel variable was changed, no message was sent, only made-up data was used.
 
@@ -6832,6 +6833,7 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 - `GET /api/v1/public/branches` 200 with one branch, "Example Branch"; `GET /api/v1/public/branches/e8c833f1-b178-4bed-8f75-c64340d5d789` 200 with the made-up address; the pilot branch's page 200.
 - Not done: a signed-in check, and opening the apps against staging to see the demo Branch tab.
 - Documents only; the three changed files stay LF-only.
+- `/code-review high` of PR #176: head `709deb11`, two nits, both fixed (the PR number here; INFRASTRUCTURE no longer calls the deployment the current one); head `155a41a7`, three nits, all fixed (INFRASTRUCTURE and STATUS say no signed-in check was run; the deploy's time instead of "evening"; the manifest in the list above).
 
 **Open questions**
 - None.
