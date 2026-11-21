@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 44525,
-      "sha256": "b3c1e85c2d811589d132d539539f60953e43c757f1f79a5c005593de2f344d15"
+      "bytes": 44514,
+      "sha256": "1a5a95e99ce92ac9f9a3513cf99893a64307491631a72dac5340c7208d950f07"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 75504,
-      "sha256": "1e6c4fc46dd6651ea7fcec45c62fd8d8ac9a262af69fa77bbe19723d723aa6bc"
+      "bytes": 75584,
+      "sha256": "654af0fa635ad00aa661deefe7e83f794c560c52cb4504db1e5da348092f58da"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 938097,
-      "sha256": "2520f6d5793f0ecc8a112b182854cee33d91f5d66dac5579807598d9c8650e1a"
+      "bytes": 939955,
+      "sha256": "bf7cabe0ff7f4ac96bac96a6461e97e53eb4f29650a1ab8f6d0710970e8d847a"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3120,8 +3120,8 @@
     },
     {
       "path": "docs/pilot/DESKTOP_RELEASE.md",
-      "bytes": 9534,
-      "sha256": "4a56f4f8ef7b7c7157c7c040a0a417e2c448480f7fbc08c377f77a921b9e5338"
+      "bytes": 9584,
+      "sha256": "e22c5eeda2321762afdddb16c5d419bf7880d7d53eaaa86ccaf7f3c16ae64ace"
     },
     {
       "path": "docs/superpowers/plans/2026-11-06-issue-cleanup.md",

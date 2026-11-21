@@ -6723,3 +6723,25 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `docs/issue-156-desktop-leftovers`, PR #175.
+
+## November 21, 2026 — Claude — Issue #156: round 2 of the review of PR #175
+
+**Changed**
+- `docs/pilot/DESKTOP_RELEASE.md`: the older-version paragraph keeps what was seen (0.2.1 installed about 15 s after the start, running about 20 s after; the full-download fallback) apart from what is still electron-updater's code only (a download of a deleted version that was under way fails, and the next check starts from `latest.yml` again).
+- `docs/pilot/LAUNCH_READINESS.md` (W3): the sign-out-before-install check is open because it needs a signed-in staff session on the PC, for example the review trainer's.
+- `docs/INFRASTRUCTURE.md`: the November 20 paragraph calls `gymbro-api-staging-3zr3d8lzc` the current deployment until the minimum version's redeploy of November 21 and points to the `DESKTOP_MIN_VERSION` bullet.
+
+**Decision source**
+- `/code-review high` of the head `0ffe2d75` (five nits, docs only). Fixed: the paragraph presented theory as seen; two timings for one observation; no reason for the open W3 check; the November 20 paragraph's "current one". Not changed: the runbook's `--yes`, because the command run on November 21 was exactly `vercel --cwd /c/dev/omnichannel-platform env update DESKTOP_MIN_VERSION --environment production --value 0.2.1 --yes` and printed `✓ Updated DESKTOP_MIN_VERSION`; the first #156 entry left the flag out.
+
+**Verification**
+- Documents only; the line-ending counts of the changed files are unchanged. The timings are from the update log (check at 19:18:02, installer started 19:18:09, the restarted app's check at 19:18:21 UTC) and the 5 s version poll (0.2.1.0 at 15 s).
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head, then the local run of ci.yml's steps and the merge by admin bypass.
+
+**Commit or PR**
+- Branch `docs/issue-156-desktop-leftovers`, PR #175.
