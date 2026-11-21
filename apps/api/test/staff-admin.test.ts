@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { owner } from '../../../tests/integration/db/support/db.js';
+import { connect, owner } from '../../../tests/integration/db/support/db.js';
 import { randomPhone, seedAuthSession, seedAuthUser, seedBranchIn, seedStaffActor, seedVerifiedActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { seedBookingWorld, type BookingWorld } from './support/booking.js';
 import { signToken, testApp, tokenFor } from './support/harness.js';
@@ -60,6 +60,32 @@ const rolesCall = (actor: Actor, role: string, id: string, body: Record<string, 
   send('POST', actor, role, `staff/${id}/roles`, { reason: 'test', ...body }, opts);
 const deactivate = (actor: Actor, role: string, id: string, body: Record<string, unknown>, opts: Opts = {}) =>
   send('POST', actor, role, `staff/${id}/deactivate`, { reason: 'test', ...body }, opts);
+
+/** Waits until some backend waits for a lock held by `holderPid`. */
+async function waitUntilBlockedBy(holderPid: number): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    const [r] = await owner`select 1 as blocked from pg_stat_activity where ${holderPid} = any(pg_blocking_pids(pid))`;
+    if (r) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`nothing ever waited on backend ${holderPid}`);
+}
+
+/** True when another connection can lock the staff row at once. */
+async function staffRowFree(staffId: string): Promise<boolean> {
+  const c = connect();
+  try {
+    await c`begin`;
+    await c`select 1 from app.staff_members where id = ${staffId} for update nowait`;
+    await c`rollback`;
+    return true;
+  } catch (err) {
+    if ((err as { code?: string }).code === '55P03') return false;
+    throw err;
+  } finally {
+    await c.end({ timeout: 5 });
+  }
+}
 
 const liveRoles = async (staffId: string, branch: Branch = w.b): Promise<string[]> =>
   (
@@ -421,6 +447,28 @@ describe('POST /staff/{id}/roles', () => {
     const left = await rolesCall(w.manager, 'manager', both.body['data']['staff_id'], { add: [], remove: ['trainer'], expected_version: joined.body['data']['version'] });
     expect(left.status, JSON.stringify(left.body)).toBe(200);
     expect(left.body['data']).toMatchObject({ state: 'invited', roles: [] });
+  });
+
+  it('reviving a disabled person waits for the phone lock without holding the staff row (issue #164)', async () => {
+    const s = await seedStaffActor(w.b, 'trainer', { write: true });
+    await owner`update app.staff_members set state = 'disabled' where id = ${s.staffId!}`;
+    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${s.staffId!}`;
+    const version = Number((await staffRow(s.staffId!))['version']);
+    const holder = connect();
+    try {
+      await holder`begin`;
+      await holder`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${'phone:' + s.phone!}, 0))`;
+      const [pid] = await holder`select pg_backend_pid() as pid`;
+      const call = rolesCall(w.manager, 'manager', s.staffId!, { add: ['receptionist'], remove: [], expected_version: version });
+      await waitUntilBlockedBy(pid!['pid'] as number);
+      expect(await staffRowFree(s.staffId!)).toBe(true);
+      await holder`commit`;
+      const res = await call;
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body['data']).toMatchObject({ state: 'active', roles: ['receptionist'] });
+    } finally {
+      await holder.end({ timeout: 5 });
+    }
   });
 
   it('a fitness manager and a trainer get 403', async () => {

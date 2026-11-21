@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { owner } from '../../../tests/integration/db/support/db.js';
+import { connect, owner } from '../../../tests/integration/db/support/db.js';
 import { randomPhone, seedBranchIn, seedStaffActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { seedBookingWorld, type BookingWorld, type Person } from './support/booking.js';
 import { testApp, tokenFor } from './support/harness.js';
@@ -169,6 +169,77 @@ describe('PATCH staff/:id/details', () => {
     expect(await detailsAudit(s.staffId)).toHaveLength(1);
   });
 });
+
+describe('lock order and the columns a details edit writes (issue #164)', () => {
+  const formOf = async (accountId: string) =>
+    (await owner`select form_of_address from app.app_accounts where id = ${accountId}`)[0]!['form_of_address'];
+
+  /** A trainer whose account's form of address was set apart from the record's gender (as the owner). */
+  async function apart(form: 'masculine' | 'feminine'): Promise<Person> {
+    const s = await person();
+    await owner`update app.app_accounts set form_of_address = ${form} where id = ${s.accountId}`;
+    return s;
+  }
+
+  it("a birth-date-only edit leaves the account's form of address alone", async () => {
+    const s = await apart('masculine'); // the record says female
+    const res = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'female', birth_date: '1990-01-02', expected_version: await versionOf(s.staffId) });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await stored(s.staffId)).toMatchObject({ gender: 'female', birth_date: '1990-01-02' });
+    expect(await formOf(s.accountId)).toBe('masculine');
+  });
+
+  it("a gender edit still moves the account's form of address", async () => {
+    const s = await apart('feminine');
+    const res = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: BIRTH, expected_version: await versionOf(s.staffId) });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await formOf(s.accountId)).toBe('masculine');
+  });
+
+  it('a gender edit waits for the account row without holding the staff row, then completes', async () => {
+    const s = await person();
+    const holder = connect();
+    try {
+      await holder`begin`;
+      await holder`select 1 from app.app_accounts where id = ${s.accountId} for update`;
+      const [pid] = await holder`select pg_backend_pid() as pid`;
+      const call = patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: BIRTH, expected_version: await versionOf(s.staffId) });
+      await waitUntilBlockedBy(pid!['pid'] as number);
+      expect(await staffRowFree(s.staffId)).toBe(true);
+      await holder`commit`;
+      const res = await call;
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(await formOf(s.accountId)).toBe('masculine');
+    } finally {
+      await holder.end({ timeout: 5 });
+    }
+  });
+});
+
+async function waitUntilBlockedBy(holderPid: number): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    const [r] = await owner`select 1 as blocked from pg_stat_activity where ${holderPid} = any(pg_blocking_pids(pid))`;
+    if (r) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`nothing ever waited on backend ${holderPid}`);
+}
+
+/** True when another connection can lock the staff row at once. */
+async function staffRowFree(staffId: string): Promise<boolean> {
+  const c = connect();
+  try {
+    await c`begin`;
+    await c`select 1 from app.staff_members where id = ${staffId} for update nowait`;
+    await c`rollback`;
+    return true;
+  } catch (err) {
+    if ((err as { code?: string }).code === '55P03') return false;
+    throw err;
+  } finally {
+    await c.end({ timeout: 5 });
+  }
+}
 
 describe('staff details reach only staff.admin (D467)', () => {
   const HIDDEN = ['gender', 'birth_date', 'email', 'home_address'];
