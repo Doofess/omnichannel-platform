@@ -9,14 +9,10 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.str
 import java.time.DateTimeException
 import java.time.LocalDate
-
-/**
- * The format token shown in the empty field. It is a format sample, not catalog copy, and awaits the user's copy approval
- * (like every new string of this plan); change it here only.
- */
-const val BIRTH_DATE_PLACEHOLDER = "DD/MM/YYYY"
 
 private val TYPED = Regex("^(\\d{2})/(\\d{2})/(\\d{4})$")
 private val ISO = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
@@ -133,7 +129,7 @@ fun BirthDateField(
         ltr = true,
         error = error,
         enabled = enabled,
-        placeholder = BIRTH_DATE_PLACEHOLDER,
+        placeholder = str(K.DETAILS_BIRTH_DATE_SAMPLE),
         inputFilter = ::filterBirthDateInput,
         transformation = BirthDateTransformation,
     )

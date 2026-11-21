@@ -117,4 +117,27 @@ class MemberPhotosTest {
         delay(200)
         assertEquals(2, fake.requestsTo("GET", photos).size)
     }
+
+    @Test fun `an id without a photo is asked again after 60 s and not before`() = runBlocking {
+        var now = 1_000L
+        fake.on("GET", photos, photoAnswer())
+        val p = MemberPhotos(fake.api, "b1", ActingRole.manager) { now }
+        p.ask(listOf("m0"))
+        now += 59_000_000_000L
+        p.ask(listOf("m0"))
+        assertEquals("not before 60 s", 1, fake.requestsTo("GET", photos).size)
+        now += 1_000_000_000L
+        p.ask(listOf("m0"))
+        assertEquals("asked again at 60 s", listOf(listOf("m0"), listOf("m0")), asked())
+    }
+
+    @Test fun `an id with a photo is not asked again`() = runBlocking {
+        var now = 1_000L
+        fake.on("GET", photos, photoAnswer("m0"))
+        val p = MemberPhotos(fake.api, "b1", ActingRole.manager) { now }
+        p.ask(listOf("m0"))
+        now += 600_000_000_000L
+        p.ask(listOf("m0"))
+        assertEquals(1, fake.requestsTo("GET", photos).size)
+    }
 }

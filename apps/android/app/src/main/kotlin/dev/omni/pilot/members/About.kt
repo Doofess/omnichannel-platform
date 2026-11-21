@@ -41,9 +41,9 @@ internal fun MemberFacts(member: Member) {
     val genderKey = member.gender?.let { GENDER_KEYS[it] }
     val birth = member.birth_date?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     Column {
-        if (genderKey != null) Text(str(K.DETAILS_GENDER) + ": " + str(genderKey), color = c.text, modifier = Modifier.testTag("member-gender"))
+        if (genderKey != null) Text(str(K.COMMON_LABEL_VALUE, "label" to str(K.DETAILS_GENDER), "value" to str(genderKey)), color = c.text, modifier = Modifier.testTag("member-gender"))
         member.age?.let { Text(str(K.MEMBER_CARD_AGE, "n" to it), color = c.text, modifier = Modifier.testTag("member-age")) }
-        if (birth != null) Text(str(K.DETAILS_BIRTH_DATE) + ": " + longDate(birth), color = c.text, modifier = Modifier.testTag("member-birth-date"))
-        member.email?.let { Text(str(K.DETAILS_EMAIL) + ": " + isolate(it), color = c.text, modifier = Modifier.testTag("member-email")) }
+        if (birth != null) Text(str(K.COMMON_LABEL_VALUE, "label" to str(K.DETAILS_BIRTH_DATE), "value" to longDate(birth)), color = c.text, modifier = Modifier.testTag("member-birth-date"))
+        member.email?.let { Text(str(K.COMMON_LABEL_VALUE, "label" to str(K.DETAILS_EMAIL), "value" to isolate(it)), color = c.text, modifier = Modifier.testTag("member-email")) }
     }
 }

@@ -157,11 +157,12 @@ private fun ColourWindows(vm: MemberPageViewModel, member: Member?) {
 private fun ColourRow(tag: String, label: String, key: Key?, onOpen: () -> Unit) {
     val c = LocalOmniColors.current
     val name = if (key != null) str(colourNameKey(key)) else str(K.COLOUR_TRAINEE_DEFAULT)
+    val description = str(K.COMMON_LABEL_VALUE, "label" to label, "value" to name)
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
                 .clickable(role = Role.Button, onClick = onOpen)
-                .semantics(mergeDescendants = true) { contentDescription = "$label: $name" }
+                .semantics(mergeDescendants = true) { contentDescription = description }
                 .testTag(tag),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -109,7 +109,9 @@ fun DetailsFormScreen(model: DetailsFormModel, onSignOut: () -> Unit, modifier: 
 private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSignOut: () -> Unit) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
-    val idle = !state.busy && !state.preparing
+    // A saved form waiting for its reread is frozen like a busy one; only Save (the reread) and sign-out stay live.
+    val frozen = state.busy || state.saved
+    val idle = !frozen && !state.preparing
     MutedText(str(K.DETAILS_SUBTITLE))
     state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("details-error")) }
 
@@ -126,8 +128,8 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
         missing = "names" in e,
         onHe = model::setNameHe,
         onEn = model::setNameEn,
-        heEnabled = !state.isLocked("name_he") && !state.busy,
-        enEnabled = !state.isLocked("name_en") && !state.busy,
+        heEnabled = !state.isLocked("name_he") && !frozen,
+        enEnabled = !state.isLocked("name_en") && !frozen,
         // Staff give both names, so "fill in at least one of the two" would mislead them.
         hint = !state.staff,
     )
@@ -135,7 +137,7 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
     Column(Modifier.testTag("details-gender"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(str(K.DETAILS_GENDER), style = MaterialTheme.typography.titleMedium, color = c.text)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val enabled = !state.isLocked("gender") && !state.busy
+            val enabled = !state.isLocked("gender") && !frozen
             for ((value, key) in GENDER_CHIPS) {
                 ChoiceChip(str(key), selected = state.gender == value, tag = "details-gender-$value", enabled = enabled) { model.setGender(value) }
             }
@@ -149,7 +151,7 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
         label = str(K.DETAILS_BIRTH_DATE),
         modifier = Modifier.testTag("details-birth-date"),
         error = e["birth_date"]?.let { str(it) },
-        enabled = !state.isLocked("birth_date") && !state.busy,
+        enabled = !state.isLocked("birth_date") && !frozen,
     )
 
     OmniTextField(
@@ -160,7 +162,7 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
         keyboard = KeyboardType.Email,
         ltr = true,
         error = e["email"]?.let { str(it) },
-        enabled = !state.busy,
+        enabled = !frozen,
     )
     MutedText(str(K.DETAILS_EMAIL_HELP))
 
@@ -171,7 +173,7 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
             label = str(K.DETAILS_HOME_ADDRESS),
             modifier = Modifier.testTag("details-address"),
             error = e["home_address"]?.let { str(it) },
-            enabled = !state.busy,
+            enabled = !frozen,
         )
         Certificates(model, state, idle)
     }

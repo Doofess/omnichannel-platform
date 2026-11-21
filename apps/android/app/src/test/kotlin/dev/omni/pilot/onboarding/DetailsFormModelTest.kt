@@ -94,6 +94,11 @@ class DetailsFormModelTest {
         { done++; refreshed }, h.scope, { today },
     )
 
+    private fun modelFrom(me: Me, draft: DetailsDraft) = DetailsFormModel(
+        h.fake.api, me, "b1", DetailsUploads(h.prep, UploadBatch(MediaUploader(h.fake.api, storageClient(), "b1"))),
+        { done++; refreshed }, h.scope, { today }, draft = draft,
+    )
+
     private fun resultJson(d: MyDetails, version: Int = 8): String {
         fun s(v: String?) = v?.let { "\"$it\"" } ?: "null"
         return """{"account_version":$version,"details":{"kind":"${d.kind.name}","name_he":${s(d.name_he)},"name_en":${s(d.name_en)},""" +
@@ -506,5 +511,68 @@ class DetailsFormModelTest {
         assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
         assertEquals(1, done)
         assertNull(m.state.value.error)
+    }
+
+    // Process death (6d): the typed text comes back as the starting draft.
+    @Test fun `a model recreated from a saved draft has the typed fields`() {
+        val first = model(me(details(kind = DetailsKind.staff)))
+        fillStaff(first)
+        val draft = first.draft()
+        val again = modelFrom(me(details(kind = DetailsKind.staff)), draft)
+        val s = again.state.value
+        assertEquals("דנה כהן", s.nameHe)
+        assertEquals("Dana Cohen", s.nameEn)
+        assertEquals("female", s.gender)
+        assertEquals("12/04/1990", s.birthDate)
+        assertEquals("dana@example.com", s.email)
+        assertEquals("Herzl 1, Tel Aviv", s.homeAddress)
+    }
+
+    @Test fun `a locked field keeps the server value over the draft`() {
+        val d = DetailsDraft(nameHe = "אחר", nameEn = "Other", gender = "male", birthDate = "01/01/2000", email = "x@example.com", homeAddress = "")
+        val m = modelFrom(me(details(he = "דנה", gender = Gender.female, birth = "1990-04-12", locked = listOf("name_he", "gender", "birth_date"))), d)
+        val s = m.state.value
+        assertEquals("דנה", s.nameHe)
+        assertEquals("female", s.gender)
+        assertEquals("12/04/1990", s.birthDate)
+        assertEquals("Other", s.nameEn)
+        assertEquals("x@example.com", s.email)
+    }
+
+    @Test fun `the draft survives the saver`() {
+        val d = DetailsDraft(nameHe = "דנה", gender = null, birthDate = "12/04/1990", email = "d@example.com")
+        val saved = with(DetailsDraft.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }
+        assertEquals(d, DetailsDraft.Saver.restore(saved!!))
+    }
+
+    // What process death does to the saved value: it is written to a Parcel and read back by another class loader's rules.
+    @Test fun `the saved draft comes back from a Parcel`() {
+        val d = DetailsDraft(nameHe = "דנה", nameEn = "Dana", gender = "female", birthDate = "12/04/1990", email = "d@example.com", homeAddress = "Herzl 1")
+        val saved = with(DetailsDraft.Optional) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }
+        val parcel = android.os.Parcel.obtain()
+        try {
+            parcel.writeValue(saved)
+            parcel.setDataPosition(0)
+            val back = parcel.readValue(DetailsDraft::class.java.classLoader)
+            assertEquals(d, DetailsDraft.Optional.restore(back!!))
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    // Saved but not reread (6e).
+    @Test fun `saved stays true until a reread succeeds and the fields ignore edits meanwhile`() = runBlocking {
+        val m = model(me(details(kind = DetailsKind.staff)))
+        fillStaff(m)
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(kind = DetailsKind.staff, he = "דנה כהן", en = "Dana Cohen", gender = Gender.female, birth = "1990-04-12"))))
+        refreshed = false
+        m.submit()
+        assertTrue(m.state.value.saved)
+        m.setEmail("other@example.com")
+        assertEquals("dana@example.com", m.state.value.email)
+        refreshed = true
+        m.submit()
+        assertFalse(m.state.value.saved)
+        assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
     }
 }

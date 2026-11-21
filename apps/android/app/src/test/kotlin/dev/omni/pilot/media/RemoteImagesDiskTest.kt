@@ -7,6 +7,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import dev.omni.pilot.auth.SessionStatus
+import dev.omni.pilot.imageOwner
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -90,6 +92,33 @@ class RemoteImagesDiskTest {
         val other = File(tmp.root, "other")
         assertNotNull(loader(Server({ picture }), owner = { null }, root = other).load(id, ImageVariant.Small, "https://x/a", 64))
         assertTrue(!other.exists())
+    }
+
+    @Test
+    fun `an empty owner leaves the folder as it is`() = runBlocking {
+        // Right after sign-in the session's user id is the empty string until the real one arrives: nothing is wiped meanwhile.
+        DiskImageCache(dir, io = Dispatchers.IO).put("u1", id, ImageVariant.Full, picture) { true }
+        val before = files()
+        val server = Server({ picture })
+        val owner = { imageOwner(SessionStatus.Authenticated("")) }
+        assertNull(owner())
+        assertNotNull(loader(server, owner = owner).load(id, ImageVariant.Full, "https://x/a", 64))
+        assertEquals(before, files())
+        assertArrayEquals(picture, File(dir, "$id.f").readBytes())
+    }
+
+    @Test
+    fun `the same user's files are read once the id arrives`() = runBlocking {
+        DiskImageCache(dir, io = Dispatchers.IO).put("u1", id, ImageVariant.Full, picture) { true }
+        val server = Server({ picture })
+        var status: SessionStatus = SessionStatus.Authenticated("")
+        val owner = { imageOwner(status) }
+        assertNotNull(loader(server, owner = owner).load(id, ImageVariant.Full, "https://x/a", 64))
+        assertEquals(1, server.requests.get())
+        status = SessionStatus.Authenticated("u1")
+        // A new loader has no memory cache: the picture the first user left is on disk and is served from there.
+        assertNotNull(loader(server, owner = owner).load(id, ImageVariant.Full, "https://x/other", 64))
+        assertEquals(1, server.requests.get())
     }
 
     @Test

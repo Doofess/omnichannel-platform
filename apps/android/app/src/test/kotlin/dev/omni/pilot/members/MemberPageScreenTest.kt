@@ -2,6 +2,7 @@ package dev.omni.pilot.members
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -360,6 +361,20 @@ class MemberPageScreenTest {
         email.assertTextContains("dana@example.com", substring = true)
         email.assertHasNoClickAction()
         assertFalse(exists("member-edit-email"))
+    }
+
+    @Test fun `About lines read label colon value`() {
+        show(member = MemberPageFixtures.json(gender = "female", birthDate = "2000-06-15", email = "dana@example.com"))
+        rule.onNodeWithTag("member-gender").performScrollTo()
+            .assertTextEquals(hebrew(K.COMMON_LABEL_VALUE, "label" to hebrew(K.DETAILS_GENDER), "value" to hebrew(K.GENDER_FEMALE)))
+        rule.onNodeWithTag("member-email").performScrollTo()
+            .assertTextEquals(hebrew(K.DETAILS_EMAIL) + ": ⁦dana@example.com⁩")
+    }
+
+    @Test fun `the colour row description reads label colon name`() {
+        show(role = ActingRole.trainer, member = withColours(MemberPageFixtures.json(), trainee = """{"key":"green"}"""))
+        rule.onNodeWithTag("member-trainee-colour").performScrollTo()
+            .assertContentDescriptionEquals(hebrew(K.COLOUR_TRAINEE_ROW) + ": " + hebrew(colourNameKey(Key.GREEN)))
     }
 
     @Test fun `the edit details dialog has no email field`() {

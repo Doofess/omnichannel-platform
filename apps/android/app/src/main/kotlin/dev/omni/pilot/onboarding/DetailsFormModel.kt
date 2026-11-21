@@ -1,6 +1,7 @@
 package dev.omni.pilot.onboarding
 
 import android.net.Uri
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
@@ -62,6 +63,43 @@ import kotlinx.coroutines.launch
 /** What the form needs to pick, crop and upload files: media preparation, the batch that remembers finished uploads, and the camera clean-up. */
 class DetailsUploads(val prep: MediaPrep, val batch: UploadBatch, val discardPick: (Uri) -> Unit = {})
 
+/**
+ * The text typed in the form, kept across process death (6d) and handed back as the model's starting draft. The picked photo and
+ * the drafted certificates are files and are not kept.
+ */
+data class DetailsDraft(
+    val nameHe: String = "",
+    val nameEn: String = "",
+    val gender: String? = null,
+    val birthDate: String = "",
+    val email: String = "",
+    val homeAddress: String = "",
+) {
+    companion object {
+        /** For `rememberSaveable`: a map of the non-null fields. */
+        val Saver: Saver<DetailsDraft, Any> = Saver(
+            save = { d ->
+                buildMap<String, String> {
+                    put("nameHe", d.nameHe); put("nameEn", d.nameEn); put("birthDate", d.birthDate)
+                    put("email", d.email); put("homeAddress", d.homeAddress)
+                    d.gender?.let { put("gender", it) }
+                }
+            },
+            restore = { v ->
+                @Suppress("UNCHECKED_CAST")
+                val m = v as Map<String, String>
+                DetailsDraft(m["nameHe"].orEmpty(), m["nameEn"].orEmpty(), m["gender"], m["birthDate"].orEmpty(), m["email"].orEmpty(), m["homeAddress"].orEmpty())
+            },
+        )
+
+        /** [Saver] for a draft that may not exist yet: nothing is saved until the person typed something. */
+        val Optional: Saver<DetailsDraft?, Any> = Saver(
+            save = { d -> d?.let { with(Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(it) } } },
+            restore = { Saver.restore(it) },
+        )
+    }
+}
+
 /** A certificate waiting for the Save: its title, the prepared file and preview, and a small picture of the preview. */
 data class DetailsCertificate(val title: String, val prepared: PreparedCertificate, val thumb: ImageBitmap?)
 
@@ -92,6 +130,8 @@ data class DetailsState(
     val error: String? = null,
     val photoFailed: Boolean = false,
     val done: Boolean = false,
+    /** The details were written and the account was not read again yet: the form is frozen, Save only rereads (6e). */
+    val saved: Boolean = false,
 ) {
     val form: Form get() = formFor(PersonDetails.formForGender(gender))
     fun isLocked(field: String): Boolean = field in locked
@@ -109,6 +149,7 @@ private val FIELDS = listOf("names", "name_he", "name_en", "gender", "birth_date
  * ([onDone]) with the `details.photoFailed` note. A form that opens again after the account confirmed it once only fills what is
  * empty: every field in `me.details.locked` is read-only and goes back exactly as `me.details` has it.
  *
+ * [draft] is the text typed before the process died; a locked field ignores it.
  * [clock] is epoch milliseconds, read in Asia/Jerusalem for "the birth date is not in the future". [close] deletes every
  * temp file this form made and cancels a pick being prepared.
  */
@@ -121,12 +162,13 @@ class DetailsFormModel(
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
     private val calls: IdempotentCall = IdempotentCall(),
+    draft: DetailsDraft? = null,
 ) : AutoCloseable {
     // The account as last read: its version goes back with the write and its `locked` list says what is read-only.
     private var me: Me = me
     private val details: MyDetails? get() = me.details
 
-    private val _state = MutableStateFlow(initial(me.details))
+    private val _state = MutableStateFlow(withDraft(initial(me.details), draft))
     val state: StateFlow<DetailsState> = _state.asStateFlow()
 
     private val inFlight = AtomicBoolean(false)
@@ -146,10 +188,26 @@ class DetailsFormModel(
         locked = d?.locked?.map { it.value }?.toSet().orEmpty(),
     )
 
+    private fun withDraft(s: DetailsState, d: DetailsDraft?): DetailsState {
+        if (d == null) return s
+        fun keep(field: String) = !s.isLocked(field)
+        return s.copy(
+            nameHe = if (keep("name_he")) d.nameHe else s.nameHe,
+            nameEn = if (keep("name_en")) d.nameEn else s.nameEn,
+            gender = if (keep("gender")) d.gender else s.gender,
+            birthDate = if (keep("birth_date")) d.birthDate else s.birthDate,
+            email = d.email,
+            homeAddress = if (s.staff) d.homeAddress else s.homeAddress,
+        )
+    }
+
+    /** The typed text as it is now, for the screen to keep. */
+    fun draft(): DetailsDraft = _state.value.let { DetailsDraft(it.nameHe, it.nameEn, it.gender, it.birthDate, it.email, it.homeAddress) }
+
     /** Changes a field the person may edit; a locked field and a form that is saving ignore it. The field's own error goes away. */
     private fun edit(field: String, change: (DetailsState) -> DetailsState) {
         _state.update { s ->
-            if (s.isLocked(field) || s.busy) return@update s
+            if (s.isLocked(field) || s.busy || s.saved) return@update s
             val gone = if (field.startsWith("name")) setOf("names", "name_he", "name_en") else setOf(field)
             change(s).let { it.copy(errors = it.errors - gone) }
         }
@@ -173,7 +231,7 @@ class DetailsFormModel(
     fun photoPicked(uri: Uri) {
         val started = synchronized(lock) {
             val s = _state.value
-            if (closed || s.busy || s.preparing || s.cropping != null) {
+            if (closed || s.busy || s.saved || s.preparing || s.cropping != null) {
                 false
             } else {
                 _state.update { it.copy(preparing = true, error = null) }
@@ -280,7 +338,7 @@ class DetailsFormModel(
     fun certificatePicked(uri: Uri, pdf: Boolean) {
         val started = synchronized(lock) {
             val s = _state.value
-            if (closed || !s.staff || s.busy || s.preparing || s.cropping != null || s.certificates.size >= CERTIFICATES_MAX) {
+            if (closed || !s.staff || s.busy || s.saved || s.preparing || s.cropping != null || s.certificates.size >= CERTIFICATES_MAX) {
                 false
             } else {
                 _state.update { it.copy(preparing = true, error = null) }
@@ -457,6 +515,7 @@ class DetailsFormModel(
             }
             _state.update { it.copy(busy = true, errors = emptyMap(), error = null) }
             if (!writeDetails()) return
+            _state.update { it.copy(saved = true) }
             val failed = !sendFiles()
             if (failed) {
                 _state.update { it.copy(photoFailed = true) }
@@ -473,7 +532,7 @@ class DetailsFormModel(
 
     /** Asks the gate to read the account again so it leaves the form; a failed read is shown as the failed load is (`common.networkError`). */
     private suspend fun leave() {
-        if (!onDone()) _state.update { it.copy(error = K.COMMON_NETWORK_ERROR) }
+        if (onDone()) _state.update { it.copy(saved = false) } else _state.update { it.copy(error = K.COMMON_NETWORK_ERROR) }
     }
 
     private fun bodyFrom(s: DetailsState): MyDetailsBody {
