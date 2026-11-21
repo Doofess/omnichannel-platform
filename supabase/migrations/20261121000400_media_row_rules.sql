@@ -6,8 +6,11 @@
 -- (attachMedia and retireMedia), so nothing it does today changes. The worker arm and the operator exception are as before.
 --
 -- 2. The staff arm of the media update policy stops at member photo rows. A member's photo rows are changed by the member
--- (attach) and by app.set_member_photo (SECURITY DEFINER: replace, clear); no staff update reaches them. The member arm is
--- unchanged.
+-- (attach) and by app.set_member_photo (SECURITY DEFINER: replace, clear); no staff update reaches them.
+--
+-- 3. The member arm leaves the row attached (WITH CHECK state = 'attached'): the member attaches their own upload and
+-- never retires it, so a retire of the photo in their slot comes only from app.set_member_photo, which also clears or
+-- replaces the slot.
 
 CREATE OR REPLACE FUNCTION app.guard_media_update() RETURNS trigger
 LANGUAGE plpgsql
@@ -60,4 +63,5 @@ CREATE POLICY media_objects_update ON app.media_objects FOR UPDATE TO app_api
               AND (((SELECT app.actor_is_staff(true)) AND purpose NOT IN ('member_photo', 'member_photo_small'))
                    OR (purpose IN ('member_photo', 'member_photo_small')
                        AND uploaded_by_account_id = (SELECT app.ctx_account())
-                       AND (SELECT app.actor_member_id()) IS NOT NULL)));
+                       AND (SELECT app.actor_member_id()) IS NOT NULL
+                       AND state = 'attached')));

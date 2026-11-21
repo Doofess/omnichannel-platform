@@ -226,7 +226,7 @@ describe('media row updates by app_api', () => {
     expect((await stateOf(pending.id)).state).toBe('pending');
   });
 
-  it('pending to attached and attached to retired pass for a member\'s own upload and for staff', async () => {
+  it('pending to attached passes for a member\'s own upload, and pending to attached to retired for staff', async () => {
     const b = await seedBranch();
     const m = await seedMemberActor(b);
     const own = await seedMedia(b, 'member_photo', { uploadedBy: m.accountId, state: 'pending' });
@@ -235,8 +235,6 @@ describe('media row updates by app_api', () => {
       (tx) => tx`update app.media_objects set state = 'attached', byte_size = 1000, attached_at = now() where id = ${own.id}`,
     );
     expect((await stateOf(own.id)).state).toBe('attached');
-    await asApi(ctxOf(b, m), (tx) => tx`update app.media_objects set state = 'retired', retired_at = now() where id = ${own.id}`);
-    expect(await stateOf(own.id)).toEqual({ state: 'retired', retired: true });
 
     const card = await seedMedia(b, 'staff_photo', { state: 'pending' });
     await staffUpdate(b, (tx) => tx`update app.media_objects set state = 'attached', byte_size = 1000, attached_at = now() where id = ${card.id}`);
@@ -328,6 +326,22 @@ describe('media row rules (#165)', () => {
     expect(await stateOf(attached.smallId!)).toEqual({ state: 'attached', retired: false });
     expect((await stateOf(pending.id)).state).toBe('pending');
     expect((await stateOf(pending.smallId!)).state).toBe('pending');
+  });
+
+  it('a member cannot retire their own photo row: only app.set_member_photo retires it', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const photo = await seedMedia(b, 'member_photo', { uploadedBy: m.accountId, small: {} });
+    await setSlot(m.memberId, photo.id);
+    for (const id of [photo.id, photo.smallId!]) {
+      await expectSqlState(
+        asApi(ctxOf(b, m), (tx) => tx`update app.media_objects set state = 'retired', retired_at = now() where id = ${id}`),
+        '42501',
+      );
+    }
+    expect(await stateOf(photo.id)).toEqual({ state: 'attached', retired: false });
+    expect(await stateOf(photo.smallId!)).toEqual({ state: 'attached', retired: false });
+    expect(await slotOf(m.memberId)).toBe(photo.id);
   });
 
   it('the member still attaches their own photo row, and staff still attach and retire rows of the other purposes', async () => {

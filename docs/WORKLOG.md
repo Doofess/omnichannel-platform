@@ -6150,3 +6150,30 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-165-leftovers`, PR #167.
+
+## November 21, 2026 — Claude — Issue #165: round 2 of the review of PR #167
+
+**Changed**
+- `supabase/migrations/20261121000400_media_row_rules.sql`: the member arm of `media_objects_update` checks `state = 'attached'`, so a member attaches their own photo rows and never retires them; the retire of the photo in a slot comes only from `app.set_member_photo`.
+- `tests/integration/db/media-photo-guards.test.ts`: the #164 test no longer has the member retire their own upload (staff still attach and retire); a new test has a member's retire of their slotted photo and its small version refused (`42501`) with both rows and the slot as they were.
+- `docs/DECISIONS.md` (item 5 of the Issue #165 note), `docs/STATUS.md` (the #165 line).
+
+**Decision source**
+- `/code-review high` of the head `d3ddb9e7` (five findings). Its first, from #164, was that a member could still retire the photo in their own slot; the user chose "Tighten in this PR" (2026-11-21, AskUserQuestion, the recommended option) and "Admin bypass after local CI" for the merge. Not changed, each for a reason in the code:
+  - The account version in the draft base: ruling R3 of the plan, covered by `a draft of an older account version is ignored`; the text is lost only after a process death during the form and an account change in that window, which is the safe side.
+  - The fixed number in `the base is the same in every process`: it is what pins the base across processes (the comment above it says so), and the Android run passed with it.
+  - The gate's local Auth suites: running them as CI does is the change; the gate prints a line when they skip, and the db suite already uses the same shared stack.
+  - New photo entries at every recheck: the recheck runs only on a change of the list, which re-renders the cards anyway, and the picture cache is keyed on the path, so nothing loads again.
+
+**Verification**
+- Seen failing first: `a member cannot retire their own photo row` (`promise resolved "[]" instead of rejecting`, `Tests 1 failed | 17 passed (18)`); after the migration change and `npx supabase db reset`, `Tests 18 passed (18)`.
+- The local run of ci.yml's steps on this code: in the pull request comment before the merge.
+
+**Open questions**
+- None.
+
+**Next action**
+- Round 3 of the review on the new head, then the merge by admin bypass after the local CI results are posted.
+
+**Commit or PR**
+- Branch `fix/issue-165-leftovers`, PR #167.
