@@ -8,6 +8,14 @@ mkdir -p "$L" || exit 2
 P="npx -y pnpm@12.4.1"
 fail=0
 echo "logs: $L"
+# The suites against the local Auth server (sign-in-real, auth-closed, desktop-auth) need the local stack's two keys, which
+# CI exports the same way (.github/workflows/ci.yml). Read here when unset and never printed; without them those suites skip.
+if [ -z "${SUPABASE_SECRET_KEY:-}" ] || [ -z "${SUPABASE_PUBLISHABLE_KEY:-}" ]; then
+  while IFS='=' read -r k v; do
+    [ -n "${!k:-}" ] || export "$k=$v"
+  done < <(npx supabase status -o env 2>/dev/null | tr -d '\r' | grep -E '^(PUBLISHABLE_KEY|SECRET_KEY)=' | sed -E 's/^/SUPABASE_/; s/"//g')
+  [ -n "${SUPABASE_SECRET_KEY:-}" ] || echo "no keys from the local stack: the local Auth suites will skip"
+fi
 if $P typecheck >"$L/gate-typecheck.log" 2>&1; then echo "typecheck ok"; else echo "typecheck FAILED"; tail -20 "$L/gate-typecheck.log"; fail=1; fi
 for proj in db api domain; do
   if npx vitest run --project "$proj" >"$L/gate-$proj.log" 2>&1; then :; else fail=1; echo "$proj FAILED"; grep -E "FAIL|✗|×" "$L/gate-$proj.log" | head -20; fi
