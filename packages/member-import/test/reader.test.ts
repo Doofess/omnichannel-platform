@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { OUTDATED_HINT, readWorkbook } from '../src/reader.js';
 import { SHEET } from '../src/template-v1.js';
-import { MEMBER_COLUMNS_V3 } from '../src/template-v3.js';import { buildWorkbook, syntheticMobile } from './support/workbook.js';
+import { MEMBER_COLUMNS_V3 } from '../src/template-v3.js';
+import { buildWorkbook, syntheticMobile } from './support/workbook.js';
 
 const col = (key: string): number => MEMBER_COLUMNS_V3.findIndex((c) => c.key === key) + 1;
 const member = (n: number, extra: Record<string, unknown> = {}): Record<string, unknown> => ({

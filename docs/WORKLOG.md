@@ -6123,3 +6123,30 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-165-leftovers`.
+
+## November 21, 2026 — Claude — Issue #165: the pre-merge review of PR #167
+
+**Changed**
+- `packages/member-import/src/template-v1.ts`, `template-v2.ts`, `template-v3.ts`: the doc comments say the reader refuses versions 1 and 2 (`template_outdated`) and reads version 3 only; they still said it read the old versions.
+- `packages/member-import/test/reader.test.ts`: two imports that had ended up on one line are on two.
+
+**Decision source**
+- `/code-review high` of the pull request's head `dd1642a3` (seven findings); the triage is Claude's and is recorded on the pull request. Fixed: the stale comments and the import line. Not changed, each for a reason in the code:
+  - A fresh signed link at every recheck: both clients key the picture cache on the member id and the link's path (`MemberCard.kt`, `photoRef` in `MemberCard.tsx`), so a re-signed link shows the cached picture without a load; a replaced photo has a new media id and so a new path.
+  - An older photos answer landing after a newer one: a second call for an id starts only a minute after the first, each call is cut at 30 s, and a reset drops the answers from before it.
+  - The 32-bit draft base: a changed set of details matches it about once in 2^32, and the restored text then shows in the form before Save.
+  - A saved draft whose restore gives null: Compose keeps no draft (the state starts as `null`), covered by `a saved draft without a base is not restored`.
+  - The staff arm stopping at member photo rows: no staff path calls `retireMedia` or `attachMedia` on them; `setMyPhoto` refuses every role but member, and `app.set_member_photo` retires the old pair.
+
+**Verification**
+- `@omni/member-import`: `Test Files 9 passed (9)`, `Tests 241 passed (241)`; `tsc --noEmit` reports nothing.
+- Only comments and one import line changed, so the full gate was not run again (the previous entry has the last full run).
+
+**Open questions**
+- None.
+
+**Next action**
+- The review of the new head, then the user's word on the merge (CI is blocked by billing).
+
+**Commit or PR**
+- Branch `fix/issue-165-leftovers`, PR #167.
