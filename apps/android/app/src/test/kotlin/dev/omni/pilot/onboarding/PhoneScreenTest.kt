@@ -65,6 +65,7 @@ class PhoneScreenTest {
     private var now = 1_700_000_000_000L
     private val sessionEnded = mutableStateOf(false)
     private val accessOff = mutableStateOf(false)
+    private val nowStaff = mutableStateOf(false)
     private var noticeSeen = 0
     private var outerBacks = 0
 
@@ -126,7 +127,7 @@ class PhoneScreenTest {
             val stored by remembered.account.collectAsState()
             val entry = shown?.value ?: stored
             if (!hidden.value) PhoneScreen(
-                vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, accessOff = accessOff.value,
+                vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, accessOff = accessOff.value, nowStaff = nowStaff.value,
                 remembered = entry, onForgetRemembered = { remembered.forget() },
             )
         }
@@ -743,5 +744,13 @@ class PhoneScreenTest {
         val name = rule.onNodeWithTag("remembered-name", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val phone = rule.onNodeWithTag("remembered-phone", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("name ${name.height} is one line (phone ${phone.height})", name.height < 2 * phone.height)
+    }
+
+    @Test fun `a now-staff end shows its own notice with the form of address, not the revoked one`() {
+        screen()
+        nowStaff.value = true
+        sessionEnded.value = true
+        rule.waitUntil(5_000) { exists("session-ended") }
+        rule.onNodeWithTag("session-ended").assertTextEquals(hebrew(K.AUTH_SESSION_ENDED_NOW_STAFF))
     }
 }

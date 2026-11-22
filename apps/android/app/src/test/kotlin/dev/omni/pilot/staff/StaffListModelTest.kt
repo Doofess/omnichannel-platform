@@ -17,6 +17,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import dev.omni.pilot.api.ClientToMove
 
 /** Port of the desktop staff list cases (plan 36, Task 8) at model level. */
 class StaffListModelTest {
@@ -145,5 +146,33 @@ class StaffListModelTest {
         m.setAccess(row("s2", listOf("trainer")), on = false)
         assertNotNull(m.state.value.accessError)
         assertEquals(0, fake.requestsTo("GET", STAFF).size)
+    }
+
+    @Test fun `turning access on answered CLIENT_MOVE_CONFIRMATION_REQUIRED returns the client and shows no error, and the yes resends with move_client`() = runBlocking {
+        val url = "$STAFF/s2/access"
+        fake.on(
+            "PUT", url,
+            Answer.problem(409, "CLIENT_MOVE_CONFIRMATION_REQUIRED", """"client":{"member_id":"m7","name":"Dana Levi","workouts_left":4}"""),
+            Answer.ok(StaffFixtures.row("s2", 12, "Avi", listOf("trainer"), version = 4)),
+        )
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi", listOf("trainer"), version = 4)))
+        val m = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager, "s1"))
+        val off = StaffRow("s2", 12, "Avi", null, StaffRowState.ACTIVE, listOf("trainer"), 3, access = StaffRowAccess.OFF)
+        val ask = m.setAccess(off, on = true)
+        assertEquals(ClientToMove("m7", "Dana Levi", 4), ask)
+        assertEquals(null, m.state.value.accessError)
+        assertEquals(null, m.state.value.savingId)
+        assertFalse("move_client" in Json.parseToJsonElement(fake.requestsTo("PUT", url)[0].body).jsonObject)
+        assertEquals(0, fake.requestsTo("GET", STAFF).size)
+        assertEquals(null, m.setAccess(off, on = true, moveClient = true))
+        val b = Json.parseToJsonElement(fake.requestsTo("PUT", url)[1].body).jsonObject
+        assertEquals("true", b["move_client"]!!.jsonPrimitive.content)
+        assertEquals("on", b["access"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `a plain access write returns null`() = runBlocking {
+        fake.on("PUT", "$STAFF/s2/access", Answer.problem(403, "STAFF_ACCESS_SELF"))
+        val m = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager, "s1"))
+        assertEquals(null, m.setAccess(row("s2", listOf("trainer")), on = false))
     }
 }

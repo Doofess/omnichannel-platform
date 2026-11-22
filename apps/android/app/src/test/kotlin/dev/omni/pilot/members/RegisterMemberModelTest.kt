@@ -70,6 +70,10 @@ class RegisterMemberModelTest {
 
     private fun answered(active: Boolean = false, version: Int = 1) = Answer.ok(row(active, version))
 
+    /** The register answer: the member row plus `restored` (D500). */
+    private fun registered(active: Boolean = false, version: Int = 1, restored: Boolean = false) =
+        Answer.ok(row(active, version).dropLast(1) + ""","restored":$restored}""")
+
     private fun body(path: String, i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
     private fun keyOf(path: String, i: Int) = fake.requestsTo("POST", path)[i].headers["idempotency-key"]
 
@@ -89,7 +93,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun english_only_name_registers() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("GET", one, answered())
         val m = model(mayActivate = false)
         m.setNameEn("Dana Levi")
@@ -105,7 +109,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `both names empty registers with phone and client number only`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("GET", one, answered())
         val m = model(mayActivate = false)
         m.setPhone("052-123 4567")
@@ -128,7 +132,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `more details go in the body, the birth date as ISO and the email trimmed`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("GET", one, answered())
         val m = model(mayActivate = false)
         m.fill()
@@ -167,7 +171,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `pressing the chosen gender again clears it`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("GET", one, answered())
         val m = model(mayActivate = false)
         m.setGender("other")
@@ -207,7 +211,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `confirm sends the trimmed name, the E164 phone and the client number, and never a form of address`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("GET", one, answered())
         val m = model(mayActivate = false)
         m.fill()
@@ -220,7 +224,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `without activate now one write goes and the new member opens`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("GET", one, answered())
         val m = model()
         m.fill()
@@ -233,7 +237,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `activate now sends register, then activity with the answered version and the fixed reason`() = runBlocking {
-        fake.on("POST", list, answered(active = false, version = 1))
+        fake.on("POST", list, registered(active = false, version = 1))
         fake.on("POST", activity, answered(active = true, version = 2))
         fake.on("GET", one, answered(active = true, version = 2))
         val m = model()
@@ -248,7 +252,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `a lost activation answer retries activation only, under the same key`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("POST", activity, Answer.NetworkFailure, answered(active = true, version = 2))
         fake.on("GET", one, answered(active = true, version = 2))
         val m = model()
@@ -269,7 +273,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `a refused activation shows activationFailed and keeps the member, and openRegistered opens it`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("POST", activity, Answer.problem(403, "FORBIDDEN"))
         val m = model()
         m.setActivateNow(true)
@@ -287,7 +291,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `a VERSION_CONFLICT on activation re-reads the member and the retry sends its new version under a new key`() = runBlocking {
-        fake.on("POST", list, answered(active = false, version = 1))
+        fake.on("POST", list, registered(active = false, version = 1))
         fake.on("POST", activity, Answer.problem(409, "VERSION_CONFLICT"), answered(active = true, version = 3))
         fake.on("GET", one, answered(active = false, version = 2), answered(active = true, version = 3))
         val m = model()
@@ -308,7 +312,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `activate now cannot be turned on without the permission`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("GET", one, answered())
         val m = model(mayActivate = false, role = ActingRole.receptionist)
         m.setActivateNow(true)
@@ -394,7 +398,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `a lost register answer resends the same body under the same key`() = runBlocking {
-        fake.on("POST", list, Answer.NetworkFailure, answered())
+        fake.on("POST", list, Answer.NetworkFailure, registered())
         fake.on("GET", one, answered())
         val m = model()
         m.fill()
@@ -410,7 +414,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `when the new member cannot be read (a trainer), the window closes with the feedback and opens no page`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("GET", one, Answer.problem(404, "NOT_FOUND"))
         val m = model(mayActivate = false, role = ActingRole.trainer)
         m.fill()
@@ -421,7 +425,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `a press while the new member is being read does nothing`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("GET", one, answered())
         val hold = fake.hold("GET", one)
         val m = model(mayActivate = false)
@@ -457,7 +461,7 @@ class RegisterMemberModelTest {
     }
 
     @Test fun `the feedback shows once the new member was read, not before`() = runBlocking {
-        fake.on("POST", list, answered())
+        fake.on("POST", list, registered())
         fake.on("GET", one, answered())
         val hold = fake.hold("GET", one)
         val m = model(mayActivate = false)
@@ -468,5 +472,40 @@ class RegisterMemberModelTest {
         hold.release()
         awaitUntil { !m.state.value.busy }
         assertEquals(K.FEEDBACK_MEMBER_REGISTERED, Feedback.message.value)
+    }
+
+    @Test fun `a registration answered restored true opens the card with the restored notice instead of the registered one`() = runBlocking {
+        fake.on("POST", list, registered(version = 3, restored = true))
+        fake.on("GET", one, answered(version = 3))
+        val m = model(mayActivate = false)
+        m.fill()
+        m.press()
+        awaitUntil { m.open.value != null }
+        assertTrue(m.state.value.restored)
+        assertEquals("m1", m.open.value!!.id)
+        assertEquals(K.MEMBERS_RESTORED, Feedback.message.value)
+    }
+
+    @Test fun `a new card answered restored false keeps the registered notice`() = runBlocking {
+        fake.on("POST", list, registered(restored = false))
+        fake.on("GET", one, answered())
+        val m = model(mayActivate = false)
+        m.fill()
+        m.press()
+        awaitUntil { m.open.value != null }
+        assertFalse(m.state.value.restored)
+        assertEquals(K.FEEDBACK_MEMBER_REGISTERED, Feedback.message.value)
+    }
+
+    @Test fun `a restored card that is then activated says it was registered active`() = runBlocking {
+        fake.on("POST", list, registered(version = 3, restored = true))
+        fake.on("POST", activity, answered(active = true, version = 4))
+        fake.on("GET", one, answered(active = true, version = 4))
+        val m = model(mayActivate = true)
+        m.fill()
+        m.setActivateNow(true)
+        m.press()
+        awaitUntil { m.open.value != null }
+        assertEquals(K.FEEDBACK_MEMBER_REGISTERED_ACTIVE, Feedback.message.value)
     }
 }

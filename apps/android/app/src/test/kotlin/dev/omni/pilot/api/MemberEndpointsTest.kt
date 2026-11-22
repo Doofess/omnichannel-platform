@@ -31,6 +31,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Assert.assertFalse
+import org.junit.Assert.fail
 
 class MemberEndpointsTest {
     private val fake = FakeApi()
@@ -283,7 +285,7 @@ class MemberEndpointsTest {
     private fun memberAnswer(status: Int = 200) = Answer.Reply(status, """{"data":${memberJson()},"operation_id":"o","request_id":"r"}""")
 
     @Test fun `registerMember posts the body without a form and parses the 201`() = runBlocking {
-        fake.on("POST", "/branches/$branch/members", memberAnswer(201))
+        fake.on("POST", "/branches/$branch/members", Answer.Reply(201, """{"data":${memberJson().dropLast(1)},"restored":false},"operation_id":"o","request_id":"r"}"""))
         val out = fake.api.registerMember(branch, ActingRole.receptionist, RegisterMemberBody(display_name = "Dana", phone_e164 = "+972501234567", client_number = "1234"), key)
         assertEquals("m1", out.id)
         val req = fake.requestsTo("POST", "/branches/$branch/members").single()
@@ -353,5 +355,33 @@ class MemberEndpointsTest {
         assertTrue(calls[0].query.contains("phone_e164=%2B972521234567"))
         assertTrue(calls[0].query.contains("active=false"))
         assertTrue(!calls[1].query.contains("phone_e164") && !calls[1].query.contains("active"))
+    }
+
+    @Test fun `registerMember reads restored from the 200 of a returned card and false from a new one`() = runBlocking {
+        val path = "/branches/$branch/members"
+        val body = RegisterMemberBody(phone_e164 = "+972501234567", client_number = "1234")
+        fake.on("POST", path, Answer.Reply(200, """{"data":${memberJson().dropLast(1)},"restored":true},"operation_id":"o","request_id":"r"}"""))
+        assertTrue(fake.api.registerMember(branch, ActingRole.receptionist, body, key).restored)
+        fake.on("POST", path, Answer.Reply(201, """{"data":${memberJson().dropLast(1)},"restored":false},"operation_id":"o","request_id":"r"}"""))
+        assertFalse(fake.api.registerMember(branch, ActingRole.receptionist, body, key).restored)
+    }
+
+    @Test fun `a CLIENT_MOVE_CONFIRMATION_REQUIRED problem carries the client, and a malformed one is dropped`() = runBlocking {
+        val path = "/branches/$branch/staff"
+        val body = dev.omni.pilot.api.model.CreateStaffBody(phone_e164 = "+972501234567", roles = listOf(dev.omni.pilot.api.model.StaffRoleInput.trainer))
+        fake.on("POST", path, Answer.problem(409, "CLIENT_MOVE_CONFIRMATION_REQUIRED", """"client":{"member_id":"m7","name":"Dana Levi","workouts_left":4}"""))
+        try {
+            fake.api.createStaff(branch, ActingRole.manager, body, key)
+            fail("expected a problem")
+        } catch (p: ApiProblem) {
+            assertEquals(dev.omni.pilot.api.ClientToMove("m7", "Dana Levi", 4), p.client)
+        }
+        fake.on("POST", path, Answer.problem(409, "CLIENT_MOVE_CONFIRMATION_REQUIRED", """"client":{"nope":1}"""))
+        try {
+            fake.api.createStaff(branch, ActingRole.manager, body, key)
+            fail("expected a problem")
+        } catch (p: ApiProblem) {
+            assertNull(p.client)
+        }
     }
 }

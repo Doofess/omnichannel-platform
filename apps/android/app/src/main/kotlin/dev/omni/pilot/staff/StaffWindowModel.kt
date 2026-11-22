@@ -2,6 +2,7 @@ package dev.omni.pilot.staff
 
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
+import dev.omni.pilot.api.ClientToMove
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.changeStaffRoles
 import dev.omni.pilot.api.createStaff
@@ -33,7 +34,9 @@ enum class StaffMode { Add, Roles }
  * What a staff window holds. [row] is the person as last read (roles; after a conflict it is the winner's row).
  * [selected] are the chosen role names. [confirming] is the second step. [error] is an
  * errorRef. [dead] says the window can no longer succeed (the error stays, Confirm is off). [done] is the catalog key of the
- * feedback text once the write went through.
+ * feedback text once the write went through. [clientMove] is the question open after the server answered
+ * `CLIENT_MOVE_CONFIRMATION_REQUIRED` (D500): the client whose number is about to move to staff. [moveClient] is the yes to it, sent as
+ * `move_client`; any edit, going back or a No takes it away again.
  */
 data class StaffWindowState(
     val nameHe: String = "",
@@ -53,6 +56,8 @@ data class StaffWindowState(
     val dead: Boolean = false,
     val done: String? = null,
     val row: StaffRow? = null,
+    val clientMove: ClientToMove? = null,
+    val moveClient: Boolean = false,
 ) {
     /** The name the confirmation shows: the viewer's language, the other one when that is empty. */
     fun shownName(lang: Lang): String = shownName(nameHe, nameEn, lang)
@@ -159,7 +164,7 @@ class StaffWindowModel(
     )
 
     private fun edit(change: (StaffWindowState) -> StaffWindowState) {
-        _state.update(change)
+        _state.update { change(it).copy(moveClient = false, clientMove = null) }
         write.inputsChanged()
     }
 
@@ -199,7 +204,21 @@ class StaffWindowModel(
     }
 
     /** Leaves the confirmation for the form; the input stays. */
-    fun back() = _state.update { it.copy(confirming = false, error = shownError(it)) }
+    fun back() = _state.update { it.copy(confirming = false, error = shownError(it), moveClient = false, clientMove = null) }
+
+    /**
+     * The yes to the move question (D500): sends the same write again with `move_client` true, as a new intent. Nothing happens
+     * without an open question, or while a write is still out.
+     */
+    fun confirmMove() {
+        val s = _state.value
+        if (s.clientMove == null || s.busy) return
+        _state.update { it.copy(clientMove = null, moveClient = true) }
+        write.submit()
+    }
+
+    /** The No to the move question: nothing is sent, the form stays as typed and the confirmation step is left. */
+    fun cancelMove() = _state.update { it.copy(clientMove = null, moveClient = false, confirming = false) }
 
     /** The confirmation's press: sends the write (on the app scope, so it is announced even if the window has gone). */
     fun confirm() {
@@ -222,6 +241,7 @@ class StaffWindowModel(
                     CreateStaffBody(
                         phone_e164 = phone,
                         roles = sortRoles(s.selected).map { StaffRoleInput.valueOf(it) }, name_he = names.nameHe, name_en = names.nameEn,
+                        move_client = if (s.moveClient) true else null,
                     ),
                 )
             }
@@ -230,7 +250,10 @@ class StaffWindowModel(
                 val reason = s.reason.trim()
                 if (reason.isEmpty()) return null
                 val (add, remove) = roleDiff(cur.roles, s.selected)
-                StaffWrite.Roles(cur.staff_id, StaffRolesBody(add.map { StaffRoleInput.valueOf(it) }, remove.map { StaffRoleInput.valueOf(it) }, reason, cur.version))
+                StaffWrite.Roles(
+                    cur.staff_id,
+                    StaffRolesBody(add.map { StaffRoleInput.valueOf(it) }, remove.map { StaffRoleInput.valueOf(it) }, reason, cur.version, if (s.moveClient) true else null),
+                )
             }
         }
     }
@@ -245,8 +268,15 @@ class StaffWindowModel(
     }
 
     private suspend fun failed(e: Exception) {
+        val problem = e as? ApiProblem
+        val ask = problem?.takeIf { it.code == CLIENT_MOVE }?.client
+        if (ask != null) {
+            // The number belongs to a client of this branch (D500): the window asks, it shows no error.
+            _state.update { it.copy(clientMove = ask, moveClient = false, error = null) }
+            return
+        }
         _state.update { it.copy(error = errorRef(e)) }
-        val code = (e as? ApiProblem)?.code
+        val code = problem?.code
         if (code in BACK_TO_FORM) {
             _state.update { it.copy(confirming = false) }
         } else if (code in DEAD) {

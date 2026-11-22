@@ -99,7 +99,7 @@ class MembersScreenTest {
     }
 
     @Test fun `a receptionist registers with phone and client number only`() {
-        fake.on("POST", "/branches/b1/members", Answer.ok(MemberFixtures.member()))
+        fake.on("POST", "/branches/b1/members", Answer.ok(MemberFixtures.member().dropLast(1) + ""","restored":false}"""))
         fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()))
         showAs(ActingRole.receptionist)
         tap("members-register")
@@ -178,7 +178,7 @@ class MembersScreenTest {
     }
 
     @Test fun `after a registration the new member's page opens and the window closes`() {
-        fake.on("POST", "/branches/b1/members", Answer.ok(MemberFixtures.member()))
+        fake.on("POST", "/branches/b1/members", Answer.ok(MemberFixtures.member().dropLast(1) + ""","restored":false}"""))
         fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()))
         showAs(ActingRole.receptionist)
         tap("members-register")

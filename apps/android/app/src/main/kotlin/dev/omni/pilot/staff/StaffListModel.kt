@@ -5,6 +5,7 @@ import dev.omni.pilot.accounts.RecoveryModel
 import dev.omni.pilot.accounts.SessionsRevokeModel
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
+import dev.omni.pilot.api.ClientToMove
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.model.Access
 import dev.omni.pilot.api.model.SetStaffAccessBody
@@ -36,6 +37,9 @@ data class StaffListState(
     val savingId: String? = null,
     val accessError: String? = null,
 )
+
+/** The code of the answer that asks to confirm moving a client's number to staff (D500). */
+internal const val CLIENT_MOVE = "CLIENT_MOVE_CONFIRMATION_REQUIRED"
 
 /**
  * The Staff list (port of the desktop `StaffPage`, plan 36, D332-D334): the staff with a live grant in the branch, read for a
@@ -122,15 +126,25 @@ class StaffListModel(
      * Turns [row]'s access off or on with the row's version (D499). The switch is disabled while it runs ([StaffListState.savingId]);
      * a success reads the list again (the order changes). A refusal sets [StaffListState.accessError]; `VERSION_CONFLICT` also
      * reads the list again, so the winner's row shows.
+     *
+     * Turning access on for a person whose number is a live client of the branch again is answered
+     * `CLIENT_MOVE_CONFIRMATION_REQUIRED` (D500): nothing is written, no error is set, and the client is returned so the screen can
+     * ask. The yes calls this again with [moveClient] true. Null in every other case.
      */
-    suspend fun setAccess(row: StaffRow, on: Boolean) {
+    suspend fun setAccess(row: StaffRow, on: Boolean, moveClient: Boolean = false): ClientToMove? {
         _state.update { it.copy(savingId = row.staff_id, accessError = null) }
         try {
-            api.setStaffAccess(acting.branchId, row.staff_id, acting.role, SetStaffAccessBody(if (on) Access.on else Access.off, row.version), Mutation(newIdempotencyKey()))
+            api.setStaffAccess(
+                acting.branchId, row.staff_id, acting.role,
+                SetStaffAccessBody(if (on) Access.on else Access.off, row.version, move_client = if (moveClient) true else null),
+                Mutation(newIdempotencyKey()),
+            )
             try { reload() } catch (e: CancellationException) { throw e } catch (_: Exception) { /* the error is in the state; the rows stay */ }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            val ask = (e as? ApiProblem)?.takeIf { it.code == CLIENT_MOVE }?.client
+            if (ask != null) return ask
             _state.update { it.copy(accessError = errorRef(e)) }
             if ((e as? ApiProblem)?.code == "VERSION_CONFLICT") {
                 try { reload() } catch (c: CancellationException) { throw c } catch (_: Exception) { /* the rows stay */ }
@@ -138,6 +152,7 @@ class StaffListModel(
         } finally {
             _state.update { it.copy(savingId = null) }
         }
+        return null
     }
 
     /** Clears the access error once it has been read. */

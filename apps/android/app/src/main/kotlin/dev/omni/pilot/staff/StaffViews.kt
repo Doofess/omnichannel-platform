@@ -37,6 +37,7 @@ import dev.omni.pilot.accounts.RecoveryDialog
 import dev.omni.pilot.accounts.RecoveryModel
 import dev.omni.pilot.accounts.SessionsRevokeDialog
 import dev.omni.pilot.accounts.SessionsRevokeModel
+import dev.omni.pilot.api.ClientToMove
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.model.StaffRowAccess
 import dev.omni.pilot.api.model.StaffRowState
@@ -72,6 +73,9 @@ internal data class Opened(val mode: StaffMode, val row: StaffRow?)
 /** The question before turning [row]'s access off; [count] is the future appointments it has, null when that could not be read (D499). */
 internal data class AccessConfirm(val row: StaffRow, val count: Int?)
 
+/** The question before turning [row]'s access on moves [client]'s number back to staff (D500). */
+internal data class MoveConfirm(val row: StaffRow, val client: ClientToMove)
+
 /** The sign-out or number-change window open over a staff row, with the model that holds its input. */
 internal sealed interface AccountWindow {
     data class Revoke(val model: SessionsRevokeModel) : AccountWindow
@@ -95,6 +99,9 @@ class StaffWindows {
 
     /** The turn-off question, once the count has been asked for. */
     internal var accessConfirm by mutableStateOf<AccessConfirm?>(null)
+
+    /** The move question after turning access on was answered `CLIENT_MOVE_CONFIRMATION_REQUIRED` (D500). */
+    internal var moveConfirm by mutableStateOf<MoveConfirm?>(null)
 
     /** True while the count for the question is being read, so a second tap does nothing. */
     internal var accessLoading by mutableStateOf(false)
@@ -144,7 +151,7 @@ fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: 
             canAccess = model.mayAccess(row), accessBusy = s.savingId == row.staff_id || windows.accessLoading,
             onAccess = { on ->
                 if (on) {
-                    uiScope.launch { model.setAccess(row, true) }
+                    uiScope.launch { model.setAccess(row, true)?.let { windows.moveConfirm = MoveConfirm(row, it) } }
                 } else {
                     windows.accessLoading = true
                     uiScope.launch {
@@ -180,6 +187,16 @@ fun StaffWindowsHost(model: StaffListModel, windows: StaffWindows, scope: Corout
                 scope.launch { model.setAccess(q.row, false) }
             },
             onDismiss = { windows.accessConfirm = null },
+        )
+    }
+    windows.moveConfirm?.let { q ->
+        ClientMoveDialog(
+            q.client,
+            onMove = {
+                windows.moveConfirm = null
+                scope.launch { model.setAccess(q.row, true, moveClient = true) }
+            },
+            onDismiss = { windows.moveConfirm = null },
         )
     }
     windows.namesFor?.let { row ->
@@ -288,6 +305,26 @@ private fun AccessConfirmDialog(q: AccessConfirm, onTurnOff: () -> Unit, onDismi
 }
 
 /**
+ * The question before a client's number moves to the branch's staff pool (D500), for a new staff card, a role change that first
+ * gives a live grant, or access turned on again: the client's name, what is hidden, frozen and paused, the workouts that freeze, a
+ * danger button and Cancel. Nothing is sent before the button.
+ * Tags: `staff-move-dialog`, `staff-move-cancel`, `staff-move-confirm`.
+ */
+@Composable
+internal fun ClientMoveDialog(client: ClientToMove, onMove: () -> Unit, onDismiss: () -> Unit) {
+    val c = LocalOmniColors.current
+    OmniDialog(title = str(K.STAFF_CLIENT_MOVE_TITLE, "name" to client.name), onDismiss = onDismiss, testTag = "staff-move-dialog") {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(str(K.STAFF_CLIENT_MOVE_BODY, "count" to client.workoutsLeft), color = c.text)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OmniButton(str(K.COMMON_CANCEL), onClick = onDismiss, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-move-cancel"))
+                OmniButton(str(K.STAFF_CLIENT_MOVE_CONFIRM), onClick = onMove, variant = ButtonVariant.Danger, modifier = Modifier.weight(1f).testTag("staff-move-confirm"))
+            }
+        }
+    }
+}
+
+/**
  * The centred window that adds a staff member or changes their roles (D332-D334, D278): the
  * form, then the confirmation, then the send. [onDone] closes it after the write; [onDismiss] closes it without. The role chips
  * come from the model (what the actor may grant, locked ones disabled).
@@ -348,6 +385,7 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
             }
         }
     }
+    s.clientMove?.let { ClientMoveDialog(it, onMove = model::confirmMove, onDismiss = model::cancelMove) }
 }
 
 /** What the confirmation says: the new person with their roles, or the roles added and removed. */

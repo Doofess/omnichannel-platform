@@ -347,6 +347,7 @@ private fun Routed(services: AppServices) {
                             sessionEnded,
                             onNoticeSeen = services.auth::consumeSessionEnded,
                             accessOff = endReason == dev.omni.pilot.auth.SessionEndReason.AccessOff,
+                            nowStaff = endReason == dev.omni.pilot.auth.SessionEndReason.NowStaff,
                             remembered = remembered,
                             onForgetRemembered = services.remembered::forget,
                         )

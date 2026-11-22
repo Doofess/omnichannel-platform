@@ -39,7 +39,12 @@ data class Problem(
     val assigned_consultant: JsonElement? = null,
     /** SLOT_UNAVAILABLE on a tour: `next_free_starts_at` (a string, or null when no time is free that day). */
     val details: JsonObject? = null,
+    /** CLIENT_MOVE_CONFIRMATION_REQUIRED; read leniently by the call layer. */
+    val client: JsonElement? = null,
 )
 
 @Serializable
 internal data class ProblemConsultant(val staff_id: String, val display_name: String)
+
+@Serializable
+internal data class ProblemClient(val member_id: String, val name: String, val workouts_left: Int)

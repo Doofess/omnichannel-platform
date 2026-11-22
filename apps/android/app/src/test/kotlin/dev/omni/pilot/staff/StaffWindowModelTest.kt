@@ -22,6 +22,10 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import dev.omni.pilot.api.ClientToMove
+import kotlinx.serialization.json.boolean
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 
 /** Port, case for case, of the desktop `staff.test.tsx` windows (plan 36, Task 8) at model level. */
 class StaffWindowModelTest {
@@ -306,5 +310,88 @@ class StaffWindowModelTest {
         assertEquals(1, stale)
         m.press()
         assertEquals(1, fake.requestsTo("POST", roles).size)
+    }
+
+    // ---- D500: a number that belongs to a client of the branch ----
+
+    private val clientMoveAnswer = Answer.problem(
+        409, "CLIENT_MOVE_CONFIRMATION_REQUIRED",
+        """"client":{"member_id":"m7","name":"Dana Levi","workouts_left":4}""",
+    )
+
+    @Test fun `a staff create answered CLIENT_MOVE_CONFIRMATION_REQUIRED asks with the client, and Move to staff resends with move_client true`() = runBlocking {
+        fake.on("POST", STAFF, clientMoveAnswer, Answer.ok(StaffFixtures.row("s5", 20, "Noa Levi", listOf("trainer"))))
+        val m = model(StaffMode.Add, row = null)
+        m.fillAdd()
+        m.press()
+        val ask = m.state.value.clientMove
+        assertEquals(ClientToMove("m7", "Dana Levi", 4), ask)
+        assertNull("the question is shown instead of an error line", m.state.value.error)
+        assertFalse(m.state.value.dead)
+        assertFalse("move_client" in body(STAFF, 0))
+        assertEquals("nothing is resent before the button", 1, fake.requestsTo("POST", STAFF).size)
+        m.confirmMove()
+        awaitUntil { m.state.value.done != null }
+        assertEquals(2, fake.requestsTo("POST", STAFF).size)
+        assertTrue(body(STAFF, 1)["move_client"]!!.jsonPrimitive.boolean)
+        assertEquals(body(STAFF, 0)["phone_e164"], body(STAFF, 1)["phone_e164"])
+        assertNotEquals("a decided answer makes a new intent", keyOf(STAFF, 0), keyOf(STAFF, 1))
+        assertNull(m.state.value.clientMove)
+    }
+
+    @Test fun `cancelling the move confirmation leaves the form as typed and sends nothing more`() = runBlocking {
+        fake.on("POST", STAFF, clientMoveAnswer)
+        val m = model(StaffMode.Add, row = null)
+        m.fillAdd()
+        m.press()
+        m.cancelMove()
+        val s = m.state.value
+        assertNull(s.clientMove)
+        assertFalse(s.confirming)
+        assertEquals("Noa Levi", s.nameEn.trim())
+        assertEquals("050-123 4567", s.phone)
+        assertEquals(listOf("trainer"), s.selected)
+        assertNull(s.error)
+        assertEquals(1, fake.requestsTo("POST", STAFF).size)
+        // Going on again asks again: the earlier answer is not remembered as a yes.
+        m.next()
+        m.press()
+        assertNotNull(m.state.value.clientMove)
+        assertFalse("move_client" in body(STAFF, 1))
+    }
+
+    @Test fun `an edit after the confirmation was accepted drops the yes`() = runBlocking {
+        fake.on("POST", STAFF, clientMoveAnswer, clientMoveAnswer)
+        val m = model(StaffMode.Add, row = null)
+        m.fillAdd()
+        m.press()
+        m.confirmMove()
+        awaitUntil { !m.state.value.busy && fake.requestsTo("POST", STAFF).size == 2 }
+        m.setPhone("050-123 4568")
+        m.next()
+        m.press()
+        assertFalse("move_client" in body(STAFF, 2))
+    }
+
+    @Test fun `change roles answered CLIENT_MOVE_CONFIRMATION_REQUIRED asks the same question and resends with move_client`() = runBlocking {
+        fake.on("POST", roles, clientMoveAnswer, Answer.ok(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer", "receptionist", "consultant"))))
+        val m = model(StaffMode.Roles)
+        m.toggle("consultant")
+        m.setReason("r")
+        m.next()
+        m.press()
+        assertEquals(4, m.state.value.clientMove?.workoutsLeft)
+        m.confirmMove()
+        awaitUntil { m.state.value.done != null }
+        assertTrue(body(roles, 1)["move_client"]!!.jsonPrimitive.boolean)
+    }
+
+    @Test fun `a CLIENT_MOVE answer without the client shows the error text and no question`() = runBlocking {
+        fake.on("POST", STAFF, Answer.problem(409, "CLIENT_MOVE_CONFIRMATION_REQUIRED"))
+        val m = model(StaffMode.Add, row = null)
+        m.fillAdd()
+        m.press()
+        assertNull(m.state.value.clientMove)
+        assertEquals("CLIENT_MOVE_CONFIRMATION_REQUIRED", m.state.value.error)
     }
 }
