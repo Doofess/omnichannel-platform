@@ -79,6 +79,20 @@ class AppointmentDetailScreenTest {
         rule.waitUntil(5_000) { exists("duration-dialog") }
     }
 
+    @Test fun `in Hebrew the time range sits on the right under the date, beside the length pencil`() = rangeOnTheRight("""["duration"]""")
+
+    @Test fun `in Hebrew the time range sits on the right under the date without the length pencil`() = rangeOnTheRight("""["move"]""")
+
+    private fun rangeOnTheRight(actions: String) {
+        fake.on("GET", PATH, Answer.ok(appt(actions = actions)))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("appt-range") }
+        val range = rule.onNodeWithTag("appt-range").fetchSemanticsNode().boundsInRoot
+        val title = rule.onNodeWithTag("appt-title").fetchSemanticsNode().boundsInRoot
+        assertEquals("the range ends where the title ends (the right in Hebrew)", title.right, range.right, 2f)
+        assertTrue("the range is its own width, not stretched across the row", range.width < title.right / 2)
+    }
+
     @Test fun `no length button without the action`() {
         fake.on("GET", PATH, Answer.ok(appt(actions = """["move","cancel"]""")))
         show(ActingRole.manager)

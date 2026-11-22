@@ -2,6 +2,7 @@ package dev.omni.pilot.appointments.detail
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -186,7 +187,10 @@ private fun Body(
             Text(dateText(JerusalemTime.localDate(appt.starts_at)), color = c.text)
             // The length pencil ends the time row (the left in Hebrew); it shows under the old action's rule.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(JerusalemTime.formatRange(appt.starts_at, appt.ends_at), color = c.text, style = LtrStyle, modifier = Modifier.weight(1f))
+                // The range reads left to right, so it keeps its own width inside a Box: the Box's start follows the layout (the right in Hebrew).
+                Box(Modifier.weight(1f)) {
+                    Text(JerusalemTime.formatRange(appt.starts_at, appt.ends_at), color = c.text, style = LtrStyle, modifier = Modifier.testTag("appt-range"))
+                }
                 if (DetailAction.Duration in appt.detailActions(viewer, vm.staff)) EditButton(str(K.DURATION_ACTION), onClick = vm::openDuration, modifier = Modifier.testTag("duration-open"))
             }
         }

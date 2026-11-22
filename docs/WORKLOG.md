@@ -6963,3 +6963,75 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/android-change-number`, PR #180: `4bf8810f` the change, `b5418d2e` round 1's fixes, then round 2's.
+
+## November 22, 2026 — Claude — Changes slice 2, part 1: the WhatsApp logo on the send-code buttons (D495) and the round pencil for edits (D496)
+
+**Changed**
+- Plan: `docs/superpowers/plans/2026-11-22-changes-slice-2.md`, with the user's 36 items (S01-S36), the extra W1, the user's answers and tasks 1-4.
+- W1 (D495):
+  - Android `ui/Button.kt`: `OmniButton(mark = ...)`, a one-colour mark tinted with the button's content colour.
+  - `onboarding/PhoneScreen.kt`: `send-code` and `resend` carry WhatsApp's logo.
+  - Windows `ui/Button.tsx` and `ui/ui.css`: `<Button mark="whatsapp">`, a `currentColor` mask.
+  - Windows `auth/PhoneSignIn.tsx`, `auth/CodeEntry.tsx`, `auth/PinEntry.tsx` and `auth/SetPin.tsx`: their send and resend buttons carry the logo.
+- S01 and S23 (D496), the components:
+  - Android `EditButton` in `ui/Button.kt`: a 48 dp round accent pencil whose content description is the old words.
+  - Windows `ui/EditButton.tsx` with `.btn.btn-round`: 40 px, `aria-label`, no `title`.
+- D496, page and card edits, at the end of the heading row:
+  - Member page: Android `members/MemberPageScreen.kt`, Windows `members/MemberPane.tsx`.
+  - Staff list: `staff/StaffViews.kt`, `staff/StaffPage.tsx`.
+  - Staff card: `branch/StaffCardScreen.kt`, `branch/StaffCard.tsx`.
+  - Tour: `tours/TourDetailScreen.kt`, `tours/TourDetail.tsx`.
+  - Standing series: `members/StandingSection.kt` and `.tsx`.
+- D496, single values, at the end of the value's row:
+  - Trainer and consultant on the member page.
+  - Appointment length: `appointments/detail/AppointmentDetailScreen.kt`, `calendar/DetailPane.tsx`.
+  - Price: `sales/PriceViews.kt`, `sales/PriceListTab.tsx`.
+  - Roles on the staff list.
+  - The booking screen's member: `appointments/staff/BookingScreen.kt`.
+  - CSS in `members.css`, `staff.css` and `calendar.css`.
+- Tests: the screens' tests in both apps now find these buttons by tag or accessible name. New tests cover:
+  - the mark;
+  - `EditButton`;
+  - the pencil's side in Hebrew and in English;
+  - a long name;
+  - the member page's three labels;
+  - the Hebrew position of the appointment's time range.
+- Not paired with Windows: the booking screen's change-member pencil, because the Windows booking has no such button.
+- Docs: `docs/DECISIONS.md` (D495, D496), `docs/FRONTEND_PLAN.md` (two lines), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**Decision source**
+- The user's file `changes slice 2.md` (OneDrive, named by the user), item 1: "Any editing related buttons needs to be replaced with a round button with a pencil icon in it."
+- The user's message the same day: "in the login screen, add a whatsapp icon the send otp button but don't change button to whatsapp's green".
+- The user's AskUserQuestion answers on November 22, 2026, quoted in D495, D496 and the plan:
+  - which buttons;
+  - corner and beside the value;
+  - yellow everywhere;
+  - no visible label or tooltip;
+  - the branch page left as it is;
+  - the logo in the words' colour;
+  - "Send again" too.
+- Figma for S20: my recommendation is "not now", given to the user; it is not a decision.
+
+**Verification**
+- Each task's tests were seen failing, then passing; the record is in the git-ignored ledger under `.superpowers/sdd/2026-11-22-changes-slice-2/`.
+- `bash scripts/android-gate.sh`: exit 0, 2664 unit tests, 0 failures (after task 4).
+- `npx -y pnpm@12.4.1 test:desktop`: 1620 tests passed. `typecheck`: exit 0.
+- A whole-branch review on Opus found no critical issue and two important ones, both fixed:
+  - The appointment's time range had moved to the left in Hebrew; it is fixed, with two tests that failed first.
+  - This handoff was missing.
+- Deferred minors:
+  - Windows `.btn.btn-round` has no `flex: none` in three rows.
+  - Several pencils on one page share a label for a screen reader (for example two standing series).
+  - The Windows member-pane direction test checks DOM order only.
+  - Android draws a zero-slot standing pencil that Windows does not.
+- Hand check: both apps were rebuilt against the local API and are waiting for the user's check. On the emulator, the sign-in button shows the logo in the words' colour.
+
+**Open questions**
+- S25, the branch page's edit icon, is held by the user's "leave it as it is"; it is confirmed at S25.
+- S17, S26, S34 and S35 (badge, bottom bar, drawer) touch the same navigation and are settled when reached.
+
+**Next action**
+- The user checks W1 and S01 on the emulator and on Windows. Then S02 (disable a staff account), asking the user first.
+
+**Commit or PR**
+- Branch `feat/changes-slice-2`; no PR yet. The PR goes up after a few items.
