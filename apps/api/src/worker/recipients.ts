@@ -40,9 +40,10 @@ export async function resolveRecipient(
   /**
    * `grantOptional`: a staff member counts while their record is active, with or without a live grant (D314). The record
    * must still belong to `organizationId` and hold, or have held, a grant at this branch: a forged event cannot reach staff
-   * elsewhere.
+   * elsewhere. `includeHidden`: a member whose client card is hidden (D500) is resolved too. Only for the name and form
+   * that staff text speaks of: a hidden card is never a recipient, so a notice for the member must not pass this.
    */
-  opts: { grantOptional?: { organizationId: string } } = {},
+  opts: { grantOptional?: { organizationId: string }; includeHidden?: boolean } = {},
 ): Promise<Recipient | null> {
   if ('memberId' in who) {
     const rows = await tx.execute<Row>(sql`
@@ -56,7 +57,8 @@ export async function resolveRecipient(
         select x.account_id from app.member_auth_bindings x
         where x.member_id = m.id and x.revoked_at is null order by x.bound_at desc limit 1) b on true
       left join app.app_accounts a on a.id = b.account_id
-      where m.id = ${who.memberId}::uuid and m.branch_id = ${branchId}::uuid and m.hidden_at is null`);
+      where m.id = ${who.memberId}::uuid and m.branch_id = ${branchId}::uuid
+        and (${opts.includeHidden === true}::boolean or m.hidden_at is null)`);
     const r = rows[0];
     if (r === undefined) return null;
     return {

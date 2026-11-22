@@ -13,8 +13,11 @@ import {
 } from '../../../tests/integration/db/support/fixtures.js';
 import { createDb } from '../src/db/client.js';
 import { processOutbox } from '../src/worker/outbox.js';
+import { emitDueReminders } from '../src/worker/reminders.js';
 import { addWindow, assignTrainer, at, seedBookingWorld, TUE, type BookingWorld, type MemberPerson } from './support/booking.js';
+import { linkDirect } from './support/couples.js';
 import { testApp, tokenFor } from './support/harness.js';
+import { priceIdOf } from './support/prices.js';
 
 // D500: each branch keeps a member pool and a staff pool of phone numbers. Moving a client's number to staff hides and
 // freezes the card; the number coming back restores it. Over HTTP, against the real database. Pinned clock: Sunday
@@ -249,6 +252,57 @@ describe('a number moves between the pools (D500)', () => {
       expect(await noticesOf(hidden.m.memberId)).toBe(0);
     });
 
+    describe('and the staff side of it', () => {
+      let bHour = 13;
+      let workerNow = Temporal.Instant.from('2027-01-03T06:00:30Z');
+      const run = () => processOutbox(wdb, async () => workerNow, randomUUID(), 50, { branchId: w.b.branchId });
+      const emit = () => emitDueReminders(wdb, async () => workerNow, randomUUID(), 50, { branchId: w.b.branchId });
+      const inbox = (appointmentId: string, key: string) =>
+        owner`select recipient_member_id::text as member, recipient_staff_id::text as staff, template_args
+              from app.notification_inbox where target_id = ${appointmentId} and template_key = ${key}`;
+
+      /** A manager books through the API; then the member's phone moves to staff and the worker plans the booking's jobs. */
+      async function bookedByApi(startsAt: string) {
+        const m = (await seedMemberActor(w.b)) as MemberPerson;
+        await assignTrainer(w.b, m.memberId, w.trainerA.staffId);
+        await seedPackage(w.b, m.memberId, { count: 3 });
+        const res = await asManager('POST', 'appointments', {
+          member_id: m.memberId, provider_staff_id: w.trainerA.staffId, appointment_type_id: w.typeT, starts_at: startsAt,
+        });
+        expect(res.status, JSON.stringify(res.body)).toBe(201);
+        const [acct] = await owner`select verified_phone_e164 as p from app.app_accounts where id = ${m.accountId}`;
+        const moved = await createStaff(acct!['p'] as string, { move_client: true });
+        expect(moved.status, JSON.stringify(moved.body)).toBe(201);
+        workerNow = Temporal.Instant.from('2027-01-03T06:00:30Z');
+        expect(await run()).toMatchObject({ failed: 0 });
+        return { m, id: res.body['data']['id'] as string };
+      }
+
+      it('the provider still gets the 24 h reminder of a kept session; the hidden member gets none', async () => {
+        const start = at(TUE, `${hour++}:00`);
+        const { m, id } = await bookedByApi(start);
+        workerNow = Temporal.Instant.from(start).subtract({ hours: 24 }).add({ seconds: 30 });
+        expect(await emit()).toMatchObject({ failed: 0 });
+        expect(await run()).toMatchObject({ failed: 0 });
+        const rows = await inbox(id, 'reminder_24h');
+        expect(rows.map((r) => [r['member'], r['staff']])).toEqual([[null, w.trainerA.staffId]]);
+        expect(rows[0]!['template_args']['counterpart_name']).toBeDefined();
+        expect(await noticesOf(m.memberId)).toBe(0);
+      });
+
+      it('a hand-off of a kept session still tells both trainers', async () => {
+        await addWindow(w.b, w.perB1, w.trainerB.staffId, at(TUE, '13:00'), at(TUE, '19:00'));
+        const { id } = await bookedByApi(at(TUE, `${hour++}:00`));
+        const moved = await asManager('POST', `appointments/${id}/move`, {
+          starts_at: at(TUE, `${bHour++}:00`), expected_version: 1, confirmed: true, reason: 'cover', provider_staff_id: w.trainerB.staffId,
+        });
+        expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+        expect(await run()).toMatchObject({ failed: 0 });
+        expect((await inbox(id, 'appointment_handed_over_from_you')).map((r) => r['staff'])).toEqual([w.trainerA.staffId]);
+        expect((await inbox(id, 'appointment_handed_over_to_you')).map((r) => r['staff'])).toEqual([w.trainerB.staffId]);
+      });
+    });
+
     it('a new booking for a hidden member is refused', async () => {
       const hidden = await booked(true);
       const res = await asManager('POST', 'appointments', {
@@ -273,6 +327,58 @@ describe('a number moves between the pools (D500)', () => {
       const photos = await asManager('GET', `members/photos?ids=${id}`);
       expect(photos.status, JSON.stringify(photos.body)).toBe(200);
       expect(photos.body['data']).toEqual([]);
+    });
+  });
+
+  describe('a couple whose partner card is hidden', () => {
+    /** A live couple of two members with trainer A; the second member's phone then moves to staff. */
+    async function hiddenPartner() {
+      const a = (await seedMemberActor(w.b)) as MemberPerson;
+      const b = (await seedMemberActor(w.b)) as MemberPerson;
+      for (const m of [a, b]) await assignTrainer(w.b, m.memberId, w.trainerA.staffId);
+      const { coupleId, couple } = await linkDirect(app, w.b.branchId, { actor: w.manager, role: 'manager' }, a, b);
+      const [acct] = await owner`select verified_phone_e164 as p from app.app_accounts where id = ${b.accountId}`;
+      const moved = await createStaff(acct!['p'] as string, { move_client: true });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(201);
+      return { a, b, coupleId, couple };
+    }
+    const versionOf = async (memberId: string) =>
+      ((await asManager('GET', `members/${memberId}`)).body['data']['version'] as number);
+    const trainerOf = async (memberId: string) =>
+      (await owner`select trainer_staff_id::text as t from app.trainer_assignments where member_id = ${memberId} and valid_until is null`)[0]!['t'];
+
+    it('the visible partner card does not name the hidden partner', async () => {
+      const { a } = await hiddenPartner();
+      const res = await asManager('GET', `members/${a.memberId}`);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body['data']['partner']).toBeNull();
+    });
+
+    it('the trainer of the visible partner can be reassigned; the couple keeps one trainer', async () => {
+      const { a, b } = await hiddenPartner();
+      const res = await send('POST', w.consultant, 'consultant', `members/${a.memberId}/trainer-assignments`, {
+        trainer_staff_id: w.trainerB.staffId, expected_member_version: await versionOf(a.memberId), reason: 'evenings',
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(await trainerOf(a.memberId)).toBe(w.trainerB.staffId);
+      expect(await trainerOf(b.memberId)).toBe(w.trainerB.staffId);
+    });
+
+    it('the couple can be unlinked', async () => {
+      const { a, b, coupleId, couple } = await hiddenPartner();
+      const res = await asManager('POST', `couples/${coupleId}/unlink`, { reason: 'one is staff now', expected_version: couple['version'] });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(await count(owner`select count(*)::int as n from app.couples where id = ${coupleId} and unlinked_at is not null`)).toBe(1);
+      expect(await count(owner`select count(*)::int as n from app.member_records where id in (${a.memberId}, ${b.memberId}) and couple_id is not null`)).toBe(0);
+    });
+
+    it('a couples sale to the visible partner is COUPLE_REQUIRED and credits no hidden card', async () => {
+      const { a, b } = await hiddenPartner();
+      const res = await asManager('POST', `members/${a.memberId}/packages`, {
+        kind: 'couples', price_id: await priceIdOf(w.b.branchId, 'couples', 6, 1), expected_member_version: await versionOf(a.memberId),
+      });
+      expect([res.status, res.body['code']]).toEqual([409, 'COUPLE_REQUIRED']);
+      expect(await count(owner`select count(*)::int as n from app.workout_packages where member_id = ${b.memberId}`)).toBe(0);
     });
   });
 

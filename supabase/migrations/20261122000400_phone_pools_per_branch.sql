@@ -859,3 +859,141 @@ GRANT EXECUTE ON FUNCTION app.actor_member_hidden() TO app_api;
 -- 14. The notice worker reads the column (a hidden card is no recipient, app/worker/recipients.ts), as it reads
 -- membership_expires_on since 20261024000500.
 GRANT SELECT (hidden_at) ON app.member_records TO app_worker;
+
+-- 15. app.desk_sign_in_bind (copied whole from 20261108000200, the latest definition): the subject check of step 5 also
+-- needs the card not hidden, so a card hidden after the receptionist approved the request and before the person picked it
+-- up is not bound. Nothing else changes. CREATE OR REPLACE keeps the grants.
+CREATE OR REPLACE FUNCTION app.desk_sign_in_bind(p_pickup_digest bytea, p_new_account uuid)
+RETURNS TABLE (request_id uuid, account_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_phone   text;
+  v_req     record;
+  v_holder  uuid;
+  v_account uuid;
+  v_state   text;
+  v_reg     record;
+  v_bound   uuid;
+  v_rev     bigint;
+BEGIN
+  -- 1. The phone lock first, then the request.
+  SELECT r.phone_e164 INTO v_phone
+    FROM app.desk_verification_requests r
+   WHERE r.kind = 'sign_in' AND r.pickup_digest = p_pickup_digest;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'DESK_REQUEST_CLOSED';
+  END IF;
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || v_phone, 0));
+
+  -- 2. Approved, and not longer ago than 30 minutes.
+  SELECT r.id, r.organization_id, r.branch_id, r.phone_e164, r.member_id, r.subject_staff_id, r.decided_role,
+         r.decided_by_staff_id, r.decided_session_id, r.client
+    INTO v_req
+    FROM app.desk_verification_requests r
+   WHERE r.kind = 'sign_in' AND r.pickup_digest = p_pickup_digest AND r.state = 'approved'
+     AND r.decided_at > pg_catalog.now() - interval '30 minutes'
+     FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'DESK_REQUEST_CLOSED';
+  END IF;
+
+  -- 3. The ceiling, against the grants the phone's staff rows and account hold now.
+  SELECT l.account_id INTO v_holder FROM app.sign_in_lookup(v_req.phone_e164) l;
+  IF app.account_outranks(v_holder, v_req.phone_e164, v_req.organization_id, v_req.decided_role,
+                          v_req.decided_by_staff_id) THEN
+    RAISE EXCEPTION 'ROLE_GRANT_FORBIDDEN';
+  END IF;
+
+  -- 4. The account, locked, and its state read again under the lock. A recovery that awaits this number is locked first.
+  IF v_holder IS NOT NULL THEN
+    PERFORM 1 FROM app.recovery_requests rr
+      WHERE rr.state = 'awaiting_verification' AND rr.new_phone_e164 = v_req.phone_e164 FOR UPDATE;
+    SELECT a.access_state INTO v_state FROM app.app_accounts a WHERE a.id = v_holder FOR UPDATE;
+    IF v_state = 'disabled' THEN
+      RAISE EXCEPTION 'ACCOUNT_DISABLED';
+    ELSIF v_state = 'recovery_locked' THEN
+      RAISE EXCEPTION 'RECOVERY_IN_PROGRESS';
+    END IF;
+    v_account := v_holder;
+    PERFORM app.recovery_complete(v_req.phone_e164, v_account, false);
+  ELSIF p_new_account IS NULL THEN
+    RAISE EXCEPTION 'NOT_FOUND';
+  ELSE
+    INSERT INTO app.app_accounts (id, verified_phone_e164, phone_verified_at, phone_proof_revision)
+    VALUES (p_new_account, v_req.phone_e164, pg_catalog.now(), 1);
+    v_account := p_new_account;
+  END IF;
+
+  -- 5. The subjects, still current (registry and member, then staff).
+  IF v_req.member_id IS NOT NULL THEN
+    SELECT rg.id, rg.revision INTO v_reg
+      FROM app.phone_registry rg
+      JOIN app.member_records m
+        ON m.organization_id = rg.organization_id AND m.branch_id = rg.branch_id AND m.id = rg.member_id
+     WHERE rg.organization_id = v_req.organization_id AND rg.branch_id = v_req.branch_id
+       AND rg.phone_e164 = v_req.phone_e164 AND rg.member_id = v_req.member_id AND m.admission_state = 'registered' AND m.hidden_at IS NULL
+       FOR UPDATE OF rg, m;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'DESK_REQUEST_CLOSED';
+    END IF;
+  END IF;
+  IF v_req.subject_staff_id IS NOT NULL THEN
+    PERFORM 1
+       FROM app.staff_members sm
+      WHERE sm.id = v_req.subject_staff_id AND sm.organization_id = v_req.organization_id
+        AND sm.phone_e164 = v_req.phone_e164 AND sm.state IN ('active', 'invited')
+        FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'DESK_REQUEST_CLOSED';
+    END IF;
+    -- D306: the approving organization's invited rows link. The ceiling above has already refused a row whose grants
+    -- reach further than the approver's.
+    PERFORM app.link_staff_rows(v_account, v_req.phone_e164, v_req.organization_id);
+  END IF;
+
+  -- A Windows session belongs to staff: the linked account must hold a live staff grant now (it can have been revoked
+  -- since the approval). The error rolls this bind back; the API mints only after the bind, so nothing is minted. The
+  -- request stays approved until its 30 minutes end. The ceiling (step 3) has already refused any live grant in another
+  -- organization, so a grant this finds is in the request's organization.
+  IF v_req.client = 'windows' AND NOT app.account_has_staff_grant(v_account) THEN
+    RAISE EXCEPTION 'STAFF_GRANT_REQUIRED';
+  END IF;
+
+  -- 6. The member binding. The account's own live binding of the member stays as it is.
+  IF v_req.member_id IS NOT NULL THEN
+    SELECT b.account_id INTO v_bound
+      FROM app.member_auth_bindings b
+     WHERE b.organization_id = v_req.organization_id AND b.branch_id = v_req.branch_id
+       AND b.member_id = v_req.member_id AND b.revoked_at IS NULL;
+    IF v_bound IS NULL THEN
+      SELECT a.phone_proof_revision INTO v_rev FROM app.app_accounts a WHERE a.id = v_account;
+      BEGIN
+        INSERT INTO app.member_auth_bindings
+          (organization_id, branch_id, member_id, account_id, verified_phone_e164, phone_proof_revision,
+           registry_revision, bound_at)
+        VALUES (v_req.organization_id, v_req.branch_id, v_req.member_id, v_account, v_req.phone_e164, v_rev,
+                v_reg.revision, pg_catalog.now());
+      EXCEPTION WHEN unique_violation THEN
+        RAISE EXCEPTION 'IDENTITY_BINDING_CONFLICT';
+      END;
+      -- The member's admission history names the approver, as the attach approval does. No event when the binding
+      -- already existed. The approver's account is read from their staff row (it can be NULL).
+      INSERT INTO app.admission_events
+        (organization_id, branch_id, member_id, account_id, registry_id, event_kind, actor_role, actor_user_id,
+         actor_staff_id, actor_session_id)
+      VALUES (v_req.organization_id, v_req.branch_id, v_req.member_id, v_account, v_reg.id, 'desk_bind',
+              v_req.decided_role,
+              (SELECT sm.account_id FROM app.staff_members sm
+                WHERE sm.organization_id = v_req.organization_id AND sm.id = v_req.decided_by_staff_id),
+              v_req.decided_by_staff_id, v_req.decided_session_id);
+    ELSIF v_bound <> v_account THEN
+      RAISE EXCEPTION 'IDENTITY_BINDING_CONFLICT';
+    END IF;
+  END IF;
+
+  RETURN QUERY SELECT v_req.id, v_account;
+END
+$$;

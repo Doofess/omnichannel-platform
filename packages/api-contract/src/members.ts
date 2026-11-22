@@ -113,6 +113,10 @@ export const Member = z.object({
 });
 export type Member = z.output<typeof Member>;
 
+/** D500: the answer of registering a member. `restored` is true (status 200) when the number's hidden client card came back, false (201) for a new card. */
+export const RegisteredMember = Member.extend({ restored: z.boolean() });
+export type RegisteredMember = z.output<typeof RegisteredMember>;
+
 export const MemberList = OkList(Member);
 export type MemberList = z.output<typeof MemberList>;
 

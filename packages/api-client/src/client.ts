@@ -26,6 +26,7 @@ import {
   DeviceRevoked,
   Me,
   Member,
+  RegisteredMember,
   MemberPhotoEntry,
   MyColoursResponseSchema,
   ObservancesResponseSchema,
@@ -181,6 +182,8 @@ export class ApiProblem extends Error {
   attemptsLeft?: number;
   /** SLOT_UNAVAILABLE on a tour: the giver's first free start that day (an instant), or null when none is free. */
   nextFreeStartsAt?: string | null;
+  /** CLIENT_MOVE_CONFIRMATION_REQUIRED (D500): the live client whose card the write would hide; send the write again with move_client to go on. */
+  client?: { member_id: string; name: string; workouts_left: number };
   constructor(init: {
     status: number;
     code: string;
@@ -194,6 +197,7 @@ export class ApiProblem extends Error {
     assignedConsultant?: { staff_id: string; display_name: string };
     attemptsLeft?: number;
     nextFreeStartsAt?: string | null;
+    client?: { member_id: string; name: string; workouts_left: number };
   }) {
     super(init.message);
     this.name = 'ApiProblem';
@@ -208,6 +212,7 @@ export class ApiProblem extends Error {
     if (init.assignedConsultant !== undefined) this.assignedConsultant = init.assignedConsultant;
     if (init.attemptsLeft !== undefined) this.attemptsLeft = init.attemptsLeft;
     if (init.nextFreeStartsAt !== undefined) this.nextFreeStartsAt = init.nextFreeStartsAt;
+    if (init.client !== undefined) this.client = init.client;
   }
 }
 
@@ -297,6 +302,7 @@ export function createApiClient(o: ApiClientOptions) {
           ...(p.data.current_version !== undefined && { currentVersion: p.data.current_version }),
           ...(p.data.assigned_consultant !== undefined && { assignedConsultant: p.data.assigned_consultant }),
           ...(p.data.details?.next_free_starts_at !== undefined && { nextFreeStartsAt: p.data.details.next_free_starts_at }),
+          ...(p.data.client !== undefined && { client: p.data.client }),
         });
       }
       throw problem({
@@ -577,8 +583,8 @@ export function createApiClient(o: ApiClientOptions) {
     member: (branchId: string, id: string, role: ActingRole): Promise<Member> =>
       one('GET', `/branches/${e(branchId)}/members/${e(id)}`, Member, { role }),
     // Member administration (plan 38, D345): register, correct the client number, activity and membership expiry.
-    registerMember: (branchId: string, b: RegisterMemberBody, role: ActingRole, m?: Mutation): Promise<Member> =>
-      write('POST', `/branches/${e(branchId)}/members`, Member, b, role, m),
+    registerMember: (branchId: string, b: RegisterMemberBody, role: ActingRole, m?: Mutation): Promise<RegisteredMember> =>
+      write('POST', `/branches/${e(branchId)}/members`, RegisteredMember, b, role, m),
     updateClientNumber: (branchId: string, memberId: string, b: UpdateClientNumberBody, role: ActingRole, m?: Mutation): Promise<Member> =>
       write('PATCH', `/branches/${e(branchId)}/members/${e(memberId)}/client-number`, Member, b, role, m),
     updateMemberNames: (branchId: string, memberId: string, b: UpdateMemberNamesBody, role: ActingRole, m?: Mutation): Promise<Member> =>

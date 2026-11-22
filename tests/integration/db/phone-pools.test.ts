@@ -10,6 +10,7 @@ import {
   operatorActor,
   randomPhone,
   registerPhone,
+  seedAuthUser,
   seedBranch,
   seedBranchIn,
   seedImportBatch,
@@ -382,6 +383,36 @@ describe('phone pools: a hidden card is not a sign-in either', () => {
     );
     const [row] = await owner`select state from app.desk_verification_requests where id = ${requestId}`;
     expect(row?.['state']).toBe('open');
+  });
+
+  it('desk_sign_in_bind of a request approved before the card was hidden binds nothing: DESK_REQUEST_CLOSED', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(a, { phone });
+    await registerPhone(a, memberId);
+    const staff = await seedStaffActor(a, 'receptionist', { write: true });
+    const { digest } = deskReference();
+    const pickup = createHash('sha256').update(randomBytes(32)).digest();
+    await asApiRaw(
+      (tx) => tx`select * from app.desk_sign_in_open(${a.branchId}::uuid, ${phone}, ${randomUUID()}::uuid, 'android', ${pickup}, ${digest})`,
+    );
+    const [row] = await owner`select id from app.desk_verification_requests where pickup_digest = ${pickup}`;
+    const requestId = row?.['id'] as string;
+    const ctx = { orgId: a.orgId, branchId: a.branchId, actor: staff };
+    const operation = randomUUID();
+    await asApi(ctx, (tx) => tx`select app.desk_sign_in_reference_check(${requestId}::uuid, ${digest}, ${operation}::uuid)`);
+    await asApi(ctx, (tx) => tx`
+      select app.desk_sign_in_approve(${requestId}::uuid, ${digest}, ${memberId}::uuid, null::uuid, ${operation}::uuid)`);
+    const [approved] = await owner`select state from app.desk_verification_requests where id = ${requestId}`;
+    expect(approved?.['state']).toBe('approved');
+
+    await hide(a, memberId, await seedStaff(a.orgId));
+    const newAccount = await seedAuthUser();
+    await expectRule(
+      asApiRaw((tx) => tx`select * from app.desk_sign_in_bind(${pickup}, ${newAccount}::uuid)`),
+      'DESK_REQUEST_CLOSED',
+    );
+    expect((await owner`select 1 from app.member_auth_bindings where member_id = ${memberId}`).length).toBe(0);
   });
 });
 

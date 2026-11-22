@@ -41,14 +41,14 @@ type LockedMember = {
   membership_expires_on: string | null;
 };
 
-/** Both members FOR UPDATE, one at a time in ascending id order. An id the actor cannot see is NOT_FOUND. */
-async function lockMembers(tx: Tx, ids: readonly string[]): Promise<Map<string, LockedMember>> {
+/** Both members FOR UPDATE, one at a time in ascending id order. An id the actor cannot see is NOT_FOUND (a hidden card too, unless `allowHidden`). */
+async function lockMembers(tx: Tx, ids: readonly string[], allowHidden = false): Promise<Map<string, LockedMember>> {
   const out = new Map<string, LockedMember>();
   for (const id of [...ids].sort()) {
     const rows = await tx.execute<LockedMember>(sql`
       select m.id::text as id, m.version::int as version, m.admission_state, m.couple_id::text as couple_id,
              m.active, m.membership_expires_on::text as membership_expires_on
-      from app.member_records m where m.id = ${id}::uuid and m.hidden_at is null for update`);
+      from app.member_records m where m.id = ${id}::uuid and (${allowHidden} or m.hidden_at is null) for update`);
     if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
     out.set(id, rows[0]);
   }
@@ -221,7 +221,8 @@ export async function unlinkCouple(
     select c.member_a::text as member_a, c.member_b::text as member_b from app.couples c where c.id = ${coupleId}::uuid`);
   if (peek[0] === undefined) throw new DomainError('NOT_FOUND');
   const { member_a: memberA, member_b: memberB } = peek[0];
-  await lockMembers(tx, [memberA, memberB]);
+  // D500: a couple with a hidden partner can still be unlinked, so the visible partner is released
+  await lockMembers(tx, [memberA, memberB], true);
   const rows = await tx.execute<{ version: number; unlinked: boolean }>(sql`
     select c.version::int as version, c.unlinked_at is not null as unlinked
     from app.couples c where c.id = ${coupleId}::uuid for update`);
@@ -230,7 +231,8 @@ export async function unlinkCouple(
 
   const done = async (): Promise<CoupleResult> => ({
     couple: await loadCouple(tx, actor, coupleId),
-    members: [await loadMemberView(tx, actor, memberA, today), await loadMemberView(tx, actor, memberB, today)],
+    // D500: the result names both cards, a hidden one too, because the couple being unlinked holds it
+    members: [await loadMemberView(tx, actor, memberA, today, true), await loadMemberView(tx, actor, memberB, today, true)],
   });
   if (current.unlinked) return done();
   if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
