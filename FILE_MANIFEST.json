@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 442363,
-      "sha256": "24c68fa44a3b6e4cdf230b41a07c471c80b3074b1692df291bf2f9cb64c92fb9"
+      "bytes": 442672,
+      "sha256": "6dd71aa05a956d7e7a104f894cbdf13ff7c1c04e245385b7d7f9f79d5807e4fe"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3380,8 +3380,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
-      "bytes": 19168,
-      "sha256": "ea3e91abcfd40f4954bc7cadbe4bc473c948cba2c32eacdcc7004e0f989bd277"
+      "bytes": 19796,
+      "sha256": "eabe78d18d89e0ab5968d03956b89e7b23078cdbe2f2e02f798089ff86341966"
     }
   ]
 }

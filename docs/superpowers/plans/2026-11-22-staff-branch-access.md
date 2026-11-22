@@ -46,7 +46,7 @@
 - `PROVIDER_ACCESS_OFF` (409): a new booking, or a hand-off or reassignment to a provider whose access is off.
 - `STAFF_ACCESS_SELF` (403).
 
-**Existing appointments** of a provider whose access is off may still be moved in time and cancelled; only a new provider is refused. This follows D128 for inactive members.
+**Existing appointments** of a provider whose access is off can only be cancelled or handed to another provider (the user, 2026-11-22: "Only cancel or hand off"). A time change that keeps the off provider is refused with `PROVIDER_ACCESS_OFF`. A hand-off to a provider whose access is on is accepted, with or without a time change.
 
 **Removed:**
 - `POST /branches/:branch_id/staff/:id/deactivate`, `DeactivateStaffBody` and its manifest entry.
@@ -58,7 +58,7 @@
 - Migration file: `supabase/migrations/20261122000100_staff_branch_access.sql`.
 - Apply it to the local stack with `npx supabase migration up --local`. Never run `supabase db reset` or `ci-local.sh`: the local database holds the user's hand-check seed.
 
-**Sessions:** nothing is revoked. The refusal acts on the next request: an API call, `/me` on start or resume, or PIN unlock. A PC's PIN stays registered and works again once access is back on.
+**Sessions:** nothing is revoked. The refusal acts on the next request: an API call, `/me` on start or resume, or PIN unlock (the user, 2026-11-22: "On the next action (Recommended)"; no push sign-out). A PC's PIN stays registered and works again once access is back on.
 
 **Notifications:** `staffMayHear` (`apps/api/src/worker/handlers.ts`) is false for a branch where the person's access is off. That covers the trainee-booked notice, the availability-lock reminder and the other staff notices. Member notices about their appointments still go.
 
@@ -73,7 +73,7 @@
 
 1. **Two branches:** someone in branches A and B, with access off in A only. Requests to B, sign-in eligibility and B's provider lists are unaffected. Sign-in is refused only when every branch is off.
 2. **Several roles:** a trainer who is also a receptionist in the branch. Off refuses both roles, and on brings both back with their grants unchanged.
-3. **An off provider's appointments:** a time move is accepted. A new booking, a member self-booking, a hand-off (D136) and a reassignment to them are refused with `PROVIDER_ACCESS_OFF`. A tour booked for an off receptionist is refused.
+3. **An off provider's appointments:** a cancel and a hand-off to someone else are accepted. A time move that keeps them, a new booking, a member self-booking, and a hand-off (D136) or reassignment to them are refused with `PROVIDER_ACCESS_OFF`. A tour booked for an off receptionist, or moved while it stays theirs, is refused.
 4. **Two managers switching at once:** one gets `VERSION_CONFLICT`. A replay with the same idempotency key returns the first result.
 5. **Windows PIN unlock** for a person whose access is off: refused with the reason line, and the PC's PIN registration is kept.
 
@@ -100,7 +100,7 @@
   - `app.actor_has_role`: false when the actor's access to `ctx_branch()` is off.
   - `app.sign_in_code_eligible`: the staff side needs a live grant in at least one branch whose access is on.
   - `app.me_branches`: `staff_access_off` on each entry, and no staff roles while it is true.
-- Produces a trigger on the appointments table. Find the provider column(s) used for appointments and tours. On INSERT, and on UPDATE of the provider column, it raises `PROVIDER_ACCESS_OFF` when the new provider's access to the appointment's branch is off. A time-only update passes.
+- Produces a trigger on the appointments table. Find the provider column(s) used for appointments and tours. On INSERT, and on UPDATE of the provider or time columns, it raises `PROVIDER_ACCESS_OFF` when the row's (new) provider's access to the appointment's branch is off. A cancel (status-only update) passes, and so does an update that hands the appointment to a provider whose access is on.
 
 - [ ] **Step 1: Write the failing DB tests**
   - Synthetic org with branches A and B, and a trainer with grants in both.
@@ -108,7 +108,7 @@
     - `actor_has_role` is false in A and true in B.
     - `sign_in_code_eligible` is true. With access off in both branches, it is false.
     - `me_branches` shows A with `staff_access_off = true` and no roles, and B unchanged.
-    - Inserting an appointment for the trainer in A raises `PROVIDER_ACCESS_OFF`. Updating an existing A appointment's `starts_at`/`ends_at` succeeds. Changing another appointment's provider to the trainer raises.
+    - Inserting an appointment for the trainer in A raises `PROVIDER_ACCESS_OFF`. Updating an existing A appointment's `starts_at`/`ends_at` while it stays the trainer's raises. Cancelling it succeeds, and handing it to an on trainer succeeds, with a new time too. Changing another appointment's provider to the off trainer raises.
   - The same for a receptionist's tour.
   - A second organization cannot see or write the row (RLS).
 - [ ] **Step 2: Run them and see them fail**
@@ -182,7 +182,7 @@
   - Staff picker: an off trainer is missing from `providers` for a staff viewer.
   - A member assigned to the off trainer gets that trainer with `taking_bookings: false`, and `availability` for them is empty. The same member with an on trainer gets `taking_bookings: true`.
   - Staff booking, member self-booking and hand-off to the off trainer get 409 `PROVIDER_ACCESS_OFF`.
-  - Moving an existing appointment of the off trainer to another time succeeds. Cancelling it succeeds.
+  - Moving an existing appointment of the off trainer to another time with them gets `PROVIDER_ACCESS_OFF`. Cancelling it succeeds, and handing it to another trainer succeeds.
   - A tour for an off receptionist gets `PROVIDER_ACCESS_OFF`.
   - An appointment read shows `provider_access_off: true` for the off provider's appointment, and `false` otherwise.
 - [ ] **Step 2: See them fail**
