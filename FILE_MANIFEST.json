@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 435346,
-      "sha256": "d0b2cd191962020a237db232c89d57b15feceae4fa6c0b77bf1be8c13386e885"
+      "bytes": 436634,
+      "sha256": "8b136f30f3300a7a2834a822551f6ecf682bb9f8a23edd0a3dc175c881b03f4c"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 92622,
-      "sha256": "ce52a875721579a6d7679a4ed3fa8bae704191387c2772782bfcc069622594a3"
+      "bytes": 92976,
+      "sha256": "93d98bf4b2ae6acd760ebfa9e939a1d76e4916d4027b3f712a3f8b2571b7fcc4"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 19413,
-      "sha256": "a145511f416f27e213c81f35457b12b85ee62569aa11f6083cd4fd7748f3c99d"
+      "bytes": 19605,
+      "sha256": "6529fe13431a634e2172e9a4fabc64be47addacb3191c453dadbb03e815cb1d0"
     }
   ]
 }

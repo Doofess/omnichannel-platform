@@ -144,7 +144,7 @@ class PhoneViewModel(
             val body = SignInCodeBody(phone_e164 = e164, install_id = installationId(), locale = locale, client = Client.android)
             val issued = calls.run("start:$e164") { key -> api.signInStartCode(body, Mutation(key)) }
             answerLost = false
-            _state.update { it.copy(step = PhoneStep.Code, phone = e164, challengeId = issued.challenge_id, alreadySent = false, sends =if (it.phone == e164) it.sends + 1 else 1) }
+            _state.update { it.copy(step = PhoneStep.Code, phone = e164, challengeId = issued.challenge_id, alreadySent = false, sends = if (it.phone == e164) it.sends + 1 else 1) }
             countdown.start(secondsUntil(issued.resend_after, clock()))
         } catch (e: CancellationException) {
             throw e
