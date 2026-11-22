@@ -29,7 +29,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | W2 | A refused code send explains the wait: the same number again within its minute, and Android's other waits (user's hand check, 2026-11-22) | built (D497), confirmed by the user on the emulator and Windows, 2026-11-22 |
 | W3 | "I got the code" on the already-sent number step returns to the code already sent, while it is valid (user's hand check, 2026-11-22) | built (D498), confirmed by the user on the emulator and Windows, 2026-11-22 |
 | S01 | Edit buttons become a round yellow pencil | built (D496), confirmed by the user on the emulator and Windows, 2026-11-22 |
-| S02 | Branch manager and above disable or re-enable a staff account (disabled: no sign-in at all); new accounts start enabled | D499 built on `feat/staff-branch-access` (plan `2026-11-22-staff-branch-access.md`), waiting for the user's check; the per-branch number pools of D500 get their own plan after it |
+| S02 | Branch manager and above disable or re-enable a staff account (disabled: no sign-in at all); new accounts start enabled | D499 built on `feat/staff-branch-access` (plan `2026-11-22-staff-branch-access.md`), waiting for the user's check; the per-branch number pools of D500 get their own plan after it; D500 built on `feat/phone-pools-per-branch` (plan `2026-11-22-phone-pools-per-branch.md`), waiting for the user's check |
 | S03 | Staff in several branches: choose the branch at sign-in; sign-ins and revocations kept per branch | open |
 | S04 | Staff: date they started working in the chain | open |
 | S05 | Staff card: round photo on the other side, tenure after the role, instead of the four buttons | open |
