@@ -6,7 +6,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { AuthCard } from './AuthCard';
 import { CodeBoxes } from './CodeBoxes';
-import { codeScreenActions, isFailure, problemCode, retryAfter, secondsUntil, useFailureText } from './support';
+import { codeScreenActions, isFailure, problemCode, RESEND_WAIT_SECONDS, retryAfter, secondsUntil, useFailureText } from './support';
 
 const LENGTH = 6;
 
@@ -65,7 +65,7 @@ export function CodeEntry({
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [resendLeft, setResendLeft] = useState(() => (initial ? secondsUntil(initial.resendAfter, resumed ? 0 : 60) : 0));
+  const [resendLeft, setResendLeft] = useState(() => (initial ? secondsUntil(initial.resendAfter, resumed ? 0 : RESEND_WAIT_SECONDS) : 0));
   const started = useRef(Boolean(initial));
   const working = useRef(false);
 

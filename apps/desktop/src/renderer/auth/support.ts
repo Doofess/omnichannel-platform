@@ -11,14 +11,22 @@ export const isFailure = (r: BridgeResult<unknown>): r is Failure => !r.ok;
 export const problemCode = (r: Failure): string | null => ('problem' in r ? r.problem.code : null);
 export const isNetwork = (r: Failure): boolean => 'network' in r;
 
+/** The server's resend wait for a phone code (`RESEND_AFTER_MS`, 60 s); also the default wait when none is given. */
+export const RESEND_WAIT_SECONDS = 60;
+
+/** The server's own retry-after, or undefined when the problem has none (or an unusable one). */
+export function givenRetryAfter(r: Failure): number | undefined {
+  const s = 'problem' in r ? r.problem.retryAfterSeconds : undefined;
+  return s !== undefined && s > 0 ? Math.ceil(s) : undefined;
+}
+
 /** Seconds a rate-limited caller must wait: the server's value, otherwise 60. */
 export function retryAfter(r: Failure): number {
-  const s = 'problem' in r ? r.problem.retryAfterSeconds : undefined;
-  return s !== undefined && s > 0 ? Math.ceil(s) : 60;
+  return givenRetryAfter(r) ?? RESEND_WAIT_SECONDS;
 }
 
 /** Whole seconds until an ISO instant, or `fallback` when it is missing, unreadable, past or implausibly far. */
-export function secondsUntil(iso: string | undefined, fallback = 60): number {
+export function secondsUntil(iso: string | undefined, fallback = RESEND_WAIT_SECONDS): number {
   const s = Math.ceil((Date.parse(iso ?? '') - Date.now()) / 1000);
   return Number.isFinite(s) && s >= 1 && s <= 600 ? s : fallback;
 }

@@ -7,10 +7,7 @@ import { TextField } from '../ui/TextField';
 import { AuthCard } from './AuthCard';
 import { LegalLine } from './LegalLine';
 import { CodeEntry, type Refusal } from './CodeEntry';
-import { isFailure, normalizePhone, problemCode, retryAfter, useFailureText, useSingleFlight, type SendCounts } from './support';
-
-/** The server's resend wait (`RESEND_AFTER_MS`, 60 s); a longer refusal is a cap, not "a code was just sent". */
-const RESEND_WAIT_SECONDS = 60;
+import { givenRetryAfter, isFailure, normalizePhone, problemCode, RESEND_WAIT_SECONDS, retryAfter, useFailureText, useSingleFlight, type SendCounts } from './support';
 
 /**
  * Phone number plus WhatsApp code, the one way in for a person this PC does not remember (D376). The code screen is
@@ -104,8 +101,9 @@ export function PhoneSignIn({
       const code = problemCode(r);
       if (code === 'DESK_SIGN_IN_REQUIRED') onDesk(e164, 'required');
       // D497: a number a code already went to says so while the server's wait runs.
-      // Only the resend wait (60 s) is "already sent"; the hourly and failed-check caps wait far longer and read as too many attempts.
-      else if (code === 'RATE_LIMITED' && counts.sendsTo(`phone:${e164}`) > 0 && retryAfter(r) <= RESEND_WAIT_SECONDS) {
+      // Only the resend wait (the server's own value, 60 s at most) is "already sent"; the hourly and failed-check caps wait
+      // far longer, and a refusal that names no wait cannot be told apart: both read as too many attempts.
+      else if (code === 'RATE_LIMITED' && counts.sendsTo(`phone:${e164}`) > 0 && (givenRetryAfter(r) ?? Infinity) <= RESEND_WAIT_SECONDS) {
         setWaitLeft(retryAfter(r));
         setWaitPhone(e164);
         if (

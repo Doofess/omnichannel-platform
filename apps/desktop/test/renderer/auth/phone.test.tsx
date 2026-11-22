@@ -181,13 +181,15 @@ describe('phone sign-in', () => {
         expiresAt: new Date(Date.now() + 300_000).toISOString(),
       }),
   });
-  async function refusedAfterACode(over: { retry?: number; beforeChange?: (m: Awaited<ReturnType<typeof mount>>) => Promise<void>; changeNumber?: boolean } = {}) {
+  async function refusedAfterACode(over: { retry?: number | null;beforeChange?: (m: Awaited<ReturnType<typeof mount>>) => Promise<void>; changeNumber?: boolean } = {}) {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     const m = await mount(earlyCode());
     await sendCode(m.host);
     await over.beforeChange?.(m);
     if (over.changeNumber !== false) await click(buttonByText(m.host, 'Change number'));
-    m.auth.signInStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429, { retryAfterSeconds: over.retry ?? 42 }));
+    m.auth.signInStart.mockResolvedValueOnce(
+      over.retry === null ? problem('RATE_LIMITED', 429) : problem('RATE_LIMITED', 429, { retryAfterSeconds: over.retry ?? 42 }),
+    );
     await sendCode(m.host);
     return m;
   }
@@ -201,6 +203,26 @@ describe('phone sign-in', () => {
     expect(lineOf(host)).toBeNull();
     expect(gotCode(host)).toBeNull();
     expect(host.textContent).toContain('59 min');
+  });
+
+  it('a_refusal_without_a_retry_after_is_the_generic_text_with_no_got_code (review round 2)', async () => {
+    const { host } = await refusedAfterACode({ retry: null });
+    expect(lineOf(host)).toBeNull();
+    expect(gotCode(host)).toBeNull();
+    expect(host.textContent).toContain('Too many attempts');
+  });
+
+  it('a_number_that_does_not_parse_during_the_wait_shows_the_invalid_error_and_sends_nothing (review round 2)', async () => {
+    const { host, auth } = await refusedAfterACode();
+    const calls = auth.signInStart.mock.calls.length;
+    for (const typedValue of ['', '05']) {
+      await typedSend(host, typedValue);
+      const send = host.querySelector<HTMLButtonElement>('.auth-actions .btn-primary');
+      expect(send!.disabled).toBe(false);
+      await click(send);
+      expect(host.textContent).toContain('The phone number is not valid');
+      expect(auth.signInStart.mock.calls.length).toBe(calls);
+    }
   });
 
   it('a_code_that_was_tried_is_not_offered_again (review B)', async () => {

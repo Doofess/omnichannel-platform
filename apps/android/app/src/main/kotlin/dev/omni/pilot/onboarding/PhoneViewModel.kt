@@ -183,11 +183,14 @@ class PhoneViewModel(
     suspend fun send(raw: String, locale: Locale) = single {
         if (countdown.running) {
             // Review C: the "already sent" wait is for one number; a different number is not held by it.
-            val other = normalizePhone(raw)?.takeIf { it != _state.value.phone }
-            if (!_state.value.alreadySent || other == null) return@single
-            expiryJob?.cancel()
-            countdown.stop()
-            _state.update { it.copy(alreadySent = false, gotCodeOffered = false) }
+            // A number that does not parse falls through to the usual validation below (its error, no request).
+            val typed = normalizePhone(raw)
+            if (!_state.value.alreadySent || typed == _state.value.phone) return@single
+            if (typed != null) {
+                expiryJob?.cancel()
+                countdown.stop()
+                _state.update { it.copy(alreadySent = false, gotCodeOffered = false) }
+            }
         }
         desk.consumeError()
         _state.update { it.copy(error = null, phoneError = null) }
@@ -217,7 +220,7 @@ class PhoneViewModel(
                 // D497: on the number step, a number a code already went to says so while the wait runs.
                 e is ApiProblem && e.code == "RATE_LIMITED" -> {
                     // Review A: only the resend wait (60 s) is "already sent"; the hourly and failed-check caps wait far longer.
-                    if (_state.value.phone == e164 && _state.value.sends >= 1 && retryAfter(e) <= RESEND_WAIT_SECONDS) {
+                    if (_state.value.phone == e164 && _state.value.sends >= 1 && e.retryAfterSeconds?.let { it in 1..RESEND_WAIT_SECONDS } == true) {
                         _state.update { it.copy(alreadySent = true) }
                         offerEarlierCode(e164)
                     }
