@@ -185,9 +185,19 @@ export function createAuthService(deps: AuthDeps): AuthService {
         },
         onProblem: (p) => {
           if (p.status === 401 && p.code === 'SESSION_REVOKED') void endSession(s, 'revoked');
+          // D499: the person's access to the branch in use is off. Only the session ends; the PC's PIN and device stay.
+          if (p.status === 403 && p.code === 'STAFF_ACCESS_OFF') void endSession(s, 'access_off');
         },
       }),
     );
+    // A /me read that flags the branch in use as off ends the session the same way (sign-in, unlock and every refresh read it).
+    // Windows has no member side, so an off entry always means no way in here.
+    const readMe = s.api.me;
+    s.api.me = async (...args) => {
+      const m = await readMe(...args);
+      if (m.branches.find((b) => b.branch_id === config.pilotBranchId)?.staff_access_off === true) void endSession(s, 'access_off');
+      return m;
+    };
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       if (next?.access_token) s.accessToken = next.access_token;
       // Supabase gave up on the session by itself (for example its refresh token was revoked).
@@ -700,6 +710,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
       const r = await toBridgeResult(() => anonymous.desktopPinSession(token, pin));
       if (!r.ok) {
         await dropIfUnknown(accountId, r);
+        // D499: every branch the person works in is off. There is no session to end; the tile, the PIN and the device stay.
+        if ('problem' in r && r.problem.status === 403 && r.problem.code === 'STAFF_ACCESS_OFF') deps.emitSessionEnded('access_off');
         return r;
       }
       const issued = { device_token: r.data.device_token, expires_at: r.data.device_expires_at };

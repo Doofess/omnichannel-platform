@@ -69,6 +69,26 @@
   display: flex;
   gap: var(--space-xs);
 }
+/* An inactive person (D499): the text is greyed, the switch keeps full strength so it can be turned back on; the tag is a grey pill. */
+.st-off .st-main {
+  opacity: 0.6;
+}
+.st-off-tag {
+  display: inline-block;
+  margin-inline-start: var(--space-xs);
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8em;
+  font-weight: 400;
+  vertical-align: baseline;
+}
+.st-actions .switch {
+  inline-size: auto;
+  min-inline-size: 14rem;
+}
 .st-choice .appt-lead {
   margin-block-end: var(--space-xs);
   font-weight: 600;

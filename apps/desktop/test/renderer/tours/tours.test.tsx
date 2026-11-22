@@ -371,6 +371,16 @@ describe('the tour detail', () => {
     return { host, call, pane: () => must(host.querySelector<HTMLElement>('[data-testid="tour-detail"]'), 'detail') };
   };
 
+  it('a tour whose giver access is off shows the warning line with the giver name; an ordinary tour shows none', async () => {
+    const off = await openDetail(tour({ provider_access_off: true, giver_name: 'Rina' }));
+    expect(off.pane().querySelector('[data-testid="detail-provider-off"]')?.textContent).toBe(
+      "Rina's access to this branch is off. Hand this appointment to another staff member or cancel it.",
+    );
+    cleanup();
+    const normal = await openDetail(tour());
+    expect(normal.pane().querySelector('[data-testid="detail-provider-off"]')).toBeNull();
+  });
+
   it('offers a WhatsApp message in Hebrew and English and opens the returned chat link', async () => {
     const win = vi.spyOn(window, 'open').mockReturnValue(null);
     const { call, pane } = await openDetail(tour(), { preparedTourWhatsapp: () => ({ whatsapp_url: 'https://wa.me/972501234567?text=hi', prepared_text: 'hi', delivery_status: 'not_tracked' }) });

@@ -150,6 +150,11 @@ export function TourDetail({
         </div>
       </div>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+      {a.provider_access_off === true ? (
+        <p className="detail-provider-off" data-testid="detail-provider-off">
+          {t('appointments.providerAccessOff', { name: a.giver_name })}
+        </p>
+      ) : null}
       <dl className="detail-list">
         <dt>{t('tours.guestName')}</dt>
         <dd dir="auto">{a.guest ? a.guest.name : t('tours.erased')}</dd>

@@ -820,8 +820,6 @@ object K {
     const val STAFF_ADD = "staff.add"
     const val STAFF_ADD_TITLE = "staff.addTitle"
     const val STAFF_CHANGE_ROLES = "staff.changeRoles"
-    const val STAFF_REMOVE = "staff.remove"
-    const val STAFF_REMOVE_TITLE = "staff.removeTitle"
     const val STAFF_NUMBER = "staff.number"
     const val STAFF_YOU = "staff.you"
     const val STAFF_INVITED = "staff.invited"
@@ -836,7 +834,6 @@ object K {
     const val STAFF_CONFIRM_ADD = "staff.confirmAdd"
     const val STAFF_ADDED = "staff.added"
     const val STAFF_REMOVED = "staff.removed"
-    const val STAFF_CONFIRM_REMOVE = "staff.confirmRemove"
     const val STAFF_ACCESS_LABEL = "staff.access.label"
     const val STAFF_ACCESS_OFF_TAG = "staff.access.offTag"
     const val STAFF_ACCESS_CONFIRM_TITLE = "staff.access.confirmTitle"
@@ -854,7 +851,6 @@ object K {
     const val RECOVERY_DONE = "recovery.done"
     const val FEEDBACK_STAFF_ADDED = "feedback.staffAdded"
     const val FEEDBACK_STAFF_ROLES_CHANGED = "feedback.staffRolesChanged"
-    const val FEEDBACK_STAFF_REMOVED = "feedback.staffRemoved"
     const val PURCHASES_TITLE = "purchases.title"
     const val PURCHASES_OPEN = "purchases.open"
     const val PURCHASES_PACKAGES = "purchases.packages"
@@ -1772,8 +1768,6 @@ internal object CatalogEn {
         "staff.add" to "Add staff member",
         "staff.addTitle" to "New staff member",
         "staff.changeRoles" to "Change roles",
-        "staff.remove" to "Remove from branch",
-        "staff.removeTitle" to "Remove from this branch",
         "staff.number" to "#{number}",
         "staff.you" to "(you)",
         "staff.invited" to "Not signed in yet",
@@ -1788,7 +1782,6 @@ internal object CatalogEn {
         "staff.confirmAdd" to "{name} ({phone}) will be added with: {roles}.",
         "staff.added" to "Roles added: {roles}",
         "staff.removed" to "Roles removed: {roles}",
-        "staff.confirmRemove" to "Every role {name} holds in this branch will be removed. Their future appointments stay booked.",
         "staff.access.label" to "Access to this branch",
         "staff.access.offTag" to "Inactive",
         "staff.access.confirmTitle" to "Turn off {name}'s access?",
@@ -1806,7 +1799,6 @@ internal object CatalogEn {
         "recovery.done" to "The number was changed. {name} signs in next time with the new number.",
         "feedback.staffAdded" to "Staff member added",
         "feedback.staffRolesChanged" to "Roles updated",
-        "feedback.staffRemoved" to "Removed from the branch",
         "purchases.title" to "Purchases",
         "purchases.open" to "Purchase history",
         "purchases.packages" to "Packages",
@@ -1839,13 +1831,13 @@ internal object CatalogEn {
         "tours.now" to "Now",
         "tours.bookAt" to "Book at {time}",
         "tours.range" to "{from}-{to}",
-    )
-
-    private fun part11(): Map<String, String> = mapOf(
         "tours.guestName" to "Name",
         "tours.guestPhone" to "Phone",
         "tours.phoneInvalid" to "Enter a valid phone number.",
         "tours.giver" to "Giver",
+    )
+
+    private fun part11(): Map<String, String> = mapOf(
         "tours.giverBusy" to "Busy",
         "tours.erased" to "Contact details erased",
         "tours.cancel" to "Cancel tour",
@@ -2730,8 +2722,6 @@ internal object CatalogHe {
         "staff.add" to HeEntry.Plain("הוספת איש צוות"),
         "staff.addTitle" to HeEntry.Plain("איש צוות חדש"),
         "staff.changeRoles" to HeEntry.Plain("שינוי תפקידים"),
-        "staff.remove" to HeEntry.Plain("הסרה מהסניף"),
-        "staff.removeTitle" to HeEntry.Plain("הסרה מהסניף הזה"),
         "staff.number" to HeEntry.Plain("#{number}"),
         "staff.you" to HeEntry.Forms("(אתה)", "(את)", "(את/ה)"),
         "staff.invited" to HeEntry.Plain("טרם בוצעה כניסה ראשונה"),
@@ -2746,7 +2736,6 @@ internal object CatalogHe {
         "staff.confirmAdd" to HeEntry.Plain("נוסיף את {name} ({phone}) לצוות בתפקידים: {roles}."),
         "staff.added" to HeEntry.Plain("תפקידים שנוספו: {roles}"),
         "staff.removed" to HeEntry.Plain("תפקידים שהוסרו: {roles}"),
-        "staff.confirmRemove" to HeEntry.Plain("כל התפקידים של {name} בסניף הזה יוסרו. התורים העתידיים יישארו כמו שהם."),
         "staff.access.label" to HeEntry.Plain("גישה לסניף"),
         "staff.access.offTag" to HeEntry.Plain("לא פעיל"),
         "staff.access.confirmTitle" to HeEntry.Plain("להשבית את הגישה של {name}?"),
@@ -2764,7 +2753,6 @@ internal object CatalogHe {
         "recovery.done" to HeEntry.Plain("המספר הוחלף. הכניסה הבאה של {name} תהיה עם המספר החדש."),
         "feedback.staffAdded" to HeEntry.Plain("איש הצוות נוסף"),
         "feedback.staffRolesChanged" to HeEntry.Plain("התפקידים עודכנו"),
-        "feedback.staffRemoved" to HeEntry.Plain("ההסרה מהסניף בוצעה"),
         "purchases.title" to HeEntry.Plain("רכישות"),
         "purchases.open" to HeEntry.Plain("היסטוריית רכישות"),
         "purchases.packages" to HeEntry.Plain("חבילות"),
@@ -2797,13 +2785,13 @@ internal object CatalogHe {
         "tours.now" to HeEntry.Plain("עכשיו"),
         "tours.bookAt" to HeEntry.Plain("קביעה ל-{time}"),
         "tours.range" to HeEntry.Plain("{from}-{to}"),
-    )
-
-    private fun part11(): Map<String, HeEntry> = mapOf(
         "tours.guestName" to HeEntry.Plain("שם"),
         "tours.guestPhone" to HeEntry.Plain("טלפון"),
         "tours.phoneInvalid" to HeEntry.Plain("צריך להזין מספר טלפון תקין."),
         "tours.giver" to HeEntry.Plain("הסיור עם"),
+    )
+
+    private fun part11(): Map<String, HeEntry> = mapOf(
         "tours.giverBusy" to HeEntry.Plain("אין זמן פנוי"),
         "tours.erased" to HeEntry.Plain("פרטי הקשר נמחקו"),
         "tours.cancel" to HeEntry.Plain("ביטול הסיור"),
