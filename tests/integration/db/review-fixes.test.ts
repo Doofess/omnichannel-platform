@@ -97,6 +97,7 @@ describe('config deletes as app_api', () => {
       'branch_opening_hours',
       'branch_special_hour_windows',
       'branch_special_hours',
+      'staff_branch_access_off', // D499: turning a staff member's access on deletes the off row
       'user_appointment_colours', // plan 22: a user deletes their own colour overrides
       'user_couple_colours', // D469: a trainer deletes their own trainee and couple colours
       'user_member_colours',

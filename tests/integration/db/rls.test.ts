@@ -101,6 +101,8 @@ const GLOBAL_READ_ONLY = ['observances', 'role_permissions'] as const;
 
 // Configuration tables the API edits by replacement: the only app tables app_api may DELETE from.
 const CONFIG_DELETABLE = [
+  // D499: turning a staff member's access back on deletes the off row
+  'staff_branch_access_off',
   'branch_opening_hours',
   'branch_special_hours',
   'branch_special_hour_windows',
@@ -121,7 +123,7 @@ const OPERATOR_ONLY_FUNCTIONS = ['operator_set_price', 'operator_retire_price', 
 /** Policy scope of every app table. A new table must be classified here (see the coverage test). */
 const SCOPE_SELF_ORG = ['organizations'] as const; // id = ctx_org
 const SCOPE_SELF_BRANCH = ['branches'] as const; // organization_id = ctx_org and id = ctx_branch
-const SCOPE_ORG = ['customers', 'staff_members', 'trainer_settings'] as const;
+const SCOPE_ORG = ['customers', 'staff_members', 'staff_branch_access_off', 'trainer_settings'] as const;
 // D286: written org-wide (register, edit), read only for a member record in the acting branch, so ctx_branch may appear
 const SCOPE_ORG_READ_BY_BRANCH = ['customer_numbers'] as const;
 const SCOPE_ACCOUNT = [

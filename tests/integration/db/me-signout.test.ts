@@ -40,6 +40,7 @@ describe('app.me_branches()', () => {
         member_active: true,
         member_display_name: expect.any(String),
         staff_roles: [],
+        staff_access_off: false,
       },
     ]);
     const s = await seedStaffActor(b, 'manager');
@@ -50,6 +51,7 @@ describe('app.me_branches()', () => {
         staff_id: s.staffId,
         staff_display_name: 'staff-' + s.staffId,
         role_permissions: [{ role: 'manager', permissions: [...ROLE_PERMISSIONS.manager].sort() }],
+        staff_access_off: false,
       },
     ]);
   });
