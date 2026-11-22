@@ -6927,7 +6927,7 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 - `supabase migration list --linked`: local and remote 134 each, none mismatched, the last `20261121000600` on both.
 - `vercel deploy --prod --yes` from the repository root: `dpl_7t61qdGS1WcJLHXXmLRJJ2rPipHT` (`gymbro-api-staging-8tfo3w60f`) ready; `vercel inspect gymbro-api-staging.vercel.app` shows that deployment.
 - `GET /api/v1/auth/configuration` 200; `GET /api/v1/me` without a token 401, `application/problem+json`, `UNAUTHENTICATED`; with `x-desktop-version` 0.2.0 426 and 0.2.1 200.
-- No signed-in check: the migration changes only what clearing a gender does to a record's form of address, not sign-in. `VERIFY_MODE` stays `disabled`; no Vercel variable was changed and no message was sent.
+- No signed-in check: the migration changes only what clearing a gender does to a record's form of address, not sign-in, and between `5ca1db1f` (the previous staging API) and `cebeaf83` only two test files changed under `apps/api` and nothing in its workspace packages (`@omni/api-contract`, `@omni/booking-domain`). `VERIFY_MODE` stays `disabled`; no Vercel variable was changed and no message was sent.
 
 **Open questions**
 - None.
@@ -6936,4 +6936,4 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 - None for staging until the next migration reaches `main`.
 
 **Commit or PR**
-- Branch `docs/staging-deploy-1122`, one documents commit.
+- Branch `docs/staging-deploy-1122`, PR #179: `110bdc38` the records, `4b3b576e` the first review's fix (the November 22 state in STATUS's summary), then the commit with the second review's fixes.
