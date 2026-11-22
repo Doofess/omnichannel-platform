@@ -16,11 +16,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.R
 import dev.omni.pilot.api.model.Locale
 import dev.omni.pilot.auth.RememberedAccount
 import dev.omni.pilot.strings.K
@@ -170,6 +172,7 @@ fun PhoneScreen(
                 },
                 busy = state.busy,
                 enabled = !countdownRunning,
+                mark = painterResource(R.drawable.brand_whatsapp),
                 modifier = Modifier.testTag("send-code"),
             )
             LegalLine()
@@ -192,6 +195,7 @@ fun PhoneScreen(
                     },
                     variant = ButtonVariant.Secondary,
                     enabled = !state.busy && !countdownRunning,
+                    mark = painterResource(R.drawable.brand_whatsapp),
                     modifier = Modifier.testTag("resend"),
                 )
             }

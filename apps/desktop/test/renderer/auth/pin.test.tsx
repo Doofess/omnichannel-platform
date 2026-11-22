@@ -68,6 +68,17 @@ describe('PIN sign-in', () => {
     expect(host.textContent).not.toContain('One try left');
   });
 
+  it('the_send_code_button_carries_the_WhatsApp_mark (D495)', async () => {
+    const { host, boxes } = await mount({ pinSignIn: async () => problem('PIN_INVALID', 401, { attemptsLeft: 0 }) });
+    await pasteInto(boxes()[0], '8642');
+    const b = buttonByText(host, 'Send code by WhatsApp');
+    expect(b).not.toBeNull();
+    expect(b!.querySelector('[data-mark="whatsapp"]')).not.toBeNull();
+    expect(b!.classList.contains('btn-primary')).toBe(true);
+    expect(b!.classList.contains('btn-whatsapp')).toBe(false);
+    expect(b!.textContent!.trim()).toBe('Send code by WhatsApp');
+  });
+
   it('locked_pin_unlocks_with_a_code_and_opens_the_app', async () => {
     const { host, boxes, auth, done } = await mount({ pinSignIn: async () => problem('DESKTOP_CODE_REQUIRED', 401) });
     await pasteInto(boxes()[0], '8642');

@@ -46,6 +46,13 @@ async function sendCode(host: HTMLElement) {
 
 const boxes = (host: HTMLElement) => [...host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')];
 
+function expectMark(button: HTMLButtonElement | null, variant: string) {
+  expect(button).not.toBeNull();
+  expect(button!.querySelector('[data-mark="whatsapp"]')).not.toBeNull();
+  expect(button!.classList.contains(variant)).toBe(true);
+  expect(button!.classList.contains('btn-whatsapp')).toBe(false);
+}
+
 describe('phone sign-in', () => {
   it('a_wrong_code_on_the_phone_step_reads_the_one_hint', async () => {
     const { host } = await mount({ signInVerify: async () => problem('CHALLENGE_INVALID', 400) });
@@ -53,6 +60,18 @@ describe('phone sign-in', () => {
     await pasteInto(boxes(host)[0], '483920');
     expect(host.textContent).toContain('The code is wrong, or the number is not registered with us. Try again or ask at reception.');
     expect(host.textContent).not.toContain('Check it and try again');
+  });
+
+  it('the_send_and_resend_buttons_carry_the_WhatsApp_mark_in_their_own_colours (D495)', async () => {
+    const { host } = await mount();
+    const send = host.querySelector<HTMLButtonElement>('.auth-actions .btn-primary');
+    expectMark(send, 'btn-primary');
+    expect(send!.textContent!.trim()).toBe('Send code by WhatsApp');
+    await sendCode(host);
+    const resend = buttonByText(host, 'Resend code');
+    expectMark(resend, 'btn-secondary');
+    expect(resend!.textContent!.trim()).toBe('Resend code');
+    expect(buttonByText(host, 'Verify')?.querySelector('[data-mark]') ?? null).toBeNull();
   });
 
   it('a_code_signs_in', async () => {

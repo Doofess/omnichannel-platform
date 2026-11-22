@@ -117,7 +117,7 @@ export function PhoneSignIn({
         <TextField label={t('phone.field')} type="tel" dir="ltr" autoComplete="tel" value={input} onChange={(e) => setInput(e.target.value)} />
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <div className="auth-actions">
-          <Button variant="primary" type="submit" busy={pending}>
+          <Button variant="primary" type="submit" busy={pending} {...(deskOnly ? {} : { mark: 'whatsapp' as const })}>
             {deskOnly ? t('deskPending.title') : t('phone.send')}
           </Button>
           {onBack ? (

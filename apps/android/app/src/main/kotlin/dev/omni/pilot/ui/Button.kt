@@ -44,7 +44,10 @@ private fun ButtonVariant.filled() = this == ButtonVariant.Primary || this == Bu
 /** The icon marked for a test and a screen-reader-free check: which vector is drawn (decoration, no description). */
 internal fun Modifier.drawsIcon(tag: String, icon: ImageVector): Modifier = testTag(tag).semantics { this[TitleIconName] = icon.name }
 
-/** A 48 dp button, with an optional [icon] (20 dp, before the text) in the text colour; primary is the accent fill with onAccent text (yellow is never text on white); danger is the danger fill under the page colour. */
+/**
+ * A 48 dp button, with an optional [icon] (20 dp, before the text) in the text colour, or a one-colour brand [mark] (20 dp,
+ * before the text, tinted in the button's own content colour, never the brand's colour; D495). Give one of them: when both
+ * are passed the [mark] wins and the [icon] is not drawn. Neither is drawn while [busy]. Primary is the accent fill with onAccent text (yellow is never text on white); danger is the danger fill under the page colour. */
 @Composable
 fun OmniButton(
     text: String,
@@ -54,6 +57,7 @@ fun OmniButton(
     busy: Boolean = false,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    mark: Painter? = null,
 ) {
     val c = LocalOmniColors.current
     val source = remember { MutableInteractionSource() }
@@ -72,7 +76,10 @@ fun OmniButton(
             )
         } else {
             // The icon is decoration (no description: a screen reader reads the text) in the button's own content colour.
-            if (icon != null) {
+            if (mark != null) {
+                Icon(mark, contentDescription = null, modifier = Modifier.size(20.dp).testTag("button-mark"))
+                Spacer(Modifier.width(8.dp))
+            } else if (icon != null) {
                 val shown = if (variant.filled()) AppIcons.outline(icon) else icon
                 Icon(shown, contentDescription = null, modifier = Modifier.size(20.dp).drawsIcon("button-icon", shown))
                 Spacer(Modifier.width(8.dp))

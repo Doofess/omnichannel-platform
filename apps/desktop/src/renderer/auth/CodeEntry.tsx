@@ -168,7 +168,7 @@ export function CodeEntry({
             {t('phone.verify')}
           </Button>
           {actions.resend ? (
-            <Button disabled={busy || resendLeft > 0} onClick={() => void begin()}>
+            <Button mark="whatsapp" disabled={busy || resendLeft > 0} onClick={() => void begin()}>
               {t('phone.resend')}
             </Button>
           ) : null}

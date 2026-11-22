@@ -100,6 +100,19 @@ describe('set PIN', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it('the_send_code_button_carries_the_WhatsApp_mark (D495)', async () => {
+    const { host, auth, enter } = await mount();
+    auth.setPin.mockResolvedValueOnce(problem('DESKTOP_CODE_REQUIRED', 401));
+    await enter(PIN);
+    await enter(PIN);
+    const b = buttonByText(host, 'Send code by WhatsApp');
+    expect(b).not.toBeNull();
+    expect(b!.querySelector('[data-mark="whatsapp"]')).not.toBeNull();
+    expect(b!.classList.contains('btn-primary')).toBe(true);
+    expect(b!.classList.contains('btn-whatsapp')).toBe(false);
+    expect(b!.textContent!.trim()).toBe('Send code by WhatsApp');
+  });
+
   it('a_wrong_code_before_a_pin_reads_the_plain_wrong_code', async () => {
     const { host, auth, enter, boxes } = await mount({ quickVerify: async () => problem('CHALLENGE_INVALID', 400) });
     auth.setPin.mockResolvedValueOnce(problem('DESKTOP_CODE_REQUIRED', 401));

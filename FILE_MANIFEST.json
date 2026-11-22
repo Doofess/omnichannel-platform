@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 432152,
-      "sha256": "e3d4939125c6f32e755649610ba084279cffaed3636d57d5e9486d82ef647b97"
+      "bytes": 433119,
+      "sha256": "f34aa8453a4f4888a3c8bb12c03eedacc3dfad13ff035dbbd98e2ef44a3c3584"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 91836,
-      "sha256": "9848755a92f10178fa5b52d380b8e67f1eca329c2b50b222f2f31205e9159354"
+      "bytes": 92189,
+      "sha256": "4b33c3733ebf0a932594a1136f765a612ea9732db55a3b38c2805bfb468453cd"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -3372,6 +3372,11 @@
       "path": "docs/walkthroughs/followups-28/38-windows-inbox-read-at-once-he-light.png",
       "bytes": 113954,
       "sha256": "de229feeb443631e310c06b6575eb1abe25262f4e09851d4ce14c71e30f57571"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
+      "bytes": 19373,
+      "sha256": "e357b4938a60fe80b7ec5700ce9a692b3ee85640fc81e3e01ff319324f2e04e8"
     }
   ]
 }

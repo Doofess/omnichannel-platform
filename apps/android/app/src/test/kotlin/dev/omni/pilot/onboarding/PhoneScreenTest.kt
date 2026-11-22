@@ -355,6 +355,22 @@ class PhoneScreenTest {
         assertEquals(false, exists("resend"))
     }
 
+    private fun marks(tag: String) = rule.onAllNodes(
+        androidx.compose.ui.test.hasTestTag("button-mark") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(tag)),
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes().size
+
+    @Test fun `the send-code and send-again buttons carry the WhatsApp mark (D495)`() {
+        screen()
+        assertEquals(1, marks("send-code"))
+        sendCode()
+        assertEquals(0, marks("verify"))
+        assertEquals(0, marks("change-number"))
+        now += 91_000
+        rule.waitUntil(5_000) { resendEnabled() }
+        assertEquals(1, marks("resend"))
+    }
+
     private val gal = RememberedAccount("a1", "+972509700001", "גל כהן", null)
 
     private fun remember(entry: RememberedAccount = gal) {

@@ -82,7 +82,7 @@ export function PinEntry({
         )}
         <div className="auth-actions">
           {locked ? (
-            <Button variant="primary" onClick={() => onCodeInstead('locked')}>
+            <Button variant="primary" mark="whatsapp" onClick={() => onCodeInstead('locked')}>
               {t('phone.send')}
             </Button>
           ) : (

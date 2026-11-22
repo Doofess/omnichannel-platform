@@ -41,6 +41,15 @@ svg[data-mirror='rtl']:dir(rtl) {
 .btn-whatsapp:focus-visible {
   outline-color: var(--text);
 }
+.btn-mark {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+  /* D495: WhatsApp's one-colour logo in the button's own text colour, never WhatsApp green. */
+  background-color: currentColor;
+  -webkit-mask: url('./brand/whatsapp.svg') center / contain no-repeat;
+  mask: url('./brand/whatsapp.svg') center / contain no-repeat;
+}
 .btn-logo {
   inline-size: 18px;
   block-size: 18px;
