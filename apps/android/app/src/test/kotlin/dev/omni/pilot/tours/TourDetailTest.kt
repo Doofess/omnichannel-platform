@@ -434,7 +434,7 @@ class TourDetailTest {
 
     @Test fun `a tour with an off giver shows the warning with the giver's name, and an ordinary one does not`() {
         show(tour(providerAccessOff = true))
-        rule.onNodeWithTag("tour-provider-off").assertTextEquals(hebrew(K.APPOINTMENTS_PROVIDER_ACCESS_OFF, "name" to "Dana R"))
+        rule.onNodeWithTag("tour-provider-off").assertTextEquals(hebrew(K.TOURS_GIVER_ACCESS_OFF, "name" to "Dana R"))
     }
 
     @Test fun `no giver warning when the giver is on`() {

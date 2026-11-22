@@ -374,7 +374,7 @@ describe('the tour detail', () => {
   it('a tour whose giver access is off shows the warning line with the giver name; an ordinary tour shows none', async () => {
     const off = await openDetail(tour({ provider_access_off: true, giver_name: 'Rina' }));
     expect(off.pane().querySelector('[data-testid="detail-provider-off"]')?.textContent).toBe(
-      "Rina's access to this branch is off. Hand this appointment to another staff member or cancel it.",
+      "Rina's access to this branch is off. This tour can only be handed to someone else or cancelled.",
     );
     cleanup();
     const normal = await openDetail(tour());

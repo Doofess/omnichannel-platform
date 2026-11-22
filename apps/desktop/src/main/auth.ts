@@ -659,6 +659,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
       if (!token) return problemResult(401, 'DESKTOP_DEVICE_UNKNOWN');
       const r = await toBridgeResult(() => anonymous.desktopQuickStart(token, locale));
       await dropIfUnknown(accountId, r);
+      // D499: every branch the person works in is off and no code was sent. Like the PIN unlock: no session to end, the tile, PIN and device stay.
+      if (!r.ok && 'problem' in r && r.problem.status === 403 && r.problem.code === 'STAFF_ACCESS_OFF') deps.emitSessionEnded('access_off');
       return r.ok ? { ok: true, data: challenge(r.data) } : r;
     },
 
@@ -668,6 +670,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
       const r = await toBridgeResult(() => anonymous.desktopQuickSession(token, challengeId, code));
       if (!r.ok) {
         await dropIfUnknown(accountId, r);
+        if ('problem' in r && r.problem.status === 403 && r.problem.code === 'STAFF_ACCESS_OFF') deps.emitSessionEnded('access_off');
         return r;
       }
       const quick = r.data;

@@ -105,6 +105,14 @@ class AuthRepository(
             if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return
             _endReason.value = SessionEndReason.AccessOff
             _sessionEnded.value = true
+            // Close the server session and this installation's push token first, best effort and without an acting role
+            // (the call carries none): whatever it answers, the session still ends here and nothing retries.
+            try {
+                api.signOut(SignoutBody(installation_id = installationId()), Mutation(newIdempotencyKey()))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
             endLocally()
         }
     }

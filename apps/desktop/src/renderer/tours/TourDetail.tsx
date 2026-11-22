@@ -152,7 +152,7 @@ export function TourDetail({
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       {a.provider_access_off === true ? (
         <p className="detail-provider-off" data-testid="detail-provider-off">
-          {t('appointments.providerAccessOff', { name: a.giver_name })}
+          {t('tours.giverAccessOff', { name: a.giver_name })}
         </p>
       ) : null}
       <dl className="detail-list">

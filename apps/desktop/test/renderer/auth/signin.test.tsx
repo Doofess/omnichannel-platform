@@ -90,6 +90,8 @@ describe('sign-in', () => {
     await flush(5);
     expect(host.textContent).toContain('Your access to this branch was turned off. Please contact the branch manager.');
     expect(host.querySelector('[data-testid="remembered-pick"]')).not.toBeNull();
+    expect(host.querySelector('.banner-info')?.textContent).toContain('Your access to this branch was turned off.');
+    expect(host.querySelector('.banner-danger')).toBeNull();
   });
 
   it('phone_instead_opens_the_phone_form', async () => {

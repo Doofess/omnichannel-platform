@@ -69,7 +69,7 @@ export function SignIn({
     <>
       {notice === 'idle' ? <Banner tone="info">{t('auth.sessionEnded.idle')}</Banner> : null}
       {notice === 'revoked' ? <Banner tone="info">{t('auth.sessionEnded.revoked')}</Banner> : null}
-      {notice === 'access_off' || accessOff ? <Banner tone="danger">{t('auth.sessionEnded.accessOff')}</Banner> : null}
+      {notice === 'access_off' || accessOff ? <Banner tone="info">{t('auth.sessionEnded.accessOff')}</Banner> : null}
       {dropped ? <Banner tone="danger">{errorMessage('DESKTOP_DEVICE_UNKNOWN', { lang, form })}</Banner> : null}
     </>
   );

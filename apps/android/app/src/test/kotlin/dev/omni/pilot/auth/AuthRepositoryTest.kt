@@ -122,6 +122,28 @@ class AuthRepositoryTest {
         assertEquals(SessionEndReason.Revoked, repo.endReason.value)
     }
 
+    @Test fun `endForAccessOff tells the server first, without an acting role, then ends locally`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"signed_out":true},"request_id":"r"}""").build())
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.endForAccessOff()
+        val req = server.takeRequest(2, java.util.concurrent.TimeUnit.SECONDS)!!
+        assertEquals("/api/v1/auth/signout", req.url.encodedPath)
+        assertEquals("""{"installation_id":"11111111-2222-4333-8444-555555555555"}""", req.body!!.utf8())
+        assertEquals(null, req.headers["x-acting-role"])
+        assertEquals(listOf("signOutLocal"), gateway.calls)
+        assertEquals(SessionEndReason.AccessOff, repo.endReason.value)
+    }
+
+    @Test fun `endForAccessOff still ends locally when the signout call fails`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(403).body("""{"code":"STAFF_ACCESS_OFF"}""").build())
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.endForAccessOff()
+        assertEquals(listOf("signOutLocal"), gateway.calls)
+        assertTrue(repo.sessionEnded.value)
+        assertEquals(SessionEndReason.AccessOff, repo.endReason.value)
+        assertEquals(1, server.requestCount)
+    }
+
     @Test fun `endForAccessOff signs out locally and raises the notice with the access-off reason`() = runBlocking {
         gateway.status.value = SessionStatus.Authenticated("u1")
         repo.endForAccessOff()

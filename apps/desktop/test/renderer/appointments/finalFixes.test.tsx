@@ -236,7 +236,12 @@ describe('2. the details pane shows what the phone shows', () => {
   it('provider_access_off shows the warning line with the provider name, and nothing otherwise', async () => {
     let pane = await open({ provider_access_off: true, provider: { staff_id: 'T9', display_name: 'Dana', kind: 'trainer' } });
     expect(pane.querySelector('[data-testid="detail-provider-off"]')?.textContent).toBe(
-      "Dana's access to this branch is off. Hand this appointment to another staff member or cancel it.",
+      "Dana's access to this branch is off. Hand this session to another trainer or cancel it.",
+    );
+    cleanup();
+    pane = await open({ provider_access_off: true, provider: { staff_id: 'C9', display_name: 'Dana', kind: 'consultant' } });
+    expect(pane.querySelector('[data-testid="detail-provider-off"]')?.textContent).toBe(
+      "Dana's access to this branch is off. Cancel this appointment and book a new one.",
     );
     cleanup();
     pane = await open({});

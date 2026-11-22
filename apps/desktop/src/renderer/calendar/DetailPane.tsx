@@ -177,7 +177,7 @@ export function DetailPane({
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       {a.provider_access_off === true ? (
         <p className="detail-provider-off" data-testid="detail-provider-off">
-          {t('appointments.providerAccessOff', { name: a.provider.display_name ?? '' })}
+          {t(a.provider.kind === 'consultant' ? 'appointments.providerAccessOffCancel' : 'appointments.providerAccessOff', { name: a.provider.display_name ?? '' })}
         </p>
       ) : null}
       <dl className="detail-list">
