@@ -6952,6 +6952,7 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 **Verification**
 - The new `PhoneScreenTest` case failed before the change (no node with tag `change-number`) and passed after it.
 - `bash scripts/android-gate.sh`: exit 0; 2657 unit tests, 0 failures; lint, debug APK, drift, Kotlin models, strings and calendar vectors ok.
+- `/code-review high` of PR #180 at `4bf8810f`, three nits, all fixed: `docs/FRONTEND_PLAN.md`'s D412 line now says the code screen has the button again (D494); a test checks the button is disabled while a code is checked and enabled after; the button and Android's back share one `toNumberStep` action. The onboarding tests (230) pass after them.
 
 **Open questions**
 - None for this change. Slice 2 of the user's changes starts next, item by item.
@@ -6960,4 +6961,4 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 - Pull request, `/code-review high`, a local run of ci.yml's steps, and the merge as the user decides (CI is blocked by billing).
 
 **Commit or PR**
-- Branch `fix/android-change-number`.
+- Branch `fix/android-change-number`, PR #180: `4bf8810f` the change, then the commit with the review's fixes.
