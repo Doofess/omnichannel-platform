@@ -56,11 +56,18 @@ export function MemberSearch({
   const seq = useRef(0);
   // A member given at mount (the member page) is already in the box; that text is not a search.
   const echo = useRef<string | null>(value ? value.display_name.trim() : null);
-  // Bumped by the first edit after a pick: the results are read again even when the settled term does not change.
+  // Set by the first edit after a pick; the next settled term is then read again even when it did not change.
+  const rereadDue = useRef(false);
   const [reread, setReread] = useState(0);
 
   useEffect(() => {
-    const id = setTimeout(() => setSearch(text.trim()), DEBOUNCE_MS);
+    const id = setTimeout(() => {
+      setSearch(text.trim());
+      if (rereadDue.current) {
+        rereadDue.current = false;
+        setReread((n) => n + 1);
+      }
+    }, DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [text]);
 
@@ -91,6 +98,10 @@ export function MemberSearch({
 
   const pick = (m: Member) => {
     if (reasonOf(m) !== null) return;
+    // Nothing read before the pick shows again: a read still on its way is dropped and the list goes, so the arrow keys
+    // cannot bring back a copy from before a change made in the form (a consultant assigned there, issue 48).
+    seq.current += 1;
+    setMembers(null);
     echo.current = m.display_name.trim();
     setText(m.display_name);
     setOpen(false);
@@ -137,12 +148,11 @@ export function MemberSearch({
         value={text}
         onChange={(e) => {
           if (echo.current !== null) {
-            // The first edit after a pick: the results read before it may be out of date (a consultant assigned in the
-            // booking form meanwhile), so they go at once and are read again, as the phone does after an assignment.
-            // Only a pick's own write-back skips the search; what the user types is always one (issue 48).
+            // The first edit after a pick: the members may have changed since the last read (a consultant assigned in
+            // the booking form meanwhile), so the settled term is read again even when the same term is typed back, as
+            // the phone does after an assignment. Only a pick's own write-back skips the search (issue 48).
             echo.current = null;
-            setMembers(null);
-            setReread((n) => n + 1);
+            rereadDue.current = true;
           }
           setText(e.target.value);
           setOpen(true);
