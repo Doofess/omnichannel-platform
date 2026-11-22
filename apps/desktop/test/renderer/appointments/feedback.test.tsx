@@ -221,7 +221,7 @@ describe('the summary window after an action', () => {
     await pickMember(host);
     await press(form, 'Choose a consultant');
     await flush();
-    const d = dlg(host, 'Change assigned consultant');
+    const d = dlg(host, 'Choose a consultant'); // a first assignment (issue 48)
     await click(must(d.querySelector('[data-consultant="C1"]'), 'consultant chip'));
     await typeText(d.querySelector('textarea'), 'New plan');
     await press(d, 'Confirm the change');

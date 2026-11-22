@@ -1207,6 +1207,29 @@ class BookingViewModelTest {
         assertEquals(day, vm.state.value.day)
     }
 
+    @Test fun `the consultant refusal shows once, in the consultant part, while one is needed`() = runBlocking {
+        program()
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9)), reasons = listOf("CONSULTANT_REQUIRED"))))
+        val vm = vm(args = BookArgs(provider = "c1"))
+        vm.load()
+        vm.pickMember(member(trainer = null, credit = null, counselling = 2))
+        val s = vm.state.value
+        assertTrue(s.needsConsultant)
+        assertEquals(listOf("CONSULTANT_REQUIRED"), s.reasons)
+        assertFalse("the notices above the times do not repeat it (issue 48)", "CONSULTANT_REQUIRED" in s.notices)
+    }
+
+    @Test fun `the consultant refusal stays among the notices when the pick already shows a consultant`() = runBlocking {
+        program()
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9)), reasons = listOf("CONSULTANT_REQUIRED"))))
+        val vm = vm(args = BookArgs(provider = "c1"))
+        vm.load()
+        vm.pickMember(member(trainer = null, credit = null, counselling = 2, consultant = "c1"))
+        val s = vm.state.value
+        assertFalse(s.needsConsultant)
+        assertTrue("with no consultant part on the form, the server's refusal is the only place it shows", "CONSULTANT_REQUIRED" in s.notices)
+    }
+
     @Test fun `a failed member read after assigning is quiet, keeps the old pick and still reads the times`() = runBlocking {
         val vm = counselling()
         vm.openConsultant()

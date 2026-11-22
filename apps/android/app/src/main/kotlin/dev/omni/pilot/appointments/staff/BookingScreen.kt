@@ -87,6 +87,7 @@ fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, onTour: (Lo
             if (state.loaded) Choices(vm, state, scope, onTour)
             if (state.provider != null && state.type != null) MemberPart(vm, state, scope)
         }
+        // Shown whenever needsConsultant holds: BookingState.notices leaves CONSULTANT_REQUIRED to this part then (issue 48).
         if (state.needsConsultant) ConsultantPart(vm, state, scope)
         CreditPart(state)
         if (state.provider != null && state.type != null && state.timesLoaded) Times(vm, state, scope)

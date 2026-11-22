@@ -157,6 +157,91 @@ describe('MemberSearch', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0]![0].id).toBe('m3');
   });
+
+  it('searches again when the user types back the name a pick wrote into the box (issue 48)', async () => {
+    vi.useFakeTimers();
+    const call = installApi({ members: () => ({ data: [m('m1', 'Dana'), m('m3', 'Dave')], next_cursor: null }) });
+    const host = wrap(<MemberSearch branchId="b1" role="manager" value={null} onChange={vi.fn()} />);
+    const input = host.querySelector('input[role="combobox"]')!;
+    const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    const searches = () => call.mock.calls.filter((c) => c[0] === 'members');
+    await typeInto(input, 'da');
+    await settle();
+    await click(host.querySelectorAll('[role="option"]')[0]); // Dana: the box now says Dana
+    await settle();
+    expect(searches()).toHaveLength(1); // the pick's own text is not a search
+    await typeInto(input, 'Dan'); // one letter off, then back
+    await settle();
+    await typeInto(input, 'Dana');
+    await settle();
+    // Each settled term after the pick is a search, the picked name typed back included.
+    expect(searches().map((c) => c[3])).toEqual([{ search: 'da' }, { search: 'Dan' }, { search: 'Dana' }]);
+    expect(host.querySelector('[role="listbox"]')!.hasAttribute('hidden')).toBe(false);
+    expect(host.querySelectorAll('[role="option"]')).toHaveLength(2);
+  });
+
+  it('a re-pick after the member changed elsewhere gets the new copy, even with the same term typed back (issue 48)', async () => {
+    vi.useFakeTimers();
+    let reads = 0;
+    const call = installApi({
+      members: () => {
+        reads += 1;
+        // A consultant was assigned between the first search and the next one (the booking form's consultant window).
+        return { data: [m('m1', 'Dana', { assigned_consultant: reads === 1 ? null : { staff_id: 'C1', display_name: 'Noa' } })], next_cursor: null };
+      },
+    });
+    const onChange = vi.fn();
+    const host = wrap(<MemberSearch branchId="b1" role="manager" value={null} onChange={onChange} />);
+    const input = host.querySelector('input[role="combobox"]')!;
+    const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    await typeInto(input, 'Dana'); // the whole name, so the pick's write-back changes nothing
+    await settle();
+    await click(host.querySelectorAll('[role="option"]')[0]);
+    expect(onChange.mock.calls[0]![0].assigned_consultant).toBeNull();
+    await typeInto(input, ''); // cleared and typed back faster than the debounce: the settled term is the same
+    await typeInto(input, 'Dana');
+    expect(host.querySelectorAll('[role="option"]')).toHaveLength(0); // nothing from the first read is left to pick
+    await settle();
+    expect(reads).toBe(2); // the same term, read again
+    await click(host.querySelectorAll('[role="option"]')[0]);
+    expect(onChange.mock.calls[1]![0].assigned_consultant).toEqual({ staff_id: 'C1', display_name: 'Noa' });
+  });
+
+  it('the arrow keys cannot bring back the results read before a pick (issue 48)', async () => {
+    vi.useFakeTimers();
+    const call = installApi({ members: () => ({ data: [m('m1', 'Dana')], next_cursor: null }) });
+    const onChange = vi.fn();
+    const host = wrap(<MemberSearch branchId="b1" role="manager" value={null} onChange={onChange} />);
+    const input = host.querySelector('input[role="combobox"]')!;
+    const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    const press = (k: string) => act(() => void input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })));
+    await typeInto(input, 'Dana'); // the whole name: the pick's write-back leaves the settled term as it was
+    await settle();
+    await click(host.querySelectorAll('[role="option"]')[0]);
+    await settle();
+    press('ArrowDown');
+    press('Enter');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(host.querySelectorAll('[role="option"]')).toHaveLength(0);
+    expect(call.mock.calls.filter((c) => c[0] === 'members')).toHaveLength(1);
+  });
+
+  it('an emptied box after a pick sends nothing and shows no list (issue 48)', async () => {
+    vi.useFakeTimers();
+    const call = installApi({ members: () => ({ data: [m('m1', 'Dana'), m('m3', 'Dave')], next_cursor: null }) });
+    const host = wrap(<MemberSearch branchId="b1" role="manager" value={null} onChange={vi.fn()} />);
+    const input = host.querySelector('input[role="combobox"]')!;
+    const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    await typeInto(input, 'da');
+    await settle();
+    await click(host.querySelectorAll('[role="option"]')[0]);
+    await settle();
+    await typeInto(input, '');
+    expect(host.querySelector('[role="listbox"]')!.hasAttribute('hidden')).toBe(true);
+    await settle();
+    expect(host.querySelector('[role="listbox"]')!.hasAttribute('hidden')).toBe(true);
+    expect(call.mock.calls.filter((c) => c[0] === 'members')).toHaveLength(1);
+  });
 });
 
 describe('OverlapDialog', () => {

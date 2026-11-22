@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 109102,
-      "sha256": "d44520fb7b1bfeaba52bdded624dc6585a8711a026cce315cc7d46c009b3eeea"
+      "bytes": 109829,
+      "sha256": "e260f3b765e1654403b4ab68f35e2b38891be38f1693de94913ee5cecc3f023a"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 953928,
-      "sha256": "75a204d1efa5b8ca7931ba118a57981a124c59b04ab6c9e897013c8bf10954ad"
+      "bytes": 960943,
+      "sha256": "05528d929f75b9fc33576a22d141402a10b1caf0e93b402ca045f8b16324c7ad"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3337,6 +3337,41 @@
       "path": "docs/superpowers/plans/2026-11-21-issue-165-close.md",
       "bytes": 17480,
       "sha256": "037fd57ccdbb6625074a92586679b4dfc86c883d7231e23596b2f3dcbe9b8882"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/32-consultant-choose-title-he-dark.png",
+      "bytes": 80624,
+      "sha256": "bd8aaafe779dfbcfe0999edfb37f78966f4968e83a06b44c0d3d380dc9aa488d"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/33-consultant-reread-he-dark.png",
+      "bytes": 112373,
+      "sha256": "33e3412495368618f7ebcd35275858d9e3e7dc316fb399f264c27dc65476333c"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/34-consultant-notice-once-he-dark.png",
+      "bytes": 116096,
+      "sha256": "02c288557d63507d3d26b220636cd3c53bb275c97f905a1dd065136920b899c9"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/35-inbox-read-at-once-he-dark.png",
+      "bytes": 114149,
+      "sha256": "1f209de8e599af0a54194239d9d3ed7851fd93bdd582fb99a7d1d77438595696"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/36-windows-consultant-choose-title-he-light.png",
+      "bytes": 161310,
+      "sha256": "353679845c062ca9626f8c583d29b87b57516caf40e0e5d56facadd7271557d4"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/37-windows-consultant-repick-he-light.png",
+      "bytes": 164405,
+      "sha256": "8cfc4528d19371d38795a758df8dc83db932969f8e808bc69f662dc13bac640c"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/38-windows-inbox-read-at-once-he-light.png",
+      "bytes": 113954,
+      "sha256": "de229feeb443631e310c06b6575eb1abe25262f4e09851d4ce14c71e30f57571"
     }
   ]
 }
