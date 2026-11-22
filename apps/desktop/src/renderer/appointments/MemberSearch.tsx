@@ -56,6 +56,8 @@ export function MemberSearch({
   const seq = useRef(0);
   // A member given at mount (the member page) is already in the box; that text is not a search.
   const echo = useRef<string | null>(value ? value.display_name.trim() : null);
+  // Bumped by the first edit after a pick: the results are read again even when the settled term does not change.
+  const [reread, setReread] = useState(0);
 
   useEffect(() => {
     const id = setTimeout(() => setSearch(text.trim()), DEBOUNCE_MS);
@@ -85,7 +87,7 @@ export function MemberSearch({
     return () => {
       seq.current += 1;
     };
-  }, [branchId, role, search, trainerId, withWorkouts, listWhenEmpty]);
+  }, [branchId, role, search, trainerId, withWorkouts, listWhenEmpty, reread]);
 
   const pick = (m: Member) => {
     if (reasonOf(m) !== null) return;
@@ -134,6 +136,14 @@ export function MemberSearch({
         data-autofocus={autoFocus ? '' : undefined}
         value={text}
         onChange={(e) => {
+          if (echo.current !== null) {
+            // The first edit after a pick: the results read before it may be out of date (a consultant assigned in the
+            // booking form meanwhile), so they go at once and are read again, as the phone does after an assignment.
+            // Only a pick's own write-back skips the search; what the user types is always one (issue 48).
+            echo.current = null;
+            setMembers(null);
+            setReread((n) => n + 1);
+          }
           setText(e.target.value);
           setOpen(true);
         }}

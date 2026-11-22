@@ -13,8 +13,9 @@ import './appointments.css';
 
 /**
  * Change the member's assigned consultant (plan 21, ruling 6): an enabled consultant other than the current one and a
- * required reason. A VERSION_CONFLICT reads the member again, so the next press sends the new version and the input
- * stays. `onDone` gets the member as the server now has it.
+ * required reason. Titled as a choice for a member without one and as a change otherwise, as on the phone (issue 48).
+ * A VERSION_CONFLICT reads the member again, so the next press sends the new version and the input stays. `onDone`
+ * gets the member as the server now has it.
  */
 export function ConsultantDialog({
   open,
@@ -98,7 +99,7 @@ export function ConsultantDialog({
   return (
     <Dialog
       open={open}
-      title={t('consultant.action')}
+      title={t(member.assigned_consultant === null ? 'booking.chooseConsultant' : 'consultant.action')}
       onClose={close}
       closeDisabled={pending}
       actions={

@@ -85,3 +85,26 @@ describe('consultant dialog re-reads', () => {
     expect(d.textContent).toContain('Something went wrong. Please try again.');
   });
 });
+
+// A first assignment is a choice and a later one a change, as on the phone (`ConsultantModel.titleKey`, issue 48).
+describe('consultant dialog title', () => {
+  function titled(assigned: Member['assigned_consultant']) {
+    installApi({});
+    return render(
+      <Providers me={en}>
+        <ConsultantDialog open branchId="b1" role="manager" member={member({ id: 'M1', assigned_consultant: assigned })} providers={PROVIDERS} onClose={() => {}} onDone={() => {}} />
+      </Providers>,
+    );
+  }
+
+  it('says choose for a member without a consultant', () => {
+    const host = titled(null);
+    expect(dialogOf(host, 'Choose a consultant')).not.toBeNull();
+    expect(dialogOf(host, 'Change assigned consultant')).toBeNull();
+  });
+
+  it('says change for a member who has one', () => {
+    const host = titled({ staff_id: 'C1', display_name: 'Noa Consultant' });
+    expect(dialogOf(host, 'Change assigned consultant')).not.toBeNull();
+  });
+});
