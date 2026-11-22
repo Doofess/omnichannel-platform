@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
@@ -250,10 +251,9 @@ class PhoneScreenTest {
         assertEquals(false, exists("error"))
     }
 
-    @Test fun `the code step has no change-number button, Android back returns to the number step with the code cleared`() {
+    @Test fun `Android back on the code step returns to the number step with the code cleared`() {
         screen()
         sendCode()
-        assertEquals(false, exists("change-number"))
         rule.onNodeWithTag("code-input").performTextInput("123456")
         rule.systemBack()
         rule.waitUntil(5_000) { exists("phone-input") }
@@ -261,7 +261,34 @@ class PhoneScreenTest {
         assertEquals("the system back was taken by the screen", 0, outerBacks)
         sendCode()
         assertEquals("", rule.onNodeWithTag("code-input").editableText())
+    }
+
+    @Test fun `the code step has a change-number button that returns to the number step with the code cleared (D494)`() {
+        screen()
         assertEquals(false, exists("change-number"))
+        sendCode()
+        rule.onNodeWithTag("change-number").assertTextEquals(hebrew(K.PHONE_CHANGE_NUMBER))
+        rule.onNodeWithTag("code-input").performTextInput("123456")
+        rule.onNodeWithTag("change-number").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        assertEquals(false, exists("code-input"))
+        assertEquals(false, exists("change-number"))
+        sendCode()
+        assertEquals("", rule.onNodeWithTag("code-input").editableText())
+    }
+
+    @Test fun `while the code check runs the change-number button is disabled (D494)`() {
+        screen()
+        sendCode()
+        env.fake.on("POST", "/auth/sign-in/codes/c1/verify", Answer.problem(400, "CHALLENGE_INVALID"))
+        val held = env.fake.hold("POST", "/auth/sign-in/codes/c1/verify")
+        rule.onNodeWithTag("code-input").performTextInput("123456")
+        rule.onNodeWithTag("verify").performClick()
+        rule.waitUntil(5_000) { held.isReached }
+        rule.onNodeWithTag("change-number").assertIsNotEnabled()
+        held.release()
+        rule.waitUntil(5_000) { exists("error") }
+        rule.onNodeWithTag("change-number").assertIsEnabled()
     }
 
     @Test fun `while the code check runs Android back does nothing and is still swallowed`() {
