@@ -7035,3 +7035,47 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/changes-slice-2`; no PR yet. The PR goes up after a few items.
+
+## November 22, 2026 — Claude — Changes slice 2: a refused code send explains the wait (D497) and "I got the code" (D498); the first batch confirmed
+
+**Changed**
+- Strings: `packages/strings` `phone.alreadySent` and `phone.gotCode`, with the regenerated Kotlin lookup.
+- D497, Android (`onboarding/PhoneViewModel.kt`, `PhoneScreen.kt`):
+  - A send refused (`RATE_LIMITED`) for a number a code already went to in this attempt shows the `already-sent` line with a live countdown, with the send button disabled.
+  - Other refused sends on the number step show `auth.code.rateLimited` in minutes (`rate-limited`) instead of the bare seconds line.
+- D497, Windows (`auth/PhoneSignIn.tsx`): the same `already-sent` line and countdown, with the send button disabled.
+- D498, both apps: "קיבלתי את הקוד" (`got-code`) returns to the earlier code while it is valid.
+  - Android: `PhoneViewModel.resumeEarlierCode`.
+  - Windows: `PhoneSignIn.tsx`, `CodeEntry.tsx` (`resumed`; `onBack` passes the current challenge), and `DesktopChallenge.expiresAt` in `src/shared/bridge.ts` and `src/main/auth.ts`.
+- Tests:
+  - Android `PhoneScreenTest` and `PhoneViewModelTest`.
+  - Windows `test/renderer/auth/phone.test.tsx` and `test/main/auth.test.ts`.
+- Docs: `docs/DECISIONS.md` (D497, D498), `docs/FRONTEND_PLAN.md`, and the slice plan (rows W2 and W3; W1, W2, W3 and S01 confirmed).
+- Nothing unpaired: both changes are on both apps.
+
+**Decision source**
+- The user's hand check, November 22, 2026. The same number sent again after "change number" "shows as if it sent the code but the otp screen doesn't show".
+- The user's AskUserQuestion answers:
+  - "Explain and wait".
+  - "yes we should cover that on android to", for Android's other waits.
+  - Then "the screen that says that a code was already sent to this number should have a button that will take you back to attempting the otp".
+  - The button's label: "קיבלתי את הקוד". How long it stays: "While the code works (Recommended)".
+- The user confirmed the batch the same day: "its goodf".
+
+**Verification**
+- `bash scripts/android-gate.sh`: exit 0, 2677 tests passed.
+- `npx -y pnpm@12.4.1 test:desktop`: 1627 passed. `typecheck`: exit 0. Strings package tests: 45 passed.
+- The worker's tests were seen failing before the code. For the two whose failure it did not capture, I switched the behaviour off and ran them:
+  - Android's too-many-attempts line: 4 tests failed.
+  - The got-code expiry: 1 failed.
+- During the hand check, the local database was found reset by an earlier full local CI run (its `supabase db reset` had run before the run was stopped). 050-970-0001 was no longer staff, so 123456 could not match. I reset the database and reseeded with `scripts/android/device-setup.mts` and `seed:local`.
+- Possibly flaky: `AppRootTest` (an inactive member's tab) and `AppointmentColoursSectionTest` each failed once in a full gate run and passed on the rerun. Neither touches this work.
+
+**Open questions**
+- None for these items. Next is S02: disable and re-enable staff accounts.
+
+**Next action**
+- PR for this batch (D495-D498), `/code-review high`, a local run of ci.yml's steps without the database, and the merge as the user decides. Meanwhile, ask the user S02's questions.
+
+**Commit or PR**
+- Branch `feat/changes-slice-2`. The PR follows this commit.

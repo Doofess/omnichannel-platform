@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 970944,
-      "sha256": "5cac8891605562b93deecc16ad7250e076171716384ea353dd135fd0711a9b85"
+      "bytes": 974284,
+      "sha256": "f5401a5d880cfa1d6a2aed917423ad675f6c72467b57f1ab6017e0436cc0a96f"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 19792,
-      "sha256": "674c68f27c80d732c9fdd2aeec9b55ec11c2b6efef2e0662ae38e46be7525073"
+      "bytes": 19924,
+      "sha256": "cb2964ceac81b7849797aba74590560d34a297aaee35b3efcb7e231c9f878f72"
     }
   ]
 }
