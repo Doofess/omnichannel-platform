@@ -98,13 +98,11 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                     </bdi>
                   ) : null}
                 </div>
-                {editable ? (
+                {editable && !own && mayRemove(s.roles, role) ? (
                   <span className="st-actions">
-                    {own || !mayRemove(s.roles, role) ? null : (
-                      <Button variant="quiet" data-testid="staff-remove" onClick={() => setActing({ mode: 'remove', row: s })}>
-                        {t('staff.remove')}
-                      </Button>
-                    )}
+                    <Button variant="quiet" data-testid="staff-remove" onClick={() => setActing({ mode: 'remove', row: s })}>
+                      {t('staff.remove')}
+                    </Button>
                   </span>
                 ) : null}
               </li>

@@ -62,6 +62,9 @@ class AdmissionChecker(
 
 private const val DESK_SIGN_IN_REQUIRED = "DESK_SIGN_IN_REQUIRED"
 
+/** The server's resend wait (`RESEND_AFTER_MS`); a longer refusal is a cap (hourly, failed checks), not "a code was just sent". */
+private const val RESEND_WAIT_SECONDS = 60
+
 enum class PhoneStep { Enter, Code }
 
 /**
@@ -125,7 +128,10 @@ class PhoneViewModel(
     private var answerLost = false
 
     /** D498: the last code the server issued, kept so "I got the code" can return to it while it is valid. */
-    private class EarlierCode(val challengeId: String, val phone: String, val expiresAt: String, val resendAfter: String)
+    private class EarlierCode(val challengeId: String, val phone: String, val expiresAt: String, val resendAfter: String) {
+        /** Any verify call on the challenge, whatever the answer: the code was entered, so it is not one that arrived late. */
+        @Volatile var tried = false
+    }
 
     private var earlier: EarlierCode? = null
     private var expiryJob: Job? = null
@@ -138,7 +144,7 @@ class PhoneViewModel(
 
     /** Shows "I got the code" for the earlier code of [phone] until it expires (checked by the clock each second, as [Countdown] does). */
     private fun offerEarlierCode(phone: String) {
-        val code = earlier?.takeIf { it.phone == phone } ?: return
+        val code = earlier?.takeIf { it.phone == phone && !it.tried } ?: return
         val until = expiryMs(code) ?: return
         if (clock() >= until) return
         _state.update { it.copy(gotCodeOffered = true) }
@@ -175,7 +181,14 @@ class PhoneViewModel(
 
     /** Sends a code to [raw] (what the person typed), in the language [locale] the screen shows. Ignored while a request runs or the resend wait is on. */
     suspend fun send(raw: String, locale: Locale) = single {
-        if (countdown.running) return@single
+        if (countdown.running) {
+            // Review C: the "already sent" wait is for one number; a different number is not held by it.
+            val other = normalizePhone(raw)?.takeIf { it != _state.value.phone }
+            if (!_state.value.alreadySent || other == null) return@single
+            expiryJob?.cancel()
+            countdown.stop()
+            _state.update { it.copy(alreadySent = false, gotCodeOffered = false) }
+        }
         desk.consumeError()
         _state.update { it.copy(error = null, phoneError = null) }
         val e164 = normalizePhone(raw)
@@ -203,7 +216,8 @@ class PhoneViewModel(
                     _state.update { it.copy(sends = maxOf(it.sends + 1, 2)) }
                 // D497: on the number step, a number a code already went to says so while the wait runs.
                 e is ApiProblem && e.code == "RATE_LIMITED" -> {
-                    if (_state.value.phone == e164 && _state.value.sends >= 1) {
+                    // Review A: only the resend wait (60 s) is "already sent"; the hourly and failed-check caps wait far longer.
+                    if (_state.value.phone == e164 && _state.value.sends >= 1 && retryAfter(e) <= RESEND_WAIT_SECONDS) {
                         _state.update { it.copy(alreadySent = true) }
                         offerEarlierCode(e164)
                     }
@@ -229,6 +243,7 @@ class PhoneViewModel(
         desk.consumeError()
         _state.update { it.copy(error = null) }
         val id = _state.value.challengeId ?: return@single
+        earlier?.takeIf { it.challengeId == id }?.tried = true
         val completed = try {
             api.signInVerify(id, SignInVerifyBody(code = code, install_id = installationId()))
         } catch (e: CancellationException) {

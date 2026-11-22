@@ -77,6 +77,10 @@ fun PhoneScreen(
     // The pick is kept in the view model; until then the default applies.
     val picked by vm.numberChosen.collectAsState()
     val numberChosen = picked ?: (desk.lastPhone != null && desk.lastPhone != remembered?.phoneE164)
+    // Review C: the "already sent" wait belongs to one number; it shows and blocks only while that number is the one to send to.
+    val typedPhone = if (state.step == PhoneStep.Enter && remembered != null && !numberChosen) remembered.phoneE164 else normalizePhone(input)
+    val forRefused = typedPhone != null && typedPhone == state.phone
+    val sendBlocked = countdownRunning && !(state.alreadySent && !forRefused)
     // Keyed by the account, so the confirmation never carries over to another account or a forgotten one.
     var forgetAsked by rememberSaveable(remembered?.accountId) { mutableStateOf(false) }
     val showCard = state.step == PhoneStep.Enter && remembered != null && !numberChosen
@@ -117,7 +121,7 @@ fun PhoneScreen(
         if (showCard && remembered != null) {
             RememberedCard(
                 account = remembered,
-                enabled = !state.busy && !countdownRunning,
+                enabled = !state.busy && !sendBlocked,
                 forgetEnabled = !state.busy,
                 // Exactly what "Send code" does, with the remembered number.
                 onPick = {
@@ -152,7 +156,7 @@ fun PhoneScreen(
         // A reception sign-in whose finish failed closes its ticket and leaves its error on the desk model.
         (state.error ?: desk.error)?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
         if (state.alreadySent && countdownRunning) {
-            MutedText(str(K.PHONE_ALREADY_SENT, "seconds" to state.countdownSeconds), Modifier.testTag("already-sent"))
+            if (forRefused) MutedText(str(K.PHONE_ALREADY_SENT, "seconds" to state.countdownSeconds), Modifier.testTag("already-sent"))
         } else if (countdownRunning && state.step == PhoneStep.Enter) {
             // A refused send on the number step (the card's too): the wait in minutes, as on Windows.
             MutedText(
@@ -164,7 +168,7 @@ fun PhoneScreen(
         }
         // D498: back to the code that was already sent, while it is valid; the same button on the card view.
         val gotCode: @Composable () -> Unit = {
-            if (state.gotCodeOffered && state.step == PhoneStep.Enter) {
+            if (state.gotCodeOffered && state.step == PhoneStep.Enter && forRefused) {
                 OmniButton(
                     text = str(K.PHONE_GOT_CODE),
                     onClick = {
@@ -195,7 +199,7 @@ fun PhoneScreen(
                     scope.launch { vm.send(input, locale) }
                 },
                 busy = state.busy,
-                enabled = !countdownRunning,
+                enabled = !sendBlocked,
                 mark = painterResource(R.drawable.brand_whatsapp),
                 modifier = Modifier.testTag("send-code"),
             )

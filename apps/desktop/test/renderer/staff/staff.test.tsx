@@ -88,6 +88,7 @@ describe('list', () => {
     expect(own.textContent).toContain('Mia Boss');
     expect(own.textContent).toContain('(you)');
     expect(own.querySelector('[data-testid="staff-remove"]')).toBeNull();
+    expect(own.querySelector('.st-actions')).toBeNull();
     expect(own.querySelector('[data-testid="staff-roles"]')).not.toBeNull();
     const dana = rowOf(host, 's2');
     expect(dana.textContent).toContain('#12');

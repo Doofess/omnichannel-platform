@@ -181,15 +181,68 @@ describe('phone sign-in', () => {
         expiresAt: new Date(Date.now() + 300_000).toISOString(),
       }),
   });
-  async function refusedAfterACode() {
+  async function refusedAfterACode(over: { retry?: number; beforeChange?: (m: Awaited<ReturnType<typeof mount>>) => Promise<void>; changeNumber?: boolean } = {}) {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     const m = await mount(earlyCode());
     await sendCode(m.host);
-    await click(buttonByText(m.host, 'Change number'));
-    m.auth.signInStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429, { retryAfterSeconds: 42 }));
+    await over.beforeChange?.(m);
+    if (over.changeNumber !== false) await click(buttonByText(m.host, 'Change number'));
+    m.auth.signInStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429, { retryAfterSeconds: over.retry ?? 42 }));
     await sendCode(m.host);
     return m;
   }
+  const lineOf = (host: HTMLElement) => host.querySelector('[data-testid="already-sent"]');
+  const typedSend = async (host: HTMLElement, number: string) => {
+    await typeInto(host.querySelector('input[type="tel"]'), number);
+  };
+
+  it('a_long_refusal_after_a_code_is_the_too_many_attempts_text_with_no_got_code (review A)', async () => {
+    const { host } = await refusedAfterACode({ retry: 3540 });
+    expect(lineOf(host)).toBeNull();
+    expect(gotCode(host)).toBeNull();
+    expect(host.textContent).toContain('59 min');
+  });
+
+  it('a_code_that_was_tried_is_not_offered_again (review B)', async () => {
+    const { host } = await refusedAfterACode({
+      beforeChange: async (m) => {
+        m.auth.signInVerify.mockResolvedValueOnce(problem('CHALLENGE_INVALID', 400));
+        await pasteInto(boxes(m.host)[0], '483920');
+      },
+    });
+    expect(lineOf(host)).not.toBeNull();
+    expect(gotCode(host)).toBeNull();
+  });
+
+  it('a_spent_code_is_not_offered_after_a_refused_resend (review B)', async () => {
+    const { host } = await refusedAfterACode({
+      changeNumber: false,
+      beforeChange: async (m) => {
+        m.auth.signInVerify.mockResolvedValueOnce(problem('ACCOUNT_DISABLED', 403));
+        await pasteInto(boxes(m.host)[0], '483920');
+      },
+    });
+    expect(lineOf(host)).not.toBeNull();
+    expect(gotCode(host)).toBeNull();
+  });
+
+  it('typing_another_number_hides_the_line_and_the_button_and_sends_there (review C)', async () => {
+    const { host, auth } = await refusedAfterACode();
+    const send = () => host.querySelector<HTMLButtonElement>('.auth-actions .btn-primary');
+    expect(send()!.disabled).toBe(true);
+    await typedSend(host, '0509700002');
+    expect(lineOf(host)).toBeNull();
+    expect(gotCode(host)).toBeNull();
+    expect(send()!.disabled).toBe(false);
+    await typedSend(host, '0509700001');
+    expect(lineOf(host)).not.toBeNull();
+    expect(gotCode(host)).not.toBeNull();
+    expect(send()!.disabled).toBe(true);
+    await typedSend(host, '0509700002');
+    await click(send());
+    expect(auth.signInStart).toHaveBeenLastCalledWith('+972509700002', 'en');
+    expect(boxes(host).length).toBeGreaterThan(0);
+  });
   const gotCode = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('[data-testid="got-code"]');
 
   it('i_got_the_code_returns_to_the_earlier_challenge (D498)', async () => {

@@ -9,6 +9,9 @@ import { LegalLine } from './LegalLine';
 import { CodeEntry, type Refusal } from './CodeEntry';
 import { isFailure, normalizePhone, problemCode, retryAfter, useFailureText, useSingleFlight, type SendCounts } from './support';
 
+/** The server's resend wait (`RESEND_AFTER_MS`, 60 s); a longer refusal is a cap, not "a code was just sent". */
+const RESEND_WAIT_SECONDS = 60;
+
 /**
  * Phone number plus WhatsApp code, the one way in for a person this PC does not remember (D376). The code screen is
  * `CodeEntry`; reception is offered there once the second code's wait is over, or at once after a further send refused for too many attempts (D461, D474), and opens at once when the server asks for it.
@@ -47,6 +50,13 @@ export function PhoneSignIn({
   const [earlier, setEarlier] = useState<{ phone: string; challenge: DesktopChallenge } | null>(null);
   const [gotCodeOffered, setGotCodeOffered] = useState(false);
   const [resumed, setResumed] = useState(false);
+  // Review C: the number the "already sent" wait is for; the line, the disabled send and the button follow the typed number.
+  const [waitPhone, setWaitPhone] = useState<string | null>(null);
+  // Review B: challenges a verify was attempted on, whatever the answer; such a code is not "one that arrived late".
+  const tried = useRef(new Set<string>());
+  const typed = normalizePhone(input);
+  const forNumber = typed !== null && typed === waitPhone;
+  const forWait = waitLeft > 0 && forNumber;
 
   // The earlier code's expiry is checked each second against the clock, as the wait above is counted.
   useEffect(() => {
@@ -68,7 +78,7 @@ export function PhoneSignIn({
 
   const send = (e: FormEvent) => {
     e.preventDefault();
-    if (waitLeft > 0) return;
+    if (forWait) return;
     void run(async () => {
       setError(null);
       const e164 = normalizePhone(input);
@@ -94,9 +104,17 @@ export function PhoneSignIn({
       const code = problemCode(r);
       if (code === 'DESK_SIGN_IN_REQUIRED') onDesk(e164, 'required');
       // D497: a number a code already went to says so while the server's wait runs.
-      else if (code === 'RATE_LIMITED' && counts.sendsTo(`phone:${e164}`) > 0) {
+      // Only the resend wait (60 s) is "already sent"; the hourly and failed-check caps wait far longer and read as too many attempts.
+      else if (code === 'RATE_LIMITED' && counts.sendsTo(`phone:${e164}`) > 0 && retryAfter(r) <= RESEND_WAIT_SECONDS) {
         setWaitLeft(retryAfter(r));
-        if (earlier?.phone === e164 && Date.parse(earlier.challenge.expiresAt ?? '') > Date.now()) setGotCodeOffered(true);
+        setWaitPhone(e164);
+        if (
+          earlier?.phone === e164 &&
+          !tried.current.has(earlier.challenge.challengeId) &&
+          Date.parse(earlier.challenge.expiresAt ?? '') > Date.now()
+        ) {
+          setGotCodeOffered(true);
+        }
       }
       else if (code === 'RATE_LIMITED') setError(t('auth.code.rateLimited', { count: Math.max(1, Math.ceil(retryAfter(r) / 60)) }));
       else setError(failureText(r));
@@ -104,6 +122,7 @@ export function PhoneSignIn({
   };
 
   const verify = async (challengeId: string, code: string): Promise<BridgeResult<unknown>> => {
+    tried.current.add(challengeId);
     const r = await bridge.auth.signInVerify(challengeId, code);
     if (r.ok) accountId.current = r.data.accountId;
     return r;
@@ -114,7 +133,9 @@ export function PhoneSignIn({
       onDesk(phone, 'required');
       return;
     }
-    // The code is spent: start over from the number.
+    // The code is spent: start over from the number, with no earlier code to return to.
+    setEarlier(null);
+    setGotCodeOffered(false);
     setChallenge(null);
     setError(problemText(code));
   };
@@ -150,16 +171,16 @@ export function PhoneSignIn({
         {notice}
         <TextField label={t('phone.field')} type="tel" dir="ltr" autoComplete="tel" value={input} onChange={(e) => setInput(e.target.value)} />
         {error ? <Banner tone="danger">{error}</Banner> : null}
-        {waitLeft > 0 ? (
+        {forWait ? (
           <div data-testid="already-sent">
             <Banner tone="info">{t('phone.alreadySent', { seconds: waitLeft })}</Banner>
           </div>
         ) : null}
         <div className="auth-actions">
-          <Button variant="primary" type="submit" busy={pending} disabled={waitLeft > 0} {...(deskOnly ? {} : { mark: 'whatsapp' as const })}>
+          <Button variant="primary" type="submit" busy={pending} disabled={forWait} {...(deskOnly ? {} : { mark: 'whatsapp' as const })}>
             {deskOnly ? t('deskPending.title') : t('phone.send')}
           </Button>
-          {gotCodeOffered && earlier ? (
+          {gotCodeOffered && earlier && forNumber ? (
             <Button
               variant="secondary"
               data-testid="got-code"
