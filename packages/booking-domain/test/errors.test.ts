@@ -17,7 +17,7 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.NAME_INVALID).toBe(400);
   });
   it('contains every §6 code exactly once', () => {
-    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(123);
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(125);
   });
   it('couples codes take their counterpart statuses', () => {
     expect(ERROR_HTTP_STATUS.PARTNER_INACTIVE).toBe(ERROR_HTTP_STATUS.MEMBER_INACTIVE);
@@ -27,6 +27,10 @@ describe('error catalogue (§6)', () => {
     for (const c of ['COUPLE_REQUIRED', 'MEMBER_ALREADY_LINKED', 'COUPLE_TRAINER_MISMATCH', 'COUPLE_HAS_FUTURE_SESSIONS'] as const) {
       expect(ERROR_HTTP_STATUS[c]).toBe(409);
     }
+  });
+  it('moving a client to staff needs confirmation (409); a member whose number became staff is refused (403) (D500)', () => {
+    expect(ERROR_HTTP_STATUS.CLIENT_MOVE_CONFIRMATION_REQUIRED).toBe(409);
+    expect(ERROR_HTTP_STATUS.MEMBER_NOW_STAFF).toBe(403);
   });
   it('an inactive member cannot be linked: 422 (D324)', () => {
     expect(ERROR_HTTP_STATUS.COUPLE_MEMBER_INACTIVE).toBe(422);

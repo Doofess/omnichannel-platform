@@ -48,7 +48,7 @@ async function lockMembers(tx: Tx, ids: readonly string[]): Promise<Map<string, 
     const rows = await tx.execute<LockedMember>(sql`
       select m.id::text as id, m.version::int as version, m.admission_state, m.couple_id::text as couple_id,
              m.active, m.membership_expires_on::text as membership_expires_on
-      from app.member_records m where m.id = ${id}::uuid for update`);
+      from app.member_records m where m.id = ${id}::uuid and m.hidden_at is null for update`);
     if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
     out.set(id, rows[0]);
   }

@@ -9,4 +9,5 @@ data class StaffRolesBody(
     val remove: List<StaffRoleInput>,
     val reason: String,
     val expected_version: Int,
+    val move_client: Boolean? = null,
 )

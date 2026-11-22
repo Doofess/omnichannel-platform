@@ -70,7 +70,7 @@ export async function selectPackage(tx: Tx, id: string): Promise<PackageRow | un
 /** Step 1 of the lock order. A member the actor cannot see is NOT_FOUND. Returns the member's version. */
 export async function lockMember(tx: Tx, memberId: string): Promise<number> {
   const rows = await tx.execute<{ version: number }>(sql`
-    select m.version::int as version from app.member_records m where m.id = ${memberId}::uuid for update`);
+    select m.version::int as version from app.member_records m where m.id = ${memberId}::uuid and m.hidden_at is null for update`);
   if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
   return rows[0].version;
 }
@@ -80,7 +80,7 @@ export async function livePartnerOf(tx: Tx, memberId: string): Promise<string | 
   const rows = await tx.execute<{ partner: string | null }>(sql`
     select (select case when c.member_a = m.id then c.member_b else c.member_a end::text
               from app.couples c where c.id = m.couple_id and c.unlinked_at is null) as partner
-    from app.member_records m where m.id = ${memberId}::uuid`);
+    from app.member_records m where m.id = ${memberId}::uuid and m.hidden_at is null`);
   if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
   return rows[0].partner;
 }
@@ -537,6 +537,14 @@ export async function extendExpiry(
  * A trainer reads no counselling entries. A member the actor's row policies hide is NOT_FOUND; a visible one the actor
  * may not read about (a former trainer) is FORBIDDEN.
  */
+/** D500: a hidden client card is out of every staff read; its packages are frozen, not shown. */
+export async function assertNotHidden(tx: Tx, memberId: string): Promise<void> {
+  const rows = await tx.execute<{ hidden: boolean }>(
+    sql`select hidden_at is not null as hidden from app.member_records where id = ${memberId}::uuid`,
+  );
+  if (rows[0]?.hidden === true) throw new DomainError('NOT_FOUND');
+}
+
 async function assertMayRead(
   tx: Tx,
   actor: ActorContext,
@@ -548,6 +556,7 @@ async function assertMayRead(
     return { reader: 'member', hideCounselling: false };
   }
   if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
+  await assertNotHidden(tx, memberId);
   if (viewer.role === ROLE.trainer) {
     if (viewer.staffId !== null && (await currentTrainer(tx, memberId)) === viewer.staffId) {
       return { reader: 'staff', hideCounselling: true };

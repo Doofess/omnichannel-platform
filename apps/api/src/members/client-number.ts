@@ -29,7 +29,7 @@ export async function updateClientNumber(
     select m.version::int as version, m.customer_id::text as customer_id, cn.client_number
     from app.member_records m
     left join app.customer_numbers cn on cn.customer_id = m.customer_id
-    where m.id = ${memberId}::uuid
+    where m.id = ${memberId}::uuid and m.hidden_at is null
     for update of m`);
   const state = rows[0];
   if (state === undefined || state.client_number === null) throw new DomainError('NOT_FOUND');

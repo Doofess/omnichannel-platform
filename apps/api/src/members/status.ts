@@ -18,7 +18,7 @@ type State = { version: number; active: boolean; expires_on: string | null; admi
 async function lockState(tx: Tx, memberId: string): Promise<State> {
   const rows = await tx.execute<State>(sql`
     select m.version::int as version, m.active, m.membership_expires_on::text as expires_on, m.admission_state
-    from app.member_records m where m.id = ${memberId}::uuid for update`);
+    from app.member_records m where m.id = ${memberId}::uuid and m.hidden_at is null for update`);
   if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
   return rows[0];
 }

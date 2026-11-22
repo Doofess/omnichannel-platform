@@ -172,7 +172,7 @@ export async function loadMemberViews(
   const viewerColumn = actor.role === 'member' ? sql`(select app.actor_member_id()::text)` : sql`(select app.actor_staff_id()::text)`;
   const rows = await timed('main', () => tx.execute<MemberCardRow & { viewer_id: string | null }>(sql`
     select ${MEMBER_COLUMNS}, ${viewerColumn} as viewer_id from ${MEMBER_FROM}
-    where ${where.length === 0 ? sql`true` : sql.join([...where], sql` and `)}
+    where m.hidden_at is null and ${where.length === 0 ? sql`true` : sql.join([...where], sql` and `)}
     ${tail}`));
   if (rows.length === 0) return [];
   const role = actor.role as Viewer['role'];

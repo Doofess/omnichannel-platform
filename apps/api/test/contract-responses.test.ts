@@ -77,6 +77,9 @@ const strict = {
   creditEntry: CreditEntry.extend({ actor: CreditEntry.shape.actor.unwrap().strict().optional() }).strict(),
 };
 
+/** The register response (D500): the Member and `restored`. */
+const strictRegistered = strict.member.extend({ restored: z.boolean() }).strict();
+
 async function send(
   method: string,
   path: string,
@@ -254,7 +257,7 @@ describe('member routes', () => {
     const created = await parsed(
       await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone, client_number }, { role: 'manager' }),
       201,
-      Ok(strict.member),
+      Ok(strictRegistered),
     );
     expect(created.data).toMatchObject({ active: false, bookable: false, phone_e164: phone, client_number });
     await invalid(await send('POST', base, mgr, { display_name: 'Dana', phone_e164: '0501', client_number }, { role: 'manager' }), 'PHONE_INVALID');

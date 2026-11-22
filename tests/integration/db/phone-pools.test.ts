@@ -205,6 +205,24 @@ describe('phone pools: restoring a hidden card', () => {
     expect(log?.['n']).toBe(1);
   });
 
+  it('a receptionist (members.register) restores a card and its package expiry moves too', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(a, { phone });
+    const staffId = await seedStaff(a.orgId, phone);
+    const future = await seedPackage(a, memberId, { count: 5, expiresOn: await localDay(5) });
+    await hide(a, memberId, staffId);
+    await backdate(memberId, 4);
+    const receptionist = await seedStaffActor(a, 'receptionist', { write: true });
+
+    const rows = await asApi(
+      { orgId: a.orgId, branchId: a.branchId, actor: receptionist },
+      (tx) => tx`select app.member_restore(${memberId}) as days`,
+    );
+    expect(rows[0]?.['days']).toBe(4);
+    expect(await expiry(future)).toBe(await localDay(9));
+  });
+
   it('hide, restore, hide, restore counts each pause once', async () => {
     const { a } = await twoBranches();
     const phone = randomPhone();

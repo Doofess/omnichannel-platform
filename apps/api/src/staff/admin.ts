@@ -12,7 +12,7 @@ import { DomainError, STAFF_ROLES, isManagerFamily, mayGrant, type StaffRole } f
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
-import { pgConstraint, pgSqlState } from '../http/problem.js';
+import { ClientMoveConfirmationRequiredError, pgConstraint, pgSqlState } from '../http/problem.js';
 import { checkedNames } from '../members/names.js';
 import { whoIs, type Who } from '../members/status.js';
 
@@ -197,6 +197,46 @@ async function disableIfNoGrantLeft(tx: Tx, staffId: string): Promise<void> {
   await tx.execute(sql`update app.staff_members set state = 'disabled' where id = ${staffId}::uuid and state <> 'disabled'`);
 }
 
+/** The live client a phone has in this branch (D500): the card the move to the staff pool would hide. */
+type LiveClient = { member_id: string; name: string; workouts_left: number };
+
+async function liveClientOf(tx: Tx, actor: ActorContext, phone: string): Promise<LiveClient | null> {
+  const rows = await tx.execute<LiveClient>(sql`
+    select m.id::text as member_id, app.name_in(c.name_he, c.name_en, ${actor.viewerLang ?? 'he'}::text) as name,
+           coalesce((select sum(p.count - p.used) from app.workout_packages p
+                      where p.member_id = m.id
+                        and (p.expires_on is null or p.expires_on >= (now() at time zone 'Asia/Jerusalem')::date)), 0)::int as workouts_left
+    from app.member_records m
+    join app.customers c on c.id = m.customer_id
+    where m.organization_id = app.ctx_org() and m.branch_id = app.ctx_branch() and m.phone_e164 = ${phone}
+      and m.admission_state <> 'revoked' and m.hidden_at is null
+    limit 1`);
+  return rows[0] ?? null;
+}
+
+/** D500: without the confirmation, a live client of the branch with the phone is CLIENT_MOVE_CONFIRMATION_REQUIRED. */
+function assertMoveConfirmed(client: LiveClient | null, confirmed: boolean | undefined): void {
+  if (client !== null && confirmed !== true) throw new ClientMoveConfirmationRequiredError(client);
+}
+
+/** D500: hides the client card, its workouts frozen and its package expiry paused, for the staff member who takes the number. */
+async function hideClient(tx: Tx, client: LiveClient | null, staffId: string): Promise<void> {
+  if (client === null) return;
+  await tx.execute(sql`select app.member_hide_for_staff(${client.member_id}::uuid, ${staffId}::uuid)`);
+}
+
+/** The staff member's recorded phone, and whether their phone would enter this branch's staff pool with a grant here now. */
+async function staffPhone(tx: Tx, staffId: string): Promise<string | null> {
+  const rows = await tx.execute<{ phone: string | null }>(sql`
+    select phone_e164 as phone from app.staff_members where organization_id = app.ctx_org() and id = ${staffId}::uuid`);
+  return rows[0]?.phone ?? null;
+}
+
+async function accessOnHere(tx: Tx, staffId: string): Promise<boolean> {
+  const rows = await tx.execute<{ on: boolean }>(sql`select app.staff_access_on(${staffId}::uuid, app.ctx_branch()) as "on"`);
+  return rows[0]?.on === true;
+}
+
 async function audit(
   tx: Tx,
   actor: ActorContext,
@@ -253,6 +293,12 @@ export async function createStaff(
     const missing = roles.filter((r) => !live.includes(r));
     if (missing.length === 0 && existing.state !== 'disabled') return { status: 200, data: await loadRow(tx, existing.id) };
     const before = snapshot(await loadRow(tx, existing.id));
+    // D500: the first live grant here, with access on, brings the phone into this branch's staff pool.
+    if (live.length === 0 && missing.length > 0 && (await accessOnHere(tx, existing.id))) {
+      const client = await liveClientOf(tx, actor, body.phone_e164);
+      assertMoveConfirmed(client, body.move_client);
+      await hideClient(tx, client, existing.id);
+    }
     await insertGrants(tx, who, existing.id, missing);
     await bumpAndRevive(tx, existing.id);
     await linkVerifiedAccount(tx, body.phone_e164);
@@ -268,6 +314,9 @@ export async function createStaff(
     return { status: 200, data };
   }
 
+  // D500: a live client of this branch with the phone is asked about first, before anything is written.
+  const client = await liveClientOf(tx, actor, body.phone_e164);
+  assertMoveConfirmed(client, body.move_client);
   const id = randomUUID();
   const names = checkedNames(body, undefined, { allowNone: true }); // D466: no name is fine; the legacy display_name is placed by its letters; the sync trigger keeps display_name
   // A savepoint turns the unique violation of a concurrent create of the same phone into the business answer.
@@ -282,6 +331,7 @@ export async function createStaff(
     if (pgSqlState(err) === '23505' && pgConstraint(err) === STAFF_PHONE_KEY) throw new DomainError('STAFF_PHONE_TAKEN');
     throw err;
   }
+  await hideClient(tx, client, id);
   await insertGrants(tx, who, id, roles);
   await linkVerifiedAccount(tx, body.phone_e164);
   const data = await loadRow(tx, id);
@@ -326,6 +376,13 @@ export async function changeStaffRoles(
   if (toAdd.length === 0 && toRemove.length === 0) return loadRow(tx, staffId);
 
   const before = snapshot(await loadRow(tx, staffId));
+  // D500: the first live grant here, with access on, brings the phone into this branch's staff pool.
+  if (live.length === 0 && toAdd.length > 0 && (await accessOnHere(tx, staffId))) {
+    const phone = await staffPhone(tx, staffId);
+    const client = phone === null ? null : await liveClientOf(tx, actor, phone);
+    assertMoveConfirmed(client, body.move_client);
+    await hideClient(tx, client, staffId);
+  }
   await insertGrants(tx, who, staffId, toAdd);
   await bumpAndRevive(tx, staffId);
   await revokeGrants(tx, staffId, toRemove);
@@ -454,6 +511,14 @@ export async function setStaffAccess(
   const wasOn = state?.on === true;
   if (wasOn === (body.access === 'on')) return loadRow(tx, staffId);
 
+  // D500: turning access on puts the phone back into this branch's staff pool (a person with a live role here); a live
+  // client with that phone is moved out of the member pool, once the manager has confirmed.
+  if (body.access === 'on' && live.length > 0) {
+    const phone = await staffPhone(tx, staffId);
+    const client = phone === null ? null : await liveClientOf(tx, actor, phone);
+    assertMoveConfirmed(client, body.move_client);
+    await hideClient(tx, client, staffId);
+  }
   await tx.execute(sql`update app.staff_members set updated_at = now() where id = ${staffId}::uuid`);
   if (body.access === 'off') {
     await tx.execute(sql`

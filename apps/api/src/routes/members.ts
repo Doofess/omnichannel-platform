@@ -197,7 +197,8 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     const body = parseBody(raw, RegisterMemberBody);
     return runIdempotent(c, 'member.register', body, async (tx) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
-      return { status: 201, data: await registerMember(tx, actor, body, today) };
+      const registered = await registerMember(tx, actor, body, today);
+      return { status: registered.restored ? 200 : 201, data: registered };
     });
   });
 

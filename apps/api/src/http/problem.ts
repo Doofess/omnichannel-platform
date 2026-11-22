@@ -215,6 +215,20 @@ export class ConsultantConfirmationRequiredError extends DomainError {
   }
 }
 
+/**
+ * CLIENT_MOVE_CONFIRMATION_REQUIRED (D500): the phone belongs to a live client of this branch, whose card the move to staff
+ * would hide. Names the client so the confirmation can say who and how many workouts are frozen.
+ */
+export class ClientMoveConfirmationRequiredError extends DomainError {
+  readonly client: { member_id: string; name: string; workouts_left: number };
+
+  constructor(client: { member_id: string; name: string; workouts_left: number }) {
+    super('CLIENT_MOVE_CONFIRMATION_REQUIRED');
+    this.name = 'ClientMoveConfirmationRequiredError';
+    this.client = client;
+  }
+}
+
 export interface ProblemOptions {
   operationId?: string;
   retryAfterSeconds?: number;
@@ -273,6 +287,12 @@ function toProblemBody(err: unknown, requestId: string, extra: Record<string, un
     return problem(err.code, "The member's regular consultant is someone else; confirm to book anyway.", requestId, {
       ...extra,
       assigned_consultant: err.assignedConsultant,
+    });
+  }
+  if (err instanceof ClientMoveConfirmationRequiredError) {
+    return problem(err.code, 'This number belongs to a client of this branch; confirm to move it to staff.', requestId, {
+      ...extra,
+      client: err.client,
     });
   }
   if (err instanceof SlotUnavailableError) {

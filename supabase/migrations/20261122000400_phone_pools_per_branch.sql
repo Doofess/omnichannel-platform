@@ -239,6 +239,7 @@ DECLARE
   v_hidden timestamptz;
   v_from date;
   v_days integer;
+  v_acting text;
 BEGIN
   IF NOT app.actor_can('members.register') THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'FORBIDDEN';
@@ -262,12 +263,18 @@ BEGIN
   UPDATE app.member_records SET hidden_at = NULL, hidden_staff_id = NULL WHERE id = p_member;
 
   IF v_days > 0 THEN
+    -- guard_package_booking_update bounds a receptionist like a trainer (`used` by one, nothing else) by the acting role.
+    -- The caller was checked above (members.register), and this is the one change of a package expiry that role may make
+    -- here, so the guard sees no acting role for this statement only and the acting role is put back straight after.
+    v_acting := pg_catalog.current_setting('app.acting_role', true);
+    PERFORM pg_catalog.set_config('app.acting_role', '', true);
     UPDATE app.workout_packages p
        SET expires_on = p.expires_on + v_days
      WHERE p.organization_id = app.ctx_org()
        AND p.branch_id = app.ctx_branch()
        AND p.member_id = p_member
        AND p.expires_on >= v_from;
+    PERFORM pg_catalog.set_config('app.acting_role', COALESCE(v_acting, ''), true);
   END IF;
 
   INSERT INTO app.audit_log
@@ -825,3 +832,30 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('state', 'approved', 'member_id', v_cur_member, 'staff_id', v_cur_staff);
 END
 $$;
+
+-- 13. Whether the acting member account's live binding in the context branch points at a hidden card. The API asks it when
+-- the member-role check fails, to answer MEMBER_NOW_STAFF instead of ADMISSION_REQUIRED. DEFINER: a hidden card is out of
+-- the member's own row policies. It reads only the caller's own binding.
+CREATE FUNCTION app.actor_member_hidden() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+      FROM app.member_auth_bindings b
+      JOIN app.member_records m
+        ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+     WHERE app.ctx_role() = 'member'
+       AND app.actor_session_ok()
+       AND b.organization_id = app.ctx_org()
+       AND b.branch_id = app.ctx_branch()
+       AND b.account_id = app.ctx_account()
+       AND b.revoked_at IS NULL
+       AND m.hidden_at IS NOT NULL)
+$$;
+REVOKE ALL ON FUNCTION app.actor_member_hidden() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.actor_member_hidden() TO app_api;
+
+-- 14. The notice worker reads the column (a hidden card is no recipient, app/worker/recipients.ts), as it reads
+-- membership_expires_on since 20261024000500.
+GRANT SELECT (hidden_at) ON app.member_records TO app_worker;
