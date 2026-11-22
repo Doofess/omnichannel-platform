@@ -1,13 +1,15 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { afterEach, describe, expect, it } from 'vitest';
-import { asApi, connect, expectRule, owner } from './support/db.js';
+import { asApi, asApiRaw, connect, expectRule, owner } from './support/db.js';
 import {
   type Branch,
+  deskReference,
   managerActor,
   nextClientNumber,
   operatorActor,
   randomPhone,
+  registerPhone,
   seedBranch,
   seedBranchIn,
   seedImportBatch,
@@ -15,6 +17,8 @@ import {
   seedMemberActor,
   seedPackage,
   seedStaff,
+  seedStaffActor,
+  seedVerifiedActor,
 } from './support/fixtures.js';
 
 // D500: within a branch a phone number is in the member pool or the staff pool, never both. The guard is
@@ -279,6 +283,87 @@ describe('phone pools: what a hidden card loses', () => {
     await restore(a, actor.memberId);
     // restored, still inactive but live again: the member's own access is back
     expect(await probe()).toEqual({ id: actor.memberId, ok: true, member: actor.memberId });
+  });
+});
+
+describe('phone pools: a hidden card is not a sign-in either', () => {
+  const admit = (b: Branch, actor: Awaited<ReturnType<typeof seedVerifiedActor>>) =>
+    asApi({ orgId: b.orgId, branchId: b.branchId, actor }, async (tx) => {
+      const [r] = await tx`select app.admit_account(${b.branchId}::uuid) as r`;
+      return r?.['r'] as { state: string; member_id?: string };
+    });
+  const writes = async (b: Branch, accountId: string) => ({
+    bindings: (await owner`select 1 from app.member_auth_bindings where branch_id = ${b.branchId} and account_id = ${accountId}`).length,
+    events: (await owner`select 1 from app.admission_events where branch_id = ${b.branchId} and account_id = ${accountId} and event_kind = 'bind'`).length,
+  });
+
+  it('admit_account on a hidden card with no binding yet binds nothing and does not answer admitted', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(a, { phone });
+    await registerPhone(a, memberId);
+    await hide(a, memberId, await seedStaff(a.orgId));
+    const actor = await seedVerifiedActor(phone);
+    const answer = await admit(a, actor);
+    expect(answer.state).toBe('pending');
+    expect(answer.member_id).toBeUndefined();
+    expect(await writes(a, actor.accountId)).toEqual({ bindings: 0, events: 0 });
+  });
+
+  it('admit_account for an account already bound to the card answers pending once the card is hidden, and admitted again after the restore', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(a, { phone });
+    await registerPhone(a, memberId);
+    const actor = await seedVerifiedActor(phone);
+    expect((await admit(a, actor)).state).toBe('admitted');
+    await hide(a, memberId, await seedStaff(a.orgId));
+    const hidden = await admit(a, actor);
+    expect(hidden.state).toBe('pending');
+    expect(hidden.member_id).toBeUndefined();
+    await restore(a, memberId);
+    expect(await admit(a, actor)).toMatchObject({ state: 'admitted', member_id: memberId });
+  });
+
+  async function deskWorld() {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(a, { phone });
+    await registerPhone(a, memberId);
+    await hide(a, memberId, await seedStaff(a.orgId));
+    const staff = await seedStaffActor(a, 'receptionist', { write: true });
+    const { digest } = deskReference();
+    const pickup = createHash('sha256').update(randomBytes(32)).digest();
+    await asApiRaw(
+      (tx) => tx`select * from app.desk_sign_in_open(${a.branchId}::uuid, ${phone}, ${randomUUID()}::uuid, 'android', ${pickup}, ${digest})`,
+    );
+    const [row] = await owner`select id from app.desk_verification_requests where pickup_digest = ${pickup}`;
+    return { a, memberId, staff, digest, requestId: row?.['id'] as string };
+  }
+
+  it('desk_requests_open shows no member behind the phone of a hidden card', async () => {
+    const { a, staff, requestId } = await deskWorld();
+    const listed = await asApi(
+      { orgId: a.orgId, branchId: a.branchId, actor: staff },
+      (tx) => tx`select * from app.desk_requests_open()`,
+    );
+    const item = listed.find((r) => r['id'] === requestId)!;
+    expect(item['member_id']).toBeNull();
+    expect(item['member_name']).toBeNull();
+  });
+
+  it('desk_sign_in_approve refuses a hidden card as the member: PHONE_NOT_REGISTERED', async () => {
+    const { a, memberId, staff, digest, requestId } = await deskWorld();
+    const ctx = { orgId: a.orgId, branchId: a.branchId, actor: staff };
+    const operation = randomUUID();
+    await asApi(ctx, (tx) => tx`select app.desk_sign_in_reference_check(${requestId}::uuid, ${digest}, ${operation}::uuid)`);
+    await expectRule(
+      asApi(ctx, (tx) => tx`
+        select app.desk_sign_in_approve(${requestId}::uuid, ${digest}, ${memberId}::uuid, null::uuid, ${operation}::uuid)`),
+      'PHONE_NOT_REGISTERED',
+    );
+    const [row] = await owner`select state from app.desk_verification_requests where id = ${requestId}`;
+    expect(row?.['state']).toBe('open');
   });
 });
 

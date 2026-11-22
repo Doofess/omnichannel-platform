@@ -515,3 +515,313 @@ BEGIN
      ORDER BY hits.row_number, hits.field, hits.code;
 END
 $$;
+
+-- 10. Sign-in paths leave a hidden card out (D500: nobody sees or touches it). Each body is copied whole from its latest
+-- definition; the changes are the hidden_at tests.
+--   * app.admit_account (20261024000400): a hidden card is neither reported admitted nor bound; the answer is pending, as
+--     for an unlisted phone, and an existing binding to it is not reported either.
+--   * app.desk_requests_open (20261120000200): the member join skips a hidden card, so the receptionist sees no client.
+--   * app.desk_sign_in_approve (20261109000100): a hidden card is not a current subject, so naming it raises
+--     PHONE_NOT_REGISTERED.
+CREATE OR REPLACE FUNCTION app.admit_account(p_branch_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_account  uuid := app.ctx_account();
+  v_session  uuid := app.ctx_session();
+  v_org      uuid;
+  v_wa       text;
+  v_acc      record;
+  v_reg      record;
+  v_member   record;
+  v_bound    uuid;
+  v_active   boolean;
+  v_hidden   timestamptz;
+BEGIN
+  IF v_account IS NULL OR v_session IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED';
+  END IF;
+
+  -- 1. The caller. A live session of this account at its current epoch; the access state is judged under the lock.
+  PERFORM 1
+    FROM app.session_access s
+    JOIN app.app_accounts a ON a.id = s.account_id
+   WHERE s.id = v_session
+     AND s.account_id = v_account
+     AND s.state = 'valid'
+     AND s.expires_at > pg_catalog.now()
+     AND s.security_epoch = a.security_epoch;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED';
+  END IF;
+
+  SELECT a.access_state, a.verified_phone_e164, a.phone_verified_at, a.phone_proof_revision
+    INTO v_acc
+    FROM app.app_accounts a
+   WHERE a.id = v_account
+     FOR UPDATE;
+
+  IF v_acc.access_state = 'recovery_locked' THEN
+    RAISE EXCEPTION 'RECOVERY_IN_PROGRESS';
+  END IF;
+  IF NOT app.actor_session_ok() THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED';
+  END IF;
+  IF v_acc.phone_verified_at IS NULL OR v_acc.verified_phone_e164 IS NULL THEN
+    RAISE EXCEPTION 'PHONE_NOT_VERIFIED';
+  END IF;
+
+  -- 2. This account already holds a live binding in the branch: admitted again, nothing written. This is judged
+  -- before the session's phone proof, because a desk approval (D201) binds the account without a fresh proof on
+  -- the member's existing sessions.
+  SELECT b.member_id INTO v_bound
+    FROM app.member_auth_bindings b
+   WHERE b.branch_id = p_branch_id
+     AND b.account_id = v_account AND b.revoked_at IS NULL;
+  IF FOUND THEN
+    SELECT m.active, m.hidden_at INTO v_active, v_hidden
+      FROM app.member_records m
+     WHERE m.branch_id = p_branch_id AND m.id = v_bound;
+    SELECT b.whatsapp_phone_e164 INTO v_wa FROM app.branches b WHERE b.id = p_branch_id;
+    -- D500: a hidden card is not a sign-in. The answer is the one for an unlisted phone, and nothing is written.
+    IF v_hidden IS NOT NULL THEN
+      RETURN pg_catalog.jsonb_build_object('state', 'pending', 'branch_whatsapp_phone_e164', v_wa);
+    END IF;
+    RETURN pg_catalog.jsonb_build_object(
+      'state', 'admitted', 'member_id', v_bound, 'member_active', v_active,
+      'branch_whatsapp_phone_e164', v_wa);
+  END IF;
+
+  -- The proof must be the account's current one: on this session, or from the desk approval that produced it.
+  IF NOT app.account_phone_proven() THEN
+    RAISE EXCEPTION 'PHONE_NOT_VERIFIED';
+  END IF;
+
+  -- 3. Lock and look up. The organization comes from the branch.
+  v_org := app.branch_org(p_branch_id);
+  IF v_org IS NULL THEN
+    RAISE EXCEPTION 'NOT_FOUND';
+  END IF;
+  SELECT b.whatsapp_phone_e164 INTO v_wa FROM app.branches b WHERE b.id = p_branch_id;
+
+  SELECT r.id, r.member_id, r.revision
+    INTO v_reg
+    FROM app.phone_registry r
+   WHERE r.organization_id = v_org
+     AND r.branch_id = p_branch_id
+     AND r.phone_e164 = v_acc.verified_phone_e164
+     FOR UPDATE;
+
+  -- No registry row: pending.
+  IF NOT FOUND THEN
+    INSERT INTO app.admission_events
+      (organization_id, branch_id, account_id, event_kind, actor_role, actor_user_id, actor_session_id)
+    VALUES (v_org, p_branch_id, v_account, 'pending_check', 'member', v_account, v_session);
+    RETURN pg_catalog.jsonb_build_object('state', 'pending', 'branch_whatsapp_phone_e164', v_wa);
+  END IF;
+
+  SELECT m.id, m.active, m.admission_state, m.hidden_at
+    INTO v_member
+    FROM app.member_records m
+   WHERE m.organization_id = v_org AND m.branch_id = p_branch_id AND m.id = v_reg.member_id
+     FOR UPDATE;
+
+  -- D500: a hidden card is not bound and not admitted. The answer is pending, like an unlisted phone.
+  IF v_member.hidden_at IS NOT NULL THEN
+    INSERT INTO app.admission_events
+      (organization_id, branch_id, member_id, account_id, registry_id, event_kind, actor_role, actor_user_id,
+       actor_session_id)
+    VALUES (v_org, p_branch_id, v_member.id, v_account, v_reg.id, 'pending_check', 'member', v_account, v_session);
+    RETURN pg_catalog.jsonb_build_object('state', 'pending', 'branch_whatsapp_phone_e164', v_wa);
+  END IF;
+
+  -- 4. This account's binding to this member was revoked: only the recovery flow (D097) re-admits.
+  PERFORM 1
+    FROM app.member_auth_bindings b
+   WHERE b.organization_id = v_org AND b.branch_id = p_branch_id
+     AND b.member_id = v_reg.member_id AND b.account_id = v_account AND b.revoked_at IS NOT NULL;
+  IF FOUND THEN
+    RETURN pg_catalog.jsonb_build_object('state', 'revoked', 'branch_whatsapp_phone_e164', v_wa);
+  END IF;
+
+  -- A revoked member is not bound by a fresh proof. The answer is pending, like an unlisted phone.
+  IF v_member.admission_state <> 'registered' THEN
+    INSERT INTO app.admission_events
+      (organization_id, branch_id, member_id, account_id, registry_id, event_kind, actor_role, actor_user_id,
+       actor_session_id)
+    VALUES (v_org, p_branch_id, v_member.id, v_account, v_reg.id, 'pending_check', 'member', v_account, v_session);
+    RETURN pg_catalog.jsonb_build_object('state', 'pending', 'branch_whatsapp_phone_e164', v_wa);
+  END IF;
+
+  -- 5. Bind. A concurrent claim on this phone queued on the registry row above; the live-binding unique
+  -- indexes decide any remaining race. The error carries no id of the winner.
+  BEGIN
+    INSERT INTO app.member_auth_bindings
+      (organization_id, branch_id, member_id, account_id, verified_phone_e164, phone_proof_revision,
+       registry_revision, bound_at)
+    VALUES (v_org, p_branch_id, v_member.id, v_account, v_acc.verified_phone_e164, v_acc.phone_proof_revision,
+            v_reg.revision, pg_catalog.now());
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'IDENTITY_BINDING_CONFLICT';
+  END;
+  INSERT INTO app.admission_events
+    (organization_id, branch_id, member_id, account_id, registry_id, event_kind, actor_role, actor_user_id,
+     actor_session_id)
+  VALUES (v_org, p_branch_id, v_member.id, v_account, v_reg.id, 'bind', 'member', v_account, v_session);
+
+  RETURN pg_catalog.jsonb_build_object(
+    'state', 'admitted', 'member_id', v_member.id, 'member_active', v_member.active,
+    'branch_whatsapp_phone_e164', v_wa);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION app.desk_requests_open()
+ RETURNS TABLE(id uuid, phone_e164 text, requested_at timestamp with time zone, member_id uuid, member_name text, staff_id uuid, staff_name text, version bigint, kind text, client text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_role text := app.ctx_role();
+BEGIN
+  IF v_role IS NULL
+     OR NOT EXISTS (SELECT 1 FROM app.role_permissions rp WHERE rp.role = v_role AND rp.permission = 'members.desk_verify')
+     OR NOT app.actor_has_role(v_role) THEN
+    RAISE EXCEPTION 'STAFF_GRANT_REQUIRED';
+  END IF;
+  RETURN QUERY
+  SELECT r.id, r.phone_e164, r.created_at, m.id,
+         CASE WHEN m.id IS NOT NULL THEN app.shown_name(c.name_he, c.name_en) END,
+         s.id,
+         CASE WHEN s.id IS NOT NULL THEN app.shown_name(s.name_he, s.name_en) END,
+         r.version, r.kind, r.client
+    FROM app.desk_verification_requests r
+    LEFT JOIN app.phone_registry rg
+           ON rg.organization_id = r.organization_id AND rg.branch_id = r.branch_id AND rg.phone_e164 = r.phone_e164
+    LEFT JOIN app.member_records m
+           ON m.organization_id = rg.organization_id AND m.branch_id = rg.branch_id AND m.id = rg.member_id
+          AND m.admission_state = 'registered' AND m.hidden_at IS NULL
+    LEFT JOIN app.customers c ON c.organization_id = m.organization_id AND c.id = m.customer_id
+    LEFT JOIN LATERAL (
+      SELECT sm.id, sm.name_he, sm.name_en
+        FROM app.staff_members sm
+       WHERE sm.organization_id = r.organization_id
+         AND sm.phone_e164 = r.phone_e164
+         AND sm.state IN ('active', 'invited')
+         AND EXISTS (SELECT 1 FROM app.staff_role_grants g
+                      WHERE g.organization_id = sm.organization_id AND g.branch_id = r.branch_id
+                        AND g.staff_id = sm.id AND g.revoked_at IS NULL)
+       ORDER BY sm.id
+       LIMIT 1
+    ) s ON true
+   WHERE r.organization_id = app.ctx_org()
+     AND r.branch_id = app.ctx_branch()
+     AND r.kind = 'sign_in'
+     AND r.state = 'open'
+     AND r.created_at > pg_catalog.now() - interval '24 hours'
+   ORDER BY r.created_at, r.id;
+END
+$function$;
+
+CREATE OR REPLACE FUNCTION app.desk_sign_in_approve(
+  p_request uuid, p_reference_digest bytea, p_member uuid, p_staff uuid, p_operation uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_role       text := app.ctx_role();
+  v_org        uuid := app.ctx_org();
+  v_branch     uuid := app.ctx_branch();
+  v_staff      uuid;
+  v_phone      text;
+  v_req        record;
+  v_cur_member uuid;
+  v_cur_staff  uuid;
+  v_holder     uuid;
+BEGIN
+  -- 1. A role holding members.desk_verify, with write access in this branch.
+  IF NOT app.actor_can('members.desk_verify') THEN
+    RAISE EXCEPTION 'STAFF_GRANT_REQUIRED';
+  END IF;
+  v_staff := app.actor_staff_id();
+
+  -- 2. The request's phone (immutable), read without a lock so that the phone lock comes first in the lock order.
+  SELECT r.phone_e164 INTO v_phone
+    FROM app.desk_verification_requests r
+   WHERE r.id = p_request AND r.organization_id = v_org AND r.branch_id = v_branch AND r.kind = 'sign_in'
+     AND r.state = 'open' AND r.created_at > pg_catalog.now() - interval '24 hours';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'DESK_REQUEST_CLOSED';
+  END IF;
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || v_phone, 0));
+
+  -- 3. The request, now locked (a concurrent approval queues here and finds it decided).
+  SELECT r.id, r.client, r.phone_e164, r.reference_digest, r.reference_match_operations INTO v_req
+    FROM app.desk_verification_requests r
+   WHERE r.id = p_request AND r.organization_id = v_org AND r.branch_id = v_branch AND r.kind = 'sign_in'
+     AND r.state = 'open' AND r.created_at > pg_catalog.now() - interval '24 hours'
+     FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'DESK_REQUEST_CLOSED';
+  END IF;
+
+  -- 4. The reference typed by the staff member matches the one on the person's screen (compared as digests, never
+  -- counted here: a RAISE rolls a count back), and desk_sign_in_reference_check has matched it under this same operation,
+  -- so the three-try limit (D393) holds in the database and not only in the API route that happens to run the check first.
+  IF p_reference_digest IS NULL OR v_req.reference_digest IS DISTINCT FROM p_reference_digest
+     OR p_operation IS NULL OR NOT (p_operation = ANY (v_req.reference_match_operations)) THEN
+    RAISE EXCEPTION 'DESK_REFERENCE_MISMATCH';
+  END IF;
+
+  -- 5. Nobody approves their own sign-in.
+  IF EXISTS (SELECT 1 FROM app.staff_members sm WHERE sm.id = v_staff AND sm.phone_e164 = v_req.phone_e164)
+     OR EXISTS (SELECT 1 FROM app.app_accounts a
+                 WHERE a.id = app.ctx_account() AND a.verified_phone_e164 = v_req.phone_e164) THEN
+    RAISE EXCEPTION 'FORBIDDEN';
+  END IF;
+
+  -- 6. The subjects, as they are now (locked for share, registry before member before staff). Every subject the staff
+  -- member names must still be current, and at least one must be named.
+  IF p_member IS NOT NULL THEN
+    SELECT rg.member_id INTO v_cur_member
+      FROM app.phone_registry rg
+      JOIN app.member_records m
+        ON m.organization_id = rg.organization_id AND m.branch_id = rg.branch_id AND m.id = rg.member_id
+     WHERE rg.organization_id = v_org AND rg.branch_id = v_branch AND rg.phone_e164 = v_req.phone_e164
+       AND rg.member_id = p_member AND m.admission_state = 'registered' AND m.hidden_at IS NULL
+       FOR SHARE OF rg, m;
+  END IF;
+  IF p_staff IS NOT NULL THEN
+    SELECT sm.id INTO v_cur_staff
+      FROM app.staff_members sm
+     WHERE sm.id = p_staff AND sm.organization_id = v_org AND sm.phone_e164 = v_req.phone_e164
+       AND sm.state IN ('active', 'invited') AND app.staff_in_actor_branch(p_staff)
+       FOR SHARE;
+  END IF;
+  IF (p_member IS NULL AND p_staff IS NULL)
+     OR (p_member IS NOT NULL AND v_cur_member IS NULL)
+     OR (p_staff IS NOT NULL AND v_cur_staff IS NULL) THEN
+    RAISE EXCEPTION 'PHONE_NOT_REGISTERED';
+  END IF;
+
+  -- 7. A Windows session belongs to staff: a member alone is not enough.
+  IF v_req.client = 'windows' AND v_cur_staff IS NULL THEN
+    RAISE EXCEPTION 'STAFF_GRANT_REQUIRED';
+  END IF;
+
+  -- 8. The ceiling: the approver may not sign in a person whose grants reach further than their own.
+  SELECT l.account_id INTO v_holder FROM app.sign_in_lookup(v_req.phone_e164) l;
+  IF app.account_outranks(v_holder, v_req.phone_e164, v_org, v_role, v_staff) THEN
+    RAISE EXCEPTION 'ROLE_GRANT_FORBIDDEN';
+  END IF;
+
+  -- 9. The decision.
+  UPDATE app.desk_verification_requests r
+     SET state = 'approved', member_id = v_cur_member, subject_staff_id = v_cur_staff, decided_by_staff_id = v_staff,
+         decided_role = v_role, decided_session_id = app.ctx_session(), decided_at = pg_catalog.now()
+   WHERE r.id = v_req.id;
+
+  RETURN pg_catalog.jsonb_build_object('state', 'approved', 'member_id', v_cur_member, 'staff_id', v_cur_staff);
+END
+$$;
