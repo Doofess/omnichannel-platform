@@ -154,6 +154,7 @@ export function SignIn({
         users={users}
         busyId={null}
         onPick={(u) => {
+          setAccessOff(false); // the line was about the last person refused, not whoever picks next
           setPicked(u);
           setResetByDesk(false);
           setView('pin');
@@ -165,6 +166,7 @@ export function SignIn({
         <Button
           onClick={() => {
             setDropped(false);
+            setAccessOff(false);
             setResetByDesk(false);
             setView('phone');
           }}

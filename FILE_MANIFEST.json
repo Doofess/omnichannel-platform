@@ -141,7 +141,7 @@
     {
       "path": "apps/api/src/http/problem.ts",
       "bytes": 12518,
-      "sha256": "60c41880d31c044473d65785127c45a75de21207f8510eb04145990cd164b2db"
+      "sha256": "ad1569beb7825b0c7ea2388d869f678c02f97fcb903483d94f036238edd4b870"
     },
     {
       "path": "apps/api/src/http/respond.ts",
@@ -260,8 +260,8 @@
     },
     {
       "path": "apps/api/src/worker/periods.ts",
-      "bytes": 13666,
-      "sha256": "c795ecb8244a5c3b35b5d18ee07e5d113de39806e47a00fe1192bf2e76e3e7d2"
+      "bytes": 13639,
+      "sha256": "190555cd04bf7c47ac9a851f5c359fa364bb1ffe7c4ec3d946a85acd864484eb"
     },
     {
       "path": "apps/api/src/worker/push.ts",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 980705,
-      "sha256": "74434f05d997b856d1b0d2d5f4daa09109ed6ff44df2c6cdf34c66988ec20316"
+      "bytes": 982888,
+      "sha256": "266f46197be2c4454141ac89a9f10ff36e9df1dae59cdb63e97c4993a0f4b9b6"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 46352,
-      "sha256": "4ca790b3509cd9368403246c8ad482c5dbf898a65a36ab2d3b9ff3c401c544ee"
+      "bytes": 46362,
+      "sha256": "ecc9a2bf3aad14fd2b67eea33cf17e4d9457a261b8a6381f503ec4533583a2ba"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 66624,
-      "sha256": "bc86579fda56d6d338c3b0df9b3de4439067d4eae2223ba3ccb848f9a7639595"
+      "bytes": 66133,
+      "sha256": "4941e5ae6d0d41c8461dd7dea49c3e43fb60f47daf5d4154bf1693373a71db6b"
     },
     {
       "path": "packages/strings/src/errors.ts",

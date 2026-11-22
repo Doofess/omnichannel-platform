@@ -75,7 +75,7 @@ class AppointmentDetailScreenTest {
         rule.onNodeWithTag("appt-provider-off").assertTextEquals(hebrew(K.APPOINTMENTS_PROVIDER_ACCESS_OFF, "name" to "Noa"))
     }
 
-    @Test fun `a consultant meeting with an off provider says to cancel and book a new one`() {
+    @Test fun `a consultant meeting with an off provider says it can only be cancelled`() {
         fake.on("GET", PATH, Answer.ok(appt(kind = "consultant", providerAccessOff = true)))
         show(ActingRole.manager)
         rule.onNodeWithTag("appt-provider-off").assertTextEquals(hebrew(K.APPOINTMENTS_PROVIDER_ACCESS_OFF_CANCEL, "name" to "Noa"))

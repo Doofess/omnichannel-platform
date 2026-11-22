@@ -7139,3 +7139,26 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-branch-access`. The PR follows this commit.
+
+## November 22, 2026 — Claude — S02 (D499): the PR #182 review round
+
+**Changed**
+- `/code-review high` of PR #182 at `ba96f8c4` found six minor points. Four are fixed:
+  - The warning line on an appointment whose provider is off now states what the appointment allows, instead of telling the reader what to do. A consultant can see a trainer's session but cannot hand it off or cancel it (D103), and a second consultant cannot cancel a colleague's meeting (D122). The new Hebrew is `appointments.providerAccessOff` "הגישה של {name} לסניף הושבתה. ניתן רק להעביר את האימון לאיש צוות אחר או לבטל אותו." and `appointments.providerAccessOffCancel` "הגישה של {name} לסניף הושבתה. ניתן רק לבטל את התור." Both replace the g() lines in the entry above, and the tour line already worked this way.
+  - Windows sign-in: the "access turned off" banner from a refused PIN now clears when someone picks a tile or chooses the phone number, so it no longer appears to be about the next person (`apps/desktop/src/renderer/auth/SignIn.tsx`, two tests in `pin.test.tsx`).
+  - Two comments: `mapPgError`'s comment is back on its function (`apps/api/src/http/problem.ts`). The worker's period materialiser now says it keeps making weeks for an off provider on purpose, so the weeks are in place when access is back on (`apps/api/src/worker/periods.ts`).
+- Not changed:
+  - Desk approval for a person whose every branch is off is already in the entry above's open questions.
+  - The per-row `app.staff_access_on` call costs one index probe on a table that is almost empty, and the member's trainer loop runs once per assigned trainer (one in the pilot).
+
+**Verification**
+- `typecheck`: exit 0.
+- Strings: 45 passed. `test`: 1332 passed. Desktop: 1652 passed.
+- `bash scripts/android-gate.sh`: exit 0, 2701 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- The API changes are comments only (typecheck covers them).
+
+**Next action**
+- Record the review for the new head, then the user's hand check and the merge decision.
+
+**Commit or PR**
+- PR #182, branch `feat/staff-branch-access`.

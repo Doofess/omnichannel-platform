@@ -383,16 +383,8 @@ export const he: Record<StringKey, HeEntry> = {
   'appointments.weekdayLetter.5': 'ו',
   'appointments.weekdayLetter.6': 'ש',
   'appointments.free': 'פנוי',
-  'appointments.providerAccessOff': g(
-    'הגישה של {name} לסניף הושבתה. העבר את האימון לאיש צוות אחר או בטל אותו.',
-    'הגישה של {name} לסניף הושבתה. העבירי את האימון לאיש צוות אחר או בטלי אותו.',
-    'הגישה של {name} לסניף הושבתה. העבר/י את האימון לאיש צוות אחר או בטל/י אותו.',
-  ),
-  'appointments.providerAccessOffCancel': g(
-    'הגישה של {name} לסניף הושבתה. בטל את התור וקבע תור חדש.',
-    'הגישה של {name} לסניף הושבתה. בטלי את התור וקבעי תור חדש.',
-    'הגישה של {name} לסניף הושבתה. בטל/י את התור וקבע/י תור חדש.',
-  ),
+  'appointments.providerAccessOff': 'הגישה של {name} לסניף הושבתה. ניתן רק להעביר את האימון לאיש צוות אחר או לבטל אותו.',
+  'appointments.providerAccessOffCancel': 'הגישה של {name} לסניף הושבתה. ניתן רק לבטל את התור.',
   'appointments.freeDraft': 'פנוי · טיוטה',
   'appointments.hiddenBefore': 'תורים נוספים לפני 06:00: {n}',
   'appointments.hiddenAfter': 'תורים נוספים אחרי 23:00: {n}',
