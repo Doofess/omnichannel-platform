@@ -429,3 +429,11 @@ html:has(dialog:modal) {
   inline-size: 40px;
   padding-inline: 0;
 }
+
+/* The round pencil EditButton (D496): a primary button, 40px round, its icon the only content. */
+.btn.btn-round {
+  inline-size: 40px;
+  block-size: 40px;
+  padding-inline: 0;
+  border-radius: 50%;
+}

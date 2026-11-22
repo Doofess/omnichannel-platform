@@ -158,6 +158,11 @@ fun OmniIconButton(
     }
 }
 
+/** The round yellow pencil for editing a page, a card or one value (D496): no visible text, [contentDescription] is the old button's words. */
+@Composable
+fun EditButton(contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    OmniIconButton(AppIcons.PencilSimple, contentDescription, onClick, modifier, enabled, variant = ButtonVariant.Primary)
+
 /**
  * The same round button holding another app's own [mark] (28 dp) in the mark's own colours, never tinted: a brand's mark is
  * shown as the brand supplies it (D416). [contentDescription] is the app's name.
