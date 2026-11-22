@@ -1,5 +1,7 @@
 package dev.omni.pilot.appointments.detail
 
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -71,8 +73,24 @@ class AppointmentDetailScreenTest {
         show(ActingRole.manager)
         rule.waitUntil(5_000) { exists("duration-open") }
         assertFalse(exists("duration-dialog"))
+        rule.onNodeWithTag("duration-open").assertContentDescriptionEquals(hebrew(K.DURATION_ACTION))
+        assertFalse(rule.onNodeWithTag("duration-open").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text))
         rule.onNodeWithTag("duration-open").performClick()
         rule.waitUntil(5_000) { exists("duration-dialog") }
+    }
+
+    @Test fun `in Hebrew the time range sits on the right under the date, beside the length pencil`() = rangeOnTheRight("""["duration"]""")
+
+    @Test fun `in Hebrew the time range sits on the right under the date without the length pencil`() = rangeOnTheRight("""["move"]""")
+
+    private fun rangeOnTheRight(actions: String) {
+        fake.on("GET", PATH, Answer.ok(appt(actions = actions)))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("appt-range") }
+        val range = rule.onNodeWithTag("appt-range").fetchSemanticsNode().boundsInRoot
+        val title = rule.onNodeWithTag("appt-title").fetchSemanticsNode().boundsInRoot
+        assertEquals("the range ends where the title ends (the right in Hebrew)", title.right, range.right, 2f)
+        assertTrue("the range is its own width, not stretched across the row", range.width < title.right / 2)
     }
 
     @Test fun `no length button without the action`() {

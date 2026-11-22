@@ -1,6 +1,8 @@
 package dev.omni.pilot.staff
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -84,7 +86,8 @@ class StaffScreenTest {
         assertTrue(exists("staff-row-s9"))
         assertFalse(rule.onAllNodes(hasTestTag("staff-roles") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
         assertFalse(rule.onAllNodes(hasTestTag("staff-remove") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
-        inRow("s1", "staff-roles").assertExists()
+        inRow("s1", "staff-roles").assertExists().assertContentDescriptionEquals(hebrew(K.STAFF_CHANGE_ROLES))
+        assertFalse(inRow("s1", "staff-roles").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text))
         assertFalse(rule.onAllNodes(hasTestTag("staff-remove") and hasAnyAncestor(hasTestTag("staff-row-s1"))).fetchSemanticsNodes().isNotEmpty())
         inRow("s2", "staff-remove").assertExists()
     }
@@ -346,6 +349,8 @@ class StaffScreenTest {
         show(ActingRole.vice_manager)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
         assertTrue(inRow("s2", "staff-names").fetchSemanticsNode() != null)
+        inRow("s2", "staff-names").assertContentDescriptionEquals(hebrew(K.DETAILS_EDIT))
+        assertFalse(inRow("s2", "staff-names").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text))
         assertFalse(rule.onAllNodes(hasTestTag("staff-names") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
         inRow("s2", "staff-names").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("edit-names-dialog") }

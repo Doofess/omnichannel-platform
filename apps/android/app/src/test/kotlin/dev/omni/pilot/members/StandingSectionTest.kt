@@ -2,6 +2,7 @@ package dev.omni.pilot.members
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -87,6 +88,8 @@ class StandingSectionTest {
         rule.waitUntil(5_000) { exists("series-sr1") }
         assertTrue(exists("section-standing"))
         assertTrue(exists("series-edit-sr1"))
+        rule.onNodeWithTag("series-edit-sr1").assertContentDescriptionEquals(hebrew(K.STANDING_EDIT))
+        assertFalse(rule.onNodeWithTag("series-edit-sr1").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text))
         assertTrue(exists("series-stop-sr1"))
         assertTrue(exists("standing-add"))
         rule.onNodeWithTag("series-sr1-slot-0").assertTextContains(hebrew(K.APPOINTMENTS_WEEKDAY_SHORT_0) + " 19:00", substring = true)

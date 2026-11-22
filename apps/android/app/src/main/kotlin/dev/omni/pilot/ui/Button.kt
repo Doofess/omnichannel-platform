@@ -44,7 +44,10 @@ private fun ButtonVariant.filled() = this == ButtonVariant.Primary || this == Bu
 /** The icon marked for a test and a screen-reader-free check: which vector is drawn (decoration, no description). */
 internal fun Modifier.drawsIcon(tag: String, icon: ImageVector): Modifier = testTag(tag).semantics { this[TitleIconName] = icon.name }
 
-/** A 48 dp button, with an optional [icon] (20 dp, before the text) in the text colour; primary is the accent fill with onAccent text (yellow is never text on white); danger is the danger fill under the page colour. */
+/**
+ * A 48 dp button, with an optional [icon] (20 dp, before the text) in the text colour, or a one-colour brand [mark] (20 dp,
+ * before the text, tinted in the button's own content colour, never the brand's colour; D495). Give one of them: when both
+ * are passed the [mark] wins and the [icon] is not drawn. Neither is drawn while [busy]. Primary is the accent fill with onAccent text (yellow is never text on white); danger is the danger fill under the page colour. */
 @Composable
 fun OmniButton(
     text: String,
@@ -54,6 +57,7 @@ fun OmniButton(
     busy: Boolean = false,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    mark: Painter? = null,
 ) {
     val c = LocalOmniColors.current
     val source = remember { MutableInteractionSource() }
@@ -72,7 +76,10 @@ fun OmniButton(
             )
         } else {
             // The icon is decoration (no description: a screen reader reads the text) in the button's own content colour.
-            if (icon != null) {
+            if (mark != null) {
+                Icon(mark, contentDescription = null, modifier = Modifier.size(20.dp).testTag("button-mark"))
+                Spacer(Modifier.width(8.dp))
+            } else if (icon != null) {
                 val shown = if (variant.filled()) AppIcons.outline(icon) else icon
                 Icon(shown, contentDescription = null, modifier = Modifier.size(20.dp).drawsIcon("button-icon", shown))
                 Spacer(Modifier.width(8.dp))
@@ -150,6 +157,11 @@ fun OmniIconButton(
         Icon(shown, contentDescription = null, modifier = Modifier.size(24.dp).drawsIcon("button-icon", shown))
     }
 }
+
+/** The round yellow pencil for editing a page, a card or one value (D496): no visible text, [contentDescription] is the old button's words. */
+@Composable
+fun EditButton(contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    OmniIconButton(AppIcons.PencilSimple, contentDescription, onClick, modifier, enabled, variant = ButtonVariant.Primary)
 
 /**
  * The same round button holding another app's own [mark] (28 dp) in the mark's own colours, never tinted: a brand's mark is

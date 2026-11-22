@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -96,6 +98,8 @@ class PriceViewsTest {
         rule.waitUntil(5_000) { exists("price-row-p1") }
         assertEquals(1, count("price-add"))
         assertEquals(3, count("price-change"))
+        rule.onAllNodes(hasTestTag("price-change"))[0].assertContentDescriptionEquals(hebrew(K.PRICES_CHANGE))
+        assertFalse(rule.onAllNodes(hasTestTag("price-change"))[0].fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text))
         assertEquals(3, count("price-retire"))
     }
 

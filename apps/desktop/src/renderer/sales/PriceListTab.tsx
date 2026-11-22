@@ -6,6 +6,7 @@ import { failureOf, useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { EditButton } from '../ui/EditButton';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { Spinner } from '../ui/Spinner';
 import { priceList, type ActingRole, type BridgeResult } from './api';
@@ -61,11 +62,9 @@ export function PriceListTab({ branchId, role, powers }: { branchId: string; rol
             <li key={p.price_id} className="sl-price-row" data-price={p.price_id}>
               <span>{t('prices.item', { kind: kindLabel(p.kind), size: p.size, level: p.level })}</span>
               <span className="sl-num">{formatNis(p.price_minor, lang)}</span>
+              {powers.editsPrices ? <EditButton label={t('prices.change')} data-testid="price-change" onClick={() => setActing({ mode: 'change', entry: p })} /> : null}
               {powers.editsPrices ? (
                 <span className="sl-row-actions">
-                  <Button variant="secondary" icon="edit" data-testid="price-change" onClick={() => setActing({ mode: 'change', entry: p })}>
-                    {t('prices.change')}
-                  </Button>
                   <Button variant="quiet" data-testid="price-retire" onClick={() => setActing({ mode: 'retire', entry: p })}>
                     {t('prices.retire')}
                   </Button>

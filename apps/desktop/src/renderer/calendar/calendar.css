@@ -498,6 +498,20 @@
   display: block;
   font-variant-numeric: tabular-nums;
 }
+/* The length pencil ends the time row (D496) and never shrinks. */
+.detail-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+.detail-time-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+.detail-time > .btn {
+  flex: none;
+}
 
 /* Empty-time layer (new appointment). Under the blocks (z-index 1). The pointer picks the half hour under it; the
    keyboard cursor shows only while the layer has keyboard focus. Yellow is a fill under --on-accent text (D143). */

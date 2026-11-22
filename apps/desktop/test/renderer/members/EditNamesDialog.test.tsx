@@ -132,7 +132,12 @@ describe('the details dialog on the member page (D467)', () => {
   it('is titled Edit details and offers names, gender and birth date but no email field', async () => {
     const { host } = mountMember('manager', { name_en: 'Dana', gender: 'female', birth_date: '2000-06-15', email: 'dana@example.com' } as Partial<Member>);
     await flush();
-    expect(id(host, 'member-edit-names')!.textContent).toBe('Edit details');
+    expect(id(host, 'member-edit-names')!.getAttribute('aria-label')).toBe('Edit details');
+    expect(id(host, 'member-edit-names')!.textContent).toBe('');
+    expect(id(host, 'member-edit-names')!.hasAttribute('title')).toBe(false);
+    const head = host.querySelector('.mp-head')!;
+    expect(head.querySelector('h2.mp-name')!.compareDocumentPosition(id(host, 'member-edit-names')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(head.contains(id(host, 'member-edit-names'))).toBe(true);
     await click(id(host, 'member-edit-names'));
     await flush();
     const d = dlg(host);

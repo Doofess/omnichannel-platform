@@ -17,6 +17,7 @@ afterEach(() => {
 });
 
 const dlg = (host: ParentNode, title: string) => must(dialogOf(host, title), `dialog ${title}`);
+const pencil = (scope: ParentNode, name: string) => click(must(scope.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`), `pencil ${name}`));
 const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
 const section = (host: ParentNode) => must(host.querySelector<HTMLElement>('[data-testid="section-standing"]'), 'standing section');
 const timeSelect = (d: ParentNode, n = 1) => d.querySelector<HTMLSelectElement>(`select[aria-label="Time ${n}"]`);
@@ -39,7 +40,7 @@ const settle = async () => {
 
 async function openOn(host: HTMLElement, button: string, title: string) {
   await flush();
-  await press(section(host), button);
+  await (button === 'Edit' ? pencil(section(host), button) : press(section(host), button));
   await flush();
   return dlg(host, title);
 }

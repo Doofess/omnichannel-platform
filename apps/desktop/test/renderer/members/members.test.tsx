@@ -8,7 +8,7 @@ import { DetailPane } from '../../../src/renderer/calendar/DetailPane';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { booked, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
 import { appt, flush, installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
+import { buttonByLabel, buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
 
 beforeEach(() => stubMatchMedia(() => false));
 afterEach(cleanup);
@@ -163,15 +163,26 @@ describe('members section', () => {
     expect(host.querySelector('[data-testid="member-pane"]')?.textContent).toContain('Inactive');
   });
 
+  it('the three pencils carry their own labels', async () => {
+    const m = mount('manager', {}, { selectedId: 'M1' });
+    await flush();
+    for (const label of ['Edit details', 'Change trainer', 'Change assigned consultant']) {
+      const all = [...m.host.querySelectorAll(`button[aria-label="${label}"]`)] as HTMLButtonElement[];
+      expect(all, label).toHaveLength(1);
+      expect(all[0]!.textContent).toBe('');
+      expect(all[0]!.hasAttribute('title')).toBe(false);
+    }
+  });
+
   it('a receptionist sees no Change trainer button, a manager does', async () => {
     const r = mount('receptionist', {}, { selectedId: 'M1' });
     await flush();
-    expect(buttonByText(r.host, 'Change trainer')).toBeNull();
-    expect(buttonByText(r.host, 'Change assigned consultant')).not.toBeNull();
+    expect(buttonByLabel(r.host, 'Change trainer')).toBeNull();
+    expect(buttonByLabel(r.host, 'Change assigned consultant')).not.toBeNull();
     cleanup();
     const m = mount('manager', {}, { selectedId: 'M1' });
     await flush();
-    expect(buttonByText(m.host, 'Change trainer')).not.toBeNull();
+    expect(buttonByLabel(m.host, 'Change trainer')).not.toBeNull();
     expect(m.host.textContent).toContain('Standing weekly times');
   });
 

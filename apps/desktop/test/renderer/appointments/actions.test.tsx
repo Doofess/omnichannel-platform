@@ -5,7 +5,7 @@ import { requestPowers } from '@omni/client-core/requests';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { ColourDialog } from '../../../src/renderer/appointments/ColourDialog';
 import { MoveDialog } from '../../../src/renderer/appointments/MoveDialog';
-import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+import { buttonByLabel, buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
 import { booked, dialogOf, en, installBookApi, mountCalendar, must, problem } from './bookFixtures';
 
@@ -72,7 +72,9 @@ describe('details pane actions', () => {
     });
     host = mountCalendar({ roles: ['trainer'], ownStaffId: 'S1' });
     pane = await openA1(host);
-    expect(actionTexts(pane)).toEqual(['WhatsApp reminder', 'Move appointment', 'Hand off to another trainer', 'Change duration', 'Cancel appointment']);
+    expect(actionTexts(pane)).toEqual(['WhatsApp reminder', 'Move appointment', 'Hand off to another trainer', 'Cancel appointment']);
+    // The length pencil sits on the time row, with no text and the old button's words as its name.
+    expect(buttonByLabel(pane, 'Change duration')!.textContent).toBe('');
     cleanup();
 
     // A cancelled appointment: nothing, and no colour row.
@@ -294,7 +296,7 @@ describe('details pane actions', () => {
       const call = installBookApi({ calendar: () => [row()], appointment: () => fresh({ allowed_actions: ['duration'] }), ...handlers });
       const host = mountCalendar();
       const pane = await openA1(host);
-      await press(pane, 'Change duration');
+      await click(must(buttonByLabel(pane, 'Change duration'), 'Change duration'));
       await flush();
       return { call, host, d: dlg(host, 'Change duration') };
     };

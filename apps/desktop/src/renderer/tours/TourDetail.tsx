@@ -8,7 +8,7 @@ import { useDateText } from '../calendar/dates';
 import type { ActingRole } from '../calendar/api';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
-import { Icon } from '../ui/Icon';
+import { EditButton } from '../ui/EditButton';
 import { Switch } from '../ui/Switch';
 import { WhatsAppButton } from '../ui/WhatsAppButton';
 import { CancelTourDialog } from './CancelTourDialog';
@@ -142,9 +142,7 @@ export function TourDetail({
         </h3>
         <div className="detail-head-end">
           {fresh && canEdit ? (
-            <Button variant="secondary" className="btn-icon" aria-label={t('tours.edit')} onClick={() => setDialog('edit')}>
-              <Icon name="pencil-simple" size={20} />
-            </Button>
+            <EditButton label={t('tours.edit')} onClick={() => setDialog('edit')} />
           ) : null}
           <Button variant="quiet" onClick={onClose}>
             {t('common.close')}

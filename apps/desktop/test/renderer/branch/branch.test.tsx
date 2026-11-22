@@ -105,6 +105,7 @@ function mount(role: StaffRole, o: Mount = {}) {
   return { host, call, image };
 }
 const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.calls.filter((c) => c[0] === method);
+const pencilByName = (host: ParentNode, name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
 const row = (host: ParentNode, id: string) => host.querySelector<HTMLElement>(`[data-testid="team-row-${id}"]`);
 
 describe('branch section', () => {
@@ -189,7 +190,7 @@ describe('branch section', () => {
     for (const id of ['S1', 'S2']) {
       await click(row(m.host, id));
       await flush();
-      expect(buttonByText(m.host, 'Edit card'), `manager card ${id}`).not.toBeNull();
+      expect(pencilByName(m.host, 'Edit card'), `manager card ${id}`).not.toBeNull();
       expect(buttonByText(m.host, 'Manage visibility'), `manager visibility ${id}`).not.toBeNull();
     }
     cleanup();
@@ -199,12 +200,12 @@ describe('branch section', () => {
     expect(buttonByText(t.host, 'Edit branch page')).toBeNull();
     await click(row(t.host, 'S1'));
     await flush();
-    expect(buttonByText(t.host, 'Edit card')).not.toBeNull();
+    expect(pencilByName(t.host, 'Edit card')).not.toBeNull();
     expect(buttonByText(t.host, 'Manage visibility')).toBeNull();
     await click(row(t.host, 'S2'));
     await flush();
     expect(t.host.querySelector('[data-testid="staff-card"]')?.textContent).toContain('About S2');
-    expect(buttonByText(t.host, 'Edit card')).toBeNull();
+    expect(pencilByName(t.host, 'Edit card')).toBeNull();
   });
 
   it('edit buttons follow branch.hours_and_info; the card manager follows the manager family (D335)', async () => {
@@ -214,13 +215,15 @@ describe('branch section', () => {
       ['chain_admin', true],
       ['fitness_manager', false],
       ['receptionist', false],
+      ['trainer', false],
+      ['consultant', false],
     ] as const) {
       const m = mount(role);
       await flush();
       expect(buttonByText(m.host, 'Edit branch page') !== null, `${role} edit`).toBe(edit);
       await click(row(m.host, 'S2'));
       await flush();
-      expect(buttonByText(m.host, 'Manage visibility') !== null, `${role} visibility`).toBe(role !== 'receptionist');
+      expect(buttonByText(m.host, 'Manage visibility') !== null, `${role} visibility`).toBe(!['receptionist', 'trainer', 'consultant'].includes(role));
       cleanup();
     }
   });

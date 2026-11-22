@@ -6,6 +6,7 @@ import { useLocale } from '../app/Providers';
 import { useDateText } from '../calendar/dates';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { EditButton } from '../ui/EditButton';
 import type { MemberAction } from './MemberDialogs';
 import { parseDay, useSkippedLine } from './standingText';
 import type { useStanding } from './useMember';
@@ -53,11 +54,20 @@ export function StandingSection({
         return (
           <div key={s.id} className="mp-block" data-testid={`series-${s.id}`}>
             {!active ? <p className="mp-line mp-stopped">{t('standing.stopped')}</p> : null}
-            {s.slots.map((sl) => (
-              <p key={sl.id} className="mp-line">
-                <bdi>{formatSlot<StringKey>(sl, t)}</bdi>
-              </p>
-            ))}
+            {s.slots.map((sl, i) =>
+              i === 0 && active ? (
+                <div key={sl.id} className="mp-first">
+                  <p className="mp-line">
+                    <bdi>{formatSlot<StringKey>(sl, t)}</bdi>
+                  </p>
+                  <EditButton label={t('standing.edit')} onClick={() => onAsk({ kind: 'editSeries', series: s })} />
+                </div>
+              ) : (
+                <p key={sl.id} className="mp-line">
+                  <bdi>{formatSlot<StringKey>(sl, t)}</bdi>
+                </p>
+              ),
+            )}
             {active && next.length > 0 ? (
               <div className="mp-next">
                 <p className="appt-note">{t('standing.next')}</p>
@@ -77,7 +87,6 @@ export function StandingSection({
             ))}
             {active ? (
               <div className="mp-row">
-                <Button icon="edit" onClick={() => onAsk({ kind: 'editSeries', series: s })}>{t('standing.edit')}</Button>
                 <Button variant="danger" onClick={() => onAsk({ kind: 'stopSeries', series: s })}>
                   {t('standing.stop')}
                 </Button>

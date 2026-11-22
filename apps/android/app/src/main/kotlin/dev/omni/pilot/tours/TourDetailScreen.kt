@@ -40,13 +40,12 @@ import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
-import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
-import dev.omni.pilot.ui.OmniIconButton
 import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
@@ -85,7 +84,7 @@ fun TourDetailScreen(vm: TourDetailViewModel, modifier: Modifier = Modifier) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(str(K.TOURS_LABEL), style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.weight(1f).semantics { heading() }.testTag("tour-title"))
                     if (vm.offers(TourAllowedAction.MOVE) || (vm.offers(TourAllowedAction.EDIT_GUEST) && t.guest != null)) {
-                        OmniIconButton(AppIcons.PencilSimple, str(K.TOURS_EDIT), onClick = { scope.launch { vm.openEdit() } }, modifier = Modifier.testTag("tour-edit-open"))
+                        EditButton(str(K.TOURS_EDIT), onClick = { scope.launch { vm.openEdit() } }, modifier = Modifier.testTag("tour-edit-open"))
                     }
                 }
                 extras.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-error")) }

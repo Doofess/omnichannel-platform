@@ -151,6 +151,57 @@ class PhoneViewModelTest {
         assertEquals(60, other.state.value.countdownSeconds)
     }
 
+    @Test fun `a refused send to the number a code went to flags already sent until the wait ends`() = runTest {
+        env.fake.on("POST", challenge, issued(90_000), Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":42"))
+        val vm = vm(backgroundScope)
+        vm.send("0500009999", Locale.he)
+        vm.changeNumber()
+        vm.send("0500009999", Locale.he)
+        assertTrue(vm.state.value.alreadySent)
+        assertEquals(42, vm.state.value.countdownSeconds)
+        assertEquals(PhoneStep.Enter, vm.state.value.step)
+        waitOut(43_000)
+        assertEquals(0, vm.state.value.countdownSeconds)
+        assertFalse(vm.state.value.alreadySent)
+    }
+
+    @Test fun `a number that does not parse during the already-sent wait shows the invalid-number error and sends nothing (review round 2)`() = runTest {
+        val vm = vm(backgroundScope)
+        for (typed in listOf("", "05")) {
+            env.fake.on("POST", challenge, issued(90_000), Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":42"))
+            vm.changeNumber()
+            vm.send("0500009999", Locale.he)
+            vm.changeNumber()
+            vm.send("0500009999", Locale.he)
+            assertTrue(vm.state.value.alreadySent)
+            val before = env.fake.requestsTo("POST", challenge).size
+            vm.send(typed, Locale.he)
+            assertEquals("PHONE_INVALID", vm.state.value.phoneError)
+            assertEquals(before, env.fake.requestsTo("POST", challenge).size)
+        }
+    }
+
+    @Test fun `a refusal without a retry-after is the generic wait, not already sent (review round 2)`() = runTest {
+        env.fake.on("POST", challenge, issued(90_000), Answer.problem(429, "RATE_LIMITED"))
+        val vm = vm(backgroundScope)
+        vm.send("0500009999", Locale.he)
+        vm.changeNumber()
+        vm.send("0500009999", Locale.he)
+        assertFalse(vm.state.value.alreadySent)
+        assertFalse(vm.state.value.gotCodeOffered)
+        assertEquals(60, vm.state.value.countdownSeconds)
+    }
+
+    @Test fun `a refused send to a number never sent to does not flag already sent`() = runTest {
+        env.fake.on("POST", challenge, issued(90_000), Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":42"))
+        val vm = vm(backgroundScope)
+        vm.send("0500009999", Locale.he)
+        vm.changeNumber()
+        vm.send("0500008888", Locale.he)
+        assertFalse(vm.state.value.alreadySent)
+        assertEquals(42, vm.state.value.countdownSeconds)
+    }
+
     @Test fun `PHONE_INVALID is shown as the phone error, INVALID_REQUEST as the generic one`() = runTest {
         env.fake.on("POST", challenge, Answer.problem(400, "PHONE_INVALID"))
         val vm = vm(backgroundScope)

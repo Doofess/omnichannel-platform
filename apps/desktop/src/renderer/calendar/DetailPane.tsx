@@ -17,6 +17,7 @@ import { useFreshAppointment } from '../appointments/useFreshAppointment';
 import { useWhenLines } from '../appointments/useWhen';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { EditButton } from '../ui/EditButton';
 import { WhatsAppButton } from '../ui/WhatsAppButton';
 import { useFeedback } from '../ui/FeedbackDialog';
 import type { ActingRole } from './api';
@@ -188,11 +189,14 @@ export function DetailPane({
         <dt>{t('calendar.detail.type')}</dt>
         <dd>{typeName}</dd>
         <dt>{t('calendar.detail.time')}</dt>
-        <dd>
-          <span>{dateText.long(localDate(a.starts_at))}</span>
-          <bdi className="detail-range" dir="ltr">
-            {formatRange(a.starts_at, a.ends_at)}
-          </bdi>
+        <dd className="detail-time">
+          <span className="detail-time-text">
+            <span>{dateText.long(localDate(a.starts_at))}</span>
+            <bdi className="detail-range" dir="ltr">
+              {formatRange(a.starts_at, a.ends_at)}
+            </bdi>
+          </span>
+          {allowed.includes('duration') ? <EditButton label={t('duration.action')} data-testid="duration-open" onClick={() => setDialog('duration')} /> : null}
         </dd>
         <dt>{t('calendar.provider')}</dt>
         <dd>{a.provider.display_name ?? '—'}</dd>
@@ -223,7 +227,6 @@ export function DetailPane({
           ) : null}
           {allowed.includes('move') ? <Button onClick={() => setDialog('move')}>{t('appointments.moveAction')}</Button> : null}
           {handoff ? <Button onClick={() => setDialog('handoff')}>{t('handoff.action')}</Button> : null}
-          {allowed.includes('duration') ? <Button onClick={() => setDialog('duration')}>{t('duration.action')}</Button> : null}
           {allowed.includes('cancel') ? (
             <Button variant="danger" onClick={() => setDialog('cancel')}>
               {t('appointments.cancelAction')}

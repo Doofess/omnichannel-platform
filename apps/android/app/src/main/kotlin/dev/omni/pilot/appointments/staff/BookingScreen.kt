@@ -3,7 +3,6 @@ package dev.omni.pilot.appointments.staff
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +38,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.DropdownOption
+import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniDropdown
 import dev.omni.pilot.ui.OmniTextField
@@ -168,11 +168,7 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
                 Text(state.pickedName ?: member.display_name, color = c.text)
                 Text(formatPhone(member.phone_e164), color = c.text, style = TextStyle(textDirection = TextDirection.Ltr))
             }
-            OmniButton(
-                str(K.APPOINTMENTS_MEMBER_CHANGE), onClick = vm::changeMember, variant = ButtonVariant.Secondary,
-                // OmniButton fills the width it is given; a set width (as in PeriodHeader) leaves the name the rest of the row.
-                modifier = Modifier.width(112.dp).testTag("member-change"),
-            )
+            EditButton(str(K.APPOINTMENTS_MEMBER_CHANGE), onClick = vm::changeMember, modifier = Modifier.testTag("member-change"))
         }
     } else {
         state.dropped?.let {

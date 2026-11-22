@@ -102,7 +102,7 @@ export function SetPin({ accountId, onDone, onSignOut }: { accountId: string; on
         <div className="auth-form">
           <Banner tone="info">{t('auth.setPin.expired')}</Banner>
           <div className="auth-actions">
-            <Button variant="primary" onClick={() => setPhase('code')}>
+            <Button variant="primary" mark="whatsapp" onClick={() => setPhase('code')}>
               {t('phone.send')}
             </Button>
             {signOut}

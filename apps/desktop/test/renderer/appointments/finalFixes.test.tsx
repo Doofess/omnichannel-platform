@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Appointment } from '@omni/api-contract';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { ConsultantDialog } from '../../../src/renderer/appointments/ConsultantDialog';
-import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+import { buttonByLabel, buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
 import { booked, dialogOf, en, installBookApi, member, mountCalendar, must, PROVIDERS } from './bookFixtures';
 
@@ -110,7 +110,7 @@ describe('6. an empty reason gets the cursor', () => {
     installBookApi({ calendar: () => [row()], appointment: () => fresh({ allowed_actions: ['duration'] }) });
     const host = mountCalendar();
     const pane = await openA1(host);
-    await press(pane, 'Change duration');
+    await click(must(buttonByLabel(pane, 'Change duration'), 'Change duration'));
     await flush();
     const d = dlg(host, 'Change duration');
     await click(must(d.querySelector('button[aria-label="Add 15 minutes"]'), 'plus'));

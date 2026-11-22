@@ -373,9 +373,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
     }
   }
 
-  const challenge = (c: { challenge_id: string; resend_after: string }): DesktopChallenge => ({
+  const challenge = (c: { challenge_id: string; resend_after: string; expires_at?: string }): DesktopChallenge => ({
     challengeId: c.challenge_id,
     resendAfter: c.resend_after,
+    ...(c.expires_at ? { expiresAt: c.expires_at } : {}),
   });
 
   // ---- phone code and reception sign-in ------------------------------------------------------------------------

@@ -20,6 +20,7 @@ afterEach(() => {
 
 const conflict = { ok: false, problem: { status: 409, code: 'VERSION_CONFLICT', fieldErrors: [] } };
 const failedRead = { ok: false, problem: { status: 500, code: 'INTERNAL', fieldErrors: [] } };
+const pencil = (scope: ParentNode, name: string) => click(must(scope.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`), `pencil ${name}`));
 const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
 const settle = async () => {
   for (let i = 0; i < 6; i += 1) await flush();
@@ -80,7 +81,8 @@ describe.each([
   const reads = (call: ReturnType<typeof vi.fn>) => calls(call, 'standingSeries').length;
   const open = async (host: HTMLElement) => {
     await settle();
-    await press(must(host.querySelector<HTMLElement>('[data-testid="section-standing"]'), 'standing section'), opener);
+    const sectionEl = must(host.querySelector<HTMLElement>('[data-testid="section-standing"]'), 'standing section');
+    await (opener === 'Edit' ? pencil(sectionEl, opener) : press(sectionEl, opener));
     await settle();
     return must(dialogOf(host, title), `dialog ${title}`);
   };

@@ -355,6 +355,22 @@ class PhoneScreenTest {
         assertEquals(false, exists("resend"))
     }
 
+    private fun marks(tag: String) = rule.onAllNodes(
+        androidx.compose.ui.test.hasTestTag("button-mark") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(tag)),
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes().size
+
+    @Test fun `the send-code and send-again buttons carry the WhatsApp mark (D495)`() {
+        screen()
+        assertEquals(1, marks("send-code"))
+        sendCode()
+        assertEquals(0, marks("verify"))
+        assertEquals(0, marks("change-number"))
+        now += 91_000
+        rule.waitUntil(5_000) { resendEnabled() }
+        assertEquals(1, marks("resend"))
+    }
+
     private val gal = RememberedAccount("a1", "+972509700001", "גל כהן", null)
 
     private fun remember(entry: RememberedAccount = gal) {
@@ -487,14 +503,155 @@ class PhoneScreenTest {
         env.fake.on("POST", "/auth/sign-in/codes", Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":42"))
         screen()
         rule.onNodeWithTag("remembered-card").performClick()
-        rule.waitUntil(5_000) { exists("countdown") }
-        rule.onNodeWithTag("countdown").assertTextEquals(hebrew(K.COMMON_TRY_AGAIN_IN, "seconds" to 42))
+        rule.waitUntil(5_000) { exists("rate-limited") }
+        rule.onNodeWithTag("rate-limited").assertTextEquals(hebrew(K.AUTH_CODE_RATE_LIMITED, "count" to 1))
         assertTrue(exists("remembered-card"))
         rule.onNodeWithTag("remembered-card").assertIsNotEnabled()
         rule.onNodeWithTag("remembered-card").performClick()
         rule.waitForIdle()
         assertEquals(1, env.fake.requestsTo("POST", "/auth/sign-in/codes").size)
         rule.onNodeWithTag("remembered-forget").assertIsEnabled()
+    }
+
+    @Test fun `a refused send to the number a code just went to explains the wait and disables send`() {
+        val ok = """{"challenge_id":"c1","expires_at":"2026-10-29T10:00:00Z","resend_after":"${Instant.ofEpochMilli(now + 90_000)}"}"""
+        env.fake.on("POST", "/auth/sign-in/codes", Answer.ok(ok), Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":42"))
+        screen()
+        sendCode()
+        rule.onNodeWithTag("change-number").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        rule.onNodeWithTag("send-code").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("already-sent") }
+        rule.onNodeWithTag("already-sent").assertTextEquals(hebrew(K.PHONE_ALREADY_SENT, "seconds" to 42))
+        assertEquals(false, exists("countdown"))
+        assertEquals(false, exists("code-input"))
+        rule.onNodeWithTag("send-code").assertIsNotEnabled()
+    }
+
+    // D498: a code "early" went to the number (resend wait 90 s, expiry [expiresInMs]); the person changed the number and sent again: refused for 42 s.
+    private fun refusedAfterACode(
+        expiresInMs: Long = 300_000,
+        retry: Int = 42,
+        shown: String = "already-sent",
+        beforeChange: () -> Unit = {},
+    ) {
+        val ok = """{"challenge_id":"early","expires_at":"${Instant.ofEpochMilli(now + expiresInMs)}","resend_after":"${Instant.ofEpochMilli(now + 90_000)}"}"""
+        val second = """{"challenge_id":"second","expires_at":"${Instant.ofEpochMilli(now + expiresInMs)}","resend_after":"${Instant.ofEpochMilli(now + 90_000)}"}"""
+        env.fake.on("POST", "/auth/sign-in/codes", Answer.ok(ok), Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":$retry"), Answer.ok(second))
+        env.fake.on("POST", "/auth/sign-in/codes/early/verify", Answer.problem(400, "CHALLENGE_INVALID"))
+        screen()
+        sendCode()
+        beforeChange()
+        rule.onNodeWithTag("change-number").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        rule.onNodeWithTag("send-code").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists(shown) }
+    }
+
+    @Test fun `a long refusal after a code is the generic too-many-attempts line, with no got-code (review A)`() {
+        refusedAfterACode(retry = 3540, shown = "rate-limited")
+        assertEquals(false, exists("already-sent"))
+        assertEquals(false, exists("got-code"))
+        rule.onNodeWithTag("rate-limited").assertTextEquals(hebrew(K.AUTH_CODE_RATE_LIMITED, "count" to 59))
+    }
+
+    @Test fun `an earlier code that was tried is not offered again (review B)`() {
+        refusedAfterACode(beforeChange = {
+            rule.onNodeWithTag("code-input").performTextInput("123456")
+            rule.onNodeWithTag("verify").performClick()
+            rule.waitUntil(5_000) { exists("error") }
+        })
+        assertEquals(false, exists("got-code"))
+    }
+
+    @Test fun `typing another number during the wait hides the line and the button, enables send, and sends there (review C)`() {
+        refusedAfterACode()
+        rule.onNodeWithTag("phone-input").performTextClearance()
+        rule.onNodeWithTag("phone-input").performTextInput("050-000 8888")
+        rule.waitUntil(5_000) { !exists("already-sent") }
+        assertEquals(false, exists("got-code"))
+        rule.onNodeWithTag("send-code").assertIsEnabled()
+        rule.onNodeWithTag("phone-input").performTextClearance()
+        rule.onNodeWithTag("phone-input").performTextInput("050-000 9999")
+        rule.waitUntil(5_000) { exists("already-sent") }
+        assertTrue(exists("got-code"))
+        rule.onNodeWithTag("send-code").assertIsNotEnabled()
+        rule.onNodeWithTag("phone-input").performTextClearance()
+        rule.onNodeWithTag("phone-input").performTextInput("050-000 8888")
+        rule.waitUntil(5_000) { !exists("already-sent") }
+        rule.onNodeWithTag("send-code").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("code-input") }
+        assertTrue(env.fake.requestsTo("POST", "/auth/sign-in/codes").last().body.contains("+972500008888"))
+    }
+
+    @Test fun `the already-sent line offers a button back to the earlier code, which verifies against the earlier challenge (D498)`() {
+        refusedAfterACode()
+        rule.onNodeWithTag("got-code").assertTextEquals(hebrew(K.PHONE_GOT_CODE))
+        rule.onNodeWithTag("got-code").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("code-input") }
+        assertTrue(exists("code-sent-to"))
+        assertEquals(false, exists("already-sent"))
+        assertEquals(false, exists("got-code"))
+        assertEquals("", rule.onNodeWithTag("code-input").editableText())
+        rule.onNodeWithTag("code-input").performTextInput("123456")
+        rule.onNodeWithTag("verify").performClick()
+        rule.waitUntil(5_000) { env.fake.requestsTo("POST", "/auth/sign-in/codes/early/verify").isNotEmpty() }
+    }
+
+    @Test fun `the got-code button stays after the already-sent wait ends (D498)`() {
+        refusedAfterACode()
+        now += 43_000
+        rule.waitUntil(10_000) { !exists("already-sent") }
+        assertTrue(exists("got-code"))
+    }
+
+    @Test fun `the got-code button goes when the earlier code expires (D498)`() {
+        refusedAfterACode()
+        assertTrue(exists("got-code"))
+        now += 301_000
+        rule.waitUntil(10_000) { !exists("got-code") }
+    }
+
+    @Test fun `going back to the earlier code continues its resend wait (D498)`() {
+        refusedAfterACode()
+        now += 30_000
+        rule.onNodeWithTag("got-code").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("code-input") }
+        rule.onNodeWithTag("countdown").assertTextEquals(hebrew(K.COMMON_TRY_AGAIN_IN, "seconds" to 60))
+    }
+
+    @Test fun `a refused first send to a never-sent number has no got-code button (D498)`() {
+        refusedFirstSend(42)
+        assertEquals(false, exists("got-code"))
+    }
+
+    private fun refusedFirstSend(retryAfter: Int) {
+        env.fake.on("POST", "/auth/sign-in/codes", Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":$retryAfter"))
+        screen()
+        rule.onNodeWithTag("phone-input").performTextClearance()
+        rule.onNodeWithTag("phone-input").performTextInput("050-000 9999")
+        rule.onNodeWithTag("send-code").performClick()
+        rule.waitUntil(5_000) { exists("rate-limited") }
+    }
+
+    @Test fun `a refused first send to a number shows the too-many-attempts line in minutes and disables send`() {
+        refusedFirstSend(3540)
+        rule.onNodeWithTag("rate-limited").assertTextEquals(hebrew(K.AUTH_CODE_RATE_LIMITED, "count" to 59))
+        assertEquals(false, exists("countdown"))
+        assertEquals(false, exists("already-sent"))
+        rule.onNodeWithTag("send-code").assertIsNotEnabled()
+    }
+
+    @Test fun `the too-many-attempts minutes round up`() {
+        refusedFirstSend(42)
+        rule.onNodeWithTag("rate-limited").assertTextEquals(hebrew(K.AUTH_CODE_RATE_LIMITED, "count" to 1))
+    }
+
+    @Test fun `when the wait ends the too-many-attempts line goes and send is enabled`() {
+        refusedFirstSend(2)
+        now += 3_000
+        rule.waitUntil(10_000) { !exists("rate-limited") }
+        rule.onNodeWithTag("send-code").assertIsEnabled()
     }
 
     @Test fun `a desk request for another number starts in the field`() {

@@ -46,6 +46,16 @@ describe('code boxes', () => {
 });
 
 describe('code entry', () => {
+  it('the_resend_button_carries_the_WhatsApp_mark_and_keeps_its_variant (D495)', async () => {
+    const { host } = await mount(async () => okResult({}));
+    const b = buttonByText(host, 'Resend code');
+    expect(b).not.toBeNull();
+    expect(b!.querySelector('[data-mark="whatsapp"]')).not.toBeNull();
+    expect(b!.classList.contains('btn-secondary')).toBe(true);
+    expect(b!.classList.contains('btn-whatsapp')).toBe(false);
+    expect(b!.textContent!.trim()).toBe('Resend code');
+  });
+
   it('paste of 123456 fills six boxes and submits', async () => {
     const { boxes, verify, onVerified } = await mount(async () => okResult({ remembered: true }));
     await pasteInto(boxes()[0], '123456');

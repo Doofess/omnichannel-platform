@@ -9,12 +9,13 @@ export function Button({
   variant = 'secondary',
   busy = false,
   icon,
+  mark,
   className,
   children,
   disabled,
   type = 'button',
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; busy?: boolean; icon?: ButtonIconName }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; busy?: boolean; icon?: ButtonIconName; mark?: 'whatsapp' }) {
   return (
     <button
       {...rest}
@@ -23,7 +24,7 @@ export function Button({
       disabled={disabled || busy}
       aria-busy={busy || undefined}
     >
-      {busy ? <Spinner size={16} /> : icon ? <ButtonIcon name={icon} filled={variant === 'primary' || variant === 'danger'} /> : null}
+      {busy ? <Spinner size={16} /> : mark ? <span className={`btn-mark btn-mark-${mark}`} aria-hidden="true" data-mark={mark} /> : icon ? <ButtonIcon name={icon} filled={variant === 'primary' || variant === 'danger'} /> : null}
       {children}
     </button>
   );

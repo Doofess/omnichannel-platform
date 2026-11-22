@@ -45,6 +45,7 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.NameFields
+import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.OmniTextField
@@ -165,16 +166,16 @@ private fun StaffRowCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(str(K.STAFF_NUMBER, "number" to row.staff_number), color = c.text, fontWeight = FontWeight.Bold)
                 Text(row.display_name + if (own) " " + str(K.STAFF_YOU) else "", color = c.text, modifier = Modifier.weight(1f))
+                if (canEditNames) EditButton(str(K.DETAILS_EDIT), onClick = onNames, modifier = Modifier.testTag("staff-names"))
             }
-            Text(rolesText(row.roles), color = c.text)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(rolesText(row.roles), color = c.text, modifier = Modifier.weight(1f))
+                if (canChange) EditButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, modifier = Modifier.testTag("staff-roles"))
+            }
             if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED))
             row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
-            if (canEditNames) {
-                OmniButton(str(K.DETAILS_EDIT), onClick = onNames, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("staff-names"), icon = AppIcons.PencilSimple)
-            }
-            if (canChange || canRemove) {
+            if (canRemove) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (canChange) OmniButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-roles"), icon = AppIcons.PencilSimple)
                     if (canRemove) OmniButton(str(K.STAFF_REMOVE), onClick = onRemove, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("staff-remove"))
                 }
             }

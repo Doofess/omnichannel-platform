@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 432152,
-      "sha256": "e3d4939125c6f32e755649610ba084279cffaed3636d57d5e9486d82ef647b97"
+      "bytes": 437865,
+      "sha256": "5bf5c07e298ded6103a04439eefd6594fca65834fdb19fc48c92bf7033653f21"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 91836,
-      "sha256": "9848755a92f10178fa5b52d380b8e67f1eca329c2b50b222f2f31205e9159354"
+      "bytes": 93244,
+      "sha256": "d5b18d1ff3c8a127ce2a4fc51c2dd0f02b52d0e2cef2e8dbd46bc211a827c595"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 110942,
-      "sha256": "67de1ad4e8947453d50026236b3f56dbcd6b91e0356bd5ba8e7d709b87157a76"
+      "bytes": 111313,
+      "sha256": "2f4e1bce44d9809f709c35da6fcb5526f9bd8e3b19a753443ca816166b227bc8"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 966328,
-      "sha256": "1246b88b06e7cb2cb8a30e702c55e7e373576ad2d2ae10d5d85cec16d7da5d23"
+      "bytes": 974284,
+      "sha256": "f5401a5d880cfa1d6a2aed917423ad675f6c72467b57f1ab6017e0436cc0a96f"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 45438,
-      "sha256": "d2399c43e4e4346c46028726df041d692fd01cfa8c25f2784b3696c0931d012e"
+      "bytes": 45582,
+      "sha256": "f1a15b10618052d09708f8be6c05e5fd2de35cd82c1fbfd219dc5371cdffcff7"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 64600,
-      "sha256": "59b2391cb98af8e8a30ed3b8e624e665cdb2a951be2b5fc83c2dddf57dfbc4fd"
+      "bytes": 64775,
+      "sha256": "4d72c44e973912e9e15a5abbd6b605c36f288e67ba98554dfe98faa47dd7c1e4"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3372,6 +3372,11 @@
       "path": "docs/walkthroughs/followups-28/38-windows-inbox-read-at-once-he-light.png",
       "bytes": 113954,
       "sha256": "de229feeb443631e310c06b6575eb1abe25262f4e09851d4ce14c71e30f57571"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
+      "bytes": 19924,
+      "sha256": "cb2964ceac81b7849797aba74590560d34a297aaee35b3efcb7e231c9f878f72"
     }
   ]
 }

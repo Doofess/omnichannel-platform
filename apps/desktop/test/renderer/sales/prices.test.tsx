@@ -103,6 +103,9 @@ describe('list and gates', () => {
     await ready(host);
     expect(host.querySelectorAll('[data-testid="price-add"]')).toHaveLength(1);
     expect(host.querySelectorAll('[data-testid="price-change"]')).toHaveLength(3);
+    const pencil = host.querySelector('[data-testid="price-change"]')!;
+    expect(pencil.getAttribute('aria-label')).toBe('Change price');
+    expect(pencil.textContent).toBe('');
     expect(host.querySelectorAll('[data-testid="price-retire"]')).toHaveLength(3);
   });
 });

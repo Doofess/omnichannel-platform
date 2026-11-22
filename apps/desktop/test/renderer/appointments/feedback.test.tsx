@@ -5,7 +5,7 @@ import type { Appointment } from '@omni/api-contract';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { DeskPage } from '../../../src/renderer/desk/DeskPage';
 import { PX_PER_HOUR, START_HOUR } from '../../../src/renderer/calendar/TimeGrid';
-import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+import { buttonByLabel, buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
 import { blockOf, colX, drag, stubGrid, yAt } from '../calendar/dragFixtures';
 import { booked, chooseTypeAndStaff, clickColumn, dialogOf, en, installBookApi, member, mountCalendar, must, pickMember } from './bookFixtures';
@@ -158,7 +158,7 @@ describe('the summary window after an action', () => {
     });
     const host = mountCalendar();
     const pane = await openA1(host);
-    await press(pane, 'Change duration');
+    await click(must(buttonByLabel(pane, 'Change duration'), 'Change duration'));
     await flush();
     const d = dlg(host, 'Change duration');
     await click(must(d.querySelector('button[aria-label="Add 15 minutes"]'), 'plus'));
