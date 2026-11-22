@@ -78,7 +78,7 @@ fun PhoneScreen(
     // Keyed by the account, so the confirmation never carries over to another account or a forgotten one.
     var forgetAsked by rememberSaveable(remembered?.accountId) { mutableStateOf(false) }
     val showCard = state.step == PhoneStep.Enter && remembered != null && !numberChosen
-    // On the code step Android's back returns to the number step (there is no change-number button); it waits while the code is checked.
+    // On the code step Android's back returns to the number step, as the change-number button does (D494); it waits while the code is checked.
     // The view that shows then is the one the person came from. On the number view with a remembered account back returns to
     // the card; with none nothing is intercepted, so back leaves the app.
     BackHandler(enabled = state.step != PhoneStep.Enter) {
@@ -203,6 +203,17 @@ fun PhoneScreen(
                     modifier = Modifier.testTag("desk-instead"),
                 )
             }
+            // Beside Android's back, as on Windows (D494, revising D412 for this screen).
+            OmniButton(
+                text = str(K.PHONE_CHANGE_NUMBER),
+                onClick = {
+                    code = ""
+                    vm.changeNumber()
+                },
+                variant = ButtonVariant.Secondary,
+                enabled = !state.busy,
+                modifier = Modifier.testTag("change-number"),
+            )
         }
     }
     if (forgetAsked && remembered != null) {

@@ -6937,3 +6937,27 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `docs/staging-deploy-1122`, PR #179: `110bdc38` the records, `4b3b576e` the first review's fix (the November 22 state in STATUS's summary), then the commit with the second review's fixes.
+
+## November 22, 2026 — Claude — D494: the change-number button is back on the Android code screen
+
+**Changed**
+- `apps/android/.../onboarding/PhoneScreen.kt`: the code step shows "שינוי מספר" / "Change number" (`phone.changeNumber`, test tag `change-number`) again as its last button, under "send again" or "verify at reception"; it clears the code and returns to the number step, and waits while a code is checked. Android's back keeps doing the same (D412).
+- `apps/android/.../onboarding/PhoneScreenTest.kt`: the D412 test now checks only Android's back; a new test checks the button (shown only on the code step, returns to the number step with the code cleared).
+- `docs/DECISIONS.md` (D494), `docs/superpowers/plans/2026-11-11-android-change-list.md` (L11 parked, L21 revised), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+- Not paired with Windows: its code screen already has the button (`auth/PhoneSignIn.tsx`, `backLabel={t('phone.changeNumber')}`), so nothing changes there.
+
+**Decision source**
+- The user's hand check of the Android change list, November 22, 2026: "we should feature the change number button on the android version as well" (D494); "Leave L11 until i maybe encounter it again". Through AskUserQuestion the same day the user kept D181/D463 ("Keep the same path (Recommended)": an unknown number reaches the code screen like any other) and D378 ("Keep it as it is": reception sign-in with its short code). The member's "no trainer assigned" answer: the user called it a test artifact ("a branch wont have members before staff in it"); the seed's sign-in trainer (050-970-0002) stays `invited` until his first sign-in, and the member's provider list (`app.member_provider_directory`, `routes/booking-read.ts`) offers only an active trainer. No product change.
+
+**Verification**
+- The new `PhoneScreenTest` case failed before the change (no node with tag `change-number`) and passed after it.
+- `bash scripts/android-gate.sh`: exit 0; 2657 unit tests, 0 failures; lint, debug APK, drift, Kotlin models, strings and calendar vectors ok.
+
+**Open questions**
+- None for this change. Slice 2 of the user's changes starts next, item by item.
+
+**Next action**
+- Pull request, `/code-review high`, a local run of ci.yml's steps, and the merge as the user decides (CI is blocked by billing).
+
+**Commit or PR**
+- Branch `fix/android-change-number`.
