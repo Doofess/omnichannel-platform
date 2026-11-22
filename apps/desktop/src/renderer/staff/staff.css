@@ -99,7 +99,8 @@
   justify-content: space-between;
   gap: var(--space-s);
 }
-.st-name-row > .st-name {
+.st-name-row > .st-name,
+.st-name-row > .st-meta {
   flex: 1;
   min-inline-size: 0;
 }

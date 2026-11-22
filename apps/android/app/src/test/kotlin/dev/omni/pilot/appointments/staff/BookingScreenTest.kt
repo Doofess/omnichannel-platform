@@ -1,6 +1,8 @@
 package dev.omni.pilot.appointments.staff
 
 import org.robolectric.shadows.ShadowDialog
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -37,6 +39,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import androidx.compose.runtime.mutableStateOf
 import org.junit.Rule
@@ -207,6 +210,8 @@ class BookingScreenTest {
         val change = rule.onNodeWithTag("member-change").getBoundsInRoot()
         assertTrue("name column width ${name.width}", name.width > 150.dp)
         assertTrue("change width ${change.width}", change.width < 150.dp)
+        rule.onNodeWithTag("member-change").assertContentDescriptionEquals(hebrew(K.APPOINTMENTS_MEMBER_CHANGE))
+        assertFalse(rule.onNodeWithTag("member-change").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text))
     }
 
     // ---- couples (plan 28b task 7)

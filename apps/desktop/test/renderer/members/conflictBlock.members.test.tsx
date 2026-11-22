@@ -8,7 +8,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { dialogOf, en, member, must, PROVIDERS, problem, TYPES } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+import { buttonByLabel, buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
 
 // After a VERSION_CONFLICT the extend expiry, free workout, reassign trainer and consultant dialogs wait for the read they
 // asked for: a press during that read, or after it failed, sends no write but reads again; the press after a successful
@@ -87,7 +87,8 @@ type Case = {
 
 const openBy = (where: (host: ParentNode) => ParentNode, button: string, title: string) => async (host: HTMLElement) => {
   await flush();
-  await press(where(host), button);
+  const pencil = ['Change trainer', 'Change assigned consultant'].includes(button) ? buttonByLabel(where(host), button) : buttonByText(where(host), button);
+  await click(must(pencil, `button ${button}`));
   await flush();
   return dlg(host, title);
 };

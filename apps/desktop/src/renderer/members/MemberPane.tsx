@@ -246,14 +246,18 @@ export function MemberPane({
       {sales?.seesHistory ? <PurchasesSummary branchId={branchId} role={role} memberId={member.id} powers={sales} /> : null}
 
       <section className="mp-section" data-testid="section-trainer">
-        <p className="mp-line">{trainer ? t('member.trainer', { name: trainer.display_name }) : t('member.noTrainer')}</p>
-        {canReassign ? <Button onClick={ask({ kind: 'reassign' })}>{t('reassign.action')}</Button> : null}
+        <div className="mp-first">
+          <p className="mp-line" data-testid="member-trainer">{trainer ? t('member.trainer', { name: trainer.display_name }) : t('member.noTrainer')}</p>
+          {canReassign ? <EditButton label={t('reassign.action')} data-testid="reassign-open" onClick={ask({ kind: 'reassign' })} /> : null}
+        </div>
         {canSeeConsultant ? (
           <>
-            <p className="mp-line" data-testid="member-consultant">
-              {consultant ? t('member.consultant', { name: consultant.display_name }) : t('member.noConsultant')}
-            </p>
-            <Button onClick={ask({ kind: 'consultant' })}>{t('consultant.action')}</Button>
+            <div className="mp-first">
+              <p className="mp-line" data-testid="member-consultant">
+                {consultant ? t('member.consultant', { name: consultant.display_name }) : t('member.noConsultant')}
+              </p>
+              <EditButton label={t('consultant.action')} data-testid="consultant-open" onClick={ask({ kind: 'consultant' })} />
+            </div>
           </>
         ) : null}
       </section>

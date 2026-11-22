@@ -49,6 +49,7 @@ import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.Screen
@@ -183,7 +184,11 @@ private fun Body(
                 modifier = Modifier.semantics { heading() }.testTag("appt-title"),
             )
             Text(dateText(JerusalemTime.localDate(appt.starts_at)), color = c.text)
-            Text(JerusalemTime.formatRange(appt.starts_at, appt.ends_at), color = c.text, style = LtrStyle)
+            // The length pencil ends the time row (the left in Hebrew); it shows under the old action's rule.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(JerusalemTime.formatRange(appt.starts_at, appt.ends_at), color = c.text, style = LtrStyle, modifier = Modifier.weight(1f))
+                if (DetailAction.Duration in appt.detailActions(viewer, vm.staff)) EditButton(str(K.DURATION_ACTION), onClick = vm::openDuration, modifier = Modifier.testTag("duration-open"))
+            }
         }
     }
     if (!look.cancelled) ColourOpenRow(appt, vm::openColour)
@@ -240,10 +245,8 @@ private fun Body(
                 str(K.HANDOFF_ACTION), onClick = { onHandoff(appt.id) }, variant = ButtonVariant.Secondary,
                 modifier = Modifier.testTag(MoveMode.Handoff.openTag),
             )
-            DetailAction.Duration -> OmniButton(
-                str(K.DURATION_ACTION), onClick = vm::openDuration, variant = ButtonVariant.Secondary,
-                modifier = Modifier.testTag("duration-open"),
-            )
+            DetailAction.Duration -> Unit // the pencil on the time row above
+
             DetailAction.Cancel -> OmniButton(
                 str(K.APPOINTMENTS_CANCEL_ACTION), onClick = vm::openCancel, variant = ButtonVariant.Danger,
                 modifier = Modifier.testTag("cancel-open"),

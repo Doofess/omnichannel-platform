@@ -101,3 +101,8 @@ export async function pasteInto(el: Element | null | undefined, text: string): P
 export function buttonByText(host: ParentNode, text: string): HTMLButtonElement | null {
   return [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) ?? null;
 }
+
+/** The round pencil buttons show no text: their accessible name is the label (D496). */
+export function buttonByLabel(host: ParentNode, label: string): HTMLButtonElement | null {
+  return host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+}

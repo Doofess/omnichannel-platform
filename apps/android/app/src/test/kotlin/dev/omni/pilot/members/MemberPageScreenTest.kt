@@ -1,6 +1,7 @@
 package dev.omni.pilot.members
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -104,6 +105,17 @@ class MemberPageScreenTest {
         rule.onNodeWithTag("member-consultant").assertTextContains(hebrew(K.MEMBER_CONSULTANT, "name" to "Gal"), substring = true)
         assertTrue(exists("reassign-open"))
         assertTrue(exists("consultant-open"))
+        for ((tag, key) in listOf("reassign-open" to K.REASSIGN_ACTION, "consultant-open" to K.CONSULTANT_ACTION)) {
+            rule.onNodeWithTag(tag).assertContentDescriptionEquals(hebrew(key))
+            assertFalse(rule.onNodeWithTag(tag).fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text))
+        }
+    }
+
+    @Test fun `the three pencils carry their own labels`() {
+        show(member = MemberPageFixtures.json(nameHe = "דנה", nameEn = "Dana", consultant = "c1"), me = meOther())
+        for (key in listOf(K.DETAILS_EDIT, K.REASSIGN_ACTION, K.CONSULTANT_ACTION)) {
+            assertEquals(hebrew(key), 1, rule.onAllNodes(hasContentDescription(hebrew(key))).fetchSemanticsNodes().size)
+        }
     }
 
     @Test fun `a trainer sees neither the consultant line nor the trainer buttons`() {

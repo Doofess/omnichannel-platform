@@ -106,6 +106,8 @@ describe('list', () => {
     expect(boss.querySelector('[data-testid="staff-roles"]')).toBeNull();
     expect(boss.querySelector('[data-testid="staff-remove"]')).toBeNull();
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')).not.toBeNull();
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')!.getAttribute('aria-label')).toBe('Change roles');
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')!.textContent).toBe('');
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-remove"]')).not.toBeNull();
   });
 

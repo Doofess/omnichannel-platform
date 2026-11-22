@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Package } from '@omni/api-contract';
 import { dialogOf, must } from '../appointments/bookFixtures';
-import { buttonByText, cleanup, click, stubMatchMedia } from '../helpers';
+import { buttonByLabel, buttonByText, cleanup, click, stubMatchMedia } from '../helpers';
 import { freezeToday, mountStanding, series } from './standingFixtures';
 
 // The member page's gates follow the acting role's permissions, not its name (plan 36, D335).
@@ -23,9 +23,9 @@ describe.each(['vice_manager', 'fitness_manager'] as const)('a %s on the member 
   it('offers reassign trainer, change consultant, counselling sale, expiry extension and standing for any trainer', async () => {
     const { host } = mountStanding(role, { own: 'S9', list: [series('sr1')], handlers });
     await vi.waitFor(() => expect(host.querySelector('[data-testid="section-standing"]')).not.toBeNull());
-    expect(text(host, 'section-trainer')).toContain('Change trainer');
-    expect(text(host, 'section-trainer')).toContain('Change assigned consultant');
-    expect(text(host, 'section-trainer')).toContain('Change assigned consultant');
+    expect(buttonByLabel(host, 'Change trainer')).not.toBeNull();
+    expect(buttonByLabel(host, 'Change assigned consultant')).not.toBeNull();
+    expect(buttonByLabel(host, 'Change assigned consultant')).not.toBeNull();
     expect(text(host, 'package-block-counselling')).toContain('Add a package');
     expect(text(host, 'package-block-personal')).toContain('Extend expiry');
     expect(text(host, 'section-standing')).toContain('Add a standing time');
@@ -43,9 +43,9 @@ describe.each(['vice_manager', 'fitness_manager'] as const)('a %s on the member 
 describe('the other roles keep their scope', () => {
   it('a consultant keeps change consultant and no reassign, expiry or standing', async () => {
     const { host } = mountStanding('consultant', { own: 'S9', list: [series('sr1')], handlers });
-    await vi.waitFor(() => expect(text(host, 'section-trainer')).toContain('Change assigned consultant'));
-    expect(text(host, 'section-trainer')).toContain('Change trainer');
-    expect(text(host, 'section-trainer')).toContain('Change assigned consultant');
+    await vi.waitFor(() => expect(buttonByLabel(host, 'Change assigned consultant')).not.toBeNull());
+    expect(buttonByLabel(host, 'Change trainer')).not.toBeNull();
+    expect(buttonByLabel(host, 'Change assigned consultant')).not.toBeNull();
     expect(text(host, 'package-block-personal')).not.toContain('Extend expiry');
     expect(host.querySelector('[data-testid="section-standing"]')).toBeNull();
   });

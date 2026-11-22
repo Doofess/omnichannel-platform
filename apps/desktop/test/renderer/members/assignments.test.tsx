@@ -6,7 +6,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { dialogOf, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+import { buttonByLabel, buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
 
 // Trainer and consultant reassignment: the phone's ReassignSheet and ConsultantSheet as dialogs (D124, D136, plan 21).
 beforeEach(() => stubMatchMedia(() => false));
@@ -56,7 +56,7 @@ async function typeArea(el: Element | null, value: string) {
 
 async function openReassign(host: ParentNode) {
   await flush();
-  await press(section(host, 'trainer'), 'Change trainer');
+  await click(must(buttonByLabel(section(host, 'trainer'), 'Change trainer'), 'Change trainer'));
   await flush();
   return dlg(host, 'Change trainer');
 }
@@ -113,7 +113,7 @@ describe('trainer reassignment', () => {
   it('a trainer sees no reassign', async () => {
     const { host } = mount('trainer');
     await flush();
-    expect(section(host, 'trainer').textContent).not.toContain('Change trainer');
+    expect(buttonByLabel(section(host, 'trainer'), 'Change trainer')).toBeNull();
   });
 
   it('a VERSION_CONFLICT keeps the dialog and its input, reloads, and the next press sends the new version', async () => {
@@ -159,7 +159,7 @@ describe('trainer reassignment', () => {
 describe('consultant change', () => {
   async function openConsultant(host: ParentNode) {
     await flush();
-    await press(section(host, 'trainer'), 'Change assigned consultant');
+    await click(must(buttonByLabel(section(host, 'trainer'), 'Change assigned consultant'), 'Change assigned consultant'));
     await flush();
     return dlg(host, 'Change assigned consultant');
   }
@@ -189,7 +189,7 @@ describe('consultant change', () => {
   it('a trainer sees no consultant change', async () => {
     const { host } = mount('trainer');
     await flush();
-    expect(section(host, 'trainer').textContent).not.toContain('Change assigned consultant');
+    expect(buttonByLabel(section(host, 'trainer'), 'Change assigned consultant')).toBeNull();
   });
 
   it('a VERSION_CONFLICT reloads the page member and keeps the dialog', async () => {

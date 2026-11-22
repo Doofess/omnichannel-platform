@@ -34,6 +34,7 @@ import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.OmniTextField
@@ -86,12 +87,10 @@ private fun PriceRow(p: PriceEntry, lang: Lang, editable: Boolean, onChange: () 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(itemText(p.kind.value, p.size, p.level), color = c.text, modifier = Modifier.weight(1f))
                 Text(formatNis(p.price_minor, lang), color = c.text, fontWeight = FontWeight.Bold)
+                if (editable) EditButton(str(K.PRICES_CHANGE), onClick = onChange, modifier = Modifier.testTag("price-change"))
             }
             if (editable) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OmniButton(str(K.PRICES_CHANGE), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("price-change"), icon = AppIcons.PencilSimple)
-                    OmniButton(str(K.PRICES_RETIRE), onClick = onRetire, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("price-retire"))
-                }
+                OmniButton(str(K.PRICES_RETIRE), onClick = onRetire, variant = ButtonVariant.Quiet, modifier = Modifier.fillMaxWidth().testTag("price-retire"))
             }
         }
     }

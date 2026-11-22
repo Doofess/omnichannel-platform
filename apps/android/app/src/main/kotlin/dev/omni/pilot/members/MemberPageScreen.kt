@@ -249,21 +249,21 @@ private fun TrainerSection(member: Member, gates: MemberGates, onReassign: () ->
     val c = LocalOmniColors.current
     Column(Modifier.fillMaxWidth().testTag("section-trainer"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val trainer = member.assigned_trainer
-        Text(
-            if (trainer != null) about(member, K.MEMBER_TRAINER, "name" to trainer.display_name) else about(member, K.MEMBER_NO_TRAINER),
-            color = c.text, modifier = Modifier.testTag("member-trainer"),
-        )
-        if (gates.canReassign) {
-            OmniButton(str(K.REASSIGN_ACTION), onClick = onReassign, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("reassign-open"))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (trainer != null) about(member, K.MEMBER_TRAINER, "name" to trainer.display_name) else about(member, K.MEMBER_NO_TRAINER),
+                color = c.text, modifier = Modifier.weight(1f).testTag("member-trainer"),
+            )
+            if (gates.canReassign) EditButton(str(K.REASSIGN_ACTION), onClick = onReassign, modifier = Modifier.testTag("reassign-open"))
         }
         if (gates.canSeeConsultant) {
             val consultant = member.assigned_consultant
-            Text(
-                if (consultant != null) about(member, K.MEMBER_CONSULTANT, "name" to consultant.display_name) else about(member, K.MEMBER_NO_CONSULTANT),
-                color = c.text, modifier = Modifier.testTag("member-consultant"),
-            )
-            if (gates.canChangeConsultant) {
-                OmniButton(str(K.CONSULTANT_ACTION), onClick = onConsultant, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("consultant-open"))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (consultant != null) about(member, K.MEMBER_CONSULTANT, "name" to consultant.display_name) else about(member, K.MEMBER_NO_CONSULTANT),
+                    color = c.text, modifier = Modifier.weight(1f).testTag("member-consultant"),
+                )
+                if (gates.canChangeConsultant) EditButton(str(K.CONSULTANT_ACTION), onClick = onConsultant, modifier = Modifier.testTag("consultant-open"))
             }
         }
     }

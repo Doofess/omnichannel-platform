@@ -83,12 +83,15 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                     </p>
                     {editable ? <EditButton label={t('details.edit')} data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)} /> : null}
                   </div>
-                  <p className="st-meta">
-                    {sortRoles(s.roles)
-                      .map((r) => tAbout(null, `account.role.${r}` as StringKey))
-                      .join(' · ')}
-                    {s.state === 'invited' ? <span className="st-invited"> · {t('staff.invited')}</span> : null}
-                  </p>
+                  <div className="st-name-row">
+                    <p className="st-meta">
+                      {sortRoles(s.roles)
+                        .map((r) => tAbout(null, `account.role.${r}` as StringKey))
+                        .join(' · ')}
+                      {s.state === 'invited' ? <span className="st-invited"> · {t('staff.invited')}</span> : null}
+                    </p>
+                    {editable ? <EditButton label={t('staff.changeRoles')} data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })} /> : null}
+                  </div>
                   {s.phone_e164 ? (
                     <bdi dir="ltr" className="st-phone">
                       {formatPhone(s.phone_e164)}
@@ -97,9 +100,6 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                 </div>
                 {editable ? (
                   <span className="st-actions">
-                    <Button variant="secondary" icon="edit" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
-                      {t('staff.changeRoles')}
-                    </Button>
                     {own || !mayRemove(s.roles, role) ? null : (
                       <Button variant="quiet" data-testid="staff-remove" onClick={() => setActing({ mode: 'remove', row: s })}>
                         {t('staff.remove')}
