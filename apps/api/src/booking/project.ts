@@ -108,6 +108,7 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
     }
     if (row.outside_branch_hours !== null) out['outside_branch_hours'] = row.outside_branch_hours;
     if (row.hours_revision !== null) out['hours_revision'] = row.hours_revision;
+    out['provider_access_off'] = row.provider_access_off;
   }
   return out;
 }

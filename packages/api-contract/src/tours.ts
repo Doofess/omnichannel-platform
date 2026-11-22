@@ -40,6 +40,8 @@ export const Tour = z.object({
   cancel_note: z.string().nullable(),
   /** Present on a confirmed tour: true when the branch hours now leave the tour outside them (D154). */
   outside_branch_hours: z.boolean().optional(),
+  /** D499: the tour is confirmed and its giver's access to the branch is off, so it can only be cancelled or handed to another receptionist. */
+  provider_access_off: z.boolean().optional(),
   created_by_name: z.string(),
   version: z.number().int(),
   allowed_actions: z.array(open(TOUR_ACTIONS)),

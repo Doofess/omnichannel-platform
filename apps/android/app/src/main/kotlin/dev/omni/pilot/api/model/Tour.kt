@@ -20,6 +20,7 @@ data class Tour(
     val cancel_reason: CancelReason?,
     val cancel_note: String?,
     val outside_branch_hours: Boolean? = null,
+    val provider_access_off: Boolean? = null,
     val created_by_name: String,
     val version: Int,
     val allowed_actions: List<TourAllowedAction>,

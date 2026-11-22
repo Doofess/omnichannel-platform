@@ -8118,6 +8118,9 @@
               "number",
               "string"
             ]
+          },
+          "provider_access_off": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -11990,6 +11993,9 @@
           "version": {
             "type": "integer"
           },
+          "taking_bookings": {
+            "type": "boolean"
+          },
           "provider_profiles": {
             "type": "array",
             "items": {
@@ -13455,6 +13461,9 @@
             ]
           },
           "outside_branch_hours": {
+            "type": "boolean"
+          },
+          "provider_access_off": {
             "type": "boolean"
           },
           "created_by_name": {

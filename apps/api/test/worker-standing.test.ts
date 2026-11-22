@@ -28,12 +28,15 @@ import { testApp } from './support/harness.js';
 
 // a stub for one occurrence: the real booker, except for (slot, date) pairs a test lists in `failOn`
 const failOn = vi.hoisted(() => new Set<string>());
+// a hook that runs just before the real booker for a (slot, date) pair: the test switches access off in the gap between the scan and the booking
+const beforeBooking = vi.hoisted(() => ({ run: null as null | ((key: string) => Promise<void>) }));
 vi.mock('../src/standing/occurrence.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/standing/occurrence.js')>();
   return {
     ...real,
-    bookStandingOccurrence: ((tx, slotId, date, opts) => {
+    bookStandingOccurrence: (async (tx, slotId, date, opts) => {
       if (failOn.has(`${slotId}:${date.toString()}`)) throw Object.assign(new Error('boom'), { code: 'XX001' });
+      if (beforeBooking.run !== null) await beforeBooking.run(`${slotId}:${date.toString()}`);
       return real.bookStandingOccurrence(tx, slotId, date, opts);
     }) satisfies typeof real.bookStandingOccurrence,
   };
@@ -93,6 +96,7 @@ async function newWorld(): Promise<World> {
 let w: World;
 beforeEach(async () => {
   failOn.clear();
+  beforeBooking.run = null;
   w = await newWorld();
 }, 60_000);
 
@@ -353,5 +357,61 @@ describe('queueStandingHoursNotices', () => {
     await queueStandingHoursNotices(wdb);
     await queueStandingHoursNotices(wdb);
     expect(await outboxCount('standing.occurrence_outside_hours')).toBe(1);
+  });
+});
+
+// D499: a trainer whose access to the branch is off gets no new occurrences; the dates stay unsettled, so they are booked
+// once access is back on.
+describe('a trainer whose access is off', () => {
+  const switchOff = () =>
+    owner`insert into app.staff_branch_access_off (organization_id, branch_id, staff_id)
+          values (${w.b.orgId}, ${w.b.branchId}, ${w.trainer.staffId})`;
+  const switchOn = () => owner`delete from app.staff_branch_access_off where staff_id = ${w.trainer.staffId}`;
+
+  it('creates_nothing_and_does_not_throw_then_books_the_future_dates_once_access_is_back_on', async () => {
+    await materialize(TUE);
+    await switchOff();
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await book(TUE)).toEqual({ booked: 0, skipped: 0, failed: 0 });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await occurrences()).toEqual([]); // nothing booked and no skip recorded, so nothing is settled
+    expect(await inbox('trainer', 'standing_occurrence_skipped')).toBe(0);
+
+    await switchOn();
+    // Monday Jan 12: the sessions of Jan 4 and 11 are past, Jan 18 and 25 are future
+    expect(await book('2027-01-12T08:00:00Z')).toEqual({ booked: 2, skipped: 0, failed: 0 });
+    expect(await dates()).toEqual(['2027-01-18', '2027-01-25']);
+  });
+
+  it('a_pass_through_runOnce_has_no_error_while_access_is_off', async () => {
+    await switchOff();
+    const result = await pass(TUE);
+    expect(result.errors).toEqual({});
+    expect(result.standing).toEqual({ booked: 0, skipped: 0, failed: 0 });
+    expect(await dates()).toEqual([]);
+  });
+
+  it('switched_off_between_the_scan_and_the_booking_is_not_a_failure_and_is_booked_later', async () => {
+    await materialize(TUE);
+    beforeBooking.run = async (key) => {
+      if (key === `${w.slotId}:2027-01-11`) await switchOff();
+    };
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      // Jan 4 books; Jan 11 meets the switch and is dropped quietly; Jan 18 and 25 are no longer due
+      expect(await book(TUE)).toEqual({ booked: 1, skipped: 0, failed: 0 });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await dates()).toEqual(['2027-01-04']);
+    beforeBooking.run = null;
+    await switchOn();
+    expect(await book(TUE)).toEqual({ booked: 3, skipped: 0, failed: 0 });
+    expect(await dates()).toEqual(MONDAYS);
   });
 });

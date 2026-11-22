@@ -13,7 +13,7 @@ export type DueRow = { slot_id: string; local_date: string; weekday: number; loc
  * series has that date and a slot with that local time, on a live or a retired slot: an edit retires and re-inserts
  * every slot, so keying settlement on the slot id would rebook a date the trainer cancelled by hand and retry an
  * earlier skip. The only exception is an occurrence whose appointment is in `reopen` (what this very transaction's
- * cancelFuture cancelled), which the new slot at that time books again. Periods are never archived, so the scan starts
+ * cancelFuture cancelled), which the new slot at that time books again. A series whose trainer's access to the branch is off is not due (D499). Periods are never archived, so the scan starts
  * at `today` (the local date): a past date can no longer be booked and would be rescanned on every pass. `branchId` and
  * `seriesId` narrow the scan (the worker passes the first for tests, the save path the second). The caller still
  * leaves out an occurrence whose start is not after now. Rows come in date, then local time, then slot id order, so on
@@ -41,6 +41,9 @@ export async function findDueOccurrences(
      and p.branch_id = s.branch_id and p.state in ('draft', 'published_locked') and p.ends_on > ${scope.today}::date
     cross join lateral generate_series(greatest(p.starts_on, s.books_from, ${scope.today}::date)::timestamp, (p.ends_on - 1)::timestamp, interval '1 day') as d(d)
     where s.state = 'active' and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid)
+      -- D499: nothing new for a trainer whose access to the branch is off; the dates stay unsettled, so they are due again
+      -- (and booked, if still in the future) once access is back on
+      and not exists (select 1 from app.staff_branch_access_off o where o.staff_id = s.trainer_staff_id and o.branch_id = s.branch_id)
       and (${seriesId}::uuid is null or s.id = ${seriesId}::uuid)
       and extract(dow from d.d)::int = sl.weekday
       and not exists (

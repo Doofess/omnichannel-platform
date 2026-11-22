@@ -44,6 +44,8 @@ export const Appointment = z.object({
   created_by: z.object({ actor_id: z.string(), role: z.string() }).optional(),
   outside_branch_hours: z.boolean().optional(),
   hours_revision: z.union([z.number(), z.string()]).optional(),
+  /** Staff only (D499): the appointment is confirmed and its provider's access to the branch is off, so it can only be cancelled or handed to another provider. */
+  provider_access_off: z.boolean().optional(),
 });
 export type Appointment = z.output<typeof Appointment>;
 
@@ -66,6 +68,8 @@ export const Provider = z.object({
   form_of_address: z.string().optional(),
   state: z.string().optional(),
   version: z.number().int().optional(),
+  /** A member's read only (D499): false while the assigned trainer's access to the branch is off, so nothing can be booked with them. */
+  taking_bookings: z.boolean().optional(),
   provider_profiles: z.array(
     z.object({ id: z.string(), branch_id: z.string(), kind: open(PROVIDER_KINDS), enabled: z.boolean() }),
   ),

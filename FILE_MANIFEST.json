@@ -80,8 +80,8 @@
     },
     {
       "path": "apps/api/src/booking/book.ts",
-      "bytes": 23300,
-      "sha256": "90d3c3e545ae1ee6e09d14e780d9da0ef3d5c17a13a4d9b17fd870b7eea93390"
+      "bytes": 22392,
+      "sha256": "56d62ef355d3fd7de458a6082d572700dd0fbf1740931ffe260fa4d39d5ff61a"
     },
     {
       "path": "apps/api/src/booking/cancel.ts",
@@ -95,13 +95,13 @@
     },
     {
       "path": "apps/api/src/booking/load.ts",
-      "bytes": 33709,
-      "sha256": "67cd08941a6312e0918e5de1dffad76bce062a12f2a0916020b16dbda13ff038"
+      "bytes": 36052,
+      "sha256": "8b657bfe5db15d795debbdba12e97092ae101b9ab44f754f6c9e0178ed0becd7"
     },
     {
       "path": "apps/api/src/booking/move.ts",
-      "bytes": 17911,
-      "sha256": "d2b9ee561aaa44a18f0b14d5bdbfcb90977eccbb782ac71857ed1d97f0c5ed85"
+      "bytes": 18646,
+      "sha256": "1a55d402ebcad463b5ad6804843caf4fcc06de15dcd07f9312d1ea0ab65e7245"
     },
     {
       "path": "apps/api/src/booking/overlap-token.ts",
@@ -110,8 +110,8 @@
     },
     {
       "path": "apps/api/src/booking/project.ts",
-      "bytes": 5717,
-      "sha256": "a7db0239ae26e01f5baf0b7c24c1cdd098adf0ec96d5b5c03b452c69eee0e88a"
+      "bytes": 6498,
+      "sha256": "48fb2ededc18fa8a8bfc41fd75041ec8f5586b7b035193384d319b5d26d90adb"
     },
     {
       "path": "apps/api/src/booking/whatsapp.ts",
@@ -185,8 +185,8 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 29389,
-      "sha256": "75c5191631cf5813ae01848527593ddd05879493f8db255a320da7fb08af5093"
+      "bytes": 30040,
+      "sha256": "58828f5676d877dcb58033d1e1819b5f920641270761064ee85712b1ae005ed1"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
@@ -305,8 +305,8 @@
     },
     {
       "path": "apps/api/test/booking-read.test.ts",
-      "bytes": 52691,
-      "sha256": "b794abf451e4d91baf84ec85fc9ecc61560a047a3e7ac7b4539245c615e03b41"
+      "bytes": 54278,
+      "sha256": "f643e2710cd4919eacb03adca4fc5e2d7dd74818ddd5417d887ac4baf5dfd621"
     },
     {
       "path": "apps/api/test/cancel.test.ts",
@@ -1420,13 +1420,13 @@
     },
     {
       "path": "apps/api/src/standing/due.ts",
-      "bytes": 3483,
-      "sha256": "d56ad928fdde084a55f6fdb91da1f66440d503c20311159c4f22190897bb4fd1"
+      "bytes": 3883,
+      "sha256": "7849541af3ae34435ee7461b8648ababc51d0c7975a26649ae2609510a61dfb6"
     },
     {
       "path": "apps/api/src/standing/occurrence.ts",
-      "bytes": 8328,
-      "sha256": "c990b095f4e912215aa67471088994a66f0901072b3c5c1222f5356e3a94095d"
+      "bytes": 8895,
+      "sha256": "3441099ea8819f650d68e15c76ec4b932988561d16ad1c92749b8ac7b0565aaa"
     },
     {
       "path": "apps/api/src/standing/series.ts",
@@ -1435,8 +1435,8 @@
     },
     {
       "path": "apps/api/src/worker/standing.ts",
-      "bytes": 3328,
-      "sha256": "833ec110c821b5cad8c7da6913d799f041ae0d2ddde7d68ffc72d18e5262671c"
+      "bytes": 3547,
+      "sha256": "0ae4e43f64aa937afdf6a0655f8a8180cba4a56d84e66530b9d630fe2ec54dfc"
     },
     {
       "path": "apps/api/test/auth-phone-closed.test.ts",
@@ -1470,8 +1470,8 @@
     },
     {
       "path": "apps/api/test/worker-standing.test.ts",
-      "bytes": 18091,
-      "sha256": "ed22f1fda5f9bd8a8e12dd77f34bc9b20ab2c890216d3dc31694f36766e9662c"
+      "bytes": 20970,
+      "sha256": "05c589e5541e6c6e049d1cdee3d37a16436479f24334d846ff6bc1a1cef6e187"
     },
     {
       "path": "docs/superpowers/plans/2026-10-22-mobile-foundation.md",

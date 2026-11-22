@@ -40,6 +40,7 @@ import {
   memberPackages,
   partnerActiveOn,
   partnerHasOverlap,
+  staffAccessOn,
   type CoupleRef,
   type Viewer,
   type MemberBusyRow,
@@ -187,6 +188,9 @@ export async function bookAppointment(
     if (profile === undefined || !profile.enabled || profile.state !== 'active' || !profile.granted) throw new DomainError('PROVIDER_UNAVAILABLE');
     profileId = profile.profile_id;
   }
+  // D499: nothing new is booked with a provider whose access to the branch is off. Answered here so that no availability or
+  // overlap refusal comes first; the database trigger is the final guard.
+  if (!(await staffAccessOn(tx, body.provider_staff_id, branchId))) throw new DomainError('PROVIDER_ACCESS_OFF');
 
   // ---- the assigned consultant (plan 21, ruling 6): a counselling meeting needs one, and another provider needs the
   // staff member's say-so. Judged under the member lock, after the member and provider checks and before funding.

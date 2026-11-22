@@ -321,6 +321,8 @@ export async function selectStaffProviders(
     sql`exists (select 1 from app.staff_role_grants g where g.staff_id = pp.staff_id and g.branch_id = pp.branch_id
                  and g.role = pp.provider_kind and g.revoked_at is null)`,
   ];
+  // D499: nobody whose access to the branch is off is offered
+  where.push(sql`app.staff_access_on(pp.staff_id, pp.branch_id)`);
   if (f.kind !== undefined) where.push(sql`pp.provider_kind = ${f.kind}`);
   if (f.trainerOnlyFor !== undefined) {
     // a member filter narrows trainer profiles to that member's current trainer; other kinds are not affected
@@ -333,6 +335,12 @@ export async function selectStaffProviders(
     where ${sql.join(where, sql` and `)}
     order by app.shown_name(sm.name_he, sm.name_en), sm.id, pp.provider_kind`);
   return [...rows];
+}
+
+/** D499: whether the staff member's access to the branch is on (the definer reads the table for any role). */
+export async function staffAccessOn(tx: Tx, staffId: string, branchId: string): Promise<boolean> {
+  const rows = await tx.execute<{ on: boolean }>(sql`select app.staff_access_on(${staffId}::uuid, ${branchId}::uuid) as "on"`);
+  return rows[0]?.on !== false;
 }
 
 export type DirectoryRow = {
@@ -581,6 +589,8 @@ export type AppointmentRow = {
   credit_partner_returned: boolean;
   outside_branch_hours: boolean | null;
   hours_revision: number | null;
+  /** D499: confirmed, and the provider's access to the branch is off (only staff read it). */
+  provider_access_off: boolean;
   /** The viewer's own colour overrides (plan 22): on this appointment, and on its type. Never another viewer's. */
   my_appointment_colour: ColourKey | null;
   my_type_colour: ColourKey | null;
@@ -648,6 +658,7 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
       case when app.ctx_role() <> 'member' and (app.role_in_manager_family(app.ctx_role()) or a.provider_staff_id = app.actor_staff_id())
            then (select s.hours_revision::int from app.branch_pilot_settings s
                   where s.organization_id = a.organization_id and s.branch_id = a.branch_id) end as hours_revision,
+      (a.status = 'confirmed' and not app.staff_access_on(a.provider_staff_id, a.branch_id)) as provider_access_off,
       uac.colour_key as my_appointment_colour, utc.colour_key as my_type_colour,
       umc.colour_key as my_member_colour, ucc.colour_key as my_couple_colour,
       coalesce(app.ctx_role() = ${ROLE.trainer} and a.provider_staff_id = app.actor_staff_id(), false) as viewer_gives

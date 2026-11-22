@@ -40,6 +40,8 @@ export type TourRow = {
   cancel_note: string | null;
   created_by_name: string | null;
   version: number;
+  /** D499: confirmed, and the giver's access to the branch is off. */
+  provider_access_off: boolean;
 };
 
 export type TourQuery = {
@@ -69,7 +71,8 @@ export async function selectTours(tx: Tx, q: TourQuery): Promise<TourRow[]> {
       t.attended, t.joined, t.joined_source, t.cancel_reason,
       case when e.erased then null else t.cancel_note end as cancel_note,
       (select app.shown_name(sm.name_he, sm.name_en) from app.staff_members sm where sm.id = t.created_by_staff_id) as created_by_name,
-      t.version::int as version
+      t.version::int as version,
+      (t.status = 'confirmed' and not app.staff_access_on(t.giver_staff_id, t.branch_id)) as provider_access_off
     from app.tours t
     cross join lateral (
       select (t.guest_erased_at is not null
@@ -134,6 +137,7 @@ export async function listGivers(tx: Tx, branchId: string): Promise<{ staff_id: 
     select sm.id::text as staff_id, app.shown_name(sm.name_he, sm.name_en) as display_name
     from app.staff_members sm
     where sm.state = 'active'
+      and app.staff_access_on(sm.id, ${branchId}::uuid)
       and exists (select 1 from app.staff_role_grants g
                    where g.staff_id = sm.id and g.branch_id = ${branchId}::uuid and g.role = ${ROLE.receptionist}
                      and g.can_write and g.revoked_at is null)

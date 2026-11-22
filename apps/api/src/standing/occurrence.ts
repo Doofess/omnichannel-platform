@@ -65,6 +65,12 @@ export async function bookStandingOccurrence(
   if (lock === undefined) throw new DomainError('NOT_FOUND');
   const at = { localDate: date, localTime: lock.local_time };
   if (lock.status !== 'ok') return { ...at, outcome: lock.status };
+  // D499: access switched off between the scan and now. Not a skip: nothing is recorded, so the date is due again once access
+  // is back on. The worker drops this quietly; the series-save path answers it to the manager.
+  const off = await tx.execute<{ off: boolean }>(sql`
+    select exists (select 1 from app.staff_branch_access_off o
+                    where o.staff_id = ${lock.provider_staff_id}::uuid and o.branch_id = ${lock.branch_id}::uuid) as off`);
+  if (off[0]?.off === true) throw new DomainError('PROVIDER_ACCESS_OFF');
 
   const slot: StandingSlot = {
     weekday: localDate.dayOfWeek % 7,
