@@ -165,7 +165,8 @@ data class BookingState(
      * in expired packages (D142); never added when it is already among the reasons. Nobody can book without a credit (D311).
      */
     val notices: List<String> get() {
-        val list = reasons.map { fundingRef(it, counselling) }.toMutableList()
+        // While the form shows the consultant part, its banner already says a consultant is needed (issue 48).
+        val list = reasons.filterNot { needsConsultant && it == "CONSULTANT_REQUIRED" }.map { fundingRef(it, counselling) }.toMutableList()
         val noType = memberFirst && member != null && typeOptions.isNotEmpty() && typeOptions.all { it.block != null }
         val code = noCreditCode(credit ?: if (noType) member?.credit else null) // no type is set when none is usable: the personal count
         if (member != null && (credit?.available == 0 || noType) && code !in reasons) list += fundingRef(code, counselling)
