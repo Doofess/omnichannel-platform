@@ -27,6 +27,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 |---|---|---|
 | W1 | WhatsApp logo on "Send code" / "Send again", button colour unchanged (user's message, 2026-11-22) | built (D495), waiting for the user's check |
 | W2 | A refused code send explains the wait: the same number again within its minute, and Android's other waits (user's hand check, 2026-11-22) | built (D497), waiting for the user's check |
+| W3 | "I got the code" on the already-sent number step returns to the code already sent, while it is valid (user's hand check, 2026-11-22) | built (D498), waiting for the user's check |
 | S01 | Edit buttons become a round yellow pencil | built (D496), waiting for the user's check |
 | S02 | Branch manager and above disable or re-enable a staff account (disabled: no sign-in at all); new accounts start enabled | open |
 | S03 | Staff in several branches: choose the branch at sign-in; sign-ins and revocations kept per branch | open |
