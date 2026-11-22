@@ -151,7 +151,15 @@ fun PhoneScreen(
         }
         // A reception sign-in whose finish failed closes its ticket and leaves its error on the desk model.
         (state.error ?: desk.error)?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
-        if (countdownRunning) {
+        if (state.alreadySent && countdownRunning) {
+            MutedText(str(K.PHONE_ALREADY_SENT, "seconds" to state.countdownSeconds), Modifier.testTag("already-sent"))
+        } else if (countdownRunning && state.step == PhoneStep.Enter) {
+            // A refused send on the number step (the card's too): the wait in minutes, as on Windows.
+            MutedText(
+                str(K.AUTH_CODE_RATE_LIMITED, "count" to maxOf(1, (state.countdownSeconds + 59) / 60)),
+                Modifier.testTag("rate-limited"),
+            )
+        } else if (countdownRunning) {
             MutedText(str(K.COMMON_TRY_AGAIN_IN, "seconds" to state.countdownSeconds), Modifier.testTag("countdown"))
         }
         if (showCard) {

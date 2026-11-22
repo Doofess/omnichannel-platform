@@ -47,6 +47,7 @@ export const he: Record<StringKey, HeEntry> = {
   'phone.verify': 'אימות',
   'phone.resend': 'שליחה חוזרת', // verbatim
   'phone.changeNumber': 'שינוי מספר', // verbatim
+  'phone.alreadySent': 'כבר נשלח קוד למספר הזה. אפשר לבקש קוד חדש בעוד {seconds} שנ׳',
   'phone.deskInstead': 'לא קיבלת קוד? אימות בקבלה',
   'phone.wrongCode': g(
     'הקוד שגוי. נסה שוב.',

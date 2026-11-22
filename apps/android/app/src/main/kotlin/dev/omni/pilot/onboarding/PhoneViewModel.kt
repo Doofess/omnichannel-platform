@@ -74,6 +74,8 @@ data class PhoneState(
     val busy: Boolean = false,
     /** Codes sent to [phone] on this sign-in attempt (D461). */
     val sends: Int = 0,
+    /** D497: the server refused a send to the number a code already went to; the screen explains the wait ([countdownSeconds]). */
+    val alreadySent: Boolean = false,
 ) {
     /** D461: "send again" until a second code went to this number. */
     val resendOffered: Boolean get() = step == PhoneStep.Code && sends < 2
@@ -109,7 +111,7 @@ class PhoneViewModel(
         _numberChosen.value = chosen
     }
 
-    private val countdown = Countdown(scope, clock) { s -> _state.update { it.copy(countdownSeconds = s) } }
+    private val countdown = Countdown(scope, clock) { s -> _state.update { it.copy(countdownSeconds = s, alreadySent = it.alreadySent && s > 0) } }
     private val inFlight = AtomicBoolean(false)
 
     // A verify answer that may have been lost (or a sign-in that failed after the server spent the code) makes the
@@ -142,7 +144,7 @@ class PhoneViewModel(
             val body = SignInCodeBody(phone_e164 = e164, install_id = installationId(), locale = locale, client = Client.android)
             val issued = calls.run("start:$e164") { key -> api.signInStartCode(body, Mutation(key)) }
             answerLost = false
-            _state.update { it.copy(step = PhoneStep.Code, phone = e164, challengeId = issued.challenge_id, sends = if (it.phone == e164) it.sends + 1 else 1) }
+            _state.update { it.copy(step = PhoneStep.Code, phone = e164, challengeId = issued.challenge_id, alreadySent = false, sends =if (it.phone == e164) it.sends + 1 else 1) }
             countdown.start(secondsUntil(issued.resend_after, clock()))
         } catch (e: CancellationException) {
             throw e
@@ -153,7 +155,11 @@ class PhoneViewModel(
                 // (the number screen) still waits.
                 e is ApiProblem && e.code == "RATE_LIMITED" && _state.value.step == PhoneStep.Code && _state.value.phone == e164 ->
                     _state.update { it.copy(sends = maxOf(it.sends + 1, 2)) }
-                e is ApiProblem && e.code == "RATE_LIMITED" -> countdown.start(retryAfter(e))
+                // D497: on the number step, a number a code already went to says so while the wait runs.
+                e is ApiProblem && e.code == "RATE_LIMITED" -> {
+                    if (_state.value.phone == e164 && _state.value.sends >= 1) _state.update { it.copy(alreadySent = true) }
+                    countdown.start(retryAfter(e))
+                }
                 e is ApiProblem && e.code == "PHONE_INVALID" -> _state.update { it.copy(phoneError = "PHONE_INVALID") }
                 else -> _state.update { it.copy(error = errorRef(e)) }
             }
@@ -226,6 +232,6 @@ class PhoneViewModel(
     fun changeNumber() {
         answerLost = false
         countdown.stop()
-        _state.update { it.copy(step = PhoneStep.Enter, challengeId = null, error = null, phoneError = null) }
+        _state.update { it.copy(step = PhoneStep.Enter, challengeId = null, error = null, phoneError = null, alreadySent = false) }
     }
 }

@@ -145,6 +145,33 @@ describe('phone sign-in', () => {
     expect(buttonByText(host, RECEPTION)).not.toBeNull();
   });
 
+  it('a_refused_send_to_the_number_a_code_just_went_to_explains_the_wait (D497)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const { host, auth } = await mount(shortWait());
+    await sendCode(host);
+    await click(buttonByText(host, 'Change number'));
+    auth.signInStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429, { retryAfterSeconds: 42 }));
+    await sendCode(host);
+    const line = () => host.querySelector('[data-testid="already-sent"]');
+    const send = () => host.querySelector<HTMLButtonElement>('.auth-actions .btn-primary');
+    expect(line()?.textContent).toBe('A code was already sent to this number. You can ask for a new one in 42 s');
+    expect(send()!.disabled).toBe(true);
+    expect(host.textContent).not.toContain('Too many attempts');
+    await wait(10_000);
+    expect(line()?.textContent).toContain('in 32 s');
+    await wait(32_000);
+    expect(line()).toBeNull();
+    expect(send()!.disabled).toBe(false);
+  });
+
+  it('a_refused_send_to_a_number_never_sent_to_keeps_the_too_many_attempts_text', async () => {
+    const { host, auth } = await mount();
+    auth.signInStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429, { retryAfterSeconds: 42 }));
+    await sendCode(host);
+    expect(host.textContent).toContain('Too many attempts');
+    expect(host.querySelector('[data-testid="already-sent"]')).toBeNull();
+  });
+
   it('another_number_starts_over', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     const { host } = await mount(shortWait());
