@@ -5,9 +5,7 @@ import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.changeStaffRoles
 import dev.omni.pilot.api.createStaff
-import dev.omni.pilot.api.deactivateStaff
 import dev.omni.pilot.api.model.CreateStaffBody
-import dev.omni.pilot.api.model.DeactivateStaffBody
 import dev.omni.pilot.api.model.StaffRoleInput
 import dev.omni.pilot.api.model.StaffRolesBody
 import dev.omni.pilot.api.model.StaffRow
@@ -29,10 +27,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-enum class StaffMode { Add, Roles, Remove }
+enum class StaffMode { Add, Roles }
 
 /**
- * What a staff window holds. [row] is the person as last read (roles and remove; after a conflict it is the winner's row).
+ * What a staff window holds. [row] is the person as last read (roles; after a conflict it is the winner's row).
  * [selected] are the chosen role names. [confirming] is the second step. [error] is an
  * errorRef. [dead] says the window can no longer succeed (the error stays, Confirm is off). [done] is the catalog key of the
  * feedback text once the write went through.
@@ -71,13 +69,12 @@ private val DEAD = setOf("ROLE_GRANT_FORBIDDEN", "LAST_OWN_MANAGER_ROLE", NOT_FO
 private sealed interface StaffWrite {
     class Add(val body: CreateStaffBody) : StaffWrite
     class Roles(val id: String, val body: StaffRolesBody) : StaffWrite
-    class Remove(val id: String, val body: DeactivateStaffBody) : StaffWrite
 }
 
 /**
- * The window that adds a staff member, changes their roles or removes them from the branch (port of the desktop
- * `StaffWindow`, D332-D334, D278): a form, then a confirmation step ([next]), then the send ([confirm]). Change and remove
- * carry a required reason (sent trimmed) and the version of the row as last read.
+ * The window that adds a staff member or changes their roles (port of the desktop
+ * `StaffWindow`, D332-D334, D278): a form, then a confirmation step ([next]), then the send ([confirm]). Change roles
+ * carries a required reason (sent trimmed) and the version of the row as last read.
  *
  * It is one intent ([ConfirmedWrite]): after a dropped connection another press resends the same body under the same key; an
  * edit, or any answer from the server, makes a new one. [onStale] reads the list again and returns it. `PHONE_INVALID` and
@@ -142,14 +139,12 @@ class StaffWindowModel(
             when (w) {
                 is StaffWrite.Add -> api.createStaff(acting.branchId, acting.role, w.body, m)
                 is StaffWrite.Roles -> api.changeStaffRoles(acting.branchId, w.id, acting.role, w.body, m)
-                is StaffWrite.Remove -> api.deactivateStaff(acting.branchId, w.id, acting.role, w.body, m)
             }
         },
         onSuccess = {
             val text = when (mode) {
                 StaffMode.Add -> K.FEEDBACK_STAFF_ADDED
                 StaffMode.Roles -> K.FEEDBACK_STAFF_ROLES_CHANGED
-                StaffMode.Remove -> K.FEEDBACK_STAFF_REMOVED
             }
             Feedback.show(text)
             // The list shows the write: read it again (a failure here only leaves the list as it was).
@@ -181,7 +176,7 @@ class StaffWindowModel(
 
     /** Switches a role chip. A locked chip, or a role that is not shown, does not switch. */
     fun toggle(role: String) {
-        if (mode == StaffMode.Remove || role !in shownRoles() || role in locked()) return
+        if (role !in shownRoles() || role in locked()) return
         edit { s -> s.copy(rolesError = false, selected = sortRoles(if (role in s.selected) s.selected - role else s.selected + role)) }
     }
 
@@ -236,12 +231,6 @@ class StaffWindowModel(
                 if (reason.isEmpty()) return null
                 val (add, remove) = roleDiff(cur.roles, s.selected)
                 StaffWrite.Roles(cur.staff_id, StaffRolesBody(add.map { StaffRoleInput.valueOf(it) }, remove.map { StaffRoleInput.valueOf(it) }, reason, cur.version))
-            }
-            StaffMode.Remove -> {
-                val cur = s.row ?: return null
-                val reason = s.reason.trim()
-                if (reason.isEmpty()) return null
-                StaffWrite.Remove(cur.staff_id, DeactivateStaffBody(reason, cur.version))
             }
         }
     }

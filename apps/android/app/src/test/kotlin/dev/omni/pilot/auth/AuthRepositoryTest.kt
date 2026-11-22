@@ -108,6 +108,28 @@ class AuthRepositoryTest {
         assertTrue(repo.sessionEnded.value)
     }
 
+    @Test fun `STAFF_ACCESS_OFF ends the session with the access-off reason, SESSION_REVOKED with the revoked one`() {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        assertEquals(SessionEndReason.Revoked, repo.endReason.value)
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "STAFF_ACCESS_OFF"))
+        assertTrue(repo.sessionEnded.value)
+        assertEquals(SessionEndReason.AccessOff, repo.endReason.value)
+        repo.consumeSessionEnded()
+        assertFalse(repo.sessionEnded.value)
+        assertEquals(SessionEndReason.Revoked, repo.endReason.value)
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(401, "SESSION_REVOKED"))
+        assertEquals(SessionEndReason.Revoked, repo.endReason.value)
+    }
+
+    @Test fun `endForAccessOff signs out locally and raises the notice with the access-off reason`() = runBlocking {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.endForAccessOff()
+        assertTrue(repo.sessionEnded.value)
+        assertEquals(SessionEndReason.AccessOff, repo.endReason.value)
+        assertEquals(SessionStatus.NotAuthenticated, gateway.status.value)
+    }
+
     @Test fun `notice_when_the_kit_drops_the_session`() {
         gateway.status.value = SessionStatus.Authenticated("u1")
         assertFalse(repo.sessionEnded.value)

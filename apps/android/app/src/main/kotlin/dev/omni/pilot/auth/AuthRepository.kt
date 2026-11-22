@@ -35,11 +35,16 @@ class AuthRepository(
     private val _sessionEnded = MutableStateFlow(false)
 
     /**
-     * True once the server ended the session (a `SESSION_REVOKED` or `UNAUTHENTICATED` answer, or the kit dropping a
+     * True once the server ended the session (a `SESSION_REVOKED`, `STAFF_ACCESS_OFF` or `UNAUTHENTICATED` answer, or the kit dropping a
      * refresh the server rejected); the sign-in screen shows its notice and calls [consumeSessionEnded]. A sign-out
      * the person asked for never sets it, and neither does a cold start without a session.
      */
     val sessionEnded: StateFlow<Boolean> = _sessionEnded.asStateFlow()
+
+    private val _endReason = MutableStateFlow(SessionEndReason.Revoked)
+
+    /** Why [sessionEnded] was raised; read with it. Back to [SessionEndReason.Revoked] once the notice is consumed. */
+    val endReason: StateFlow<SessionEndReason> = _endReason.asStateFlow()
 
     private val endMutex = Mutex()
 
@@ -87,6 +92,21 @@ class AuthRepository(
 
     fun consumeSessionEnded() {
         _sessionEnded.value = false
+        _endReason.value = SessionEndReason.Revoked
+    }
+
+    /**
+     * `/me` says this branch's staff access is off and there is no member part (D499): the session ends with the
+     * access-off notice, whatever the stored token still says. Nothing to end when there is no session.
+     */
+    suspend fun endForAccessOff() {
+        endMutex.withLock {
+            val status = gateway.sessionStatus.first()
+            if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return
+            _endReason.value = SessionEndReason.AccessOff
+            _sessionEnded.value = true
+            endLocally()
+        }
     }
 
     /** Tells the server this installation signed out (best effort), then ends the local session whatever the answer. */
@@ -114,6 +134,7 @@ class AuthRepository(
                 // still loading from storage has nothing to end, and its stored copy may be valid.
                 val status = gateway.sessionStatus.first()
                 if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return@withLock
+                _endReason.value = endReasonOf(p.code)
                 _sessionEnded.value = true
                 endLocally()
             }

@@ -76,6 +76,9 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
         val eligibility = state.eligibility
         when {
             state.noTrainer -> MutedText(str(K.APPOINTMENTS_TRAINER_MISSING), Modifier.testTag("book-no-trainer"))
+            // The assigned trainer's access is off (D499): no times, only the reason.
+            state.provider?.taking_bookings == false ->
+                MutedText(str(K.BOOKING_TRAINER_UNAVAILABLE, "name" to state.provider!!.display_name), Modifier.testTag("book-trainer-unavailable"))
             state.typeOptions.isNotEmpty() && state.typeOptions.all { it.block != null } ->
                 Banner(resolveError(noCreditCode(state.credit), ctx), modifier = Modifier.testTag("book-ineligible"))
             eligibility == null -> Unit

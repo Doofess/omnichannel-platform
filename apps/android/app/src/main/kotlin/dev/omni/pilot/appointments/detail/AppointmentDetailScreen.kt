@@ -195,6 +195,10 @@ private fun Body(
             }
         }
     }
+    // The provider's access to the branch is off (D499): only a cancel or a hand-off is left, so say so near the top.
+    if (staff && appt.provider_access_off == true) {
+        MutedText(str(K.APPOINTMENTS_PROVIDER_ACCESS_OFF, "name" to appt.provider.display_name.orEmpty()), Modifier.testTag("appt-provider-off"))
+    }
     if (!look.cancelled) ColourOpenRow(appt, vm::openColour)
     if (look.cancelled) Text(str(K.APPOINTMENTS_CANCELLED), color = c.text, modifier = Modifier.testTag("appt-cancelled"))
     if (appt.history) MutedText(str(K.APPOINTMENTS_HISTORY_TAG))

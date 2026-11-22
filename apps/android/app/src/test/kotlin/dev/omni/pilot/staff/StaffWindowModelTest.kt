@@ -55,7 +55,6 @@ class StaffWindowModelTest {
     }
 
     private val roles = "$STAFF/s2/roles"
-    private val remove = "$STAFF/s2/deactivate"
 
     // ---- add ----
 
@@ -307,57 +306,5 @@ class StaffWindowModelTest {
         assertEquals(1, stale)
         m.press()
         assertEquals(1, fake.requestsTo("POST", roles).size)
-    }
-
-    // ---- remove ----
-
-    @Test fun `remove needs a reason, confirms, then sends reason and version only`() = runBlocking {
-        fake.on("POST", remove, Answer.ok(StaffFixtures.row("s2", 12, "Avi Cohen", emptyList(), state = "disabled", version = 2)))
-        val m = model(StaffMode.Remove)
-        m.next()
-        assertTrue(m.state.value.reasonError)
-        assertFalse(m.state.value.confirming)
-        m.setReason(" Left the gym ")
-        m.next()
-        assertTrue(m.state.value.confirming)
-        m.press()
-        val b = body(remove)
-        assertEquals(setOf("reason", "expected_version"), b.keys)
-        assertEquals("Left the gym", b["reason"]!!.jsonPrimitive.content)
-        assertEquals(K.FEEDBACK_STAFF_REMOVED, Feedback.message.value)
-        assertEquals(K.FEEDBACK_STAFF_REMOVED, m.state.value.done)
-    }
-
-    @Test fun `LAST_OWN_MANAGER_ROLE shows its text and turns Confirm off`() = runBlocking {
-        fake.on("POST", remove, Answer.problem(409, "LAST_OWN_MANAGER_ROLE"))
-        val m = model(StaffMode.Remove)
-        m.setReason("r")
-        m.next()
-        m.press()
-        assertEquals("LAST_OWN_MANAGER_ROLE", m.state.value.error)
-        assertTrue(m.state.value.dead)
-        assertEquals(1, stale)
-        m.press()
-        assertEquals(1, fake.requestsTo("POST", remove).size)
-    }
-
-    @Test fun `NOT_FOUND turns Confirm off and reloads the list`() = runBlocking {
-        fake.on("POST", remove, Answer.problem(404, "NOT_FOUND"))
-        val m = model(StaffMode.Remove)
-        m.setReason("r")
-        m.next()
-        m.press()
-        assertTrue(m.state.value.dead)
-        assertEquals(1, stale)
-    }
-
-    @Test fun `a row that is no longer there opens dead and sends nothing`() = runBlocking {
-        val m = model(StaffMode.Remove, row = null)
-        assertTrue(m.state.value.dead)
-        assertEquals("NOT_FOUND", m.state.value.error)
-        m.setReason("r")
-        m.next()
-        m.press()
-        assertEquals(0, fake.requests.size)
     }
 }

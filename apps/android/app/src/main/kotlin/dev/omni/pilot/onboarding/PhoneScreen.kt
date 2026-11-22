@@ -48,7 +48,7 @@ private const val CODE_LENGTH = 6
 
 /**
  * S-02, the signed-out screen. Enter a phone number, receive a six-digit WhatsApp code and verify it. [sessionEnded]
- * shows the "you were signed out" notice until a code is sent ([onNoticeSeen]). The line under the field points to
+ * shows the "you were signed out" notice (the access-off one when [accessOff], D499) until a code is sent ([onNoticeSeen]). The line under the field points to
  * reception and the screen has no branch links (D456). With a [remembered] account the number step shows its card
  * instead of the field until the person picks the field (D455); the card's tap
  * sends the code like "Send code", and its x asks to forget the entry ([onForgetRemembered]). On the code step
@@ -60,6 +60,7 @@ fun PhoneScreen(
     sessionEnded: Boolean,
     onNoticeSeen: () -> Unit,
     modifier: Modifier = Modifier,
+    accessOff: Boolean = false,
     remembered: RememberedAccount? = null,
     onForgetRemembered: suspend () -> Unit = {},
 ) {
@@ -115,7 +116,7 @@ fun PhoneScreen(
             )
         }
         if (sessionEnded) {
-            Banner(str(K.AUTH_SESSION_ENDED_REVOKED), tone = BannerTone.Info, modifier = Modifier.testTag("session-ended"))
+            Banner(str(if (accessOff) K.AUTH_SESSION_ENDED_ACCESS_OFF else K.AUTH_SESSION_ENDED_REVOKED), tone = BannerTone.Info, modifier = Modifier.testTag("session-ended"))
         }
         desk.notice?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("desk-notice")) }
         if (showCard && remembered != null) {

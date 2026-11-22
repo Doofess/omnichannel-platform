@@ -340,11 +340,13 @@ private fun Routed(services: AppServices) {
                         DeskSignInScreen(desk)
                     } else {
                         val sessionEnded by services.auth.sessionEnded.collectAsState()
+                        val endReason by services.auth.endReason.collectAsState()
                         val remembered by services.remembered.account.collectAsState()
                         PhoneScreen(
                             phone,
                             sessionEnded,
                             onNoticeSeen = services.auth::consumeSessionEnded,
+                            accessOff = endReason == dev.omni.pilot.auth.SessionEndReason.AccessOff,
                             remembered = remembered,
                             onForgetRemembered = services.remembered::forget,
                         )

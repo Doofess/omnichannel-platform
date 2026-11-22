@@ -44,6 +44,7 @@ fun rolePermissions(role: ActingRole): Set<String> {
         "standing.manage_any" to FAMILY,
         "branch.hours_and_info" to noFitness,
         "staff.admin" to noFitness,
+        "staff.access" to setOf(ActingRole.manager, ActingRole.area_manager, ActingRole.chain_admin),
         "staff.grant_branch_manager" to setOf(ActingRole.area_manager, ActingRole.chain_admin),
         "tours.read" to FAMILY + r,
         "tours.manage_own" to setOf(r),

@@ -15,17 +15,19 @@ object StaffFixtures {
         ActingContext(fake.api, "b1", role, RequestFixtures.me(role, staffId, *adminPermissions(role)))
 
     private fun adminPermissions(role: ActingRole): Array<String> = when (role) {
-        ActingRole.manager, ActingRole.vice_manager -> arrayOf("staff.admin")
-        ActingRole.area_manager, ActingRole.chain_admin -> arrayOf("staff.admin", "staff.grant_branch_manager")
+        ActingRole.vice_manager -> arrayOf("staff.admin")
+        ActingRole.manager -> arrayOf("staff.admin", "staff.access")
+        ActingRole.area_manager, ActingRole.chain_admin -> arrayOf("staff.admin", "staff.grant_branch_manager", "staff.access")
         else -> emptyArray()
     }
 
     /** One staff row as the server sends it. */
-    fun row(id: String, number: Int, name: String, roles: List<String>, state: String = "active", phone: String? = "+972501234567", version: Int = 1, nameHe: String? = null, nameEn: String? = null, gender: String? = null, birthDate: String? = null): String =
+    fun row(id: String, number: Int, name: String, roles: List<String>, state: String = "active", phone: String? = "+972501234567", version: Int = 1, nameHe: String? = null, nameEn: String? = null, gender: String? = null, birthDate: String? = null, access: String? = null): String =
         """{"staff_id":"$id","staff_number":$number,"display_name":"$name","phone_e164":${if (phone == null) "null" else "\"$phone\""},"state":"$state",""" +
             """"roles":[${roles.joinToString(",") { "\"$it\"" }}],"version":$version""" +
             (if (nameHe != null) ""","name_he":"$nameHe"""" else "") + (if (nameEn != null) ""","name_en":"$nameEn"""" else "") +
-            (if (gender != null) ""","gender":"$gender"""" else "") + (if (birthDate != null) ""","birth_date":"$birthDate"""" else "") + "}"
+            (if (gender != null) ""","gender":"$gender"""" else "") + (if (birthDate != null) ""","birth_date":"$birthDate"""" else "") +
+            (if (access != null) ""","access":"$access"""" else "") + "}"
 
     fun list(vararg rows: String): Answer = Answer.ok("""{"staff":[${rows.joinToString(",")}]}""")
 }

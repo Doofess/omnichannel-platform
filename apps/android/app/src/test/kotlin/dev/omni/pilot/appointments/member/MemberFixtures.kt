@@ -66,8 +66,8 @@ object MemberFixtures {
     fun type(id: String = "t1", kind: String = "trainer_session") =
         """{"id":"$id","branch_id":"b1","kind":"$kind","name_he":"אימון","name_en":"Session","color":"blue","default_duration_minutes":60,"enabled":true,"version":1}"""
 
-    fun provider(id: String = "s1", name: String = "Noa") =
-        """{"id":"$id","display_name":"$name","provider_profiles":[{"id":"p1","branch_id":"b1","kind":"trainer","enabled":true}]}"""
+    fun provider(id: String = "s1", name: String = "Noa", takingBookings: Boolean? = null) =
+        """{"id":"$id","display_name":"$name",${if (takingBookings == null) "" else "\"taking_bookings\":$takingBookings,"}"provider_profiles":[{"id":"p1","branch_id":"b1","kind":"trainer","enabled":true}]}"""
 
     fun start(startsAt: String, state: String = "published_locked") =
         """{"starts_at":"$startsAt","state":"$state","period_id":"p1","window_id":"w1"}"""

@@ -136,6 +136,8 @@ private fun TourFacts(t: Tour) {
         MutedText(str(K.TOURS_ERASED), Modifier.testTag("tour-erased"))
     }
     MutedText(str(K.TOURS_GIVER) + ": " + t.giver_name)
+    // The giver's access to the branch is off (D499): the tour can only be cancelled or handed to another giver.
+    if (t.provider_access_off == true) MutedText(str(K.APPOINTMENTS_PROVIDER_ACCESS_OFF, "name" to t.giver_name), Modifier.testTag("tour-provider-off"))
     if (t.outside_branch_hours == true) Text(str(K.APPOINTMENTS_OUTSIDE_HOURS), color = c.text, fontWeight = FontWeight.Bold)
     t.cancel_reason?.let { r ->
         val key = when (r.value) {

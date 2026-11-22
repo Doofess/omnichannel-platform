@@ -23,10 +23,12 @@ import dev.omni.pilot.appointments.staff.ToursFixtures
 import dev.omni.pilot.appointments.staff.ToursFixtures.BASE
 import dev.omni.pilot.appointments.staff.ToursFixtures.GIVERS
 import dev.omni.pilot.appointments.staff.ToursFixtures.tour
+import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
+import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -428,6 +430,16 @@ class TourDetailTest {
         val vm = vm(me, role)
         rule.setOmni(lang) { TourDetailScreen(vm) }
         rule.waitUntil(5_000) { exists("tour-detail-time") || exists("tour-gone") }
+    }
+
+    @Test fun `a tour with an off giver shows the warning with the giver's name, and an ordinary one does not`() {
+        show(tour(providerAccessOff = true))
+        rule.onNodeWithTag("tour-provider-off").assertTextEquals(hebrew(K.APPOINTMENTS_PROVIDER_ACCESS_OFF, "name" to "Dana R"))
+    }
+
+    @Test fun `no giver warning when the giver is on`() {
+        show(tour())
+        assertFalse(exists("tour-provider-off"))
     }
 
     @Test fun `the buttons follow allowed_actions, and there is no call button`() {

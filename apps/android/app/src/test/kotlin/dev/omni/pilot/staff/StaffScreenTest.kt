@@ -4,6 +4,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -82,14 +84,12 @@ class StaffScreenTest {
         assertTrue(within("staff-row-s2", hebrew(K.STAFF_INVITED)))
         assertTrue(within("staff-row-s1", hebrew(K.STAFF_YOU)))
         assertFalse(shown("Avi Cohen " + hebrew(K.STAFF_YOU)))
-        // Review Focus 3: a vice manager has no Change roles or Remove on a row holding manager; the own row has no Remove.
+        // Review Focus 3: a vice manager has no Change roles on a row holding manager; and, holding no staff.access, no access switch anywhere (D499).
         assertTrue(exists("staff-row-s9"))
         assertFalse(rule.onAllNodes(hasTestTag("staff-roles") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
-        assertFalse(rule.onAllNodes(hasTestTag("staff-remove") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
+        assertFalse(exists("staff-access-switch"))
         inRow("s1", "staff-roles").assertExists().assertContentDescriptionEquals(hebrew(K.STAFF_CHANGE_ROLES))
         assertFalse(inRow("s1", "staff-roles").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text))
-        assertFalse(rule.onAllNodes(hasTestTag("staff-remove") and hasAnyAncestor(hasTestTag("staff-row-s1"))).fetchSemanticsNodes().isNotEmpty())
-        inRow("s2", "staff-remove").assertExists()
     }
 
     @Test fun `a long list composes only the rows near the window until scrolled to`() {
@@ -102,13 +102,16 @@ class StaffScreenTest {
         rule.onNodeWithTag("staff-row-x1").assertDoesNotExist()
     }
 
-    @Test fun `a branch manager sees Change roles but no Remove on a row holding manager`() {
+    @Test fun `a branch manager sees Change roles but no access switch on a row holding manager or on the own row`() {
         fake.on("GET", STAFF, list)
         show(ActingRole.manager)
         rule.waitUntil(5_000) { exists("staff-row-s9") }
         inRow("s9", "staff-roles").assertExists()
-        assertFalse(rule.onAllNodes(hasTestTag("staff-remove") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
-        inRow("s2", "staff-remove").assertExists()
+        assertFalse(rule.onAllNodes(hasTestTag("staff-access-switch") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
+        assertFalse(rule.onAllNodes(hasTestTag("staff-access-switch") and hasAnyAncestor(hasTestTag("staff-row-s1"))).fetchSemanticsNodes().isNotEmpty())
+        inRow("s2", "staff-access-switch").assertExists()
+        assertTrue(within("staff-row-s2", hebrew(K.STAFF_ACCESS_LABEL)))
+        assertFalse("no Remove from branch any more", exists("staff-remove"))
     }
 
     @Test fun `role labels about another person are neutral even for a feminine viewer`() {
@@ -222,23 +225,72 @@ class StaffScreenTest {
         assertEquals(K.FEEDBACK_STAFF_ROLES_CHANGED, Feedback.message.value)
     }
 
-    @Test fun `remove needs a reason and LAST_OWN_MANAGER_ROLE turns Confirm off`() {
+    private val accessUrl = "$STAFF/s2/access"
+    private val futureUrl = "$STAFF/s2/future-appointments"
+
+    @Test fun `turning access off loads the count, asks, and sends OFF with the row version on the danger button`() {
         fake.on("GET", STAFF, list)
-        fake.on("POST", "$STAFF/s2/deactivate", Answer.problem(409, "LAST_OWN_MANAGER_ROLE"))
+        fake.on("GET", futureUrl, Answer.ok("""{"count":3}"""))
+        fake.on("PUT", accessUrl, Answer.ok(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 2, access = "off")))
         show(ActingRole.manager)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
-        inRow("s2", "staff-remove").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("staff-dialog") }
-        tap("staff-next")
-        rule.waitUntil(5_000) { shown(hebrew(K.COMMON_REASON_REQUIRED)) }
-        assertFalse(exists("staff-summary"))
-        type("staff-reason", "Left")
-        tap("staff-next")
-        rule.waitUntil(5_000) { exists("staff-summary") }
-        tap("staff-confirm")
-        rule.waitUntil(5_000) { exists("staff-error") }
-        rule.waitUntil(5_000) { runCatching { rule.onNodeWithTag("staff-confirm").assertIsNotEnabled() }.isSuccess }
-        assertEquals(1, fake.requestsTo("POST", "$STAFF/s2/deactivate").size)
+        inRow("s2", "staff-access-switch").assertIsOn().performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-access-dialog") }
+        assertTrue(within("staff-access-dialog", hebrew(K.STAFF_ACCESS_CONFIRM_TITLE, "name" to "Avi Cohen")))
+        assertTrue(within("staff-access-dialog", hebrew(K.STAFF_ACCESS_CONFIRM_BODY)))
+        assertTrue(within("staff-access-dialog", hebrew(K.STAFF_ACCESS_CONFIRM_FUTURE, "count" to "3")))
+        assertEquals("nothing sent before the button", 0, fake.requestsTo("PUT", accessUrl).size)
+        tap("staff-access-turn-off")
+        rule.waitUntil(5_000) { !exists("staff-access-dialog") }
+        val sent = fake.requestsTo("PUT", accessUrl).single().body
+        assertTrue(sent, sent.contains("\"access\":\"off\"") && sent.contains("\"expected_version\":1"))
+    }
+
+    @Test fun `a count that fails to load still opens the dialog, without the count line`() {
+        fake.on("GET", STAFF, list)
+        fake.on("GET", futureUrl, Answer.problem(500, "INTERNAL"))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-access-switch").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-access-dialog") }
+        assertTrue(within("staff-access-dialog", hebrew(K.STAFF_ACCESS_CONFIRM_BODY)))
+        assertFalse(exists("staff-access-future"))
+        tap("staff-access-cancel")
+        rule.waitUntil(5_000) { !exists("staff-access-dialog") }
+        assertEquals(0, fake.requestsTo("PUT", accessUrl).size)
+    }
+
+    @Test fun `an off row is tagged and its switch is off, and turning it on sends ON at once with no dialog`() {
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 4, access = "off")))
+        fake.on("PUT", accessUrl, Answer.ok(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 5)))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        assertTrue(within("staff-row-s2", hebrew(K.STAFF_ACCESS_OFF_TAG)))
+        inRow("s2", "staff-access-switch").assertIsOff().performScrollTo().performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("PUT", accessUrl).isNotEmpty() }
+        assertFalse(exists("staff-access-dialog"))
+        assertEquals(0, fake.requestsTo("GET", futureUrl).size)
+        assertTrue(fake.requestsTo("PUT", accessUrl).single().body.contains("\"access\":\"on\""))
+    }
+
+    @Test fun `an on row has no tag`() {
+        fake.on("GET", STAFF, list)
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        assertFalse(exists("staff-access-tag"))
+    }
+
+    @Test fun `a refused write shows the server's message above the list`() {
+        fake.on("GET", STAFF, list)
+        fake.on("GET", futureUrl, Answer.ok("""{"count":0}"""))
+        fake.on("PUT", accessUrl, Answer.problem(409, "VERSION_CONFLICT"))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-access-switch").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-access-dialog") }
+        tap("staff-access-turn-off")
+        rule.waitUntil(5_000) { exists("staff-access-error") }
+        assertTrue(rule.onAllNodes(hasTestTag("staff-access-error") and hasText(Strings.errorMessage("VERSION_CONFLICT", StringContext(Lang.he, Form.slash))!!)).fetchSemanticsNodes().isNotEmpty())
     }
 
     // ---- sign out of all devices and the number change (plan P2, Task 6) ----
