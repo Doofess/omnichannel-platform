@@ -6879,3 +6879,33 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `fix/issue-165-close`: `a8d1156` plan, `dabe529` D493, `e7c5264` Windows effect, `cbbfc3e` API tests, `9a45b4f` PhotoPicker, `91c795b` draft wiring test, then the documents commit.
+
+## November 22, 2026 — Claude — Issue #48 closed: the walkthrough gaps seen on the phone and on Windows
+
+**Changed**
+- Windows: `appointments/ConsultantDialog.tsx` is titled "בחירת יועץ" (`booking.chooseConsultant`) for a member without a consultant and "שינוי יועץ קבוע" (`consultant.action`) otherwise, as the phone's `ConsultantModel.titleKey` does. `appointments/MemberSearch.tsx`: the first edit after a pick drops the results read before it and reads them again, even when the same term is typed back, so a member picked again after a consultant was assigned in the booking form comes with that consultant. Only a pick's own write-back skips the search. Tests: `consultantReread.test.tsx` (the title both ways), `pieces.test.tsx` (a search after a pick's write-back; a second pick gets the new copy) and `feedback.test.tsx` (a first assignment's window title).
+- Android: `appointments/staff/BookingViewModel.kt`: `BookingState.notices` leaves out the server's `CONSULTANT_REQUIRED` while the form shows the consultant part, whose banner already says it; the reason stays among the notices when the picked member already shows a consultant. Two cases in `BookingViewModelTest.kt`.
+- `docs/walkthroughs/followups-28/32-*.png` to `38-*.png`: the hand-check screenshots. `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source**
+- Closing #48 in this batch: the user's request of November 21, 2026 (the open issues in order, one PR each), with the standing answer for merges (a local run of ci.yml's steps, then the admin bypass). The hand checks and the three fixes are Claude's: they make the two apps match (D431) under D245's consultant rule. No new decision row.
+
+**Verification**
+- Hand checks, local stack only (`VERIFY_MODE=dev`, code 123456, nothing sent, synthetic seed, which now has members without a consultant), a counselling meeting with consultant ליאור חדד:
+  - Emulator: for a member without a consultant the window is titled "בחירת יועץ" (32); after the assignment the form read the member again, the consultant part went and the note named the new consultant (33). The "צריך לבחור יועץ קבוע לפני קביעת ייעוץ כושר." notice showed twice before the fix (in the consultant part and among the notices) and once after it, seen as the manager for member 050-971-0011 (34). Inbox: an unread notice opened is read at once (35), and its `read_at` was set in the database.
+  - Windows (a local build driven by Playwright `_electron`, as the vice manager): before the fixes the window said "שינוי יועץ קבוע" for a first assignment, and picking member 050-971-0009 again after the assignment showed the consultant notice again. After them: "בחירת יועץ" (36), and the second pick shows no notice (37). Inbox, as the consultant: the opened row was read at once and the unread count went from 3 to 2 (38). Windows already showed the consultant notice once.
+- Desktop Vitest: 110 files, 1611 tests passed. The two new `MemberSearch` tests failed with the fix taken out (the file was restored from a copy afterwards). Android: the staff booking test package passed.
+- `bash scripts/android-gate.sh` exit 0: 2656 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- `npx -y pnpm@12.4.1 typecheck` exit 0.
+- On this PC, debug builds from the workspace kept compiling the emulator defaults (`http://10.0.2.2:8787`, an empty pilot branch) whatever `OMNI_*` values were set, even with `--no-configuration-cache`, `--no-build-cache` and `:app:clean`, so the reinstalled app stopped at "החשבון ממתין לאישור". Gradle read the values during configuration (a temporary print in `build.gradle.kts`, removed), yet `BuildConfig.java` was written with the defaults, last at a time after the task had run. The Kotlin LSP's own Gradle daemon (`intellij-server.exe`) was running and came back after its process was stopped. The same command in a copy of `apps/android` outside the repository (without its `.gradle` and `build` folders) built the right values, and that APK was used for the last emulator check. Not established which of the two is the cause.
+
+**Open questions**
+- Copy seen, not changed (existing copy is not reworded without the user): the assignment's success note says "הוחלף" also for a first assignment; a seeded request note says "אימון חינם", where the fixed term is "אימון מתנה" (seed text, not app copy); a notice template writes "ל-" before Hebrew names.
+- The debug-build trap above: `scripts/android-device.sh` may install an app that cannot reach the API while the Kotlin LSP is running; a check of the built values in the script would catch it.
+
+**Next action**
+- Pull request, `/code-review high`, a local run of ci.yml's steps and the merge by admin bypass; then a comment on #48 and close it. That ends the batch the user asked for on November 21, 2026.
+- Staging still lacks `20261121000600_gender_clear_form` until the next `/staging-deploy`.
+
+**Commit or PR**
+- Branch `docs/issue-48-walkthrough`: `f2476b32` Windows, `028ae4b7` Android, then the documents commit.
