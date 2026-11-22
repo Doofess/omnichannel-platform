@@ -49,6 +49,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_phone text;
+  v_locked_phone text;
   v_state text;
   v_staff uuid;
   v_branch uuid;
@@ -132,6 +133,16 @@ BEGIN
 
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || v_phone, 0));
 
+  -- The phone was read before the lock: read it again, so a change that committed while this statement waited is not
+  -- judged against the old number.
+  SELECT s.phone_e164, s.state INTO v_locked_phone, v_state FROM app.staff_members s WHERE s.id = v_staff;
+  IF v_locked_phone IS DISTINCT FROM v_phone THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'VERSION_CONFLICT';
+  END IF;
+  IF v_state = 'disabled' THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+
   IF TG_TABLE_NAME = 'staff_role_grants' THEN
     -- The grant is not in the pool while this staff member's access to the branch is off.
     IF NOT app.staff_access_on(v_staff, v_branch) THEN
@@ -188,6 +199,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_phone text;
+  v_locked_phone text;
   v_active boolean;
   v_hidden timestamptz;
 BEGIN
@@ -197,15 +209,26 @@ BEGIN
   SELECT m.phone_e164 INTO v_phone
     FROM app.member_records m
    WHERE m.id = p_member AND m.organization_id = app.ctx_org() AND m.branch_id = app.ctx_branch();
-  IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM app.staff_members s
-                               WHERE s.id = p_staff AND s.organization_id = app.ctx_org()) THEN
+  IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_FOUND';
   END IF;
 
-  -- The lock order of the phone paths: the phone lock, then the member row.
+  -- The lock order of the phone paths: the phone lock, then the member row. The phone was read before the lock, so it is
+  -- read again after it.
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || v_phone, 0));
-  SELECT m.active, m.hidden_at INTO v_active, v_hidden
+  SELECT m.phone_e164, m.active, m.hidden_at INTO v_locked_phone, v_active, v_hidden
     FROM app.member_records m WHERE m.id = p_member FOR UPDATE;
+  IF v_locked_phone IS DISTINCT FROM v_phone THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'VERSION_CONFLICT';
+  END IF;
+
+  -- The staff member is the person who takes the number: a staff row of this organization with the card's phone. (A
+  -- person whose grants are all in other branches is the one a first grant here is about to bring in, so the branch of
+  -- their grants is not asked.)
+  IF NOT EXISTS (SELECT 1 FROM app.staff_members s
+                  WHERE s.id = p_staff AND s.organization_id = app.ctx_org() AND s.phone_e164 = v_phone) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_FOUND';
+  END IF;
   IF v_hidden IS NOT NULL THEN
     RETURN;
   END IF;
@@ -227,7 +250,8 @@ REVOKE ALL ON FUNCTION app.member_hide_for_staff(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.member_hide_for_staff(uuid, uuid) TO app_api;
 
 -- 6. Restore a hidden card. The card comes back as it was and stays inactive. Every package that had not expired when the
--- pause began (expires_on on or after the hidden local date) moves later by the paused days (Asia/Jerusalem dates).
+-- pause began (expires_on on or after the hidden local date) moves later by the paused days (Asia/Jerusalem dates); a
+-- couples purchase moves as a whole, both rows.
 -- Returns the days added. The guard checks the number against the staff pool when hidden_at is cleared, so a card whose
 -- number is staff again is refused with PHONE_IS_STAFF and nothing is written.
 CREATE FUNCTION app.member_restore(p_member uuid) RETURNS integer
@@ -236,6 +260,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_phone text;
+  v_locked_phone text;
   v_hidden timestamptz;
   v_from date;
   v_days integer;
@@ -252,7 +277,10 @@ BEGIN
   END IF;
 
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || v_phone, 0));
-  SELECT m.hidden_at INTO v_hidden FROM app.member_records m WHERE m.id = p_member FOR UPDATE;
+  SELECT m.phone_e164, m.hidden_at INTO v_locked_phone, v_hidden FROM app.member_records m WHERE m.id = p_member FOR UPDATE;
+  IF v_locked_phone IS DISTINCT FROM v_phone THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'VERSION_CONFLICT';
+  END IF;
   IF v_hidden IS NULL THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_FOUND';
   END IF;
@@ -268,12 +296,22 @@ BEGIN
     -- here, so the guard sees no acting role for this statement only and the acting role is put back straight after.
     v_acting := pg_catalog.current_setting('app.acting_role', true);
     PERFORM pg_catalog.set_config('app.acting_role', '', true);
+    -- A couples purchase (two rows with one couple_purchase_id) has one expiry (D218; a deferred check refuses two), and
+    -- its couples sessions cannot be booked while one partner is hidden, so it pauses as a whole: the partner's row of
+    -- every couples purchase shifted here moves by the same days, whether the partner's own card is hidden or not. One
+    -- statement, so the subquery sees the dates before the shift.
     UPDATE app.workout_packages p
        SET expires_on = p.expires_on + v_days
      WHERE p.organization_id = app.ctx_org()
        AND p.branch_id = app.ctx_branch()
-       AND p.member_id = p_member
-       AND p.expires_on >= v_from;
+       AND p.expires_on >= v_from
+       AND (p.member_id = p_member
+            OR (p.couple_purchase_id IS NOT NULL
+                AND EXISTS (SELECT 1 FROM app.workout_packages o
+                             WHERE o.organization_id = p.organization_id
+                               AND o.couple_purchase_id = p.couple_purchase_id
+                               AND o.member_id = p_member
+                               AND o.expires_on >= v_from)));
     PERFORM pg_catalog.set_config('app.acting_role', COALESCE(v_acting, ''), true);
   END IF;
 
@@ -997,3 +1035,148 @@ BEGIN
   RETURN QUERY SELECT v_req.id, v_account;
 END
 $$;
+
+-- 16. Only app.member_hide_for_staff and app.member_restore write hidden_at and hidden_staff_id. app_api has UPDATE on the
+-- table and the other guards judge only active, the membership date, the admission state and the couple link, so this one
+-- refuses, for app_api, an INSERT that carries a hidden card and an UPDATE that changes either column. The two definer
+-- functions run as the owner (current_user is not app_api there). Same pattern as guard_staff_card: SECURITY INVOKER,
+-- judged on current_user.
+CREATE FUNCTION app.guard_member_hidden() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user = 'app_api' THEN
+    IF TG_OP = 'INSERT' THEN
+      IF NEW.hidden_at IS NOT NULL OR NEW.hidden_staff_id IS NOT NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'FORBIDDEN';
+      END IF;
+    ELSIF NEW.hidden_at IS DISTINCT FROM OLD.hidden_at OR NEW.hidden_staff_id IS DISTINCT FROM OLD.hidden_staff_id THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'FORBIDDEN';
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION app.guard_member_hidden() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.guard_member_hidden() TO app_api;
+CREATE TRIGGER member_records_hidden_guard
+  BEFORE INSERT OR UPDATE OF hidden_at, hidden_staff_id ON app.member_records
+  FOR EACH ROW EXECUTE FUNCTION app.guard_member_hidden();
+
+-- 17. app.member_partner() as in 20261117000100, plus: a hidden partner is left out, so the visible member is not shown
+-- the name of a card that is hidden.
+CREATE OR REPLACE FUNCTION app.member_partner()
+RETURNS TABLE (couple_id uuid, member_id uuid, display_name text)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT c.id, p.id, app.shown_name(cu.name_he, cu.name_en)
+    FROM app.couples c
+    JOIN app.member_records p
+      ON p.organization_id = c.organization_id AND p.branch_id = c.branch_id
+     AND p.id = CASE WHEN c.member_a = app.actor_member_id() THEN c.member_b ELSE c.member_a END
+    JOIN app.customers cu ON cu.organization_id = p.organization_id AND cu.id = p.customer_id
+   WHERE app.actor_member_id() IS NOT NULL
+     AND c.organization_id = app.ctx_org() AND c.branch_id = app.ctx_branch()
+     AND c.unlinked_at IS NULL
+     AND p.hidden_at IS NULL
+     AND app.actor_member_id() IN (c.member_a, c.member_b)
+$$;
+
+-- D500 review: app.set_my_details as in 20261120000200, plus: a card the account is bound to is skipped
+-- while it is hidden, so a person who has become staff does not write details into the hidden client card or its customer
+-- row (the customer of a visible card, here or in another branch, is still written). The comment below is the original's.
+-- The details form (D464): writes every live customer of the account's member bindings and every active staff row of the
+-- account (ruling 2), a home address to staff rows only, sets details_confirmed_at and returns the account's new version.
+-- A first form (details_confirmed_at null, read under the account lock) overwrites every record. A reopened form (confirmed
+-- once, a record lacks a detail) only fills what is empty: name_he, name_en, gender and birth_date keep the value a record
+-- has (COALESCE of the stored value and the parameter), while email and the home address stay the person's own to change.
+-- The reopened gender is written by a statement of its own that reaches only rows without a gender, so a record that keeps
+-- its gender fires neither gender trigger; a record that gains one moves the account's form of address as usual.
+-- Not audited (ruling 8). A birth date after today in Asia/Jerusalem is DETAILS_INVALID; the other values meet the CHECKs.
+CREATE OR REPLACE FUNCTION app.set_my_details(p_name_he text, p_name_en text, p_gender text, p_birth_date date, p_email text,
+                                   p_home_address text)
+RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_account   uuid := app.ctx_account();
+  v_today     date := (pg_catalog.now() AT TIME ZONE 'Asia/Jerusalem')::date;
+  v_confirmed boolean;
+  v_version   bigint;
+BEGIN
+  IF v_account IS NULL OR NOT app.actor_session_ok() THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED';
+  END IF;
+  IF p_birth_date IS NOT NULL AND p_birth_date > v_today THEN
+    RAISE EXCEPTION 'DETAILS_INVALID';
+  END IF;
+
+  -- The account row first (lock order), then the person rows.
+  SELECT a.details_confirmed_at IS NOT NULL INTO v_confirmed FROM app.app_accounts a WHERE a.id = v_account FOR UPDATE;
+  IF NOT EXISTS (SELECT 1 FROM app.staff_members sm WHERE sm.account_id = v_account AND sm.state = 'active')
+     AND NOT EXISTS (SELECT 1
+                       FROM app.member_auth_bindings b
+                       JOIN app.member_records m
+                         ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+                      WHERE b.account_id = v_account AND b.revoked_at IS NULL AND m.hidden_at IS NULL) THEN
+    RAISE EXCEPTION 'NOT_FOUND';
+  END IF;
+
+  IF v_confirmed THEN
+    UPDATE app.customers c
+       SET name_he = COALESCE(c.name_he, p_name_he), name_en = COALESCE(c.name_en, p_name_en),
+           birth_date = COALESCE(c.birth_date, p_birth_date), email = p_email
+      FROM (SELECT DISTINCT m.organization_id, m.customer_id
+              FROM app.member_auth_bindings b
+              JOIN app.member_records m
+                ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+             WHERE b.account_id = v_account AND b.revoked_at IS NULL AND m.hidden_at IS NULL) t
+     WHERE c.organization_id = t.organization_id AND c.id = t.customer_id;
+
+    UPDATE app.customers c
+       SET gender = p_gender
+      FROM (SELECT DISTINCT m.organization_id, m.customer_id
+              FROM app.member_auth_bindings b
+              JOIN app.member_records m
+                ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+             WHERE b.account_id = v_account AND b.revoked_at IS NULL AND m.hidden_at IS NULL) t
+     WHERE c.organization_id = t.organization_id AND c.id = t.customer_id
+       AND c.gender IS NULL AND p_gender IS NOT NULL;
+
+    UPDATE app.staff_members sm
+       SET name_he = COALESCE(sm.name_he, p_name_he), name_en = COALESCE(sm.name_en, p_name_en),
+           birth_date = COALESCE(sm.birth_date, p_birth_date), email = p_email, home_address = p_home_address
+     WHERE sm.account_id = v_account AND sm.state = 'active';
+
+    UPDATE app.staff_members sm
+       SET gender = p_gender
+     WHERE sm.account_id = v_account AND sm.state = 'active' AND sm.gender IS NULL AND p_gender IS NOT NULL;
+  ELSE
+    UPDATE app.customers c
+       SET name_he = p_name_he, name_en = p_name_en, gender = p_gender, birth_date = p_birth_date, email = p_email
+      FROM (SELECT DISTINCT m.organization_id, m.customer_id
+              FROM app.member_auth_bindings b
+              JOIN app.member_records m
+                ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+             WHERE b.account_id = v_account AND b.revoked_at IS NULL AND m.hidden_at IS NULL) t
+     WHERE c.organization_id = t.organization_id AND c.id = t.customer_id;
+
+    UPDATE app.staff_members sm
+       SET name_he = p_name_he, name_en = p_name_en, gender = p_gender, birth_date = p_birth_date, email = p_email,
+           home_address = p_home_address
+     WHERE sm.account_id = v_account AND sm.state = 'active';
+  END IF;
+
+  UPDATE app.app_accounts a
+     SET details_confirmed_at = pg_catalog.now()
+   WHERE a.id = v_account
+  RETURNING a.version INTO v_version;
+  RETURN v_version;
+END
+$$;
+REVOKE ALL ON FUNCTION app.set_my_details(text, text, text, date, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.set_my_details(text, text, text, date, text, text) TO app_api;
+

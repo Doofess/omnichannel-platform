@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { asApi, asApiRaw, connect, expectRule, owner } from './support/db.js';
 import {
   type Branch,
+  assignTrainer,
   deskReference,
+  linkCouple,
   managerActor,
   nextClientNumber,
   operatorActor,
@@ -13,10 +15,12 @@ import {
   seedAuthUser,
   seedBranch,
   seedBranchIn,
+  seedCouplesPackage,
   seedImportBatch,
   seedMember,
   seedMemberActor,
   seedPackage,
+  seedProvider,
   seedStaff,
   seedStaffActor,
   seedVerifiedActor,
@@ -296,7 +300,11 @@ describe('phone pools: what a hidden card loses', () => {
 
     expect(await probe()).toEqual({ id: actor.memberId, ok: true, member: actor.memberId });
 
-    await hide(a, actor.memberId, await seedStaff(a.orgId)); // a staff member with another phone, so only the member side is under test
+    // The staff member has the number but no grant; a person with no live grant is sign-in eligible as staff, so the
+    // staff row is disabled and only the member side is under test.
+    const taker = await seedStaff(a.orgId, phone);
+    await hide(a, actor.memberId, taker);
+    await owner`update app.staff_members set state = 'disabled' where id = ${taker}`;
     expect(await probe()).toEqual({ id: null, ok: false, member: undefined });
 
     await restore(a, actor.memberId);
@@ -321,7 +329,7 @@ describe('phone pools: a hidden card is not a sign-in either', () => {
     const phone = randomPhone();
     const { memberId } = await seedMember(a, { phone });
     await registerPhone(a, memberId);
-    await hide(a, memberId, await seedStaff(a.orgId));
+    await hide(a, memberId, await seedStaff(a.orgId, phone));
     const actor = await seedVerifiedActor(phone);
     const answer = await admit(a, actor);
     expect(answer.state).toBe('pending');
@@ -336,7 +344,7 @@ describe('phone pools: a hidden card is not a sign-in either', () => {
     await registerPhone(a, memberId);
     const actor = await seedVerifiedActor(phone);
     expect((await admit(a, actor)).state).toBe('admitted');
-    await hide(a, memberId, await seedStaff(a.orgId));
+    await hide(a, memberId, await seedStaff(a.orgId, phone));
     const hidden = await admit(a, actor);
     expect(hidden.state).toBe('pending');
     expect(hidden.member_id).toBeUndefined();
@@ -349,7 +357,7 @@ describe('phone pools: a hidden card is not a sign-in either', () => {
     const phone = randomPhone();
     const { memberId } = await seedMember(a, { phone });
     await registerPhone(a, memberId);
-    await hide(a, memberId, await seedStaff(a.orgId));
+    await hide(a, memberId, await seedStaff(a.orgId, phone));
     const staff = await seedStaffActor(a, 'receptionist', { write: true });
     const { digest } = deskReference();
     const pickup = createHash('sha256').update(randomBytes(32)).digest();
@@ -406,7 +414,7 @@ describe('phone pools: a hidden card is not a sign-in either', () => {
     const [approved] = await owner`select state from app.desk_verification_requests where id = ${requestId}`;
     expect(approved?.['state']).toBe('approved');
 
-    await hide(a, memberId, await seedStaff(a.orgId));
+    await hide(a, memberId, await seedStaff(a.orgId, phone));
     const newAccount = await seedAuthUser();
     await expectRule(
       asApiRaw((tx) => tx`select * from app.desk_sign_in_bind(${pickup}, ${newAccount}::uuid)`),
@@ -546,5 +554,362 @@ describe('phone pools: concurrent registration and staff create of one phone', (
     await on.c`commit`;
     await expectRule(registering, 'PHONE_IS_STAFF');
     await reg.c`rollback`;
+  });
+});
+
+// Review fixes ------------------------------------------------------------------------------------------------------
+
+/** A session that holds the phone lock, so a competing phone path parks on it. */
+async function parkedPhoneLock(phone: string) {
+  const holder = await session();
+  await holder.c`select pg_advisory_xact_lock(hashtextextended('phone:' || ${phone}::text, 0))`;
+  return holder;
+}
+
+/** A trainer of the branch with a provider profile, so trainees can be assigned to them. */
+const trainerOf = async (b: Branch): Promise<string> => (await seedProvider(b, 'trainer')).staffId;
+
+/** Runs `fn` in an API transaction and exposes the backend pid, so a test can wait for it to block. */
+function inApiTx<T>(ctx: Parameters<typeof asApi>[0], fn: (tx: postgres.TransactionSql) => Promise<T>) {
+  const box: { pid: number | null } = { pid: null };
+  const result = start(
+    asApi(ctx, async (tx) => {
+      const [r] = await tx`select pg_backend_pid() as pid`;
+      box.pid = r?.['pid'] as number;
+      return fn(tx);
+    }),
+  );
+  const pid = async (): Promise<number> => {
+    for (let i = 0; i < 200 && box.pid === null; i++) await new Promise((resolve) => setTimeout(resolve, 20));
+    if (box.pid === null) throw new Error('no backend pid');
+    return box.pid;
+  };
+  return { result, pid };
+}
+
+describe('phone pools review: only the two functions write hidden_at and hidden_staff_id', () => {
+  it('a direct app_api write of hidden_at or hidden_staff_id is refused; hide and restore still work', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(a, { phone });
+    const staffId = await seedStaff(a.orgId, phone);
+    const otherStaff = await seedStaff(a.orgId);
+    const manager = await managerActor(a);
+    const ctx = { orgId: a.orgId, branchId: a.branchId, actor: manager };
+
+    await expectRule(
+      asApi(ctx, (tx) => tx`update app.member_records set hidden_at = now(), hidden_staff_id = ${staffId} where id = ${memberId}`),
+      'FORBIDDEN',
+    );
+    await hide(a, memberId, staffId);
+    await expectRule(
+      asApi(ctx, (tx) => tx`update app.member_records set hidden_at = null, hidden_staff_id = null where id = ${memberId}`),
+      'FORBIDDEN',
+    );
+    await expectRule(
+      asApi(ctx, (tx) => tx`update app.member_records set hidden_staff_id = ${otherStaff} where id = ${memberId}`),
+      'FORBIDDEN',
+    );
+    const [m] = await owner`select hidden_at is not null as hidden, hidden_staff_id from app.member_records where id = ${memberId}`;
+    expect(m).toMatchObject({ hidden: true, hidden_staff_id: staffId });
+    await restore(a, memberId);
+    const [back] = await owner`select hidden_at from app.member_records where id = ${memberId}`;
+    expect(back?.['hidden_at']).toBeNull();
+  });
+
+  it('an app_api insert of a member row with hidden_at set is refused', async () => {
+    const { a } = await twoBranches();
+    const staffId = await seedStaff(a.orgId);
+    const customerId = await customerFor(a.orgId);
+    const manager = await managerActor(a);
+    await expectRule(
+      asApi(
+        { orgId: a.orgId, branchId: a.branchId, actor: manager },
+        (tx) => tx`
+          insert into app.member_records
+            (organization_id, branch_id, customer_id, phone_e164, active, workout_history_state, hidden_at, hidden_staff_id)
+          values (${a.orgId}, ${a.branchId}, ${customerId}, ${randomPhone()}, false, 'none', now(), ${staffId})`,
+      ),
+      'FORBIDDEN',
+    );
+  });
+});
+
+describe('phone pools review: member_hide_for_staff checks the staff member and re-reads the phone', () => {
+  it('a staff member whose phone is not the card phone is refused with NOT_FOUND and nothing is hidden', async () => {
+    const { a } = await twoBranches();
+    const { memberId } = await seedMember(a, { phone: randomPhone() });
+    const other = await seedStaff(a.orgId, randomPhone());
+    await expectRule(hide(a, memberId, other), 'NOT_FOUND');
+    const [m] = await owner`select hidden_at from app.member_records where id = ${memberId}`;
+    expect(m?.['hidden_at']).toBeNull();
+  });
+
+  it('a person whose grants are all in another branch is the one a first grant here brings in: hiding for them is allowed', async () => {
+    const { a, b } = await twoBranches();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(a, { phone });
+    const staffId = await seedStaff(a.orgId, phone);
+    await grant(b, staffId);
+    await hide(a, memberId, staffId);
+    const [m] = await owner`select hidden_staff_id from app.member_records where id = ${memberId}`;
+    expect(m?.['hidden_staff_id']).toBe(staffId);
+  });
+
+  it('member_hide_for_staff reads the phone again after the phone lock: VERSION_CONFLICT when it changed', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(a, { phone });
+    const staffId = await seedStaff(a.orgId, phone);
+    const manager = await managerActor(a);
+    const holder = await parkedPhoneLock(phone);
+    const hiding = inApiTx({ orgId: a.orgId, branchId: a.branchId, actor: manager }, (tx) =>
+      tx`select app.member_hide_for_staff(${memberId}, ${staffId})`,
+    );
+    await waitUntilBlocked(await hiding.pid());
+    await holder.c`update app.member_records set phone_e164 = ${randomPhone()} where id = ${memberId}`;
+    await holder.c`commit`;
+    await expectRule(hiding.result, 'VERSION_CONFLICT');
+    const [m] = await owner`select hidden_at from app.member_records where id = ${memberId}`;
+    expect(m?.['hidden_at']).toBeNull();
+  });
+
+  it('member_restore reads the phone again after the phone lock: VERSION_CONFLICT when it changed', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(a, { phone });
+    const staffId = await seedStaff(a.orgId, phone);
+    await hide(a, memberId, staffId);
+    const manager = await managerActor(a);
+    const holder = await parkedPhoneLock(phone);
+    const restoring = inApiTx({ orgId: a.orgId, branchId: a.branchId, actor: manager }, (tx) =>
+      tx`select app.member_restore(${memberId})`,
+    );
+    await waitUntilBlocked(await restoring.pid());
+    await holder.c`update app.member_records set phone_e164 = ${randomPhone()} where id = ${memberId}`;
+    await holder.c`commit`;
+    await expectRule(restoring.result, 'VERSION_CONFLICT');
+    const [m] = await owner`select hidden_at is not null as hidden from app.member_records where id = ${memberId}`;
+    expect(m?.['hidden']).toBe(true);
+  });
+
+  it('a grant reads the staff phone again after the phone lock: VERSION_CONFLICT when it changed', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const staffId = await seedStaff(a.orgId, phone);
+    const holder = await parkedPhoneLock(phone);
+    const granting = await session();
+    const attempt = start(
+      granting.c`
+        insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+        values (${a.orgId}, ${a.branchId}, ${staffId}, 'trainer', true, true)`,
+    );
+    await waitUntilBlocked(granting.pid);
+    await holder.c`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${staffId}`;
+    await holder.c`commit`;
+    await expectRule(attempt, 'VERSION_CONFLICT');
+    await granting.c`rollback`;
+    expect(await owner`select 1 from app.staff_role_grants where staff_id = ${staffId}`).toHaveLength(0);
+  });
+
+  it('turning access on reads the staff phone again after the phone lock: VERSION_CONFLICT when it changed', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const staffId = await staffIn(a, phone);
+    await switchOff(a, staffId);
+    const holder = await parkedPhoneLock(phone);
+    const turning = await session();
+    const attempt = start(turning.c`delete from app.staff_branch_access_off where staff_id = ${staffId}`);
+    await waitUntilBlocked(turning.pid);
+    await holder.c`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${staffId}`;
+    await holder.c`commit`;
+    await expectRule(attempt, 'VERSION_CONFLICT');
+    await turning.c`rollback`;
+    expect(await owner`select 1 from app.staff_branch_access_off where staff_id = ${staffId}`).toHaveLength(1);
+  });
+});
+
+describe('phone pools review: a couples purchase pauses as a whole', () => {
+  async function coupleWorld() {
+    const { a } = await twoBranches();
+    const trainer = await trainerOf(a);
+    const firstPhone = randomPhone();
+    const secondPhone = randomPhone();
+    const first = await seedMember(a, { phone: firstPhone });
+    const second = await seedMember(a, { phone: secondPhone });
+    await assignTrainer(a, first.memberId, trainer);
+    await assignTrainer(a, second.memberId, trainer);
+    await linkCouple(a, first.memberId, second.memberId);
+    return {
+      a,
+      first,
+      second,
+      firstStaff: await seedStaff(a.orgId, firstPhone),
+      secondStaff: await seedStaff(a.orgId, secondPhone),
+    };
+  }
+
+  it('member_restore shifts the visible sibling row of a couples purchase by the same days', async () => {
+    const { a, first, second, firstStaff } = await coupleWorld();
+    const ids = await seedCouplesPackage(a, first.memberId, second.memberId, { count: 4, expiresOn: await localDay(5) });
+    await hide(a, first.memberId, firstStaff);
+    await backdate(first.memberId, 10);
+    expect(await restore(a, first.memberId)).toBe(10);
+    expect(await expiry(ids[first.memberId]!)).toBe(await localDay(15));
+    expect(await expiry(ids[second.memberId]!)).toBe(await localDay(15));
+  });
+
+  it('a hidden sibling still moves with the purchase (one expiry per couples purchase), and an expired purchase does not move', async () => {
+    const { a, first, second, firstStaff, secondStaff } = await coupleWorld();
+    const live = await seedCouplesPackage(a, first.memberId, second.memberId, { count: 4, expiresOn: await localDay(5) });
+    const old = await seedCouplesPackage(a, first.memberId, second.memberId, { count: 4, expiresOn: await localDay(-15) });
+    await hide(a, second.memberId, secondStaff);
+    await hide(a, first.memberId, firstStaff);
+    await backdate(first.memberId, 10);
+    await restore(a, first.memberId);
+    expect(await expiry(live[first.memberId]!)).toBe(await localDay(15));
+    expect(await expiry(live[second.memberId]!)).toBe(await localDay(15));
+    expect(await expiry(old[first.memberId]!)).toBe(await localDay(-15));
+    expect(await expiry(old[second.memberId]!)).toBe(await localDay(-15));
+  });
+});
+
+describe('phone pools review: a hidden partner is not named to the visible member', () => {
+  it('app.member_partner() names a visible partner and leaves a hidden one out', async () => {
+    const { a } = await twoBranches();
+    const trainer = await trainerOf(a);
+    const viewer = await seedMemberActor(a);
+    const partnerPhone = randomPhone();
+    const partner = await seedMember(a, { phone: partnerPhone });
+    await assignTrainer(a, viewer.memberId, trainer);
+    await assignTrainer(a, partner.memberId, trainer);
+    await linkCouple(a, viewer.memberId, partner.memberId);
+    const ctx = { orgId: a.orgId, branchId: a.branchId, actor: viewer };
+    const named = () => asApi(ctx, (tx) => tx`select member_id from app.member_partner()`);
+
+    expect((await named()).map((r) => r['member_id'])).toEqual([partner.memberId]);
+    await hide(a, partner.memberId, await seedStaff(a.orgId, partnerPhone));
+    expect(await named()).toEqual([]);
+    await restore(a, partner.memberId);
+    expect((await named()).map((r) => r['member_id'])).toEqual([partner.memberId]);
+  });
+});
+
+describe('phone pools review: set_my_details skips a hidden card', () => {
+  /** A member card of the branch with a live binding to the account. */
+  async function bound(accountId: string, phone: string, b: Branch) {
+    const m = await seedMember(b, { phone });
+    await registerPhone(b, m.memberId);
+    await owner`
+      insert into app.member_auth_bindings
+        (organization_id, branch_id, member_id, account_id, verified_phone_e164, phone_proof_revision, registry_revision, bound_at)
+      values (${b.orgId}, ${b.branchId}, ${m.memberId}, ${accountId}, ${phone}, 1, 1, now())`;
+    return m;
+  }
+  const setDetails = (actor: Awaited<ReturnType<typeof seedVerifiedActor>>, b: Branch) =>
+    asApi(
+      { orgId: b.orgId, branchId: b.branchId, actor },
+      (tx) =>
+        tx`select app.set_my_details('Dana Hidden'::text, 'Dana En'::text, null::text, null::date, 'dana@example.invalid'::text, null::text)`,
+    );
+
+  it('a hidden card keeps its customer row; a visible card of another branch is still written', async () => {
+    const { a, b } = await twoBranches();
+    const acct = await seedVerifiedActor();
+    const hiddenCard = await bound(acct.accountId, acct.phone, a);
+    const visibleCard = await bound(acct.accountId, acct.phone, b);
+    await hide(a, hiddenCard.memberId, await seedStaff(a.orgId, acct.phone));
+    const [before] = await owner`select name_he, name_en, email from app.customers where id = ${hiddenCard.customerId}`;
+
+    await setDetails(acct, b);
+
+    const [hiddenRow] = await owner`select name_he, name_en, email from app.customers where id = ${hiddenCard.customerId}`;
+    expect({ ...hiddenRow }).toEqual({ ...before });
+    const [visibleRow] = await owner`select name_he, email from app.customers where id = ${visibleCard.customerId}`;
+    expect({ ...visibleRow }).toEqual({ name_he: 'Dana Hidden', email: 'dana@example.invalid' });
+  });
+
+  it('an account whose only card is hidden has nothing to write: NOT_FOUND', async () => {
+    const { a } = await twoBranches();
+    const acct = await seedVerifiedActor();
+    const card = await bound(acct.accountId, acct.phone, a);
+    await hide(a, card.memberId, await seedStaff(a.orgId, acct.phone));
+    await expectRule(setDetails(acct, a), 'NOT_FOUND');
+  });
+});
+
+describe('phone pools review: more orderings', () => {
+  it('two pauses that do not overlap: a package that expired between them does not move at the second restore', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(a, { phone });
+    const staffId = await seedStaff(a.orgId, phone);
+    const long = await seedPackage(a, memberId, { count: 5, expiresOn: await localDay(40) });
+    const between = await seedPackage(a, memberId, { count: 5, expiresOn: await localDay(0) });
+
+    // First pause: began 10 days ago and ends today. Both packages run past its start and move by 10.
+    await hide(a, memberId, staffId);
+    await backdate(memberId, 10);
+    expect(await restore(a, memberId)).toBe(10);
+    expect(await expiry(long)).toBe(await localDay(50));
+    expect(await expiry(between)).toBe(await localDay(10));
+
+    // Twenty days pass: every date moves 20 days nearer the present (trigger-free, the guard allows only later dates). The
+    // first pause ended 20 days ago, `between` ended 10 days ago, and the second pause begins 4 days ago.
+    await owner.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.workout_packages set expires_on = expires_on - 20 where member_id = ${memberId}`;
+    });
+    expect(await expiry(between)).toBe(await localDay(-10));
+    await hide(a, memberId, staffId);
+    await backdate(memberId, 4);
+    expect(await restore(a, memberId)).toBe(4);
+    expect(await expiry(long)).toBe(await localDay(34));
+    expect(await expiry(between)).toBe(await localDay(-10));
+  });
+
+  it('a client of branch A who is staff of branch B is sign-in eligible, and me_branches shows both sides', async () => {
+    const { a, b } = await twoBranches();
+    const actor = await seedMemberActor(a);
+    const [row] = await owner`select phone_e164 from app.member_records where id = ${actor.memberId}`;
+    const phone = row?.['phone_e164'] as string;
+    const staffId = await seedStaff(a.orgId, phone);
+    await grant(b, staffId);
+    await owner`update app.staff_members set account_id = ${actor.accountId} where id = ${staffId}`;
+
+    const answer = await asApi({ orgId: a.orgId, branchId: a.branchId, actor }, async (tx) => {
+      const [elig] = await tx`select app.sign_in_code_eligible(${phone}, 'android') as ok`;
+      const [me] = await tx`select app.me_branches() as r`;
+      return {
+        ok: elig?.['ok'],
+        entries: me?.['r'] as { branch_id: string; member_id?: string; staff_id?: string; staff_roles?: string[] }[],
+      };
+    });
+    expect(answer.ok).toBe(true);
+    const inA = answer.entries.find((e) => e.branch_id === a.branchId);
+    const inB = answer.entries.find((e) => e.branch_id === b.branchId);
+    expect(inA?.member_id).toBe(actor.memberId);
+    expect(inA?.staff_id).toBeUndefined();
+    expect(inB?.staff_id).toBe(staffId);
+    expect(inB?.staff_roles).toEqual(['trainer']);
+    expect(inB?.member_id).toBeUndefined();
+  });
+
+  it('turning access on and a registration of the same phone serialise (the registration first)', async () => {
+    const { a } = await twoBranches();
+    const phone = randomPhone();
+    const staffId = await staffIn(a, phone);
+    await switchOff(a, staffId);
+    const customerId = await customerFor(a.orgId);
+    const reg = await session();
+    const on = await session();
+
+    await insertMemberRecord(reg.c, a, customerId, phone);
+    const turningOn = start(on.c`delete from app.staff_branch_access_off where staff_id = ${staffId}`);
+    await waitUntilBlocked(on.pid);
+    await reg.c`commit`;
+    await expectRule(turningOn, 'PHONE_IS_CLIENT');
+    await on.c`rollback`;
+    expect(await owner`select 1 from app.staff_branch_access_off where staff_id = ${staffId}`).toHaveLength(1);
   });
 });
