@@ -15,10 +15,14 @@ import dev.omni.pilot.api.signInStartCode
 import dev.omni.pilot.api.signInVerify
 import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.strings.K
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,6 +80,8 @@ data class PhoneState(
     val sends: Int = 0,
     /** D497: the server refused a send to the number a code already went to; the screen explains the wait ([countdownSeconds]). */
     val alreadySent: Boolean = false,
+    /** D498: "I got the code" is offered on the number step while the earlier code of [phone] is valid. */
+    val gotCodeOffered: Boolean = false,
 ) {
     /** D461: "send again" until a second code went to this number. */
     val resendOffered: Boolean get() = step == PhoneStep.Code && sends < 2
@@ -118,6 +124,43 @@ class PhoneViewModel(
     // next "wrong code" or "expired" answer for this challenge unreliable: it reads as "request a new one".
     private var answerLost = false
 
+    /** D498: the last code the server issued, kept so "I got the code" can return to it while it is valid. */
+    private class EarlierCode(val challengeId: String, val phone: String, val expiresAt: String, val resendAfter: String)
+
+    private var earlier: EarlierCode? = null
+    private var expiryJob: Job? = null
+
+    private fun expiryMs(c: EarlierCode): Long? = try {
+        Instant.parse(c.expiresAt).toEpochMilli()
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Shows "I got the code" for the earlier code of [phone] until it expires (checked by the clock each second, as [Countdown] does). */
+    private fun offerEarlierCode(phone: String) {
+        val code = earlier?.takeIf { it.phone == phone } ?: return
+        val until = expiryMs(code) ?: return
+        if (clock() >= until) return
+        _state.update { it.copy(gotCodeOffered = true) }
+        expiryJob?.cancel()
+        expiryJob = scope.launch {
+            while (clock() < until) delay(1000)
+            _state.update { it.copy(gotCodeOffered = false) }
+        }
+    }
+
+    /** D498: back to the code step with the earlier challenge, its resend wait continuing; the send count is unchanged. */
+    fun resumeEarlierCode() {
+        if (!_state.value.gotCodeOffered) return
+        val code = earlier ?: return
+        expiryJob?.cancel()
+        answerLost = false
+        _state.update {
+            it.copy(step = PhoneStep.Code, phone = code.phone, challengeId = code.challengeId, gotCodeOffered = false, alreadySent = false, error = null, phoneError = null)
+        }
+        countdown.start(secondsUntil(code.resendAfter, clock(), 0))
+    }
+
     /** One operation at a time, run in the app scope; the caller waits for it, but cancelling the caller does not stop it. */
     private suspend fun single(block: suspend () -> Unit) = scope.async {
         if (!inFlight.compareAndSet(false, true)) return@async
@@ -145,6 +188,9 @@ class PhoneViewModel(
             val issued = calls.run("start:$e164") { key -> api.signInStartCode(body, Mutation(key)) }
             answerLost = false
             _state.update { it.copy(step = PhoneStep.Code, phone = e164, challengeId = issued.challenge_id, alreadySent = false, sends = if (it.phone == e164) it.sends + 1 else 1) }
+            earlier = EarlierCode(issued.challenge_id, e164, issued.expires_at, issued.resend_after)
+            expiryJob?.cancel()
+            _state.update { it.copy(gotCodeOffered = false) }
             countdown.start(secondsUntil(issued.resend_after, clock()))
         } catch (e: CancellationException) {
             throw e
@@ -157,7 +203,10 @@ class PhoneViewModel(
                     _state.update { it.copy(sends = maxOf(it.sends + 1, 2)) }
                 // D497: on the number step, a number a code already went to says so while the wait runs.
                 e is ApiProblem && e.code == "RATE_LIMITED" -> {
-                    if (_state.value.phone == e164 && _state.value.sends >= 1) _state.update { it.copy(alreadySent = true) }
+                    if (_state.value.phone == e164 && _state.value.sends >= 1) {
+                        _state.update { it.copy(alreadySent = true) }
+                        offerEarlierCode(e164)
+                    }
                     countdown.start(retryAfter(e))
                 }
                 e is ApiProblem && e.code == "PHONE_INVALID" -> _state.update { it.copy(phoneError = "PHONE_INVALID") }

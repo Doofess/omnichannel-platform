@@ -162,7 +162,23 @@ fun PhoneScreen(
         } else if (countdownRunning) {
             MutedText(str(K.COMMON_TRY_AGAIN_IN, "seconds" to state.countdownSeconds), Modifier.testTag("countdown"))
         }
+        // D498: back to the code that was already sent, while it is valid; the same button on the card view.
+        val gotCode: @Composable () -> Unit = {
+            if (state.gotCodeOffered && state.step == PhoneStep.Enter) {
+                OmniButton(
+                    text = str(K.PHONE_GOT_CODE),
+                    onClick = {
+                        code = ""
+                        vm.resumeEarlierCode()
+                    },
+                    variant = ButtonVariant.Secondary,
+                    enabled = !state.busy,
+                    modifier = Modifier.testTag("got-code"),
+                )
+            }
+        }
         if (showCard) {
+            gotCode()
             OmniButton(
                 text = str(K.SIGN_IN_PHONE_INSTEAD),
                 onClick = { vm.chooseNumber(true) },
@@ -183,6 +199,7 @@ fun PhoneScreen(
                 mark = painterResource(R.drawable.brand_whatsapp),
                 modifier = Modifier.testTag("send-code"),
             )
+            gotCode()
             LegalLine()
         } else {
             OmniButton(

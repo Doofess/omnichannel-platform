@@ -528,6 +528,60 @@ class PhoneScreenTest {
         rule.onNodeWithTag("send-code").assertIsNotEnabled()
     }
 
+    // D498: a code "early" went to the number (resend wait 90 s, expiry [expiresInMs]); the person changed the number and sent again: refused for 42 s.
+    private fun refusedAfterACode(expiresInMs: Long = 300_000) {
+        val ok = """{"challenge_id":"early","expires_at":"${Instant.ofEpochMilli(now + expiresInMs)}","resend_after":"${Instant.ofEpochMilli(now + 90_000)}"}"""
+        env.fake.on("POST", "/auth/sign-in/codes", Answer.ok(ok), Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":42"))
+        env.fake.on("POST", "/auth/sign-in/codes/early/verify", Answer.problem(400, "CHALLENGE_INVALID"))
+        screen()
+        sendCode()
+        rule.onNodeWithTag("change-number").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("phone-input") }
+        rule.onNodeWithTag("send-code").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("already-sent") }
+    }
+
+    @Test fun `the already-sent line offers a button back to the earlier code, which verifies against the earlier challenge (D498)`() {
+        refusedAfterACode()
+        rule.onNodeWithTag("got-code").assertTextEquals(hebrew(K.PHONE_GOT_CODE))
+        rule.onNodeWithTag("got-code").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("code-input") }
+        assertTrue(exists("code-sent-to"))
+        assertEquals(false, exists("already-sent"))
+        assertEquals(false, exists("got-code"))
+        assertEquals("", rule.onNodeWithTag("code-input").editableText())
+        rule.onNodeWithTag("code-input").performTextInput("123456")
+        rule.onNodeWithTag("verify").performClick()
+        rule.waitUntil(5_000) { env.fake.requestsTo("POST", "/auth/sign-in/codes/early/verify").isNotEmpty() }
+    }
+
+    @Test fun `the got-code button stays after the already-sent wait ends (D498)`() {
+        refusedAfterACode()
+        now += 43_000
+        rule.waitUntil(10_000) { !exists("already-sent") }
+        assertTrue(exists("got-code"))
+    }
+
+    @Test fun `the got-code button goes when the earlier code expires (D498)`() {
+        refusedAfterACode()
+        assertTrue(exists("got-code"))
+        now += 301_000
+        rule.waitUntil(10_000) { !exists("got-code") }
+    }
+
+    @Test fun `going back to the earlier code continues its resend wait (D498)`() {
+        refusedAfterACode()
+        now += 30_000
+        rule.onNodeWithTag("got-code").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("code-input") }
+        rule.onNodeWithTag("countdown").assertTextEquals(hebrew(K.COMMON_TRY_AGAIN_IN, "seconds" to 60))
+    }
+
+    @Test fun `a refused first send to a never-sent number has no got-code button (D498)`() {
+        refusedFirstSend(42)
+        assertEquals(false, exists("got-code"))
+    }
+
     private fun refusedFirstSend(retryAfter: Int) {
         env.fake.on("POST", "/auth/sign-in/codes", Answer.problem(429, "RATE_LIMITED", "\"retry_after_seconds\":$retryAfter"))
         screen()

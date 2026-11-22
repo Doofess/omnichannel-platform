@@ -172,6 +172,68 @@ describe('phone sign-in', () => {
     expect(host.querySelector('[data-testid="already-sent"]')).toBeNull();
   });
 
+  // D498: a code "early" went out (resend wait 90 s, expiry 5 min); the person changed the number and sent again: refused for 42 s.
+  const earlyCode = () => ({
+    signInStart: async () =>
+      okResult({
+        challengeId: 'early',
+        resendAfter: new Date(Date.now() + 90_000).toISOString(),
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      }),
+  });
+  async function refusedAfterACode() {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const m = await mount(earlyCode());
+    await sendCode(m.host);
+    await click(buttonByText(m.host, 'Change number'));
+    m.auth.signInStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429, { retryAfterSeconds: 42 }));
+    await sendCode(m.host);
+    return m;
+  }
+  const gotCode = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('[data-testid="got-code"]');
+
+  it('i_got_the_code_returns_to_the_earlier_challenge (D498)', async () => {
+    const { host, auth } = await refusedAfterACode();
+    expect(gotCode(host)?.textContent?.trim()).toBe('I got the code');
+    await click(gotCode(host));
+    expect(boxes(host).length).toBeGreaterThan(0);
+    expect(boxes(host).every((b) => b.value === '')).toBe(true);
+    expect(host.querySelector('[data-testid="already-sent"]')).toBeNull();
+    await pasteInto(boxes(host)[0], '483920');
+    expect(auth.signInVerify).toHaveBeenCalledWith('early', '483920');
+  });
+
+  it('i_got_the_code_stays_after_the_already_sent_wait_ends (D498)', async () => {
+    const { host } = await refusedAfterACode();
+    expect(gotCode(host)).not.toBeNull();
+    await wait(43_000);
+    expect(host.querySelector('[data-testid="already-sent"]')).toBeNull();
+    expect(gotCode(host)).not.toBeNull();
+  });
+
+  it('i_got_the_code_goes_when_the_earlier_code_expires (D498)', async () => {
+    const { host } = await refusedAfterACode();
+    expect(gotCode(host)).not.toBeNull();
+    await wait(301_000);
+    expect(gotCode(host)).toBeNull();
+  });
+
+  it('i_got_the_code_continues_the_earlier_resend_wait (D498)', async () => {
+    const { host } = await refusedAfterACode();
+    await wait(30_000);
+    await click(gotCode(host));
+    expect(buttonByText(host, 'Resend code')?.disabled).toBe(true);
+    await wait(61_000);
+    expect(buttonByText(host, 'Resend code')?.disabled).toBe(false);
+  });
+
+  it('no_i_got_the_code_for_a_number_never_sent_to (D498)', async () => {
+    const { host, auth } = await mount();
+    auth.signInStart.mockResolvedValueOnce(problem('RATE_LIMITED', 429, { retryAfterSeconds: 42 }));
+    await sendCode(host);
+    expect(gotCode(host)).toBeNull();
+  });
+
   it('another_number_starts_over', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     const { host } = await mount(shortWait());

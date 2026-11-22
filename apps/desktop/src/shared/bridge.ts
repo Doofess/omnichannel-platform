@@ -199,8 +199,8 @@ export type RememberedUser = {
 
 export type SessionEndReason = 'signed_out' | 'idle' | 'revoked';
 
-/** A WhatsApp code challenge. `resendAfter` is an ISO 8601 instant. */
-export type DesktopChallenge = { challengeId: string; resendAfter: string };
+/** A WhatsApp code challenge. `resendAfter` and `expiresAt` are ISO 8601 instants; `expiresAt` is set for the phone sign-in code (D498). */
+export type DesktopChallenge = { challengeId: string; resendAfter: string; expiresAt?: string };
 
 /** A reception sign-in request this PC opened. `reference` is what the person tells the desk; `expiresAt` is ISO 8601. */
 export type DeskTicket = { reference: string; expiresAt: string };

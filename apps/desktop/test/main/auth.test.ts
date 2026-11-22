@@ -496,7 +496,7 @@ describe('phone code sign-in', () => {
   it('a_verified_code_remembers_the_pc_and_signs_in', async () => {
     const h = harness(baseRoutes());
     const INSTALL = await remembered.installId();
-    expect(await h.auth.signInStart(PHONE, 'he')).toEqual({ ok: true, data: { challengeId: CHALLENGE, resendAfter: FUTURE_ISO } });
+    expect(await h.auth.signInStart(PHONE, 'he')).toEqual({ ok: true, data: { challengeId: CHALLENGE, resendAfter: FUTURE_ISO, expiresAt: FUTURE_ISO } });
     const r = await h.auth.signInVerify(CHALLENGE, CODE);
     expect(r).toEqual({ ok: true, data: { accountId: ACCOUNT } });
     expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);

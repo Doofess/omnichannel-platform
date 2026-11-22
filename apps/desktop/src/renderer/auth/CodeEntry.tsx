@@ -32,6 +32,7 @@ export function CodeEntry({
   onBack,
   backLabel,
   knownNumber = false,
+  resumed = false,
 }: {
   /** A challenge that was already started (quick sign-in). Without it the screen starts one on mount. */
   initial?: DesktopChallenge | undefined;
@@ -50,7 +51,10 @@ export function CodeEntry({
   onSent?: (() => void) | undefined;
   /** Called when a further send (`sends >= 1`) is refused for too many attempts: it counts as the second try (D474). */
   onRefusedSend?: (() => void) | undefined;
-  onBack?: (() => void) | undefined;
+  /** Gets the challenge this screen holds, which may be a later one than `initial` after "send again" (D498). */
+  onBack?: ((current: DesktopChallenge | null) => void) | undefined;
+  /** `initial` is an earlier code the person returned to: its resend wait is what is left, none when it is past (D498). */
+  resumed?: boolean;
   backLabel?: string | undefined;
   /** The number is known to be registered (D463): a wrong code reads "the code is wrong", not the one hint. */
   knownNumber?: boolean;
@@ -61,7 +65,7 @@ export function CodeEntry({
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [resendLeft, setResendLeft] = useState(() => (initial ? secondsUntil(initial.resendAfter) : 0));
+  const [resendLeft, setResendLeft] = useState(() => (initial ? secondsUntil(initial.resendAfter, resumed ? 0 : 60) : 0));
   const started = useRef(Boolean(initial));
   const working = useRef(false);
 
@@ -178,7 +182,7 @@ export function CodeEntry({
             </Button>
           ) : null}
           {onBack ? (
-            <Button variant="quiet" disabled={busy} onClick={onBack}>
+            <Button variant="quiet" disabled={busy} onClick={() => onBack(challenge)}>
               {backLabel ?? t('common.back')}
             </Button>
           ) : null}

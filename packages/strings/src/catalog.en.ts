@@ -26,6 +26,7 @@ export const en = {
   'phone.resend': 'Resend code',
   'phone.changeNumber': 'Change number',
   'phone.alreadySent': 'A code was already sent to this number. You can ask for a new one in {seconds} s',
+  'phone.gotCode': 'I got the code',
   'phone.deskInstead': "Didn't get a code? Verify at reception",
   'phone.wrongCode': 'The code is wrong. Check it and try again.',
   'phone.checkFailed': 'We could not check the code. Request a new one.',

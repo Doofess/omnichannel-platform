@@ -43,6 +43,20 @@ export function PhoneSignIn({
   const accountId = useRef<string | null>(null);
   // D497: seconds left of the wait after a send refused for a number a code already went to.
   const [waitLeft, setWaitLeft] = useState(0);
+  // D498: the code the person left with "change number", to return to while it is valid ("I got the code").
+  const [earlier, setEarlier] = useState<{ phone: string; challenge: DesktopChallenge } | null>(null);
+  const [gotCodeOffered, setGotCodeOffered] = useState(false);
+  const [resumed, setResumed] = useState(false);
+
+  // The earlier code's expiry is checked each second against the clock, as the wait above is counted.
+  useEffect(() => {
+    if (!gotCodeOffered) return;
+    const until = Date.parse(earlier?.challenge.expiresAt ?? '');
+    const id = setInterval(() => {
+      if (!(Date.now() < until)) setGotCodeOffered(false);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [gotCodeOffered, earlier]);
 
   useEffect(() => {
     if (waitLeft <= 0) return;
@@ -70,6 +84,9 @@ export function PhoneSignIn({
       if (!isFailure(r)) {
         counts.sent(`phone:${e164}`);
         setWaitLeft(0);
+        setGotCodeOffered(false);
+        setEarlier(null);
+        setResumed(false);
         setPhone(e164);
         setChallenge(r.data);
         return;
@@ -77,7 +94,10 @@ export function PhoneSignIn({
       const code = problemCode(r);
       if (code === 'DESK_SIGN_IN_REQUIRED') onDesk(e164, 'required');
       // D497: a number a code already went to says so while the server's wait runs.
-      else if (code === 'RATE_LIMITED' && counts.sendsTo(`phone:${e164}`) > 0) setWaitLeft(retryAfter(r));
+      else if (code === 'RATE_LIMITED' && counts.sendsTo(`phone:${e164}`) > 0) {
+        setWaitLeft(retryAfter(r));
+        if (earlier?.phone === e164 && Date.parse(earlier.challenge.expiresAt ?? '') > Date.now()) setGotCodeOffered(true);
+      }
       else if (code === 'RATE_LIMITED') setError(t('auth.code.rateLimited', { count: Math.max(1, Math.ceil(retryAfter(r) / 60)) }));
       else setError(failureText(r));
     });
@@ -113,7 +133,9 @@ export function PhoneSignIn({
         }}
         onRefused={refused}
         onDesk={() => onDesk(phone, 'asked')}
-        onBack={() => {
+        resumed={resumed}
+        onBack={(current) => {
+          setEarlier(current ? { phone, challenge: current } : null);
           setChallenge(null);
           setError(null);
         }}
@@ -137,6 +159,23 @@ export function PhoneSignIn({
           <Button variant="primary" type="submit" busy={pending} disabled={waitLeft > 0} {...(deskOnly ? {} : { mark: 'whatsapp' as const })}>
             {deskOnly ? t('deskPending.title') : t('phone.send')}
           </Button>
+          {gotCodeOffered && earlier ? (
+            <Button
+              variant="secondary"
+              data-testid="got-code"
+              disabled={pending}
+              onClick={() => {
+                setPhone(earlier.phone);
+                setResumed(true);
+                setChallenge(earlier.challenge);
+                setGotCodeOffered(false);
+                setWaitLeft(0);
+                setError(null);
+              }}
+            >
+              {t('phone.gotCode')}
+            </Button>
+          ) : null}
           {onBack ? (
             <Button variant="quiet" disabled={pending} onClick={onBack}>
               {t('common.back')}
