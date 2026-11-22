@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
-import { asApi, expectRule, expectSqlState, owner, withWorker } from './support/db.js';
+import type postgres from 'postgres';
+import { afterEach, describe, expect, it } from 'vitest';
+import { asApi, connect, expectRule, expectSqlState, owner, withWorker } from './support/db.js';
 import {
   type Branch,
   insertAppointment,
@@ -173,6 +174,41 @@ describe('who may write app.staff_branch_access_off', () => {
       tx`select staff_id from app.staff_branch_access_off`,
     );
     expect(rows).toHaveLength(0);
+  });
+
+  it('a manager in branch A reads none of the rows of branch B, whichever branch the request names (D408)', async () => {
+    const { a, b } = await twoBranches();
+    const manager = await seedStaffActor(a, 'manager', { write: true });
+    const inA = await seedStaff(a.orgId);
+    const inB = await seedStaff(a.orgId);
+    await switchOff(a, inA);
+    await switchOff(b, inB);
+    const read = (br: Branch) =>
+      asApi(ctx(br, manager), (tx) => tx`select staff_id from app.staff_branch_access_off`);
+    expect((await read(a)).map((r) => r['staff_id'])).toEqual([inA]);
+    // a request that names branch B, where the manager holds no role, sees nothing
+    expect(await read(b)).toHaveLength(0);
+  });
+
+  it('a staff member acting as a member reads no row', async () => {
+    const { a } = await twoBranches();
+    const target = await seedStaff(a.orgId);
+    await switchOff(a, target);
+    const staff = await seedStaffActor(a, 'manager', { write: true });
+    const asMember = { ...staff, role: 'member' as const };
+    expect(await asApi(ctx(a, asMember), (tx) => tx`select staff_id from app.staff_branch_access_off`)).toHaveLength(0);
+    // acting as the manager the same rows are read
+    expect(await asApi(ctx(a, staff), (tx) => tx`select staff_id from app.staff_branch_access_off`)).toHaveLength(1);
+  });
+
+  it('a staff member whose own access is off reads only their own row, which the API refusal needs', async () => {
+    const { a } = await twoBranches();
+    const trainer = await seedStaffActor(a, 'trainer', { write: true });
+    const other = await seedStaff(a.orgId);
+    await switchOff(a, trainer.staffId!);
+    await switchOff(a, other);
+    const seen = await asApi(ctx(a, trainer), (tx) => tx`select staff_id from app.staff_branch_access_off`);
+    expect(seen.map((r) => r['staff_id'])).toEqual([trainer.staffId]);
   });
 
   it('the worker reads the row and cannot write it', async () => {
@@ -505,5 +541,92 @@ describe('the giver guard on tours', () => {
     await expectRule(owner`update app.tours set giver_staff_id = ${s.off} where id = ${other}`, 'PROVIDER_ACCESS_OFF');
     const rows = await owner`select giver_staff_id from app.tours where id in (${keep}, ${move})`;
     expect(rows.map((r) => r['giver_staff_id'])).toEqual([s.on, s.on]);
+  });
+});
+
+describe('the switch and a booking in flight serialise on the staff row (the FOR SHARE of the provider guard)', () => {
+  const open: postgres.Sql[] = [];
+  afterEach(async () => {
+    await Promise.all(open.splice(0).map((c) => c.end({ timeout: 5 })));
+  });
+
+  async function session(): Promise<{ c: postgres.Sql; pid: number }> {
+    const c = connect();
+    open.push(c);
+    await c`begin`;
+    await c`set local lock_timeout = '10s'`;
+    const [r] = await c`select pg_backend_pid() as pid`;
+    return { c, pid: r?.['pid'] as number };
+  }
+  /** Waits until the backend waits on a lock held by `holder`: proves it is parked there and not slow. */
+  async function waitUntilBlockedBy(pid: number, holder: number): Promise<void> {
+    for (let i = 0; i < 100; i++) {
+      const [r] = await owner`
+        select 1 as blocked from pg_stat_activity
+         where pid = ${pid} and wait_event_type = 'Lock' and ${holder} = any (pg_blocking_pids(${pid}))`;
+      if (r) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error(`backend ${pid} never blocked on a lock held by ${holder}`);
+  }
+  const start = <T>(p: Promise<T>): Promise<T> => {
+    p.catch(() => {});
+    return p;
+  };
+
+  async function world() {
+    const a = await seedBranch();
+    await seedRegularHours(a);
+    const typeId = await seedType(a, 'consultant_meeting');
+    const { memberId } = await seedMember(a);
+    const p = await seedProvider(a, 'consultant');
+    const periodId = await seedPeriod(a, p.profileId, SUN);
+    const book = (c: postgres.Sql): Promise<string> =>
+      insertAppointment(c, a, {
+        memberId, staffId: p.staffId, profileId: p.profileId, typeId, periodId, startsAt: at('10:00'), minutes: 60,
+        accountId: ACCOUNT, role: 'consultant',
+      });
+    return { a, staffId: p.staffId, book };
+  }
+
+  /** What setStaffAccess does, in this order: the staff row first, then the off row. */
+  const switchOffIn = async (c: postgres.Sql, a: Branch, staffId: string): Promise<void> => {
+    await c`update app.staff_members set updated_at = now() where id = ${staffId}`;
+    await c`insert into app.staff_branch_access_off (organization_id, branch_id, staff_id) values (${a.orgId}, ${a.branchId}, ${staffId})`;
+  };
+
+  it('a booking that meets an uncommitted switch-off waits for it, then is refused PROVIDER_ACCESS_OFF', async () => {
+    const w = await world();
+    const sw = await session();
+    const bk = await session();
+    await switchOffIn(sw.c, w.a, w.staffId);
+
+    const booking = start(w.book(bk.c));
+    await waitUntilBlockedBy(bk.pid, sw.pid);
+    // parked: nothing was written meanwhile
+    expect(await owner`select 1 from app.appointments where provider_staff_id = ${w.staffId}`).toHaveLength(0);
+
+    await sw.c`commit`;
+    await expectRule(booking, 'PROVIDER_ACCESS_OFF');
+    await bk.c`rollback`;
+    expect(await owner`select 1 from app.appointments where provider_staff_id = ${w.staffId}`).toHaveLength(0);
+  });
+
+  it('a switch-off that meets an uncommitted booking waits for it, then goes through, and the appointment stays booked', async () => {
+    const w = await world();
+    const bk = await session();
+    const sw = await session();
+    const id = await w.book(bk.c); // holds the FOR SHARE on the staff row, uncommitted
+
+    const switching = start(switchOffIn(sw.c, w.a, w.staffId));
+    await waitUntilBlockedBy(sw.pid, bk.pid);
+    expect(await owner`select 1 from app.staff_branch_access_off where staff_id = ${w.staffId}`).toHaveLength(0);
+
+    await bk.c`commit`;
+    await switching;
+    await sw.c`commit`;
+    expect(await owner`select 1 from app.staff_branch_access_off where staff_id = ${w.staffId}`).toHaveLength(1);
+    const [row] = await owner`select status from app.appointments where id = ${id}`;
+    expect(row?.['status']).toBe('confirmed');
   });
 });

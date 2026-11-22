@@ -349,13 +349,13 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         profileId = profile.profile_id;
         targetMemberId = memberParam ?? null;
       }
-      // D499: no open times for a provider whose access to the branch is off, for a member or for staff
+      // D499: no open times for a provider whose access to the branch is off, for a member or for staff; only staff hear why
       if (!(await staffAccessOn(tx, providerId, branchId))) {
         return {
           ...head,
           free_windows: [],
           offered_starts: [],
-          eligibility: { bookable: false, reason_codes: ['PROVIDER_ACCESS_OFF'] },
+          eligibility: { bookable: false, reason_codes: [isMember ? 'TRAINER_UNAVAILABLE' : 'PROVIDER_ACCESS_OFF'] },
         };
       }
 

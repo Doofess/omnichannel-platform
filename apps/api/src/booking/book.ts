@@ -21,7 +21,12 @@ import {
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
-import { ConsultantConfirmationRequiredError, InvalidRequestError, OverlapConfirmationRequiredError } from '../http/problem.js';
+import {
+  ConsultantConfirmationRequiredError,
+  InvalidRequestError,
+  isProviderAccessOffError,
+  OverlapConfirmationRequiredError,
+} from '../http/problem.js';
 import { currentConsultantCard } from '../members/consultants.js';
 import { compareIds, containingWindow, lockScope } from './containment.js';
 import {
@@ -190,7 +195,10 @@ export async function bookAppointment(
   }
   // D499: nothing new is booked with a provider whose access to the branch is off. Answered here so that no availability or
   // overlap refusal comes first; the database trigger is the final guard.
-  if (!(await staffAccessOn(tx, body.provider_staff_id, branchId))) throw new DomainError('PROVIDER_ACCESS_OFF');
+  // A member is told nothing of the reason (D499): the note points to reception.
+  if (!(await staffAccessOn(tx, body.provider_staff_id, branchId))) {
+    throw new DomainError(isMember ? 'TRAINER_UNAVAILABLE' : 'PROVIDER_ACCESS_OFF');
+  }
 
   // ---- the assigned consultant (plan 21, ruling 6): a counselling meeting needs one, and another provider needs the
   // staff member's say-so. Judged under the member lock, after the member and provider checks and before funding.
@@ -347,19 +355,24 @@ export async function bookAppointment(
   }
 
   // ---- the appointment, its ledger rows, its event and its outbox event
-  await tx.execute(sql`
-    insert into app.appointments
-      (id, organization_id, branch_id, member_id, partner_member_id, couple_id, provider_staff_id, provider_profile_id,
-       appointment_type_id, kind, starts_at, ends_at, availability_period_id, availability_window_id,
-       type_name_he_snapshot, type_name_en_snapshot, color_snapshot, duration_minutes,
-       created_by_account_id, created_by_staff_id, created_by_role)
-    select ${appointmentId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${storedMemberId}::uuid, ${storedPartnerId}::uuid,
-           ${couple?.coupleId ?? null}::uuid, ${body.provider_staff_id}::uuid,
-           ${profileId}::uuid, t.id, t.kind, ${startsAt.toString()}::timestamptz, ${endsAt.toString()}::timestamptz,
-           ${window.periodId}::uuid, ${window.windowId}::uuid, t.name_he, t.name_en, t.color, ${duration}::int,
-           app.ctx_account(), app.actor_staff_id(), app.ctx_role()
-    from app.appointment_types t
-    where t.id = ${type.id}::uuid and t.branch_id = ${branchId}::uuid`);
+  try {
+    await tx.execute(sql`
+      insert into app.appointments
+        (id, organization_id, branch_id, member_id, partner_member_id, couple_id, provider_staff_id, provider_profile_id,
+         appointment_type_id, kind, starts_at, ends_at, availability_period_id, availability_window_id,
+         type_name_he_snapshot, type_name_en_snapshot, color_snapshot, duration_minutes,
+         created_by_account_id, created_by_staff_id, created_by_role)
+      select ${appointmentId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${storedMemberId}::uuid, ${storedPartnerId}::uuid,
+             ${couple?.coupleId ?? null}::uuid, ${body.provider_staff_id}::uuid,
+             ${profileId}::uuid, t.id, t.kind, ${startsAt.toString()}::timestamptz, ${endsAt.toString()}::timestamptz,
+             ${window.periodId}::uuid, ${window.windowId}::uuid, t.name_he, t.name_en, t.color, ${duration}::int,
+             app.ctx_account(), app.actor_staff_id(), app.ctx_role()
+      from app.appointment_types t
+      where t.id = ${type.id}::uuid and t.branch_id = ${branchId}::uuid`);
+  } catch (err) {
+    // the switch-off committed after the check above: the trigger refused, and a member still gets no reason (D499)
+    throw isMember && isProviderAccessOffError(err) ? new DomainError('TRAINER_UNAVAILABLE') : err;
+  }
 
   for (const side of sides) {
     if (isMember && side.partnerSide) {

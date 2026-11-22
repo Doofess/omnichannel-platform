@@ -22,7 +22,7 @@ import { testApp, tokenFor } from './support/harness.js';
 
 const NOW = '2027-01-04T10:00:00Z';
 const minter = new FakeMinter();
-const { app, db } = testApp({
+const { app, db, fake } = testApp({
   now: () => new Date(NOW),
   sessionMinter: minter,
   publicLimits: {
@@ -506,5 +506,84 @@ describe('Windows PIN unlock', () => {
     await setAccess(w.manager, 'manager', pc.actor.staffId, 'off');
     const res = await post(PIN_SESSIONS, { device_token: pc.device, pin: '2580' });
     expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+  });
+});
+
+describe('Windows Forgot PIN (the quick code sign-in)', () => {
+  const QUICK = '/api/v1/auth/desktop';
+  const post = (path: string, body: unknown) =>
+    app.request(`${QUICK}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const codeOf = async (res: Response): Promise<unknown> => ((await res.json()) as Json)['code'];
+
+  /** A PC remembered by a staff member of w.b: the device token from a Windows code sign-in. */
+  async function pc() {
+    const actor = (await seedStaffActor(w.b, 'trainer')) as Actor & { staffId: string; phone: string };
+    const install = randomUUID();
+    const asked = await app.request('/api/v1/auth/sign-in/codes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'idempotency-key': randomBytes(16).toString('hex') },
+      body: JSON.stringify({ phone_e164: actor.phone, install_id: install, locale: 'he', client: 'windows' }),
+    });
+    expect(asked.status).toBe(201);
+    const id = ((await asked.json()) as Json)['data']['challenge_id'] as string;
+    const verified = await app.request(`/api/v1/auth/sign-in/codes/${id}/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: '123456', install_id: install }),
+    });
+    expect(verified.status).toBe(200);
+    return { actor, device: ((await verified.json()) as Json)['data']['device']['device_token'] as string };
+  }
+  const resendFloorOff = (accountId: string) =>
+    owner`update app.phone_challenges set resend_after = now() - interval '1 second' where account_id = ${accountId}`;
+
+  it('/quick-challenges sends no code to a person whose every branch is off, and works again once access is on', async () => {
+    const p = await pc();
+    await setAccess(w.manager, 'manager', p.actor.staffId, 'off');
+    fake.reset();
+    const res = await post('/quick-challenges', { device_token: p.device, locale: 'he' });
+    expect(res.status).toBe(403);
+    expect(await codeOf(res)).toBe('STAFF_ACCESS_OFF');
+    expect(fake.sent).toHaveLength(0);
+    // the device is still the PC's
+    const [dev] = await owner`select revoked_at from app.desktop_devices where account_id = ${p.actor.accountId}`;
+    expect(dev!['revoked_at']).toBeNull();
+
+    await setAccess(w.manager, 'manager', p.actor.staffId, 'on');
+    await resendFloorOff(p.actor.accountId);
+    const back = await post('/quick-challenges', { device_token: p.device, locale: 'he' });
+    expect(back.status, JSON.stringify(await back.clone().json())).toBe(201);
+    expect(fake.sent).toHaveLength(1);
+  });
+
+  it('/quick-sessions mints no session for a challenge opened before the switch-off, and the challenge still works afterwards', async () => {
+    const p = await pc();
+    await resendFloorOff(p.actor.accountId);
+    const started = await post('/quick-challenges', { device_token: p.device, locale: 'he' });
+    expect(started.status, JSON.stringify(await started.clone().json())).toBe(201);
+    const challengeId = ((await started.json()) as Json)['data']['challenge_id'] as string;
+    await setAccess(w.manager, 'manager', p.actor.staffId, 'off');
+    const mintedBefore = minter.minted.length;
+
+    const res = await post('/quick-sessions', { device_token: p.device, challenge_id: challengeId, code: '123456' });
+    expect(res.status).toBe(403);
+    expect(await codeOf(res)).toBe('STAFF_ACCESS_OFF');
+    expect(minter.minted.length).toBe(mintedBefore);
+
+    await setAccess(w.manager, 'manager', p.actor.staffId, 'on');
+    const back = await post('/quick-sessions', { device_token: p.device, challenge_id: challengeId, code: '123456' });
+    expect(back.status, JSON.stringify(await back.clone().json())).toBe(200);
+    expect(minter.minted.length).toBe(mintedBefore + 1);
+  });
+
+  it('a person with one branch still on gets the code, as with the PIN', async () => {
+    const p = await pc();
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b2.orgId}, ${b2.branchId}, ${p.actor.staffId}, 'trainer', true, true)`;
+    await setAccess(w.manager, 'manager', p.actor.staffId, 'off');
+    await resendFloorOff(p.actor.accountId);
+    const res = await post('/quick-challenges', { device_token: p.device, locale: 'he' });
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(201);
   });
 });

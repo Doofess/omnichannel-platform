@@ -2872,6 +2872,7 @@ internal object ErrorsEn {
         "STAFF_ACCESS_OFF" to "Your access to this branch was turned off. Please contact the branch manager.",
         "STAFF_ACCESS_SELF" to "You can't turn off your own access.",
         "PROVIDER_ACCESS_OFF" to "Nothing new can be booked with an inactive staff member.",
+        "TRAINER_UNAVAILABLE" to "You can't book sessions right now. Ask reception for details.",
         "REQUEST_OWN" to "You cannot decide a request you filed yourself.",
         "PHONE_NOT_VERIFIED" to "Verify your phone number first.",
         "ADMISSION_REQUIRED" to "Your number is not registered at the branch yet. Please contact reception.",
@@ -2918,10 +2919,10 @@ internal object ErrorsEn {
         "REQUEST_CLOSED" to "The request is no longer open.",
         "MEDIA_NOT_UPLOADED" to "The file has not finished uploading. Wait for the upload to finish and try again.",
         "CERTIFICATE_LIMIT" to "A card can hold up to 12 certificates.",
-        "APPOINTMENT_IN_PAST" to "This appointment is already in the past.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "APPOINTMENT_IN_PAST" to "This appointment is already in the past.",
         "APPOINTMENT_CANCELLED" to "This appointment was cancelled.",
         "PERIOD_EXISTS" to "The period already exists.",
         "STANDING_SERIES_EXISTS" to "A standing series already exists at this time.",
@@ -3004,6 +3005,7 @@ internal object ErrorsHe {
         "STAFF_ACCESS_OFF" to HeEntry.Forms("הגישה שלך לסניף הזה הושבתה. פנה למנהל הסניף.", "הגישה שלך לסניף הזה הושבתה. פני למנהל הסניף.", "הגישה שלך לסניף הזה הושבתה. פנה/י למנהל הסניף."),
         "STAFF_ACCESS_SELF" to HeEntry.Plain("לא ניתן להשבית את הגישה של עצמך."),
         "PROVIDER_ACCESS_OFF" to HeEntry.Plain("לא ניתן לקבוע תורים חדשים עם איש צוות לא פעיל."),
+        "TRAINER_UNAVAILABLE" to HeEntry.Forms("לא ניתן לקבוע כרגע אימונים. לפרטים פנה לקבלה.", "לא ניתן לקבוע כרגע אימונים. לפרטים פני לקבלה.", "לא ניתן לקבוע כרגע אימונים. לפרטים פנה/י לקבלה."),
         "REQUEST_OWN" to HeEntry.Plain("לא ניתן להחליט על בקשה שהגשת בעצמך."),
         "PHONE_NOT_VERIFIED" to HeEntry.Forms("צריך לאמת את מספר הטלפון קודם.", "צריך לאמת את מספר הטלפון קודם.", "צריך לאמת את מספר הטלפון קודם."),
         "ADMISSION_REQUIRED" to HeEntry.Forms("המספר שלך עדיין לא רשום בסניף. פנה לקבלה.", "המספר שלך עדיין לא רשום בסניף. פני לקבלה.", "המספר שלך עדיין לא רשום בסניף. פנה/י לקבלה."),
@@ -3050,10 +3052,10 @@ internal object ErrorsHe {
         "REQUEST_CLOSED" to HeEntry.Plain("הבקשה כבר לא פתוחה."),
         "MEDIA_NOT_UPLOADED" to HeEntry.Plain("הקובץ עדיין לא הועלה. כדאי להמתין לסיום ההעלאה ולנסות שוב."),
         "CERTIFICATE_LIMIT" to HeEntry.Plain("ניתן לצרף עד 12 תעודות."),
-        "APPOINTMENT_IN_PAST" to HeEntry.Plain("התור כבר עבר."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "APPOINTMENT_IN_PAST" to HeEntry.Plain("התור כבר עבר."),
         "APPOINTMENT_CANCELLED" to HeEntry.Plain("התור בוטל."),
         "PERIOD_EXISTS" to HeEntry.Plain("התקופה כבר קיימת."),
         "STANDING_SERIES_EXISTS" to HeEntry.Plain("כבר קיים תור קבוע במועד הזה."),

@@ -8,7 +8,7 @@ import {
   seedStaffActor,
   type Actor,
 } from '../../../tests/integration/db/support/fixtures.js';
-import { mapPgError } from '../src/http/problem.js';
+import { isProviderAccessOffError, mapPgError } from '../src/http/problem.js';
 import { addWindow, assignTrainer, at, seedBookingWorld, MON, TUE, type BookingWorld, type MemberPerson, type Person } from './support/booking.js';
 import { testApp, tokenFor } from './support/harness.js';
 
@@ -132,6 +132,16 @@ afterAll(async () => {
   await db.$client.end({ timeout: 1 });
 });
 
+describe('the member wording of a database refusal (a race past the pre-check)', () => {
+  it('only the database trigger PROVIDER_ACCESS_OFF is recognised, wrapped or bare', () => {
+    const off = Object.assign(new Error('PROVIDER_ACCESS_OFF'), { code: 'P0001' });
+    expect(isProviderAccessOffError(off)).toBe(true);
+    expect(isProviderAccessOffError({ cause: off })).toBe(true);
+    expect(isProviderAccessOffError(Object.assign(new Error('SLOT_UNAVAILABLE'), { code: 'P0001' }))).toBe(false);
+    expect(isProviderAccessOffError(new Error('PROVIDER_ACCESS_OFF'))).toBe(false);
+  });
+});
+
 describe('the error code reaches the client as it is', () => {
   it('mapPgError passes the trigger\'s PROVIDER_ACCESS_OFF through as a 409 code', () => {
     const err = Object.assign(new Error('PROVIDER_ACCESS_OFF'), { code: 'P0001' });
@@ -172,7 +182,8 @@ describe('GET /availability', () => {
     });
     expect(res.status).toBe(200);
     expect(res.body['data']).toMatchObject({ free_windows: [], offered_starts: [], eligibility: { bookable: false } });
-    expect(res.body['data']['eligibility']['reason_codes']).toContain('PROVIDER_ACCESS_OFF');
+    // a member is not told why (D499): the note points to reception
+    expect(res.body['data']['eligibility']['reason_codes']).toEqual(['TRAINER_UNAVAILABLE']);
   });
 
   it('offers staff nothing with the off trainer either', async () => {
@@ -181,7 +192,7 @@ describe('GET /availability', () => {
     });
     expect(res.status).toBe(200);
     expect(res.body['data']).toMatchObject({ free_windows: [], offered_starts: [], eligibility: { bookable: false } });
-    expect(res.body['data']['eligibility']['reason_codes']).toContain('PROVIDER_ACCESS_OFF');
+    expect(res.body['data']['eligibility']['reason_codes']).toEqual(['PROVIDER_ACCESS_OFF']);
   });
 });
 
@@ -200,9 +211,9 @@ describe('a new booking with the off trainer', () => {
     expectProblem(res, 409, 'PROVIDER_ACCESS_OFF');
   });
 
-  it('a member booking their assigned trainer gets 409 PROVIDER_ACCESS_OFF', async () => {
+  it('a member booking their assigned trainer gets 409 TRAINER_UNAVAILABLE, with no reason', async () => {
     const { member_id: _ignored, ...own } = body(memberSelf, at(TUE, '17:00'));
-    expectProblem(await call(memberSelf, 'member', 'POST', '/appointments', own), 409, 'PROVIDER_ACCESS_OFF');
+    expectProblem(await call(memberSelf, 'member', 'POST', '/appointments', own), 409, 'TRAINER_UNAVAILABLE');
   });
 
   it('left nothing behind', async () => {

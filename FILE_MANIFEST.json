@@ -80,8 +80,8 @@
     },
     {
       "path": "apps/api/src/booking/book.ts",
-      "bytes": 22392,
-      "sha256": "56d62ef355d3fd7de458a6082d572700dd0fbf1740931ffe260fa4d39d5ff61a"
+      "bytes": 22827,
+      "sha256": "2ec7b90100e3e0d08a601a9cf7b2849208f7174f10e7ddcb3b33b9b04923d8e3"
     },
     {
       "path": "apps/api/src/booking/cancel.ts",
@@ -140,8 +140,8 @@
     },
     {
       "path": "apps/api/src/http/problem.ts",
-      "bytes": 10489,
-      "sha256": "e52ac06c6891ecd7eca0d607077a1ab5cb0f9aa68ae7d5634cedbea236fb526e"
+      "bytes": 12518,
+      "sha256": "60c41880d31c044473d65785127c45a75de21207f8510eb04145990cd164b2db"
     },
     {
       "path": "apps/api/src/http/respond.ts",
@@ -185,8 +185,8 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 30040,
-      "sha256": "58828f5676d877dcb58033d1e1819b5f920641270761064ee85712b1ae005ed1"
+      "bytes": 30096,
+      "sha256": "04c70b7169f5ed73ffdaf5b97cc3b6a9e6bf64dc9c2890b62b0208d04235d744"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
@@ -335,8 +335,8 @@
     },
     {
       "path": "apps/api/test/me.test.ts",
-      "bytes": 28054,
-      "sha256": "bd476917c7659e49cd77b8b14be8f1d812e7ab719a9fa014ed5f70c90adeed1f"
+      "bytes": 29377,
+      "sha256": "d6e4889f4b97376bbec84c41512402ab119d9b09000777cc9fd75bd265d66ce2"
     },
     {
       "path": "apps/api/test/move.test.ts",
@@ -850,8 +850,8 @@
     },
     {
       "path": "packages/booking-domain/src/errors.ts",
-      "bytes": 3717,
-      "sha256": "06d6ba4555aabd5d823cfd9e83da2300d1ad3da9a54c8ba99687b14d91e038e0"
+      "bytes": 3745,
+      "sha256": "29d90eb27b8cbc51334e42f6ba615dbcb0db59da69024b9399cc550befde4098"
     },
     {
       "path": "packages/booking-domain/src/funding.ts",
@@ -931,7 +931,7 @@
     {
       "path": "packages/booking-domain/test/errors.test.ts",
       "bytes": 2502,
-      "sha256": "d52300d564633d8b86c4510b46b2c46caee9633014c3c798cbae1333ae1ceb5c"
+      "sha256": "61f88b1efce70fcacc9963445988c7321a267677e66a75e375a508cd2f0f4f4a"
     },
     {
       "path": "packages/booking-domain/test/funding.test.ts",
@@ -1430,8 +1430,8 @@
     },
     {
       "path": "apps/api/src/standing/series.ts",
-      "bytes": 25174,
-      "sha256": "06f0f289276d767bd73dc71675c2e7f4f13bfd39807f048a124d427454ec89a4"
+      "bytes": 27810,
+      "sha256": "9a4ed48b57af265742348b39c57a8c5c67532013084de1e77787b365271567bc"
     },
     {
       "path": "apps/api/src/worker/standing.ts",
@@ -1460,8 +1460,8 @@
     },
     {
       "path": "apps/api/test/standing-series-routes.test.ts",
-      "bytes": 26246,
-      "sha256": "196f1f6abe4c648c377fea76de236c933c396721dfd3352b65cf369129f6873a"
+      "bytes": 31313,
+      "sha256": "32a02236253e1685ddffbd4f40cf30badbd560d5eb39a2e40e520cfd1a3e0ada"
     },
     {
       "path": "apps/api/test/supabase-config.test.ts",
@@ -1575,8 +1575,8 @@
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 26224,
-      "sha256": "d4643007a5228bb37f63096f365a241997c49d592125024d0a1913d28205ddf1"
+      "bytes": 26596,
+      "sha256": "05376bd09cc206a8268ef9c782151ea0b63bd69ca0cc37e728050e89217b9196"
     },
     {
       "path": "packages/strings/src/index.ts",

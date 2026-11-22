@@ -531,6 +531,24 @@ describe('POST /auth/signout', () => {
     expect(await deviceState(unrelated)).toEqual({ state: 'active', revoked: false });
   });
 
+  it('works for a staff member whose access to the branch is off (D499): the session ends and the device token goes inactive', async () => {
+    const b = await seedBranch();
+    const staff = await seedStaffActor(b, 'trainer', { write: true });
+    await owner`insert into app.staff_branch_access_off (organization_id, branch_id, staff_id)
+                values (${b.orgId}, ${b.branchId}, ${staff.staffId!})`;
+    const token = await tokenFor(staff);
+    // the acting-role fence refuses the off person in the branch, but /me and the sign-out are account-level
+    expect((await me(token))['branches']).toEqual([expect.objectContaining({ branch_id: b.branchId, staff_access_off: true })]);
+    const installation = randomUUID();
+    const mine = await device(staff.accountId, installation);
+    const res = await call('POST', '/auth/signout', token, { installation_id: installation });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(((await res.json()) as Envelope).data).toEqual({ signed_out: true, device_binding_revoked: true });
+    expect(await deviceState(mine)).toEqual({ state: 'revoked', revoked: true });
+    expect(await sessionState(staff.sessionId)).toEqual({ state: 'revoked', authRows: 0 });
+    await expectProblem(await call('GET', '/me', token), 401, 'SESSION_REVOKED');
+  });
+
   it('an installation the account does not own revokes nothing', async () => {
     const u = await newUser();
     const other = await newUser();

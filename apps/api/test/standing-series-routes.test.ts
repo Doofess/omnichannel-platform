@@ -544,3 +544,41 @@ describe('standing series routes', () => {
     expect(await used(w)).toBe(8);
   }, 60_000);
 });
+
+describe('a trainer whose access to the branch is off (D499)', () => {
+  const switchOff = (w: World) =>
+    owner`insert into app.staff_branch_access_off (organization_id, branch_id, staff_id) values (${w.b.orgId}, ${w.b.branchId}, ${w.trainer.staffId})`;
+
+  it('a_create_is_409_PROVIDER_ACCESS_OFF_and_saves_nothing', async () => {
+    const w = await newWorld();
+    await switchOff(w);
+    const res = await create(w, w.manager, 'manager', { reason: 'trainer asked by phone' });
+    expect({ status: res.status, code: res.body['code'] }, JSON.stringify(res.body)).toEqual({ status: 409, code: 'PROVIDER_ACCESS_OFF' });
+    const [n] = await owner`select count(*)::int as n from app.standing_series where provider_profile_id = ${w.profileId}`;
+    expect(n!['n']).toBe(0);
+  }, 60_000);
+
+  it('a_change_that_keeps_the_series_running_is_409_and_changes_nothing; stop with cancel still works', async () => {
+    const w = await newWorld();
+    const created = await create(w, w.trainer, 'trainer', { slots: [{ weekday: 1, local_time: '19:00' }] });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const seriesId = created.body['data']['series']['id'] as string;
+    await switchOff(w);
+
+    for (const mode of ['keep', 'cancel']) {
+      const changed = await send(w, 'PUT', w.manager, 'manager', w.profileId, `/${seriesId}`, {
+        expected_version: 1, slots: [{ weekday: 2, local_time: '19:00' }], booked_future: mode, reason: 'trainer asked by phone',
+      });
+      expect({ status: changed.status, code: changed.body['code'] }, JSON.stringify(changed.body)).toEqual({ status: 409, code: 'PROVIDER_ACCESS_OFF' });
+    }
+    const [row] = await owner`select version::int as version from app.standing_series where id = ${seriesId}`;
+    expect(row!['version']).toBe(1);
+    expect(await confirmedOf(seriesId)).toHaveLength(4);
+
+    const stopped = await send(w, 'POST', w.manager, 'manager', w.profileId, `/${seriesId}/stop`, {
+      reason: 'trainer is away', expected_version: 1, booked_future: 'cancel',
+    });
+    expect(stopped.status, JSON.stringify(stopped.body)).toBe(200);
+    expect(await confirmedOf(seriesId)).toHaveLength(0);
+  }, 60_000);
+});

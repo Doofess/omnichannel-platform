@@ -46,6 +46,12 @@ export function pgConstraint(err: unknown): string | undefined {
 
 // Maps a database error to a §6 code. Anything that is not a known
 // business code becomes TEMPORARILY_UNAVAILABLE; the SQL text stays in the log.
+/** D499: the provider guard's own refusal (the trigger's bare code), for a caller that words it differently for a member. */
+export function isProviderAccessOffError(err: unknown): boolean {
+  const pg = findPgError(err);
+  return pg?.code === 'P0001' && pg.message === 'PROVIDER_ACCESS_OFF';
+}
+
 export function mapPgError(err: unknown): DomainError {
   const pg = findPgError(err);
   if (pg?.code === 'P0001' && isErrorCode(pg.message) && !INTEGRITY_ALARMS.has(pg.message)) {

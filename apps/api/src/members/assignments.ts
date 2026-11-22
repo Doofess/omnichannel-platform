@@ -3,7 +3,7 @@ import type { Assignment, ReassignBody, ReassignResult } from '@omni/api-contrac
 import { DomainError, PROVIDER_KIND, ROLE } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
-import { loadMember, loadProfile, loadViewer, memberDirectory, paginate } from '../booking/load.js';
+import { loadMember, loadProfile, loadViewer, memberDirectory, paginate, staffAccessOn } from '../booking/load.js';
 import { requirePermission } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
@@ -157,6 +157,8 @@ export async function reassignTrainer(
   if (profile === undefined || !profile.enabled || profile.state !== 'active' || !profile.granted) {
     throw new DomainError('PROVIDER_UNAVAILABLE');
   }
+  // D499: a member is not moved to a trainer whose access to the branch is off (moving away from one stays allowed)
+  if (!(await staffAccessOn(tx, body.trainer_staff_id, branch))) throw new DomainError('PROVIDER_ACCESS_OFF');
 
   // the requested member first, then the partner
   let assignmentId = '';
