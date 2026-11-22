@@ -25,8 +25,8 @@ A PR goes up every few items. Later items get their tasks added here when they a
 
 | # | Item (short) | State |
 |---|---|---|
-| W1 | WhatsApp logo on "Send code" / "Send again", button colour unchanged (user's message, 2026-11-22) | this revision, Task 1 |
-| S01 | Edit buttons become a round yellow pencil | this revision, Tasks 2-4 |
+| W1 | WhatsApp logo on "Send code" / "Send again", button colour unchanged (user's message, 2026-11-22) | built (D495), waiting for the user's check |
+| S01 | Edit buttons become a round yellow pencil | built (D496), waiting for the user's check |
 | S02 | Branch manager and above disable or re-enable a staff account (disabled: no sign-in at all); new accounts start enabled | open |
 | S03 | Staff in several branches: choose the branch at sign-in; sign-ins and revocations kept per branch | open |
 | S04 | Staff: date they started working in the chain | open |
@@ -48,7 +48,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S20 | Research world-leading examples for every UX item; is Figma worth it | standing rule; Figma: not now (see the answer below) |
 | S21 | Weekly and monthly grids fill the screen down to the bottom, plus button over the grid; monthly view revamped | open |
 | S22 | Home: "new tour" becomes "new appointment" | open |
-| S23 | Booking screen's "החלפה" becomes a round yellow pencil | done by S01 (Task 4) |
+| S23 | Booking screen's "החלפה" becomes a round yellow pencil | built with S01 (D496) |
 | S24 | Monthly view, other views, then Android back returns to the first view | open |
 | S25 | Branch page edit button as a round yellow icon in the corner | held: on 2026-11-22 the user said of the branch page "in this page specifcally leave it as it is"; confirm at S25 |
 | S26 | Bottom bar: appointments in the middle | open (meets S35) |
