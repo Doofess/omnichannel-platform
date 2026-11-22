@@ -101,6 +101,8 @@ const GLOBAL_READ_ONLY = ['observances', 'role_permissions'] as const;
 
 // Configuration tables the API edits by replacement: the only app tables app_api may DELETE from.
 const CONFIG_DELETABLE = [
+  // D499: turning a staff member's access back on deletes the off row
+  'staff_branch_access_off',
   'branch_opening_hours',
   'branch_special_hours',
   'branch_special_hour_windows',
@@ -123,7 +125,8 @@ const SCOPE_SELF_ORG = ['organizations'] as const; // id = ctx_org
 const SCOPE_SELF_BRANCH = ['branches'] as const; // organization_id = ctx_org and id = ctx_branch
 const SCOPE_ORG = ['customers', 'staff_members', 'trainer_settings'] as const;
 // D286: written org-wide (register, edit), read only for a member record in the acting branch, so ctx_branch may appear
-const SCOPE_ORG_READ_BY_BRANCH = ['customer_numbers'] as const;
+// D499: staff_branch_access_off is read by organization and a staff actor, and written only in the acting branch
+const SCOPE_ORG_READ_BY_BRANCH = ['customer_numbers', 'staff_branch_access_off'] as const;
 const SCOPE_ACCOUNT = [
   'app_accounts',
   'session_access',

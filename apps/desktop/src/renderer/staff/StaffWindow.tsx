@@ -1,7 +1,7 @@
 import type { StringKey } from '@omni/strings';
 import { checkNames, formatPhone, shownName, type NameCheck } from '@omni/client-core';
 import { useRef, useState } from 'react';
-import type { CreateStaffBody, DeactivateStaffBody, StaffRolesBody, StaffRow } from '@omni/api-contract';
+import type { CreateStaffBody, StaffRolesBody, StaffRow } from '@omni/api-contract';
 import { grantableRoles, roleDiff, sortRoles } from '@omni/client-core/staff';
 import { normalizePhone } from '../auth/support';
 import { useFailureText, type Failure } from '../app/failure';
@@ -13,18 +13,18 @@ import { Dialog } from '../ui/Dialog';
 import { NameFields } from '../ui/NameFields';
 import { TextArea } from '../ui/TextArea';
 import { TextField } from '../ui/TextField';
-import { changeStaffRoles, createStaff, deactivateStaff, type ActingRole } from './api';
+import { changeStaffRoles, createStaff, type ActingRole } from './api';
 import { RoleChips } from './RoleChips';
 import '../appointments/appointments.css';
 import './staff.css';
 
-export type StaffMode = 'add' | 'roles' | 'remove';
+export type StaffMode = 'add' | 'roles';
 
 export type StaffWindowProps = {
   branchId: string;
   role: ActingRole;
   mode: StaffMode;
-  /** The row as last read; roles and remove only. */
+  /** The row as last read; roles only. */
   row?: StaffRow;
   /** Reads the list again and returns it, so the window can find its row again (VERSION_CONFLICT, NOT_FOUND, refusals). */
   onStale: () => Promise<StaffRow[]>;
@@ -34,7 +34,7 @@ export type StaffWindowProps = {
 };
 
 
-type Body = CreateStaffBody | StaffRolesBody | DeactivateStaffBody;
+type Body = CreateStaffBody | StaffRolesBody;
 
 const GONE: Failure = { kind: 'problem', code: 'NOT_FOUND', problem: { status: 404, code: 'NOT_FOUND', fieldErrors: [] } };
 const PHONE_BAD: Failure = { kind: 'problem', code: 'PHONE_INVALID', problem: { status: 400, code: 'PHONE_INVALID', fieldErrors: [] } };
@@ -42,8 +42,8 @@ const PHONE_BAD: Failure = { kind: 'problem', code: 'PHONE_INVALID', problem: { 
 const DEAD = ['ROLE_GRANT_FORBIDDEN', 'LAST_OWN_MANAGER_ROLE', 'NOT_FOUND'];
 
 /**
- * The centred window that adds a staff member, changes their roles or removes them from the branch (D332-D334, D278): a form,
- * then a confirmation step, then the send. Change and remove carry a required reason and the version as last read. After a
+ * The centred window that adds a staff member, changes their roles (D332-D334, D278): a form,
+ * then a confirmation step, then the send. Changing roles carries a required reason and the version as last read. After a
  * VERSION_CONFLICT the list is read again; if the row is still there, the window takes its roles and version and goes back to
  * the form, and the next Confirm sends under a new key. A dropped connection retried with the same body keeps its key.
  */
@@ -83,9 +83,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
     const r =
       mode === 'add'
         ? await createStaff(branchId, body as CreateStaffBody, role, m)
-        : mode === 'roles'
-          ? await changeStaffRoles(branchId, row!.staff_id, body as StaffRolesBody, role, m)
-          : await deactivateStaff(branchId, row!.staff_id, body as DeactivateStaffBody, role, m);
+        : await changeStaffRoles(branchId, row!.staff_id, body as StaffRolesBody, role, m);
     const code = !r.ok && 'problem' in r ? r.problem.code : null;
     if (code === 'PHONE_INVALID' || code === 'STAFF_PHONE_TAKEN' || code === 'PHONE_IS_CLIENT') {
       setStep('form');
@@ -138,11 +136,9 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
     const body: Body =
       mode === 'add'
         ? { ...(names.name_he !== null ? { name_he: names.name_he } : {}), ...(names.name_en !== null ? { name_en: names.name_en } : {}), phone_e164: e164!, roles: sortRoles(selected) as CreateStaffBody['roles'] }
-        : mode === 'roles'
-          ? { add: diff.add, remove: diff.remove, reason: trimmedReason, expected_version: cur!.version }
-          : { reason: trimmedReason, expected_version: cur!.version };
+        : { add: diff.add, remove: diff.remove, reason: trimmedReason, expected_version: cur!.version };
     const r = await submit(body);
-    if (r?.ok) onDone(t(mode === 'add' ? 'feedback.staffAdded' : mode === 'roles' ? 'feedback.staffRolesChanged' : 'feedback.staffRemoved'));
+    if (r?.ok) onDone(t(mode === 'add' ? 'feedback.staffAdded' : 'feedback.staffRolesChanged'));
   };
   const close = () => {
     reset();
@@ -154,13 +150,11 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   };
 
   const person = (cur ?? row)?.display_name ?? '';
-  const title = t(mode === 'add' ? 'staff.addTitle' : mode === 'roles' ? 'staff.changeRoles' : 'staff.removeTitle');
+  const title = t(mode === 'add' ? 'staff.addTitle' : 'staff.changeRoles');
   const summary =
     mode === 'add'
       ? t('staff.confirmAdd', { name: shownName(names.name_he, names.name_en, lang) || t('person.noName'), phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
-      : mode === 'remove'
-        ? t('staff.confirmRemove', { name: person })
-        : '';
+      : '';
 
   return (
     <Dialog
@@ -236,12 +230,8 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
             ) : (
               <p className="st-person">{person}</p>
             )}
-            {mode !== 'remove' ? (
-              <>
-                <RoleChips label={t('staff.roles')} shown={shown} selected={selected} locked={locked} onToggle={toggle} />
-                {mode === 'add' && rolesError ? <p className="field-error">{t('staff.rolesRequired')}</p> : null}
-              </>
-            ) : null}
+            <RoleChips label={t('staff.roles')} shown={shown} selected={selected} locked={locked} onToggle={toggle} />
+            {mode === 'add' && rolesError ? <p className="field-error">{t('staff.rolesRequired')}</p> : null}
             {mode !== 'add' ? (
               <TextArea
                 ref={reasonRef}

@@ -80,6 +80,20 @@ describe('sign-in', () => {
     expect(auth.quickStart).not.toHaveBeenCalled();
   });
 
+  it('the_access_off_end_reason_shows_its_line_on_the_tiles_and_keeps_the_tile', async () => {
+    installAuth({}, [dana]);
+    const host = render(
+      <Providers>
+        <SignIn notice="access_off" onSignedIn={() => {}} />
+      </Providers>,
+    );
+    await flush(5);
+    expect(host.textContent).toContain('Your access to this branch was turned off. Please contact the branch manager.');
+    expect(host.querySelector('[data-testid="remembered-pick"]')).not.toBeNull();
+    expect(host.querySelector('.banner-info')?.textContent).toContain('Your access to this branch was turned off.');
+    expect(host.querySelector('.banner-danger')).toBeNull();
+  });
+
   it('phone_instead_opens_the_phone_form', async () => {
     const { host } = await mount();
     expect(host.querySelector('input[type="tel"]')).toBeNull();

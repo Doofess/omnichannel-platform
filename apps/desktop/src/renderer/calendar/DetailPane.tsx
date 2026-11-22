@@ -175,6 +175,11 @@ export function DetailPane({
         </Button>
       </div>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+      {a.provider_access_off === true ? (
+        <p className="detail-provider-off" data-testid="detail-provider-off">
+          {t(a.provider.kind === 'consultant' ? 'appointments.providerAccessOffCancel' : 'appointments.providerAccessOff', { name: a.provider.display_name ?? '' })}
+        </p>
+      ) : null}
       <dl className="detail-list">
         <dt>{t('calendar.detail.member')}</dt>
         <dd>{a.member.display_name ? <MemberLink name={a.member.display_name} onOpen={() => openMember(a.member.id)} /> : '—'}</dd>

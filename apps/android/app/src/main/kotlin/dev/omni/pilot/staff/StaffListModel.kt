@@ -4,7 +4,14 @@ import dev.omni.pilot.accounts.AccountSubject
 import dev.omni.pilot.accounts.RecoveryModel
 import dev.omni.pilot.accounts.SessionsRevokeModel
 import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.ApiProblem
+import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.model.Access
+import dev.omni.pilot.api.model.SetStaffAccessBody
 import dev.omni.pilot.api.model.StaffRow
+import dev.omni.pilot.api.newIdempotencyKey
+import dev.omni.pilot.api.setStaffAccess
+import dev.omni.pilot.api.staffFutureAppointments
 import dev.omni.pilot.api.staffList
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.members.EditNamesModel
@@ -18,11 +25,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/** The live [rows], by staff number as the server sends them, from the last good read. [error] is an errorRef; the rows shown stay. */
+/**
+ * The live [rows], as the server sends them (off staff last), from the last good read. [error] is an errorRef; the rows shown stay.
+ * [savingId] is the row whose access write is in flight; [accessError] is the errorRef of the last refused one (D499).
+ */
 data class StaffListState(
     val rows: List<StaffRow> = emptyList(),
     val loaded: Boolean = false,
     val error: String? = null,
+    val savingId: String? = null,
+    val accessError: String? = null,
 )
 
 /**
@@ -91,10 +103,45 @@ class StaffListModel(
     }
 
     /**
-     * Remove from branch needs every role of the row to be grantable by the acting role (the server's deactivate refuses
+     * The access switch (D499): `staff.access`, every role of the row grantable by the acting role (the server refuses
      * otherwise), and never the actor's own row.
      */
-    fun mayRemove(row: StaffRow): Boolean = row.staff_id != acting.staffId && dev.omni.pilot.staff.mayRemove(row.roles, acting.role)
+    fun mayAccess(row: StaffRow): Boolean =
+        acting.staff.staffAccess && row.staff_id != acting.staffId && mayGrantAll(row.roles, acting.role)
+
+    /** The future appointments [row] has in this branch, for the turn-off question; null when the read fails (the question is then asked without it). */
+    suspend fun futureCount(row: StaffRow): Int? = try {
+        api.staffFutureAppointments(acting.branchId, row.staff_id, acting.role).count
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Turns [row]'s access off or on with the row's version (D499). The switch is disabled while it runs ([StaffListState.savingId]);
+     * a success reads the list again (the order changes). A refusal sets [StaffListState.accessError]; `VERSION_CONFLICT` also
+     * reads the list again, so the winner's row shows.
+     */
+    suspend fun setAccess(row: StaffRow, on: Boolean) {
+        _state.update { it.copy(savingId = row.staff_id, accessError = null) }
+        try {
+            api.setStaffAccess(acting.branchId, row.staff_id, acting.role, SetStaffAccessBody(if (on) Access.on else Access.off, row.version), Mutation(newIdempotencyKey()))
+            try { reload() } catch (e: CancellationException) { throw e } catch (_: Exception) { /* the error is in the state; the rows stay */ }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(accessError = errorRef(e)) }
+            if ((e as? ApiProblem)?.code == "VERSION_CONFLICT") {
+                try { reload() } catch (c: CancellationException) { throw c } catch (_: Exception) { /* the rows stay */ }
+            }
+        } finally {
+            _state.update { it.copy(savingId = null) }
+        }
+    }
+
+    /** Clears the access error once it has been read. */
+    fun clearAccessError() = _state.update { it.copy(accessError = null) }
 
     /**
      * "Sign out of all devices" on [row]: needs `staff.sessions_revoke`, the rank rule of [mayChange], and never the actor's own

@@ -101,7 +101,10 @@ fun meJson(
     memberName: String? = null,
     /** The `details` object as JSON (see [detailsJson]); null leaves it `null`. */
     details: String? = null,
+    /** `staff_access_off` of the branch entry (D499); null leaves it out. */
+    staffAccessOff: Boolean? = null,
 ): String {
+    val accessOffJson = if (staffAccessOff == null) "" else ""","staff_access_off":$staffAccessOff"""
     val staffIdJson = (if (staffId == null) "" else ""","staff_id":"$staffId"""") +
         (if (staffName == null) "" else ""","staff_display_name":"$staffName"""") +
         (if (memberName == null) "" else ""","member_display_name":"$memberName"""")
@@ -124,7 +127,7 @@ fun meJson(
     }
     return """{"account_id":"a1","account_version":$version,"language":"$language"$formJson,""" +
         """"profile_completion_required":$profileRequired,"verified_phone_e164":"+972501234567",""" +
-        """"branches":[{"branch_id":"$branch"$admissionJson$memberJson$activeJson$staffIdJson,"staff_roles":[$staffJson]$grantsJson}],""" +
+        """"branches":[{"branch_id":"$branch"$admissionJson$memberJson$activeJson$staffIdJson$accessOffJson,"staff_roles":[$staffJson]$grantsJson}],""" +
         """"capabilities":[],"passkey_enrollment_available":false,"pin_set":false,"details":${details ?: "null"}}"""
 }
 

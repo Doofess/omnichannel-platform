@@ -125,6 +125,7 @@ describe('GET /me', () => {
         member_active: true,
         member_display_name: expect.any(String),
         staff_roles: [],
+        staff_access_off: false,
       },
     ]);
   });
@@ -206,7 +207,7 @@ describe('GET /me', () => {
     expect(((await check.json()) as Envelope).data?.['state']).toBe('pending');
     const data = await me(token);
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'pending', staff_roles: [] },
+      { branch_id: b.branchId, admission: 'pending', staff_roles: [], staff_access_off: false },
     ]);
   });
 
@@ -216,7 +217,7 @@ describe('GET /me', () => {
     await owner`update app.member_auth_bindings set revoked_at = now(), revocation_reason = 'test' where account_id = ${m.accountId}`;
     const data = await me(await actorToken(m));
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'revoked', staff_roles: [] },
+      { branch_id: b.branchId, admission: 'revoked', staff_roles: [], staff_access_off: false },
     ]);
   });
 
@@ -227,7 +228,7 @@ describe('GET /me', () => {
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;
     const data = await me(await actorToken(s));
-    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }] }]);
+    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }], staff_access_off: false }]);
   });
 
   it('role_permissions has one entry per live grant and equals ROLE_PERMISSIONS[role] (plan 30)', async () => {
@@ -528,6 +529,24 @@ describe('POST /auth/signout', () => {
     expect(await deviceState(mine)).toEqual({ state: 'revoked', revoked: true });
     expect(await deviceState(theirs)).toEqual({ state: 'active', revoked: false });
     expect(await deviceState(unrelated)).toEqual({ state: 'active', revoked: false });
+  });
+
+  it('works for a staff member whose access to the branch is off (D499): the session ends and the device token goes inactive', async () => {
+    const b = await seedBranch();
+    const staff = await seedStaffActor(b, 'trainer', { write: true });
+    await owner`insert into app.staff_branch_access_off (organization_id, branch_id, staff_id)
+                values (${b.orgId}, ${b.branchId}, ${staff.staffId!})`;
+    const token = await tokenFor(staff);
+    // the acting-role fence refuses the off person in the branch, but /me and the sign-out are account-level
+    expect((await me(token))['branches']).toEqual([expect.objectContaining({ branch_id: b.branchId, staff_access_off: true })]);
+    const installation = randomUUID();
+    const mine = await device(staff.accountId, installation);
+    const res = await call('POST', '/auth/signout', token, { installation_id: installation });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(((await res.json()) as Envelope).data).toEqual({ signed_out: true, device_binding_revoked: true });
+    expect(await deviceState(mine)).toEqual({ state: 'revoked', revoked: true });
+    expect(await sessionState(staff.sessionId)).toEqual({ state: 'revoked', authRows: 0 });
+    await expectProblem(await call('GET', '/me', token), 401, 'SESSION_REVOKED');
   });
 
   it('an installation the account does not own revokes nothing', async () => {

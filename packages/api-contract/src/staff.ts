@@ -12,10 +12,13 @@ export const StaffRoleInput = z.enum(STAFF_ROLES);
 
 export const STAFF_STATES = ['invited', 'active', 'disabled'] as const;
 
+/** D499: a staff member's access to one branch. */
+export const STAFF_ACCESS = ['on', 'off'] as const;
+
 /**
  * One staff member as the branch administrator sees them. `roles` holds the live roles in the branch of the path, not in
  * the other branches. `state` belongs to the organization: `disabled` only when no live grant remains anywhere (D307).
- * `version` is the value a roles or deactivate call sends as `expected_version`.
+ * `version` is the value a roles or access call sends as `expected_version`.
  */
 export const StaffRow = z.object({
   staff_id: z.string(),
@@ -41,10 +44,19 @@ export const StaffRow = z.object({
   birth_date: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
   home_address: z.string().nullable().optional(),
+  /**
+   * D499: whether the person's access to the branch of the path is on or off (a plain string, so a value added later
+   * still parses on an installed app). Last so that the generated Kotlin constructor keeps its positional order; optional
+   * so that an older server still parses, and read as `on` when absent.
+   */
+  access: z.union([z.enum(STAFF_ACCESS), z.string()]).optional(),
 });
 export type StaffRow = z.output<typeof StaffRow>;
 
-/** `GET /branches/{branch_id}/staff`: the staff with a live grant in the branch, by staff number. */
+/**
+ * `GET /branches/{branch_id}/staff`: the staff with a live grant in the branch, by staff number, those whose access is on
+ * first and those whose access is off after them (D499).
+ */
 export const StaffList = z.object({ staff: z.array(StaffRow) });
 export type StaffList = z.output<typeof StaffList>;
 
@@ -106,9 +118,21 @@ export const UpdateStaffDetailsBody = z.strictObject({
 });
 export type UpdateStaffDetailsBody = z.output<typeof UpdateStaffDetailsBody>;
 
-/** Revoke every live grant of the person in this branch (D307). Future appointments stay. */
-export const DeactivateStaffBody = z.strictObject({
-  reason: REASON,
+/**
+ * Turn a staff member's access to this branch off or on (D499): staff.access (branch manager, area manager, chain admin),
+ * never one's own (STAFF_ACCESS_SELF) and never a person holding a role the caller may not grant (ROLE_GRANT_FORBIDDEN).
+ * Roles, grants and appointments are not touched. Setting the state the person already has changes nothing and answers 200
+ * with the row. `expected_version` is the staff row's `version`.
+ */
+export const SetStaffAccessBody = z.strictObject({
+  access: z.enum(STAFF_ACCESS),
   expected_version: z.number().int().min(1),
 });
-export type DeactivateStaffBody = z.output<typeof DeactivateStaffBody>;
+export type SetStaffAccessBody = z.output<typeof SetStaffAccessBody>;
+
+/**
+ * `GET /branches/{branch_id}/staff/{id}/future-appointments` (staff.access): how many appointments the person has as the
+ * provider in this branch that start after now and are not cancelled, tours included. The switch-off dialog names it.
+ */
+export const FutureAppointmentsCount = z.object({ count: z.number().int() });
+export type FutureAppointmentsCount = z.output<typeof FutureAppointmentsCount>;

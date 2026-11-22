@@ -483,6 +483,13 @@
   border-inline-start: 3px solid var(--danger);
   font-weight: 600;
 }
+/* D499: the provider's access is off. A muted line near the top, not an error: the appointment is only handed off or cancelled. */
+.detail-provider-off {
+  margin: 0;
+  padding-inline-start: var(--space-s);
+  border-inline-start: 3px solid var(--border);
+  color: var(--muted);
+}
 .detail-member {
   padding: 0;
   border: 0;

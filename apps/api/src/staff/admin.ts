@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   isBirthDate,
   type CreateStaffBody,
-  type DeactivateStaffBody,
+  type SetStaffAccessBody,
   type StaffRolesBody,
   type StaffRow,
   type UpdateStaffDetailsBody,
@@ -16,7 +16,7 @@ import { pgConstraint, pgSqlState } from '../http/problem.js';
 import { checkedNames } from '../members/names.js';
 import { whoIs, type Who } from '../members/status.js';
 
-// Staff administration (plan 30, Task 7; D137, D297, D298, D307). Everything here runs in the caller's transaction as
+// Staff administration (plan 30, Task 7; D137, D297, D298, D307, D499). Everything here runs in the caller's transaction as
 // app_api. The API checks the permission and the granting rule first; the row policies and the two guard triggers on
 // staff_members (phone, ceiling) are the backstop, and a refusal they raise is a bug in this file.
 //
@@ -57,22 +57,25 @@ type RowSet = {
   email: string | null;
   home_address: string | null;
   role: string | null;
+  access_off: boolean;
 };
 
 /**
  * Staff rows with their live roles in the branch of the path. `listed` keeps only people holding at least one live
- * grant here (the list); otherwise the named person is returned even with no role left (after a deactivation).
+ * grant here (the list); otherwise the named person is returned even with no role left. Staff whose access is off (D499) come
+ * after the others, each group by staff number.
  */
 async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
   const rows = await tx.execute<RowSet>(sql`
     select sm.id::text as staff_id, sm.staff_number, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.name_he, sm.name_en, sm.phone_e164, sm.state, sm.version::int as version,
-           sm.gender, sm.birth_date::text as birth_date, sm.email, sm.home_address, g.role
+           sm.gender, sm.birth_date::text as birth_date, sm.email, sm.home_address, g.role,
+           not app.staff_access_on(sm.id, app.ctx_branch()) as access_off
     from app.staff_members sm
     ${staffId === null ? sql`join` : sql`left join`} app.staff_role_grants g
       on g.organization_id = sm.organization_id and g.staff_id = sm.id and g.branch_id = app.ctx_branch()
          and g.revoked_at is null
     where sm.organization_id = app.ctx_org() ${staffId === null ? sql`` : sql`and sm.id = ${staffId}::uuid`}
-    order by sm.staff_number, sm.id`);
+    order by not app.staff_access_on(sm.id, app.ctx_branch()), sm.staff_number, sm.id`);
   const out = new Map<string, StaffRow>();
   for (const r of rows) {
     let row = out.get(r.staff_id);
@@ -91,6 +94,7 @@ async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
         birth_date: r.birth_date,
         email: r.email,
         home_address: r.home_address,
+        access: r.access_off ? 'off' : 'on',
       };
       out.set(r.staff_id, row);
     }
@@ -107,7 +111,7 @@ async function loadRow(tx: Tx, staffId: string): Promise<StaffRow> {
   return row;
 }
 
-/** `GET /staff`: the staff with a live grant in the branch, by staff number. */
+/** `GET /staff`: the staff with a live grant in the branch, access on first and then off, each by staff number. */
 export async function listStaff(tx: Tx, actor: ActorContext): Promise<StaffRow[]> {
   await whoIs(tx, actor, 'staff.admin');
   return loadRows(tx, null);
@@ -417,17 +421,24 @@ export async function updateStaffDetails(
 }
 
 /**
- * Revokes every live grant of the person in this branch (D307). The person is `disabled` only when nothing is left in
- * any branch. Appointments, history and notices are not touched.
+ * D499: turns the person's access to this branch off or on. staff.access, never one's own (STAFF_ACCESS_SELF), within the
+ * actor's reach, the version of the staff row, and every live role the person holds here must be one the actor may grant
+ * (ROLE_GRANT_FORBIDDEN, so a branch manager cannot switch another branch manager). Roles, grants and appointments are not
+ * touched. Setting the state the person already has changes nothing and writes no audit row.
+ *
+ * Write order: the staff row first (the version bump), then the off row. app.require_provider_access_on takes FOR SHARE
+ * on the staff row, and the update takes the conflicting lock, so a booking in flight and this switch are serialised: the
+ * booking either commits before the update, or waits for this transaction and then sees the off row.
  */
-export async function deactivateStaff(
+export async function setStaffAccess(
   tx: Tx,
   actor: ActorContext,
   staffId: string,
-  body: DeactivateStaffBody,
+  body: SetStaffAccessBody,
   operationId: string,
 ): Promise<StaffRow> {
-  const who = await whoIs(tx, actor, 'staff.admin');
+  const who = await whoIs(tx, actor, 'staff.access');
+  if (staffId === who.staffId) throw new DomainError('STAFF_ACCESS_SELF');
   await lockStaffInOrder(tx, staffId);
   const current = await lockStaff(tx, staffId);
   await assertReach(tx, staffId, true);
@@ -435,28 +446,61 @@ export async function deactivateStaff(
   if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
 
   const live = await liveRolesHere(tx, staffId);
-  assertKeepsOwnManagerRole(staffId, who, live, []);
   for (const role of live) if (!mayGrant(staffRoleOf(actor), role)) throw new DomainError('ROLE_GRANT_FORBIDDEN');
+  // A person with no role here has nothing to switch off; a stale off row can still be turned back on.
+  if (live.length === 0 && body.access === 'off') throw new DomainError('NOT_FOUND');
 
-  const before = snapshot(await loadRow(tx, staffId));
-  if (live.length === 0) {
-    // Nothing to revoke here. A person with no grant anywhere who is not yet disabled becomes so; otherwise no change.
-    const still = await tx.execute<{ any: boolean }>(sql`select app.staff_has_live_grant(${staffId}::uuid) as any`);
-    if (still[0]?.any === true || current.state === 'disabled') return loadRow(tx, staffId);
-    await tx.execute(sql`update app.staff_members set state = 'disabled' where id = ${staffId}::uuid`);
+  const [state] = await tx.execute<{ on: boolean }>(sql`select app.staff_access_on(${staffId}::uuid, app.ctx_branch()) as "on"`);
+  const wasOn = state?.on === true;
+  if (wasOn === (body.access === 'on')) return loadRow(tx, staffId);
+
+  await tx.execute(sql`update app.staff_members set updated_at = now() where id = ${staffId}::uuid`);
+  if (body.access === 'off') {
+    await tx.execute(sql`
+      insert into app.staff_branch_access_off (organization_id, branch_id, staff_id, turned_off_by_account_id)
+      values (${who.org}::uuid, ${who.branch}::uuid, ${staffId}::uuid, app.ctx_account())`);
   } else {
-    await bumpAndRevive(tx, staffId);
-    await revokeGrants(tx, staffId, live);
-    await disableIfNoGrantLeft(tx, staffId);
+    await tx.execute(sql`
+      delete from app.staff_branch_access_off
+      where organization_id = ${who.org}::uuid and branch_id = ${who.branch}::uuid and staff_id = ${staffId}::uuid`);
   }
   const data = await loadRow(tx, staffId);
   await audit(tx, actor, who, {
     staffId,
-    action: 'staff.deactivate',
-    before,
-    after: snapshot(data),
-    reason: body.reason,
+    action: body.access === 'off' ? 'staff.access_off' : 'staff.access_on',
+    before: { access: wasOn ? 'on' : 'off' },
+    after: { access: body.access },
+    reason: null,
     operationId,
   });
   return data;
+}
+
+/**
+ * D499: how many appointments the person has as the provider in this branch that start after `now` and are not cancelled,
+ * tours included, for the switch-off dialog. staff.access; the count is what the caller's row policies let them see (a
+ * manager, area manager and chain admin see every appointment and tour of the branch). A person outside this branch is
+ * NOT_FOUND.
+ */
+export async function futureAppointmentCount(
+  tx: Tx,
+  actor: ActorContext,
+  staffId: string,
+  now: Temporal.Instant,
+): Promise<{ count: number }> {
+  await whoIs(tx, actor, 'staff.access');
+  // staff_in_actor_branch is also true for an id nobody holds a grant for, so the row must exist in the organization first.
+  const reach = await tx.execute<{ here: boolean; in_branch: boolean }>(sql`
+    select exists (select 1 from app.staff_members sm where sm.organization_id = app.ctx_org() and sm.id = ${staffId}::uuid) as here,
+           app.staff_in_actor_branch(${staffId}::uuid) as in_branch`);
+  if (reach[0]?.here !== true || reach[0].in_branch !== true) throw new DomainError('NOT_FOUND');
+  const rows = await tx.execute<{ n: number }>(sql`
+    select (
+      (select count(*) from app.appointments a
+        where a.branch_id = app.ctx_branch() and a.provider_staff_id = ${staffId}::uuid
+          and a.status <> 'cancelled' and a.starts_at > ${now.toString()}::timestamptz)
+      + (select count(*) from app.tours t
+          where t.branch_id = app.ctx_branch() and t.giver_staff_id = ${staffId}::uuid
+            and t.status <> 'cancelled' and t.starts_at > ${now.toString()}::timestamptz))::int as n`);
+  return { count: rows[0]?.n ?? 0 };
 }

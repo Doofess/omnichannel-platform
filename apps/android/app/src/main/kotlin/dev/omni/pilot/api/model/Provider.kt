@@ -10,5 +10,6 @@ data class Provider(
     val form_of_address: String? = null,
     val state: String? = null,
     val version: Int? = null,
+    val taking_bookings: Boolean? = null,
     val provider_profiles: List<ProviderProviderProfile>,
 )

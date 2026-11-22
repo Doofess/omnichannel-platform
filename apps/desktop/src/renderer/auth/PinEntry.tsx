@@ -22,12 +22,15 @@ export function PinEntry({
   onSignedIn,
   onCodeInstead,
   onUnknownDevice,
+  onAccessOff,
   onBack,
 }: {
   user: RememberedUser;
   onSignedIn: () => void;
   onCodeInstead: (why: CodeWhy) => void;
   onUnknownDevice: () => void;
+  /** D499: every branch of this person is off; the PC keeps the tile and the PIN. */
+  onAccessOff: () => void;
   onBack: () => void;
 }) {
   const { t } = useLocale();
@@ -50,6 +53,7 @@ export function PinEntry({
       const code = problemCode(r);
       const left = 'problem' in r ? r.problem.attemptsLeft : undefined;
       if (code === 'DESKTOP_DEVICE_UNKNOWN') onUnknownDevice();
+      else if (code === 'STAFF_ACCESS_OFF') onAccessOff();
       else if (code === 'PIN_NOT_SET') onCodeInstead('not_set');
       else if (code === 'DESKTOP_CODE_REQUIRED' || (code === 'PIN_INVALID' && left === 0)) setLocked(true);
       else if (code === 'PIN_INVALID' && left === 1) setError(t('auth.pin.wrongOne'));

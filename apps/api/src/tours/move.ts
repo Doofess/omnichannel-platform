@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, VersionConflictError } from '../http/problem.js';
-import { loadViewer } from '../booking/load.js';
+import { loadViewer, staffAccessOn } from '../booking/load.js';
 import {
   auditState,
   domainActor,
@@ -57,6 +57,11 @@ export async function moveTour(
   const sameStart = Temporal.Instant.compare(newStart, oldStart) === 0;
   if (sameStart && newGiver === row.giver_staff_id) {
     throw new InvalidRequestError([{ field: 'starts_at', message: 'Nothing changes: give another start or giver.' }]);
+  }
+  // D499: a tour whose giver's access is off can only be cancelled or handed to a giver whose access is on; a time change that
+  // keeps the giver, and a hand-off to an off giver, are refused here (the database trigger is the final guard)
+  if ((!sameStart || newGiver !== row.giver_staff_id) && !(await staffAccessOn(tx, newGiver, branchId))) {
+    throw new DomainError('PROVIDER_ACCESS_OFF');
   }
   if (!sameStart) {
     const hours = await hoursAround(tx, branchId, [newStart, newEnd]);

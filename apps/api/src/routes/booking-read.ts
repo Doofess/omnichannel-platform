@@ -37,6 +37,7 @@ import {
   loadViewer,
   lockCouplePackages,
   memberDirectory,
+  staffAccessOn,
   memberOwnConfirmed,
   memberPackages,
   paginate,
@@ -237,11 +238,17 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         const dir = (await memberDirectory(tx)).filter(
           (r) => r.assigned && r.profile_id !== null && r.provider_kind === PROVIDER_KIND.trainer && r.enabled === true && r.eligible,
         );
-        return dir.map((r) => ({
-          id: r.staff_id,
-          display_name: r.display_name,
-          provider_profiles: [{ id: r.profile_id, branch_id: branchId, kind: PROVIDER_KIND.trainer, enabled: true }],
-        }));
+        // D499: an assigned trainer whose access is off is still shown, so the member sees why there are no times
+        const out = [];
+        for (const r of dir) {
+          out.push({
+            id: r.staff_id,
+            display_name: r.display_name,
+            taking_bookings: await staffAccessOn(tx, r.staff_id, branchId),
+            provider_profiles: [{ id: r.profile_id, branch_id: branchId, kind: PROVIDER_KIND.trainer, enabled: true }],
+          });
+        }
+        return out;
       }
       let trainerOnlyFor: string | null | undefined;
       if (memberId !== undefined) {
@@ -341,6 +348,15 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         }
         profileId = profile.profile_id;
         targetMemberId = memberParam ?? null;
+      }
+      // D499: no open times for a provider whose access to the branch is off, for a member or for staff; only staff hear why
+      if (!(await staffAccessOn(tx, providerId, branchId))) {
+        return {
+          ...head,
+          free_windows: [],
+          offered_starts: [],
+          eligibility: { bookable: false, reason_codes: [isMember ? 'TRAINER_UNAVAILABLE' : 'PROVIDER_ACCESS_OFF'] },
+        };
       }
 
       const reasons: string[] = [];

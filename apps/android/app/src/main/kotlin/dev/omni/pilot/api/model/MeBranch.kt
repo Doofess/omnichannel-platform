@@ -14,4 +14,5 @@ data class MeBranch(
     val staff_id: String? = null,
     val staff_display_name: String? = null,
     val role_permissions: List<MeBranchRolePermission>? = null,
+    val staff_access_off: Boolean? = null,
 )

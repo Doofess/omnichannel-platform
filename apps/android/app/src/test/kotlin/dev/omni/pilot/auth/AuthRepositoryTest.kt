@@ -108,6 +108,50 @@ class AuthRepositoryTest {
         assertTrue(repo.sessionEnded.value)
     }
 
+    @Test fun `STAFF_ACCESS_OFF ends the session with the access-off reason, SESSION_REVOKED with the revoked one`() {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        assertEquals(SessionEndReason.Revoked, repo.endReason.value)
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "STAFF_ACCESS_OFF"))
+        assertTrue(repo.sessionEnded.value)
+        assertEquals(SessionEndReason.AccessOff, repo.endReason.value)
+        repo.consumeSessionEnded()
+        assertFalse(repo.sessionEnded.value)
+        assertEquals(SessionEndReason.Revoked, repo.endReason.value)
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(401, "SESSION_REVOKED"))
+        assertEquals(SessionEndReason.Revoked, repo.endReason.value)
+    }
+
+    @Test fun `endForAccessOff tells the server first, without an acting role, then ends locally`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"signed_out":true},"request_id":"r"}""").build())
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.endForAccessOff()
+        val req = server.takeRequest(2, java.util.concurrent.TimeUnit.SECONDS)!!
+        assertEquals("/api/v1/auth/signout", req.url.encodedPath)
+        assertEquals("""{"installation_id":"11111111-2222-4333-8444-555555555555"}""", req.body!!.utf8())
+        assertEquals(null, req.headers["x-acting-role"])
+        assertEquals(listOf("signOutLocal"), gateway.calls)
+        assertEquals(SessionEndReason.AccessOff, repo.endReason.value)
+    }
+
+    @Test fun `endForAccessOff still ends locally when the signout call fails`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(403).body("""{"code":"STAFF_ACCESS_OFF"}""").build())
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.endForAccessOff()
+        assertEquals(listOf("signOutLocal"), gateway.calls)
+        assertTrue(repo.sessionEnded.value)
+        assertEquals(SessionEndReason.AccessOff, repo.endReason.value)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun `endForAccessOff signs out locally and raises the notice with the access-off reason`() = runBlocking {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.endForAccessOff()
+        assertTrue(repo.sessionEnded.value)
+        assertEquals(SessionEndReason.AccessOff, repo.endReason.value)
+        assertEquals(SessionStatus.NotAuthenticated, gateway.status.value)
+    }
+
     @Test fun `notice_when_the_kit_drops_the_session`() {
         gateway.status.value = SessionStatus.Authenticated("u1")
         assertFalse(repo.sessionEnded.value)

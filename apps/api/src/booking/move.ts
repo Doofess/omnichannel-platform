@@ -23,6 +23,7 @@ import {
   loadProfile,
   loadViewer,
   memberBusy,
+  staffAccessOn,
   type AppointmentRow,
   type MemberBusyRow,
   type Viewer,
@@ -207,6 +208,12 @@ async function change(
   } else if (profile === undefined) {
     throw new DomainError('PROVIDER_UNAVAILABLE');
   }
+  // D499: an appointment whose provider's access is off can only be cancelled or handed to someone whose access is on. A
+  // hand-off to an off provider, and a time or length change that keeps one, are refused here, before any availability or
+  // overlap answer; the database trigger is the final guard.
+  const timeChanges =
+    Temporal.Instant.compare(startsAt, Temporal.Instant.from(row.starts_at)) !== 0 || duration !== row.duration_minutes;
+  if ((handOff || timeChanges) && !(await staffAccessOn(tx, targetProvider, branchId))) throw new DomainError('PROVIDER_ACCESS_OFF');
 
   // ---- the past (D141): nobody moves a session into the past, except a manager correcting a session whose own start
   // has already passed

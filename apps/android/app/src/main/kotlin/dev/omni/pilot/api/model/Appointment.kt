@@ -29,4 +29,5 @@ data class Appointment(
     val created_by: AppointmentCreatedBy? = null,
     val outside_branch_hours: Boolean? = null,
     val hours_revision: JsonPrimitive? = null,
+    val provider_access_off: Boolean? = null,
 )

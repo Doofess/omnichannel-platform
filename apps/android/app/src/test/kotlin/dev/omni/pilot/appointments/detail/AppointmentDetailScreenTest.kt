@@ -2,6 +2,7 @@ package dev.omni.pilot.appointments.detail
 
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -66,6 +67,24 @@ class AppointmentDetailScreenTest {
         rule.onNodeWithTag("contact-open").performClick()
         rule.waitUntil(5_000) { opened.isNotEmpty() }
         assertEquals(listOf(DetailFixtures.WHATSAPP), opened)
+    }
+
+    @Test fun `an appointment with an off provider shows the warning with the provider's name, and an ordinary one does not`() {
+        fake.on("GET", PATH, Answer.ok(appt(providerAccessOff = true)))
+        show(ActingRole.manager)
+        rule.onNodeWithTag("appt-provider-off").assertTextEquals(hebrew(K.APPOINTMENTS_PROVIDER_ACCESS_OFF, "name" to "Noa"))
+    }
+
+    @Test fun `a consultant meeting with an off provider says it can only be cancelled`() {
+        fake.on("GET", PATH, Answer.ok(appt(kind = "consultant", providerAccessOff = true)))
+        show(ActingRole.manager)
+        rule.onNodeWithTag("appt-provider-off").assertTextEquals(hebrew(K.APPOINTMENTS_PROVIDER_ACCESS_OFF_CANCEL, "name" to "Noa"))
+    }
+
+    @Test fun `no warning when the provider is on`() {
+        fake.on("GET", PATH, Answer.ok(appt(providerAccessOff = false)))
+        show(ActingRole.manager)
+        assertFalse(exists("appt-provider-off"))
     }
 
     @Test fun `the length button follows the actions and opens its window`() {

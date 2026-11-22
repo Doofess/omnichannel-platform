@@ -48,6 +48,8 @@ export async function bookStandingOccurrences(
       if (outcome.outcome === 'booked') result.booked += 1;
       else if (outcome.outcome === 'skipped') result.skipped += 1;
     } catch (err) {
+      // D499: the trainer's access was switched off after the scan. The date stays unsettled and is due again once access is back on.
+      if (failureCode(err, 'OCCURRENCE_ERROR') === 'PROVIDER_ACCESS_OFF') continue;
       result.failed += 1;
       console.error(`worker standing occurrence failed: ${row.slot_id} ${row.local_date} ${failureCode(err, 'OCCURRENCE_ERROR')}`);
     }

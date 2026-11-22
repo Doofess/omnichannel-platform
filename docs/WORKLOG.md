@@ -7079,3 +7079,86 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/changes-slice-2`. The PR follows this commit.
+
+## November 22, 2026 — Claude — Changes slice 2, S02: a staff member's access is turned off and on per branch (D499)
+
+**Changed**
+- Database (`supabase/migrations/20261122000100_staff_branch_access.sql`, `20261122000200_staff_access_permission.sql`, `20261122000300_staff_access_read_scope.sql`):
+  - The table `app.staff_branch_access_off` (a row means access to that branch is off), with RLS limited to the acting branch, the `staff.access` permission and never one's own row; `app_worker` may read it.
+  - `staff.access` for the branch manager, the area manager and the chain admin.
+  - `actor_has_role`, `sign_in_code_eligible` and `me_branches` follow it; triggers refuse a new or re-timed appointment or tour with an off provider (`PROVIDER_ACCESS_OFF`).
+- API:
+  - `PUT /branches/{branch_id}/staff/{id}/access` and `GET /branches/{branch_id}/staff/{id}/future-appointments`; the deactivate route is gone.
+  - Any staff request in an off branch answers `STAFF_ACCESS_OFF`; the PIN unlock and Forgot PIN refuse only when every branch is off, and send no code.
+  - Providers, availability, tour givers, reassignment, a package's first trainer and standing series leave out or refuse an off provider; members get `TRAINER_UNAVAILABLE`, with no reason given.
+  - Staff appointment and tour reads carry `provider_access_off`; staff notices skip an off branch.
+- Android: the access switch on the staff row with its confirmation and the future count, the grey "לא פעיל" pill, the sign-out with its reason (on the server too), the member's "ask reception" line, and the warning line on appointment and tour details. Remove from branch is gone.
+- Windows: the same switch, pill, confirmation, sign-out reason (also on PIN unlock and Forgot PIN, keeping the PC's PIN and device) and detail warning lines.
+- Strings: `staff.access.*`, `auth.sessionEnded.accessOff`, `booking.trainerUnavailable`, `appointments.providerAccessOff`, `appointments.providerAccessOffCancel`, `tours.giverAccessOff`, and the errors `STAFF_ACCESS_OFF`, `STAFF_ACCESS_SELF`, `PROVIDER_ACCESS_OFF`, `TRAINER_UNAVAILABLE`. The four Remove strings are deleted.
+- Docs: `docs/API.md`, `docs/PERMISSIONS.md`, `docs/DATABASE.md`, `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, D137, D298 and D307 marked revised by D499, and the slice plan's S02 row.
+- Not paired with Windows (D431): the member's "ask reception" line and the member side of an off branch, because members do not use Windows.
+
+**New Hebrew, for the user's later review (D319)**
+- גישה לסניף; לא פעיל; להשבית את הגישה של {name}?; השבתה; תורים עתידיים שנשארים במערכת: {count}
+- החשבון ינותק בכל המכשירים. התפקידים נשמרים וחוזרים כשהגישה מוחזרת.
+- הגישה שלך לסניף הזה הושבתה. פנה/י למנהל הסניף.
+- לא ניתן לקבוע כרגע אימונים עם {name}. לפרטים פנה/י לקבלה. (and, as an error, without the name)
+- הגישה של {name} לסניף הושבתה. העבר/י את האימון לאיש צוות אחר או בטל/י אותו. / בטל/י את התור וקבע/י תור חדש. / ניתן רק להעביר את הסיור לאיש צוות אחר או לבטל אותו.
+- לא ניתן לקבוע תורים חדשים עם איש צוות לא פעיל. / לא ניתן להשבית את הגישה של עצמך.
+
+**Decision source**
+- D499 from the user's AskUserQuestion answers of November 22, 2026, recorded in DECISIONS.md; the plan `docs/superpowers/plans/2026-11-22-staff-branch-access.md` was approved ("Yes, build it"), with "Only cancel or hand off" and "On the next action".
+- Claude's rulings (cost if wrong in brackets):
+  - Work in the main checkout, not a worktree, because the hand-check builds run from it [a stray file could reach the branch].
+  - Sign-in is refused only for a staff row whose live grants are all in off branches [none: an off-everywhere person always has grants].
+  - Turning access off notifies nobody; the confirmation shows the count [a notice later].
+  - An off trainer's standing-series dates are booked again once access is back on, future dates only [a manager cancels them].
+  - A standing-series create or change for an off trainer is refused; stopping it is not.
+  - Nobody can switch an area manager or the chain admin (the D297 ceiling) [the operator switches them].
+  - The key names `auth.sessionEnded.accessOff` and `appointments.providerAccessOff`, and the per-kind lines (a consultant meeting cannot change consultant) [a wording change].
+- A fresh Opus review of the whole branch found 4 Important and 10 Minor points. The four Important points, five of the Minor ones (graded up by their effect) and one gap of the same kind (a package's first trainer) were fixed, each with a test seen failing first.
+
+**Verification** (head `a3bed620`)
+- `typecheck`: exit 0; `openapi:check`: current.
+- `test` 1332 passed; desktop 1650 passed; `test:api` 2097 passed, 21 skipped; `test:db` 1699 passed.
+- `bash scripts/android-gate.sh`: exit 0, 2701 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- The local CI steps without the database (install, typecheck, hook tests, test, desktop) passed earlier on `69b0b04e`.
+- The API suite took 14.7 minutes in the last run (about three times the usual) while the machine sat at about 9% CPU; nothing in the branch's tests waits, so it was most likely the machine idling.
+
+**Open questions**
+- Deferred review points for the user:
+  - An off staff member drops out of the calendar's provider filter. Their appointments still show, with the warning line, but a manager cannot filter to that person.
+  - Reception's desk approval still mints a session for someone whose every branch is off; it ends at the first `/me`.
+  - On Android, any `STAFF_ACCESS_OFF` ends the whole session, member side included. That is moot while D473 keeps one phone per kind.
+  - The PIN screen says access is off before the PIN is checked. No try is used.
+
+**Next action**
+- The user's hand check on the emulator and the Windows app.
+- Then the PR's `/code-review high`, and the merge as the user decides (CI is blocked by billing).
+- Then the D500 plan (member and staff number pools per branch), then slice items S03 onward.
+
+**Commit or PR**
+- Branch `feat/staff-branch-access`. The PR follows this commit.
+
+## November 22, 2026 — Claude — S02 (D499): the PR #182 review round
+
+**Changed**
+- `/code-review high` of PR #182 at `ba96f8c4` found six minor points. Four are fixed:
+  - The warning line on an appointment whose provider is off now states what the appointment allows, instead of telling the reader what to do. A consultant can see a trainer's session but cannot hand it off or cancel it (D103), and a second consultant cannot cancel a colleague's meeting (D122). The new Hebrew is `appointments.providerAccessOff` "הגישה של {name} לסניף הושבתה. ניתן רק להעביר את האימון לאיש צוות אחר או לבטל אותו." and `appointments.providerAccessOffCancel` "הגישה של {name} לסניף הושבתה. ניתן רק לבטל את התור." Both replace the g() lines in the entry above, and the tour line already worked this way.
+  - Windows sign-in: the "access turned off" banner from a refused PIN now clears when someone picks a tile or chooses the phone number, so it no longer appears to be about the next person (`apps/desktop/src/renderer/auth/SignIn.tsx`, two tests in `pin.test.tsx`).
+  - Two comments: `mapPgError`'s comment is back on its function (`apps/api/src/http/problem.ts`). The worker's period materialiser now says it keeps making weeks for an off provider on purpose, so the weeks are in place when access is back on (`apps/api/src/worker/periods.ts`).
+- Not changed:
+  - Desk approval for a person whose every branch is off is already in the entry above's open questions.
+  - The per-row `app.staff_access_on` call costs one index probe on a table that is almost empty, and the member's trainer loop runs once per assigned trainer (one in the pilot).
+
+**Verification**
+- `typecheck`: exit 0.
+- Strings: 45 passed. `test`: 1332 passed. Desktop: 1652 passed.
+- `bash scripts/android-gate.sh`: exit 0, 2701 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- The API changes are comments only (typecheck covers them).
+
+**Next action**
+- Record the review for the new head, then the user's hand check and the merge decision.
+
+**Commit or PR**
+- PR #182, branch `feat/staff-branch-access`.

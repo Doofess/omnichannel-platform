@@ -94,8 +94,10 @@ async function materializeBranch(
   const now = await clock(tx);
   const today = localDateOf(now, PILOT_TIME_ZONE);
 
-  // The same predicate as selectStaffProviders (booking/load.ts): an active staff member with an enabled profile and a live
-  // role grant of the profile's kind. Only columns the worker may read.
+  // The predicate of selectStaffProviders (booking/load.ts) without its D499 access check: an active staff member with an
+  // enabled profile and a live role grant of the profile's kind. A provider whose access is off keeps getting weeks, so
+  // they are in place when access is back on; nobody books them meanwhile, and the lock reminder skips an off branch
+  // (resolveRecipient). Only columns the worker may read.
   const profiles = await tx.execute<ProfileRow>(sql`
     select pp.id::text as id, pp.organization_id::text as organization_id, pp.branch_id::text as branch_id, pp.provider_kind
     from app.provider_profiles pp join app.staff_members sm on sm.id = pp.staff_id

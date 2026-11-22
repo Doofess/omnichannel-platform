@@ -199,6 +199,33 @@ describe('PIN sign-in', () => {
     expect(done).toEqual([[ACCOUNT, { pinReset: false }]]);
   });
 
+  it('a_pin_unlock_refused_with_staff_access_off_returns_to_the_tiles_with_the_access_off_line', async () => {
+    const { host, boxes } = await mount({ pinSignIn: async () => problem('STAFF_ACCESS_OFF', 403) });
+    await pasteInto(boxes()[0], '8642');
+    expect(host.textContent).toContain('Your access to this branch was turned off. Please contact the branch manager.');
+    expect(host.querySelector('[data-testid="remembered-pick"]')).not.toBeNull();
+  });
+
+  it('the_access_off_line_from_a_refused_pin_clears_when_the_next_person_picks_a_tile', async () => {
+    const OFF = 'Your access to this branch was turned off.';
+    const { host, boxes } = await mount({ pinSignIn: async () => problem('STAFF_ACCESS_OFF', 403) });
+    await pasteInto(boxes()[0], '8642');
+    expect(host.textContent).toContain(OFF);
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    await click(buttonByText(host, 'Back'));
+    expect(host.querySelector('[data-testid="remembered-pick"]')).not.toBeNull();
+    expect(host.textContent).not.toContain(OFF);
+  });
+
+  it('the_access_off_line_from_a_refused_pin_clears_on_phone_instead', async () => {
+    const OFF = 'Your access to this branch was turned off.';
+    const { host, boxes } = await mount({ pinSignIn: async () => problem('STAFF_ACCESS_OFF', 403) });
+    await pasteInto(boxes()[0], '8642');
+    await click(buttonByText(host, 'Sign in with a phone number'));
+    expect(host.querySelector('input[type="tel"]')).not.toBeNull();
+    expect(host.textContent).not.toContain(OFF);
+  });
+
   it('an_unknown_device_drops_to_the_phone_form', async () => {
     const { host, boxes, auth } = await mount({ pinSignIn: async () => problem('DESKTOP_DEVICE_UNKNOWN', 401) });
     auth.remembered.mockResolvedValue(okResult([]));

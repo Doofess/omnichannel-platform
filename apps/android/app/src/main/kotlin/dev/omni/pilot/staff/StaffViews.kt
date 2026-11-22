@@ -1,14 +1,20 @@
 package dev.omni.pilot.staff
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,11 +22,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -29,6 +38,7 @@ import dev.omni.pilot.accounts.RecoveryModel
 import dev.omni.pilot.accounts.SessionsRevokeDialog
 import dev.omni.pilot.accounts.SessionsRevokeModel
 import dev.omni.pilot.api.model.StaffRow
+import dev.omni.pilot.api.model.StaffRowAccess
 import dev.omni.pilot.api.model.StaffRowState
 import dev.omni.pilot.members.ChoiceChip
 import dev.omni.pilot.members.EditNamesDialog
@@ -54,9 +64,13 @@ import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** The row a window is open for (null for add), and in which mode. */
 internal data class Opened(val mode: StaffMode, val row: StaffRow?)
+
+/** The question before turning [row]'s access off; [count] is the future appointments it has, null when that could not be read (D499). */
+internal data class AccessConfirm(val row: StaffRow, val count: Int?)
 
 /** The sign-out or number-change window open over a staff row, with the model that holds its input. */
 internal sealed interface AccountWindow {
@@ -79,6 +93,12 @@ class StaffWindows {
     internal var opened by mutableStateOf<Opened?>(null)
     internal var account by mutableStateOf<AccountWindow?>(null)
 
+    /** The turn-off question, once the count has been asked for. */
+    internal var accessConfirm by mutableStateOf<AccessConfirm?>(null)
+
+    /** True while the count for the question is being read, so a second tap does nothing. */
+    internal var accessLoading by mutableStateOf(false)
+
     /** The row whose names window is open. */
     internal var namesFor by mutableStateOf<StaffRow?>(null)
 }
@@ -89,10 +109,11 @@ fun rememberStaffWindows(): StaffWindows = remember { StaffWindows() }
 /**
  * The staff list's items (D332-D334), for a [dev.omni.pilot.ui.LazyScreen]: Add, the error with Retry, the empty text, then one
  * item per row keyed by its staff id: `#{number}` and the name (with `staff.you` on the actor's own row), the role labels joined
- * with ` · `, `staff.invited` for a person not yet signed in and the phone. Change roles and Remove from branch sit on each row
- * the model allows (so do the account actions, `staff-recover` and `staff-revoke-sessions`). The caller loads the model and
- * shows [StaffWindowsHost].
- * Tags: `staff-error`, `staff-retry`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-names` (the names window, `edit-names-*`), `staff-roles`, `staff-remove` (the list's own `staff-list` is the screen's).
+ * with ` · `, `staff.invited` for a person not yet signed in and the phone. Change roles and the access switch (D499) sit on each
+ * row the model allows (so do the account actions, `staff-recover` and `staff-revoke-sessions`); a row whose access is off is
+ * greyed and tagged. The caller loads the model and shows [StaffWindowsHost].
+ * Tags: `staff-error`, `staff-retry`, `staff-access-error`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-names` (the names window, `edit-names-*`), `staff-roles`,
+ * `staff-access-switch`, `staff-access-tag` (the list's own `staff-list` is the screen's).
  */
 fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: StaffWindows, ctx: StringContext, retry: () -> Unit) {
     if (s.loaded && s.error == null) {
@@ -108,14 +129,35 @@ fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: 
             OmniButton(str(K.COMMON_RETRY), onClick = retry, modifier = Modifier.testTag("staff-retry"))
         }
     }
+    s.accessError?.let { ref ->
+        item(key = "access-error", contentType = "banner") {
+            Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("staff-access-error"))
+        }
+    }
     if (s.loaded && s.error == null && s.rows.isEmpty()) {
         item(key = "empty", contentType = "text") { MutedText(str(K.STAFF_EMPTY), Modifier.testTag("staff-empty")) }
     }
     items(s.rows, key = { it.staff_id }, contentType = { "row" }) { row ->
+        val uiScope = rememberCoroutineScope()
         StaffRowCard(
             row, own = row.staff_id == model.ownStaffId,
-            canChange = model.mayChange(row), canRemove = model.mayRemove(row),
-            onChange = { windows.opened = Opened(StaffMode.Roles, row) }, canEditNames = model.mayEditNames(row), onNames = { windows.namesFor = row }, onRemove = { windows.opened = Opened(StaffMode.Remove, row) },
+            canAccess = model.mayAccess(row), accessBusy = s.savingId == row.staff_id || windows.accessLoading,
+            onAccess = { on ->
+                if (on) {
+                    uiScope.launch { model.setAccess(row, true) }
+                } else {
+                    windows.accessLoading = true
+                    uiScope.launch {
+                        try {
+                            windows.accessConfirm = AccessConfirm(row, model.futureCount(row))
+                        } finally {
+                            windows.accessLoading = false
+                        }
+                    }
+                }
+            },
+            canChange = model.mayChange(row),
+            onChange = { windows.opened = Opened(StaffMode.Roles, row) }, canEditNames = model.mayEditNames(row), onNames = { windows.namesFor = row },
             canRevoke = model.mayRevokeSessions(row), canRecover = model.mayRecover(row),
             onRevoke = { windows.account = AccountWindow.Revoke(model.revokeWindow(row)) },
             onRecover = { windows.account = AccountWindow.Recover(model.recoveryWindow(row)) },
@@ -129,6 +171,16 @@ fun StaffWindowsHost(model: StaffListModel, windows: StaffWindows, scope: Corout
     windows.opened?.let { o ->
         val window = remember(o) { model.window(o.mode, o.row, scope) }
         StaffDialog(window, onDone = { windows.opened = null }, onDismiss = { windows.opened = null })
+    }
+    windows.accessConfirm?.let { q ->
+        AccessConfirmDialog(
+            q,
+            onTurnOff = {
+                windows.accessConfirm = null
+                scope.launch { model.setAccess(q.row, false) }
+            },
+            onDismiss = { windows.accessConfirm = null },
+        )
     }
     windows.namesFor?.let { row ->
         val names = remember(row) { model.namesWindow(row, scope) }
@@ -149,34 +201,59 @@ fun StaffWindowsHost(model: StaffListModel, windows: StaffWindows, scope: Corout
 private fun StaffRowCard(
     row: StaffRow,
     own: Boolean,
+    canAccess: Boolean,
+    accessBusy: Boolean,
+    onAccess: (Boolean) -> Unit,
     canChange: Boolean,
-    canRemove: Boolean,
     onChange: () -> Unit,
     canEditNames: Boolean,
     onNames: () -> Unit,
-    onRemove: () -> Unit,
     canRevoke: Boolean,
     canRecover: Boolean,
     onRevoke: () -> Unit,
     onRecover: () -> Unit,
 ) {
     val c = LocalOmniColors.current
+    val off = row.access == StaffRowAccess.OFF
+    // An inactive person's row is greyed: the text takes the muted colour, the tag says why.
+    val ink = if (off) c.muted else c.text
     OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("staff-row-${row.staff_id}")) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(str(K.STAFF_NUMBER, "number" to row.staff_number), color = c.text, fontWeight = FontWeight.Bold)
-                Text(row.display_name + if (own) " " + str(K.STAFF_YOU) else "", color = c.text, modifier = Modifier.weight(1f))
+                Text(str(K.STAFF_NUMBER, "number" to row.staff_number), color = ink, fontWeight = FontWeight.Bold)
+                Text(row.display_name + if (own) " " + str(K.STAFF_YOU) else "", color = ink, modifier = Modifier.weight(1f))
+                if (off) {
+                    Text(
+                        str(K.STAFF_ACCESS_OFF_TAG), color = c.text, fontSize = 12.sp,
+                        modifier = Modifier.background(c.border, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp).testTag("staff-access-tag"),
+                    )
+                }
                 if (canEditNames) EditButton(str(K.DETAILS_EDIT), onClick = onNames, modifier = Modifier.testTag("staff-names"))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(rolesText(row.roles), color = c.text, modifier = Modifier.weight(1f))
+                Text(rolesText(row.roles), color = ink, modifier = Modifier.weight(1f))
                 if (canChange) EditButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, modifier = Modifier.testTag("staff-roles"))
             }
             if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED))
             row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
-            if (canRemove) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (canRemove) OmniButton(str(K.STAFF_REMOVE), onClick = onRemove, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("staff-remove"))
+            if (canAccess) {
+                Row(
+                    Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                        .toggleable(value = !off, enabled = !accessBusy, role = Role.Switch, onValueChange = onAccess)
+                        .testTag("staff-access-switch"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(str(K.STAFF_ACCESS_LABEL), color = c.text, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = !off,
+                        onCheckedChange = null,
+                        enabled = !accessBusy,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = c.onAccent, checkedTrackColor = c.accent,
+                            uncheckedThumbColor = c.muted, uncheckedTrackColor = c.bg, uncheckedBorderColor = c.border,
+                        ),
+                    )
                 }
             }
             if (canRecover || canRevoke) {
@@ -191,7 +268,27 @@ private fun StaffRowCard(
 }
 
 /**
- * The centred window that adds a staff member, changes their roles or removes them from the branch (D332-D334, D278): the
+ * The question before a person's access is turned off (D499): their name, what it does, the future appointments they still have
+ * (left out when the count could not be read), a danger button and Cancel. Nothing is sent before the button.
+ * Tags: `staff-access-dialog`, `staff-access-future`, `staff-access-turn-off`, `staff-access-cancel`.
+ */
+@Composable
+private fun AccessConfirmDialog(q: AccessConfirm, onTurnOff: () -> Unit, onDismiss: () -> Unit) {
+    val c = LocalOmniColors.current
+    OmniDialog(title = str(K.STAFF_ACCESS_CONFIRM_TITLE, "name" to q.row.display_name), onDismiss = onDismiss, testTag = "staff-access-dialog") {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(str(K.STAFF_ACCESS_CONFIRM_BODY), color = c.text)
+            q.count?.let { Text(str(K.STAFF_ACCESS_CONFIRM_FUTURE, "count" to it), color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("staff-access-future")) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OmniButton(str(K.COMMON_CANCEL), onClick = onDismiss, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-access-cancel"))
+                OmniButton(str(K.STAFF_ACCESS_TURN_OFF), onClick = onTurnOff, variant = ButtonVariant.Danger, modifier = Modifier.weight(1f).testTag("staff-access-turn-off"))
+            }
+        }
+    }
+}
+
+/**
+ * The centred window that adds a staff member or changes their roles (D332-D334, D278): the
  * form, then the confirmation, then the send. [onDone] closes it after the write; [onDismiss] closes it without. The role chips
  * come from the model (what the actor may grant, locked ones disabled).
  * Tags: `staff-dialog`, `staff-error`, `staff-name-he`, `staff-name-en`, `names-missing`, `staff-names`, `staff-phone`, `staff-chip-<role>`, `staff-roles-error`,
@@ -208,7 +305,6 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
     val title = when (mode) {
         StaffMode.Add -> K.STAFF_ADD_TITLE
         StaffMode.Roles -> K.STAFF_CHANGE_ROLES
-        StaffMode.Remove -> K.STAFF_REMOVE_TITLE
     }
     OmniDialog(title = str(title), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "staff-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -229,18 +325,16 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
                 } else {
                     s.row?.let { Text(it.display_name, color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("staff-person")) }
                 }
-                if (mode != StaffMode.Remove) {
-                    MutedText(str(K.STAFF_ROLES))
-                    val locked = model.locked()
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (r in model.shownRoles()) {
-                            // A locked chip shows its role and cannot be switched; the model ignores a tap on it.
-                            ChoiceChip(roleLabel(r), r in s.selected, "staff-chip-$r") { model.toggle(r) }
-                        }
+                MutedText(str(K.STAFF_ROLES))
+                val locked = model.locked()
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (r in model.shownRoles()) {
+                        // A locked chip shows its role and cannot be switched; the model ignores a tap on it.
+                        ChoiceChip(roleLabel(r), r in s.selected, "staff-chip-$r") { model.toggle(r) }
                     }
-                    if (locked.isNotEmpty()) MutedText(str(K.STAFF_ROLE_LOCKED))
-                    if (mode == StaffMode.Add && s.rolesError) Text(str(K.STAFF_ROLES_REQUIRED), color = c.danger, modifier = Modifier.testTag("staff-roles-error"))
                 }
+                if (locked.isNotEmpty()) MutedText(str(K.STAFF_ROLE_LOCKED))
+                if (mode == StaffMode.Add && s.rolesError) Text(str(K.STAFF_ROLES_REQUIRED), color = c.danger, modifier = Modifier.testTag("staff-roles-error"))
                 if (mode != StaffMode.Add) {
                     OmniTextField(
                         value = s.reason, onValueChange = model::setReason, label = str(K.STAFF_REASON), multiline = true, maxLength = 500,
@@ -256,7 +350,7 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
     }
 }
 
-/** What the confirmation says: the new person with their roles, the roles added and removed, or the removal. */
+/** What the confirmation says: the new person with their roles, or the roles added and removed. */
 @Composable
 private fun Summary(model: StaffWindowModel, s: StaffWindowState) {
     val c = LocalOmniColors.current
@@ -275,6 +369,5 @@ private fun Summary(model: StaffWindowModel, s: StaffWindowState) {
             if (add.isNotEmpty()) Text(str(K.STAFF_ADDED, "roles" to rolesText(add)), color = c.text)
             if (remove.isNotEmpty()) Text(str(K.STAFF_REMOVED, "roles" to rolesText(remove)), color = c.text)
         }
-        StaffMode.Remove -> Text(str(K.STAFF_CONFIRM_REMOVE, "name" to (s.row?.display_name ?: "")), color = c.text)
     }
 }

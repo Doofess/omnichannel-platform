@@ -88,6 +88,12 @@ class GateViewModel(
             }
             // The session may have ended while the read was in flight: the NotAuthenticated state is already set.
             if (auth.session.value == SessionStatus.NotAuthenticated) return@withLock true
+            // Access to this branch is off and nothing else is left to sign in with (D499): the session ends here, so the
+            // sign-in screen explains it; the route follows from the session going away.
+            if (me != null && me.branches.any { it.branch_id == pilotBranchId && it.staff_access_off == true && it.member_id == null }) {
+                auth.endForAccessOff()
+                return@withLock true
+            }
             val before = _state.value
             _state.value = when {
                 me != null -> GateState(nextRoute(GateInput.Loaded(me, pilotBranchId)), me, loading = false)

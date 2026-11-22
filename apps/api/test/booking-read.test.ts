@@ -143,6 +143,7 @@ describe('GET /providers', () => {
       {
         id: w.trainerA.staffId,
         display_name: expect.any(String),
+        taking_bookings: true, // D499: false while the trainer's access to the branch is off
         provider_profiles: [{ id: w.profA, branch_id: w.b.branchId, kind: 'trainer', enabled: true }],
       },
     ]);

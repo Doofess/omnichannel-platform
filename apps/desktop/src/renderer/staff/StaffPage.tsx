@@ -2,32 +2,50 @@ import type { StringKey } from '@omni/strings';
 import { formatPhone } from '@omni/client-core';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { StaffRow } from '@omni/api-contract';
+import type { SetStaffAccessBody, StaffRow } from '@omni/api-contract';
 import { mayRemove, outranks, sortRoles } from '@omni/client-core/staff';
 import { failureOf, useFailureText } from '../app/failure';
+import { useSubmit } from '../app/useSubmit';
 import { useLocale } from '../app/Providers';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { EditButton } from '../ui/EditButton';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { Spinner } from '../ui/Spinner';
-import { staffList, type ActingRole, type BridgeResult } from './api';
+import { Switch } from '../ui/Switch';
+import { setStaffAccess, staffFutureAppointments, staffList, type ActingRole, type BridgeResult } from './api';
+import { AccessOffDialog } from './AccessOffDialog';
 import { EditNamesDialog } from '../members/EditNamesDialog';
 import { StaffWindow, type StaffMode } from './StaffWindow';
 import './staff.css';
 import { TitleIcon } from '../ui/TitleIcon';
 
 /**
- * The Staff section (D332-D334): the branch's staff by staff number, with Add above the list and Change roles and Remove from
- * branch on each row the acting role outranks (ruling 7). The own row has no Remove, which the server would refuse. The
- * section shows only to a role holding staff.admin; the page itself does not look at role names.
+ * The Staff section (D332-D334): the branch's staff by staff number (inactive people last, greyed with a tag, D499), with Add
+ * above the list and Change roles on each row the acting role outranks (ruling 7). A role holding staff.access (`mayAccess`)
+ * also gets the access switch on a row it may grant every role of; the own row has none, which the server would refuse.
+ * The section shows only to a role holding staff.admin; the page itself does not look at role names.
  */
-export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; role: ActingRole; ownStaffId: string | undefined }) {
+export function StaffPage({
+  branchId,
+  role,
+  ownStaffId,
+  mayAccess = false,
+}: {
+  branchId: string;
+  role: ActingRole;
+  ownStaffId: string | undefined;
+  mayAccess?: boolean;
+}) {
   const { t, tAbout } = useLocale();
   const { success } = useFeedback();
   const failureText = useFailureText();
   const [acting, setActing] = useState<{ mode: StaffMode; row?: StaffRow } | null>(null);
   const [namesFor, setNamesFor] = useState<string | null>(null);
+  // Turning off asks first: the row and the count of future appointments (null when the count did not load).
+  const [offFor, setOffFor] = useState<{ row: StaffRow; count: number | null } | null>(null);
+  // The row whose count is being read, so its switch cannot be pressed twice.
+  const [loadingFor, setLoadingFor] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['staff', branchId, role],
     retry: false,
@@ -42,6 +60,30 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
   // The row as the page last read it, so a press after a VERSION_CONFLICT sends the new version; a row that left the list closes the window.
   const namesRow = namesFor ? rows.find((r) => r.staff_id === namesFor) : undefined;
   const reload = async (): Promise<StaffRow[]> => (await q.refetch()).data ?? q.data ?? [];
+
+  // One write per press; a VERSION_CONFLICT reads the list again and closes the window, so the next press sends the new version.
+  const access = useSubmit<{ row: StaffRow; body: SetStaffAccessBody }, StaffRow>(async ({ row, body }, m) => {
+    const r = await setStaffAccess(branchId, row.staff_id, body, role, m);
+    if (r.ok || ('problem' in r && r.problem.code === 'VERSION_CONFLICT')) setOffFor(null);
+    void q.refetch();
+    return r;
+  });
+  const accessFailure = access.failure ? failureText(access.failure) : null;
+  const closeOff = () => {
+    access.reset();
+    setOffFor(null);
+  };
+  const onSwitch = async (row: StaffRow, next: boolean) => {
+    access.reset();
+    if (next) {
+      await access.submit({ row, body: { access: 'on', expected_version: row.version } });
+      return;
+    }
+    setLoadingFor(row.staff_id);
+    const r = await staffFutureAppointments(branchId, row.staff_id, role);
+    setLoadingFor(null);
+    setOffFor({ row, count: r.ok ? r.data.count : null });
+  };
 
   return (
     <section className="st" aria-labelledby="st-title">
@@ -66,6 +108,7 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
           </div>
         </>
       ) : null}
+      {accessFailure && !offFor ? <Banner tone="danger">{accessFailure}</Banner> : null}
       {!failure && q.data === undefined ? <Spinner /> : null}
       {q.data !== undefined && rows.length === 0 ? <p className="st-empty">{t('staff.empty')}</p> : null}
       {rows.length > 0 ? (
@@ -73,13 +116,19 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
           {rows.map((s) => {
             const own = s.staff_id === ownStaffId;
             const editable = !outranks(s.roles, role);
+            const isOff = s.access === 'off';
             return (
-              <li key={s.staff_id} className="st-row" data-staff={s.staff_id}>
+              <li key={s.staff_id} className={`st-row${isOff ? ' st-off' : ''}`} data-staff={s.staff_id}>
                 <div className="st-main">
                   <div className="st-name-row">
                     <p className="st-name">
                       <span className="st-num">{t('staff.number', { number: s.staff_number })}</span> {s.display_name}
                       {own ? <span className="st-you"> {t('staff.you')}</span> : null}
+                      {isOff ? (
+                        <span className="st-off-tag" data-testid="staff-off-tag">
+                          {t('staff.access.offTag')}
+                        </span>
+                      ) : null}
                     </p>
                     {editable ? <EditButton label={t('details.edit')} data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)} /> : null}
                   </div>
@@ -98,11 +147,16 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                     </bdi>
                   ) : null}
                 </div>
-                {editable && !own && mayRemove(s.roles, role) ? (
+                {mayAccess && editable && !own && mayRemove(s.roles, role) ? (
                   <span className="st-actions">
-                    <Button variant="quiet" data-testid="staff-remove" onClick={() => setActing({ mode: 'remove', row: s })}>
-                      {t('staff.remove')}
-                    </Button>
+                    <Switch
+                      testId="staff-access"
+                      checked={!isOff}
+                      disabled={access.pending || loadingFor === s.staff_id}
+                      onChange={(next) => void onSwitch(s, next)}
+                    >
+                      {t('staff.access.label')}
+                    </Switch>
                   </span>
                 ) : null}
               </li>
@@ -122,6 +176,16 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
             success(t('feedback.names'));
             void q.refetch();
           }}
+        />
+      ) : null}
+      {offFor ? (
+        <AccessOffDialog
+          name={offFor.row.display_name}
+          count={offFor.count}
+          pending={access.pending}
+          error={accessFailure}
+          onClose={closeOff}
+          onConfirm={() => void access.submit({ row: offFor.row, body: { access: 'off', expected_version: offFor.row.version } })}
         />
       ) : null}
       {acting ? (

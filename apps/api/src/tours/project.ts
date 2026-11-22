@@ -45,6 +45,8 @@ export function toTour(
     allowed_actions: tourAllowedActions(domainActor(viewer), factsOf(row), now),
     // violet for everyone: a tour has no per-viewer colour override
     colour: { key: defaultColourKey('tour') },
+    // D499: a confirmed tour whose giver's access to the branch is off can only be cancelled or handed to another receptionist
+    provider_access_off: row.provider_access_off,
   };
   // D154: a confirmed tour the branch hours no longer cover is flagged, as an appointment is.
   if (hours !== undefined && row.status === 'confirmed') {

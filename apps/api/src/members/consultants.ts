@@ -3,7 +3,7 @@ import type { ConsultantAssignment, Member, ReassignConsultantBody } from '@omni
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
-import { loadMember, loadViewer, paginate } from '../booking/load.js';
+import { loadMember, loadViewer, paginate, staffAccessOn } from '../booking/load.js';
 import { mayHandleConsultants } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
@@ -69,6 +69,8 @@ export async function reassignConsultant(
   if (current !== null && current.consultant === body.consultant_staff_id) {
     throw new InvalidRequestError([{ field: 'consultant_staff_id', message: 'The member already has this consultant.' }]);
   }
+  // D499: a member is not moved to a consultant whose access to the branch is off (moving away from one stays allowed)
+  if (!(await staffAccessOn(tx, body.consultant_staff_id, branch))) throw new DomainError('PROVIDER_ACCESS_OFF');
   if (current !== null) {
     await tx.execute(sql`update app.consultant_assignments set valid_until = now() where id = ${current.id}::uuid`);
   }

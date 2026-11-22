@@ -64,6 +64,7 @@ class PhoneScreenTest {
     private lateinit var env: TestEnv
     private var now = 1_700_000_000_000L
     private val sessionEnded = mutableStateOf(false)
+    private val accessOff = mutableStateOf(false)
     private var noticeSeen = 0
     private var outerBacks = 0
 
@@ -125,7 +126,7 @@ class PhoneScreenTest {
             val stored by remembered.account.collectAsState()
             val entry = shown?.value ?: stored
             if (!hidden.value) PhoneScreen(
-                vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ },
+                vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, accessOff = accessOff.value,
                 remembered = entry, onForgetRemembered = { remembered.forget() },
             )
         }
@@ -206,6 +207,14 @@ class PhoneScreenTest {
         assertEquals(0, noticeSeen)
         sendCode()
         assertEquals(1, noticeSeen)
+    }
+
+    @Test fun `an access-off end shows its own notice, not the revoked one`() {
+        screen()
+        accessOff.value = true
+        sessionEnded.value = true
+        rule.waitUntil(5_000) { exists("session-ended") }
+        rule.onNodeWithTag("session-ended").assertTextEquals(hebrew(K.AUTH_SESSION_ENDED_ACCESS_OFF))
     }
 
     @Test fun `the sign-in screen offers no branch links`() {

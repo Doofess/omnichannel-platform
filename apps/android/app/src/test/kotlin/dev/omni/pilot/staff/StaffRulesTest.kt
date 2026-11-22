@@ -188,14 +188,14 @@ class StaffRulesTest {
         assertFalse(outranks(listOf("coach"), ActingRole.trainer))
     }
 
-    // ---- mayRemove ----
+    // ---- mayGrantAll ----
 
-    @Test fun `remove needs every role of the row to be grantable by the acting role`() {
-        assertFalse(mayRemove(listOf("manager"), ActingRole.manager))
-        assertTrue(mayRemove(listOf("trainer", "consultant"), ActingRole.manager))
-        assertTrue(mayRemove(listOf("manager", "trainer"), ActingRole.area_manager))
-        assertFalse(mayRemove(listOf("area_manager"), ActingRole.area_manager))
-        assertFalse(mayRemove(listOf("coach"), ActingRole.manager))
+    @Test fun `the access switch needs every role of the row to be grantable by the acting role`() {
+        assertFalse(mayGrantAll(listOf("manager"), ActingRole.manager))
+        assertTrue(mayGrantAll(listOf("trainer", "consultant"), ActingRole.manager))
+        assertTrue(mayGrantAll(listOf("manager", "trainer"), ActingRole.area_manager))
+        assertFalse(mayGrantAll(listOf("area_manager"), ActingRole.area_manager))
+        assertFalse(mayGrantAll(listOf("coach"), ActingRole.manager))
     }
 
     // ---- roleDiff and sortRoles ----

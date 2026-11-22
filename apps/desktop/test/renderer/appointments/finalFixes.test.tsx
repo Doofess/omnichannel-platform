@@ -233,6 +233,21 @@ describe('2. the details pane shows what the phone shows', () => {
     expect(pane.querySelector('[data-testid="detail-credit"]')?.textContent).toBe('Counselling session returned');
   });
 
+  it('provider_access_off shows the warning line with the provider name, and nothing otherwise', async () => {
+    let pane = await open({ provider_access_off: true, provider: { staff_id: 'T9', display_name: 'Dana', kind: 'trainer' } });
+    expect(pane.querySelector('[data-testid="detail-provider-off"]')?.textContent).toBe(
+      "Dana's access to this branch is off. This session can only be handed to another trainer or cancelled.",
+    );
+    cleanup();
+    pane = await open({ provider_access_off: true, provider: { staff_id: 'C9', display_name: 'Dana', kind: 'consultant' } });
+    expect(pane.querySelector('[data-testid="detail-provider-off"]')?.textContent).toBe(
+      "Dana's access to this branch is off. This appointment can only be cancelled.",
+    );
+    cleanup();
+    pane = await open({});
+    expect(pane.querySelector('[data-testid="detail-provider-off"]')).toBeNull();
+  });
+
   it('shows no credit line when the appointment has none', async () => {
     const pane = await open({});
     expect(pane.querySelector('[data-testid="detail-credit"]')).toBeNull();

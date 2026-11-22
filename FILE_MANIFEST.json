@@ -60,8 +60,8 @@
     },
     {
       "path": "apps/api/src/auth/session.ts",
-      "bytes": 8318,
-      "sha256": "8c144146cfb2bf98213d2c47f47ec22fc4a4e1cc2d5570509326cd724b12214e"
+      "bytes": 8676,
+      "sha256": "dda5dfb0ead56b386f157ab743c072e48a027fef63cb4ddb9bb133b251ba3e08"
     },
     {
       "path": "apps/api/src/availability/edit.ts",
@@ -80,8 +80,8 @@
     },
     {
       "path": "apps/api/src/booking/book.ts",
-      "bytes": 23300,
-      "sha256": "90d3c3e545ae1ee6e09d14e780d9da0ef3d5c17a13a4d9b17fd870b7eea93390"
+      "bytes": 22827,
+      "sha256": "2ec7b90100e3e0d08a601a9cf7b2849208f7174f10e7ddcb3b33b9b04923d8e3"
     },
     {
       "path": "apps/api/src/booking/cancel.ts",
@@ -95,13 +95,13 @@
     },
     {
       "path": "apps/api/src/booking/load.ts",
-      "bytes": 33709,
-      "sha256": "67cd08941a6312e0918e5de1dffad76bce062a12f2a0916020b16dbda13ff038"
+      "bytes": 36052,
+      "sha256": "8b657bfe5db15d795debbdba12e97092ae101b9ab44f754f6c9e0178ed0becd7"
     },
     {
       "path": "apps/api/src/booking/move.ts",
-      "bytes": 17911,
-      "sha256": "d2b9ee561aaa44a18f0b14d5bdbfcb90977eccbb782ac71857ed1d97f0c5ed85"
+      "bytes": 18646,
+      "sha256": "1a55d402ebcad463b5ad6804843caf4fcc06de15dcd07f9312d1ea0ab65e7245"
     },
     {
       "path": "apps/api/src/booking/overlap-token.ts",
@@ -110,8 +110,8 @@
     },
     {
       "path": "apps/api/src/booking/project.ts",
-      "bytes": 5717,
-      "sha256": "a7db0239ae26e01f5baf0b7c24c1cdd098adf0ec96d5b5c03b452c69eee0e88a"
+      "bytes": 6498,
+      "sha256": "48fb2ededc18fa8a8bfc41fd75041ec8f5586b7b035193384d319b5d26d90adb"
     },
     {
       "path": "apps/api/src/booking/whatsapp.ts",
@@ -140,8 +140,8 @@
     },
     {
       "path": "apps/api/src/http/problem.ts",
-      "bytes": 10489,
-      "sha256": "e52ac06c6891ecd7eca0d607077a1ab5cb0f9aa68ae7d5634cedbea236fb526e"
+      "bytes": 12518,
+      "sha256": "ad1569beb7825b0c7ea2388d869f678c02f97fcb903483d94f036238edd4b870"
     },
     {
       "path": "apps/api/src/http/respond.ts",
@@ -185,8 +185,8 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 29389,
-      "sha256": "75c5191631cf5813ae01848527593ddd05879493f8db255a320da7fb08af5093"
+      "bytes": 30096,
+      "sha256": "04c70b7169f5ed73ffdaf5b97cc3b6a9e6bf64dc9c2890b62b0208d04235d744"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
@@ -260,18 +260,18 @@
     },
     {
       "path": "apps/api/src/worker/periods.ts",
-      "bytes": 13666,
-      "sha256": "c795ecb8244a5c3b35b5d18ee07e5d113de39806e47a00fe1192bf2e76e3e7d2"
+      "bytes": 13639,
+      "sha256": "190555cd04bf7c47ac9a851f5c359fa364bb1ffe7c4ec3d946a85acd864484eb"
     },
     {
       "path": "apps/api/src/worker/push.ts",
-      "bytes": 26319,
-      "sha256": "7926bf41c66393c11f3e4d2eeacbddeb396940425cd98030f2ef424be4b65eb9"
+      "bytes": 26721,
+      "sha256": "2ecf479445b5d9981d64124b57943edc0631dbc704f68613fd5886d49f09ed40"
     },
     {
       "path": "apps/api/src/worker/recipients.ts",
-      "bytes": 6540,
-      "sha256": "581a84bd0719a7f170a72efe0ebb37fdae803628454f865532c5866f3067343a"
+      "bytes": 7810,
+      "sha256": "3266f9098b33d8db0360af05a8c1b02eae8ad275b9f3c90d797957e3a4fccca4"
     },
     {
       "path": "apps/api/src/worker/reminders.ts",
@@ -305,8 +305,8 @@
     },
     {
       "path": "apps/api/test/booking-read.test.ts",
-      "bytes": 52691,
-      "sha256": "b794abf451e4d91baf84ec85fc9ecc61560a047a3e7ac7b4539245c615e03b41"
+      "bytes": 54278,
+      "sha256": "f643e2710cd4919eacb03adca4fc5e2d7dd74818ddd5417d887ac4baf5dfd621"
     },
     {
       "path": "apps/api/test/cancel.test.ts",
@@ -335,8 +335,8 @@
     },
     {
       "path": "apps/api/test/me.test.ts",
-      "bytes": 25403,
-      "sha256": "42975ee6ad0831a22903214bdb0682d4da0a826aa49d95b1d0f9e6cf733e7493"
+      "bytes": 29377,
+      "sha256": "d6e4889f4b97376bbec84c41512402ab119d9b09000777cc9fd75bd265d66ce2"
     },
     {
       "path": "apps/api/test/move.test.ts",
@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 46025,
-      "sha256": "e4c44149443b1058ff03757c3144900ebef34cc4e8f36fc6815df9aebd944dc3"
+      "bytes": 47841,
+      "sha256": "ab09d85ab8b59bad8dff9c0074c80c0ffe59cf8c0108abffd35404f1e51f48ed"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 41777,
-      "sha256": "17058393e30f52e2ada7ea31b33fef035905dbc2b133f1e18cc80dca6abd93d4"
+      "bytes": 43686,
+      "sha256": "206f587e00de7bd1b034d7fa1aebcc7cab7f61a8f75ef6e8b13633a3e337274a"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 437865,
-      "sha256": "5bf5c07e298ded6103a04439eefd6594fca65834fdb19fc48c92bf7033653f21"
+      "bytes": 443100,
+      "sha256": "1f9d2aec07aa1a4d184eed1698d64f299e279344f6c7a16e9f0533d69921475e"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 93244,
-      "sha256": "d5b18d1ff3c8a127ce2a4fc51c2dd0f02b52d0e2cef2e8dbd46bc211a827c595"
+      "bytes": 94849,
+      "sha256": "749ea71de9a28c8bf3f7f4ba38776bae3deaf4198ba6e27da7c1aaf4054c285c"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 35337,
-      "sha256": "82a2f278d041be82879af1b3d954efea5cc49241bfda630bdb78bc5ebce4b68d"
+      "bytes": 36098,
+      "sha256": "0f2ee585649d924d34e17dc02cc36ff671801c3177f6787bad0ea2571c2d8cfc"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 111313,
-      "sha256": "2f4e1bce44d9809f709c35da6fcb5526f9bd8e3b19a753443ca816166b227bc8"
+      "bytes": 111585,
+      "sha256": "f963a98f2a1a3a066634bfeb5cf78a6d23b36a2e73e4941e82e36b14b558dd85"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 974284,
-      "sha256": "f5401a5d880cfa1d6a2aed917423ad675f6c72467b57f1ab6017e0436cc0a96f"
+      "bytes": 982888,
+      "sha256": "266f46197be2c4454141ac89a9f10ff36e9df1dae59cdb63e97c4993a0f4b9b6"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -850,8 +850,8 @@
     },
     {
       "path": "packages/booking-domain/src/errors.ts",
-      "bytes": 3497,
-      "sha256": "16f8ce6d84b6f6de2b2f7831463dfd9119c11770dfa89d365af33cda2c0076af"
+      "bytes": 3745,
+      "sha256": "29d90eb27b8cbc51334e42f6ba615dbcb0db59da69024b9399cc550befde4098"
     },
     {
       "path": "packages/booking-domain/src/funding.ts",
@@ -930,8 +930,8 @@
     },
     {
       "path": "packages/booking-domain/test/errors.test.ts",
-      "bytes": 2448,
-      "sha256": "5a3d12d3810f3268ab607a0aca9947b051ac45806cb2c4cf6cc645f1f0111696"
+      "bytes": 2502,
+      "sha256": "61f88b1efce70fcacc9963445988c7321a267677e66a75e375a508cd2f0f4f4a"
     },
     {
       "path": "packages/booking-domain/test/funding.test.ts",
@@ -1315,8 +1315,8 @@
     },
     {
       "path": "tests/integration/db/me-signout.test.ts",
-      "bytes": 5769,
-      "sha256": "88eb0fe9312f994b25ad9b282a60703f9208021be10ab10996eb80c6813f87e4"
+      "bytes": 6168,
+      "sha256": "99808ae0ec4b01f4475f5de94959667c82557469386bf083d418cecd15ba62a9"
     },
     {
       "path": "tests/integration/db/ops.test.ts",
@@ -1340,8 +1340,8 @@
     },
     {
       "path": "tests/integration/db/review-fixes.test.ts",
-      "bytes": 9255,
-      "sha256": "f10345436c52c3d9baadfdb2e42f0ef35600eac86239c6ebfce1eae17be38ed4"
+      "bytes": 9474,
+      "sha256": "2ec5a0878cfb0ced9d4794dedaaa6b4e113d88e7cef620a4e90c9c1465cd2431"
     },
     {
       "path": "tests/integration/db/review-pass.test.ts",
@@ -1350,8 +1350,8 @@
     },
     {
       "path": "tests/integration/db/rls.test.ts",
-      "bytes": 58880,
-      "sha256": "d596070331c1d203ac0c380d550d5f07691cc1017227f9042b1a8166a3bea96f"
+      "bytes": 62519,
+      "sha256": "9da6f0dfa85109478c1275df136da3265dc9e118fa44d9308fb0e47ddb8584a4"
     },
     {
       "path": "tests/integration/db/security-epoch-changed-at.test.ts",
@@ -1385,8 +1385,8 @@
     },
     {
       "path": "tests/integration/db/worker-rls.test.ts",
-      "bytes": 15162,
-      "sha256": "a60286014dc265c3f25df59efebbf25ac9e44bd5b9729755e24813e1d112c07f"
+      "bytes": 15760,
+      "sha256": "8c6a5be021fbbf1f9f9b3fe3d5ad9f1eb9b5f30ee0e2e26ee4b8279af97587a4"
     },
     {
       "path": "tests/integration/package.json",
@@ -1420,23 +1420,23 @@
     },
     {
       "path": "apps/api/src/standing/due.ts",
-      "bytes": 3483,
-      "sha256": "d56ad928fdde084a55f6fdb91da1f66440d503c20311159c4f22190897bb4fd1"
+      "bytes": 3883,
+      "sha256": "7849541af3ae34435ee7461b8648ababc51d0c7975a26649ae2609510a61dfb6"
     },
     {
       "path": "apps/api/src/standing/occurrence.ts",
-      "bytes": 8328,
-      "sha256": "c990b095f4e912215aa67471088994a66f0901072b3c5c1222f5356e3a94095d"
+      "bytes": 8895,
+      "sha256": "3441099ea8819f650d68e15c76ec4b932988561d16ad1c92749b8ac7b0565aaa"
     },
     {
       "path": "apps/api/src/standing/series.ts",
-      "bytes": 25174,
-      "sha256": "06f0f289276d767bd73dc71675c2e7f4f13bfd39807f048a124d427454ec89a4"
+      "bytes": 27810,
+      "sha256": "9a4ed48b57af265742348b39c57a8c5c67532013084de1e77787b365271567bc"
     },
     {
       "path": "apps/api/src/worker/standing.ts",
-      "bytes": 3328,
-      "sha256": "833ec110c821b5cad8c7da6913d799f041ae0d2ddde7d68ffc72d18e5262671c"
+      "bytes": 3547,
+      "sha256": "0ae4e43f64aa937afdf6a0655f8a8180cba4a56d84e66530b9d630fe2ec54dfc"
     },
     {
       "path": "apps/api/test/auth-phone-closed.test.ts",
@@ -1460,8 +1460,8 @@
     },
     {
       "path": "apps/api/test/standing-series-routes.test.ts",
-      "bytes": 26246,
-      "sha256": "196f1f6abe4c648c377fea76de236c933c396721dfd3352b65cf369129f6873a"
+      "bytes": 31313,
+      "sha256": "32a02236253e1685ddffbd4f40cf30badbd560d5eb39a2e40e520cfd1a3e0ada"
     },
     {
       "path": "apps/api/test/supabase-config.test.ts",
@@ -1470,8 +1470,8 @@
     },
     {
       "path": "apps/api/test/worker-standing.test.ts",
-      "bytes": 18091,
-      "sha256": "ed22f1fda5f9bd8a8e12dd77f34bc9b20ab2c890216d3dc31694f36766e9662c"
+      "bytes": 20970,
+      "sha256": "05c589e5541e6c6e049d1cdee3d37a16436479f24334d846ff6bc1a1cef6e187"
     },
     {
       "path": "docs/superpowers/plans/2026-10-22-mobile-foundation.md",
@@ -1490,8 +1490,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 37384,
-      "sha256": "0e34b210856b2172b975df8dbfd86db327eac025601e6abd6c72233127c74e68"
+      "bytes": 40111,
+      "sha256": "b76fe9b6b9841fb4e14594a7f5fca0f45c566251e59fa4a67bd7fe58e16ebc6b"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -1505,8 +1505,8 @@
     },
     {
       "path": "packages/api-client/test/client.test.ts",
-      "bytes": 53472,
-      "sha256": "7ee15a2f7649ad8686c8743f87e173f54587a4099f73b0f9292437f3992220f7"
+      "bytes": 60929,
+      "sha256": "192824728081e7ed9f13311861a9617c9cfc6df4a2324498d3e93a49cd16cf35"
     },
     {
       "path": "packages/api-client/tsconfig.json",
@@ -1535,8 +1535,8 @@
     },
     {
       "path": "packages/api-contract/src/responses.ts",
-      "bytes": 7049,
-      "sha256": "fc25f69b7c1173d54dc429b389f443eb6c28c4238b2781d5d034428ccd126a0f"
+      "bytes": 8963,
+      "sha256": "42725b81ce70ada4b80edd63ded2ea1e5c281876c99133c98cb987c5f3736552"
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
@@ -1565,18 +1565,18 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 45582,
-      "sha256": "f1a15b10618052d09708f8be6c05e5fd2de35cd82c1fbfd219dc5371cdffcff7"
+      "bytes": 46362,
+      "sha256": "ecc9a2bf3aad14fd2b67eea33cf17e4d9457a261b8a6381f503ec4533583a2ba"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 64775,
-      "sha256": "4d72c44e973912e9e15a5abbd6b605c36f288e67ba98554dfe98faa47dd7c1e4"
+      "bytes": 66133,
+      "sha256": "4941e5ae6d0d41c8461dd7dea49c3e43fb60f47daf5d4154bf1693373a71db6b"
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 23591,
-      "sha256": "adabc4c16fd952aa2eca2d810efec5b6c47b8a15350613c3278618c759978bdc"
+      "bytes": 26596,
+      "sha256": "05376bd09cc206a8268ef9c782151ea0b63bd69ca0cc37e728050e89217b9196"
     },
     {
       "path": "packages/strings/src/index.ts",
@@ -3375,8 +3375,13 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 19924,
-      "sha256": "cb2964ceac81b7849797aba74590560d34a297aaee35b3efcb7e231c9f878f72"
+      "bytes": 20098,
+      "sha256": "75d0abb7e310c6962adde6d395048188ebb79408a661112d36802d878fe4ccac"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
+      "bytes": 19796,
+      "sha256": "eabe78d18d89e0ab5968d03956b89e7b23078cdbe2f2e02f798089ff86341966"
     }
   ]
 }

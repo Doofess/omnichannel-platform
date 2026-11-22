@@ -45,10 +45,10 @@ const wrap = (ui: ReactNode, me: Record<string, unknown> = en) => (
 );
 
 /** `lists` is what each successive GET staff answers; the last one repeats. */
-function mount(role: string, handlers: Record<string, Handler> = {}, lists: StaffRow[][] = [ROWS()], me: Parameters<typeof wrap>[1] = en) {
+function mount(role: string, handlers: Record<string, Handler> = {}, lists: StaffRow[][] = [ROWS()], me: Parameters<typeof wrap>[1] = en, mayAccess = true) {
   let n = 0;
   const call = installApi({ staffList: () => ({ staff: lists[Math.min(n++, lists.length - 1)] }), ...handlers });
-  const host = render(wrap(<StaffPage branchId="b1" role={role as never} ownStaffId="s1" />, me));
+  const host = render(wrap(<StaffPage branchId="b1" role={role as never} ownStaffId="s1" mayAccess={mayAccess} />, me));
   return { host, call };
 }
 
@@ -87,7 +87,7 @@ describe('list', () => {
     expect(own.textContent).toContain('#1');
     expect(own.textContent).toContain('Mia Boss');
     expect(own.textContent).toContain('(you)');
-    expect(own.querySelector('[data-testid="staff-remove"]')).toBeNull();
+    expect(own.querySelector('[data-testid="staff-access"]')).toBeNull();
     expect(own.querySelector('.st-actions')).toBeNull();
     expect(own.querySelector('[data-testid="staff-roles"]')).not.toBeNull();
     const dana = rowOf(host, 's2');
@@ -97,7 +97,30 @@ describe('list', () => {
     expect(dana.textContent).not.toContain('Not signed in yet');
     expect(rowOf(host, 's3').textContent).toContain('Not signed in yet');
     expect(host.querySelectorAll('[data-testid="staff-add"]')).toHaveLength(1);
-    expect(host.querySelectorAll('[data-testid="staff-remove"]')).toHaveLength(2);
+    expect(host.querySelectorAll('[data-testid="staff-access"]')).toHaveLength(2);
+    expect(host.querySelector('[data-testid="staff-remove"]')).toBeNull();
+  });
+
+  it('shows no access switch without the staff.access permission', async () => {
+    const { host } = mount('manager', {}, [ROWS()], en, false);
+    await ready(host);
+    expect(host.querySelectorAll('[data-testid="staff-access"]')).toHaveLength(0);
+    expect(host.querySelectorAll('[data-testid="staff-roles"]').length).toBeGreaterThan(0);
+  });
+
+  it('an off row is greyed with the Inactive tag and a switch that is off; an on row has neither', async () => {
+    const lists = [[ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer'], { access: 'off' }), row('s3', 13, 'Noa On', ['consultant'], { access: 'on' })]];
+    const { host } = mount('manager', {}, lists);
+    await ready(host);
+    const off = rowOf(host, 's2');
+    expect(off.classList.contains('st-off')).toBe(true);
+    expect(tag(off, 'staff-off-tag').textContent).toBe('Inactive');
+    expect(tag(off, 'staff-access').getAttribute('role')).toBe('switch');
+    expect(tag(off, 'staff-access').getAttribute('aria-checked')).toBe('false');
+    const on = rowOf(host, 's3');
+    expect(on.classList.contains('st-off')).toBe(false);
+    expect(on.querySelector('[data-testid="staff-off-tag"]')).toBeNull();
+    expect(tag(on, 'staff-access').getAttribute('aria-checked')).toBe('true');
   });
 
   it('a vice manager gets no Change roles or Remove on a row holding manager', async () => {
@@ -105,11 +128,11 @@ describe('list', () => {
     await ready(host);
     const boss = rowOf(host, 's1');
     expect(boss.querySelector('[data-testid="staff-roles"]')).toBeNull();
-    expect(boss.querySelector('[data-testid="staff-remove"]')).toBeNull();
+    expect(boss.querySelector('[data-testid="staff-access"]')).toBeNull();
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')).not.toBeNull();
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')!.getAttribute('aria-label')).toBe('Change roles');
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')!.textContent).toBe('');
-    expect(rowOf(host, 's2').querySelector('[data-testid="staff-remove"]')).not.toBeNull();
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-access"]')).not.toBeNull();
   });
 
   it('a branch manager sees Change roles but no Remove on another row holding manager', async () => {
@@ -118,8 +141,8 @@ describe('list', () => {
     await ready(host);
     const peer = rowOf(host, 's4');
     expect(peer.querySelector('[data-testid="staff-roles"]')).not.toBeNull();
-    expect(peer.querySelector('[data-testid="staff-remove"]')).toBeNull();
-    expect(rowOf(host, 's2').querySelector('[data-testid="staff-remove"]')).not.toBeNull();
+    expect(peer.querySelector('[data-testid="staff-access"]')).toBeNull();
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-access"]')).not.toBeNull();
   });
 
   it('role labels about another person use the neutral form, not the viewer feminine form', async () => {
@@ -382,36 +405,85 @@ describe('change roles', () => {
   });
 });
 
-async function toRemove(host: HTMLElement, id = 's2') {
-  await click(tag(rowOf(host, id), 'staff-remove'));
-  return dialog(host);
-}
+describe('access switch', () => {
+  const sw = (host: ParentNode, id = 's2') => tag(rowOf(host, id), 'staff-access');
 
-describe('remove', () => {
-  it('needs a reason, confirms, then sends reason and version', async () => {
-    const { host, call } = mount('manager', { deactivateStaff: () => row('s2', 12, 'Dana Coach', [], { version: 4 }) });
+  it('turning off loads the count, asks, then sends off with the version', async () => {
+    const { host, call } = mount('manager', {
+      staffFutureAppointments: () => ({ count: 4 }),
+      setStaffAccess: () => row('s2', 12, 'Dana Coach', ['trainer', 'receptionist'], { version: 4, access: 'off' }),
+    });
     await ready(host);
-    const w = await toRemove(host);
-    await press(w, 'Continue');
-    expect(w.textContent).toContain('Please write a reason');
-    await typeText(field(w, 'Reason'), ' Left the gym ');
-    await press(w, 'Continue');
-    expect(w.textContent).toContain('Every role Dana Coach holds in this branch will be removed.');
-    await press(w, 'Confirm');
-    await vi.waitFor(() => expect(calls(call, 'deactivateStaff')).toHaveLength(1));
-    expect(calls(call, 'deactivateStaff')[0]!.slice(0, 4)).toEqual(['deactivateStaff', 'b1', 's2', { reason: 'Left the gym', expected_version: 3 }]);
-    await vi.waitFor(() => expect(host.textContent).toContain('Removed from the branch'));
+    await click(sw(host));
+    await vi.waitFor(() => expect(dialog(host)).toBeTruthy());
+    const w = dialog(host);
+    expect(calls(call, 'staffFutureAppointments')[0]!.slice(0, 4)).toEqual(['staffFutureAppointments', 'b1', 's2', 'manager']);
+    expect(w.textContent).toContain("Turn off Dana Coach's access?");
+    expect(w.textContent).toContain('signed out on every device');
+    expect(w.textContent).toContain('Future appointments that stay booked: 4');
+    expect(calls(call, 'setStaffAccess')).toHaveLength(0);
+    await press(w, 'Turn off');
+    await vi.waitFor(() => expect(calls(call, 'setStaffAccess')).toHaveLength(1));
+    expect(calls(call, 'setStaffAccess')[0]!.slice(0, 4)).toEqual(['setStaffAccess', 'b1', 's2', { access: 'off', expected_version: 3 }]);
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+    expect(host.querySelector('dialog[open]:not(.feedback)')).toBeNull();
+  });
+
+  it('a count that fails to load still opens the dialog, without the count line', async () => {
+    const { host } = mount('manager', { staffFutureAppointments: () => problem('INTERNAL', 500) });
+    await ready(host);
+    await click(sw(host));
+    await vi.waitFor(() => expect(dialog(host)).toBeTruthy());
+    expect(dialog(host).textContent).toContain("Turn off Dana Coach's access?");
+    expect(dialog(host).textContent).not.toContain('Future appointments that stay booked');
+  });
+
+  it('Cancel sends nothing and the switch stays on', async () => {
+    const { host, call } = mount('manager', { staffFutureAppointments: () => ({ count: 0 }) });
+    await ready(host);
+    await click(sw(host));
+    await vi.waitFor(() => expect(dialog(host)).toBeTruthy());
+    await press(dialog(host), 'Cancel');
+    expect(calls(call, 'setStaffAccess')).toHaveLength(0);
+    expect(sw(host).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('turning on sends on at once, with no count and no dialog', async () => {
+    const lists = [[ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer'], { access: 'off', version: 7 })]];
+    const { host, call } = mount('manager', { setStaffAccess: () => row('s2', 12, 'Dana Coach', ['trainer'], { version: 8 }) }, lists);
+    await ready(host);
+    await click(sw(host));
+    await vi.waitFor(() => expect(calls(call, 'setStaffAccess')).toHaveLength(1));
+    expect(calls(call, 'setStaffAccess')[0]!.slice(0, 4)).toEqual(['setStaffAccess', 'b1', 's2', { access: 'on', expected_version: 7 }]);
+    expect(calls(call, 'staffFutureAppointments')).toHaveLength(0);
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
   });
 
-  it('LAST_OWN_MANAGER_ROLE shows its text and turns Confirm off', async () => {
-    const { host } = mount('manager', { deactivateStaff: () => problem('LAST_OWN_MANAGER_ROLE', 409) });
+  it('the switch is disabled while saving', async () => {
+    let release: (v: unknown) => void = () => {};
+    const lists = [[ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer'], { access: 'off' })]];
+    const { host } = mount('manager', { setStaffAccess: () => new Promise((r) => (release = r)) }, lists);
     await ready(host);
-    const w = await toRemove(host);
-    await typeText(field(w, 'Reason'), 'Left');
-    await press(w, 'Continue');
-    await press(w, 'Confirm');
-    await vi.waitFor(() => expect(w.textContent).toContain('You cannot remove your own last management role'));
-    expect(confirmOff(w)).toBe(true);
+    await click(sw(host));
+    await vi.waitFor(() => expect((sw(host) as HTMLButtonElement).disabled).toBe(true));
+    await act(async () => release(row('s2', 12, 'Dana Coach', ['trainer'], { version: 4 })));
+  });
+
+  it('VERSION_CONFLICT reloads the list and shows the conflict text', async () => {
+    const lists = [[ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer'], { access: 'off' })]];
+    const { host, call } = mount('manager', { setStaffAccess: () => problem('VERSION_CONFLICT') }, lists);
+    await ready(host);
+    await click(sw(host));
+    await vi.waitFor(() => expect(host.textContent).toContain('This was updated in the meantime'));
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+  });
+
+  it('a server refusal when turning off shows its text in the window', async () => {
+    const { host } = mount('manager', { staffFutureAppointments: () => ({ count: 1 }), setStaffAccess: () => problem('ROLE_GRANT_FORBIDDEN', 403) });
+    await ready(host);
+    await click(sw(host));
+    await vi.waitFor(() => expect(dialog(host)).toBeTruthy());
+    await press(dialog(host), 'Turn off');
+    await vi.waitFor(() => expect(dialog(host).textContent).toContain('You are not allowed to grant or remove this role.'));
   });
 });

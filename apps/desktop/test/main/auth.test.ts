@@ -406,6 +406,42 @@ describe('ending the session', () => {
     expect(h.net.count('POST /auth/signout')).toBe(0);
   });
 
+  it('a 403 STAFF_ACCESS_OFF from any API call ends the session as access_off', async () => {
+    const routes = baseRoutes();
+    let reads = 0;
+    routes['GET /me'] = () => (++reads === 1 ? ok(200, me()) : problem(403, 'STAFF_ACCESS_OFF'));
+    const h = harness(routes);
+    await signedIn(h);
+    expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { status: 403, code: 'STAFF_ACCESS_OFF' } });
+    await vi.waitFor(() => expect(h.ended).toEqual(['access_off']));
+    // The server session is closed too (remote teardown), so the phone push token cannot keep serving this PC.
+    await vi.waitFor(() => expect(h.net.count('POST /auth/signout')).toBe(1));
+    expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { code: 'UNAUTHENTICATED' } });
+    // The PC stays enrolled: only the session ends.
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+  });
+
+  it('a me read whose pilot branch entry has staff_access_off ends the session as access_off', async () => {
+    const routes = baseRoutes();
+    let reads = 0;
+    const off = () => ({ ...me(), branches: [{ branch_id: BRANCH, admission: 'admitted', staff_roles: [], staff_access_off: true }] });
+    routes['GET /me'] = () => ok(200, ++reads === 1 ? me() : off());
+    const h = harness(routes);
+    await signedIn(h);
+    expect((await h.api.call('me', [])).ok).toBe(true);
+    await vi.waitFor(() => expect(h.ended).toEqual(['access_off']));
+    expect(h.auth.client()).toBeNull();
+  });
+
+  it('a sign-in whose profile read shows staff_access_off ends the session as access_off', async () => {
+    const routes = baseRoutes();
+    routes['GET /me'] = () => ok(200, { ...me(), branches: [{ branch_id: BRANCH, admission: 'admitted', staff_roles: [], staff_access_off: true }] });
+    const h = harness(routes);
+    await signedIn(h);
+    await vi.waitFor(() => expect(h.ended).toEqual(['access_off']));
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+  });
+
   it('Supabase dropping the session on its own ends it as revoked', async () => {
     const h = harness(baseRoutes());
     await signedIn(h);
@@ -1047,6 +1083,39 @@ describe('PIN sign-in, set and change', () => {
     // With no tile left nothing more is sent.
     expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { code: 'DESKTOP_DEVICE_UNKNOWN' } });
     expect(h.net.count(PIN_SESSIONS)).toBe(1);
+  });
+
+  it('a_pin_unlock_refused_with_staff_access_off_ends_as_access_off_and_keeps_the_pin_and_device', async () => {
+    const routes = baseRoutes();
+    routes[PIN_SESSIONS] = () => problem(403, 'STAFF_ACCESS_OFF');
+    const h = harness(routes);
+    await seedNamed();
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { status: 403, code: 'STAFF_ACCESS_OFF' } });
+    expect(h.ended).toEqual(['access_off']);
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect((await remembered.list()).length).toBe(1);
+  });
+
+  it('a_forgot_pin_code_request_refused_with_staff_access_off_ends_as_access_off_and_keeps_the_pin_and_device', async () => {
+    const routes = baseRoutes();
+    routes['POST /auth/desktop/quick-challenges'] = () => problem(403, 'STAFF_ACCESS_OFF');
+    const h = harness(routes);
+    await seedNamed();
+    expect(await h.auth.quickStart(ACCOUNT, 'en')).toMatchObject({ ok: false, problem: { status: 403, code: 'STAFF_ACCESS_OFF' } });
+    expect(h.ended).toEqual(['access_off']);
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect((await remembered.list()).length).toBe(1);
+  });
+
+  it('a_forgot_pin_code_refused_with_staff_access_off_ends_as_access_off_and_keeps_the_pin_and_device', async () => {
+    const routes = baseRoutes();
+    routes[QUICK_SESSIONS] = () => problem(403, 'STAFF_ACCESS_OFF');
+    const h = harness(routes);
+    await seedNamed();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toMatchObject({ ok: false, problem: { status: 403, code: 'STAFF_ACCESS_OFF' } });
+    expect(h.ended).toEqual(['access_off']);
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect((await remembered.list()).length).toBe(1);
   });
 
   it('a_locked_pin_passes_desktop_code_required_through', async () => {

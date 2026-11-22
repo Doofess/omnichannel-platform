@@ -157,4 +157,22 @@ class GateViewModelTest {
         assertEquals(GateRoute.Home, back.route)
         assertFalse(back.loading)
     }
+
+    @Test fun `a branch entry with access off and no member part ends the session with the access-off reason`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJson(staffAccessOff = true)))
+        val s = e.gate.awaitSettled()
+        assertEquals(GateRoute.PhoneSignIn, s.route)
+        runBlocking { withTimeout(5_000) { e.auth.sessionEnded.first { it } } }
+        assertEquals(dev.omni.pilot.auth.SessionEndReason.AccessOff, e.auth.endReason.value)
+        assertEquals(SessionStatus.NotAuthenticated, e.gateway.status.value)
+    }
+
+    @Test fun `a branch entry with access off and a member part keeps the session`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJson(staffAccessOff = true, memberId = "m1")))
+        val s = e.gate.awaitSettled()
+        assertEquals(GateRoute.Home, s.route)
+        assertFalse(e.auth.sessionEnded.value)
+    }
 }

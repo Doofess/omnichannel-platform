@@ -82,6 +82,18 @@ class SelfBookingScreenTest {
         assertTrue(rule.onAllNodes(hasTestTag("book-open")).fetchSemanticsNodes().isEmpty())
     }
 
+    @Test fun `a trainer who takes no bookings shows the note with the name, and no times`() {
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(MemberFixtures.type())))
+        fake.on("GET", "/branches/b1/providers", page(listOf(MemberFixtures.provider(takingBookings = false))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(emptyList(), bookable = false, reasons = listOf("PROVIDER_ACCESS_OFF"))))
+        val vm = SelfBookingViewModel(fake.api, MemberFixtures.acting(fake), today = { MemberFixtures.today })
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("book-trainer-unavailable")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("book-trainer-unavailable").assertTextEquals(hebrew(K.BOOKING_TRAINER_UNAVAILABLE, "name" to "Noa"))
+        assertTrue(rule.onAllNodes(hasTestTag("week-header")).fetchSemanticsNodes().isEmpty())
+        assertTrue(rule.onAllNodes(hasTestTag("book-ineligible") or hasTestTag("book-no-times") or hasTestTag("book-open")).fetchSemanticsNodes().isEmpty())
+    }
+
     @Test fun `confirm opens a centred window with the summary`() {
         val vm = screenVm()
         rule.setOmni { SelfBookingScreen(vm, onDone = {}) }

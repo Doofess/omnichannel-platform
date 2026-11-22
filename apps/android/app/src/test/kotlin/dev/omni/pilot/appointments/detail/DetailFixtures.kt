@@ -22,12 +22,14 @@ object DetailFixtures {
         endsAt: String = "2026-11-02T08:00:00.000Z",
         colour: String = """{"key":"blue","source":"default"}""",
         duration: Int = 60,
+        providerAccessOff: Boolean? = null,
     ): String {
         fun s(v: String?) = v?.let { "\"$it\"" } ?: "null"
         val extras = listOfNotNull(
             credit?.let { """"credit":$it""" },
             outsideHours?.let { """"outside_branch_hours":$it""" },
             cancelReason?.let { """"cancel_reason":"$it"""" },
+            providerAccessOff?.let { """"provider_access_off":$it""" },
         ).joinToString("") { ",$it" }
         return """{"id":"a1","branch_id":"b1","member":{"id":"m1","display_name":"Dana"},"couple_id":${s(partnerId?.let { "c1" })},""" +
             """"partner_member_id":${s(partnerId)},"partner_display_name":${s(partner)},""" +

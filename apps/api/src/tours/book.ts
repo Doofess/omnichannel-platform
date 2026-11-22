@@ -3,7 +3,7 @@ import type { CreateTourBody } from '@omni/api-contract';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
-import { loadViewer } from '../booking/load.js';
+import { loadViewer, staffAccessOn } from '../booking/load.js';
 import { domainActor, guardedWrite, hoursAround, insertTourAudit, insertTourOutbox, requireScope } from './load.js';
 
 // POST /tours: a receptionist books for themselves, a tours.manage holder for any receptionist of the branch (D397). A tour
@@ -25,6 +25,8 @@ export async function bookTour(
   if (viewer.staffId === null) throw new DomainError('FORBIDDEN');
   const giver = body.giver_staff_id?.toLowerCase() ?? viewer.staffId;
   if (!mayBookTourFor(domainActor(viewer), giver)) throw new DomainError('FORBIDDEN');
+  // D499: nothing new is booked for a receptionist whose access to the branch is off (the database trigger is the final guard)
+  if (!(await staffAccessOn(tx, giver, branchId))) throw new DomainError('PROVIDER_ACCESS_OFF');
 
   const startsAt = Temporal.Instant.from(body.starts_at);
   const endsAt = startsAt.add({ minutes: TOUR_MINUTES });

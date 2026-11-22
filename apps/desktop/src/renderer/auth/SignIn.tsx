@@ -36,6 +36,8 @@ export function SignIn({
   const [why, setWhy] = useState<CodeWhy>('forgot');
   const [desk, setDesk] = useState<{ phone: string; why: 'asked' | 'required' } | null>(null);
   const [dropped, setDropped] = useState(false);
+  // A PIN refused with STAFF_ACCESS_OFF: the line shows here even before the session-ended event reaches `notice`.
+  const [accessOff, setAccessOff] = useState(false);
   // The quick code of a remembered person did not come, so reception approves them instead and a new PIN follows.
   const [resetByDesk, setResetByDesk] = useState(false);
   // D461: codes sent per number on this attempt; it lives here so reception and the PIN screen do not reset it.
@@ -67,6 +69,7 @@ export function SignIn({
     <>
       {notice === 'idle' ? <Banner tone="info">{t('auth.sessionEnded.idle')}</Banner> : null}
       {notice === 'revoked' ? <Banner tone="info">{t('auth.sessionEnded.revoked')}</Banner> : null}
+      {notice === 'access_off' || accessOff ? <Banner tone="info">{t('auth.sessionEnded.accessOff')}</Banner> : null}
       {dropped ? <Banner tone="danger">{errorMessage('DESKTOP_DEVICE_UNKNOWN', { lang, form })}</Banner> : null}
     </>
   );
@@ -81,6 +84,11 @@ export function SignIn({
           setView('quick');
         }}
         onUnknownDevice={() => void unknownDevice()}
+        onAccessOff={() => {
+          setAccessOff(true);
+          setPicked(null);
+          setView('tiles');
+        }}
         onBack={() => setView('tiles')}
       />
     );
@@ -146,6 +154,7 @@ export function SignIn({
         users={users}
         busyId={null}
         onPick={(u) => {
+          setAccessOff(false); // the line was about the last person refused, not whoever picks next
           setPicked(u);
           setResetByDesk(false);
           setView('pin');
@@ -157,6 +166,7 @@ export function SignIn({
         <Button
           onClick={() => {
             setDropped(false);
+            setAccessOff(false);
             setResetByDesk(false);
             setView('phone');
           }}

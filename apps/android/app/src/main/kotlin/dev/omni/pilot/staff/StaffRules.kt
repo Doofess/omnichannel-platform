@@ -32,6 +32,8 @@ data class StaffPowers(
     val managesStanding: Boolean,
     val managesAvailability: Boolean,
     val staffAdmin: Boolean,
+    /** Turn a staff member's access to the branch off and on (`staff.access`, D499). */
+    val staffAccess: Boolean,
     val grantBranchManager: Boolean,
     /** Edit any card's hidden flags and, with a reason, its content (`cards.manage`, plan 37b ruling 1). */
     val manageCards: Boolean,
@@ -74,6 +76,7 @@ fun staffPowers(permissions: Set<String>, role: ActingRole): StaffPowers {
         managesStanding = has("standing.manage_any"),
         managesAvailability = has("availability.manage_any"),
         staffAdmin = has("staff.admin"),
+        staffAccess = has("staff.access"),
         grantBranchManager = has("staff.grant_branch_manager"),
         manageCards = has("cards.manage"),
         revokesMemberSessions = has("members.sessions_revoke"),
@@ -128,8 +131,8 @@ private fun granterHoldsBranchManagerGrant(r: ActingRole) = r == ActingRole.area
 /** The roles [acting] may grant (D297), in staff order. A member, with no staff role, grants none. */
 fun grantableRoles(acting: ActingRole): List<ActingRole> = STAFF_ORDER.filter { mayGrant(acting, it) }
 
-/** Whether the server's deactivate accepts the row: it needs mayGrant for every live role (an unknown name never passes). */
-fun mayRemove(roles: List<String>, acting: ActingRole): Boolean {
+/** Whether the server's access switch accepts the row: it needs mayGrant for every live role (an unknown name never passes). */
+fun mayGrantAll(roles: List<String>, acting: ActingRole): Boolean {
     val ok = grantableRoles(acting).map { it.wire }
     return roles.all { it in ok }
 }

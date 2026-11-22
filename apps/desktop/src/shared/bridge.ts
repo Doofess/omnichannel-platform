@@ -132,7 +132,8 @@ export const ALLOWED_METHODS = [
   'changeStaffRoles',
   'updateStaffNames',
   'updateStaffDetails',
-  'deactivateStaff',
+  'setStaffAccess',
+  'staffFutureAppointments',
   'purchases',
   'monthlyTotals',
   'linkCouple',
@@ -197,7 +198,7 @@ export type RememberedUser = {
   formOfAddress: 'masculine' | 'feminine' | 'prefer_not_to_say' | null;
 };
 
-export type SessionEndReason = 'signed_out' | 'idle' | 'revoked';
+export type SessionEndReason = 'signed_out' | 'idle' | 'revoked' | 'access_off';
 
 /** A WhatsApp code challenge. `resendAfter` and `expiresAt` are ISO 8601 instants; `expiresAt` is set for the phone sign-in code (D498). */
 export type DesktopChallenge = { challengeId: string; resendAfter: string; expiresAt?: string };

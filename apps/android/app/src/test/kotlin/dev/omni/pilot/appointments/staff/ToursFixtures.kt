@@ -43,10 +43,12 @@ object ToursFixtures {
         version: Int = 1,
         actions: List<String> = if (guest == null) listOf("move", "cancel", "mark") else ALL_ACTIONS,
         outside: Boolean? = null,
+        providerAccessOff: Boolean? = null,
     ): String {
         fun str(s: String?) = s?.let { "\"$it\"" } ?: "null"
         val g = guest?.let { """{"name":"${it.first}","phone_e164":"${it.second}"}""" } ?: "null"
-        val o = outside?.let { ""","outside_branch_hours":$it""" }.orEmpty()
+        val o = outside?.let { ""","outside_branch_hours":$it""" }.orEmpty() +
+            providerAccessOff?.let { ""","provider_access_off":$it""" }.orEmpty()
         return """{"id":"$id","branch_id":"b1","giver_staff_id":"$giver","giver_name":"$giverName","starts_at":"$startsAt","ends_at":"$endsAt",
             |"status":"$status","guest":$g,"guest_erased":${guest == null},"attended":${attended ?: "null"},"joined":$joined,
             |"joined_source":${str(joinedSource)},"cancel_reason":${str(cancelReason)},"cancel_note":${str(cancelNote)}$o,

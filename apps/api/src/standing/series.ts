@@ -14,7 +14,7 @@ import type { AvailabilityProfile } from '../availability/load.js';
 import { hasPermission, mayReturnWorkoutCredit } from '../auth/permissions.js';
 import { audit, reasonOf } from '../availability/edit.js';
 import { cancelAppointment } from '../booking/cancel.js';
-import { branchHours, liveCoupleOf, loadType, loadViewer, templateWindows } from '../booking/load.js';
+import { branchHours, liveCoupleOf, loadType, loadViewer, staffAccessOn, templateWindows } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { UUID, uuidField } from '../http/body.js';
 import { InvalidRequestError, OutsideDefaultWeekError, VersionConflictError } from '../http/problem.js';
@@ -415,9 +415,18 @@ const slotsJson = (slots: readonly StandingSlot[]): string =>
     })),
   );
 
+/**
+ * D499: a series that keeps running needs a trainer whose access to the branch is on; the due-date search leaves an off
+ * trainer out, so a save would otherwise answer 200 with nothing booked. Stopping a series is not judged here.
+ */
+async function assertTrainerAccessOn(tx: Tx, branchId: string, trainerStaffId: string): Promise<void> {
+  if (!(await staffAccessOn(tx, trainerStaffId, branchId))) throw new DomainError('PROVIDER_ACCESS_OFF');
+}
+
 export async function createSeries(env: Env, body: z.output<typeof CreateSeriesBody>) {
   const { tx, actor, profile, operationId, clock } = env;
   await assertMayUse(tx, actor, profile);
+  await assertTrainerAccessOn(tx, actor.branchId!, profile.staff_id);
   const reason = reasonOf(actor, body);
   const type = await loadType(tx, body.appointment_type_id);
   if (type === undefined) throw new DomainError('NOT_FOUND');
@@ -484,6 +493,7 @@ async function keepBooksFrom(tx: Tx, branchId: string, profileId: string, today:
 export async function changeSeries(env: Env, seriesId: string | undefined, body: z.output<typeof ChangeSeriesBody>) {
   const { tx, actor, profile, operationId, clock } = env;
   await assertMayUse(tx, actor, profile);
+  await assertTrainerAccessOn(tx, actor.branchId!, profile.staff_id);
   const requestReason = assertMayCancelBooked(actor, body.booked_future, body);
   const reason = reasonOf(actor, body);
   const current = await loadSeries(tx, seriesId, profile.id);

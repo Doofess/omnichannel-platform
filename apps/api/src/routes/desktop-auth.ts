@@ -57,6 +57,12 @@ async function liveDevice(tx: Tx, digest: Buffer): Promise<{ accountId: string; 
   return { accountId: row.account_id, phone: row.phone_e164 };
 }
 
+/** D499: a person switched off in every branch they work in gets no code and no session from a remembered PC (the PC's device and PIN stay). */
+async function refuseWhenAccessOff(tx: Tx, accountId: string): Promise<void> {
+  const off = await tx.execute<{ off: boolean }>(sql`select app.account_staff_access_off(${accountId}::uuid) as off`);
+  if (off[0]?.off === true) throw new DomainError('STAFF_ACCESS_OFF');
+}
+
 /**
  * The Windows app's own routes (plan 23, D250, D251, D255, D379). The first device token is issued by the phone sign-in
  * (sign-in.ts) and the desk sign-in; these routes keep the device after that. The first two need a session: the caller's
@@ -161,6 +167,7 @@ export function desktopAuthRoutes(deps: AppDeps): Hono<AppEnv> {
     const code = deps.newCode();
     const phone = await withPublicWrite(deps.db, async (tx) => {
       const device = await liveDevice(tx, digest);
+      await refuseWhenAccessOff(tx, device.accountId);
       // Opens the challenge unless a limit holds. The limits are those of the session routes (D198), judged for the
       // device's account and phone with their locks held to the end of this transaction.
       const rows = await tx.execute<{ challenge_id: string | null; wait_seconds: number }>(sql`
@@ -191,6 +198,7 @@ export function desktopAuthRoutes(deps: AppDeps): Hono<AppEnv> {
     // 1. Count the attempt in a transaction of its own that commits whatever happens next.
     const attempt = await withPublicWrite(deps.db, async (tx): Promise<Attempted> => {
       const device = await liveDevice(tx, digest);
+      await refuseWhenAccessOff(tx, device.accountId);
       const rows = await tx.execute<{ code_digest: Buffer | null; wait_seconds: number }>(sql`
         select code_digest, wait_seconds
           from app.desktop_quick_attempt(${challengeId}::uuid, ${digest}::bytea, ${MAX_FAILED_CHECKS_PER_DAY}::int)`);
@@ -252,6 +260,13 @@ export function desktopAuthRoutes(deps: AppDeps): Hono<AppEnv> {
     // Each limit in a transaction of its own, so a refused request still counts against the address.
     await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.pinIpTenMinutes, ipDigest(ipKey, clientIp(c))));
     await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.pinDevice, digest));
+
+    // D499: a person switched off in every branch they work in is refused with the reason, before a try is counted. The PC's
+    // device and PIN stay as they are and work again once access is back on.
+    await withPublicWrite(deps.db, async (tx) => {
+      const device = await liveDevice(tx, digest);
+      await refuseWhenAccessOff(tx, device.accountId);
+    });
 
     const attempt = await withPublicWrite(deps.db, async (tx) => {
       const rows = await tx.execute<{ account_id: string; pin_digest: Buffer; salt: Buffer; attempts_left: number }>(

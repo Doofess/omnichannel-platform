@@ -39,7 +39,8 @@ import dev.omni.pilot.api.model.CreatePackageResult
 import dev.omni.pilot.api.model.CreatePriceBody
 import dev.omni.pilot.api.model.CreateSeriesBody
 import dev.omni.pilot.api.model.CreateStaffBody
-import dev.omni.pilot.api.model.DeactivateStaffBody
+import dev.omni.pilot.api.model.FutureAppointmentsCount
+import dev.omni.pilot.api.model.SetStaffAccessBody
 import dev.omni.pilot.api.model.StaffList
 import dev.omni.pilot.api.model.StaffRolesBody
 import dev.omni.pilot.api.model.StaffRow
@@ -828,8 +829,13 @@ suspend fun ApiClient.updateStaffDetails(branchId: String, role: ActingRole, sta
         mutation = m,
     )
 
-suspend fun ApiClient.deactivateStaff(branchId: String, staffId: String, role: ActingRole, body: DeactivateStaffBody, m: Mutation): StaffRow =
-    one("POST", staffPath(branchId, staffId, "/deactivate"), StaffRow.serializer(), body, DeactivateStaffBody.serializer(), role = role, mutation = m)
+/** Turns a staff member's access to the branch off or on (`staff.access`, D499); the roles are kept. */
+suspend fun ApiClient.setStaffAccess(branchId: String, staffId: String, role: ActingRole, body: SetStaffAccessBody, m: Mutation): StaffRow =
+    one("PUT", staffPath(branchId, staffId, "/access"), StaffRow.serializer(), body, SetStaffAccessBody.serializer(), role = role, mutation = m)
+
+/** How many future appointments the staff member has in the branch, for the turn-off confirmation (D499). */
+suspend fun ApiClient.staffFutureAppointments(branchId: String, staffId: String, role: ActingRole): FutureAppointmentsCount =
+    one("GET", staffPath(branchId, staffId, "/future-appointments"), FutureAppointmentsCount.serializer(), role = role)
 
 /** Signs a member out of every device (`members.sessions_revoke`); the reason is audited. */
 suspend fun ApiClient.revokeMemberSessions(branchId: String, role: ActingRole, memberId: String, body: RevokeSessionsBody, m: Mutation): SessionsRevoked =
