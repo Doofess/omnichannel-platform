@@ -437,6 +437,26 @@ describe('RegisterMemberDialog', () => {
     expect(id(host, 'register-starts-inactive')!.textContent).toContain('The membership starts inactive.');
   });
 
+  it('a registration answered restored true opens the card and tells the earlier card is back (D500)', async () => {
+    const { host, call, onRegistered } = mount('receptionist', { registerMember: () => ({ ...fresh, restored: true }) });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'registerMember')).toHaveLength(1);
+    expect(onRegistered).toHaveBeenCalledWith(fresh);
+    expect(document.body.textContent).toContain("This number's earlier client card is back. It stays inactive until a manager turns it on.");
+    expect(document.body.textContent).not.toContain('Registration saved');
+  });
+
+  it('a registration answered restored false says only that the registration is saved', async () => {
+    const { host } = mount('receptionist', { registerMember: () => ({ ...fresh, restored: false }) });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(document.body.textContent).toContain('Registration saved');
+    expect(document.body.textContent).not.toContain('earlier client card is back');
+  });
+
   it('when the new member cannot be read (a trainer), the dialog closes with the feedback and opens nothing', async () => {
     const { host, onRegistered, onClose } = mount('trainer', { member: () => problem('NOT_FOUND', 404) });
     await toConfirm(host);

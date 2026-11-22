@@ -22,6 +22,9 @@ function toBridgeProblem(p: ApiProblem): BridgeProblem {
     ...(p.assignedConsultant !== undefined && {
       assignedConsultant: { staff_id: p.assignedConsultant.staff_id, display_name: p.assignedConsultant.display_name },
     }),
+    ...(p.client !== undefined && {
+      client: { member_id: p.client.member_id, name: p.client.name, workouts_left: p.client.workouts_left },
+    }),
     ...(p.attemptsLeft !== undefined && { attemptsLeft: p.attemptsLeft }),
     ...(p.nextFreeStartsAt !== undefined && { nextFreeStartsAt: p.nextFreeStartsAt }),
   };

@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import type { CreateStaffBody, StaffRolesBody, StaffRow } from '@omni/api-contract';
 import { grantableRoles, roleDiff, sortRoles } from '@omni/client-core/staff';
 import { normalizePhone } from '../auth/support';
-import { useFailureText, type Failure } from '../app/failure';
+import { answerMayBeLost, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
 import { Banner } from '../ui/Banner';
@@ -14,6 +14,7 @@ import { NameFields } from '../ui/NameFields';
 import { TextArea } from '../ui/TextArea';
 import { TextField } from '../ui/TextField';
 import { changeStaffRoles, createStaff, type ActingRole } from './api';
+import { ClientMoveDialog, clientToMove, type MoveClient } from './ClientMoveDialog';
 import { RoleChips } from './RoleChips';
 import '../appointments/appointments.css';
 import './staff.css';
@@ -63,6 +64,8 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const [reasonError, setReasonError] = useState(false);
   const [dead, setDead] = useState(false);
   const [forced, setForced] = useState<Failure | null>(null);
+  // D500: the live client whose card this write would hide; the confirmation shows until the person moves it or cancels.
+  const [move, setMove] = useState<MoveClient | null>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const stale = useRef(onStale);
   stale.current = onStale;
@@ -85,7 +88,10 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
         ? await createStaff(branchId, body as CreateStaffBody, role, m)
         : await changeStaffRoles(branchId, row!.staff_id, body as StaffRolesBody, role, m);
     const code = !r.ok && 'problem' in r ? r.problem.code : null;
-    if (code === 'PHONE_INVALID' || code === 'STAFF_PHONE_TAKEN' || code === 'PHONE_IS_CLIENT') {
+    const toMove = clientToMove(r);
+    if (toMove) {
+      setMove(toMove);
+    } else if (code === 'PHONE_INVALID' || code === 'STAFF_PHONE_TAKEN' || code === 'PHONE_IS_CLIENT') {
       setStep('form');
     } else if (code !== null && DEAD.includes(code)) {
       setDead(true);
@@ -131,14 +137,29 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
     setForced(null);
     setStep('form');
   };
-  const confirm = async () => {
+  const confirm = async (moveClient = false) => {
     if (dead || (mode !== 'add' && cur === null)) return;
     const body: Body =
       mode === 'add'
-        ? { ...(names.name_he !== null ? { name_he: names.name_he } : {}), ...(names.name_en !== null ? { name_en: names.name_en } : {}), phone_e164: e164!, roles: sortRoles(selected) as CreateStaffBody['roles'] }
-        : { add: diff.add, remove: diff.remove, reason: trimmedReason, expected_version: cur!.version };
+        ? {
+            ...(names.name_he !== null ? { name_he: names.name_he } : {}),
+            ...(names.name_en !== null ? { name_en: names.name_en } : {}),
+            phone_e164: e164!,
+            roles: sortRoles(selected) as CreateStaffBody['roles'],
+            ...(moveClient ? { move_client: true } : {}),
+          }
+        : { add: diff.add, remove: diff.remove, reason: trimmedReason, expected_version: cur!.version, ...(moveClient ? { move_client: true } : {}) };
     const r = await submit(body);
     if (r?.ok) onDone(t(mode === 'add' ? 'feedback.staffAdded' : 'feedback.staffRolesChanged'));
+    // An answer that decided the write shows in the window below, which has its own banner for it. One that may be lost keeps
+    // the move dialog open, so Move to staff resends the same body under the same key.
+    else if (r && moveClient && !answerMayBeLost(r)) setMove(null);
+  };
+  // Cancelling the move goes back to the form with everything as typed; nothing was written.
+  const cancelMove = () => {
+    setMove(null);
+    reset();
+    setStep('form');
   };
   const close = () => {
     reset();
@@ -155,6 +176,18 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
     mode === 'add'
       ? t('staff.confirmAdd', { name: shownName(names.name_he, names.name_en, lang) || t('person.noName'), phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
       : '';
+
+  if (move) {
+    return (
+      <ClientMoveDialog
+        client={move}
+        pending={pending}
+        error={shownFailure && !(shownFailure.kind === 'problem' && shownFailure.code === 'CLIENT_MOVE_CONFIRMATION_REQUIRED') ? failureLine : null}
+        onClose={cancelMove}
+        onConfirm={() => void confirm(true)}
+      />
+    );
+  }
 
   return (
     <Dialog

@@ -487,3 +487,125 @@ describe('access switch', () => {
     await vi.waitFor(() => expect(dialog(host).textContent).toContain('You are not allowed to grant or remove this role.'));
   });
 });
+
+describe('moving a client to staff (D500)', () => {
+  const CLIENT = { member_id: 'm9', name: 'Dana Levi', workouts_left: 5 };
+  const needsMove = { ok: false, problem: { status: 409, code: 'CLIENT_MOVE_CONFIRMATION_REQUIRED', fieldErrors: [], client: CLIENT } };
+  const sw = (host: ParentNode, id = 's2') => tag(rowOf(host, id), 'staff-access');
+  /** Answers the confirmation request until the body carries move_client, then the row. */
+  const unlessMoved = (done: () => unknown, bodyAt = 1) => (...a: unknown[]) => ((a[bodyAt] as { move_client?: boolean }).move_client ? done() : needsMove);
+  const moveTitle = 'Move Dana Levi to staff?';
+
+  it('a staff create answered CLIENT_MOVE_CONFIRMATION_REQUIRED shows the move confirmation with the client name and count, and Move to staff resends with move_client true', async () => {
+    const { host, call } = mount('manager', { createStaff: unlessMoved(() => row('n', 20, 'New Person', ['trainer'])) });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
+    const m = dialog(host);
+    expect(m.textContent).toContain('5 workouts are frozen');
+    expect(m.textContent).not.toContain('Confirm to move it to staff.');
+    expect(calls(call, 'createStaff')).toHaveLength(1);
+    expect(calls(call, 'createStaff')[0]![2]).not.toHaveProperty('move_client');
+    await press(m, 'Move to staff');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(2));
+    expect(calls(call, 'createStaff')[1]![2]).toEqual({ name_en: 'New Person', phone_e164: '+972501234567', roles: ['trainer'], move_client: true });
+    expect(idemKey(calls(call, 'createStaff')[1]!)).not.toBe(idemKey(calls(call, 'createStaff')[0]!));
+    await vi.waitFor(() => expect(host.textContent).toContain('Staff member added'));
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+  });
+
+  it('a lost answer to the confirmed move keeps the move dialog, and Move to staff again resends the same body under the same key', async () => {
+    let moves = 0;
+    const { host, call } = mount('manager', {
+      createStaff: (...a: unknown[]) => {
+        if (!(a[1] as { move_client?: boolean }).move_client) return needsMove;
+        moves += 1;
+        return moves === 1 ? NETWORK : row('n', 20, 'New Person', ['trainer']);
+      },
+    });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
+    await press(dialog(host), 'Move to staff');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(2));
+    await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
+    await press(dialog(host), 'Move to staff');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(3));
+    expect(calls(call, 'createStaff')[2]![2]).toEqual({ name_en: 'New Person', phone_e164: '+972501234567', roles: ['trainer'], move_client: true });
+    expect(idemKey(calls(call, 'createStaff')[2]!)).toBe(idemKey(calls(call, 'createStaff')[1]!));
+    await vi.waitFor(() => expect(host.textContent).toContain('Staff member added'));
+  });
+
+  it('cancelling the move confirmation leaves the form as typed and sends nothing more', async () => {
+    const { host, call } = mount('manager', { createStaff: unlessMoved(() => row('n', 20, 'New Person', ['trainer'])) });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
+    await press(dialog(host), 'Cancel');
+    const back = dialog(host);
+    expect(back.textContent).not.toContain(moveTitle);
+    expect(field(back, 'Full name in English').value).toBe('  New Person ');
+    expect(field(back, 'Phone').value).toBe('050-123 4567');
+    expect(chip(back, 'trainer').getAttribute('aria-pressed')).toBe('true');
+    expect(calls(call, 'createStaff')).toHaveLength(1);
+  });
+
+  it('adding a first role to a person whose phone is a client sends move_client after the same confirmation', async () => {
+    const { host, call } = mount('manager', { changeStaffRoles: unlessMoved(() => row('s2', 12, 'Dana Coach', ['trainer', 'consultant'], { version: 4 }), 2) });
+    await ready(host);
+    await click(tag(rowOf(host, 's2'), 'staff-roles'));
+    const w = dialog(host);
+    await click(chip(w, 'consultant'));
+    await typeText(field(w, 'Reason'), 'Joined sales');
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
+    await press(dialog(host), 'Move to staff');
+    await vi.waitFor(() => expect(calls(call, 'changeStaffRoles')).toHaveLength(2));
+    expect(calls(call, 'changeStaffRoles')[1]![3]).toMatchObject({ add: ['consultant'], move_client: true, expected_version: 3 });
+    await vi.waitFor(() => expect(host.textContent).toContain('Roles updated'));
+  });
+
+  it('turning access on answered CLIENT_MOVE_CONFIRMATION_REQUIRED shows the same confirmation, then resends with move_client', async () => {
+    const lists = [[ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer'], { access: 'off', version: 7 })]];
+    const { host, call } = mount(
+      'manager',
+      { setStaffAccess: unlessMoved(() => row('s2', 12, 'Dana Coach', ['trainer'], { version: 8 })) },
+      lists,
+    );
+    await ready(host);
+    await click(sw(host));
+    await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
+    expect(dialog(host).textContent).toContain('5 workouts are frozen');
+    expect(host.textContent).not.toContain('Confirm to move it to staff.');
+    await press(dialog(host), 'Move to staff');
+    await vi.waitFor(() => expect(calls(call, 'setStaffAccess')).toHaveLength(2));
+    expect(calls(call, 'setStaffAccess')[1]!.slice(0, 4)).toEqual(['setStaffAccess', 'b1', 's2', { access: 'on', expected_version: 7, move_client: true }]);
+    await vi.waitFor(() => expect(host.querySelector('dialog[open]:not(.feedback)')).toBeNull());
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(3));
+  });
+
+  it('cancelling the access move confirmation sends nothing and the switch stays off', async () => {
+    const lists = [[ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer'], { access: 'off', version: 7 })]];
+    const { host, call } = mount('manager', { setStaffAccess: () => needsMove }, lists);
+    await ready(host);
+    await click(sw(host));
+    await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
+    await press(dialog(host), 'Cancel');
+    expect(host.querySelector('dialog[open]:not(.feedback)')).toBeNull();
+    expect(calls(call, 'setStaffAccess')).toHaveLength(1);
+    expect(sw(host).getAttribute('aria-checked')).toBe('false');
+  });
+});

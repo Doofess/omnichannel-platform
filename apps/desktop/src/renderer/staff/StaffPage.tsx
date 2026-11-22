@@ -15,6 +15,7 @@ import { Spinner } from '../ui/Spinner';
 import { Switch } from '../ui/Switch';
 import { setStaffAccess, staffFutureAppointments, staffList, type ActingRole, type BridgeResult } from './api';
 import { AccessOffDialog } from './AccessOffDialog';
+import { ClientMoveDialog, clientToMove, type MoveClient } from './ClientMoveDialog';
 import { EditNamesDialog } from '../members/EditNamesDialog';
 import { StaffWindow, type StaffMode } from './StaffWindow';
 import './staff.css';
@@ -44,6 +45,8 @@ export function StaffPage({
   const [namesFor, setNamesFor] = useState<string | null>(null);
   // Turning off asks first: the row and the count of future appointments (null when the count did not load).
   const [offFor, setOffFor] = useState<{ row: StaffRow; count: number | null } | null>(null);
+  // D500: turning access on answered that the person's number is a live client of the branch; the move waits for a confirmation.
+  const [moveFor, setMoveFor] = useState<{ row: StaffRow; client: MoveClient } | null>(null);
   // The row whose count is being read, so its switch cannot be pressed twice.
   const [loadingFor, setLoadingFor] = useState<string | null>(null);
   const q = useQuery({
@@ -64,7 +67,12 @@ export function StaffPage({
   // One write per press; a VERSION_CONFLICT reads the list again and closes the window, so the next press sends the new version.
   const access = useSubmit<{ row: StaffRow; body: SetStaffAccessBody }, StaffRow>(async ({ row, body }, m) => {
     const r = await setStaffAccess(branchId, row.staff_id, body, role, m);
-    if (r.ok || ('problem' in r && r.problem.code === 'VERSION_CONFLICT')) setOffFor(null);
+    if (r.ok || ('problem' in r && r.problem.code === 'VERSION_CONFLICT')) {
+      setOffFor(null);
+      setMoveFor(null);
+    }
+    const toMove = clientToMove(r);
+    if (toMove) setMoveFor({ row, client: toMove });
     void q.refetch();
     return r;
   });
@@ -73,6 +81,12 @@ export function StaffPage({
     access.reset();
     setOffFor(null);
   };
+  const closeMove = () => {
+    access.reset();
+    setMoveFor(null);
+  };
+  // The answer that opened the confirmation is not an error to show.
+  const moveError = access.failure && !(access.failure.kind === 'problem' && access.failure.code === 'CLIENT_MOVE_CONFIRMATION_REQUIRED') ? accessFailure : null;
   const onSwitch = async (row: StaffRow, next: boolean) => {
     access.reset();
     if (next) {
@@ -108,7 +122,7 @@ export function StaffPage({
           </div>
         </>
       ) : null}
-      {accessFailure && !offFor ? <Banner tone="danger">{accessFailure}</Banner> : null}
+      {accessFailure && !offFor && !moveFor ? <Banner tone="danger">{accessFailure}</Banner> : null}
       {!failure && q.data === undefined ? <Spinner /> : null}
       {q.data !== undefined && rows.length === 0 ? <p className="st-empty">{t('staff.empty')}</p> : null}
       {rows.length > 0 ? (
@@ -186,6 +200,15 @@ export function StaffPage({
           error={accessFailure}
           onClose={closeOff}
           onConfirm={() => void access.submit({ row: offFor.row, body: { access: 'off', expected_version: offFor.row.version } })}
+        />
+      ) : null}
+      {moveFor ? (
+        <ClientMoveDialog
+          client={moveFor.client}
+          pending={access.pending}
+          error={moveError}
+          onClose={closeMove}
+          onConfirm={() => void access.submit({ row: moveFor.row, body: { access: 'on', expected_version: moveFor.row.version, move_client: true } })}
         />
       ) : null}
       {acting ? (

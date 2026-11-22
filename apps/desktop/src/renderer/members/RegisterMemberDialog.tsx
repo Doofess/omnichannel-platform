@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { checkNames, formatPhone, shownName, todayLocal, type NameCheck } from '@omni/client-core';
 import { isBirthDate, isEmail, type Gender } from '@omni/client-core/details';
-import type { ActivityBody, Member, RegisterMemberBody } from '@omni/api-contract';
+import type { ActivityBody, Member, RegisteredMember, RegisterMemberBody } from '@omni/api-contract';
 import { normalizePhone } from '../auth/support';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
@@ -70,6 +70,8 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const [phoneError, setPhoneError] = useState(false);
   const [clientError, setClientError] = useState(false);
   const [registered, setRegistered] = useState<Member | null>(null);
+  // D500: the number's hidden client card came back instead of a new one; the finish says so.
+  const restoredRef = useRef(false);
   const [activationFailed, setActivationFailed] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [looking, setLooking] = useState(false);
@@ -105,7 +107,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const names = checkNames({ he: nameHe, en: nameEn });
   const willActivate = mayActivate && activateNow;
 
-  const reg = useSubmit<RegisterMemberBody, Member>(async (body, m) => {
+  const reg = useSubmit<RegisterMemberBody, RegisteredMember>(async (body, m) => {
     const r = await registerMember(branchId, body, role, m);
     const c = !r.ok && 'problem' in r ? r.problem.code : null;
     if (c === 'PHONE_INVALID' || c === 'CLIENT_NUMBER_INVALID' || c === 'CLIENT_NUMBER_TAKEN' || c === 'PHONE_ALREADY_REGISTERED' || c === 'PHONE_IS_STAFF') setStep('form');
@@ -164,7 +166,9 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   // The registration is done (and, if asked, activated): read the member for its page; a read that fails (a trainer) closes.
   const finish = async (m: Member) => {
     const r = await readMember(branchId, m.id, role);
-    success(t(willActivate && m.active ? 'feedback.memberRegisteredActive' : 'feedback.memberRegistered'));
+    // A restored card stays inactive until a manager turns it on; once this dialog has turned it on, the activation line is true.
+    const activated = willActivate && m.active;
+    success(t(activated ? 'feedback.memberRegisteredActive' : restoredRef.current ? 'members.restored' : 'feedback.memberRegistered'));
     if (r.ok) onRegistered(r.data);
     else onClose();
   };
@@ -199,6 +203,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
         return;
       }
       m = r.data;
+      restoredRef.current = r.data.restored;
       setRegistered(m);
       regRef.current = m;
     }
