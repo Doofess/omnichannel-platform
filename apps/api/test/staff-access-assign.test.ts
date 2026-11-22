@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import { assignConsultant, seedMemberActor, seedStaffActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { addProfile, assignTrainer, seedBookingWorld, type BookingWorld, type MemberPerson, type Person } from './support/booking.js';
+import { priceIdOf } from './support/prices.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // D499 review: a member is not moved to a trainer or consultant whose access to the branch is off (409
@@ -116,5 +117,30 @@ describe('consultant reassignment', () => {
     const res = await reassignConsultant(m, consultantOn.staffId);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect((await consultantRows(m.memberId)).map((r) => r['consultant'])).toEqual([consultantOff.staffId, consultantOn.staffId]);
+  });
+});
+
+describe('the first trainer on a package entry', () => {
+  it('an off trainer is 409 PROVIDER_ACCESS_OFF, with no package and no assignment written', async () => {
+    const m = await newMember();
+    const res = await post(w.consultant, 'consultant', `members/${m.memberId}/packages`, {
+      price_id: await priceIdOf(w.b.branchId, 'personal', 6, 1),
+      first_trainer_staff_id: trainerOff.staffId,
+      expected_member_version: await versionOf(m.memberId),
+    });
+    expect({ status: res.status, code: res.body['code'] }, JSON.stringify(res.body)).toEqual({ status: 409, code: 'PROVIDER_ACCESS_OFF' });
+    expect((await owner`select count(*)::int as n from app.workout_packages where member_id = ${m.memberId}`)[0]!['n']).toBe(0);
+    expect(await trainerRows(m.memberId)).toHaveLength(0);
+  });
+
+  it('a trainer whose access is on is still accepted', async () => {
+    const m = await newMember();
+    const res = await post(w.consultant, 'consultant', `members/${m.memberId}/packages`, {
+      price_id: await priceIdOf(w.b.branchId, 'personal', 6, 1),
+      first_trainer_staff_id: w.trainerA.staffId,
+      expected_member_version: await versionOf(m.memberId),
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect((await trainerRows(m.memberId)).map((r) => r['trainer'])).toEqual([w.trainerA.staffId]);
   });
 });

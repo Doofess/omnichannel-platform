@@ -3,7 +3,7 @@ import type { CreatePackageBody, CreatePackageResult, CreditEntry, ExtendExpiryB
 import { DomainError, PROVIDER_KIND, ROLE, can, isExpiryExtension } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
-import { currentTrainer, loadMember, loadProfile, loadViewer, packageKindOf, paginate } from '../booking/load.js';
+import { currentTrainer, loadMember, loadProfile, loadViewer, packageKindOf, paginate, staffAccessOn } from '../booking/load.js';
 import { requirePermission } from '../auth/permissions.js';
 import { linkPair } from '../couples/link.js';
 import type { ActorContext, Tx } from '../db/client.js';
@@ -272,6 +272,8 @@ export async function createPackage(
     if (profile === undefined || !profile.enabled || profile.state !== 'active' || !profile.granted) {
       throw new DomainError('PROVIDER_UNAVAILABLE');
     }
+    // D499: a member is not given a trainer whose access to the branch is off
+    if (!(await staffAccessOn(tx, body.first_trainer_staff_id, branch))) throw new DomainError('PROVIDER_ACCESS_OFF');
   } else if (body.first_trainer_staff_id !== undefined) {
     throw new InvalidRequestError([{ field: 'first_trainer_staff_id', message: 'The member already has a trainer.' }]);
   }
