@@ -3,6 +3,12 @@ package dev.omni.pilot.members
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -69,9 +75,10 @@ class MemberPageScreenTest {
         member: String = MemberPageFixtures.json(),
         upcoming: List<String> = emptyList(),
         me: dev.omni.pilot.api.model.Me = MemberFixtures.meFor(role),
+        lang: Lang = Lang.he,
     ) {
         val vm = program(role, member, upcoming, me)
-        rule.setOmni {
+        rule.setOmni(lang) {
             MemberPageScreen(
                 vm,
                 onOpenAppointment = { openedAppointments += it },
@@ -384,7 +391,34 @@ class MemberPageScreenTest {
         assertTrue(exists("edit-details-gender-female") && exists("edit-details-birth-date"))
         assertFalse(exists("edit-details-email"))
         assertFalse(exists("edit-details-address"))
-        rule.onNodeWithTag("member-edit-names").assertTextEquals(hebrew(K.DETAILS_EDIT))
+        rule.onNodeWithTag("member-edit-names").assertContentDescriptionEquals(hebrew(K.DETAILS_EDIT))
+        assertFalse(rule.onNodeWithTag("member-edit-names").fetchSemanticsNode().config.contains(SemanticsProperties.Text))
+    }
+
+    @Test fun `in English the edit pencil sits right of the member's name`() {
+        show(member = MemberPageFixtures.json(nameHe = "דנה", nameEn = "Dana"), me = meOther(), lang = Lang.en)
+        val name = rule.onNodeWithTag("member-name").getBoundsInRoot()
+        val pencil = rule.onNodeWithTag("member-edit-names").getBoundsInRoot()
+        assertTrue("pencil left ${pencil.left} >= name right ${name.right}", pencil.left >= name.right)
+    }
+
+    @Test fun `in Hebrew the edit pencil sits left of the name`() {
+        show(member = MemberPageFixtures.json(nameHe = "דנה", nameEn = "Dana"), me = meOther())
+        val name = rule.onNodeWithTag("member-name").getBoundsInRoot()
+        val pencil = rule.onNodeWithTag("member-edit-names").getBoundsInRoot()
+        assertTrue("pencil right ${pencil.right} <= name left ${name.left}", pencil.right <= name.left)
+    }
+
+    @Test fun `a 60-character name wraps and keeps the pencil 48 dp and displayed`() {
+        val long = "Abcdefghi ".repeat(5) + "Abcdefghij"
+        assertEquals(60, long.length)
+        show(member = MemberPageFixtures.json(name = long, nameHe = long, nameEn = long), me = meOther())
+        val pencil = rule.onNodeWithTag("member-edit-names")
+        pencil.assertIsDisplayed().assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+        val name = rule.onNodeWithTag("member-name").getBoundsInRoot()
+        assertTrue("the long name never runs under the pencil", pencil.getBoundsInRoot().right <= name.left)
+        val root = rule.onRoot().getBoundsInRoot()
+        assertTrue(pencil.getBoundsInRoot().right <= root.right && pencil.getBoundsInRoot().left >= root.left)
     }
 
     // ---- sign out of all devices and the number change (plan P2, Task 6) ----

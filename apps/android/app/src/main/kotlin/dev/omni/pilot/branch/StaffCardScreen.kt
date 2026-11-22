@@ -55,6 +55,7 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.OmniCard
@@ -141,9 +142,8 @@ fun StaffCardScreen(
                     }
 
                     is CardState.Ready -> {
-                        if (onEdit != null) OmniButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"), icon = AppIcons.PencilSimple)
                         if (onManage != null) OmniButton(str(K.CARD_MANAGE), onClick = onManage, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-manage"))
-                        CardBody(s.card, links, clipboard, expired) { open = it }
+                        CardBody(s.card, links, clipboard, expired, onEdit) { open = it }
                     }
                 }
             }
@@ -185,6 +185,7 @@ private fun CardBody(
     links: ExternalLinks,
     clipboard: (String) -> Unit,
     onExpired: () -> Unit,
+    onEdit: (() -> Unit)?,
     onOpen: (Open) -> Unit,
 ) {
     val c = LocalOmniColors.current
@@ -216,7 +217,10 @@ private fun CardBody(
                 onExpired = onExpired,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(card.display_name, style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.testTag("card-name"))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(card.display_name, style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.weight(1f).testTag("card-name"))
+                    if (onEdit != null) EditButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"))
+                }
                 if (roles.isNotEmpty()) Text(roles, color = c.muted, modifier = Modifier.testTag("card-roles"))
                 if (card.hidden == true) HiddenBadge()
                 if (card.photo_hidden == true) HiddenBadge()

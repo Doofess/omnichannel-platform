@@ -8,6 +8,7 @@ import { failureOf, useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { EditButton } from '../ui/EditButton';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { Spinner } from '../ui/Spinner';
 import { staffList, type ActingRole, type BridgeResult } from './api';
@@ -75,10 +76,13 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
             return (
               <li key={s.staff_id} className="st-row" data-staff={s.staff_id}>
                 <div className="st-main">
-                  <p className="st-name">
-                    <span className="st-num">{t('staff.number', { number: s.staff_number })}</span> {s.display_name}
-                    {own ? <span className="st-you"> {t('staff.you')}</span> : null}
-                  </p>
+                  <div className="st-name-row">
+                    <p className="st-name">
+                      <span className="st-num">{t('staff.number', { number: s.staff_number })}</span> {s.display_name}
+                      {own ? <span className="st-you"> {t('staff.you')}</span> : null}
+                    </p>
+                    {editable ? <EditButton label={t('details.edit')} data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)} /> : null}
+                  </div>
                   <p className="st-meta">
                     {sortRoles(s.roles)
                       .map((r) => tAbout(null, `account.role.${r}` as StringKey))
@@ -93,9 +97,6 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                 </div>
                 {editable ? (
                   <span className="st-actions">
-                    <Button variant="secondary" icon="edit" data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)}>
-                      {t('details.edit')}
-                    </Button>
                     <Button variant="secondary" icon="edit" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
                       {t('staff.changeRoles')}
                     </Button>

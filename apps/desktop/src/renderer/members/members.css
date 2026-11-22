@@ -400,3 +400,26 @@
   gap: var(--space-m);
   padding-block-start: var(--space-m);
 }
+/* The pencil ends the heading row (the left in Hebrew, the right in English) and never shrinks (D496). */
+.mp-edit {
+  flex: none;
+  margin-inline-start: auto;
+}
+.mp-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.mp-first {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  inline-size: 100%;
+}
+.mp-first > .mp-line {
+  flex: 1;
+  min-inline-size: 0;
+}
+.mp-first > .btn {
+  flex: none;
+}

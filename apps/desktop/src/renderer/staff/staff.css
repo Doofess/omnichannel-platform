@@ -93,3 +93,16 @@
 .st-summary p {
   margin: 0;
 }
+.st-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+.st-name-row > .st-name {
+  flex: 1;
+  min-inline-size: 0;
+}
+.st-name-row > .btn {
+  flex: none;
+}

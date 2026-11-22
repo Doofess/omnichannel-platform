@@ -1,6 +1,7 @@
 package dev.omni.pilot.branch
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -103,6 +104,8 @@ class StaffCardScreenTest {
         show(BranchFixtures.cardAnswer(json), lang)
         rule.waitUntil(5_000) { exists("card-name") }
     }
+
+    private fun pencilShown() = rule.onAllNodes(hasTestTag("card-edit")).fetchSemanticsNodes().isNotEmpty()
 
     private fun tap(tag: String) { rule.onNodeWithTag(tag).performScrollTo().performClick() }
 
@@ -275,7 +278,9 @@ class StaffCardScreenTest {
 
     @Test fun `the owner sees card edit only`() {
         showWithButtons(edit = true, manage = false)
-        assertTrue(shown(hebrew("card.edit")))
+        assertTrue(pencilShown())
+        rule.onNodeWithTag("card-edit").assertContentDescriptionEquals(hebrew("card.edit"))
+        assertFalse(rule.onNodeWithTag("card-edit").fetchSemanticsNode().config.contains(SemanticsProperties.Text))
         assertFalse(shown(hebrew("card.manage")))
         tap("card-edit")
         assertEquals(1, edits)
@@ -283,7 +288,7 @@ class StaffCardScreenTest {
 
     @Test fun `a manager sees both buttons and each calls back`() {
         showWithButtons(edit = true, manage = true)
-        assertTrue(shown(hebrew("card.edit")))
+        assertTrue(pencilShown())
         assertTrue(shown(hebrew("card.manage")))
         tap("card-manage")
         assertEquals(1, manages)
@@ -292,7 +297,7 @@ class StaffCardScreenTest {
 
     @Test fun `others and members see neither button`() {
         showWithButtons(edit = false, manage = false)
-        assertFalse(shown(hebrew("card.edit")))
+        assertFalse(pencilShown())
         assertFalse(shown(hebrew("card.manage")))
         assertFalse(exists("card-edit"))
         assertFalse(exists("card-manage"))

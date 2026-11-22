@@ -45,6 +45,7 @@ import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
@@ -186,21 +187,18 @@ private fun TraineeColourRow(member: Member, onOpen: () -> Unit) {
 private fun StateSection(member: Member, gates: MemberGates, onNames: () -> Unit) {
     val c = LocalOmniColors.current
     Column(Modifier.fillMaxWidth().testTag("section-state"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            member.display_name, color = c.text, style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { heading() },
-        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                member.display_name, color = c.text, style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.weight(1f).semantics { heading() }.testTag("member-name"),
+            )
+            if (gates.canEditNames) EditButton(str(K.DETAILS_EDIT), onClick = onNames, modifier = Modifier.testTag("member-edit-names"))
+        }
         Text(
             formatPhone(member.phone_e164), color = c.text,
             style = MaterialTheme.typography.bodyMedium.merge(TextStyle(textDirection = TextDirection.Ltr)),
             modifier = Modifier.testTag("member-phone"),
         )
-        if (gates.canEditNames) {
-            OmniButton(
-                str(K.DETAILS_EDIT), onClick = onNames, variant = ButtonVariant.Secondary,
-                modifier = Modifier.padding(top = 4.dp).testTag("member-edit-names"), icon = AppIcons.PencilSimple,
-            )
-        }
         MemberFacts(member)
         StatusBadge(member)
         member.membership_expires_on?.let { iso ->

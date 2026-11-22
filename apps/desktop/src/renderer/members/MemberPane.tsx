@@ -13,6 +13,7 @@ import { useDateText } from '../calendar/dates';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { EditButton } from '../ui/EditButton';
 import { GENDER_KEY } from '../ui/GenderBirthFields';
 import { Spinner } from '../ui/Spinner';
 import type { StaffRole } from '../app/actingRole';
@@ -129,6 +130,11 @@ export function MemberPane({
         >
           {tAbout(member.form_of_address, member.active ? 'member.badgeActive' : 'member.badgeInactive')}
         </span>
+        {canEditNames ? (
+          <span className="mp-edit">
+            <EditButton label={t('details.edit')} data-testid="member-edit-names" onClick={ask({ kind: 'names' })} />
+          </span>
+        ) : null}
       </header>
       {failure ? (
         <Banner tone="danger">
@@ -176,13 +182,6 @@ export function MemberPane({
               {t('colour.traineeHint')}
             </p>
           </>
-        ) : null}
-        {canEditNames ? (
-          <div className="mp-row">
-            <Button icon="edit" data-testid="member-edit-names" onClick={ask({ kind: 'names' })}>
-              {t('details.edit')}
-            </Button>
-          </div>
         ) : null}
       </section>
 

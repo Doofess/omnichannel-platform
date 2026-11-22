@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useLocale } from '../app/Providers';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
+import { EditButton } from '../ui/EditButton';
 import { WhatsAppLink } from '../ui/WhatsAppButton';
 import { RemoteImage } from '../ui/RemoteImage';
 import { CopyButton } from './CopyButton';
@@ -133,11 +134,7 @@ export function StaffCard({
         </Button>
         <div className="sc-actions">
           {viewer === 'manager' ? <Button onClick={onManage}>{t('card.manage')}</Button> : null}
-          {privileged ? (
-            <Button variant="primary" icon="edit" onClick={onEdit}>
-              {t('card.edit')}
-            </Button>
-          ) : null}
+          {privileged ? <EditButton label={t('card.edit')} onClick={onEdit} /> : null}
         </div>
       </header>
       {children}
