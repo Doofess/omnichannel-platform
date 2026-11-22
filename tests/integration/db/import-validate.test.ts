@@ -218,7 +218,11 @@ describe('import CLI: validate', () => {
 
   it('validate_excludes_a_row_whose_phone_belongs_to_a_staff_member (D473)', async () => {
     const s = await setup();
-    await seedStaff(s.w.b.orgId, syntheticMobile(1002).e164);
+    // D500: the staff pool of the branch, so the staff member holds a live grant here
+    const staffId = await seedStaff(s.w.b.orgId, syntheticMobile(1002).e164);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${s.w.b.orgId}, ${s.w.b.branchId}, ${staffId}, 'trainer', true, false)`;
     const id = await staged(s.w, s.env, s.file);
     const v = await runCli(validateArgs(s.w, id, s.file), s.env);
     expect(v.code).toBe(0);

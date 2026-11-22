@@ -449,7 +449,7 @@ describe('account_recover and the one-kind phone rule (D473)', () => {
     const { b, manager } = await world();
     const memberId = await memberRow(b, randomPhone());
     const staffNumber = randomPhone();
-    await seedStaff(b.orgId, staffNumber);
+    await staffRow(b, staffNumber);
 
     const before = await snapshot(b.orgId);
     await expectRule(recover(b, manager, { member: memberId }, staffNumber), 'PHONE_IS_STAFF');
