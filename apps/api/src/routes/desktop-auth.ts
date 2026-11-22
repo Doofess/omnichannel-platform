@@ -253,6 +253,14 @@ export function desktopAuthRoutes(deps: AppDeps): Hono<AppEnv> {
     await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.pinIpTenMinutes, ipDigest(ipKey, clientIp(c))));
     await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.pinDevice, digest));
 
+    // D499: a person switched off in every branch they work in is refused with the reason, before a try is counted. The PC's
+    // device and PIN stay as they are and work again once access is back on.
+    await withPublicWrite(deps.db, async (tx) => {
+      const device = await liveDevice(tx, digest);
+      const off = await tx.execute<{ off: boolean }>(sql`select app.account_staff_access_off(${device.accountId}::uuid) as off`);
+      if (off[0]?.off === true) throw new DomainError('STAFF_ACCESS_OFF');
+    });
+
     const attempt = await withPublicWrite(deps.db, async (tx) => {
       const rows = await tx.execute<{ account_id: string; pin_digest: Buffer; salt: Buffer; attempts_left: number }>(
         sql`select account_id, pin_digest, salt, attempts_left from app.desktop_pin_attempt(${digest}::bytea)`,

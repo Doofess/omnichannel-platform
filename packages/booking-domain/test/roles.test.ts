@@ -51,6 +51,7 @@ const MATRIX: [Permission, StaffRole[]][] = [
   ['catalog.manage', MGR_NO_FITNESS],
   ['import.approve', MGR_NO_FITNESS],
   ['staff.admin', MGR_NO_FITNESS],
+  ['staff.access', ['manager', 'area_manager', 'chain_admin']], // D499: not the vice manager or the fitness manager
   ['staff.grant_branch_manager', ['area_manager', 'chain_admin']],
   ['staff.sessions_revoke', MGR_NO_FITNESS],
   ['accounts.recover', MGR_NO_FITNESS],

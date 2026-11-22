@@ -125,6 +125,7 @@ describe('GET /me', () => {
         member_active: true,
         member_display_name: expect.any(String),
         staff_roles: [],
+        staff_access_off: false,
       },
     ]);
   });
@@ -206,7 +207,7 @@ describe('GET /me', () => {
     expect(((await check.json()) as Envelope).data?.['state']).toBe('pending');
     const data = await me(token);
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'pending', staff_roles: [] },
+      { branch_id: b.branchId, admission: 'pending', staff_roles: [], staff_access_off: false },
     ]);
   });
 
@@ -216,7 +217,7 @@ describe('GET /me', () => {
     await owner`update app.member_auth_bindings set revoked_at = now(), revocation_reason = 'test' where account_id = ${m.accountId}`;
     const data = await me(await actorToken(m));
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'revoked', staff_roles: [] },
+      { branch_id: b.branchId, admission: 'revoked', staff_roles: [], staff_access_off: false },
     ]);
   });
 
@@ -227,7 +228,7 @@ describe('GET /me', () => {
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;
     const data = await me(await actorToken(s));
-    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }] }]);
+    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }], staff_access_off: false }]);
   });
 
   it('role_permissions has one entry per live grant and equals ROLE_PERMISSIONS[role] (plan 30)', async () => {

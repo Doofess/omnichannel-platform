@@ -92,6 +92,8 @@ const GRANTS = {
   'catalog.manage': FAMILY_NO_FITNESS,
   'import.approve': FAMILY_NO_FITNESS,
   'staff.admin': FAMILY_NO_FITNESS,
+  // D499: switching a staff member's access to the branch off and on; the vice and the fitness manager are left out.
+  'staff.access': [M, A, X],
   'staff.grant_branch_manager': [A, X],
   'staff.sessions_revoke': FAMILY_NO_FITNESS,
   'accounts.recover': FAMILY_NO_FITNESS, // D097 as revised: the fitness manager is left out, as for members.admission

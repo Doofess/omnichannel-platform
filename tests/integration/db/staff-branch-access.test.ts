@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { asApi, expectRule, expectSqlState, owner } from './support/db.js';
+import { asApi, expectRule, expectSqlState, owner, withWorker } from './support/db.js';
 import {
   type Branch,
   insertAppointment,
@@ -9,6 +9,7 @@ import {
   seedBranch,
   seedBranchIn,
   seedMember,
+  seedMemberActor,
   seedPeriod,
   seedProvider,
   seedReceptionist,
@@ -122,6 +123,75 @@ describe('app.staff_branch_access_off', () => {
   });
 });
 
+describe('who may write app.staff_branch_access_off', () => {
+  type Ctx = { orgId: string; branchId: string; actor: Awaited<ReturnType<typeof seedStaffActor>> };
+  const ctx = (br: Branch, actor: Ctx['actor']): Ctx => ({ orgId: br.orgId, branchId: br.branchId, actor });
+  const insertFor = (br: Branch, staff: string) => (tx: Parameters<Parameters<typeof asApi>[1]>[0]) =>
+    tx`insert into app.staff_branch_access_off (organization_id, branch_id, staff_id)
+       values (${br.orgId}, ${br.branchId}, ${staff})`;
+
+  it('a vice manager and a receptionist can neither insert nor delete the row', async () => {
+    const { a } = await twoBranches();
+    const target = await seedStaff(a.orgId);
+    await switchOff(a, target);
+    const other = await seedStaff(a.orgId);
+    for (const role of ['vice_manager', 'receptionist'] as const) {
+      const actor = await seedStaffActor(a, role, { write: true });
+      await expectSqlState(asApi(ctx(a, actor), insertFor(a, other)), '42501');
+      const deleted = await asApi(ctx(a, actor), (tx) =>
+        tx`delete from app.staff_branch_access_off where staff_id = ${target} returning staff_id`,
+      );
+      expect(deleted).toHaveLength(0);
+    }
+    expect(await owner`select 1 from app.staff_branch_access_off where staff_id = ${target}`).toHaveLength(1);
+  });
+
+  it('a manager cannot insert a row for themselves', async () => {
+    const { a } = await twoBranches();
+    const manager = await seedStaffActor(a, 'manager', { write: true });
+    await expectSqlState(asApi(ctx(a, manager), insertFor(a, manager.staffId!)), '42501');
+  });
+
+  it('a manager in branch A cannot write a row for branch B of the same organization', async () => {
+    const { a, b } = await twoBranches();
+    const manager = await seedStaffActor(a, 'manager', { write: true });
+    const target = await seedStaff(a.orgId);
+    await expectSqlState(asApi(ctx(a, manager), insertFor(b, target)), '42501');
+    await switchOff(b, target);
+    const deleted = await asApi(ctx(a, manager), (tx) =>
+      tx`delete from app.staff_branch_access_off where staff_id = ${target} returning staff_id`,
+    );
+    expect(deleted).toHaveLength(0);
+  });
+
+  it('a member session reads no row', async () => {
+    const { a } = await twoBranches();
+    const target = await seedStaff(a.orgId);
+    await switchOff(a, target);
+    const member = await seedMemberActor(a);
+    const rows = await asApi({ orgId: a.orgId, branchId: a.branchId, actor: member }, (tx) =>
+      tx`select staff_id from app.staff_branch_access_off`,
+    );
+    expect(rows).toHaveLength(0);
+  });
+
+  it('the worker reads the row and cannot write it', async () => {
+    const { a } = await twoBranches();
+    const target = await seedStaff(a.orgId);
+    await switchOff(a, target);
+    await withWorker(async (tx) => {
+      const rows = await tx`select staff_id from app.staff_branch_access_off where staff_id = ${target}`;
+      expect(rows).toHaveLength(1);
+    });
+    await expectSqlState(
+      withWorker(async (tx) => {
+        await tx`delete from app.staff_branch_access_off where staff_id = ${target}`;
+      }),
+      '42501',
+    );
+  });
+});
+
 describe('actor_has_role, sign_in_code_eligible and me_branches', () => {
   /** A trainer actor with live grants in A and B. */
   async function trainerInBoth(): Promise<{
@@ -150,6 +220,21 @@ describe('actor_has_role, sign_in_code_eligible and me_branches', () => {
     expect([await hasRole(a, actor), await hasRole(b, actor)]).toEqual([false, true]);
     await switchOn(a, actor.staffId!);
     expect(await hasRole(a, actor)).toBe(true);
+  });
+
+  it('account_staff_access_off is true only while every branch with a live grant is off (the Windows PIN sign-in asks it)', async () => {
+    const { a, b, actor } = await trainerInBoth();
+    const off = async (): Promise<boolean> =>
+      ((await owner`select app.account_staff_access_off(${actor.accountId}) as v`)[0]?.['v']) as boolean;
+    expect(await off()).toBe(false);
+    await switchOff(a, actor.staffId!);
+    expect(await off()).toBe(false);
+    await switchOff(b, actor.staffId!);
+    expect(await off()).toBe(true);
+    await switchOn(b, actor.staffId!);
+    expect(await off()).toBe(false);
+    const member = await seedMemberActor(a);
+    expect(((await owner`select app.account_staff_access_off(${member.accountId}) as v`)[0]?.['v'])).toBe(false);
   });
 
   it('off refuses every role the person holds in the branch, and on brings them all back', async () => {

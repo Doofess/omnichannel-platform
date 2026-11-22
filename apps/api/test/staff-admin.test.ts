@@ -30,7 +30,7 @@ afterAll(async () => {
 });
 
 async function send(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT',
   actor: Actor,
   role: string,
   path: string,
@@ -58,8 +58,14 @@ const create = (actor: Actor, role: string, roles: string[], over: Record<string
   send('POST', actor, role, 'staff', { display_name: 'New Person', phone_e164: randomPhone(), roles, ...over }, opts);
 const rolesCall = (actor: Actor, role: string, id: string, body: Record<string, unknown>, opts: Opts = {}) =>
   send('POST', actor, role, `staff/${id}/roles`, { reason: 'test', ...body }, opts);
-const deactivate = (actor: Actor, role: string, id: string, body: Record<string, unknown>, opts: Opts = {}) =>
-  send('POST', actor, role, `staff/${id}/deactivate`, { reason: 'test', ...body }, opts);
+/**
+ * Operator SQL for what the removed deactivate route used to leave: every live grant of the branch revoked and, with none
+ * left anywhere, the person disabled. Nothing in the API sets `disabled` any more (D499), but old rows keep the state.
+ */
+async function disableByOperator(staffId: string): Promise<void> {
+  await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${staffId} and revoked_at is null`;
+  await owner`update app.staff_members set state = 'disabled' where id = ${staffId}`;
+}
 
 /** Waits until some backend waits for a lock held by `holderPid`. */
 async function waitUntilBlockedBy(holderPid: number): Promise<void> {
@@ -126,7 +132,7 @@ describe('GET /staff', () => {
     expect(numbers).toEqual([...numbers].sort((x, y) => x - y));
     for (const s of staff) {
       // name_he and name_en (L16) are present when the person has that name, so a row carries one or both
-      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['birth_date', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'roles', 'staff_id', 'staff_number', 'state', 'version']);
+      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['access', 'birth_date', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'roles', 'staff_id', 'staff_number', 'state', 'version']);
     }
   });
 
@@ -216,8 +222,7 @@ describe('POST /staff', () => {
 
   it('a disabled person with the same phone is brought back: invited without an account, active with one', async () => {
     const person = await invitedTrainer();
-    const off = await deactivate(w.manager, 'manager', person['staff_id'], { expected_version: person['version'] });
-    expect(off.body['data']['state']).toBe('disabled');
+    await disableByOperator(person['staff_id']);
     const back = await create(w.manager, 'manager', ['receptionist'], { phone_e164: person['phone_e164'] });
     expect(back.status, JSON.stringify(back.body)).toBe(200);
     expect(back.body['data']).toMatchObject({ staff_id: person['staff_id'], state: 'invited', roles: ['receptionist'] });
@@ -362,11 +367,10 @@ describe('POST /staff/{id}/roles', () => {
     expect(await liveRoles(person['staff_id'])).toEqual(['trainer', 'vice_manager']);
   });
 
-  it('a vice manager cannot remove or deactivate a branch manager', async () => {
+  it('a vice manager cannot remove a branch manager', async () => {
     const sub = await seedStaffActor(w.b, 'manager', { write: true });
     const row = await staffRow(sub.staffId!);
     expectProblem(await rolesCall(vice, 'vice_manager', sub.staffId!, { add: [], remove: ['manager'], expected_version: row['version'] }), 403, 'ROLE_GRANT_FORBIDDEN');
-    expectProblem(await deactivate(vice, 'vice_manager', sub.staffId!, { expected_version: row['version'] }), 403, 'ROLE_GRANT_FORBIDDEN');
     expect(await liveRoles(sub.staffId!)).toEqual(['manager']);
   });
 
@@ -396,7 +400,6 @@ describe('POST /staff/{id}/roles', () => {
     const me = await seedStaffActor(w.b, 'manager', { write: true });
     const row = await staffRow(me.staffId!);
     expectProblem(await rolesCall(me, 'manager', me.staffId!, { add: [], remove: ['manager'], expected_version: row['version'] }), 403, 'ROLE_GRANT_FORBIDDEN');
-    expectProblem(await deactivate(me, 'manager', me.staffId!, { expected_version: row['version'] }), 409, 'LAST_OWN_MANAGER_ROLE');
     const vm = await seedStaffActor(w.b, 'vice_manager', { write: true });
     const vrow = await staffRow(vm.staffId!);
     // adding another role in the same call does not rescue the removal of the last manager-family one
@@ -500,7 +503,7 @@ describe('POST /staff/{id}/roles', () => {
     }
   });
 
-  it.each(['roles', 'deactivate'] as const)(
+  it.each(['roles', 'access'] as const)(
     'a phone that moved while a %s call waited is read again: the answer comes from the row as it is now, not a 503 (issue #164)',
     async (kind) => {
       const s = await seedStaffActor(w.b, 'trainer', { write: true });
@@ -513,7 +516,7 @@ describe('POST /staff/{id}/roles', () => {
         const call =
           kind === 'roles'
             ? rolesCall(w.manager, 'manager', s.staffId!, { add: ['receptionist'], remove: [], expected_version: version })
-            : deactivate(w.manager, 'manager', s.staffId!, { expected_version: version });
+            : send('PUT', w.manager, 'manager', `staff/${s.staffId!}/access`, { access: 'off', expected_version: version });
         await waitUntilBlockedBy(pid!['pid'] as number);
         // The ordered lock read the old phone; the phone moves before the lock is granted, so the first try ends with SQLSTATE 40001.
         await holder`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${s.staffId!}`;
@@ -543,68 +546,6 @@ describe('POST /staff/{id}/roles', () => {
     expect(second.body['data']).toEqual(first.body['data']);
     expect((await staffRow(person['staff_id']))['version']).toBe(person['version'] + 1);
     expect(await auditRows(person['staff_id'])).toHaveLength(2);
-  });
-});
-
-describe('POST /staff/{id}/deactivate', () => {
-  it('revokes this branch only; the person is disabled only when no grant is left anywhere', async () => {
-    const phone = randomPhone();
-    const first = await create(manager2, 'manager', ['receptionist'], { phone_e164: phone }, { branch: b2 });
-    const id = first.body['data']['staff_id'] as string;
-    const joined = await create(w.manager, 'manager', ['trainer', 'consultant'], { phone_e164: phone });
-    expect(joined.status).toBe(200);
-
-    const here = await deactivate(w.manager, 'manager', id, { expected_version: joined.body['data']['version'] });
-    expect(here.status, JSON.stringify(here.body)).toBe(200);
-    expect(here.body['data']).toMatchObject({ staff_id: id, roles: [], state: 'invited' });
-    expect(await liveRoles(id, w.b)).toEqual([]);
-    expect(await liveRoles(id, b2)).toEqual(['receptionist']);
-    const rows = await owner`select revoked_at from app.staff_role_grants where staff_id = ${id} and branch_id = ${w.b.branchId}`;
-    expect(rows).toHaveLength(2);
-    expect(rows.every((r) => r['revoked_at'] !== null)).toBe(true);
-    const listed = await send('GET', w.manager, 'manager', 'staff');
-    expect((listed.body['data']['staff'] as Json[]).some((s) => s['staff_id'] === id)).toBe(false);
-
-    const there = await deactivate(manager2, 'manager', id, { expected_version: here.body['data']['version'] }, { branch: b2 });
-    expect(there.status, JSON.stringify(there.body)).toBe(200);
-    expect(there.body['data']).toMatchObject({ state: 'disabled', roles: [] });
-    expect(there.body['data']['version']).toBe((await staffRow(id))['version']);
-    expect((await auditRows(id)).map((r) => r['action'])).toEqual(['staff.create', 'staff.roles', 'staff.deactivate', 'staff.deactivate']);
-  });
-
-  it('a stale expected_version is VERSION_CONFLICT', async () => {
-    const person = await invitedTrainer();
-    expectProblem(await deactivate(w.manager, 'manager', person['staff_id'], { expected_version: person['version'] + 1 }), 409, 'VERSION_CONFLICT');
-    expect(await liveRoles(person['staff_id'])).toEqual(['trainer']);
-  });
-
-  it('future appointments of a deactivated trainer stay (D307)', async () => {
-    const count = async () =>
-      (
-        await owner`select count(*)::int as n from app.appointments
-          where provider_staff_id = ${w.trainerB.staffId!} and status = 'confirmed'`
-      )[0]!['n'] as number;
-    const before = await count();
-    expect(before).toBeGreaterThan(0);
-    const row = await staffRow(w.trainerB.staffId!);
-    const res = await deactivate(w.manager, 'manager', w.trainerB.staffId!, { expected_version: row['version'] });
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(res.body['data']['state']).toBe('disabled');
-    expect(await count()).toBe(before);
-  });
-
-  it('unknown ids are NOT_FOUND; a fitness manager gets 403', async () => {
-    expectProblem(await deactivate(w.manager, 'manager', randomUUID(), { expected_version: 1 }), 404, 'NOT_FOUND');
-    const person = await invitedTrainer();
-    expectProblem(await deactivate(fitness, 'fitness_manager', person['staff_id'], { expected_version: person['version'] }), 403, 'FORBIDDEN');
-  });
-
-  it('a person with no live grant anywhere stays as they are', async () => {
-    const person = await invitedTrainer();
-    const off = await deactivate(w.manager, 'manager', person['staff_id'], { expected_version: person['version'] });
-    const again = await deactivate(w.manager, 'manager', person['staff_id'], { expected_version: off.body['data']['version'] });
-    expect(again.status, JSON.stringify(again.body)).toBe(200);
-    expect(again.body['data']).toEqual(off.body['data']);
   });
 });
 
@@ -642,8 +583,7 @@ describe('linking the account at create (D306)', () => {
 
   it('a person brought back from disabled is linked when an account holds the phone', async () => {
     const person = await invitedTrainer();
-    const off = await deactivate(w.manager, 'manager', person['staff_id'], { expected_version: person['version'] });
-    expect(off.body['data']['state']).toBe('disabled');
+    await disableByOperator(person['staff_id']);
     const holder = await seedVerifiedActor(person['phone_e164']);
     const back = await create(w.manager, 'manager', ['receptionist'], { phone_e164: person['phone_e164'] });
     expect(back.status, JSON.stringify(back.body)).toBe(200);
@@ -713,8 +653,7 @@ describe('invited staff phones link at sign-in (D306)', () => {
 
   it('a disabled row alone is not linked by a sign-in with its phone', async () => {
     const person = await invitedTrainer();
-    const off = await deactivate(w.manager, 'manager', person['staff_id'], { expected_version: person['version'] });
-    expect(off.body['data']['state']).toBe('disabled');
+    await disableByOperator(person['staff_id']);
     await signedInWith(person['phone_e164']);
     expect(await staffRow(person['staff_id'])).toMatchObject({ state: 'disabled', account_id: null });
   });

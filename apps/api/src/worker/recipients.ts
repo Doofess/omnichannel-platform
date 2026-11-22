@@ -77,6 +77,7 @@ export async function resolveRecipient(
     from app.staff_members s
     left join app.app_accounts a on a.id = s.account_id
     where s.id = ${who.staffId}::uuid and s.state = 'active'
+      and not exists (select 1 from app.staff_branch_access_off o where o.staff_id = s.id and o.branch_id = ${branchId}::uuid)
       and (case when ${opts.grantOptional !== undefined}::boolean
                 then s.organization_id = ${opts.grantOptional?.organizationId ?? null}::uuid
                      and exists (select 1 from app.staff_role_grants g

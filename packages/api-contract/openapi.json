@@ -4622,10 +4622,10 @@
         }
       }
     },
-    "/branches/{branch_id}/staff/{id}/deactivate": {
-      "post": {
-        "operationId": "deactivateStaff",
-        "summary": "Revoke a staff member's roles in the branch",
+    "/branches/{branch_id}/staff/{id}/access": {
+      "put": {
+        "operationId": "setStaffAccess",
+        "summary": "Turn a staff member's access to the branch off or on (staff.access, D499)",
         "security": [
           {
             "bearer": []
@@ -4663,7 +4663,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeactivateStaffBody"
+                "$ref": "#/components/schemas/SetStaffAccessBody"
               }
             }
           }
@@ -4682,6 +4682,71 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/StaffRow"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/staff/{id}/future-appointments": {
+      "get": {
+        "operationId": "staffFutureAppointments",
+        "summary": "How many future appointments a staff member has in the branch (staff.access)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FutureAppointmentsCount"
                     },
                     "operation_id": {
                       "type": "string"
@@ -9742,25 +9807,6 @@
           "display_name"
         ]
       },
-      "DeactivateStaffBody": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          },
-          "expected_version": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "required": [
-          "reason",
-          "expected_version"
-        ],
-        "additionalProperties": false
-      },
       "DeskApproveBody": {
         "type": "object",
         "properties": {
@@ -10378,6 +10424,17 @@
           "couples"
         ]
       },
+      "FutureAppointmentsCount": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
       "ImportApprovalBody": {
         "type": "object",
         "properties": {
@@ -10763,6 +10820,9 @@
                 "permissions"
               ]
             }
+          },
+          "staff_access_off": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12541,6 +12601,27 @@
         ],
         "additionalProperties": false
       },
+      "SetStaffAccessBody": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "access",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
       "SignInCodeBody": {
         "type": "object",
         "properties": {
@@ -13005,6 +13086,14 @@
               "string",
               "null"
             ]
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ],
+            "x-open-enum": true
           }
         },
         "required": [

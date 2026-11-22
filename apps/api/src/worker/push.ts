@@ -72,6 +72,7 @@ async function plan(db: WorkerDb, clock: WorkerClock, branchId: string | undefin
             join app.app_accounts ac on ac.id = s.account_id and ac.access_state = 'enabled'
             join app.device_push_tokens d on d.account_id = ac.id and d.state = 'active' and d.permission_state = 'granted'
             where s.id = n.recipient_staff_id and s.state = 'active'
+              and not exists (select 1 from app.staff_branch_access_off o where o.staff_id = s.id and o.branch_id = n.branch_id)
               and exists (select 1 from app.staff_role_grants g
                           where g.staff_id = s.id and g.branch_id = n.branch_id and g.revoked_at is null))))
         ${scopeOf(branchId)}

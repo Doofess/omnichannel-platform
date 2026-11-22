@@ -2875,6 +2875,9 @@ internal object ErrorsEn {
         "DESKTOP_CODE_REQUIRED" to "A new WhatsApp code is needed first. Request a code and try again.",
         "STAFF_PHONE_MISMATCH" to "This number does not match the registered staff number. Contact a manager.",
         "ROLE_GRANT_FORBIDDEN" to "You are not allowed to grant or remove this role.",
+        "STAFF_ACCESS_OFF" to "Your access to this branch was turned off. Please contact the branch manager.",
+        "STAFF_ACCESS_SELF" to "You can't turn off your own access.",
+        "PROVIDER_ACCESS_OFF" to "Nothing new can be booked with an inactive staff member.",
         "REQUEST_OWN" to "You cannot decide a request you filed yourself.",
         "PHONE_NOT_VERIFIED" to "Verify your phone number first.",
         "ADMISSION_REQUIRED" to "Your number is not registered at the branch yet. Please contact reception.",
@@ -2922,12 +2925,12 @@ internal object ErrorsEn {
         "MEDIA_NOT_UPLOADED" to "The file has not finished uploading. Wait for the upload to finish and try again.",
         "CERTIFICATE_LIMIT" to "A card can hold up to 12 certificates.",
         "APPOINTMENT_IN_PAST" to "This appointment is already in the past.",
-        "APPOINTMENT_CANCELLED" to "This appointment was cancelled.",
-        "PERIOD_EXISTS" to "The period already exists.",
-        "STANDING_SERIES_EXISTS" to "A standing series already exists at this time.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "APPOINTMENT_CANCELLED" to "This appointment was cancelled.",
+        "PERIOD_EXISTS" to "The period already exists.",
+        "STANDING_SERIES_EXISTS" to "A standing series already exists at this time.",
         "PERIOD_LOCKED" to "The period is locked for editing.",
         "DEVICE_BINDING_CONFLICT" to "This device is already linked to another account.",
         "IMPORT_ALREADY_EXISTS" to "This import already exists.",
@@ -3004,6 +3007,9 @@ internal object ErrorsHe {
         "DESKTOP_CODE_REQUIRED" to HeEntry.Forms("צריך קודם קוד אימות חדש בוואטסאפ. בקש קוד ונסה שוב.", "צריך קודם קוד אימות חדש בוואטסאפ. בקשי קוד ונסי שוב.", "צריך קודם קוד אימות חדש בוואטסאפ. בקש/י קוד ונסה/י שוב."),
         "STAFF_PHONE_MISMATCH" to HeEntry.Forms("המספר הזה שונה מהמספר שרשום לך בצוות. פנה להנהלת הסניף.", "המספר הזה שונה מהמספר שרשום לך בצוות. פני להנהלת הסניף.", "המספר הזה שונה מהמספר שרשום לך בצוות. פנה/י להנהלת הסניף."),
         "ROLE_GRANT_FORBIDDEN" to HeEntry.Plain("אין לך הרשאה להעניק או להסיר את התפקיד הזה."),
+        "STAFF_ACCESS_OFF" to HeEntry.Forms("הגישה שלך לסניף הזה הושבתה. פנה למנהל הסניף.", "הגישה שלך לסניף הזה הושבתה. פני למנהל הסניף.", "הגישה שלך לסניף הזה הושבתה. פנה/י למנהל הסניף."),
+        "STAFF_ACCESS_SELF" to HeEntry.Plain("לא ניתן להשבית את הגישה של עצמך."),
+        "PROVIDER_ACCESS_OFF" to HeEntry.Plain("לא ניתן לקבוע תורים חדשים עם איש צוות לא פעיל."),
         "REQUEST_OWN" to HeEntry.Plain("לא ניתן להחליט על בקשה שהגשת בעצמך."),
         "PHONE_NOT_VERIFIED" to HeEntry.Forms("צריך לאמת את מספר הטלפון קודם.", "צריך לאמת את מספר הטלפון קודם.", "צריך לאמת את מספר הטלפון קודם."),
         "ADMISSION_REQUIRED" to HeEntry.Forms("המספר שלך עדיין לא רשום בסניף. פנה לקבלה.", "המספר שלך עדיין לא רשום בסניף. פני לקבלה.", "המספר שלך עדיין לא רשום בסניף. פנה/י לקבלה."),
@@ -3051,12 +3057,12 @@ internal object ErrorsHe {
         "MEDIA_NOT_UPLOADED" to HeEntry.Plain("הקובץ עדיין לא הועלה. כדאי להמתין לסיום ההעלאה ולנסות שוב."),
         "CERTIFICATE_LIMIT" to HeEntry.Plain("ניתן לצרף עד 12 תעודות."),
         "APPOINTMENT_IN_PAST" to HeEntry.Plain("התור כבר עבר."),
-        "APPOINTMENT_CANCELLED" to HeEntry.Plain("התור בוטל."),
-        "PERIOD_EXISTS" to HeEntry.Plain("התקופה כבר קיימת."),
-        "STANDING_SERIES_EXISTS" to HeEntry.Plain("כבר קיים תור קבוע במועד הזה."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "APPOINTMENT_CANCELLED" to HeEntry.Plain("התור בוטל."),
+        "PERIOD_EXISTS" to HeEntry.Plain("התקופה כבר קיימת."),
+        "STANDING_SERIES_EXISTS" to HeEntry.Plain("כבר קיים תור קבוע במועד הזה."),
         "PERIOD_LOCKED" to HeEntry.Plain("התקופה נעולה לעריכה."),
         "DEVICE_BINDING_CONFLICT" to HeEntry.Plain("המכשיר כבר מקושר לחשבון אחר."),
         "IMPORT_ALREADY_EXISTS" to HeEntry.Plain("הייבוא הזה כבר קיים."),

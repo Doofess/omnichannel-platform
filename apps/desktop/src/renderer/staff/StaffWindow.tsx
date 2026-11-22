@@ -1,7 +1,7 @@
 import type { StringKey } from '@omni/strings';
 import { checkNames, formatPhone, shownName, type NameCheck } from '@omni/client-core';
 import { useRef, useState } from 'react';
-import type { CreateStaffBody, DeactivateStaffBody, StaffRolesBody, StaffRow } from '@omni/api-contract';
+import type { CreateStaffBody, SetStaffAccessBody, StaffRolesBody, StaffRow } from '@omni/api-contract';
 import { grantableRoles, roleDiff, sortRoles } from '@omni/client-core/staff';
 import { normalizePhone } from '../auth/support';
 import { useFailureText, type Failure } from '../app/failure';
@@ -13,7 +13,7 @@ import { Dialog } from '../ui/Dialog';
 import { NameFields } from '../ui/NameFields';
 import { TextArea } from '../ui/TextArea';
 import { TextField } from '../ui/TextField';
-import { changeStaffRoles, createStaff, deactivateStaff, type ActingRole } from './api';
+import { changeStaffRoles, createStaff, setStaffAccess, type ActingRole } from './api';
 import { RoleChips } from './RoleChips';
 import '../appointments/appointments.css';
 import './staff.css';
@@ -34,7 +34,7 @@ export type StaffWindowProps = {
 };
 
 
-type Body = CreateStaffBody | StaffRolesBody | DeactivateStaffBody;
+type Body = CreateStaffBody | StaffRolesBody | SetStaffAccessBody;
 
 const GONE: Failure = { kind: 'problem', code: 'NOT_FOUND', problem: { status: 404, code: 'NOT_FOUND', fieldErrors: [] } };
 const PHONE_BAD: Failure = { kind: 'problem', code: 'PHONE_INVALID', problem: { status: 400, code: 'PHONE_INVALID', fieldErrors: [] } };
@@ -85,7 +85,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
         ? await createStaff(branchId, body as CreateStaffBody, role, m)
         : mode === 'roles'
           ? await changeStaffRoles(branchId, row!.staff_id, body as StaffRolesBody, role, m)
-          : await deactivateStaff(branchId, row!.staff_id, body as DeactivateStaffBody, role, m);
+          : await setStaffAccess(branchId, row!.staff_id, body as SetStaffAccessBody, role, m);
     const code = !r.ok && 'problem' in r ? r.problem.code : null;
     if (code === 'PHONE_INVALID' || code === 'STAFF_PHONE_TAKEN' || code === 'PHONE_IS_CLIENT') {
       setStep('form');
@@ -140,7 +140,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
         ? { ...(names.name_he !== null ? { name_he: names.name_he } : {}), ...(names.name_en !== null ? { name_en: names.name_en } : {}), phone_e164: e164!, roles: sortRoles(selected) as CreateStaffBody['roles'] }
         : mode === 'roles'
           ? { add: diff.add, remove: diff.remove, reason: trimmedReason, expected_version: cur!.version }
-          : { reason: trimmedReason, expected_version: cur!.version };
+          : { access: 'off', expected_version: cur!.version };
     const r = await submit(body);
     if (r?.ok) onDone(t(mode === 'add' ? 'feedback.staffAdded' : mode === 'roles' ? 'feedback.staffRolesChanged' : 'feedback.staffRemoved'));
   };

@@ -4,7 +4,6 @@ package dev.omni.pilot.api.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class DeactivateStaffBody(
-    val reason: String,
-    val expected_version: Int,
+data class FutureAppointmentsCount(
+    val count: Int,
 )

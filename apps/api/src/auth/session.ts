@@ -143,18 +143,29 @@ async function roleRefusal(tx: Tx, role: BranchRole): Promise<ErrorCode | null> 
   }
   const allowed = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_has_role(${role}) as ok`);
   if (allowed[0]?.ok === true) return null;
-  // With a live grant the reason is the phone (D202): none verified, then a different one; otherwise a missing grant.
-  const why = await tx.execute<{ has_grant: boolean; account_phone: string | null; staff_phone: string | null }>(sql`
+  // With a live grant the reason is access switched off (D499), then the phone (D202): none verified, then a different
+  // one; otherwise a missing grant.
+  const why = await tx.execute<{
+    has_grant: boolean;
+    access_off: boolean;
+    account_phone: string | null;
+    staff_phone: string | null;
+  }>(sql`
     select exists (
              select 1 from app.staff_role_grants g
              where g.staff_id = app.actor_staff_id()
                and g.organization_id = app.ctx_org() and g.branch_id = app.ctx_branch()
                and g.role = ${role} and g.revoked_at is null and g.can_read
            ) as has_grant,
+           exists (
+             select 1 from app.staff_branch_access_off o
+             where o.staff_id = app.actor_staff_id() and o.organization_id = app.ctx_org() and o.branch_id = app.ctx_branch()
+           ) as access_off,
            (select a.verified_phone_e164 from app.app_accounts a where a.id = app.ctx_account()) as account_phone,
            (select sm.phone_e164 from app.staff_members sm where sm.id = app.actor_staff_id()) as staff_phone`);
   const r = why[0];
   if (r?.has_grant === true) {
+    if (r.access_off) return 'STAFF_ACCESS_OFF';
     if (r.account_phone == null) return 'PHONE_NOT_VERIFIED';
     if (r.staff_phone !== r.account_phone) return 'STAFF_PHONE_MISMATCH';
   }

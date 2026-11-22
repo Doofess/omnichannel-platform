@@ -187,7 +187,8 @@ describe('worker role', () => {
     await seedStaff(b.orgId);
     await withWorker(async (tx) => {
       for (const t of ['appointments', 'appointment_events', 'member_auth_bindings', 'staff_role_grants',
-        'trainer_assignments', 'workout_packages', 'appointment_types', 'availability_periods']) {
+        'trainer_assignments', 'workout_packages', 'appointment_types', 'availability_periods',
+        'staff_branch_access_off']) {
         await tx.unsafe(`select count(*) from app.${t}`);
       }
       await tx`select id, organization_id, branch_id, customer_id, active from app.member_records limit 1`;

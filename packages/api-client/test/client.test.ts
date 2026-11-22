@@ -1082,18 +1082,18 @@ describe('appointment action client (plan 19)', () => {
         const { client: c2, calls: w } = setup(() => wrap(row));
         await c2.createStaff('b1', { display_name: 'A', phone_e164: '+972501234567', roles: ['trainer'] }, 'manager', { idempotencyKey: 'k1' });
         await c2.changeStaffRoles('b1', 's1', { add: ['consultant'], remove: [], reason: 'r', expected_version: 1 }, 'manager', { idempotencyKey: 'k2' });
-        await c2.deactivateStaff('b1', 's1', { reason: 'r', expected_version: 2 }, 'manager', { idempotencyKey: 'k3' });
+        await c2.setStaffAccess('b1', 's1', { access: 'off', expected_version: 2 }, 'manager', { idempotencyKey: 'k3' });
         expect([calls[0]!.init.method, path(calls[0]!)]).toEqual(['GET', '/api/v1/branches/b1/staff']);
         expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
         expect(w.map((c) => [c.init.method, path(c)])).toEqual([
           ['POST', '/api/v1/branches/b1/staff'],
           ['POST', '/api/v1/branches/b1/staff/s1/roles'],
-          ['POST', '/api/v1/branches/b1/staff/s1/deactivate'],
+          ['PUT', '/api/v1/branches/b1/staff/s1/access'],
         ]);
         expect(w.map((c) => JSON.parse(c.init.body as string))).toEqual([
           { display_name: 'A', phone_e164: '+972501234567', roles: ['trainer'] },
           { add: ['consultant'], remove: [], reason: 'r', expected_version: 1 },
-          { reason: 'r', expected_version: 2 },
+          { access: 'off', expected_version: 2 },
         ]);
         expect(w.map((c) => headers(c).get('idempotency-key'))).toEqual(['k1', 'k2', 'k3']);
         expect(w.map((c) => headers(c).get('x-acting-role'))).toEqual(['manager', 'manager', 'manager']);

@@ -1,8 +1,8 @@
 import {
   CreateStaffBody,
-  DeactivateStaffBody,
   PHONE_E164,
   RevokeSessionsBody,
+  SetStaffAccessBody,
   StaffRolesBody,
   UpdateStaffDetailsBody,
   UpdateStaffNamesBody,
@@ -22,18 +22,19 @@ import {
   assertMayGrantAll,
   changeStaffRoles,
   createStaff,
-  deactivateStaff,
+  futureAppointmentCount,
   listStaff,
+  setStaffAccess,
   updateStaffDetails,
   updateStaffNames,
 } from '../staff/admin.js';
 import { nowOf } from './booking-read.js';
 
-// Staff administration (plan 30, Task 7; D137, D297, D298): the list, invite, role changes and deactivation of the
-// branch's staff. Whatever the body says, staff.admin comes first (the branch manager, vice manager, area manager and
+// Staff administration (plan 30, Task 7; D137, D297, D298, D499): the list, invite, role changes and the access switch of
+// the branch's staff. Whatever the body says, staff.admin comes first (the branch manager, vice manager, area manager and
 // chain admin); D297 then decides which roles the caller may add.
 
-// Role changes, details and deactivation take their locks through app.lock_staff_in_order, which raises SQLSTATE 40001
+// Role changes, details and the access switch take their locks through app.lock_staff_in_order, which raises SQLSTATE 40001
 // when the person's phone or account moved while it waited. Every effect of these commands is in the database
 // transaction, so it is run again and answers from the row as it is now.
 const DB_ONLY = { retryTransientDb: true } as const;
@@ -95,15 +96,26 @@ export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
     }, DB_ONLY);
   });
 
-  routes.post('/branches/:branch_id/staff/:id/deactivate', async (c) => {
+  // D499: a staff member's access to the branch, off or on. staff.access (the branch manager, area manager and chain
+  // admin); the vice manager and the fitness manager keep staff.admin but not this.
+  routes.put('/branches/:branch_id/staff/:id/access', async (c) => {
     const actor = c.get('actor');
     const id = idParam(c);
-    requirePermission(actor.role, 'staff.admin');
-    const body = parseBody(await jsonObject(c), DeactivateStaffBody);
-    return runIdempotent(c, 'staff.deactivate', { staff_id: id, ...body }, async (tx, operationId) => ({
+    requirePermission(actor.role, 'staff.access');
+    const body = parseBody(await jsonObject(c), SetStaffAccessBody);
+    return runIdempotent(c, 'staff.access', { staff_id: id, ...body }, async (tx, operationId) => ({
       status: 200,
-      data: await deactivateStaff(tx, actor, id, body, operationId),
+      data: await setStaffAccess(tx, actor, id, body, operationId),
     }), DB_ONLY);
+  });
+
+  // The count the switch-off dialog names (D499).
+  routes.get('/branches/:branch_id/staff/:id/future-appointments', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    requirePermission(actor.role, 'staff.access');
+    const count = await withActor(deps.db, actor, (tx) => futureAppointmentCount(tx, actor, id, nowOf(deps)));
+    return ok(c, count);
   });
 
   // A manager ends every session of a staff member (lost phone, left the job). D384: the fitness manager has no part in it.

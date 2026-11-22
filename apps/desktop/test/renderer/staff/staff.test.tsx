@@ -389,7 +389,7 @@ async function toRemove(host: HTMLElement, id = 's2') {
 
 describe('remove', () => {
   it('needs a reason, confirms, then sends reason and version', async () => {
-    const { host, call } = mount('manager', { deactivateStaff: () => row('s2', 12, 'Dana Coach', [], { version: 4 }) });
+    const { host, call } = mount('manager', { setStaffAccess: () => row('s2', 12, 'Dana Coach', [], { version: 4 }) });
     await ready(host);
     const w = await toRemove(host);
     await press(w, 'Continue');
@@ -398,14 +398,14 @@ describe('remove', () => {
     await press(w, 'Continue');
     expect(w.textContent).toContain('Every role Dana Coach holds in this branch will be removed.');
     await press(w, 'Confirm');
-    await vi.waitFor(() => expect(calls(call, 'deactivateStaff')).toHaveLength(1));
-    expect(calls(call, 'deactivateStaff')[0]!.slice(0, 4)).toEqual(['deactivateStaff', 'b1', 's2', { reason: 'Left the gym', expected_version: 3 }]);
+    await vi.waitFor(() => expect(calls(call, 'setStaffAccess')).toHaveLength(1));
+    expect(calls(call, 'setStaffAccess')[0]!.slice(0, 4)).toEqual(['setStaffAccess', 'b1', 's2', { access: 'off', expected_version: 3 }]);
     await vi.waitFor(() => expect(host.textContent).toContain('Removed from the branch'));
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
   });
 
   it('LAST_OWN_MANAGER_ROLE shows its text and turns Confirm off', async () => {
-    const { host } = mount('manager', { deactivateStaff: () => problem('LAST_OWN_MANAGER_ROLE', 409) });
+    const { host } = mount('manager', { setStaffAccess: () => problem('LAST_OWN_MANAGER_ROLE', 409) });
     await ready(host);
     const w = await toRemove(host);
     await typeText(field(w, 'Reason'), 'Left');
