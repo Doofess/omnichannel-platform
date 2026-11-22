@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 443100,
-      "sha256": "1f9d2aec07aa1a4d184eed1698d64f299e279344f6c7a16e9f0533d69921475e"
+      "bytes": 444594,
+      "sha256": "08e94ee34ee95e72d39239bff854d4b64e8f4dc5cdb375a0ba132b2d35266e71"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3382,6 +3382,11 @@
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
       "bytes": 19796,
       "sha256": "eabe78d18d89e0ab5968d03956b89e7b23078cdbe2f2e02f798089ff86341966"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-22-phone-pools-per-branch.md",
+      "bytes": 17628,
+      "sha256": "db8e1b2321d704caa3768514bc790ebc2e0a0c163a0ba7f844f68dbbe42d67c1"
     }
   ]
 }
