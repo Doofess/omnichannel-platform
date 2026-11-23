@@ -3387,6 +3387,11 @@
       "path": "docs/superpowers/plans/2026-11-22-phone-pools-per-branch.md",
       "bytes": 17912,
       "sha256": "7b007a0b611b07009b46c7be8d694b1eff5961175b8810dbf6f4df4bdbc60b4c"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-23-no-staff-move-for-linked-client.md",
+      "bytes": 15772,
+      "sha256": "b8f591d5347af6e28ce55238aa97ec66b4e1f0b2a5b1af86babf64bc6edb2812"
     }
   ]
 }
