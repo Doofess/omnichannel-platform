@@ -619,4 +619,29 @@ describe('moving a client to staff (D500)', () => {
     expect(calls(call, 'setStaffAccess')).toHaveLength(1);
     expect(sw(host).getAttribute('aria-checked')).toBe('false');
   });
+
+  it('a staff create answered CLIENT_LINKED_TO_PARTNER shows its text, no move question, and returns to the add form (D501)', async () => {
+    const { host, call } = mount('manager', { createStaff: () => problem('CLIENT_LINKED_TO_PARTNER') });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(dialog(host).textContent).toContain('Remove the link before moving the number to staff.'));
+    expect(dialog(host).textContent).not.toContain(moveTitle);
+    expect(calls(call, 'createStaff')).toHaveLength(1);
+    // the refusal is about the number, so Confirm again could only repeat it: back to the form, like PHONE_IS_CLIENT
+    expect(buttonByText(w, 'Continue')).not.toBeNull();
+  });
+
+  it('turning access on answered CLIENT_LINKED_TO_PARTNER shows its text and no move question (D501)', async () => {
+    const lists = [[ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer'], { access: 'off', version: 7 })]];
+    const { host, call } = mount('manager', { setStaffAccess: () => problem('CLIENT_LINKED_TO_PARTNER') }, lists);
+    await ready(host);
+    await click(sw(host));
+    await vi.waitFor(() => expect(host.textContent).toContain('Remove the link before moving the number to staff.'));
+    expect(host.textContent).not.toContain(moveTitle);
+    expect(calls(call, 'setStaffAccess')).toHaveLength(1);
+  });
 });

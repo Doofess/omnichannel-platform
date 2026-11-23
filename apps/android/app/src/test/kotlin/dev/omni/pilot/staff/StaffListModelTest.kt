@@ -175,4 +175,12 @@ class StaffListModelTest {
         val m = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager, "s1"))
         assertEquals(null, m.setAccess(row("s2", listOf("trainer")), on = false))
     }
+
+    @Test fun `turning access on answered CLIENT_LINKED_TO_PARTNER shows the error and asks no move question`() = runBlocking {
+        fake.on("PUT", "$STAFF/s2/access", Answer.problem(409, "CLIENT_LINKED_TO_PARTNER"))
+        val m = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager, "s1"))
+        val off = StaffRow("s2", 12, "Avi", null, StaffRowState.ACTIVE, listOf("trainer"), 3, access = StaffRowAccess.OFF)
+        assertEquals(null, m.setAccess(off, on = true))
+        assertEquals("CLIENT_LINKED_TO_PARTNER", m.state.value.accessError)
+    }
 }

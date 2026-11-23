@@ -197,15 +197,17 @@ async function disableIfNoGrantLeft(tx: Tx, staffId: string): Promise<void> {
   await tx.execute(sql`update app.staff_members set state = 'disabled' where id = ${staffId}::uuid and state <> 'disabled'`);
 }
 
-/** The live client a phone has in this branch (D500): the card the move to the staff pool would hide. */
-type LiveClient = { member_id: string; name: string; workouts_left: number };
+/** The live client a phone has in this branch (D500): the card the move to the staff pool would hide. `linked` (D501) is
+ * whether that card is linked to a partner; it is checked here and never sent to the caller. */
+type LiveClient = { member_id: string; name: string; workouts_left: number; linked: boolean };
 
 async function liveClientOf(tx: Tx, actor: ActorContext, phone: string): Promise<LiveClient | null> {
   const rows = await tx.execute<LiveClient>(sql`
     select m.id::text as member_id, app.name_in(c.name_he, c.name_en, ${actor.viewerLang ?? 'he'}::text) as name,
            coalesce((select sum(p.count - p.used) from app.workout_packages p
                       where p.member_id = m.id and p.kind in ('personal', 'couples')
-                        and (p.expires_on is null or p.expires_on >= (now() at time zone 'Asia/Jerusalem')::date)), 0)::int as workouts_left
+                        and (p.expires_on is null or p.expires_on >= (now() at time zone 'Asia/Jerusalem')::date)), 0)::int as workouts_left,
+           m.couple_id is not null as linked
     from app.member_records m
     join app.customers c on c.id = m.customer_id
     where m.organization_id = app.ctx_org() and m.branch_id = app.ctx_branch() and m.phone_e164 = ${phone}
@@ -214,8 +216,13 @@ async function liveClientOf(tx: Tx, actor: ActorContext, phone: string): Promise
   return rows[0] ?? null;
 }
 
-/** D500: without the confirmation, a live client of the branch with the phone is CLIENT_MOVE_CONFIRMATION_REQUIRED. */
-function assertMoveConfirmed(client: LiveClient | null, confirmed: boolean | undefined): void {
+/**
+ * D500: without the confirmation, a live client of the branch with the phone is CLIENT_MOVE_CONFIRMATION_REQUIRED.
+ * D501: a client linked to a partner is CLIENT_LINKED_TO_PARTNER first, with or without the confirmation; the manager removes
+ * the couple link before the number moves. app.member_hide_for_staff checks it again under the row lock.
+ */
+function assertMoveAllowed(client: LiveClient | null, confirmed: boolean | undefined): void {
+  if (client?.linked === true) throw new DomainError('CLIENT_LINKED_TO_PARTNER');
   if (client !== null && confirmed !== true) throw new ClientMoveConfirmationRequiredError(client);
 }
 
@@ -296,7 +303,7 @@ export async function createStaff(
     // D500: the first live grant here, with access on, brings the phone into this branch's staff pool.
     if (live.length === 0 && missing.length > 0 && (await accessOnHere(tx, existing.id))) {
       const client = await liveClientOf(tx, actor, body.phone_e164);
-      assertMoveConfirmed(client, body.move_client);
+      assertMoveAllowed(client, body.move_client);
       await hideClient(tx, client, existing.id);
     }
     await insertGrants(tx, who, existing.id, missing);
@@ -316,7 +323,7 @@ export async function createStaff(
 
   // D500: a live client of this branch with the phone is asked about first, before anything is written.
   const client = await liveClientOf(tx, actor, body.phone_e164);
-  assertMoveConfirmed(client, body.move_client);
+  assertMoveAllowed(client, body.move_client);
   const id = randomUUID();
   const names = checkedNames(body, undefined, { allowNone: true }); // D466: no name is fine; the legacy display_name is placed by its letters; the sync trigger keeps display_name
   // A savepoint turns the unique violation of a concurrent create of the same phone into the business answer.
@@ -380,7 +387,7 @@ export async function changeStaffRoles(
   if (live.length === 0 && toAdd.length > 0 && (await accessOnHere(tx, staffId))) {
     const phone = await staffPhone(tx, staffId);
     const client = phone === null ? null : await liveClientOf(tx, actor, phone);
-    assertMoveConfirmed(client, body.move_client);
+    assertMoveAllowed(client, body.move_client);
     await hideClient(tx, client, staffId);
   }
   await insertGrants(tx, who, staffId, toAdd);
@@ -516,7 +523,7 @@ export async function setStaffAccess(
   if (body.access === 'on' && live.length > 0) {
     const phone = await staffPhone(tx, staffId);
     const client = phone === null ? null : await liveClientOf(tx, actor, phone);
-    assertMoveConfirmed(client, body.move_client);
+    assertMoveAllowed(client, body.move_client);
     await hideClient(tx, client, staffId);
   }
   await tx.execute(sql`update app.staff_members set updated_at = now() where id = ${staffId}::uuid`);
