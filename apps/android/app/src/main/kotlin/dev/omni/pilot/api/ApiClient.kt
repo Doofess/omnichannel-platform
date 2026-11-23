@@ -44,6 +44,11 @@ class ApiClient(
     private val newKey: () -> String = ::newIdempotencyKey,
     private val onProblem: (ApiProblem) -> Unit = {},
     private val timeoutMs: Long = 30_000,
+    /**
+     * Read when a request starts and carried on the problem it gets back, so a late answer to a request of an earlier
+     * session can be told from one of the current session ([ApiProblem.sessionStamp]).
+     */
+    private val sessionStamp: () -> Long = { ApiProblem.NO_STAMP },
     /** Where the blocking exchange runs; a test passes its own so an answer comes back on the thread the test drives. */
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -117,6 +122,7 @@ class ApiClient(
         query: Map<String, String>,
         bearer: Boolean = true,
     ): Raw {
+        val stamp = sessionStamp()
         val url = (base + path).toHttpUrl().newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
         val builder = Request.Builder().url(url).header("accept", "application/json")
         if (bearer) tokens()?.let { builder.header("authorization", "Bearer $it") }
@@ -131,7 +137,7 @@ class ApiClient(
         }
         val call = client.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build().newCall(builder.build())
         val raw = withContext(io) { await(call, route) }
-        if (!raw.ok) throw problemOf(raw)
+        if (!raw.ok) throw problemOf(raw, stamp)
         return raw
     }
 
@@ -191,7 +197,7 @@ class ApiClient(
         }
     }
 
-    private fun problemOf(raw: Raw): ApiProblem {
+    private fun problemOf(raw: Raw, stamp: Long): ApiProblem {
         val parsed = try {
             OmniJson.json.decodeFromString(Problem.serializer(), raw.text)
         } catch (_: Exception) {
@@ -211,9 +217,10 @@ class ApiClient(
                 hasNextFreeStartsAt = parsed.details?.containsKey("next_free_starts_at") == true,
                 nextFreeStartsAt = (parsed.details?.get("next_free_starts_at") as? JsonPrimitive)?.takeIf { it.isString }?.content,
                 client = clientOf(parsed.client),
+                sessionStamp = stamp,
             )
         } else {
-            ApiProblem(raw.status, "TEMPORARILY_UNAVAILABLE")
+            ApiProblem(raw.status, "TEMPORARILY_UNAVAILABLE", sessionStamp = stamp)
         }
         try {
             onProblem(problem)

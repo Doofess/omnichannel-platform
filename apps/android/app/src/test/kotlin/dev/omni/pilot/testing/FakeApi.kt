@@ -96,6 +96,9 @@ class FakeApi {
     /** Set by a test that wants the session-ending hook of the real app wiring. */
     @Volatile var onProblem: (ApiProblem) -> Unit = {}
 
+    /** Set by a test that wants a problem stamped with the repository's session stamp. */
+    @Volatile var sessionStamp: () -> Long = { ApiProblem.NO_STAMP }
+
     val requests: List<Recorded> get() = synchronized(lock) { recorded.toList() }
 
     /** The recorded routes, `"GET /me"`, in order. */
@@ -159,6 +162,7 @@ class FakeApi {
         client = OkHttpClient.Builder().addInterceptor(interceptor).build(),
         tokens = { "jwt-1" },
         onProblem = { onProblem(it) },
+        sessionStamp = { sessionStamp() },
         io = CallDispatcher,
     )
 }

@@ -46,6 +46,24 @@ class AuthRepository(
     /** Why [sessionEnded] was raised; read with it. Back to [SessionEndReason.Revoked] once the notice is consumed. */
     val endReason: StateFlow<SessionEndReason> = _endReason.asStateFlow()
 
+    private val _branchSignedOut = MutableStateFlow(false)
+
+    /**
+     * True once a manager's sign-out of this branch ended the session (`BRANCH_SIGNED_OUT`, S03): the person's own
+     * sign-out path, so [sessionEnded] stays down and the remembered card stays. The sign-in screen shows the
+     * `BRANCH_SIGNED_OUT` text until [consumeSessionEnded] (a code was sent).
+     */
+    val branchSignedOut: StateFlow<Boolean> = _branchSignedOut.asStateFlow()
+
+    /**
+     * Counts the sessions this repository has had: it moves when a session ends here and when a new one is taken. A
+     * request reads it as it starts ([dev.omni.pilot.api.ApiClient]'s `sessionStamp`), so an answer that comes back after
+     * a new code signed the person in again is known to belong to the session before and is not held against the new one.
+     */
+    val sessionStamp: Long get() = stamp.get()
+
+    private val stamp = java.util.concurrent.atomic.AtomicLong(0L)
+
     private val endMutex = Mutex()
 
     // Set inside endMutex when this repository ends the session itself, so the status watcher below does not take that
@@ -87,11 +105,15 @@ class AuthRepository(
 
     /** After a code or desk sign-in: take the session the server minted. */
     suspend fun adoptVerified(session: SessionTokens) {
+        // A new session begins here, before the gateway flips to Authenticated (the gate's read starts on that): answers
+        // to requests that started before are about the session before.
+        stamp.incrementAndGet()
         gateway.importSession(session.access_token, session.refresh_token, session.expires_in)
     }
 
     fun consumeSessionEnded() {
         _sessionEnded.value = false
+        _branchSignedOut.value = false
         _endReason.value = SessionEndReason.Revoked
     }
 
@@ -117,6 +139,23 @@ class AuthRepository(
         }
     }
 
+    /**
+     * A manager signed the person out of this branch (S03): `BRANCH_SIGNED_OUT` on a request, or `/me` showing
+     * `signed_out` for the app's branch. The person's own sign-out: the session ends locally, [branchSignedOut] goes up
+     * and [sessionEnded] does not, so the remembered card stays and a tap on it sends a code (D455). Nothing is sent
+     * to the server (it made the sign-out). [stamp] is the [sessionStamp] the evidence came from; if a newer session
+     * has begun since, the evidence is about the session before and nothing happens.
+     */
+    suspend fun endForBranchSignedOut(stamp: Long = ApiProblem.NO_STAMP) {
+        endMutex.withLock {
+            val status = gateway.sessionStatus.first()
+            if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return
+            if (stamp != ApiProblem.NO_STAMP && stamp != sessionStamp) return
+            _branchSignedOut.value = true
+            endLocally()
+        }
+    }
+
     /** Tells the server this installation signed out (best effort), then ends the local session whatever the answer. */
     suspend fun signOut() {
         endMutex.withLock {
@@ -135,6 +174,10 @@ class AuthRepository(
 
     /** The ApiClient hook: an answer that says the session is over ends it locally (the server already knows). */
     fun onProblem(p: ApiProblem) {
+        if (signsPersonOut(p.code)) {
+            scope.launch { endForBranchSignedOut(p.sessionStamp) }
+            return
+        }
         if (!endsSession(p.code)) return
         scope.launch {
             endMutex.withLock {
@@ -151,6 +194,7 @@ class AuthRepository(
 
     /** Only called inside [endMutex]. */
     private suspend fun endLocally() {
+        stamp.incrementAndGet()
         endingLocally.set(true)
         try {
             gateway.signOutLocal()

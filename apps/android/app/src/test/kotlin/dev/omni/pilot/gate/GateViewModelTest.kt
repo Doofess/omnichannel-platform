@@ -175,4 +175,65 @@ class GateViewModelTest {
         assertEquals(GateRoute.Home, s.route)
         assertFalse(e.auth.sessionEnded.value)
     }
+    @Test fun `me with signed_out for the app's branch does the same`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", signedOut = true)))
+        val s = e.gate.awaitSettled()
+        assertEquals(GateRoute.PhoneSignIn, s.route)
+        assertEquals(SessionStatus.NotAuthenticated, e.gateway.status.value)
+        // The person's own sign-out: the card-keeping flag stays down, the sign-in screen's own notice goes up.
+        assertFalse(e.auth.sessionEnded.value)
+        assertTrue(e.auth.branchSignedOut.value)
+        assertEquals(listOf("signOutLocal"), e.gateway.calls)
+        // A signed-out answer is the server's own: nothing is sent back.
+        assertTrue(e.fake.requestsTo("POST", "/auth/signout").isEmpty())
+    }
+
+    @Test fun `me with signed_out for another branch, or false for this one, keeps the session`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", branch = "b2", signedOut = true)))
+        assertEquals(GateRoute.Pending, e.gate.awaitSettled().route)
+        assertFalse(e.auth.branchSignedOut.value)
+        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", signedOut = false)))
+        runBlocking { e.gate.refreshMe() }
+        assertEquals(GateRoute.Home, e.gate.state.value.route)
+        assertFalse(e.auth.branchSignedOut.value)
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+    }
+
+    @Test fun `access off wins over signed_out when both are on the branch entry`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJson(staffAccessOff = true, signedOut = true)))
+        e.gate.awaitSettled()
+        runBlocking { withTimeout(5_000) { e.auth.sessionEnded.first { it } } }
+        assertEquals(dev.omni.pilot.auth.SessionEndReason.AccessOff, e.auth.endReason.value)
+        assertFalse(e.auth.branchSignedOut.value)
+    }
+
+    @Test fun `a me read from before a new sign-in cannot sign the fresh session out again`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on(
+            "GET", "/me",
+            Answer.ok(meJson(admission = "admitted")),
+            Answer.ok(meJson(admission = "admitted", signedOut = true)),
+            Answer.ok(meJson(admission = "admitted", signedOut = false)),
+        )
+        assertEquals(GateRoute.Home, e.gate.awaitSettled().route)
+        // A read that was asked for outside the session watcher is in flight, and its answer says "signed out".
+        val hold = e.fake.hold("GET", "/me", once = true)
+        e.scope.launch { e.gate.refreshMe() }
+        runBlocking { withTimeout(5_000) { while (!hold.isReached) delay(10) } }
+        // Meanwhile the session ended (a request answered BRANCH_SIGNED_OUT) and the person signed in again with a new code.
+        e.auth.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT", sessionStamp = e.auth.sessionStamp))
+        assertEquals(SessionStatus.NotAuthenticated, e.gateway.status.value)
+        e.auth.consumeSessionEnded()
+        runBlocking { e.auth.adoptVerified(dev.omni.pilot.api.model.SessionTokens(access_token = "acc", refresh_token = "ref", expires_in = 3600)) }
+        hold.release()
+        // The stale answer is dropped; the fresh session's own read (signed_out false) decides.
+        runBlocking { withTimeout(5_000) { e.gate.state.first { it.route == GateRoute.Home && !it.loading } } }
+        runBlocking { withTimeout(5_000) { while (e.fake.requestsTo("GET", "/me").size < 3) delay(10) } }
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+        assertFalse(e.auth.branchSignedOut.value)
+        assertEquals(1, e.gateway.calls.count { it == "signOutLocal" })
+    }
 }

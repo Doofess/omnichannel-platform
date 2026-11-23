@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.model.SessionTokens
+import dev.omni.pilot.api.me
+import dev.omni.pilot.onboarding.forgetRememberedOnSessionEnd
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -283,6 +285,69 @@ class AuthRepositoryTest {
         type = "",
         expiresAt = kotlin.time.Instant.fromEpochSeconds(1_800_000_000),
     )
+
+    private val rememberedEntry = RememberedAccount("a1", "+972509700001", "Dana", byteArrayOf(1, 2, 3))
+
+    @Test fun `BRANCH_SIGNED_OUT ends the session by the person's own sign-out and keeps the remembered card`() {
+        val card = InMemoryRememberedAccountStore(rememberedEntry)
+        forgetRememberedOnSessionEnd(repo.sessionEnded, card, scope)
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT"))
+        assertEquals(SessionStatus.NotAuthenticated, gateway.status.value)
+        assertEquals(listOf("signOutLocal"), gateway.calls)
+        assertEquals(1, signedOutCallbacks)
+        // The own-sign-out path: no "the server ended it" flag, so nothing forgets the card; the sign-in screen's notice is its own flag.
+        assertFalse(repo.sessionEnded.value)
+        assertTrue(repo.branchSignedOut.value)
+        assertEquals(rememberedEntry, card.account.value)
+        // Tapping the card sends a code as today: the notice is consumed then.
+        repo.consumeSessionEnded()
+        assertFalse(repo.branchSignedOut.value)
+    }
+
+    @Test fun `SESSION_REVOKED still forgets as before`() {
+        val card = InMemoryRememberedAccountStore(rememberedEntry)
+        forgetRememberedOnSessionEnd(repo.sessionEnded, card, scope)
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(401, "SESSION_REVOKED"))
+        assertTrue(repo.sessionEnded.value)
+        assertFalse(repo.branchSignedOut.value)
+        assertNull(card.account.value)
+    }
+
+    @Test fun `a BRANCH_SIGNED_OUT from a request of an earlier session cannot sign the fresh session out`() = runBlocking {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        val before = repo.sessionStamp
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT", sessionStamp = before))
+        assertEquals(SessionStatus.NotAuthenticated, gateway.status.value)
+        repo.consumeSessionEnded()
+        repo.adoptVerified(SessionTokens(access_token = "acc", refresh_token = "ref", expires_in = 3600))
+        assertEquals(SessionStatus.Authenticated("u1"), gateway.status.value)
+        // A second answer of a request that started before the new code was checked arrives now.
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT", sessionStamp = before))
+        assertEquals(SessionStatus.Authenticated("u1"), gateway.status.value)
+        assertFalse(repo.branchSignedOut.value)
+        assertEquals(1, signedOutCallbacks)
+        // One that started in the fresh session is real.
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT", sessionStamp = repo.sessionStamp))
+        assertEquals(SessionStatus.NotAuthenticated, gateway.status.value)
+        assertTrue(repo.branchSignedOut.value)
+    }
+
+    @Test fun `the api client stamps a problem with the session stamp read when the request started`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(403).body("""{"code":"BRANCH_SIGNED_OUT"}""").build())
+        var stamp = 7L
+        val client = ApiClient(
+            baseUrl = server.url("/").toString(), client = OkHttpClient(), tokens = { "t" }, newKey = { "k".repeat(32) },
+            sessionStamp = { stamp },
+        )
+        try {
+            client.me()
+            org.junit.Assert.fail("expected ApiProblem")
+        } catch (p: dev.omni.pilot.api.ApiProblem) {
+            assertEquals(7L, p.sessionStamp)
+        }
+    }
 
     @Test fun `MEMBER_NOW_STAFF ends the session with the now-staff reason and the notice is consumed back to revoked`() {
         gateway.status.value = SessionStatus.Authenticated("u1")
