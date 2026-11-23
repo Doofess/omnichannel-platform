@@ -225,7 +225,8 @@ export class ClientMoveConfirmationRequiredError extends DomainError {
   constructor(client: { member_id: string; name: string; workouts_left: number }) {
     super('CLIENT_MOVE_CONFIRMATION_REQUIRED');
     this.name = 'ClientMoveConfirmationRequiredError';
-    this.client = client;
+    // D501: the staff paths read a `linked` flag with the client; the problem body carries only the three named fields.
+    this.client = { member_id: client.member_id, name: client.name, workouts_left: client.workouts_left };
   }
 }
 

@@ -2901,6 +2901,7 @@ internal object ErrorsEn {
         "PHONE_IS_STAFF" to "This number belongs to a staff member. A number can be a client's or a staff member's, not both.",
         "PHONE_IS_CLIENT" to "This number belongs to a client. A number can be a client's or a staff member's, not both.",
         "CLIENT_MOVE_CONFIRMATION_REQUIRED" to "This number belongs to a client of this branch. Confirm to move it to staff.",
+        "CLIENT_LINKED_TO_PARTNER" to "This number belongs to a client who is linked to a partner. Remove the link before moving the number to staff.",
         "MEMBER_NOW_STAFF" to "Your number is now registered as staff of this branch.",
         "PRICE_TAKEN" to "This price is already on the list.",
         "PRICE_RETIRED" to "This entry was removed from the price list. Refresh and choose again.",
@@ -2936,10 +2937,10 @@ internal object ErrorsEn {
         "COUPLE_REQUEST_OPEN" to "A link request is already open.",
         "COUPLE_REQUEST_CLOSED" to "The request is no longer open.",
         "COUPLE_REQUEST_ANSWERED" to "A reply to this request has already been sent.",
-        "REQUEST_CLOSED" to "The request is no longer open.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "REQUEST_CLOSED" to "The request is no longer open.",
         "MEDIA_NOT_UPLOADED" to "The file has not finished uploading. Wait for the upload to finish and try again.",
         "CERTIFICATE_LIMIT" to "A card can hold up to 12 certificates.",
         "APPOINTMENT_IN_PAST" to "This appointment is already in the past.",
@@ -3036,6 +3037,7 @@ internal object ErrorsHe {
         "PHONE_IS_STAFF" to HeEntry.Plain("המספר הזה שייך לעובד. מספר יכול להיות של מתאמן או של עובד, לא של שניהם."),
         "PHONE_IS_CLIENT" to HeEntry.Plain("המספר הזה שייך למתאמן. מספר יכול להיות של מתאמן או של עובד, לא של שניהם."),
         "CLIENT_MOVE_CONFIRMATION_REQUIRED" to HeEntry.Plain("המספר שייך למתאמן של הסניף. צריך לאשר את ההעברה לצוות."),
+        "CLIENT_LINKED_TO_PARTNER" to HeEntry.Plain("המספר שייך למתאמן שמקושר לבן/בת זוג. צריך לבטל את הקישור לפני ההעברה לצוות."),
         "MEMBER_NOW_STAFF" to HeEntry.Plain("המספר שלך רשום עכשיו בצוות הסניף."),
         "PRICE_TAKEN" to HeEntry.Plain("המחיר הזה כבר קיים במחירון."),
         "PRICE_RETIRED" to HeEntry.Plain("הפריט הזה הוסר מהמחירון. יש לרענן ולבחור שוב."),
@@ -3071,10 +3073,10 @@ internal object ErrorsHe {
         "COUPLE_REQUEST_OPEN" to HeEntry.Plain("כבר יש בקשת קישור פתוחה."),
         "COUPLE_REQUEST_CLOSED" to HeEntry.Plain("הבקשה כבר לא פתוחה."),
         "COUPLE_REQUEST_ANSWERED" to HeEntry.Plain("כבר נשלחה תשובה לבקשה הזו."),
-        "REQUEST_CLOSED" to HeEntry.Plain("הבקשה כבר לא פתוחה."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "REQUEST_CLOSED" to HeEntry.Plain("הבקשה כבר לא פתוחה."),
         "MEDIA_NOT_UPLOADED" to HeEntry.Plain("הקובץ עדיין לא הועלה. כדאי להמתין לסיום ההעלאה ולנסות שוב."),
         "CERTIFICATE_LIMIT" to HeEntry.Plain("ניתן לצרף עד 12 תעודות."),
         "APPOINTMENT_IN_PAST" to HeEntry.Plain("התור כבר עבר."),

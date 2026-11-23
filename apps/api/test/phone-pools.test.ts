@@ -10,6 +10,8 @@ import {
   seedMember,
   seedMemberActor,
   seedPackage,
+  seedProvider,
+  seedStaff,
   type Actor,
 } from '../../../tests/integration/db/support/fixtures.js';
 import { createDb, withActor } from '../src/db/client.js';
@@ -524,6 +526,17 @@ describe('a number moves between the pools (D500)', () => {
     });
   });
 
+  /** D501: the API no longer moves a linked client, so the backstop tests hide the linked card as the owner (the guard
+   * refuses only app_api) for a staff row that owns the phone, then give that staff member their grant through the API,
+   * which finds no live client and answers 200 for the existing staff row. */
+  async function hideLinkedForStaff(memberId: string, phone: string): Promise<{ staffId: string; status: number; body: Json }> {
+    const staffId = await seedStaff(w.b.orgId, phone);
+    await owner`update app.member_records set hidden_at = now(), hidden_staff_id = ${staffId}, active = false, activity_changed_at = now()
+                where id = ${memberId}`;
+    const res = await createStaff(phone);
+    return { staffId, status: res.status, body: res.body };
+  }
+
   describe('a couple whose partner card is hidden', () => {
     /** A live couple of two members with trainer A; the second member's phone then moves to staff. */
     async function hiddenPartner() {
@@ -532,8 +545,8 @@ describe('a number moves between the pools (D500)', () => {
       for (const m of [a, b]) await assignTrainer(w.b, m.memberId, w.trainerA.staffId);
       const { coupleId, couple } = await linkDirect(app, w.b.branchId, { actor: w.manager, role: 'manager' }, a, b);
       const [acct] = await owner`select verified_phone_e164 as p from app.app_accounts where id = ${b.accountId}`;
-      const moved = await createStaff(acct!['p'] as string, { move_client: true });
-      expect(moved.status, JSON.stringify(moved.body)).toBe(201);
+      const moved = await hideLinkedForStaff(b.memberId, acct!['p'] as string);
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
       return { a, b, coupleId, couple };
     }
     const versionOf = async (memberId: string) =>
@@ -576,7 +589,7 @@ describe('a number moves between the pools (D500)', () => {
     it('a couple whose two cards are both hidden cannot be unlinked: NOT_FOUND', async () => {
       const { a, coupleId, couple } = await hiddenPartner();
       const [acct] = await owner`select verified_phone_e164 as p from app.app_accounts where id = ${a.accountId}`;
-      expect((await createStaff(acct!['p'] as string, { move_client: true })).status).toBe(201);
+      expect((await hideLinkedForStaff(a.memberId, acct!['p'] as string)).status).toBe(200);
       const res = await asManager('POST', `couples/${coupleId}/unlink`, { reason: 'both are staff', expected_version: couple['version'] });
       expect([res.status, res.body['code']]).toEqual([404, 'NOT_FOUND']);
       expect(await count(owner`select count(*)::int as n from app.couples where id = ${coupleId} and unlinked_at is null`)).toBe(1);
@@ -587,7 +600,7 @@ describe('a number moves between the pools (D500)', () => {
       const one = await asManager('GET', `couples/${coupleId}`);
       expect(one.status, JSON.stringify(one.body)).toBe(200);
       const [acct] = await owner`select verified_phone_e164 as p from app.app_accounts where id = ${a.accountId}`;
-      expect((await createStaff(acct!['p'] as string, { move_client: true })).status).toBe(201);
+      expect((await hideLinkedForStaff(a.memberId, acct!['p'] as string)).status).toBe(200);
       const both = await asManager('GET', `couples/${coupleId}`);
       expect([both.status, both.body['code']]).toEqual([404, 'NOT_FOUND']);
     });
@@ -620,8 +633,8 @@ describe('a number moves between the pools (D500)', () => {
       const ids = await seedCouplesPackage(w.b, a.memberId, b.memberId, { count: 3, expiresOn: today.add({ days: 5 }).toString() });
       const [acct] = await owner`select verified_phone_e164 as p from app.app_accounts where id = ${b.accountId}`;
       const phone = acct!['p'] as string;
-      const moved = await createStaff(phone, { move_client: true });
-      expect(moved.status, JSON.stringify(moved.body)).toBe(201);
+      const moved = await hideLinkedForStaff(b.memberId, phone);
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
       await owner`update app.member_records set hidden_at = now() - interval '10 days' where id = ${b.memberId}`;
       expect((await setAccess(moved.body['data']['staff_id'], 'off', moved.body['data']['version'])).status).toBe(200);
       expect((await registerClient(phone)).status).toBe(200);
@@ -651,6 +664,116 @@ describe('a number moves between the pools (D500)', () => {
       });
       expect([res.status, res.body['code']]).toEqual([409, 'COUPLE_REQUIRED']);
       expect(await count(owner`select count(*)::int as n from app.workout_packages where member_id = ${b.memberId}`)).toBe(0);
+    });
+  });
+
+  describe('D501: a linked client is not moved to staff', () => {
+    /** A client of this branch whose card is linked to a partner (the partner is a second member with the same trainer). */
+    async function linkedClient(phone?: string) {
+      const c = await client(phone === undefined ? {} : { phone });
+      return linkTo(c.memberId, c);
+    }
+    async function linkTo<T extends { memberId: string }>(memberId: string, c: T) {
+      const partner = (await seedMemberActor(w.b)) as MemberPerson;
+      for (const id of [memberId, partner.memberId]) await assignTrainer(w.b, id, w.trainerA.staffId);
+      const link = await linkDirect(app, w.b.branchId, { actor: w.manager, role: 'manager' }, { ...w.manager, memberId }, partner);
+      return { ...c, partner, ...link };
+    }
+
+    it('a new staff member with a linked client\'s number: CLIENT_LINKED_TO_PARTNER, with and without move_client', async () => {
+      const c = await linkedClient();
+      for (const extra of [{}, { move_client: true }]) {
+        const res = await createStaff(c.phone, extra);
+        expect([res.status, res.body['code']], JSON.stringify(res.body)).toEqual([409, 'CLIENT_LINKED_TO_PARTNER']);
+        expect(res.body['client']).toBeUndefined();
+      }
+      expect(await staffRows(c.phone)).toBe(0);
+      expect(await card(c.memberId)).toMatchObject({ hidden_at: null, active: true });
+    });
+
+    it('an existing staff member of the organization getting a first grant here is refused the same way', async () => {
+      const phone = randomPhone();
+      const c = await linkedClient(phone);
+      const staffId = await seedStaff(w.b.orgId, phone);
+      for (const extra of [{}, { move_client: true }]) {
+        const res = await createStaff(phone, extra);
+        expect([res.status, res.body['code']], JSON.stringify(res.body)).toEqual([409, 'CLIENT_LINKED_TO_PARTNER']);
+      }
+      expect(await count(owner`select count(*)::int as n from app.staff_role_grants where staff_id = ${staffId}`)).toBe(0);
+      expect(await card(c.memberId)).toMatchObject({ hidden_at: null, active: true });
+    });
+
+    it('the roles change that brings the phone into this branch\'s pool is refused', async () => {
+      const phone = randomPhone();
+      const created = await createStaff(phone);
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      const staffId = created.body['data']['staff_id'] as string;
+      const removed = await asManager('POST', `staff/${staffId}/roles`, {
+        add: [], remove: ['trainer'], reason: 'left', expected_version: created.body['data']['version'],
+      });
+      expect(removed.status, JSON.stringify(removed.body)).toBe(200);
+      const back = await registerClient(phone);
+      expect(back.status, JSON.stringify(back.body)).toBe(201);
+      const memberId = back.body['data']['id'] as string;
+      await owner`update app.member_records set active = true where id = ${memberId}`; // a new registration starts inactive; a couple needs active members
+      await linkTo(memberId, { memberId });
+
+      const body = { add: ['trainer'], remove: [], reason: 'returns', expected_version: removed.body['data']['version'] };
+      for (const extra of [{}, { move_client: true }]) {
+        const res = await asManager('POST', `staff/${staffId}/roles`, { ...body, ...extra });
+        expect([res.status, res.body['code']], JSON.stringify(res.body)).toEqual([409, 'CLIENT_LINKED_TO_PARTNER']);
+      }
+      expect((await card(memberId)).hidden_at).toBeNull();
+      expect(await count(owner`select count(*)::int as n from app.staff_role_grants where staff_id = ${staffId} and revoked_at is null`)).toBe(0);
+    });
+
+    it('switching access on is refused', async () => {
+      const phone = randomPhone();
+      const created = await createStaff(phone);
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      const staffId = created.body['data']['staff_id'] as string;
+      const off = await setAccess(staffId, 'off', created.body['data']['version']);
+      expect(off.status, JSON.stringify(off.body)).toBe(200);
+      const c = await linkedClient(phone);
+
+      for (const extra of [{}, { move_client: true }]) {
+        const res = await setAccess(staffId, 'on', off.body['data']['version'], extra);
+        expect([res.status, res.body['code']], JSON.stringify(res.body)).toEqual([409, 'CLIENT_LINKED_TO_PARTNER']);
+      }
+      expect(await count(owner`select count(*)::int as n from app.staff_branch_access_off where staff_id = ${staffId}`)).toBe(1);
+      expect((await card(c.memberId)).hidden_at).toBeNull();
+    });
+
+    it('after the link is removed the move asks for the confirmation and then hides the card', async () => {
+      const c = await linkedClient();
+      const unlinked = await asManager('POST', `couples/${c.coupleId}/unlink`, { reason: 'moving to staff', expected_version: c.couple['version'] });
+      expect(unlinked.status, JSON.stringify(unlinked.body)).toBe(200);
+      const asked = await createStaff(c.phone);
+      expect([asked.status, asked.body['code']], JSON.stringify(asked.body)).toEqual([409, 'CLIENT_MOVE_CONFIRMATION_REQUIRED']);
+      expect(asked.body['client']).toEqual({ member_id: c.memberId, name: `member-${c.customerId}`, workouts_left: 3 });
+      const moved = await createStaff(c.phone, { move_client: true });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(201);
+      expect(await card(c.memberId)).toMatchObject({ hidden_staff_id: moved.body['data']['staff_id'], active: false });
+    });
+
+    it('a linked client of another branch is untouched', async () => {
+      const other = await seedBranchIn(w.b.orgId);
+      const phone = randomPhone();
+      const { memberId } = await seedMember(other, { phone });
+      const partner = await seedMember(other);
+      const [lo, hi] = memberId < partner.memberId ? [memberId, partner.memberId] : [partner.memberId, memberId];
+      const trainer = await seedProvider(other, 'trainer');
+      for (const id of [memberId, partner.memberId]) await assignTrainer(other, id, trainer.staffId);
+      const linkedBy = await seedStaff(w.b.orgId);
+      await owner.begin(async (tx) => {
+        const [couple] = await tx`
+          insert into app.couples (organization_id, branch_id, member_a, member_b, linked_by_staff_id)
+          values (${other.orgId}, ${other.branchId}, ${lo}, ${hi}, ${linkedBy}) returning id`;
+        await tx`update app.member_records set couple_id = ${couple!['id']} where id in (${memberId}, ${partner.memberId})`;
+      });
+      const res = await createStaff(phone);
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect(await card(memberId)).toMatchObject({ hidden_at: null, active: true });
     });
   });
 
