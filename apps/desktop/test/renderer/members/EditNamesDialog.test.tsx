@@ -8,7 +8,7 @@ import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { StaffPage } from '../../../src/renderer/staff/StaffPage';
 import { en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { cleanup, click, render, setNavigatorLanguage, stubMatchMedia, typeHalfDate, typeInto } from '../helpers';
+import { cleanup, click, expectNotStarred, expectStarred, render, setNavigatorLanguage, stubMatchMedia, typeHalfDate, typeInto } from '../helpers';
 import { powersOf } from '../powers';
 
 beforeEach(() => {
@@ -59,6 +59,25 @@ describe('the names dialog on the member page', () => {
     await flush();
     const sent = calls(call, 'updateMemberNames')[0]!;
     expect(sent.slice(1, 4)).toEqual(['b1', 'M1', { name_he: 'דנה Cohen', name_en: 'Dana', expected_member_version: 3 }]);
+  });
+
+  it('stars both names while empty, drops the star on the other once one is typed, and not the gender or birth date (D503)', async () => {
+    const { host } = mountMember('manager');
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    const d = dlg(host);
+    await typeInto(id(d, 'edit-names-he'), '');
+    await typeInto(id(d, 'edit-names-en'), '');
+    expectStarred(id(d, 'edit-names-he'));
+    expectStarred(id(d, 'edit-names-en'));
+    await typeInto(id(d, 'edit-names-he'), 'דנה');
+    expectStarred(id(d, 'edit-names-he'));
+    expectNotStarred(id(d, 'edit-names-en'));
+    await typeInto(id(d, 'edit-names-he'), '');
+    expectStarred(id(d, 'edit-names-en'));
+    expectNotStarred(id(d, 'edit-details-birth-date'));
+    expect(d.querySelector('.appt-lead .field-required')).toBeNull();
   });
 
   it('sends null for a cleared field and refuses both empty', async () => {

@@ -211,6 +211,7 @@ export function PriceWindow({ branchId, role, mode, entry, prices, onStale, onDo
             {needsPrice ? (
               <TextField
                 label={t('prices.price')}
+                required
                 inputMode="decimal"
                 autoComplete="off"
                 value={priceText}

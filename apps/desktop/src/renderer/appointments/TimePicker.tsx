@@ -8,6 +8,7 @@ import { useT } from '../app/Providers';
 import { useDateText } from '../calendar/dates';
 import { Banner } from '../ui/Banner';
 import { Icon } from '../ui/Icon';
+import { RequiredMark } from '../ui/RequiredMark';
 import { fetchAvailability, type ActingRole } from './api';
 import './appointments.css';
 
@@ -30,6 +31,8 @@ type Props = {
    * or the value is on another week). A parent can hold its confirm button back on `false`.
    */
   onValueFree?: (free: boolean | null) => void;
+  /** The red star (D503) after the week title: the picker has no label of its own. */
+  required?: boolean;
 };
 
 const sundayOf = (d: PlainDate) => weekOf(d)[0]!;
@@ -40,7 +43,7 @@ const sundayOf = (d: PlainDate) => weekOf(d)[0]!;
  * otherwise on the first week with a free start in the next 30 days (phone `useFirstFreeWeek`); pressing a week, day
  * or time button ends that search. A `value` that is not among the free starts is not selected and gets a note.
  */
-export function TimePicker({ branchId, role, providerId, typeId, durationMinutes, value, onChange, initialDate, excludeAppointmentId, sendDuration, publishedOnly, onValueFree }: Props) {
+export function TimePicker({ branchId, role, providerId, typeId, durationMinutes, value, onChange, initialDate, excludeAppointmentId, sendDuration, publishedOnly, onValueFree, required }: Props) {
   const t = useT();
   const dates = useDateText();
   const failureText = useFailureText();
@@ -137,6 +140,7 @@ export function TimePicker({ branchId, role, providerId, typeId, durationMinutes
         </button>
         <span className="week-title" aria-live="polite">
           {dates.week(days)}
+          {required ? <RequiredMark /> : null}
         </span>
         <button type="button" className="week-nav" aria-label={t('appointments.nextWeek')} onClick={() => goWeek(7)}>
           <Icon name="caret-right" size={20} />

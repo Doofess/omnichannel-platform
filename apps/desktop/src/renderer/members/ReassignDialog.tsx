@@ -6,6 +6,7 @@ import { useSubmit } from '../app/useSubmit';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { RequiredMark } from '../ui/RequiredMark';
 import { TextArea } from '../ui/TextArea';
 import { reassignTrainer, type ActingRole } from './api';
 import { useConflictBlock } from './useConflictBlock';
@@ -92,7 +93,10 @@ export function ReassignDialog({ branchId, role, member, onConflict, onDone, onC
     >
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       {listFailure ? <Banner tone="danger">{failureText(listFailure)}</Banner> : null}
-      <p className="appt-lead">{t('reassign.choose')}</p>
+      <p className="appt-lead">
+        {t('reassign.choose')}
+        <RequiredMark />
+      </p>
       <div className="chip-row">
         {trainers.map((p) => (
           <button

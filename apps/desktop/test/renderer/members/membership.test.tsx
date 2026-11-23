@@ -8,7 +8,7 @@ import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { dialogOf, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
 import { he } from '../calendar/dragFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, stubMatchMedia, typeCapped, typeInto } from '../helpers';
+import { buttonByText, cleanup, expectNotStarred, expectStarred, labelText, click, render, stubMatchMedia, typeCapped, typeInto } from '../helpers';
 
 // The membership section and its three dialogs (plan 38, Task 7). "Today" is 5 November 2026 in Asia/Jerusalem.
 beforeEach(() => {
@@ -56,7 +56,7 @@ const section = (host: ParentNode) => host.querySelector<HTMLElement>('[data-tes
 const dlg = (host: ParentNode, title: string) => must(dialogOf(host, title), `dialog ${title}`);
 const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
 const field = (scope: ParentNode, label: string) =>
-  must([...scope.querySelectorAll('label')].find((x) => x.textContent === label)?.control as HTMLInputElement | null | undefined, `field ${label}`);
+  must([...scope.querySelectorAll('label')].find((x) => labelText(x) === label)?.control as HTMLInputElement | null | undefined, `field ${label}`);
 async function typeArea(el: Element | null, value: string) {
   if (!(el instanceof HTMLTextAreaElement)) throw new Error('textarea not found');
   await act(async () => {
@@ -516,5 +516,27 @@ describe('the status badge', () => {
     const { host } = mount('manager', { active: false, form_of_address: 'feminine' }, {}, he);
     await flush();
     expect(badge(host, 'member-inactive')?.textContent).toBe('לא פעילה');
+  });
+});
+
+describe('required marks (D503)', () => {
+  it('the activity dialog stars the reason', async () => {
+    const { host } = mount('manager');
+    const d = await open(host, 'Deactivate membership', 'Deactivate the membership of Dana Levi');
+    expectStarred(d.querySelector('textarea'));
+  });
+
+  it('the expiry dialog stars the reason, not the date', async () => {
+    const { host } = mount('manager');
+    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    expectStarred(d.querySelector('textarea'));
+    expectNotStarred(field(d, 'Valid until'));
+  });
+
+  it('the client number dialog stars the new number and the reason', async () => {
+    const { host } = mount('manager', { client_number: '12345' });
+    const d = await open(host, 'Correct client number', 'Correct the client number of Dana Levi');
+    expectStarred(field(d, 'New client number'));
+    expectStarred(d.querySelector('textarea'));
   });
 });

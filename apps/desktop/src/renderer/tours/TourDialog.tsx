@@ -272,6 +272,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onPa
   const giverField =
     picksGiver && (givers.length > 0 || !tour) ? (
       <ChoiceSelect
+        required
         label={t(moving ? 'tours.giver' : 'appointments.staffLabel')}
         testId="tour-giver"
         value={giverId}

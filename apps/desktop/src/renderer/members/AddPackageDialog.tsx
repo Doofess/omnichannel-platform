@@ -14,6 +14,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
 import { ExpiryInput } from './ExpiryInput';
+import { RequiredMark } from '../ui/RequiredMark';
 import { partnerBlockReason } from './LinkPartnerDialog';
 import { createPackage, priceList, type ActingRole } from './api';
 import { useConflictBlock } from './useConflictBlock';
@@ -277,13 +278,16 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
         {needsPartner && trainerId ? (
           <div>
             <p className="appt-note">{t('partner.sameTrainer')}</p>
-            <MemberSearch branchId={branchId} role={role} value={partner} onChange={(m) => { setPartner(m); setPartnerError(false); }} trainerId={trainerId} disabledReason={(m) => partnerBlockReason(m, member, locale)} />
+            <MemberSearch required branchId={branchId} role={role} value={partner} onChange={(m) => { setPartner(m); setPartnerError(false); }} trainerId={trainerId} disabledReason={(m) => partnerBlockReason(m, member, locale)} />
             {partnerError ? <p className="field-error">{t('partner.choose')}</p> : null}
           </div>
         ) : null}
         {needsTrainer ? (
           <div>
-            <p className="appt-lead">{tAbout(member.form_of_address, 'packages.firstTrainer')}</p>
+            <p className="appt-lead">
+              {tAbout(member.form_of_address, 'packages.firstTrainer')}
+              <RequiredMark />
+            </p>
             <div className="chip-row">
               {trainers.map((p) => (
                 <button
@@ -305,7 +309,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
         ) : null}
         {priced ? (
           <div className="field">
-            <label className="field-label" htmlFor={priceSelectId}>{t('packages.priceListLabel')}</label>
+            <label className="field-label" htmlFor={priceSelectId}>{t('packages.priceListLabel')}<RequiredMark /></label>
             <select
               id={priceSelectId}
               className="field-input"
@@ -329,6 +333,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
         ) : (
           <TextField
             label={t('packages.countCounselling')}
+            required
             value={count}
             inputMode="numeric"
             maxLength={4}

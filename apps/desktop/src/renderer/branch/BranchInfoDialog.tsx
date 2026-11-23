@@ -66,9 +66,10 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
   });
 
   const mediaLocked = !info.media_complete;
+  const phoneRequired = (name: PhoneName) => name === 'whatsapp';
   const phoneOk = (name: PhoneName) => {
     const v = phones[name].trim();
-    return v === '' ? name !== 'whatsapp' : normalizePhone(v) !== null;
+    return v === '' ? !phoneRequired(name) : normalizePhone(v) !== null;
   };
   const e164 = (name: PhoneName) => (phones[name].trim() === '' ? null : normalizePhone(phones[name].trim()));
   const textOk = (v: string) => v.trim().length >= 1 && v.trim().length <= ADDRESS_MAX;
@@ -134,6 +135,7 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
     <TextField
       key={name}
       label={t(PHONE_LABEL[name])}
+      required={phoneRequired(name)}
       type="tel"
       dir="ltr"
       value={phones[name]}
@@ -168,8 +170,8 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
     >
       <div className="be-form">
         {shownText ? <Banner tone="danger">{shownText}</Banner> : null}
-        <TextField label={t('branchEdit.addressHe')} value={addressHe} maxLength={ADDRESS_MAX} dir="rtl" onChange={(e) => setAddressHe(e.target.value)} />
-        <TextField label={t('branchEdit.addressEn')} value={addressEn} maxLength={ADDRESS_MAX} dir="ltr" onChange={(e) => setAddressEn(e.target.value)} />
+        <TextField required label={t('branchEdit.addressHe')} value={addressHe} maxLength={ADDRESS_MAX} dir="rtl" onChange={(e) => setAddressHe(e.target.value)} />
+        <TextField required label={t('branchEdit.addressEn')} value={addressEn} maxLength={ADDRESS_MAX} dir="ltr" onChange={(e) => setAddressEn(e.target.value)} />
         {PHONES.map(phoneField)}
         {mediaLocked ? <Banner>{t('branch.mediaUnavailable')}</Banner> : null}
         <FileDrop

@@ -178,6 +178,29 @@ describe('FileDrop', () => {
   });
 });
 
+describe('FileDrop required mark', () => {
+  const star = (required: boolean | undefined, disabled?: boolean) => {
+    const host = render(
+      <Providers>
+        <FileDrop kind="photo" label="Photo" onChosen={vi.fn()} {...(required !== undefined ? { required } : {})} {...(disabled ? { disabled } : {})} />
+      </Providers>,
+    );
+    return host.querySelector('.filedrop-label .field-required');
+  };
+
+  it('required shows the star on the label', () => {
+    expect(star(true)).not.toBeNull();
+  });
+
+  it('no star while disabled', () => {
+    expect(star(true, true)).toBeNull();
+  });
+
+  it('no star by default', () => {
+    expect(star(undefined)).toBeNull();
+  });
+});
+
 describe('useUpload', () => {
   function probe(role: 'trainer' | 'manager') {
     const out: { upload?: ReturnType<typeof useUpload>['upload'] } = {};

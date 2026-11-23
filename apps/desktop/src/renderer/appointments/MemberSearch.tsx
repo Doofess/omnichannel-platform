@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useT } from '../app/Providers';
 import { Banner } from '../ui/Banner';
+import { RequiredMark } from '../ui/RequiredMark';
 import { fetchMembers, type ActingRole } from './api';
 import './appointments.css';
 
@@ -27,6 +28,7 @@ export function MemberSearch({
   listWhenEmpty,
   emptyHint,
   autoFocus,
+  required,
 }: {
   branchId: string;
   role: ActingRole;
@@ -42,6 +44,8 @@ export function MemberSearch({
   emptyHint?: string | undefined;
   /** Focus the field when it or its dialog opens; with `listWhenEmpty` the list shows at once (D472, the trainer's member-first form). */
   autoFocus?: boolean | undefined;
+  /** The red star on the label (D503). */
+  required?: boolean | undefined;
 }) {
   const t = useT();
   const reasonOf = disabledReason ?? ((m: Member) => (!m.active || !m.bookable ? t('appointments.memberInactive') : null));
@@ -133,6 +137,7 @@ export function MemberSearch({
     <div className="field member-search">
       <label htmlFor={`${listId}-input`} className="field-label">
         {t('appointments.memberSearch')}
+        {required ? <RequiredMark /> : null}
       </label>
       <input
         id={`${listId}-input`}

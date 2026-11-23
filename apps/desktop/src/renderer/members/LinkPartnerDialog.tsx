@@ -152,7 +152,7 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
         <>
           <p className="appt-lead">{t('partner.choose')}</p>
           <p className="appt-note">{t('partner.sameTrainer')}</p>
-          <MemberSearch branchId={branchId} role={role} value={picked} onChange={setPicked} trainerId={trainerId} disabledReason={(m) => partnerBlockReason(m, member, locale)} />
+          <MemberSearch required branchId={branchId} role={role} value={picked} onChange={setPicked} trainerId={trainerId} disabledReason={(m) => partnerBlockReason(m, member, locale)} />
           {picked ? <p className="appt-lead">{t('partner.summary', { a: member.display_name, b: picked.display_name })}</p> : null}
         </>
       ) : (

@@ -10,6 +10,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
+import { RequiredMark } from '../ui/RequiredMark';
 import { TextArea } from '../ui/TextArea';
 import { FreshNotice, mayDo } from './FreshNotice';
 import { OverlapDialog } from './OverlapDialog';
@@ -207,7 +208,10 @@ function RescheduleForm({ mode, branchId, role, appt, initialStartsAt, onDone, o
             <>
               {handoff ? (
                 <fieldset className="book-group">
-                  <legend>{t('handoff.choose')}</legend>
+                  <legend>
+                    {t('handoff.choose')}
+                    <RequiredMark />
+                  </legend>
                   <div className="chip-row">
                     {trainers.map((p) => (
                       <button
@@ -232,6 +236,7 @@ function RescheduleForm({ mode, branchId, role, appt, initialStartsAt, onDone, o
               {providerId ? (
                 <div className="book-group">
                   <TimePicker
+                    required
                     key={`${pickerKey}|${providerId}`}
                     branchId={branchId}
                     role={role}

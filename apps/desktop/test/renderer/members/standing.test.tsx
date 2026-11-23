@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dialogOf, must } from '../appointments/bookFixtures';
 import { flush } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, stubMatchMedia } from '../helpers';
+import { buttonByText, cleanup, click, expectNotStarred, expectStarred, stubMatchMedia } from '../helpers';
 import { calls, choose, freezeToday, mountStanding, series, slot } from './standingFixtures';
 
 // Standing weekly times: the phone's StandingSection and SeriesForm as dialogs (D188-D191, plan 25 task 7).
@@ -414,5 +414,48 @@ describe('stop', () => {
     await press(d, 'Confirm the stop');
     await settle();
     expect(dialogOf(m.host, 'Stop a standing time')).toBeNull();
+  });
+});
+
+describe('required marks (D503)', () => {
+  it('each slot legend holds a star', async () => {
+    const { host } = mountStanding('manager');
+    const d = await openAdd(host);
+    const legends = d.querySelectorAll('legend');
+    expect(legends.length).toBeGreaterThan(0);
+    legends.forEach((l) => expect(l.querySelector('.field-required')).not.toBeNull());
+  });
+
+  it('the add dialog stars the reason for a manager', async () => {
+    const { host } = mountStanding('manager');
+    const d = await openAdd(host);
+    expectStarred(d.querySelector('textarea'));
+  });
+
+  it('the edit dialog stars the reason for a requester choosing cancel, not with no-charge cancel', async () => {
+    const a = mountStanding('trainer', { list: [series('sr1')] });
+    const d = await openOn(a.host, 'Edit', 'Edit');
+    await click(d.querySelector('input[value="cancel"]'));
+    expectStarred(d.querySelector('textarea'));
+    cleanup();
+    const b = mountStanding('trainer', { list: [series('sr1')], noChargeCancel: true });
+    const e = await openOn(b.host, 'Edit', 'Edit');
+    await click(e.querySelector('input[value="cancel"]'));
+    expectNotStarred(e.querySelector('textarea'));
+  });
+
+  it('the stop dialog stars the reason for a manager, and for a requester only with cancel and no no-charge right', async () => {
+    const m = mountStanding('manager', { list: [series('sr1')] });
+    expectStarred((await openOn(m.host, 'Stop', 'Stop a standing time')).querySelector('textarea'));
+    cleanup();
+    const a = mountStanding('trainer', { list: [series('sr1')] });
+    const d = await openOn(a.host, 'Stop', 'Stop a standing time');
+    await click(d.querySelector('input[value="cancel"]'));
+    expectStarred(d.querySelector('textarea'));
+    cleanup();
+    const b = mountStanding('trainer', { list: [series('sr1')], noChargeCancel: true });
+    const e = await openOn(b.host, 'Stop', 'Stop a standing time');
+    await click(e.querySelector('input[value="cancel"]'));
+    expectNotStarred(e.querySelector('textarea'));
   });
 });

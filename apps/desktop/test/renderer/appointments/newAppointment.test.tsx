@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { NewAppointmentDialog, type NewAppointmentDialogProps } from '../../../src/renderer/appointments/NewAppointmentDialog';
-import { cleanup, render, stubMatchMedia } from '../helpers';
+import { cleanup, expectNotStarred, render, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
 import { powersOf } from '../powers';
 import { chooseTypeAndStaff, dialogOf, en, installBookApi, member, must, problem, selectOption, TYPES } from './bookFixtures';
@@ -69,6 +69,16 @@ describe('the new appointment dialog', () => {
     expect(host.querySelectorAll('dialog')).toHaveLength(1);
     expect(must(tour.querySelector<HTMLInputElement>('input[type="date"]'), 'date').value).toBe('2026-10-26');
     expect(must(tour.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type').value).toBe('tour');
+  });
+
+  it('the_type_select_of_the_tour_form_has_no_star', async () => {
+    api();
+    const { host } = mountDialog();
+    await flush();
+    await chooseTypeAndStaff(host, 'T1', 'S1');
+    await selectOption(must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'tour');
+    await flush();
+    expectNotStarred(must(must(dialogOf(host, 'New tour'), 'tour dialog').querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'));
   });
 
   it('choosing_a_session_in_the_tour_form_shows_the_booking_form_on_it', async () => {

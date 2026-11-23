@@ -6,7 +6,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { DetailsForm } from '../../../src/renderer/auth/DetailsForm';
 import { en } from '../appointments/bookFixtures';
 import { installApi } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, flush, render, stubMatchMedia, typeHalfDate, typeInto } from '../helpers';
+import { buttonByText, cleanup, click, expectNotStarred, expectStarred, flush, render, stubMatchMedia, typeHalfDate, typeInto } from '../helpers';
 import { installAuth, problem } from './fakeAuth';
 
 const empty: MyDetails = { kind: 'staff', name_he: null, name_en: null, gender: null, birth_date: null, email: null, home_address: null, missing: [], locked: [] };
@@ -283,5 +283,28 @@ describe('staff details form', () => {
     await flush();
     for (const id of FIELDS) expect(byId(host, id).disabled).toBe(false);
     for (const g of ['male', 'female', 'other', 'prefer_not_to_say']) expect((byId(host, `details-gender-${g}`) as unknown as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('staff details form required marks (D503)', () => {
+  const MARKED = ['details-name-he', 'details-name-en', 'details-birth-date', 'details-email', 'details-address'];
+
+  it('stars the names, gender, birth date, email and address, not the optional photo', async () => {
+    const host = mount(empty);
+    await flush();
+    for (const id of MARKED) expectStarred(byId(host, id));
+    expect(host.querySelector('#dt-gender-label .field-required')).not.toBeNull();
+    expect(host.querySelector('[data-testid="details-photo"] .field-required')).toBeNull();
+  });
+
+  it('a locked name, gender and birth date get no star (D467)', async () => {
+    const host = mount({ ...filled, email: null, home_address: null, locked: ['name_he', 'gender', 'birth_date'] });
+    await flush();
+    expectNotStarred(byId(host, 'details-name-he'));
+    expectNotStarred(byId(host, 'details-birth-date'));
+    expect(host.querySelector('#dt-gender-label .field-required')).toBeNull();
+    expectStarred(byId(host, 'details-name-en'));
+    expectStarred(byId(host, 'details-email'));
+    expectStarred(byId(host, 'details-address'));
   });
 });

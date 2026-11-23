@@ -5,7 +5,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { Shell } from '../../../src/renderer/app/Shell';
 import { CalendarPage } from '../../../src/renderer/calendar/CalendarPage';
 import { PX_PER_HOUR, START_HOUR } from '../../../src/renderer/calendar/TimeGrid';
-import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+import { buttonByText, cleanup, click, expectNotStarred, expectStarred, render, stubMatchMedia } from '../helpers';
 import { appt, flush } from '../calendar/fakeApi';
 import {
   bookCalls,
@@ -62,6 +62,23 @@ describe('book dialog', () => {
     expect(d.querySelector('[data-time]')).toBeNull();
     expect(call.mock.calls.some((c) => c[0] === 'availability')).toBe(false);
     expect(must(buttonByText(d, 'Confirm booking'), 'book button').disabled).toBe(true);
+  });
+
+  it('the_required_fields_carry_the_red_star', async () => {
+    installBookApi();
+    const host = mountCalendar();
+    await flush();
+    const d = await openFromButton(host);
+    await flush();
+    const sel = (id: string) => must(d.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`), id);
+    expectStarred(sel('book-type'));
+    expectNotStarred(sel('book-staff'));
+    await selectOption(sel('book-type'), 'T1');
+    expectStarred(sel('book-staff'));
+    await selectOption(sel('book-staff'), 'S1');
+    await flush();
+    expect(must(d.querySelector('.member-search label'), 'member label').querySelector('.field-required')).not.toBeNull();
+    expect(must(d.querySelector('.time-picker .week-title'), 'time title').querySelector('.field-required')).not.toBeNull();
   });
 
   it('staff_is_disabled_until_a_type_is_chosen', async () => {

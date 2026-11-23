@@ -16,6 +16,7 @@ export function NameFields({
   onEn,
   shown,
   hint = true,
+  rule = 'none',
 }: {
   testIdPrefix: string;
   he: string;
@@ -25,6 +26,8 @@ export function NameFields({
   shown: Pick<NameCheck, 'heError' | 'enError' | 'missing'> | null;
   /** The "fill in at least one" line; a form where names are optional hides it. */
   hint?: boolean;
+  /** The red star (D503): 'oneOf' stars a field while the other is blank, 'both' stars both, 'none' neither. */
+  rule?: 'none' | 'oneOf' | 'both';
 }) {
   const { t } = useLocale();
   return (
@@ -36,6 +39,7 @@ export function NameFields({
         autoComplete="off"
         maxLength={NAME_MAX}
         value={he}
+        required={rule === 'both' || (rule === 'oneOf' && en.trim() === '')}
         onChange={(e) => onHe(e.target.value)}
         {...(shown?.heError ? { error: t(shown.heError) } : {})}
       />
@@ -46,6 +50,7 @@ export function NameFields({
         autoComplete="off"
         maxLength={NAME_MAX}
         value={en}
+        required={rule === 'both' || (rule === 'oneOf' && he.trim() === '')}
         onChange={(e) => onEn(e.target.value)}
         {...(shown?.enError ? { error: t(shown.enError) } : {})}
       />

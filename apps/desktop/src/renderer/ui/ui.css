@@ -107,6 +107,18 @@ svg[data-mirror='rtl']:dir(rtl) {
   margin: 0;
   color: var(--danger);
 }
+.field-required {
+  margin-inline-start: 2px;
+  color: var(--danger);
+}
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 .banner {
   display: flex;

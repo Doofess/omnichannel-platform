@@ -9,7 +9,7 @@ import { BranchDialogs, type BranchAction } from '../../../src/renderer/branch/B
 import { clearImageCache } from '../../../src/renderer/ui/imageCache';
 import { en } from '../appointments/bookFixtures';
 import { installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, flush, render, stubMatchMedia, typeInto } from '../helpers';
+import { buttonByText, cleanup, expectNotStarred, expectStarred, labelText, click, flush, render, stubMatchMedia, typeInto } from '../helpers';
 
 beforeEach(() => {
   stubMatchMedia(() => false);
@@ -74,7 +74,7 @@ function mount(action: BranchAction, info: BranchInfo, handlers: Record<string, 
 }
 
 const input = (host: ParentNode, label: string): HTMLInputElement => {
-  const l = [...host.querySelectorAll('label')].find((x) => x.textContent === label);
+  const l = [...host.querySelectorAll('label')].find((x) => labelText(x) === label);
   if (!l) throw new Error(`no field ${label}`);
   return host.querySelector<HTMLInputElement>(`#${CSS.escape(l.htmlFor)}`)!;
 };
@@ -97,6 +97,14 @@ describe('location dialog', () => {
     expect(input(host, 'Longitude').value).toBe('34.7867');
     expect(saveButton(host).disabled).toBe(false);
     expect(host.textContent).not.toContain('Short links cannot be read');
+  });
+
+  it('stars latitude and longitude, not the paste field', async () => {
+    const { host } = mount({ kind: 'editLocation' }, baseInfo);
+    await flush();
+    expectStarred(input(host, 'Latitude'));
+    expectStarred(input(host, 'Longitude'));
+    expectNotStarred(input(host, 'Paste a Google Maps link'));
   });
 
   it('a short link shows the hint', async () => {
@@ -451,9 +459,19 @@ describe('branch info dialog', () => {
     const { host } = mount({ kind: 'editInfo' }, baseInfo, { saveBranchInfo: () => baseInfo });
     await flush();
     const labels = [...host.querySelectorAll('input[type="tel"]')].map(
-      (el) => [...host.querySelectorAll('label')].find((l) => l.htmlFor === el.id)?.textContent,
+      (el) => labelText([...host.querySelectorAll('label')].find((l) => l.htmlFor === el.id)!),
     );
     expect(labels).toEqual(['WhatsApp number', 'Customer service phone']);
+  });
+
+  it('stars the address and WhatsApp fields, not customer service or the background', async () => {
+    const { host } = mount({ kind: 'editInfo' }, baseInfo, { saveBranchInfo: () => baseInfo });
+    await flush();
+    expectStarred(input(host, 'WhatsApp number'));
+    expectNotStarred(input(host, 'Customer service phone'));
+    const texts = [...host.querySelectorAll('label')].filter((l) => l.querySelector('.field-required')).length;
+    expect(texts).toBe(3);
+    expect(host.querySelector('.filedrop-label .field-required')).toBeNull();
   });
 
   it('without a new background the field is left out, and typed phones become E.164', async () => {

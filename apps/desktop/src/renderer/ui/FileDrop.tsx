@@ -4,6 +4,7 @@ import { useBridge, useT } from '../app/Providers';
 import { MAX_INPUT_BYTES, type Chosen, type FileKind } from '../../shared/bridge';
 import { Banner } from './Banner';
 import { Button } from './Button';
+import { RequiredMark } from './RequiredMark';
 import { useMediaFailureText } from './useUpload';
 import './ui.css';
 
@@ -20,6 +21,7 @@ export function FileDrop({
   current,
   onChosen,
   disabled = false,
+  required = false,
 }: {
   kind: FileKind;
   label: string;
@@ -27,6 +29,8 @@ export function FileDrop({
   current?: ReactNode;
   onChosen(chosen: Chosen): void;
   disabled?: boolean;
+  /** The red star on the label (D503); none while the drop is disabled. */
+  required?: boolean;
 }) {
   const bridge = useBridge();
   const t = useT();
@@ -87,6 +91,7 @@ export function FileDrop({
     <div className="filedrop" role="group" aria-labelledby={labelId}>
       <span id={labelId} className="filedrop-label">
         {label}
+        {required && !disabled ? <RequiredMark /> : null}
       </span>
       {current ? <div className="filedrop-current">{current}</div> : null}
       <div

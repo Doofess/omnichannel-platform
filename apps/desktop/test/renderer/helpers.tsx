@@ -106,3 +106,35 @@ export function buttonByText(host: ParentNode, text: string): HTMLButtonElement 
 export function buttonByLabel(host: ParentNode, label: string): HTMLButtonElement | null {
   return host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 }
+
+function labelOf(control: HTMLElement): HTMLElement | null {
+  if (control.id) {
+    const byFor = control.ownerDocument.querySelector<HTMLElement>(`label[for="${control.id}"]`);
+    if (byFor) return byFor;
+  }
+  const wrapping = control.closest('label');
+  if (wrapping) return wrapping;
+  const ids = control.getAttribute('aria-labelledby');
+  return ids ? control.ownerDocument.getElementById(ids.split(' ')[0]!) : null;
+}
+
+/** The control's label holds the red required star (D503). */
+export function expectStarred(control: HTMLElement | null | undefined): void {
+  if (!control) throw new Error('expectStarred: control not found');
+  const label = labelOf(control);
+  if (!label) throw new Error('expectStarred: control has no label');
+  if (!label.querySelector('.field-required')) throw new Error(`expectStarred: no star in "${label.textContent}"`);
+}
+
+export function expectNotStarred(control: HTMLElement | null | undefined): void {
+  if (!control) throw new Error('expectNotStarred: control not found');
+  const label = labelOf(control);
+  if (label?.querySelector('.field-required')) throw new Error(`expectNotStarred: star in "${label.textContent}"`);
+}
+
+/** A label's own text without the required mark (D503): the star and its hidden "Required field". */
+export function labelText(label: Element): string {
+  const copy = label.cloneNode(true) as Element;
+  copy.querySelectorAll('.field-required, .visually-hidden').forEach((n) => n.remove());
+  return copy.textContent ?? '';
+}

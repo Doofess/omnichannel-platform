@@ -9,7 +9,7 @@ import { renderPdfPage1 } from '../../../src/renderer/pdf/renderPreview';
 import { clearImageCache } from '../../../src/renderer/ui/imageCache';
 import { en } from '../appointments/bookFixtures';
 import { installApi } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, flush, render, stubMatchMedia, typeInto } from '../helpers';
+import { buttonByText, cleanup, click, expectNotStarred, expectStarred, flush, render, stubMatchMedia, typeInto } from '../helpers';
 
 vi.mock('../../../src/renderer/pdf/renderPreview', async (orig) => ({ ...(await orig<object>()), renderPdfPage1: vi.fn() }));
 
@@ -339,5 +339,42 @@ describe('card editor on the owner own card in a role without a team card', () =
       expect(labels(host).some((l) => l.startsWith('Background')), role).toBe(true);
       cleanup();
     }
+  });
+});
+
+describe('card editor required marks', () => {
+  it('a manager editing a card: the reason is starred, the bio is not', async () => {
+    const host = mount(card({ staff_id: 'S9', display_name: 'Noa' }), { kind: 'editCard', staffId: 'S9' }, 'manager');
+    expectStarred(host.querySelector('[data-testid="reason-input"]') as HTMLElement);
+    expectNotStarred(host.querySelector('textarea'));
+  });
+
+  it('the owner has no reason field; the photo drop is not starred', async () => {
+    const host = mount(card());
+    expect(host.querySelector('[data-testid="reason-input"]')).toBeNull();
+    expect(group(host, 'Photo').querySelector('.field-required')).toBeNull();
+  });
+
+  it('the certificate rename field is starred', async () => {
+    const host = mount(card({ certificates: [cert('c1', 1)] }));
+    await click(buttonByText(host, 'Rename'));
+    const field = host.querySelector('.ce-rename input') as HTMLElement;
+    expect(field).not.toBeNull();
+    expectStarred(field);
+  });
+
+  it('the certificate drop is starred and the name field is starred once a file is picked', async () => {
+    media.choose.mockResolvedValue({ ok: true, data: { file: prepared('tok-cfile'), preview: prepared('tok-cprev'), pdf: null } });
+    const host = mount(card());
+    await click(buttonByText(host, 'Add certificate'));
+    expect(group(host, 'Certificate').querySelector('.field-required')).not.toBeNull();
+    await chooseFor(host, 'Certificate');
+    await flush(6);
+    expectStarred(host.querySelector('[data-testid="cert-title"]') as HTMLElement);
+  });
+
+  it('the visibility dialog reason is starred', async () => {
+    const host = mount(card({ certificates: [cert('c1', 1)] }), { kind: 'manageVisibility', staffId: 'S1' }, 'manager');
+    expectStarred(host.querySelector('[data-testid="reason-input"]') as HTMLElement);
   });
 });

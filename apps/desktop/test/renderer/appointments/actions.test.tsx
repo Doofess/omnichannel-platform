@@ -5,7 +5,7 @@ import { requestPowers } from '@omni/client-core/requests';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { ColourDialog } from '../../../src/renderer/appointments/ColourDialog';
 import { MoveDialog } from '../../../src/renderer/appointments/MoveDialog';
-import { buttonByLabel, buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+import { buttonByLabel, buttonByText, cleanup, click, expectStarred, render, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
 import { booked, dialogOf, en, installBookApi, mountCalendar, must, problem } from './bookFixtures';
 
@@ -108,6 +108,13 @@ describe('details pane actions', () => {
       await flush();
       return { call, host, d: dlg(host, 'Move appointment') };
     };
+
+    it('stars the time and the reason and has no new-trainer legend', async () => {
+      const { d } = await open();
+      expect(must(d.querySelector('.time-picker .week-title'), 'time title').querySelector('.field-required')).not.toBeNull();
+      expectStarred(must(reasonOf(d), 'reason'));
+      expect(d.querySelector('legend')).toBeNull();
+    });
 
     it('needs a reason; confirm sends MoveBody with expected_version from the re-read and confirmed: true', async () => {
       const { call, host, d } = await open({ moveAppointment: () => fresh({ version: 8 }) });
@@ -254,6 +261,15 @@ describe('details pane actions', () => {
       return { call, host, d: dlg(host, 'Hand off to another trainer') };
     };
 
+    it('stars the new-trainer legend, the time and the reason', async () => {
+      const { d } = await open();
+      expect(must(d.querySelector('fieldset legend'), 'legend').querySelector('.field-required')).not.toBeNull();
+      await click(must(d.querySelector('[data-trainer="S2"]'), 'trainer chip'));
+      await flush();
+      expect(must(d.querySelector('.time-picker .week-title'), 'time title').querySelector('.field-required')).not.toBeNull();
+      expectStarred(must(reasonOf(d), 'reason'));
+    });
+
     it('lists other trainers only, needs a reason and a confirmation, and sends provider_staff_id (D136)', async () => {
       const { call, host, d } = await open({ moveAppointment: () => fresh({ version: 8 }) });
       expect([...d.querySelectorAll('[data-trainer]')].map((b) => b.textContent)).toEqual(['Eli Trainer']);
@@ -300,6 +316,11 @@ describe('details pane actions', () => {
       await flush();
       return { call, host, d: dlg(host, 'Change duration') };
     };
+
+    it('stars the reason', async () => {
+      const { d } = await open();
+      expectStarred(must(reasonOf(d), 'reason'));
+    });
 
     it('offers 15-minute steps and sends DurationBody', async () => {
       const { call, host, d } = await open({ changeDuration: () => fresh({ version: 8, duration_minutes: 75 }) });
@@ -355,6 +376,11 @@ describe('details pane actions', () => {
       await flush();
       return { call, host, d: dlg(host, 'Cancel appointment') };
     };
+
+    it('stars the reason', async () => {
+      const { d } = await open();
+      expectStarred(must(reasonOf(d), 'reason'));
+    });
 
     it('needs a reason; a workout kind shows return_credit on by default; it sends CancelBody', async () => {
       const { call, host, d } = await open({}, { cancelAppointment: () => fresh({ version: 8, status: 'cancelled' }) });

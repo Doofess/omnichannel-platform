@@ -248,6 +248,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
                 />
                 <TextField
                   label={t('staff.phone')}
+                  required
                   type="tel"
                   dir="ltr"
                   autoComplete="off"
@@ -263,7 +264,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
             ) : (
               <p className="st-person">{person}</p>
             )}
-            <RoleChips label={t('staff.roles')} shown={shown} selected={selected} locked={locked} onToggle={toggle} />
+            <RoleChips required label={t('staff.roles')} shown={shown} selected={selected} locked={locked} onToggle={toggle} />
             {mode === 'add' && rolesError ? <p className="field-error">{t('staff.rolesRequired')}</p> : null}
             {mode !== 'add' ? (
               <TextArea

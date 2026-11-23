@@ -147,6 +147,7 @@ export function VisibilityDialog({
         <div ref={reasonBox}>
           <TextField
             label={t('visibility.reason')}
+            required
             value={reason}
             maxLength={500}
             data-testid="reason-input"

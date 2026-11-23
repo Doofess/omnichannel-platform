@@ -1,4 +1,5 @@
 import { useId, type Ref, type TextareaHTMLAttributes } from 'react';
+import { RequiredMark } from './RequiredMark';
 import './ui.css';
 
 /** A labelled multi-line field for a reason: the contract trims it to 1-500 characters. */
@@ -27,6 +28,7 @@ export function TextArea({
     <div className="field">
       <label htmlFor={id} className="field-label">
         {label}
+        {required && !rest.disabled ? <RequiredMark /> : null}
       </label>
       <textarea
         {...rest}
