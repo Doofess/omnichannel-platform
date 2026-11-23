@@ -1,5 +1,6 @@
 import type { StringKey } from '@omni/strings';
 import { useLocale } from '../app/Providers';
+import { RequiredMark } from '../ui/RequiredMark';
 import '../appointments/appointments.css';
 import './staff.css';
 
@@ -13,17 +14,23 @@ export function RoleChips({
   selected,
   locked = [],
   onToggle,
+  required,
 }: {
   label: string;
   shown: readonly string[];
   selected: readonly string[];
   locked?: readonly string[];
   onToggle: (role: string) => void;
+  /** The red star on the label (D503). */
+  required?: boolean;
 }) {
   const { t, tAbout } = useLocale();
   return (
     <div className="st-choice" role="group" aria-label={label}>
-      <p className="appt-lead">{label}</p>
+      <p className="appt-lead">
+        {label}
+        {required ? <RequiredMark /> : null}
+      </p>
       <div className="chip-row">
         {shown.map((r) => {
           const isLocked = locked.includes(r);

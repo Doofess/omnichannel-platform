@@ -189,6 +189,7 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
             onValueChange = model::setReason,
             label = str(K.CARD_EDIT_REASON),
             modifier = Modifier.testTag("reason-input"),
+            required = true,
             maxLength = REASON_MAX,
             error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
             enabled = !state.busy,

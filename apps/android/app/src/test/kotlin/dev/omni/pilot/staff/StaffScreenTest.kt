@@ -1,5 +1,7 @@
 package dev.omni.pilot.staff
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -537,5 +539,28 @@ class StaffScreenTest {
         tap("staff-move-cancel")
         rule.waitUntil(5_000) { !exists("staff-move-dialog") }
         assertEquals(1, fake.requestsTo("PUT", accessUrl).size)
+    }
+
+    @Test fun `add stars the phone and the roles, and not the names`() {
+        fake.on("GET", STAFF, list)
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-add") }
+        tap("staff-add")
+        rule.waitUntil(5_000) { exists("staff-dialog") }
+        rule.onNodeWithTag("staff-phone", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("staff-roles-label", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("staff-name-he", useUnmergedTree = true).assertNotStarred()
+        rule.onNodeWithTag("staff-name-en", useUnmergedTree = true).assertNotStarred()
+    }
+
+    @Test fun `change roles stars the roles and the reason`() {
+        fake.on("GET", STAFF, list)
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-roles").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-dialog") }
+        rule.onNodeWithTag("staff-roles-label", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("staff-reason", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("staff-person", useUnmergedTree = true).assertNotStarred()
     }
 }

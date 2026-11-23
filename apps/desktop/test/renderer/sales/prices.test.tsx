@@ -8,7 +8,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { SalesPage } from '../../../src/renderer/sales/SalesPage';
 import { en, must } from '../appointments/bookFixtures';
 import { installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
+import { buttonByText, cleanup, expectStarred, labelText, click, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
 
 beforeEach(() => {
   setNavigatorLanguage('en-US');
@@ -59,7 +59,7 @@ const row = (host: ParentNode, id: string) => must(host.querySelector<HTMLElemen
 const dialog = (host: ParentNode) => must(host.querySelector<HTMLElement>('dialog[aria-label]:not(.feedback)'), 'window');
 const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
 const field = (scope: ParentNode, label: string) => {
-  const l = [...scope.querySelectorAll('label')].find((x) => x.textContent === label);
+  const l = [...scope.querySelectorAll('label')].find((x) => labelText(x) === label);
   return must(l ? scope.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(l.htmlFor)}`) : null, `field ${label}`);
 };
 async function typeText(el: HTMLTextAreaElement | HTMLInputElement, value: string) {
@@ -111,6 +111,15 @@ describe('list and gates', () => {
 });
 
 describe('change', () => {
+  it('stars the price and the reason', async () => {
+    const { host } = mount(CHAIN_ADMIN);
+    await ready(host);
+    await click(tag(row(host, 'p1'), 'price-change'));
+    const w = dialog(host);
+    expectStarred(field(w, 'Price (₪)'));
+    expectStarred(field(w, 'Reason'));
+  });
+
   it('refuses abc and a blank reason, with no request', async () => {
     const { host, call } = mount(CHAIN_ADMIN, { updatePrice: () => entry('p1', 'personal', 12, 2, 120000, 2) });
     await ready(host);
@@ -178,6 +187,15 @@ describe('change', () => {
 });
 
 describe('retire', () => {
+  it('stars the reason and has no price field', async () => {
+    const { host } = mount(CHAIN_ADMIN);
+    await ready(host);
+    await click(tag(row(host, 'p1'), 'price-retire'));
+    const w = dialog(host);
+    expectStarred(field(w, 'Reason'));
+    expect([...w.querySelectorAll('label')].some((l) => labelText(l) === 'Price (₪)')).toBe(false);
+  });
+
   it('asks for a reason, confirms the removal, then sends reason and version', async () => {
     const { host, call } = mount(CHAIN_ADMIN, { retirePrice: () => entry('p1', 'personal', 12, 2, 108000, 2) });
     await ready(host);
@@ -224,6 +242,15 @@ describe('add', () => {
     await typeText(field(w, 'Reason'), 'New offer');
     return w;
   }
+
+  it('stars the price and the reason', async () => {
+    const { host } = mount(CHAIN_ADMIN);
+    await ready(host);
+    await click(tag(host, 'price-add'));
+    const w = dialog(host);
+    expectStarred(field(w, 'Price (₪)'));
+    expectStarred(field(w, 'Reason'));
+  });
 
   it('a live triple shows the hint and keeps Continue off; a free one clears it', async () => {
     const { host } = mount(CHAIN_ADMIN);

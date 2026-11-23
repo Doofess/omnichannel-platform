@@ -1,5 +1,7 @@
 package dev.omni.pilot.members
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -103,5 +105,12 @@ class AddPackageLinkTest {
         rule.waitUntil(5_000) { exists("package-link-error") }
         assertTrue(exists("package-link-dialog"))
         assertEquals(0, done)
+    }
+
+    @Test fun `the partner search field carries the star while a couples sale has no linked partner`() {
+        show()
+        rule.onNodeWithTag("member-search", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("package-partner-note", useUnmergedTree = true).assertNotStarred()
+        rule.onNodeWithTag("package-price-label", useUnmergedTree = true).assertStarred()
     }
 }

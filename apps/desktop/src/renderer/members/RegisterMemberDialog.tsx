@@ -312,6 +312,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
             />
             <TextField
               label={t('staff.phone')}
+              required
               data-testid="register-phone"
               type="tel"
               dir="ltr"
@@ -334,6 +335,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
             />
             <TextField
               label={t('memberAdmin.clientNumber')}
+              required
               data-testid="register-client"
               dir="ltr"
               autoComplete="off"

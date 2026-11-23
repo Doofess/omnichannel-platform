@@ -119,6 +119,7 @@ export function CertificateEditor({
           {picked.thumb ? <img className="ce-certpreview" data-testid="cert-preview" src={picked.thumb} alt="" /> : null}
           <TextField
             label={t('certificate.titleLabel')}
+            required
             value={title}
             maxLength={PROFILE_LIMITS.certificateTitleMax}
             data-testid="cert-title"
@@ -126,7 +127,7 @@ export function CertificateEditor({
           />
         </>
       ) : null}
-      <FileDrop kind="certificate" label={t('certificate.title')} onChosen={(c) => void onChosen(c)} disabled={working} />
+      <FileDrop required kind="certificate" label={t('certificate.title')} onChosen={(c) => void onChosen(c)} disabled={working} />
       <div className="ce-row">
         {picked ? (
           <Button variant="primary" busy={working} disabled={!titleOk} onClick={() => void submit()} data-testid="cert-save">

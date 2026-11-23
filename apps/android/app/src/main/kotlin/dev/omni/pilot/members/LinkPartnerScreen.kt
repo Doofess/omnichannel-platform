@@ -68,6 +68,7 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
                 Text(str(K.PARTNER_CHOOSE), color = c.text)
                 MutedText(str(K.PARTNER_SAME_TRAINER))
                 MemberSearch(
+                    required = true,
                     text = search.text,
                     results = search.results,
                     searched = search.searched,

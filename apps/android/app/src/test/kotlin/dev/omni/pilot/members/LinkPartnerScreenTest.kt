@@ -1,5 +1,7 @@
 package dev.omni.pilot.members
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -126,5 +128,10 @@ class LinkPartnerScreenTest {
         hold.release()
         rule.waitUntil(5_000) { MemberChanges.version.value > before }
         assertEquals(1, fake.requestsTo("POST", couples).size)
+    }
+
+    @Test fun `the partner search field is starred`() {
+        show()
+        rule.onNodeWithTag("member-search", useUnmergedTree = true).assertStarred()
     }
 }

@@ -18,6 +18,8 @@ export const he: Record<StringKey, HeEntry> = {
   'common.continue': 'המשך',
   'common.back': 'חזרה',
   'common.choose': 'בחירה',
+  'common.chooseDate': 'בחירת תאריך',
+  'common.requiredField': 'שדה חובה',
   'common.loading': 'טוען…',
   'common.networkError': g(
     'אין חיבור לאינטרנט. בדוק את החיבור ונסה שוב.',
@@ -707,7 +709,7 @@ export const he: Record<StringKey, HeEntry> = {
   'branchEdit.addressHe': 'כתובת בעברית',
   'branchEdit.addressEn': 'כתובת באנגלית',
   'branchEdit.servicePhone': 'טלפון שירות לקוחות',
-  'branchEdit.whatsappPhone': 'מספר וואטסאפ (חובה)',
+  'branchEdit.whatsappPhone': 'מספר וואטסאפ',
   'branchEdit.phoneInvalid': g(
     'הקלד מספר טלפון תקין, למשל 050-1234567.',
     'הקלידי מספר טלפון תקין, למשל 050-1234567.',

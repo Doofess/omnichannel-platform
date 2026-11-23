@@ -16,6 +16,7 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.NameFields
+import dev.omni.pilot.ui.NameRule
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.glass.OmniDialog
 
@@ -39,7 +40,7 @@ fun EditNamesDialog(model: EditNamesModel, onDone: () -> Unit, onDismiss: () -> 
             s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("edit-names-error")) }
             NameFields(
                 prefix = "edit-names", nameHe = s.nameHe, nameEn = s.nameEn, heError = s.heError, enError = s.enError, missing = s.missing,
-                onHe = model::setNameHe, onEn = model::setNameEn,
+                onHe = model::setNameHe, onEn = model::setNameEn, rule = NameRule.OneOf,
             )
             GenderBirthFields(
                 prefix = "edit-details", gender = s.gender, birthDate = s.birthDate, birthError = s.birthError,

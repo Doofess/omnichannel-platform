@@ -86,7 +86,7 @@ class StopSeriesModel(
      * Whether this press needs a reason: `availability.manage_any` always; and any role without `credits.cancel_no_charge` that cancels the
      * booked sessions, because each one files a no-charge request the API wants a reason for (D311).
      */
-    private fun needsReason(booked: String): Boolean = needsManagerReason || (booked == "cancel" && !acting.noChargeCancel)
+    fun needsReason(booked: String): Boolean = needsManagerReason || (booked == "cancel" && !acting.noChargeCancel)
 
     /** True once the series is missing or no longer active (someone else stopped it) and this window has no answer to show. */
     val gone: Boolean

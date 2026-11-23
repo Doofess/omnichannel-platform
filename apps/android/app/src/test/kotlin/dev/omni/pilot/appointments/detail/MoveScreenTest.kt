@@ -1,5 +1,7 @@
 package dev.omni.pilot.appointments.detail
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import org.robolectric.shadows.ShadowDialog
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -138,5 +140,19 @@ class MoveScreenTest {
         rule.setOmni { MoveScreen(vm, onDone = {}) }
         rule.waitUntil(5_000) { exists("time-$mon9") }
         rule.onNodeWithTag("move-back").assertDoesNotExist()
+    }
+
+    @Test fun `the time and the reason are starred, the week header is not`() {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        val vm = MoveViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1",
+            today = { LocalDate.of(2026, 11, 1) },
+        )
+        rule.setOmni { MoveScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("time-$mon9") }
+        rule.onNodeWithTag("move-choose-time", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("move-reason", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("week-header", useUnmergedTree = true).assertNotStarred()
     }
 }

@@ -7,7 +7,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { dialogOf, en, member, must, PROVIDERS, problem, TYPES } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
+import { buttonByText, cleanup, expectStarred, labelText, click, render, stubMatchMedia, typeInto } from '../helpers';
 
 // A free workout on the member page: a manager gives it, a trainer asks for it (plan 34, D308; the phone's FreeWorkoutSheet).
 beforeEach(() => {
@@ -52,7 +52,7 @@ const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.call
 const dlg = (host: ParentNode, title: string) => must(dialogOf(host, title), `dialog ${title}`);
 const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
 const field = (scope: ParentNode, label: string) => {
-  const l = [...scope.querySelectorAll('label')].find((x) => x.textContent === label);
+  const l = [...scope.querySelectorAll('label')].find((x) => labelText(x) === label);
   return must(l?.control as HTMLInputElement | null | undefined, `field ${label}`);
 };
 async function typeArea(el: Element | null, value: string) {
@@ -115,6 +115,12 @@ describe('give', () => {
     expect(d.textContent).toContain('Please write a reason');
     expect(dialogOf(host, 'Add a free workout')).toBeNull();
     expect(calls(call, 'giveFreeWorkout')).toHaveLength(0);
+  });
+
+  it('stars the reason (D503)', async () => {
+    const { host } = mount('manager', GIVE);
+    const d = await open(host, 'Free workout', 'Free workout');
+    expectStarred(d.querySelector('textarea'));
   });
 
   it('asks in a centred window naming the member, then sends kind, reason and the member version, and ends with the summary', async () => {

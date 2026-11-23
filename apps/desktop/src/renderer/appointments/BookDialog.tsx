@@ -378,6 +378,7 @@ function BookForm({
               {ownStaffId !== null ? (
                 <div className="book-group">
                   <MemberSearch
+                    required
                     branchId={branchId}
                     role={role}
                     value={member}
@@ -394,13 +395,13 @@ function BookForm({
               ) : null}
               {noTypeUsable ? <Banner tone="info">{codeText(noCreditCode(member.credit))}</Banner> : null}
               {typeEntries.length > 1 ? (
-                <ChoiceSelect label={t('appointments.typeLabel')} testId="book-type" value={type?.id ?? ''} options={typeEntries} onPick={pickType} />
+                <ChoiceSelect required label={t('appointments.typeLabel')} testId="book-type" value={type?.id ?? ''} options={typeEntries} onPick={pickType} />
               ) : type ? (
                 <p className="book-meta">{typeName(type)}</p>
               ) : null}
             </>
           ) : typeEntries.length > 1 ? (
-            <ChoiceSelect label={t('appointments.typeLabel')} testId="book-type" value={type?.id ?? ''} options={typeEntries} onPick={pickType} />
+            <ChoiceSelect required label={t('appointments.typeLabel')} testId="book-type" value={type?.id ?? ''} options={typeEntries} onPick={pickType} />
           ) : type ? (
             <p className="book-meta">{typeName(type)}</p>
           ) : null}
@@ -409,6 +410,7 @@ function BookForm({
             <p className="book-meta">{candidates[0]!.display_name}</p>
           ) : ready ? (
             <ChoiceSelect
+              required
               label={t('appointments.staffLabel')}
               testId="book-staff"
               value={providerId ?? ''}
@@ -431,6 +433,7 @@ function BookForm({
               </p>
             ) : null}
             <MemberSearch
+              required
               branchId={branchId}
               role={role}
               value={member}
@@ -453,6 +456,7 @@ function BookForm({
 
           {type && providerId ? (
             <TimePicker
+              required
               key={pickerKey}
               branchId={branchId}
               role={role}

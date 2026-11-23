@@ -58,7 +58,7 @@ fun ActivityDialog(model: ActivityModel, member: Member, onDone: () -> Unit, onD
                 label = str(K.STAFF_REASON),
                 error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
                 multiline = true, maxLength = 500,
-                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("activity-reason"),
+                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("activity-reason"), required = true,
             )
             OmniButton(str(K.STAFF_CONFIRM), onClick = model::submit, busy = s.busy, modifier = Modifier.testTag("activity-confirm"))
         }

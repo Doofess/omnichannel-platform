@@ -4,7 +4,7 @@ import type { Tour } from '@omni/api-contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { DeskPage } from '../../../src/renderer/desk/DeskPage';
-import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
+import { buttonByText, cleanup, click, expectNotStarred, expectStarred, render, stubMatchMedia, typeInto } from '../helpers';
 import { chooseView } from '../calendar/viewsFixtures';
 import { flush } from '../calendar/fakeApi';
 import { powersOf } from '../powers';
@@ -444,6 +444,14 @@ describe('the tour detail', () => {
     expect(dialog()?.querySelector('input[type="tel"]')).toBeNull();
   });
 
+  it('the edit window stars the guest name and phone, not the time', async () => {
+    const { pane } = await openDetail(tour({ allowed_actions: ['move', 'edit_guest'] }));
+    await openEdit(pane());
+    expectStarred(field('input[data-tour-name]'));
+    expectStarred(field('input[type="tel"]'));
+    expectNotStarred(field('input[type="time"]'));
+  });
+
   it('edit_guest without move: only the name and phone', async () => {
     const { pane } = await openDetail(tour({ allowed_actions: ['edit_guest'] }));
     await openEdit(pane());
@@ -605,12 +613,25 @@ describe('the tour detail', () => {
     expect(key(callsOf(live.call, 'editTourGuest')[0]!)).not.toBe(key(moves[0]!));
   });
 
+  it('the cancel window stars the reason choice, not the note', async () => {
+    const { pane } = await openDetail(tour());
+    await click(must(buttonByText(pane(), 'Cancel tour'), 'cancel'));
+    expect(must(dialog()?.querySelector('[data-testid="tour-reason-label"]'), 'reason label').querySelector('.field-required')).not.toBeNull();
+    await click(must(dialog()!.querySelector<HTMLInputElement>('input[value="other"]'), 'other'));
+    expectNotStarred(must(dialog()?.querySelector<HTMLTextAreaElement>('textarea'), 'note'));
+  });
+
   it('cancel needs a reason, and the note field shows only for Other', async () => {
     const { call, pane } = await openDetail(tour(), { cancelTour: () => tour({ status: 'cancelled', cancel_reason: 'other', allowed_actions: [] }) });
     await click(must(buttonByText(pane(), 'Cancel tour'), 'cancel'));
     const confirm = () => must(buttonByText(dialog()!, 'Confirm cancellation'), 'confirm');
     expect(confirm().disabled).toBe(true);
     expect(dialog()?.querySelector('textarea')).toBeNull();
+    // The reason choice is required (D503): its own label holds the star and names the group; the question line has none.
+    const reasonLabel = must(dialog()?.querySelector<HTMLElement>('[data-testid="tour-reason-label"]'), 'reason label');
+    expect(reasonLabel.querySelector('.field-required')).not.toBeNull();
+    expect(dialog()?.querySelector('[role="radiogroup"]')?.getAttribute('aria-labelledby')).toBe(reasonLabel.id);
+    expect(dialog()?.querySelector('.appt-lead .field-required')).toBeNull();
     await click(must(dialog()!.querySelector<HTMLInputElement>('input[value="guest_no_answer"]'), 'no answer'));
     expect(dialog()?.querySelector('textarea')).toBeNull();
     await click(must(dialog()!.querySelector<HTMLInputElement>('input[value="other"]'), 'other'));
@@ -906,6 +927,29 @@ describe('the desk page', () => {
 });
 
 describe('the New tour dialog, type and giver fields', () => {
+  it('the_required_fields_are_starred_and_the_optional_ones_are_not', async () => {
+    serve({ handlers: { bookTour: () => tour() } });
+    const host = mount('manager', 'M1');
+    await settle();
+    await open(host);
+    expectStarred(field('input[data-tour-name]'));
+    expectStarred(field('input[type="tel"]'));
+    expectStarred(must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver'));
+    expectNotStarred(must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'));
+    expectNotStarred(field('input[type="date"]'));
+    expectNotStarred(field('input[type="time"]'));
+  });
+
+  it('a_giver_select_with_nobody_to_choose_has_no_star', async () => {
+    serve({ handlers: { tourGivers: () => [] } });
+    const host = mount('manager', 'M1');
+    await settle();
+    await open(host);
+    const giver = must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver');
+    expect(giver.disabled).toBe(true);
+    expectNotStarred(giver);
+  });
+
   it('the_giver_select_is_under_the_type_field', async () => {
     serve({ handlers: { bookTour: () => tour() } });
     const host = mount('manager', 'M1');

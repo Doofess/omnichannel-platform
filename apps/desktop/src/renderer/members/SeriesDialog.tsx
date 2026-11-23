@@ -11,6 +11,7 @@ import { memberTypeOptions, type TypeBlock } from '../appointments/choices';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { RequiredMark } from '../ui/RequiredMark';
 import { TextArea } from '../ui/TextArea';
 import { changeSeries, createSeries, stopSeries, type ActingRole } from './api';
 import { useSummaryLines } from './standingText';
@@ -84,8 +85,11 @@ function ReasonField({
   onChange,
   missing,
   fieldRef,
+  required,
 }: {
   always: boolean;
+  /** The form's own rule (needsReason): the red star only while it refuses a send without one. */
+  required: boolean;
   value: string;
   onChange: (v: string) => void;
   missing: boolean;
@@ -94,7 +98,7 @@ function ReasonField({
   const { t } = useLocale();
   return (
     <>
-      <TextArea ref={fieldRef} label={t('appointments.reason')} value={value} onChange={onChange} {...(missing ? { error: t('common.reasonRequired') } : {})} />
+      <TextArea ref={fieldRef} label={t('appointments.reason')} value={value} onChange={onChange} required={required} {...(missing ? { error: t('common.reasonRequired') } : {})} />
       {always ? <p className="appt-note">{t('standing.managerReason')}</p> : null}
     </>
   );
@@ -272,7 +276,10 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
         <p className="book-label">{t('standing.slots')}</p>
         {rows.map((r, i) => (
           <fieldset key={i} className="book-group series-slot" data-testid={`slot-${i}`}>
-            <legend>{t('standing.slotTitle', { n: i + 1 })}</legend>
+            <legend>
+              {t('standing.slotTitle', { n: i + 1 })}
+              <RequiredMark />
+            </legend>
             <div className="chip-row">
               {WEEKDAYS.map((d) => (
                 <button key={d} type="button" className="chip" aria-pressed={r.weekday === d} onClick={() => patch(i, { weekday: d })}>
@@ -316,6 +323,7 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
         {mode === 'change' ? <BookedChoice value={booked} onChange={setBooked} disabled={pending} /> : null}
         <ReasonField
           always={staff.managesAvailability}
+          required={needsReason(staff, mode === 'change' ? booked : null, noChargeCancel)}
           value={reason}
           onChange={(v) => {
             setReason(v);
@@ -405,6 +413,7 @@ export function StopSeriesDialog({ series, ...rest }: Common & { series: Standin
         <BookedChoice value={booked} onChange={setBooked} disabled={pending} />
         <ReasonField
           always={staff.managesAvailability}
+          required={needsReason(staff, booked, noChargeCancel)}
           value={reason}
           onChange={(v) => {
             setReason(v);

@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.AppIcons
-import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.requiredLabel
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
@@ -57,15 +58,16 @@ private const val OPTIONS_ABOVE = 2
  * Tags: [testTag] for the field; `time-dialog`; `time-<HH:mm>` for each option.
  */
 @Composable
-fun TimeField(value: String?, onPick: (String) -> Unit, label: String, testTag: String, modifier: Modifier = Modifier) {
+fun TimeField(value: String?, onPick: (String) -> Unit, label: String, testTag: String, modifier: Modifier = Modifier, required: Boolean = false) {
     val c = LocalOmniColors.current
     var open by rememberSaveable { mutableStateOf(false) }
+    val spoken = str(K.COMMON_REQUIRED_FIELD)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // The label is part of the field's one spoken name ("Start time, 19:00, button"), so it is not read on its own.
-        MutedText(label, Modifier.clearAndSetSemantics {})
+        Text(requiredLabel(label, required), Modifier.clearAndSetSemantics {}, color = c.muted, style = MaterialTheme.typography.bodyMedium)
         Surface(
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = OPTION_HEIGHT)
-                .semantics(mergeDescendants = true) { contentDescription = label }
+                .semantics(mergeDescendants = true) { contentDescription = if (required) "$label, $spoken" else label }
                 .clickable(role = Role.Button, onClick = { open = true })
                 .testTag(testTag),
             shape = RoundedCornerShape(12.dp),

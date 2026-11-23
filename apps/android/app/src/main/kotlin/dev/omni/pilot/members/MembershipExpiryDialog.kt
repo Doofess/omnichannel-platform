@@ -69,7 +69,7 @@ fun MembershipExpiryDialog(model: MembershipExpiryModel, member: Member, onDone:
                 label = str(K.STAFF_REASON),
                 error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
                 multiline = true, maxLength = 500,
-                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("expiry-reason"),
+                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("expiry-reason"), required = true,
             )
             OmniButton(str(K.STAFF_CONFIRM), onClick = model::submit, busy = s.busy, modifier = Modifier.testTag("expiry-confirm"))
         }

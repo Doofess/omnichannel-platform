@@ -35,6 +35,7 @@ export function GuestFields({
       <TextField
         ref={nameRef}
         label={t('tours.guestName')}
+        required
         value={name}
         maxLength={80}
         autoComplete="off"
@@ -44,6 +45,7 @@ export function GuestFields({
       <TextField
         ref={phoneRef}
         label={t('tours.guestPhone')}
+        required
         type="tel"
         dir="ltr"
         inputMode="tel"

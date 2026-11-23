@@ -57,7 +57,7 @@ fun CancelDialog(
                 onValueChange = onReason,
                 label = str(K.APPOINTMENTS_REASON),
                 error = if (form.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
-                modifier = Modifier.testTag("cancel-reason"),
+                modifier = Modifier.testTag("cancel-reason"), required = true,
             )
             if (appt.canReturnCredit(noChargeCancel)) {
                 val label = str(if (appt.provider.kind == AppointmentProviderKind.CONSULTANT) K.APPOINTMENTS_RETURN_COUNSELLING else K.APPOINTMENTS_RETURN_CREDIT)

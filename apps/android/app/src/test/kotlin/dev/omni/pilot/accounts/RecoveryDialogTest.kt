@@ -1,5 +1,7 @@
 package dev.omni.pilot.accounts
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -106,5 +108,12 @@ class RecoveryDialogTest {
         tap("recovery-confirm")
         rule.waitUntil(5_000) { done == 1 }
         assertEquals(K.RECOVERY_DONE, Feedback.message.value)
+    }
+
+    @Test fun `the new phone and the reason are starred, the ID checked tick is not`() {
+        show()
+        rule.onNodeWithTag("recovery-phone", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("recovery-reason", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("recovery-id-checked", useUnmergedTree = true).assertNotStarred()
     }
 }

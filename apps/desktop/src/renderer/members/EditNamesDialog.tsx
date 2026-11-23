@@ -156,6 +156,7 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
           onHe={(v) => (setNameHe(v), setShown(null))}
           onEn={(v) => (setNameEn(v), setShown(null))}
           shown={shown}
+          rule="oneOf"
         />
         <GenderBirthFields
           testIdPrefix="edit-details"

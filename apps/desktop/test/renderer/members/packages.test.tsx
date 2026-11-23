@@ -7,7 +7,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { dialogOf, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
+import { buttonByText, cleanup, expectNotStarred, expectStarred, labelText, click, render, stubMatchMedia, typeInto } from '../helpers';
 
 // Add a package and extend an expiry: the phone's AddPackageSheet and ExtendExpirySheet as plan-24 style dialogs.
 // "Today" is 20 October 2026 in Asia/Jerusalem.
@@ -82,7 +82,7 @@ const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.call
 const dlg = (host: ParentNode, title: string) => must(dialogOf(host, title), `dialog ${title}`);
 const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
 const field = (scope: ParentNode, label: string) => {
-  const l = [...scope.querySelectorAll('label')].find((x) => x.textContent === label);
+  const l = [...scope.querySelectorAll('label')].find((x) => labelText(x) === label);
   return must(l?.control as HTMLInputElement | null | undefined, `field ${label}`);
 };
 const block = (host: ParentNode, kind: string) => must(host.querySelector<HTMLElement>(`[data-testid="package-block-${kind}"]`), `block ${kind}`);
@@ -440,5 +440,41 @@ describe('extend the expiry', () => {
     await act(async () => release());
     await flush();
     expect(calls(call, 'extendPackageExpiry')).toHaveLength(1);
+  });
+});
+
+describe('required marks (D503)', () => {
+  const leadStar = (d: ParentNode) => d.querySelector('.appt-lead .field-required');
+
+  it('stars the price-list select on the priced path', async () => {
+    const { host } = mount('manager');
+    const d = await openAdd(host);
+    expectStarred(must(d.querySelector('select'), 'price select'));
+  });
+
+  it('stars the first-trainer heading only when the member has no trainer', async () => {
+    const none = mount('manager', { assigned_trainer: null });
+    expect(leadStar(await openAdd(none.host))).not.toBeNull();
+    cleanup();
+    const has = mount('manager');
+    expect(leadStar(await openAdd(has.host))).toBeNull();
+  });
+
+  it('counselling stars the count, not the price', async () => {
+    const { host } = mount('receptionist');
+    const d = await openAdd(host, 'counselling');
+    expectStarred(field(d, 'Number of sessions'));
+    const price = [...d.querySelectorAll('label')].find((x) => labelText(x).startsWith('Price per unit'));
+    expectNotStarred(must(price?.control as HTMLElement | null | undefined, 'price field'));
+  });
+
+  it('the extend dialog stars the reason, not the date', async () => {
+    const { host } = mount('manager');
+    await flush();
+    await press(block(host, 'personal'), 'Extend expiry');
+    await flush();
+    const d = dlg(host, 'Extend expiry');
+    expectStarred(d.querySelector('textarea'));
+    expectNotStarred(field(d, 'New expiry'));
   });
 });

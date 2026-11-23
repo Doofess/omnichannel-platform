@@ -4,7 +4,7 @@ import type { Member } from '@omni/api-contract';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { ConsultantDialog } from '../../../src/renderer/appointments/ConsultantDialog';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+import { buttonByText, cleanup, click, expectStarred, render, stubMatchMedia } from '../helpers';
 import { dialogOf, en, member, must, PROVIDERS, problem } from './bookFixtures';
 
 // The consultant dialog sends the member version of its own read. Two re-reads answering out of order must leave the
@@ -40,6 +40,20 @@ async function fill(host: ParentNode) {
   await typeArea(d.querySelector('textarea'), 'moved');
   return d;
 }
+
+describe('consultant dialog required marks', () => {
+  it('stars the choose heading and the reason', () => {
+    installApi({});
+    const host = render(
+      <Providers me={en}>
+        <ConsultantDialog open branchId="b1" role="manager" member={member({ id: 'M1', assigned_consultant: null })} providers={PROVIDERS} onClose={() => {}} onDone={() => {}} />
+      </Providers>,
+    );
+    const d = must(dialogOf(host, 'Choose a consultant'), 'dialog');
+    expect(must(d.querySelector('.appt-lead'), 'lead').querySelector('.field-required')).not.toBeNull();
+    expectStarred(must(d.querySelector('textarea'), 'reason'));
+  });
+});
 
 describe('consultant dialog re-reads', () => {
   it('two re-reads answering out of order keep the higher version', async () => {

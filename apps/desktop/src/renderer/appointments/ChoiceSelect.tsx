@@ -1,4 +1,5 @@
 import { useLocale } from '../app/Providers';
+import { RequiredMark } from '../ui/RequiredMark';
 import './appointments.css';
 
 /** A `disabled` choice is drawn as a disabled option with its `note` after the text. */
@@ -15,6 +16,7 @@ export function ChoiceSelect({
   options,
   onPick,
   disabled = false,
+  required = false,
 }: {
   label: string;
   testId: string;
@@ -22,11 +24,16 @@ export function ChoiceSelect({
   options: readonly Choice[];
   onPick: (id: string) => void;
   disabled?: boolean;
+  /** The red star on the label (D503); none on a disabled select. */
+  required?: boolean;
 }) {
   const { t } = useLocale();
   return (
     <label className="field">
-      <span className="field-label">{label}</span>
+      <span className="field-label">
+        {label}
+        {required && !disabled ? <RequiredMark /> : null}
+      </span>
       <select className="field-input choice-select" data-testid={testId} value={value} disabled={disabled} onChange={(e) => onPick(e.target.value)}>
         {value === '' ? (
           <option value="" disabled>

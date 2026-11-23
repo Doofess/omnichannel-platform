@@ -23,6 +23,7 @@ import { useCardSave } from '../branch/useCardSave';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { FileDrop } from '../ui/FileDrop';
+import { RequiredMark } from '../ui/RequiredMark';
 import { TextField } from '../ui/TextField';
 import { useUpload } from '../ui/useUpload';
 import { AuthCard } from './AuthCard';
@@ -263,6 +264,7 @@ export function DetailsForm({ me }: { me: Me }) {
         <div className="dt-grid">
           <TextField
             label={tf('names.he')}
+            required
             data-testid="details-name-he"
             dir="rtl"
             autoComplete="off"
@@ -274,6 +276,7 @@ export function DetailsForm({ me }: { me: Me }) {
           />
           <TextField
             label={tf('names.en')}
+            required
             data-testid="details-name-en"
             dir="ltr"
             autoComplete="off"
@@ -293,6 +296,7 @@ export function DetailsForm({ me }: { me: Me }) {
         <div className="dt-field" role="group" aria-labelledby="dt-gender-label">
           <span id="dt-gender-label" className="field-label">
             {tf('details.gender')}
+            {genderLocked ? null : <RequiredMark />}
           </span>
           <div className="chip-row dt-chips">
             {GENDERS.map((g) => (
@@ -315,6 +319,7 @@ export function DetailsForm({ me }: { me: Me }) {
         <div className="dt-grid">
           <TextField
             label={tf('details.birthDate')}
+            required
             data-testid="details-birth-date"
             type="date"
             max={todayLocal().toString()}
@@ -327,6 +332,7 @@ export function DetailsForm({ me }: { me: Me }) {
           <div className="dt-field">
             <TextField
               label={tf('details.email')}
+              required
               data-testid="details-email"
               type="email"
               dir="ltr"
@@ -341,6 +347,7 @@ export function DetailsForm({ me }: { me: Me }) {
 
         <TextField
           label={tf('details.homeAddress')}
+          required
           data-testid="details-address"
           autoComplete="off"
           value={address}

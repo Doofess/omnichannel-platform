@@ -1,5 +1,7 @@
 package dev.omni.pilot.sales
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -323,5 +325,35 @@ class PriceViewsTest {
         assertEquals(2, sent.size)
         assertEquals(sent[0].body, sent[1].body)
         assertEquals(sent[0].headers["idempotency-key"], sent[1].headers["idempotency-key"])
+    }
+
+    @Test fun `a change stars the price and the reason, not the fixed entry`() {
+        fake.on("GET", PRICES, three)
+        show(SalesFixtures.chainAdmin(fake))
+        openChange()
+        rule.onNodeWithTag("price-price", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("price-reason", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("price-item", useUnmergedTree = true).assertNotStarred()
+    }
+
+    @Test fun `a retire stars the reason only`() {
+        fake.on("GET", PRICES, three)
+        show(SalesFixtures.chainAdmin(fake))
+        rule.waitUntil(5_000) { exists("price-row-p1") }
+        inRow("p1", "price-retire").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("price-dialog") }
+        rule.onNodeWithTag("price-reason", useUnmergedTree = true).assertStarred()
+        assertFalse(exists("price-price"))
+    }
+
+    @Test fun `an add stars the price and the reason, and not the kind with its default`() {
+        fake.on("GET", PRICES, three)
+        show(SalesFixtures.chainAdmin(fake))
+        rule.waitUntil(5_000) { exists("price-add") }
+        tap("price-add")
+        rule.waitUntil(5_000) { exists("price-dialog") }
+        rule.onNodeWithTag("price-price", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("price-reason", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("price-kind-personal", useUnmergedTree = true).assertNotStarred()
     }
 }

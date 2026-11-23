@@ -6,7 +6,7 @@ import type { Member } from '@omni/api-contract';
 import { errorMessage } from '@omni/strings';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { NewAppointmentDialog, type NewAppointmentDialogProps } from '../../../src/renderer/appointments/NewAppointmentDialog';
-import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+import { buttonByText, cleanup, click, expectStarred, render, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
 import { powersOf } from '../powers';
 import { dialogOf, en, installBookApi, member, must, pickMember, selectOption } from './bookFixtures';
@@ -113,6 +113,24 @@ describe('the trainer member-first form', () => {
     expect(typeSelect(host)).toBeNull();
     expect(call.mock.calls.some((c) => c[0] === 'availability')).toBe(true);
     expect(times(host).length).toBeGreaterThan(0);
+  });
+
+  it('the_member_and_time_are_starred_and_a_single_type_has_no_star', async () => {
+    installBookApi();
+    const host = mountDialog('trainer');
+    await flush();
+    await pickMember(host);
+    expect(must(dlg(host).querySelector('.member-search label'), 'member label').querySelector('.field-required')).not.toBeNull();
+    expect(must(dlg(host).querySelector('.time-picker .week-title'), 'time title').querySelector('.field-required')).not.toBeNull();
+    expect(dlg(host).querySelector('.book-meta .field-required')).toBeNull();
+  });
+
+  it('a_linked_trainee_gets_a_starred_type_select', async () => {
+    installBookApi({ members: () => ({ data: [linked({ couples_credit: credit(0) })], next_cursor: null }) });
+    const host = mountDialog('trainer');
+    await flush();
+    await pickMember(host, 'Dana Linked');
+    expectStarred(must(typeSelect(host), 'type select'));
   });
 
   it('a_linked_trainee_at_zero_couples_gets_the_session_chosen_and_couples_disabled', async () => {

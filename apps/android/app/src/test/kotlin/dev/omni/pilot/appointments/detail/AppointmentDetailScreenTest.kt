@@ -1,5 +1,7 @@
 package dev.omni.pilot.appointments.detail
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
@@ -261,5 +263,13 @@ class AppointmentDetailScreenTest {
         show(ActingRole.member)
         rule.waitUntil(5_000) { exists("contact-open") }
         rule.onNodeWithTag("appt-back").assertDoesNotExist()
+    }
+
+    @Test fun `the cancel reason is starred`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["cancel"]""")))
+        show(ActingRole.manager)
+        rule.onNodeWithTag("cancel-open").performClick()
+        rule.waitUntil(5_000) { exists("cancel-dialog") }
+        rule.onNodeWithTag("cancel-reason", useUnmergedTree = true).assertStarred()
     }
 }

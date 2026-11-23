@@ -8,7 +8,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { StaffPage } from '../../../src/renderer/staff/StaffPage';
 import { en, must } from '../appointments/bookFixtures';
 import { installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
+import { buttonByText, cleanup, expectNotStarred, expectStarred, labelText, click, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
 
 beforeEach(() => {
   setNavigatorLanguage('en-US');
@@ -59,7 +59,7 @@ const dialog = (host: ParentNode) => must(host.querySelector<HTMLElement>('dialo
 const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
 const chip = (scope: ParentNode, role: string) => must(scope.querySelector<HTMLButtonElement>(`[data-role="${role}"]`), `chip ${role}`);
 const field = (scope: ParentNode, label: string) => {
-  const l = [...scope.querySelectorAll('label')].find((x) => x.textContent === label);
+  const l = [...scope.querySelectorAll('label')].find((x) => labelText(x) === label);
   return must(l ? scope.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(l.htmlFor)}`) : null, `field ${label}`);
 };
 async function typeText(el: HTMLTextAreaElement | HTMLInputElement, value: string) {
@@ -171,6 +171,16 @@ describe('add', () => {
     const shown = [...w.querySelectorAll('[data-role]')].map((c) => c.getAttribute('data-role'));
     expect(shown).toEqual(grantableRoles('manager'));
     expect(shown).not.toContain('manager');
+  });
+
+  it('stars the phone and the role heading, not the names', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const w = await openAdd(host);
+    expectStarred(field(w, 'Phone'));
+    expect(must(w.querySelector('.st-choice .appt-lead'), 'role heading').querySelector('.field-required')).not.toBeNull();
+    expectNotStarred(field(w, 'Full name in English'));
+    expectNotStarred(field(w, 'Full name in Hebrew'));
   });
 
   it('refuses a bad phone and no role, with no request', async () => {
@@ -326,6 +336,14 @@ async function toRolesConfirm(host: HTMLElement) {
 }
 
 describe('change roles', () => {
+  it('stars the roles heading and the reason', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const w = await openRoles(host, 's2');
+    expect(must(w.querySelector('.st-choice .appt-lead'), 'role heading').querySelector('.field-required')).not.toBeNull();
+    expectStarred(field(w, 'Reason'));
+  });
+
   it('starts from the held roles and Continue stays off with no change', async () => {
     const { host, call } = mount('manager');
     await ready(host);

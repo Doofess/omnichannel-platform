@@ -272,6 +272,7 @@ export function CardEditorDialog({
                     <div className="ce-rename">
                       <TextField
                         label={t('certificate.titleLabel')}
+                        required
                         value={renaming.title}
                         maxLength={PROFILE_LIMITS.certificateTitleMax}
                         onChange={(e) => setRenaming({ id: c.id, title: e.target.value })}
@@ -368,6 +369,7 @@ export function CardEditorDialog({
             <div ref={reasonBox}>
               <TextField
                 label={t('cardEdit.reason')}
+                required
                 value={reason}
                 maxLength={500}
                 data-testid="reason-input"

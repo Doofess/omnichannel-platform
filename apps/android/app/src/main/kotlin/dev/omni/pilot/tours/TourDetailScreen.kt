@@ -46,6 +46,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
@@ -179,12 +180,13 @@ private fun CancelWindow(vm: TourDetailViewModel, t: Tour, form: TourCancelForm)
     OmniDialog(title = str(K.TOURS_CONFIRM_CANCEL, "time" to startText(t)), onDismiss = vm::closeCancel, dismissEnabled = !form.busy, testTag = "tour-cancel-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             form.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-cancel-error")) }
-            if (form.reasonMissing) MutedText(str(K.COMMON_REASON_REQUIRED), Modifier.testTag("tour-reason-missing"))
+            RequiredLabel(str(K.APPOINTMENTS_REASON), required = true, modifier = Modifier.testTag("tour-reason-label"))
             ChoiceRow {
                 Choice(str(K.TOURS_REASON_GUEST_CANCELLED), form.reason == Reason.guest_cancelled, "tour-reason-guest_cancelled") { vm.setCancelReason("guest_cancelled") }
                 Choice(str(K.TOURS_REASON_GUEST_NO_ANSWER), form.reason == Reason.guest_no_answer, "tour-reason-guest_no_answer") { vm.setCancelReason("guest_no_answer") }
                 Choice(str(K.TOURS_REASON_OTHER), form.reason == Reason.other, "tour-reason-other") { vm.setCancelReason("other") }
             }
+            if (form.reasonMissing) MutedText(str(K.COMMON_REASON_REQUIRED), Modifier.testTag("tour-reason-missing"))
             if (form.reason == Reason.other) {
                 OmniTextField(form.note, onValueChange = vm::setCancelNote, label = str(K.TOURS_NOTE), multiline = true, maxLength = TOUR_NOTE_MAX, modifier = Modifier.testTag("tour-cancel-note"))
             }
@@ -202,8 +204,8 @@ private fun EditWindow(vm: TourDetailViewModel, form: TourEditForm) {
             if (form.timeSaved) Banner(str(K.TOURS_EDIT_TIME_SAVED), modifier = Modifier.testTag("tour-edit-saved"))
             form.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-edit-error")) }
             if (form.guest) {
-                OmniTextField(form.name, onValueChange = vm::setEditName, label = str(K.TOURS_GUEST_NAME), error = if (form.nameMissing) str(K.COMMON_REASON_REQUIRED) else null, maxLength = TOUR_NAME_MAX, modifier = Modifier.testTag("tour-edit-name"))
-                OmniTextField(form.phone, onValueChange = vm::setEditPhone, label = str(K.TOURS_GUEST_PHONE), keyboard = KeyboardType.Phone, ltr = true, error = form.phoneError?.let { resolveError(it, ctx) }, modifier = Modifier.testTag("tour-edit-phone"))
+                OmniTextField(form.name, onValueChange = vm::setEditName, label = str(K.TOURS_GUEST_NAME), error = if (form.nameMissing) str(K.DETAILS_REQUIRED) else null, maxLength = TOUR_NAME_MAX, modifier = Modifier.testTag("tour-edit-name"), required = true)
+                OmniTextField(form.phone, onValueChange = vm::setEditPhone, label = str(K.TOURS_GUEST_PHONE), keyboard = KeyboardType.Phone, ltr = true, error = form.phoneError?.let { resolveError(it, ctx) }, modifier = Modifier.testTag("tour-edit-phone"), required = true)
             }
             if (form.moves) {
                 TourTimeFields(slot = form.slot, onDay = vm::editDay, onStep = vm::editStep, onNow = { vm.editNow() }, tag = "tour-edit")

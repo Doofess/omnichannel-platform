@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { CancelTourBody, Tour } from '@omni/api-contract';
 import { TOUR_CANCEL_REASONS } from '@omni/booking-domain';
 import { formatTime } from '@omni/client-core';
@@ -9,6 +9,7 @@ import type { ActingRole } from '../calendar/api';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { RequiredMark } from '../ui/RequiredMark';
 import { TextArea } from '../ui/TextArea';
 import { cancelTour } from './api';
 import './tours.css';
@@ -35,6 +36,7 @@ export function CancelTourDialog({
   onClose: () => void;
 }) {
   const { t } = useLocale();
+  const reasonLabelId = useId();
   const failureText = useFailureText();
   const alive = useRef(true);
   useEffect(() => {
@@ -75,7 +77,12 @@ export function CancelTourDialog({
       <div className="book-form">
         {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
         <p className="appt-lead">{t('tours.confirmCancel', { time: formatTime(tour.starts_at) })}</p>
-        <div className="tour-reasons" role="radiogroup" aria-label={t('appointments.reason')}>
+        {/* The reason choice is required (D503): a visible label holds the star, and names the group. */}
+        <span id={reasonLabelId} className="field-label" data-testid="tour-reason-label">
+          {t('appointments.reason')}
+          <RequiredMark />
+        </span>
+        <div className="tour-reasons" role="radiogroup" aria-labelledby={reasonLabelId}>
           {TOUR_CANCEL_REASONS.map((r) => (
             <label key={r} className="check-row">
               <input type="radio" name="tour-cancel-reason" value={r} checked={reason === r} onChange={() => setReason(r)} />

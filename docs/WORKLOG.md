@@ -7456,3 +7456,137 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-several-branches`, PR #185.
+
+## November 23, 2026 — Claude — D503, D504: the required star and the birth date picker
+
+**Changed**
+- `docs/DECISIONS.md`: D503 (a red star marks required fields), D504 (the birth date has a picker in the phone app), D505 (what the first-sign-in form requires, revised), D506 (a database barrier for staff email and home address), D507 (the staff home address as separate fields); notes on D464 and D467. Spec `docs/superpowers/specs/2026-11-23-required-marks-date-picker-design.md`, plan `docs/superpowers/plans/2026-11-23-required-marks-date-picker.md`.
+- `packages/strings`: two new texts, `common.requiredField` and `common.chooseDate`; `branchEdit.whatsappPhone` loses its "(required)" word. The Kotlin lookup is regenerated.
+- `apps/android`: `ui/RequiredMark.kt` (the star, read by a screen reader as `common.requiredField`); `required` on `OmniTextField`, `OmniDropdown`, `BirthDateField`, `GenderBirthFields`, `TimeField` and `MemberSearch`, and a `NameRule` on `NameFields`; every form of the spec's star map passes it. `ui/BirthDatePicker.kt`: three snapping wheels in a centred window, opened by a calendar button in the birth date field, which stays typeable. The certificate rows of the first-sign-in form give the name its own row. An empty tour guest name shows `details.required` instead of the missing-reason text.
+- `apps/desktop`: `ui/RequiredMark.tsx`; `required` on `TextField`, `TextArea`, `FileDrop`, `GenderBirthFields`, the member search, the selects, the time picker and the role chips, and `rule` on `NameFields`; every form of the star map passes it.
+- Both apps: the cancel-tour window shows the existing text `appointments.reason` above its three reasons, to hold the star.
+- `apps/android/.../gate/GateViewModelTest.kt`: the test "a me read from before a new sign-in cannot sign the fresh session out again" (from D502) waits for the gate to show the sign-in route before the new sign-in. The new session has the same user id, so a watcher that had not yet seen the ended session saw no change and never read `/me`; the test then timed out waiting for the third read. It failed in three full runs on this branch and passed alone. No app code changed for it.
+
+**Decisions**
+- D503 to D507 are user decisions of November 23, 2026, in the user's own words and through AskUserQuestion; the rows quote them. The two new texts and the changed label were approved as written.
+- Assistant rulings, recorded in the rows: a field that always holds a value and a disabled or read-only field get no star; the picker is a centred window with no date after today and none before 1900, and it opens on 1 January 2000 when the field holds no real date.
+- Placement rulings made while building: a star goes on the control's own label, not on an information line or on one of several alternatives. The member pickers carry it on the search field. Where a required choice has only an instruction line (the time, the new trainer, the trainer to assign), the star follows that line. The certificate file has no label of its own on Android and gets no star there.
+- D505, D506 and D507 are recorded only; nothing of them is built here.
+
+**Not paired (D431)**
+- The birth date picker is Android only by D504; Windows keeps its built-in date field.
+- Change phone and sign out of all devices have no Windows window, as before this work.
+- The certificate-row fault was Android only: the Windows first-sign-in form lists certificates without a button beside the name.
+- The certificate file is starred on Windows (its drop area has a label) and not on Android.
+
+**Verification**
+- `bash ci-nodb.sh` (the CI steps without the database), on the final tree:
+  - install exit 0; `typecheck` exit 0;
+  - hooks: 228 tests, 0 failed;
+  - domain: 60 files, 1337 tests passed;
+  - desktop: 112 files, 1730 tests passed.
+- `bash scripts/android-gate.sh`, exit 0: `android: tests ok`, `android: 2816 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+- Seen failing first: the Windows mark tests (5 of 7), the certificate-row layout test on the old row (the name measured 0 by 0), and the Android `OneOf` name test. The picker's tests and most per-form star assertions were written after the code.
+- No database reset and no database or API tests: the change is in the two apps and the texts only, and the local database holds the user's hand-check data.
+- On the emulator (a build of this branch against the local API, dark mode, Hebrew): the register-member window shows the star on the phone and the client number and none on the optional fields; the calendar button opens the picker, and scrolling the day and month wheels, tapping a year row and pressing the choose button put `05/03/1999` in the field. The Windows app was not opened.
+
+**Open questions**
+- None for D503 and D504. For D507 the reading "no separate apartment field" was told to the user and is open to correction.
+
+**Next action**
+- Review and merge this branch; then plan and build D505 with D507 (the staff rules and the address fields), then D506 (the database barrier); then back to the slice 2 file at S03 part 2 with issue #186.
+
+**Commit or PR**
+- Branch `feat/required-marks-date-picker`.
+
+## November 23, 2026 — Claude — D503, D504: PR #187 review, round 1
+
+**Changed**
+- `apps/android/.../ui/RequiredMark.kt`, `ui/TextField.kt`: the star no longer carries a verbatim text-to-speech span, which a screen reader spells out letter by letter. A starred label has a content description instead, the label then `common.requiredField` (`Modifier.requiredSpoken`), on the text field's label and on `RequiredLabel`. The dropdown and the time field already spoke it in their own description.
+- `ui/OmniDropdown.kt`: a dropdown with one option that is already chosen has no star. The booking form's type field with a single type is the case; the Windows form does not show that field at all then.
+- `ui/BirthDatePicker.kt`: the choose button waits for a moving wheel and then answers with the date shown, instead of the date from before the spin. `pickerMove` loses an argument it never used.
+- `onboarding/DetailsFormScreen.kt`: the gender star goes while the form is saving, like the stars of the fields beside it.
+- `tours/TourDetailScreen.kt`: in the cancel window the missing-reason line sits under the three reasons, as in the Windows window.
+
+**Decisions**
+- No new decision. The dropdown change applies D503's ruling that a field which always holds a value has no star. Waiting for the wheels is an assistant ruling inside D504: a member cannot change the birth date after the first form, so a silently stale date is worth the wait.
+
+**Not paired (D431)**
+- All six findings were in the phone app. The Windows app already speaks the star through a hidden text, hides the single-type field, orders the cancel-tour window this way, and has no wheel picker.
+
+**Verification**
+- `bash scripts/android-gate.sh`, exit 0: `android: tests ok`, `android: 2823 tests passed`, with drift, Kotlin models, strings and calendar vectors ok. The Windows app and the shared packages did not change after the last full run.
+- Seen failing before the fix: the text field's spoken-label test, the one-option dropdown test, the choose-while-spinning test (it answered 15 June 2000 while the year wheel was still moving), the frozen gender star test and the cancel-window order test.
+- On the emulator, a build of the fixed branch: in the register-member window the accessibility tree gives the phone label the text `טלפון *` and the description `טלפון, שדה חובה`, the same for the client number, and no description on the optional fields. No screen reader was listened to, so the spoken sound itself is unheard; the check is the description a screen reader reads.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review the new head of PR #187, then merge; then D505 with D507, then D506.
+
+**Commit or PR**
+- PR #187, branch `feat/required-marks-date-picker`.
+
+## November 23, 2026 — Claude — D503, D504: PR #187 review, round 2
+
+**Changed**
+- `apps/android/.../members/GenderBirthFields.kt`, `apps/desktop/src/renderer/ui/GenderBirthFields.tsx`: the `required` option added on this branch is removed, with its two tests; both files are as on `main`. No form passed it: the first-sign-in forms draw their own gender and birth date, and registering or editing a member keeps both optional.
+- `docs/superpowers/specs/2026-11-23-required-marks-date-picker-design.md`: the star map says the certificate file's star is on Windows only.
+
+**Decisions**
+- No new decision. Round 2 had seven remarks and no bug. Left unchanged, each by a rule already recorded:
+  - a disabled field has no star, also while a form is saving (D503's ruling; one rule in both apps). The stars of a form therefore go for the moment of a save. Telling a locked field from a busy one would need a second flag on every shared field and form; it is noted for the user.
+  - the Windows time picker's star stays after the week title: the title's live region is not atomic and only the week text changes, so the hidden "Required field" text is not read again on a week change.
+  - a starred field keeps its star when it holds a value, the certificate file included, like every text field.
+  - one of two names: a field is starred while the other is blank, as the spec says; both apps test the state with one name typed.
+  - the Windows star's spoken text is the app's own `common.requiredField` inside the label, by the spec; the built-in `required` attribute stays off so the browser's own validation bubble never shows.
+  - choosing while a wheel settles between two rows answers with the row already reported, which is the row it settles on.
+
+**Not paired (D431)**
+- Nothing new: the removal is in both apps.
+
+**Verification**
+- `bash ci-nodb.sh` on the changed tree: install exit 0; `typecheck` exit 0; hooks 228 tests, 0 failed; domain 60 files, 1337 tests passed; desktop 112 files, 1729 tests passed.
+- `bash scripts/android-gate.sh`, exit 0: `android: tests ok`, `android: 2822 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+- No database reset and no database or API tests, as before.
+
+**Open questions**
+- For the user, not blocking: whether the stars should stay visible while a form is saving.
+
+**Next action**
+- Review the new head of PR #187, then merge; then D505 with D507, then D506.
+
+**Commit or PR**
+- PR #187, branch `feat/required-marks-date-picker`.
+
+## November 23, 2026 — Claude — D503, D504: PR #187 review, round 3
+
+**Changed**
+- `apps/android/.../ui/BirthDatePicker.kt`: a wheel that stopped between two rows scrolls to the nearer one in a job of its own. Before, that scroll ran inside the wheel's reporting loop; a touch during it cancelled the scroll, the cancellation ended the loop, and from then on the wheel moved on screen without changing the date. A new test puts the year wheel off centre, touches it during the correction, moves it again and compares the chosen year with the year shown; before the fix it answered 2000 while the wheel showed 2021.
+
+**Decisions**
+- User, November 23, 2026 (AskUserQuestion, after the third review): "Fix, review again, merge (Recommended)".
+- Left unchanged in round 3, with the reason found in the code:
+  - a long dropdown label could cut the star off with its ellipsis: the starred dropdowns are the booking type, the booking staff member and the tour giver, each the full width of the form with a short label.
+  - the phone app's stars go while a form is saving and the Windows first-sign-in form's stay: that Windows form disables its text fields only when they are locked, never while saving, so all its stars stay, the gender star with them. The phone app's behaviour is the open point below.
+  - the Windows mark's hidden text has no separator: the app runs only in Electron's Chromium, where an absolutely positioned child is separated from its neighbours in the accessible name. Not listened to with a screen reader.
+  - the wheel's rows have no "selected" state of their own: the wheel says the value it shows as its state description; the rebuilt list is at most 127 numbers.
+- A correction to the round 2 entry above: D503's row and the spec say a read-only or locked field has no star. The apps apply that as "not enabled", which also covers a field greyed while its form is saving. "A disabled field has no star" is how the apps and `docs/FRONTEND_PLAN.md` state it, not the wording of the decision row.
+
+**Not paired (D431)**
+- The wheel picker is Android only (D504).
+
+**Verification**
+- `bash scripts/android-gate.sh`, exit 0: `android: tests ok`, `android: 2823 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+- The new test failed before the fix: `the answer follows the wheel expected:<2021> but was:<2000>`.
+- Nothing outside `apps/android` and this log changed since round 2's full run of the other checks.
+
+**Open questions**
+- For the user, not blocking: whether the phone app's stars should stay visible while a form is saving, as they do on the Windows first-sign-in form.
+
+**Next action**
+- Review the new head of PR #187 (round 4), then merge; then D505 with D507, then D506.
+
+**Commit or PR**
+- PR #187, branch `feat/required-marks-date-picker`.

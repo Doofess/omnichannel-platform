@@ -6,6 +6,7 @@ import { useSubmit } from '../app/useSubmit';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { RequiredMark } from '../ui/RequiredMark';
 import { TextArea } from '../ui/TextArea';
 import { useConflictBlock } from '../members/useConflictBlock';
 import { fetchMember, reassignConsultant, type ActingRole } from './api';
@@ -115,7 +116,10 @@ export function ConsultantDialog({
     >
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       {readFailure ? <Banner tone="danger">{failureText(readFailure)}</Banner> : null}
-      <p className="appt-lead">{t('consultant.choose')}</p>
+      <p className="appt-lead">
+        {t('consultant.choose')}
+        <RequiredMark />
+      </p>
       <div className="chip-row">
         {consultants.map((p) => (
           <button

@@ -13,6 +13,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.omni.pilot.strings.K
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import org.junit.Assert.assertEquals
@@ -49,6 +52,17 @@ class OmniDropdownTest {
         assertEquals(listOf("b"), picked)
         rule.onAllNodesWithTag("dd-a").assertCountEquals(0)
         rule.onNodeWithTag("dd").assertContentDescriptionContains("Beta", substring = true)
+    }
+
+    @Test fun `a required dropdown with one selected option has no star, with two it has one`() {
+        rule.setOmni {
+            OmniDropdown("One", listOf(DropdownOption("a", "Alpha")), "a", {}, tag = "fixed", required = true)
+            OmniDropdown("Two", two, "a", {}, tag = "open", required = true)
+        }
+        rule.onNodeWithTag("fixed", useUnmergedTree = true).assertNotStarred()
+        rule.onNodeWithTag("fixed").assertContentDescriptionEquals("One, Alpha")
+        rule.onNodeWithTag("open", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("open").assertContentDescriptionContains("שדה חובה", substring = true)
     }
 
     @Test fun `one option is fixed and opens no menu`() {

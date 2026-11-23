@@ -90,6 +90,7 @@ function ClientNumberForm({ branchId, role, member, onConflict, onDone, onClose 
         {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
         <TextField
           label={t('memberAdmin.newClientNumber')}
+          required
           dir="ltr"
           inputMode="numeric"
           autoComplete="off"

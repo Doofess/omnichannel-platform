@@ -6,7 +6,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { RegisterMemberDialog } from '../../../src/renderer/members/RegisterMemberDialog';
 import { en, member, must } from '../appointments/bookFixtures';
 import { installApi, type Handler } from '../calendar/fakeApi';
-import { cleanup, click, flush, render, setNavigatorLanguage, stubMatchMedia, typeCapped, typeHalfDate, typeInto } from '../helpers';
+import { cleanup, click, expectNotStarred, expectStarred, flush, render, setNavigatorLanguage, stubMatchMedia, typeCapped, typeHalfDate, typeInto } from '../helpers';
 
 beforeEach(() => {
   setNavigatorLanguage('en-US');
@@ -57,6 +57,16 @@ describe('RegisterMemberDialog', () => {
     expect(id(host, 'register-confirm')).toBeNull();
     expect(host.querySelectorAll('[aria-invalid="true"]').length).toBe(2);
     expect(text(host)).not.toContain('Enter a name in Hebrew or in English.');
+  });
+
+  it('stars the phone and the client number, not the email or the name (D503)', async () => {
+    const { host } = mount('manager');
+    expectStarred(id(host, 'register-phone'));
+    expectStarred(id(host, 'register-client'));
+    expectNotStarred(id(host, 'register-name-he'));
+    expectNotStarred(id(host, 'register-name-en'));
+    await click(id(host, 'register-more') && id(host, 'register-more')!.querySelector('summary'));
+    expectNotStarred(id(host, 'register-email'));
   });
 
   it('a receptionist registers with phone and client number only', async () => {

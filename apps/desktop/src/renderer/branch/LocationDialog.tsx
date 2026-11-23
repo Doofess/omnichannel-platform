@@ -130,6 +130,7 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
           />
           <div className="be-pair">
             <TextField
+              required
               label={t('branch.location.lat')}
               inputMode="decimal"
               dir="ltr"
@@ -141,6 +142,7 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
               }}
             />
             <TextField
+              required
               label={t('branch.location.lng')}
               inputMode="decimal"
               dir="ltr"

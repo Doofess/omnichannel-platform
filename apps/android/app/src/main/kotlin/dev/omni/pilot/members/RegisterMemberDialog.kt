@@ -114,13 +114,13 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                     NameFields("register-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn, hint = false)
                     OmniTextField(
                         value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE), keyboard = KeyboardType.Phone, ltr = true,
-                        error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("register-phone"),
+                        error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("register-phone"), required = true,
                     )
                     // No maxLength: the field would cut a paste such as "12-345" before the model drops the dash and keeps five digits.
                     OmniTextField(
                         value = s.clientNumber, onValueChange = model::setClientNumber, label = str(K.MEMBER_ADMIN_CLIENT_NUMBER),
                         keyboard = KeyboardType.Number, ltr = true,
-                        error = s.clientNumberError?.let { resolveError(it, ctx) }, modifier = Modifier.testTag("register-client"),
+                        error = s.clientNumberError?.let { resolveError(it, ctx) }, modifier = Modifier.testTag("register-client"), required = true,
                     )
                     MutedText(str(K.MEMBER_ADMIN_CLIENT_NUMBER_HINT))
                     // Optional, so it sits under the two required fields and says so (D466).

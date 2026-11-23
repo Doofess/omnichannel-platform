@@ -91,6 +91,7 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
                     onValueChange = model::certificateTitle,
                     label = str(K.CERTIFICATE_TITLE_LABEL),
                     modifier = Modifier.testTag("cert-add-title"),
+                    required = true,
                     maxLength = CERTIFICATE_TITLE_MAX,
                     enabled = !state.working,
                 )
@@ -100,6 +101,7 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
                         onValueChange = model::setReason,
                         label = str(K.CARD_EDIT_REASON),
                         modifier = Modifier.testTag("cert-add-reason"),
+                        required = true,
                         maxLength = REASON_MAX,
                         error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
                         enabled = !state.working,

@@ -26,6 +26,7 @@ import dev.omni.pilot.ui.DropdownOption
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniDropdown
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
@@ -83,15 +84,17 @@ fun TourBookScreen(vm: TourBookViewModel, onDone: (Tour) -> Unit, onType: (typeI
                 selected = state.giverId,
                 onPick = { id -> scope.launch { vm.pickGiver(id) } },
                 tag = "tour-giver",
+                required = true,
             )
         }
         OmniTextField(
             value = state.name,
             onValueChange = vm::setName,
             label = str(K.TOURS_GUEST_NAME),
-            error = if (state.nameMissing) str(K.COMMON_REASON_REQUIRED) else null,
+            error = if (state.nameMissing) str(K.DETAILS_REQUIRED) else null,
             maxLength = TOUR_NAME_MAX,
             modifier = Modifier.testTag("tour-name"),
+            required = true,
         )
         OmniTextField(
             value = state.phone,
@@ -101,6 +104,7 @@ fun TourBookScreen(vm: TourBookViewModel, onDone: (Tour) -> Unit, onType: (typeI
             ltr = true,
             error = state.phoneError?.let { resolveError(it, ctx) },
             modifier = Modifier.testTag("tour-phone"),
+            required = true,
         )
         TourTimeFields(slot = state.slot, onDay = vm::setDay, onStep = vm::step, onNow = vm::now)
         OmniButton(

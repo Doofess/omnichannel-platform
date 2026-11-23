@@ -163,14 +163,14 @@ fun PriceDialog(model: PriceWindowModel, onDone: () -> Unit, onDismiss: () -> Un
                         value = s.price, onValueChange = model::setPrice, label = str(K.PRICES_PRICE),
                         keyboard = KeyboardType.Decimal, ltr = true,
                         error = if (s.priceError) str(K.PRICES_PRICE_INVALID) else null,
-                        modifier = Modifier.testTag("price-price"),
+                        modifier = Modifier.testTag("price-price"), required = model.needsPrice,
                     )
                 }
                 OmniTextField(
                     value = s.reason, onValueChange = model::setReason, label = str(K.PRICES_REASON),
                     multiline = true, maxLength = 500,
                     error = if (s.reasonError) str(K.PRICES_REASON_REQUIRED) else null,
-                    modifier = Modifier.testTag("price-reason"),
+                    modifier = Modifier.testTag("price-reason"), required = true,
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OmniButton(str(K.COMMON_CANCEL), onClick = onDismiss, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("price-cancel"))

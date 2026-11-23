@@ -4,6 +4,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,6 +23,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.glass.OmniDialog
+import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
 
@@ -79,7 +81,7 @@ internal fun AssignDialog(
                 return@Column
             }
             val choices = model.choices
-            Text(str(choose), color = c.text)
+            RequiredLabel(str(choose), required = true, modifier = Modifier.testTag("$prefix-choose"), style = LocalTextStyle.current)
             ProviderChips(choices, s.picked, model::pick, chipPrefix)
             if (s.pickError) {
                 Text(
@@ -94,7 +96,7 @@ internal fun AssignDialog(
                 label = str(K.APPOINTMENTS_REASON),
                 error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
                 multiline = true, maxLength = 500,
-                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("$prefix-reason"),
+                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("$prefix-reason"), required = true,
             )
             notes()
             OmniButton(

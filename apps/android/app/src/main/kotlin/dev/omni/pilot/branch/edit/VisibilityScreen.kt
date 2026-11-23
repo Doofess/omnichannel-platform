@@ -110,6 +110,7 @@ fun VisibilityScreen(model: VisibilityModel, onDone: () -> Unit) {
             onValueChange = model::reason,
             label = str(K.VISIBILITY_REASON),
             modifier = Modifier.testTag("reason-input"),
+            required = true,
             maxLength = REASON_MAX,
             error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
             enabled = !state.busy,

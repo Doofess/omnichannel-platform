@@ -57,9 +57,11 @@ fun MemberSearch(
     hint: String? = null,
     /** One result row. The default is the booking list's own row (L30), so a caller that passes nothing is unchanged. */
     row: @Composable (Member) -> Unit = { m -> MemberRow(m, disabledReason(m), m.id == selectedId, onPick) },
+    /** The search field carries the red star (the member to pick is required). */
+    required: Boolean = false,
 ) {
     Column(modifier.fillMaxWidth().testTag("member-search-box"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MemberSearchField(text, onSearch)
+        MemberSearchField(text, onSearch, required = required)
         error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("member-error")) }
         if (searched && error == null && results.isEmpty()) {
             MutedText(str(K.APPOINTMENTS_NO_MEMBERS), Modifier.testTag("member-none"))
@@ -71,7 +73,7 @@ fun MemberSearch(
 
 /** The search box of [MemberSearch] (tag `member-search`); the typed text survives rotation, [onSearch] gets every key. */
 @Composable
-fun MemberSearchField(text: String, onSearch: (String) -> Unit, modifier: Modifier = Modifier) {
+fun MemberSearchField(text: String, onSearch: (String) -> Unit, modifier: Modifier = Modifier, required: Boolean = false) {
     var typed by rememberSaveable { mutableStateOf(text) }
     OmniTextField(
         value = typed,
@@ -81,6 +83,7 @@ fun MemberSearchField(text: String, onSearch: (String) -> Unit, modifier: Modifi
         },
         label = str(K.APPOINTMENTS_MEMBER_SEARCH),
         modifier = modifier.testTag("member-search"),
+        required = required,
     )
 }
 

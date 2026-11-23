@@ -6,7 +6,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { dialogOf, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByLabel, buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+import { buttonByLabel, buttonByText, cleanup, click, expectStarred, render, stubMatchMedia } from '../helpers';
 
 // Trainer and consultant reassignment: the phone's ReassignSheet and ConsultantSheet as dialogs (D124, D136, plan 21).
 beforeEach(() => stubMatchMedia(() => false));
@@ -204,5 +204,24 @@ describe('consultant change', () => {
     await flush();
     expect(calls(call, 'member').length).toBeGreaterThan(before);
     expect(d.isConnected).toBe(true);
+  });
+});
+
+describe('required marks (D503)', () => {
+  it('the trainer change stars the choose heading and the reason', async () => {
+    const { host } = mount('consultant');
+    const d = await openReassign(host);
+    expect(d.querySelector('.appt-lead .field-required')).not.toBeNull();
+    expectStarred(d.querySelector('textarea'));
+  });
+
+  it('the consultant change stars the choose heading and the reason', async () => {
+    const { host } = mount('receptionist');
+    await flush();
+    await click(must(buttonByLabel(section(host, 'trainer'), 'Change assigned consultant'), 'Change assigned consultant'));
+    await flush();
+    const d = dlg(host, 'Change assigned consultant');
+    expect(d.querySelector('.appt-lead .field-required')).not.toBeNull();
+    expectStarred(d.querySelector('textarea'));
   });
 });

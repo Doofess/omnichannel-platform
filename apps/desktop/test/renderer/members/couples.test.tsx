@@ -6,7 +6,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { dialogOf, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
+import { buttonByText, cleanup, click, expectStarred, render, stubMatchMedia, typeInto } from '../helpers';
 
 // Couples: link a partner directly, link inside a couples sale, unlink (plan 33, D315, D316, D323; the phone's LinkPartner and UnlinkSheet).
 beforeEach(() => stubMatchMedia(() => false));
@@ -453,5 +453,35 @@ describe('unlink', () => {
     const { host } = mount('receptionist', coupled);
     await flush();
     expect(partnerSection(host).textContent).not.toContain('Unlink partner');
+  });
+});
+
+describe('required marks (D503)', () => {
+  const searchStar = (d: ParentNode) => d.querySelector('.member-search label .field-required');
+
+  it('the link dialog stars the member search', async () => {
+    const { host } = mount('manager');
+    await flush();
+    await press(partnerSection(host), 'Link as a couple');
+    await flush();
+    expect(searchStar(dlg(host, 'Link as a couple'))).not.toBeNull();
+  });
+
+  it('the unlink dialog stars the reason', async () => {
+    const { host } = mount('manager', { couple_id: 'c1', partner: { member_id: 'M2', display_name: 'Eli' } } as Partial<Member>);
+    await flush();
+    await press(partnerSection(host), 'Unlink partner');
+    await flush();
+    expectStarred(dlg(host, 'Unlink partner').querySelector('textarea'));
+  });
+
+  it('the couples sale stars the partner search', async () => {
+    const { host } = mount('consultant');
+    await flush();
+    await press(personalBlock(host), 'Add a package');
+    await flush();
+    const d = dlg(host, 'Add a package');
+    await press(d, 'Couples workouts');
+    expect(searchStar(d)).not.toBeNull();
   });
 });

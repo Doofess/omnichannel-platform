@@ -1,5 +1,7 @@
 package dev.omni.pilot.branch.edit
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -321,5 +323,13 @@ class BranchEditScreensTest {
         rule.onNodeWithTag("gallery-edit-back").assertDoesNotExist()
         rule.runOnUiThread { dispatcher!!.onBackPressed() }
         assertEquals(1, popped)
+    }
+
+    @Test fun `both addresses and the WhatsApp number are starred, the customer-service number is not`() {
+        showInfo()
+        rule.onNodeWithTag("branch-edit-address-he", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("branch-edit-address-en", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("branch-edit-whatsapp", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("branch-edit-service", useUnmergedTree = true).assertNotStarred()
     }
 }
