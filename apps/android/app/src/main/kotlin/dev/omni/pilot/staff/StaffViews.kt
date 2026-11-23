@@ -315,7 +315,10 @@ internal fun ClientMoveDialog(client: ClientToMove, onMove: () -> Unit, onDismis
     val c = LocalOmniColors.current
     OmniDialog(title = str(K.STAFF_CLIENT_MOVE_TITLE, "name" to client.name), onDismiss = onDismiss, testTag = "staff-move-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(str(K.STAFF_CLIENT_MOVE_BODY, "count" to client.workoutsLeft), color = c.text)
+            Text(
+                if (client.workoutsLeft == 1) str(K.STAFF_CLIENT_MOVE_BODY_ONE) else str(K.STAFF_CLIENT_MOVE_BODY, "count" to client.workoutsLeft),
+                color = c.text,
+            )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OmniButton(str(K.COMMON_CANCEL), onClick = onDismiss, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-move-cancel"))
                 OmniButton(str(K.STAFF_CLIENT_MOVE_CONFIRM), onClick = onMove, variant = ButtonVariant.Danger, modifier = Modifier.weight(1f).testTag("staff-move-confirm"))
