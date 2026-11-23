@@ -7312,3 +7312,54 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/no-staff-move-for-linked-client`, PR #184.
+
+## November 23, 2026 — Claude — D502: per-branch sign-out (S03, part 1)
+
+**Changed**
+- Database (`supabase/migrations/20261123000200_branch_sign_out.sql`; tests `tests/integration/db/branch-sign-out.test.ts`, `desktop-pins.test.ts`, `me-branch-staff.test.ts`, `me-signout.test.ts`, `rls.test.ts`, `staff-branch-access.test.ts`):
+  - New table `app.account_branch_signouts`, one marker row per account and branch. New columns `code_proved_at` and `desk_branch_id` on `app.session_access` and `app.desktop_devices`.
+  - A branch is signed out for a session when a marker exists and the session's code proof is missing, not newer than the marker, or was a reception approval of another branch. A PIN session copies its PC's proof.
+  - `app.actor_has_role` and `app.actor_member_id` refuse a signed-out branch. `app.me_branches` entries gain `branch_name_he`, `branch_name_en` and `signed_out`.
+  - The two revokes write the marker when the person has another usable branch and leave sessions, Windows devices and push tokens alone. A person with no other usable branch gets the account-wide revoke as before.
+  - A reception approval counts from the time it was approved, not from the time it was claimed (commit `27233b1b`, found by the commit security check).
+- API (`apps/api/src/auth/session.ts`, `packages/booking-domain/src/errors.ts`, `packages/strings/src/errors.ts`, `packages/strings/src/catalog.he.ts`, `packages/strings/src/catalog.en.ts`, `packages/api-contract/src/responses.ts`, `packages/api-contract/openapi.json`; tests `apps/api/test/sessions.test.ts`, `me.test.ts`, `desktop-pin.test.ts`, `packages/booking-domain/test/errors.test.ts`):
+  - New code `BRANCH_SIGNED_OUT` (403). `roleRefusal` answers it only when the marker is the only reason: after access off, a missing phone and a different phone for staff, and after a hidden card for a member.
+  - `MeBranch` gains the three optional keys. The three `sessions.*` lines and the `BRANCH_SIGNED_OUT` text carry the user-approved copy.
+  - Account routes were checked one by one. `/me/colours` and the colour writes already leave a signed-out branch out through row security; `/me` and `GET /branches` still list it.
+- Push worker (`apps/api/src/worker/push.ts`, `apps/api/test/worker-push.test.ts`): a notice of a signed-out branch is not pushed, at planning and again at sending (reason `branch_signed_out`).
+- Android (`apps/android`: `auth/AuthRepository.kt`, `auth/SessionEnd.kt`, `gate/GateViewModel.kt`, `api/ApiClient.kt`, `api/ApiProblem.kt`, `onboarding/PhoneScreen.kt`, `shell/AppRoot.kt`, `AppGraph.kt`, the generated `MeBranch.kt` and strings, and their tests):
+  - `BRANCH_SIGNED_OUT` on a request, or `/me` with `signed_out` for the app's branch, ends the session with the person's own sign-out. The server session and the push token are closed, the remembered card stays, and the sign-in screen shows the `BRANCH_SIGNED_OUT` text.
+  - A session stamp keeps a late answer from before a new code from ending the new session.
+- Windows (`apps/desktop`: `src/main/auth.ts`, `src/shared/bridge.ts`, `src/preload/index.ts`, `src/renderer/auth/SignIn.tsx`, `src/renderer/auth/PinEntry.tsx`, and their tests):
+  - New end reason `branch_signed_out`. The device, the PIN and the remembered person stay.
+  - While the person is marked, the PIN screen shows the `BRANCH_SIGNED_OUT` text and the existing WhatsApp code button. After the code the PIN works again. The mark is in memory only.
+- Documents: `docs/DECISIONS.md` (D502, with notes on D377, D384 and D392), `docs/DATABASE.md`, `docs/API.md`, `docs/pilot/AUTHENTICATION.md`, `docs/STATUS.md`, the plan `docs/superpowers/plans/2026-11-23-staff-several-branches.md`.
+
+**Decisions**
+- D502 records the user's answers of November 23, 2026 (through AskUserQuestion): a fresh WhatsApp code to get back into a signed-out branch; one chooser for every account with two or more usable branches and a "Switch branch" row in Settings (both part 2); a reception approval reopens only its own branch; clients of two branches are a later item; the copy as approved.
+- Assistant rulings, open to the user: push stays account-level with per-branch suppression; a person with no other usable branch keeps the account-wide revoke; no refusal yet for a manager changing the number of a person who also works elsewhere (a later small PR); when access is off, the phone is missing or different, or the card is hidden, that refusal wins; `/me` and `GET /branches` still list a signed-out branch; the Windows mark is not saved to disk, so after an app restart one PIN try is answered by the server's refusal.
+- PR #184 (D501) was merged on November 23, 2026 by admin bypass on the user's word, after three review rounds and a green local gate on `e108e6f9` (merge commit `8e9409c7`).
+- The user wrote on November 23, 2026: "bypass until the github usage resets". Until the CI `check` runs again, each PR is merged by admin bypass after its review is recorded and the local gate is green, without a question per PR.
+
+**Not paired (D431)**
+- Nothing. Both apps handle the sign-out. The session stamp is Android's own; Windows has the same protection through its session objects (a replaced session is already ending).
+
+**Verification**
+- Head `84dfe9ee` (before this entry). Before the run: `npx supabase db reset`, exit 0. Then `GATE_ANDROID=1 bash scripts/gate.sh`, exit 0:
+  - `typecheck ok`;
+  - db 1775 passed, api 2170 passed, domain 1337 passed, desktop 1674 passed;
+  - hooks: 228 tests, 0 failed;
+  - `android: 2736 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+- Fail-first: the database and push tasks were built before a PC restart and their fail-first step is not on record. The API tests were written first by a worker whose run was cut off by a PC restart; a second worker finished and ran them. The Windows and Android workers wrote the tests and the code together and did not see the tests fail first; the Windows worker removed one line of the fix to check that three of the new tests then fail.
+- `apps/desktop/e2e` has only `launch.spec.ts`, which does not touch sign-in; it was not run.
+
+**Open questions**
+- `adoptVerified` on Android does not take the end lock: a code entered within milliseconds of a session end in progress could lose its stored session. This is older than this work and holds for every end path; not changed here.
+- `docs/pilot/DATA_MODEL_AND_API.md` does not list the two new columns in its `session_access` row.
+- Part 2's new texts (the chooser and the "Switch branch" row) need the user's approval before they are built.
+
+**Next action**
+- Open the PR, then `/code-review high`, then the merge by admin bypass. Staging does not have migrations `20261122000400`, `20261123000100` and `20261123000200` yet (deploy only when asked). Then the plan for part 2 (the branch chooser).
+
+**Commit or PR**
+- Branch `feat/staff-several-branches`. The PR follows this commit.
