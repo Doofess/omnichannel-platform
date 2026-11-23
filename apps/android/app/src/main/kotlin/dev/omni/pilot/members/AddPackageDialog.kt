@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +31,7 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.Segmented
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -115,6 +118,7 @@ fun AddPackageDialog(model: AddPackageModel, member: Member, onDone: () -> Unit,
                 Column(Modifier.fieldTarget(partnerAt), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MutedText(str(K.PARTNER_SAME_TRAINER), Modifier.testTag("package-partner-note"))
                     MemberSearch(
+                        required = true,
                         text = search.text,
                         results = search.results,
                         searched = search.searched,
@@ -130,9 +134,9 @@ fun AddPackageDialog(model: AddPackageModel, member: Member, onDone: () -> Unit,
                 }
             }
             if (model.needsTrainer) {
-                Text(
+                RequiredLabel(
                     Strings.tAbout(formFor(member.form_of_address), K.PACKAGES_FIRST_TRAINER, ctx),
-                    color = c.text, modifier = Modifier.testTag("package-first-trainer"),
+                    required = true, modifier = Modifier.testTag("package-first-trainer"), style = LocalTextStyle.current,
                 )
                 Column(Modifier.fieldTarget(trainerAt), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,7 +156,7 @@ fun AddPackageDialog(model: AddPackageModel, member: Member, onDone: () -> Unit,
                     label = str(if (s.kind == "counselling") K.PACKAGES_COUNT_COUNSELLING else K.PACKAGES_COUNT_PERSONAL),
                     keyboard = KeyboardType.Number,
                     error = if (s.countError) str(K.PACKAGES_COUNT_INVALID) else null,
-                    modifier = Modifier.fieldTarget(countAt, focusable = true).testTag("package-count"),
+                    modifier = Modifier.fieldTarget(countAt, focusable = true).testTag("package-count"), required = true,
                 )
             } else {
                 PriceChoice(s, model, Modifier.fieldTarget(priceChoiceAt))
@@ -191,7 +195,7 @@ private fun PriceChoice(s: AddPackageState, model: AddPackageModel, modifier: Mo
     val lang = LocalStrings.current.lang
     val entries = s.kindPrices
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MutedText(str(K.PACKAGES_PRICE_LIST_LABEL))
+        RequiredLabel(str(K.PACKAGES_PRICE_LIST_LABEL), required = true, modifier = Modifier.testTag("package-price-label"), style = MaterialTheme.typography.bodyMedium, color = c.muted)
         when {
             entries == null && s.pricesLoading -> MutedText(str(K.PACKAGES_CHOOSE_PRICE), Modifier.testTag("package-price-loading"))
             entries == null -> Unit

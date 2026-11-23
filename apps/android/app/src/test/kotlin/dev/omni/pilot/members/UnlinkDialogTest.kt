@@ -1,5 +1,7 @@
 package dev.omni.pilot.members
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
@@ -72,5 +74,11 @@ class UnlinkDialogTest {
         // The refusal keeps the window and the reason.
         assertTrue(exists("unlink-dialog"))
         assertEquals(1, fake.requestsTo("POST", unlinkPath).size)
+    }
+
+    @Test fun `the unlink window stars the reason`() {
+        fake.on("GET", couplePath, FakeAnswer.ok(couple))
+        show()
+        rule.onNodeWithTag("unlink-reason", useUnmergedTree = true).assertStarred()
     }
 }

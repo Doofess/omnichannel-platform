@@ -1,5 +1,7 @@
 package dev.omni.pilot.appointments.detail
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import dev.omni.pilot.shell.popEntry
@@ -238,5 +240,17 @@ class HandoffScreenTest {
         assertTrue("the window stays while the write is out", exists("handoff-dialog"))
         hold.release()
         rule.waitUntil(5_000) { !exists("handoff-dialog") }
+    }
+
+    @Test fun `the new trainer, the time and the reason are starred, a trainer chip is not`() {
+        program()
+        rule.setOmni { MoveScreen(vm(), onDone = {}) }
+        rule.waitUntil(5_000) { exists("trainer-s2") }
+        rule.onNodeWithTag("handoff-choose", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("handoff-reason", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("trainer-s2", useUnmergedTree = true).assertNotStarred()
+        rule.onNodeWithTag("trainer-s2").performClick()
+        rule.waitUntil(5_000) { exists("time-$mon10") }
+        rule.onNodeWithTag("handoff-choose-time", useUnmergedTree = true).assertStarred()
     }
 }

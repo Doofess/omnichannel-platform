@@ -1,5 +1,7 @@
 package dev.omni.pilot.branch.edit
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -334,5 +336,12 @@ class LocationEditScreenTest {
     @Test fun `the screen reads in English too`() {
         show(lang = Lang.en)
         assertEquals(1, count(dev.omni.pilot.testing.english("branchEdit.location")))
+    }
+
+    @Test fun `latitude and longitude are starred, the pasted link is not`() {
+        show(mapAvailable = false)
+        rule.onNodeWithTag("location-lat", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("location-lng", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("location-paste", useUnmergedTree = true).assertNotStarred()
     }
 }

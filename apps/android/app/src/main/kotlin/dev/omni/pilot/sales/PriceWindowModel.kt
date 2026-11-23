@@ -99,7 +99,7 @@ class PriceWindowModel(
 
     val state: StateFlow<PriceWindowState> = _state.asStateFlow()
 
-    private val needsPrice get() = mode != PriceMode.Retire
+    val needsPrice get() = mode != PriceMode.Retire
 
     private val write = ConfirmedWrite(
         scope,

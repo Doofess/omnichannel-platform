@@ -1,5 +1,9 @@
 package dev.omni.pilot.tours
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -611,5 +615,28 @@ class TourDetailTest {
     @Test fun `there is no Back button, Android back is left to the host`() {
         show(tour(actions = listOf("cancel")))
         rule.onNodeWithTag("tour-back").assertDoesNotExist()
+    }
+
+    @Test fun `the edit window stars the guest name and phone, and an empty name shows the details-required line`() {
+        show(tour())
+        rule.onNodeWithTag("tour-edit-open").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("tour-edit-dialog") }
+        rule.onNodeWithTag("tour-edit-name", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("tour-edit-phone", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("tour-edit-name").performTextReplacement("")
+        rule.onNodeWithTag("tour-edit-confirm").performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(hebrew(K.DETAILS_REQUIRED), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.onAllNodesWithText(hebrew(K.COMMON_REASON_REQUIRED), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `the cancel window has a starred reason heading above the three choices, and the note is not starred`() {
+        show(tour())
+        rule.onNodeWithTag("tour-cancel-open").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("tour-cancel-dialog") }
+        rule.onNodeWithTag("tour-reason-label", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("tour-reason-guest_cancelled", useUnmergedTree = true).assertNotStarred()
+        rule.onNodeWithTag("tour-reason-other").performClick()
+        rule.waitUntil(5_000) { exists("tour-cancel-note") }
+        rule.onNodeWithTag("tour-cancel-note", useUnmergedTree = true).assertNotStarred()
     }
 }

@@ -122,7 +122,7 @@ class FieldFixesTest {
 
     @Test fun `the time field has an accessible name`() {
         seriesForm()
-        rule.onNodeWithTag("slot-0-time").performScrollTo().assertContentDescriptionContains(hebrew(K.STANDING_START_TIME))
+        rule.onNodeWithTag("slot-0-time").performScrollTo().assertContentDescriptionContains(hebrew(K.STANDING_START_TIME), substring = true)
     }
 
     @Test fun `a chosen chip reads as selected without a spoken check mark in its text`() {

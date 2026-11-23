@@ -33,6 +33,7 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
@@ -94,7 +95,7 @@ fun TourGiverChips(
     val c = LocalOmniColors.current
     val label = str(K.TOURS_GIVER)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MutedText(label)
+        RequiredLabel(label, required = true, modifier = Modifier.testTag("$tag-giver-label"), style = MaterialTheme.typography.bodyMedium, color = c.muted)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             for (g in givers) {
                 val on = g.staff_id == selected

@@ -48,7 +48,9 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.NameFields
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.NameRule
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.BirthDateField
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -132,10 +134,11 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
         enEnabled = !state.isLocked("name_en") && !frozen,
         // Staff give both names, so "fill in at least one of the two" would mislead them.
         hint = !state.staff,
+        rule = if (state.staff) NameRule.Both else NameRule.OneOf,
     )
 
     Column(Modifier.testTag("details-gender"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(str(K.DETAILS_GENDER), style = MaterialTheme.typography.titleMedium, color = c.text)
+        RequiredLabel(str(K.DETAILS_GENDER), required = !state.isLocked("gender"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val enabled = !state.isLocked("gender") && !frozen
             for ((value, key) in GENDER_CHIPS) {
@@ -152,6 +155,7 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
         modifier = Modifier.testTag("details-birth-date"),
         error = e["birth_date"]?.let { str(it) },
         enabled = !state.isLocked("birth_date") && !frozen,
+        required = !state.isLocked("birth_date"),
     )
 
     OmniTextField(
@@ -163,6 +167,7 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
         ltr = true,
         error = e["email"]?.let { str(it) },
         enabled = !frozen,
+        required = state.staff,
     )
     MutedText(str(K.DETAILS_EMAIL_HELP))
 
@@ -174,6 +179,7 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
             modifier = Modifier.testTag("details-address"),
             error = e["home_address"]?.let { str(it) },
             enabled = !frozen,
+            required = true,
         )
         Certificates(model, state, idle)
     }

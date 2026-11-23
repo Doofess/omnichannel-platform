@@ -1,5 +1,7 @@
 package dev.omni.pilot.branch.edit
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -121,5 +123,11 @@ class VisibilityScreenTest {
     @Test fun `there is no Back button, Android back is left to the host`() {
         show()
         rule.onNodeWithTag("visibility-back").assertDoesNotExist()
+    }
+
+    @Test fun `the reason is starred and a switch row is not`() {
+        show()
+        rule.onNodeWithTag("reason-input", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("vis-card", useUnmergedTree = true).assertNotStarred()
     }
 }

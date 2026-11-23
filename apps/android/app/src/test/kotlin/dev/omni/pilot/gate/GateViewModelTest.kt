@@ -228,6 +228,9 @@ class GateViewModelTest {
         e.fake.on("POST", "/auth/signout", Answer.ok("""{"signed_out":true}"""))
         e.auth.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT", sessionStamp = e.auth.sessionStamp))
         runBlocking { withTimeout(5_000) { e.gateway.status.first { it == SessionStatus.NotAuthenticated } } }
+        // The gate's own watcher must have seen the ended session (it shows the sign-in screen the person signs in from). The new
+        // session below has the same user id, so a watcher that had not looked yet would see no change at all and never read `/me` for it.
+        runBlocking { withTimeout(5_000) { e.gate.state.first { it.route == GateRoute.PhoneSignIn } } }
         e.auth.consumeSessionEnded()
         runBlocking { e.auth.adoptVerified(dev.omni.pilot.api.model.SessionTokens(access_token = "acc", refresh_token = "ref", expires_in = 3600)) }
         hold.release()

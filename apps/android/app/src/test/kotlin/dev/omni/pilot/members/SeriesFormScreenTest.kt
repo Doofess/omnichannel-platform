@@ -1,5 +1,8 @@
 package dev.omni.pilot.members
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -46,10 +49,10 @@ class SeriesFormScreenTest {
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
-    private fun show(role: ActingRole = ActingRole.trainer, member: String = MemberPageFixtures.json(), seriesId: String? = null, vararg series: String): SeriesFormViewModel {
+    private fun show(role: ActingRole = ActingRole.trainer, member: String = MemberPageFixtures.json(), seriesId: String? = null, vararg series: String, me: dev.omni.pilot.api.model.Me = MemberFixtures.me): SeriesFormViewModel {
         fake.on("GET", "/branches/b1/members/m1", FakeAnswer.ok(member))
         StandingFixtures.program(fake, *series)
-        val vm = SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1", seriesId)
+        val vm = SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", role, me), appScope(), "m1", seriesId)
         rule.setOmni { SeriesFormScreen(vm, onDone = { done++ }) }
         rule.waitUntil(5_000) { exists("slot-0") || exists("series-noaccess") }
         return vm
@@ -147,5 +150,26 @@ class SeriesFormScreenTest {
         show(member = MemberPageFixtures.json(partner = "m2" to "Lior", couples = 3, partnerCouples = 0))
         rule.onNodeWithTag("series-type-t2").assertIsNotEnabled()
         rule.onNodeWithTag("series-type-reason-t2").assertTextContains("לבן/בת הזוג לא נשארו אימונים זוגיים.")
+    }
+
+    @Test fun `each slot's day and time are starred, and the reason only for a manager`() {
+        show(ActingRole.trainer, me = MemberFixtures.meAllowing(ActingRole.trainer, "availability.manage_any"))
+        rule.onNodeWithTag("slot-0-title", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("slot-0-time", useUnmergedTree = true).assertContentDescriptionContains(hebrew(K.COMMON_REQUIRED_FIELD), substring = true)
+        rule.onNodeWithTag("series-reason", useUnmergedTree = true).assertStarred()
+    }
+
+    @Test fun `a trainer's new series has no star on the reason`() {
+        show(ActingRole.trainer)
+        rule.onNodeWithTag("slot-0-title", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("series-reason", useUnmergedTree = true).assertNotStarred()
+    }
+
+    @Test fun `a trainer's edit stars the reason once it cancels the booked sessions without the no-charge permission`() {
+        show(ActingRole.trainer, MemberPageFixtures.json(), "sr1", StandingFixtures.seriesJson())
+        rule.onNodeWithTag("series-reason", useUnmergedTree = true).assertNotStarred()
+        rule.onNodeWithTag("series-booked-cancel").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("series-reason", useUnmergedTree = true).assertStarred()
     }
 }

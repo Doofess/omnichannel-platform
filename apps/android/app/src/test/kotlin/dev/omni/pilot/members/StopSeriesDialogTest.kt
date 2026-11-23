@@ -1,5 +1,7 @@
 package dev.omni.pilot.members
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -107,5 +109,18 @@ class StopSeriesDialogTest {
         hold.release()
         rule.waitUntil(5_000) { exists("stop-error") }
         assertTrue(exists("stop-dialog"))
+    }
+
+    @Test fun `a manager's reason is starred, a trainer's only when cancelling the booked sessions`() {
+        show(ActingRole.manager)
+        rule.onNodeWithTag("stop-reason", useUnmergedTree = true).assertStarred()
+    }
+
+    @Test fun `a trainer keeping the booked sessions has no star on the reason, cancelling them has`() {
+        show(ActingRole.trainer)
+        rule.onNodeWithTag("stop-reason", useUnmergedTree = true).assertNotStarred()
+        rule.onNodeWithTag("stop-booked-cancel").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("stop-reason", useUnmergedTree = true).assertStarred()
     }
 }

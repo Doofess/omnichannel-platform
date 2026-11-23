@@ -111,6 +111,7 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
         onValueChange = model::setAddressHe,
         label = str(K.BRANCH_EDIT_ADDRESS_HE),
         modifier = Modifier.testTag("branch-edit-address-he"),
+        required = true,
         maxLength = ADDRESS_MAX,
         enabled = !state.busy,
     )
@@ -119,6 +120,7 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
         onValueChange = model::setAddressEn,
         label = str(K.BRANCH_EDIT_ADDRESS_EN),
         modifier = Modifier.testTag("branch-edit-address-en"),
+        required = true,
         ltr = true,
         maxLength = ADDRESS_MAX,
         enabled = !state.busy,
@@ -180,6 +182,7 @@ private fun PhoneField(model: BranchInfoEditModel, state: BranchInfoEditState, w
         onValueChange = { model.setPhone(which, it) },
         label = str(label),
         modifier = Modifier.testTag(tag),
+        required = which == BranchPhone.Whatsapp,
         keyboard = KeyboardType.Phone,
         ltr = true,
         error = if (which in state.invalidPhones) str(K.BRANCH_EDIT_PHONE_INVALID) else null,

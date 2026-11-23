@@ -65,7 +65,7 @@ fun DurationDialog(model: DurationModel, onDismiss: () -> Unit) {
                 Text(str(K.DURATION_NEW_END, "time" to end), color = c.text, modifier = Modifier.testTag("duration-end"))
                 OmniTextField(
                     value = state.reason, onValueChange = model::setReason, label = str(K.APPOINTMENTS_REASON),
-                    modifier = Modifier.testTag("duration-reason"),
+                    modifier = Modifier.testTag("duration-reason"), required = true,
                 )
                 if (state.reasonMissing) {
                     Text(str(K.COMMON_REASON_REQUIRED), color = c.danger, modifier = Modifier.testTag("duration-reason-error"))

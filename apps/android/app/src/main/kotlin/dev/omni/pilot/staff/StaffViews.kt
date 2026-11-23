@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -60,6 +61,7 @@ import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
@@ -360,12 +362,12 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
                     NameFields("staff-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn, hint = false)
                     OmniTextField(
                         value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE), keyboard = KeyboardType.Phone, ltr = true,
-                        error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("staff-phone"),
+                        error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("staff-phone"), required = true,
                     )
                 } else {
                     s.row?.let { Text(it.display_name, color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("staff-person")) }
                 }
-                MutedText(str(K.STAFF_ROLES))
+                RequiredLabel(str(K.STAFF_ROLES), required = true, modifier = Modifier.testTag("staff-roles-label"), style = MaterialTheme.typography.bodyMedium, color = c.muted)
                 val locked = model.locked()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (r in model.shownRoles()) {
@@ -378,7 +380,7 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
                 if (mode != StaffMode.Add) {
                     OmniTextField(
                         value = s.reason, onValueChange = model::setReason, label = str(K.STAFF_REASON), multiline = true, maxLength = 500,
-                        error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null, modifier = Modifier.testTag("staff-reason"),
+                        error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null, modifier = Modifier.testTag("staff-reason"), required = true,
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

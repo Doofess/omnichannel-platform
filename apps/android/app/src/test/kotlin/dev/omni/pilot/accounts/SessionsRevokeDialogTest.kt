@@ -1,5 +1,7 @@
 package dev.omni.pilot.accounts
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -74,5 +76,10 @@ class SessionsRevokeDialogTest {
         rule.onNodeWithTag("revoke-confirm").performScrollTo().performClick()
         rule.waitUntil(5_000) { done == 1 }
         assertEquals(K.SESSIONS_REVOKED, Feedback.message.value)
+    }
+
+    @Test fun `the reason is starred`() {
+        show()
+        rule.onNodeWithTag("revoke-reason", useUnmergedTree = true).assertStarred()
     }
 }

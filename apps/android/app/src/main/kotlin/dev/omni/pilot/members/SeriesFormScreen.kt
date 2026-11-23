@@ -45,6 +45,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -158,7 +159,7 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                     label = str(K.APPOINTMENTS_REASON),
                     error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
                     multiline = true, maxLength = 500,
-                    modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("series-reason"),
+                    modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("series-reason"), required = vm.needsReason(s),
                 )
                 if (s.managerReason) MutedText(str(K.STANDING_MANAGER_REASON), Modifier.testTag("series-manager-hint"))
                 // Save stays disabled without the trainer's enabled profile (D237): one muted line says why.
@@ -184,11 +185,11 @@ private fun SlotCard(vm: SeriesFormViewModel, s: SeriesFormState, i: Int, row: S
         Modifier.fillMaxWidth().border(BorderStroke(1.dp, c.border), RoundedCornerShape(12.dp)).padding(12.dp).testTag("slot-$i"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        MutedText(str(K.STANDING_SLOT_TITLE, "n" to i + 1))
+        RequiredLabel(str(K.STANDING_SLOT_TITLE, "n" to i + 1), required = true, modifier = Modifier.testTag("slot-$i-title"), style = MaterialTheme.typography.bodyMedium, color = c.muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (d in 0..6) ChoiceChip(str("appointments.weekdayShort.$d"), row.weekday == d, "slot-$i-day-$d") { vm.setWeekday(i, d) }
         }
-        TimeField(row.time, onPick = { vm.setTime(i, it) }, label = str(K.STANDING_START_TIME), testTag = "slot-$i-time")
+        TimeField(row.time, onPick = { vm.setTime(i, it) }, label = str(K.STANDING_START_TIME), testTag = "slot-$i-time", required = true)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Stepper("−", str(K.STANDING_MINUTES_LESS), minutes > Standing.MIN_MINUTES, "slot-$i-minus") { vm.stepMinutes(i, -Standing.STEP_MINUTES) }
             Text(

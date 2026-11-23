@@ -1,5 +1,7 @@
 package dev.omni.pilot.branch.edit
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -180,5 +182,11 @@ class CardEditScreenTest {
         rule.waitForIdle()
         assertFalse(dispatcher!!.hasEnabledCallbacks())
         rule.onNodeWithTag("card-edit-back").assertDoesNotExist()
+    }
+
+    @Test fun `a manager's reason is starred and the bio is not, and an owner has no reason field`() {
+        show(ActingRole.vice_manager, cardJson(phoneVisible = false), "s9", "cards.manage")
+        rule.onNodeWithTag("reason-input", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("card-edit-bio", useUnmergedTree = true).assertNotStarred()
     }
 }

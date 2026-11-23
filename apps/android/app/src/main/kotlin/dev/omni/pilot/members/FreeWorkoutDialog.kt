@@ -85,7 +85,7 @@ fun FreeWorkoutDialog(model: FreeWorkoutModel, member: Member, onDone: () -> Uni
                 onValueChange = model::setReason,
                 label = str(K.APPOINTMENTS_REASON),
                 error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
-                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("free-reason"),
+                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("free-reason"), required = true,
             )
             if (model.gives) {
                 ExpiryField(

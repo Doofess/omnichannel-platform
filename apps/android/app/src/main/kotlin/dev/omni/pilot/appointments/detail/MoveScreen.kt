@@ -2,6 +2,8 @@ package dev.omni.pilot.appointments.detail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +30,7 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.glass.OmniDialog
@@ -101,7 +104,7 @@ private fun Form(vm: MoveViewModel, state: MoveState, scope: CoroutineScope) {
             if (starts.isEmpty()) {
                 MutedText(str(K.APPOINTMENTS_NO_TIMES), Modifier.testTag("$tag-no-times"))
             } else {
-                MutedText(str(K.APPOINTMENTS_CHOOSE_TIME))
+                RequiredLabel(str(K.APPOINTMENTS_CHOOSE_TIME), required = true, modifier = Modifier.testTag("$tag-choose-time"), style = MaterialTheme.typography.bodyMedium, color = c.muted)
                 TimeChips(starts, state.chosen?.starts_at, onSelect = vm::choose, showDraft = !handoff)
             }
         }
@@ -112,7 +115,7 @@ private fun Form(vm: MoveViewModel, state: MoveState, scope: CoroutineScope) {
         onValueChange = vm::setReason,
         label = str(K.APPOINTMENTS_REASON),
         error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
-        modifier = Modifier.testTag("$tag-reason"),
+        modifier = Modifier.testTag("$tag-reason"), required = true,
     )
     OmniButton(str(vm.mode.title), onClick = vm::openConfirm, modifier = Modifier.testTag(vm.mode.openTag))
 }
@@ -123,7 +126,7 @@ private fun Trainers(vm: MoveViewModel, state: MoveState, scope: CoroutineScope)
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(str(K.HANDOFF_CHOOSE), color = c.text)
+        RequiredLabel(str(K.HANDOFF_CHOOSE), required = true, modifier = Modifier.testTag("handoff-choose"), style = LocalTextStyle.current)
         // A failed trainers read says so and can be tried again; the appointment itself is already on show.
         val failed = state.loadError
         if (!state.trainersLoaded && failed != null) {

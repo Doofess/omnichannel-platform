@@ -1,5 +1,7 @@
 package dev.omni.pilot.appointments.detail
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsEnabled
@@ -148,5 +150,12 @@ class DurationDialogTest {
         rule.onNodeWithTag("duration-less").assertIsNotEnabled()
         hold.release()
         rule.waitUntil(5_000) { m.state.value.done }
+    }
+
+    @Test fun `the reason is starred and the new end time is not`() {
+        val m = model()
+        rule.setOmni { DurationDialog(m, onDismiss = {}) }
+        rule.onNodeWithTag("duration-reason", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("duration-end", useUnmergedTree = true).assertNotStarred()
     }
 }

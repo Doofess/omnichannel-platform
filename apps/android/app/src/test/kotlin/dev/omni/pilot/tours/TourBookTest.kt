@@ -1,5 +1,8 @@
 package dev.omni.pilot.tours
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -346,5 +349,36 @@ class TourBookTest {
         rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { _, _ -> }) }
         rule.waitUntil(5_000) { exists("tour-range") }
         rule.onNodeWithTag("tour-back").assertDoesNotExist()
+    }
+
+    @Test fun `a receptionist's form stars the guest name and phone, a manager's also the giver, and the type is not starred`() {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { _, _ -> }) }
+        rule.waitUntil(5_000) { exists("tour-range") }
+        rule.onNodeWithTag("tour-name", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("tour-phone", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("book-type", useUnmergedTree = true).assertNotStarred()
+    }
+
+    @Test fun `a manager's form stars the giver`() {
+        program()
+        val vm = vm(ActingRole.manager, ToursFixtures.manager())
+        rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { _, _ -> }) }
+        rule.waitUntil(5_000) { vm.state.value.givers.size == 2 }
+        rule.onNodeWithTag("tour-giver", useUnmergedTree = true).assertStarred()
+    }
+
+    @Test fun `an empty guest name shows the details-required line, not the reason-required one`() {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        rule.setOmni { TourBookScreen(vm, onDone = {}, onType = { _, _ -> }) }
+        rule.waitUntil(5_000) { exists("tour-range") }
+        rule.onNodeWithTag("tour-phone").performTextInput("050-1234567")
+        rule.onNodeWithTag("tour-book").performClick()
+        rule.waitUntil(5_000) { vm.state.value.nameMissing }
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodesWithText(hebrew(K.DETAILS_REQUIRED), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithText(hebrew(K.COMMON_REASON_REQUIRED), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
 }

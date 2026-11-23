@@ -1,5 +1,7 @@
 package dev.omni.pilot.branch.edit
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
@@ -168,5 +170,21 @@ class CertificateListTest {
     @Test fun `with media_complete false there is no Add`() {
         show(json = cardJson(mediaComplete = false, certificates = listOf(cert("c1", 1, 5))))
         assertFalse(exists("cert-add"))
+    }
+
+    @Test fun `the rename window stars the name, and a manager's reason`() {
+        show(ActingRole.vice_manager, three(), "s9", "cards.manage")
+        tap("cert-rename-c2")
+        rule.waitUntil(5_000) { exists("cert-rename-dialog") }
+        rule.onNodeWithTag("cert-rename-field", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("cert-rename-reason", useUnmergedTree = true).assertStarred()
+    }
+
+    @Test fun `the rename window of an owner has a starred name and no reason`() {
+        show()
+        tap("cert-rename-c2")
+        rule.waitUntil(5_000) { exists("cert-rename-dialog") }
+        rule.onNodeWithTag("cert-rename-field", useUnmergedTree = true).assertStarred()
+        check(!exists("cert-rename-reason"))
     }
 }

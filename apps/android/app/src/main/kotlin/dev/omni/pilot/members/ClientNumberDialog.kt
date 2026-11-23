@@ -59,7 +59,7 @@ fun ClientNumberDialog(model: ClientNumberModel, member: Member, onDone: () -> U
                 value = s.number, onValueChange = model::setNumber, label = str(K.MEMBER_ADMIN_NEW_CLIENT_NUMBER),
                 keyboard = KeyboardType.Number, ltr = true,
                 error = s.numberError?.let { resolveError(it, ctx) },
-                modifier = Modifier.fieldTarget(numberAt, focusable = true).testTag("client-number-input"),
+                modifier = Modifier.fieldTarget(numberAt, focusable = true).testTag("client-number-input"), required = true,
             )
             MutedText(str(K.MEMBER_ADMIN_CLIENT_NUMBER_HINT))
             OmniTextField(
@@ -68,7 +68,7 @@ fun ClientNumberDialog(model: ClientNumberModel, member: Member, onDone: () -> U
                 label = str(K.STAFF_REASON),
                 error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
                 multiline = true, maxLength = 500,
-                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("client-number-reason"),
+                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("client-number-reason"), required = true,
             )
             OmniButton(str(K.STAFF_CONFIRM), onClick = model::submit, busy = s.busy, modifier = Modifier.testTag("client-number-confirm"))
         }

@@ -3,6 +3,7 @@ package dev.omni.pilot.appointments.staff
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +42,7 @@ import dev.omni.pilot.ui.DropdownOption
 import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniDropdown
+import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
@@ -129,6 +131,7 @@ private fun Choices(vm: BookingViewModel, state: BookingState, scope: CoroutineS
         selected = state.type?.id,
         onPick = { id -> if (id == TOUR_TYPE_ID) onTour(state.day) else scope.launch { vm.setType(id) } },
         tag = "book-type",
+        required = true,
     )
     if (!state.locked) {
         OmniDropdown(
@@ -137,6 +140,7 @@ private fun Choices(vm: BookingViewModel, state: BookingState, scope: CoroutineS
             selected = state.provider?.id,
             onPick = { id -> scope.launch { vm.setProvider(id) } },
             tag = "book-staff",
+            required = true,
             enabled = state.type != null,
         )
     }
@@ -154,6 +158,7 @@ private fun TypeStep(vm: BookingViewModel, state: BookingState, scope: Coroutine
         selected = state.type?.id,
         onPick = { id -> scope.launch { vm.setType(id) } },
         tag = "book-type",
+        required = true,
     )
 }
 
@@ -178,6 +183,7 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
         val couples = state.type?.kind == AppointmentTypeKind.COUPLES_SESSION
         MutedText(str(K.APPOINTMENTS_CHOOSE_MEMBER))
         MemberSearch(
+            required = true,
             text = state.search,
             results = state.results,
             searched = state.searched,
@@ -238,7 +244,7 @@ private fun Times(vm: BookingViewModel, state: BookingState, scope: CoroutineSco
         if (day == null || starts.isEmpty()) {
             MutedText(str(K.APPOINTMENTS_NO_TIMES), Modifier.testTag("book-no-times"))
         } else {
-            MutedText(str(K.APPOINTMENTS_CHOOSE_TIME))
+            RequiredLabel(str(K.APPOINTMENTS_CHOOSE_TIME), required = true, modifier = Modifier.testTag("book-choose-time"), style = MaterialTheme.typography.bodyMedium, color = LocalOmniColors.current.muted)
             TimeChips(starts, state.chosen?.starts_at, onSelect = vm::choose, showDraft = true)
         }
         if (state.chosen != null) {

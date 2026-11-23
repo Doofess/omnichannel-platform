@@ -58,7 +58,7 @@ fun RecoveryDialog(model: RecoveryModel, work: CoroutineScope, onDone: () -> Uni
                 label = str(K.RECOVERY_NEW_PHONE),
                 keyboard = KeyboardType.Phone, ltr = true,
                 error = s.phoneError?.let { resolveError(it, ctx) },
-                modifier = Modifier.testTag("recovery-phone"),
+                modifier = Modifier.testTag("recovery-phone"), required = true,
             )
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -75,7 +75,7 @@ fun RecoveryDialog(model: RecoveryModel, work: CoroutineScope, onDone: () -> Uni
                 onValueChange = model::setReason,
                 label = str(K.STAFF_REASON),
                 multiline = true, maxLength = 200,
-                modifier = Modifier.testTag("recovery-reason"),
+                modifier = Modifier.testTag("recovery-reason"), required = true,
             )
             OmniButton(
                 str(K.PHONE_CHANGE_NUMBER),

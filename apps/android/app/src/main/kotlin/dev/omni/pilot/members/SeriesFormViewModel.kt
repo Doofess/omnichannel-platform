@@ -222,6 +222,10 @@ class SeriesFormViewModel(
     /** Saves. True once the server has written it. An incomplete row or a missing manager reason sends nothing. */
     suspend fun save(): Boolean = write.confirm()
 
+    /** Whether the reason is needed for [s]: a role with availability.manage_any always, and a cancel of booked sessions without the no-charge permission (D311). */
+    fun needsReason(s: SeriesFormState = _state.value): Boolean =
+        acting.staff.managesAvailability || (seriesId != null && s.booked == "cancel" && !acting.noChargeCancel)
+
     /** The write to send, or null when the form is not ready or a row or the manager's reason is missing. */
     private fun prepare(): SeriesWrite? {
         val s = _state.value
@@ -236,8 +240,7 @@ class SeriesFormViewModel(
         }
         val reason = s.reason.trim()
         // A role with availability.manage_any always (the server's reasonOf); and cancelling booked sessions without the no-charge permission files requests, which need one (D311).
-        val cancelling = seriesId != null && s.booked == "cancel"
-        if ((acting.staff.managesAvailability || (cancelling && !acting.noChargeCancel)) && reason.isEmpty()) {
+        if (needsReason(s) && reason.isEmpty()) {
             _state.update { it.copy(reasonError = true, focusTick = it.focusTick + 1) }
             return null
         }

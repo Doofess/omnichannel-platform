@@ -1,5 +1,7 @@
 package dev.omni.pilot.branch.edit
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.activity.OnBackPressedDispatcher
@@ -94,7 +96,7 @@ class CertificateAddScreenTest {
         val model = show()
         pickPdf(model)
         assertTrue(exists("cert-add-preview"))
-        assertTrue(shown(hebrew("certificate.titleLabel")))
+        assertTrue(shown(hebrew("certificate.titleLabel") + "\u00A0*"))
         rule.onNodeWithTag("cert-add-save").performScrollTo().assertIsNotEnabled()
         rule.onNodeWithTag("cert-add-title").performScrollTo().performTextInput("First aid")
         assertEquals("First aid", model.state.value.certificateDraft!!.title)
@@ -155,5 +157,19 @@ class CertificateAddScreenTest {
         rule.waitForIdle()
         assertEquals(2, back)
         assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `the name is starred, the photo heading is not, and the manager's reason too`() {
+        val model = show(ActingRole.vice_manager, arrayOf("cards.manage"))
+        pickPdf(model)
+        rule.onNodeWithTag("cert-add-title", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("cert-add-reason", useUnmergedTree = true).assertStarred()
+    }
+
+    @Test fun `an owner's add page has no reason field`() {
+        val model = show()
+        pickPdf(model)
+        rule.onNodeWithTag("cert-add-title", useUnmergedTree = true).assertStarred()
+        check(!exists("cert-add-reason"))
     }
 }

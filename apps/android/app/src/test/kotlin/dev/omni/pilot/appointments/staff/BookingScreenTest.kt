@@ -1,5 +1,7 @@
 package dev.omni.pilot.appointments.staff
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import org.robolectric.shadows.ShadowDialog
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -500,5 +502,22 @@ class BookingScreenTest {
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("member-picked") && exists("time-$mon9") }
         assertTrue(!exists("book-type"))
+    }
+
+    @Test fun `the type, the staff member, the member and the time are starred, the search box is not`() {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer", "Noa"), providerJson("s2", "trainer", "Ron"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/members", page(emptyList()))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start("2026-11-02T07:30:00.000Z")))))
+        val vm = BookingViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)),
+            BookArgs(LocalDate.of(2026, 11, 2), "2026-11-02T07:30:00Z", "s2"), appScope(), today = { LocalDate.of(2026, 11, 1) }, debounceMs = 0,
+        )
+        rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
+        rule.waitUntil(5_000) { exists("time-2026-11-02T07:30:00.000Z") }
+        rule.onNodeWithTag("book-type", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("book-staff", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("member-search", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("book-choose-time", useUnmergedTree = true).assertStarred()
     }
 }

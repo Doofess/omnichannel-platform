@@ -62,7 +62,7 @@ fun UnlinkDialog(model: UnlinkModel, member: Member, onDone: () -> Unit, onDismi
                 label = str(K.APPOINTMENTS_REASON),
                 error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
                 multiline = true, maxLength = 500,
-                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("unlink-reason"),
+                modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("unlink-reason"), required = true,
             )
             OmniButton(
                 str(K.UNLINK_CONFIRM),

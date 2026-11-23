@@ -27,6 +27,8 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import dev.omni.pilot.testing.editableText
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
@@ -77,6 +79,41 @@ class DetailsFormScreenTest {
         )
         rule.setOmni { DetailsFormScreen(model, onSignOut = {}) }
         return model
+    }
+
+    private fun starTag(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true)
+
+    @Test fun `a member's form stars one of the two names, gender and birth date, and not the email`() {
+        show(me(DetailsKind.member))
+        starTag("details-name-he").assertStarred()
+        starTag("details-name-en").assertStarred()
+        starTag("details-gender").assertStarred()
+        starTag("details-birth-date").assertStarred()
+        starTag("details-email").assertNotStarred()
+        // One of two: once the Hebrew name holds text, the English field loses its star.
+        rule.onNodeWithTag("details-name-he").performTextInput("דנה")
+        rule.waitForIdle()
+        starTag("details-name-en").assertNotStarred()
+        starTag("details-name-he").assertStarred()
+    }
+
+    @Test fun `a staff form stars both names, gender, birth date, email and home address`() {
+        show(me(DetailsKind.staff, he = "דנה"))
+        starTag("details-name-he").assertStarred()
+        starTag("details-name-en").assertStarred()
+        starTag("details-gender").assertStarred()
+        starTag("details-birth-date").assertStarred()
+        starTag("details-email").assertStarred()
+        starTag("details-address").assertStarred()
+        starTag("details-certificates").assertNotStarred()
+    }
+
+    @Test fun `a locked name, gender and birth date carry no star`() {
+        show(me(DetailsKind.member, locked = listOf("name_he", "gender", "birth_date"), he = "דנה", gender = Gender.female, birth = "1990-04-12"))
+        starTag("details-name-he").assertNotStarred()
+        starTag("details-gender").assertNotStarred()
+        starTag("details-birth-date").assertNotStarred()
+        starTag("details-name-en").assertNotStarred()
     }
 
     @Test fun `a member sees the photo, names, gender, birth date, email and save, and no staff fields`() {

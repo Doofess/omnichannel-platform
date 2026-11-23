@@ -1,5 +1,7 @@
 package dev.omni.pilot.members
 
+import dev.omni.pilot.testing.assertNotStarred
+import dev.omni.pilot.testing.assertStarred
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -62,5 +64,17 @@ class RegisterMemberDialogTest {
         assertTrue(exists("register-dialog"))
         assertFalse(dismissed)
         assertEquals("0501234567", rule.onNodeWithTag("register-phone").editableText())
+    }
+
+    @Test fun `the register window stars the phone and the client number, and not the email`() {
+        val model = RegisterMemberModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(), true, { "reason" },
+        )
+        rule.setOmni { RegisterMemberDialog(model, onDismiss = {}) }
+        rule.onNodeWithTag("register-phone", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("register-client", useUnmergedTree = true).assertStarred()
+        rule.onNodeWithTag("register-email", useUnmergedTree = true).assertNotStarred()
+        rule.onNodeWithTag("register-name-he", useUnmergedTree = true).assertNotStarred()
+        rule.onNodeWithTag("register-birth-date", useUnmergedTree = true).assertNotStarred()
     }
 }
