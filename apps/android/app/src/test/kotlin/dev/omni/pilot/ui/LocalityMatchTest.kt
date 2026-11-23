@@ -61,6 +61,10 @@ class LocalityMatchTest {
             val i = c.getValue("in").jsonObject
             assertEquals(c.toString(), c.getValue("out").text()?.toInt(), LocalityMatch.exact(list(i), i.getValue("text").jsonPrimitive.content)?.code)
         },
+        "searchKey" to { c ->
+            val input = c.getValue("input").jsonPrimitive.content
+            assertEquals(c.toString(), c.getValue("expected").jsonPrimitive.content, LocalityMatch.searchKey(input))
+        },
     )
 
     @Test fun everyArrayInTheFileIsRun() {

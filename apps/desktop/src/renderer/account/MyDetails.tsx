@@ -59,6 +59,20 @@ export function MyDetails({
   const [card, setCard] = useState<StaffCard | null>(null);
   const [opening, setOpening] = useState(false);
 
+  // When the stored email or address changes (a save answered with the server's values, or `me` read again after another device saved), the
+  // drafts start again from the stored values. Reset here, not by a `key`, so the "saved" notice and an open card editor stay. The same
+  // stored values leave the drafts as typed.
+  const home = details?.home_address;
+  const storedKey = JSON.stringify([details?.email ?? null, home?.city_code ?? null, home?.street ?? null, home?.house_number ?? null]);
+  const [seenKey, setSeenKey] = useState(storedKey);
+  if (seenKey !== storedKey) {
+    setSeenKey(storedKey);
+    setEmail(details?.email ?? '');
+    setAddress(draftOf(details?.home_address, lang));
+    setAddressErrs({});
+    setErrors({});
+  }
+
   if (!details) return null;
   const emailChanged = email.trim() !== (details.email ?? '');
   const addressChanged = staff && !sameAddress(address, details.home_address);

@@ -9,6 +9,7 @@ const V = JSON.parse(readFileSync(new URL('./locality-vectors.json', import.meta
   localityName: Case<{ locality: Row; lang: 'he' | 'en' }, string>[];
   matchLocalities: Case<{ list: Row[]; query: string; lang: 'he' | 'en'; limit: number | null }, number[]>[];
   exactLocality: Case<{ list: Row[]; text: string }, number | null>[];
+  searchKey: { input: string; expected: string }[];
 };
 
 describe('shared locality rules (vectors)', () => {
@@ -22,11 +23,7 @@ describe('shared locality rules (vectors)', () => {
 });
 
 describe('searchKey', () => {
-  it('lower-cases, unifies dashes and geresh marks, and drops spaces around a hyphen', () => {
-    expect(searchKey('  TEL   AVIV – YAFO ')).toBe('tel aviv-yafo');
-    expect(searchKey('תל אביב־יפו')).toBe('תל אביב-יפו');
-    expect(searchKey('ג׳ולס ראש העיר״')).toBe('ג\'ולס ראש העיר"');
-    expect(searchKey('   ')).toBe('');
-  });
+  it('the vectors file has search-key cases', () => expect(V.searchKey.length).toBeGreaterThan(0));
+  it.each(V.searchKey ?? [])('searchKey $input', (c) => expect(searchKey(c.input)).toBe(c.expected));
   it('the match cap is 50', () => expect(CITY_MATCH_MAX).toBe(50));
 });

@@ -217,5 +217,26 @@
       },
       "out": null
     }
+  ],
+  "searchKey": [
+    {"input": "TEL AVIV - YAFO", "expected": "tel aviv-yafo"},
+    {"input": "Jerusalem", "expected": "jerusalem"},
+    {"input": "\u05ea\u05dc \u05d0\u05d1\u05d9\u05d1\u05be\u05d9\u05e4\u05d5", "expected": "\u05ea\u05dc \u05d0\u05d1\u05d9\u05d1-\u05d9\u05e4\u05d5"},
+    {"input": "Tel Aviv\u2013Yafo", "expected": "tel aviv-yafo"},
+    {"input": "Tel Aviv \u2013 Yafo", "expected": "tel aviv-yafo"},
+    {"input": "G\u05f3at", "expected": "g'at"},
+    {"input": "A\u05f4B", "expected": "a\"b"},
+    {"input": "tel aviv  -  yafo", "expected": "tel aviv-yafo"},
+    {"input": "tel aviv -yafo", "expected": "tel aviv-yafo"},
+    {"input": "tel     aviv", "expected": "tel aviv"},
+    {"input": "tel\taviv", "expected": "tel aviv"},
+    {"input": "tel\n aviv", "expected": "tel aviv"},
+    {"input": "tel\u00a0aviv", "expected": "tel aviv"},
+    {"input": "tel\u00a0\u00a0 aviv", "expected": "tel aviv"},
+    {"input": "  Tel Aviv  ", "expected": "tel aviv"},
+    {"input": "\t Tel Aviv \t", "expected": "tel aviv"},
+    {"input": "\u00a0Tel Aviv\u00a0", "expected": "tel aviv"},
+    {"input": "   ", "expected": ""},
+    {"input": "", "expected": ""}
   ]
 }

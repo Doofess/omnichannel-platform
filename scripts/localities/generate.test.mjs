@@ -13,9 +13,40 @@ const MIGRATION = fileURLToPath(
 const rec = (code, name_he, name_en = '') => ({ code: String(code), name_he, name_en });
 const en = (name_en) => clean([rec(1, 'א', name_en)])[0].name_en;
 
-test('the snapshot loads 1316 rows, 19 without an English name', () => {
+test('the snapshot loads 1316 rows, 27 without an English name', () => {
   assert.equal(rows.length, 1316);
-  assert.equal(rows.filter((r) => r.name_en === null).length, 19);
+  assert.equal(rows.filter((r) => r.name_en === null).length, 27);
+});
+
+test('no two rows share an English name, ignoring case', () => {
+  const seen = new Map();
+  for (const r of rows) {
+    if (r.name_en === null) continue;
+    const key = r.name_en.toLowerCase();
+    assert.ok(!seen.has(key), `${r.code} and ${seen.get(key)} share "${r.name_en}"`);
+    seen.set(key, r.code);
+  }
+});
+
+test('the eight codes that shared an English name have none, and keep their Hebrew names', () => {
+  for (const code of [44, 1136, 968, 1342, 970, 1346, 986, 1321]) {
+    const r = rows.find((x) => x.code === code);
+    assert.equal(r.name_en, null, `code ${code}`);
+    assert.ok(r.name_he.length > 0, `code ${code}`);
+  }
+  assert.notEqual(rows.find((x) => x.code === 44).name_he, rows.find((x) => x.code === 1136).name_he);
+});
+
+test('rows sharing an English name (any case) lose it; a third row keeps its own', () => {
+  const out = clean([rec(1, 'א', 'ZOHAR'), rec(2, 'ב', 'Zohar'), rec(3, 'ג', 'Other')]);
+  assert.deepEqual(
+    out.map((r) => [r.code, r.name_en]),
+    [
+      [1, null],
+      [2, null],
+      [3, 'Other'],
+    ],
+  );
 });
 
 test('known codes', () => {

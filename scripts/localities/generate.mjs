@@ -47,6 +47,14 @@ export function clean(records) {
     seen.add(code);
     out.push({ code, name_he, name_en: cleanEnglish(r.name_en) });
   }
+  // An English name that more than one row ends up with is ambiguous: every row that has it shows its Hebrew name instead.
+  const counts = new Map();
+  for (const r of out) {
+    if (r.name_en !== null) counts.set(r.name_en.toLowerCase(), (counts.get(r.name_en.toLowerCase()) ?? 0) + 1);
+  }
+  for (const r of out) {
+    if (r.name_en !== null && counts.get(r.name_en.toLowerCase()) > 1) r.name_en = null;
+  }
   return out.sort((a, b) => a.code - b.code);
 }
 

@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HomeAddress, Locality, Me } from '@omni/api-contract';
 import { Providers } from '../../src/renderer/app/Providers';
@@ -433,6 +433,73 @@ describe('account page', () => {
     await click(host.querySelector('[data-testid="account-details-save"]'));
     await flush();
     expect(call).toHaveBeenCalledWith('patchMyDetails', { home_address: null, expected_version: 4 }, { idempotencyKey: expect.any(String) });
+  });
+
+  describe('the drafts follow the stored details', () => {
+    let setMe: (m: Me) => void = () => {};
+    /** The page with `me` held in state, so a test can change the stored details under the form like a re-read of `me` does. */
+    function Harness({ first, changed }: { first: Me; changed?: () => Me | null }) {
+      const [current, setCurrent] = useState(first);
+      setMe = setCurrent;
+      return (
+        <Providers me={{ language: 'en', form_of_address: 'feminine' }}>
+          <AccountPage
+            me={current}
+            branchId="b1"
+            displayName="Dana Levi"
+            themePreference="system"
+            onThemePreferenceChange={() => {}}
+            onMeChanged={() => {
+              const next = changed?.() ?? null;
+              if (next) setCurrent(next);
+            }}
+            acting={{ role: 'trainer', staffRoles: ['trainer'], setRole: () => {} }}
+          />
+        </Providers>
+      );
+    }
+    const field = (host: HTMLElement, id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLInputElement;
+    const JERUSALEM: HomeAddress = { country: 'IL', city_code: 3000, city_he: 'ירושלים', city_en: 'Jerusalem', street: 'Ibn Gabirol', house_number: '7' };
+
+    it('a stored address that changes shows in the fields, and an email-only save does not send the old address back', async () => {
+      const { call } = install();
+      const host = render(<Harness first={me('trainer', { details })} />);
+      await flush();
+      expect(field(host, 'account-street').value).toBe('Dizengoff');
+      await act(async () => setMe(me('trainer', { details: { ...details, home_address: JERUSALEM }, account_version: 5 })));
+      await flush();
+      expect(field(host, 'account-city').value).toBe('Jerusalem');
+      expect(field(host, 'account-street').value).toBe('Ibn Gabirol');
+      expect(field(host, 'account-house-number').value).toBe('7');
+      await typeInto(field(host, 'account-email'), 'new@x.test');
+      await click(host.querySelector('[data-testid="account-details-save"]'));
+      await flush();
+      const patches = call.mock.calls.filter((c) => c[0] === 'patchMyDetails').map((c) => c[1]);
+      expect(patches).toEqual([{ email: 'new@x.test', expected_version: 5 }]);
+    });
+
+    it('a city saved from another spelling shows the stored name', async () => {
+      install();
+      const host = render(<Harness first={me('trainer', { details })} changed={() => me('trainer', { details: { ...details, home_address: { ...ADDRESS, ...JERUSALEM, street: 'Dizengoff', house_number: '1' } }, account_version: 5 })} />);
+      await flush();
+      await typeInto(field(host, 'account-city'), 'JERUSALEM');
+      await click(host.querySelector('[data-testid="account-details-save"]'));
+      await flush();
+      expect(field(host, 'account-city').value).toBe('Jerusalem');
+      expect(field(host, 'account-street').value).toBe('Dizengoff');
+    });
+
+    it('typing is kept when the stored details are the same and the page renders again', async () => {
+      install();
+      const host = render(<Harness first={me('trainer', { details })} />);
+      await flush();
+      await typeInto(field(host, 'account-street'), 'Ibn Gabirol');
+      await typeInto(field(host, 'account-email'), 'new@x.test');
+      await act(async () => setMe(me('trainer', { details: { ...details, home_address: { ...ADDRESS } }, account_version: 5 })));
+      await flush();
+      expect(field(host, 'account-street').value).toBe('Ibn Gabirol');
+      expect(field(host, 'account-email').value).toBe('new@x.test');
+    });
   });
 
   it('an invalid email is not sent', async () => {
