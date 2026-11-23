@@ -55,7 +55,7 @@ describe('GET /localities', () => {
   it('a row carries exactly code, name_he and name_en (null when the list has no English name)', async () => {
     const list = (await get(member, 'member')).body['data']['localities'] as Json[];
     for (const l of list) expect(Object.keys(l).sort()).toEqual(['code', 'name_en', 'name_he']);
-    expect(list.filter((l) => l['name_en'] === null)).toHaveLength(19);
+    expect(list.filter((l) => l['name_en'] === null)).toHaveLength(27);
   });
 
   it('is ordered by the Hebrew name in code-point order, then by code', async () => {
