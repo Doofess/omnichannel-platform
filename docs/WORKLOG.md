@@ -7223,3 +7223,44 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/phone-pools-per-branch`. The PR follows this commit.
+
+## November 23, 2026 — Claude — D501: no move to staff for a client linked to a partner
+
+**Changed**
+- Database (`supabase/migrations/20261123000100_no_staff_move_for_linked_client.sql`, `tests/integration/db/phone-pools.test.ts`):
+  - `app.member_hide_for_staff` is replaced with the same body plus one refusal. After it locks the member row, a card that has `couple_id` set and is not already hidden raises `CLIENT_LINKED_TO_PARTNER`. A card that is already hidden stays a no-op. The signature and the grants are unchanged.
+  - Four new tests: the refusal, the no-op for an already hidden card, a hide after the link was removed (the couples purchase still pauses as a whole), and a link that commits while a hide waits on the row lock.
+  - The existing couples tests of D500 now set a hidden linked card as the owner (`hideLinked`), because the function no longer creates that state. Their assertions are unchanged.
+- API (`apps/api/src/staff/admin.ts`, `apps/api/src/http/problem.ts`, `apps/api/test/phone-pools.test.ts`):
+  - `liveClientOf` also reads whether the card is linked. `assertMoveAllowed` (the former `assertMoveConfirmed`) answers 409 `CLIENT_LINKED_TO_PARTNER` first, with or without `move_client`, on all four paths: a new staff member, a first grant here for an existing staff member, a roles change and access switched on. Nothing is written.
+  - The confirmation problem body still carries only `member_id`, `name` and `workouts_left`.
+  - Six new tests, one per path plus "after the link is removed" and "a linked client of another branch is untouched". The D500 tests of a hidden partner get their state through a new test helper (`hideLinkedForStaff`); only the status of that setup call changed (200 for an existing staff row, where the move answered 201).
+- Error code and copy (`packages/booking-domain/src/errors.ts`, `packages/strings/src/errors.ts`, Android's generated strings): `CLIENT_LINKED_TO_PARTNER` (409) with the user-approved Hebrew and English text. The contract lists no error codes, so it is unchanged.
+- Apps: no screen code changed. Both staff forms already show a refusal by its code. New tests for staff create and for the access switch on Android (`StaffWindowModelTest`, `StaffListModelTest`) and on Windows (`apps/desktop/test/renderer/staff/staff.test.tsx`).
+- Documents: `docs/DECISIONS.md` (D501), `docs/DATABASE.md`, `docs/API.md`, `docs/STAFF_MEMBER_FLOWS.md`, `docs/STATUS.md`, the plan `docs/superpowers/plans/2026-11-23-no-staff-move-for-linked-client.md`.
+
+**Decisions**
+- D501 is the user's explicit requirement of November 23, 2026: a manager cannot move a number to staff before removing the client's couple link. The user gave it in place of the PR #183 review question about a hidden partner's name on the couple record. The refusal text is the user's choice of the same day (the short line without the client's name).
+- The user also chose, the same day, that registering a number with a hidden card always restores that card, as D500 built it.
+- Assistant rulings, open to the user: the rule is checked in the API and again in the database function under the row lock; D500's handling of a hidden partner stays as a backstop, because the couples purchase pause is still reachable after an unlink.
+- PR #183 (D500) was merged on November 23, 2026 by admin bypass on the user's word, after three review rounds and a green local gate on `c8851854` (merge commit `dcd1ac57`).
+
+**Not paired (D431)**
+- Nothing. The refusal shows on both apps without screen changes, and both got tests. The apps' new tests cover staff create and the access switch; the roles path has an API test only.
+
+**Verification**
+- Head `3e99d88a` (this commit adds this entry and one sentence in `docs/API.md`). Before the run: `npx supabase db reset`, exit 0. Then `GATE_ANDROID=1 bash scripts/gate.sh`, exit 0:
+  - `typecheck ok`;
+  - db 1747 passed, api 2155 passed, domain 1337 passed, desktop 1664 passed;
+  - hooks: 228 tests, 0 failed;
+  - `android: 2724 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+- Each task ran its tests first and saw them fail before the change (database: the hide succeeded; API: the confirmation code came back where the new code was expected).
+
+**Open questions**
+- None for D501. The open points of the D500 entry above stay as they are.
+
+**Next action**
+- Open the PR, then `/code-review high`, then the merge as the user decides (CI is blocked by billing). Staging does not have migrations `20261122000400` and `20261123000100` yet. Then slice item S03 (staff in several branches), using `docs/research/SLICE_2_UX_RESEARCH.md`.
+
+**Commit or PR**
+- Branch `feat/no-staff-move-for-linked-client`. The PR follows this commit.
