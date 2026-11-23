@@ -83,6 +83,8 @@ const WORKER_WRITTEN = [
 // app.sign_in_review_phone_ok (review-demo.test.ts). phone_challenges joined them in plan R (sign-in-removal.test.ts):
 // no API statement touches it since the phone route went, and the sign-in functions reach it as its owner.
 const FUNCTION_ONLY = [
+  // S03: the branch sign-out markers, written and read only by the SECURITY DEFINER sign-out functions (branch-sign-out.test.ts)
+  'account_branch_signouts',
   'couple_link_requests',
   'desk_verification_requests',
   'desktop_devices',
@@ -118,7 +120,17 @@ const CONFIG_DELETABLE = [
 
 // Functions app_api must not execute: the operator's price edits (granted to app_operator) and the owner-only seed and
 // request cutover (plan 33), and the tour guest erase, which only the worker runs (tours.test.ts).
-const OPERATOR_ONLY_FUNCTIONS = ['operator_set_price', 'operator_retire_price', 'seed_default_prices', 'close_open_couple_requests', 'tour_guest_erase_sweep'];
+const OPERATOR_ONLY_FUNCTIONS = [
+  'operator_set_price',
+  'operator_retire_price',
+  'seed_default_prices',
+  'close_open_couple_requests',
+  'tour_guest_erase_sweep',
+  // S03: the sign-out helpers only other DEFINER functions call (no grant), and the push worker's check (app_worker only)
+  'session_branch_signed_out',
+  'account_has_other_branch',
+  'account_branch_signed_in',
+];
 
 /** Policy scope of every app table. A new table must be classified here (see the coverage test). */
 const SCOPE_SELF_ORG = ['organizations'] as const; // id = ctx_org
