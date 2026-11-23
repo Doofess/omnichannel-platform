@@ -196,9 +196,10 @@ private fun Wheel(
             // The date is updated before "not moving" is reported, so Choose never reads a stale one.
             onSelectNow(index)
             onMovingNow(false)
-            // A wheel that stopped between two rows goes to the nearer one.
+            // A wheel that stopped between two rows goes to the nearer one; launched separately because a touch during the correction
+            // cancels it, and that cancellation must not end this collector.
             val off = state.centreDelta(index)
-            if (off != null && abs(off) > 1) state.animateScrollToItem(index)
+            if (off != null && abs(off) > 1) scope.launch { state.animateScrollToItem(index) }
         }
     }
     LaunchedEffect(selected, count) {

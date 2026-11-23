@@ -1,6 +1,11 @@
 package dev.omni.pilot.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -62,6 +67,30 @@ class BirthDatePickerComposeTest {
         rule.waitForIdle()
         assertEquals(1, answers.size)
         assertTrue("the year is still 2000", answers[0].year != 2000)
+    }
+
+    @Test fun `a wheel still reports after its correction was interrupted by a touch`() {
+        val answers = mutableListOf<LocalDate>()
+        rule.mainClock.autoAdvance = false
+        rule.setOmni { BirthDatePickerDialog(LocalDate.of(2000, 6, 15), today, onChoose = { answers += it }, onDismiss = {}) }
+        rule.mainClock.advanceTimeBy(500)
+        val year = rule.onNodeWithTag("birth-wheel-year")
+        // Off-centre without a fling, so nothing snaps it: the wheel stops about a third of a row from the middle.
+        val third = with(rule.density) { 15.dp.toPx() }
+        year.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, third) }
+        // Long enough for the wheel to report the stop and start its correction, not long enough to finish it.
+        rule.mainClock.advanceTimeBy(32)
+        year.performTouchInput { down(center); moveBy(Offset(0f, -40f)); up() }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        // The wheel must still report: a normal swipe, then Choose answers with the year the wheel shows.
+        year.performTouchInput { swipeUp(startY = bottom * 0.8f, endY = top * 1.2f, durationMillis = 80) }
+        rule.waitForIdle()
+        val shown = year.fetchSemanticsNode().config[SemanticsProperties.StateDescription].filter { it.isDigit() }.toInt()
+        rule.onNodeWithTag("birth-picker-choose").performClick()
+        rule.waitForIdle()
+        assertEquals(1, answers.size)
+        assertEquals("the answer follows the wheel", shown, answers[0].year)
     }
 
     @Test fun `29 February 2024 with the year moved to 2023 becomes 28 February`() {

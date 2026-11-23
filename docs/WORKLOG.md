@@ -7559,3 +7559,34 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #187, branch `feat/required-marks-date-picker`.
+
+## November 23, 2026 — Claude — D503, D504: PR #187 review, round 3
+
+**Changed**
+- `apps/android/.../ui/BirthDatePicker.kt`: a wheel that stopped between two rows scrolls to the nearer one in a job of its own. Before, that scroll ran inside the wheel's reporting loop; a touch during it cancelled the scroll, the cancellation ended the loop, and from then on the wheel moved on screen without changing the date. A new test puts the year wheel off centre, touches it during the correction, moves it again and compares the chosen year with the year shown; before the fix it answered 2000 while the wheel showed 2021.
+
+**Decisions**
+- User, November 23, 2026 (AskUserQuestion, after the third review): "Fix, review again, merge (Recommended)".
+- Left unchanged in round 3, with the reason found in the code:
+  - a long dropdown label could cut the star off with its ellipsis: the starred dropdowns are the booking type, the booking staff member and the tour giver, each the full width of the form with a short label.
+  - the phone app's stars go while a form is saving and the Windows first-sign-in form's stay: that Windows form disables its text fields only when they are locked, never while saving, so all its stars stay, the gender star with them. The phone app's behaviour is the open point below.
+  - the Windows mark's hidden text has no separator: the app runs only in Electron's Chromium, where an absolutely positioned child is separated from its neighbours in the accessible name. Not listened to with a screen reader.
+  - the wheel's rows have no "selected" state of their own: the wheel says the value it shows as its state description; the rebuilt list is at most 127 numbers.
+- A correction to the round 2 entry above: D503's row and the spec say a read-only or locked field has no star. The apps apply that as "not enabled", which also covers a field greyed while its form is saving. "A disabled field has no star" is how the apps and `docs/FRONTEND_PLAN.md` state it, not the wording of the decision row.
+
+**Not paired (D431)**
+- The wheel picker is Android only (D504).
+
+**Verification**
+- `bash scripts/android-gate.sh`, exit 0: `android: tests ok`, `android: 2823 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+- The new test failed before the fix: `the answer follows the wheel expected:<2021> but was:<2000>`.
+- Nothing outside `apps/android` and this log changed since round 2's full run of the other checks.
+
+**Open questions**
+- For the user, not blocking: whether the phone app's stars should stay visible while a form is saving, as they do on the Windows first-sign-in form.
+
+**Next action**
+- Review the new head of PR #187 (round 4), then merge; then D505 with D507, then D506.
+
+**Commit or PR**
+- PR #187, branch `feat/required-marks-date-picker`.
