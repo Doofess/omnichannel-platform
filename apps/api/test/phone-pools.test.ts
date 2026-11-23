@@ -463,6 +463,32 @@ describe('a number moves between the pools (D500)', () => {
       expect(photos.body['data']).toEqual([]);
     });
 
+    // A hidden card without a booking, so the shared Tuesday hours are not used up.
+    async function hiddenClient() {
+      const c = await client();
+      const moved = await createStaff(c.phone, { move_client: true });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(201);
+      return c.memberId;
+    }
+
+    it('staff GET providers with a hidden card as member_id answers NOT_FOUND', async () => {
+      const providers = await asManager('GET', `providers?member_id=${await hiddenClient()}`);
+      expect([providers.status, providers.body['code']]).toEqual([404, 'NOT_FOUND']);
+    });
+
+    it('staff GET availability with a hidden card as member_id answers NOT_FOUND', async () => {
+      const id = await hiddenClient();
+      const qs = new URLSearchParams({
+        provider_staff_id: w.trainerA.staffId,
+        appointment_type_id: w.typeT,
+        member_id: id,
+        from: '2027-01-06T00:00:00Z',
+        to: '2027-01-09T00:00:00Z',
+      });
+      const availability = await asManager('GET', `availability?${qs.toString()}`);
+      expect([availability.status, availability.body['code']]).toEqual([404, 'NOT_FOUND']);
+    });
+
     it('the assignment lists, the session revoke and the trainer colour answer NOT_FOUND for a hidden card and work for a visible one', async () => {
       const hidden = await booked(true);
       const control = await booked(false);

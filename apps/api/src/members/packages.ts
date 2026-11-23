@@ -558,7 +558,6 @@ export async function assertNotHidden(tx: Tx, memberId: string, code: 'NOT_FOUND
  * A trainer reads no counselling entries. A member the actor's row policies hide is NOT_FOUND; a visible one the actor
  * may not read about (a former trainer) is FORBIDDEN.
  */
-
 async function assertMayRead(
   tx: Tx,
   actor: ActorContext,

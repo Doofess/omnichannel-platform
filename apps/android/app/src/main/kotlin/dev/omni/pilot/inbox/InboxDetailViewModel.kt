@@ -7,6 +7,7 @@ import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.couple
 import dev.omni.pilot.api.markNotificationRead
+import dev.omni.pilot.api.member
 import dev.omni.pilot.api.model.Notification
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.notification
@@ -71,18 +72,32 @@ class InboxDetailViewModel(
 
     /**
      * The member page a staff notice leads to: the member id of a `member` target, or the first partner of a `couple`
-     * target. Null for other targets and when the couple cannot be read.
+     * target, or the second partner when the first one's card is hidden (D500: its number moved to staff, so the page
+     * would answer NOT_FOUND). Null for other targets and when the couple cannot be read.
      */
     suspend fun memberTarget(): String? {
         val target = (state.value as? InboxDetailState.Loaded)?.notification?.target ?: return null
         return when (target.kind) {
             "member" -> target.id
-            "couple" -> try {
-                api.couple(branchId, role, target.id).member_a.member_id
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
+            "couple" -> {
+                val couple = try {
+                    api.couple(branchId, role, target.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    return null
+                }
+                val first = couple.member_a.member_id
+                try {
+                    api.member(branchId, role, first)
+                    first
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ApiProblem) {
+                    if (e.code == "NOT_FOUND") couple.member_b.member_id else first
+                } catch (_: Exception) {
+                    first
+                }
             }
             else -> null
         }

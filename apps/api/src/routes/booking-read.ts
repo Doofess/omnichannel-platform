@@ -55,6 +55,7 @@ import { INSTANT, assembleWindows } from '../booking/assemble.js';
 import { toAppointment } from '../booking/project.js';
 import { waUrl } from '../booking/whatsapp.js';
 import { currentConsultantCard } from '../members/consultants.js';
+import { assertNotHidden } from '../members/packages.js';
 import { withActor, type Tx } from '../db/client.js';
 import { UUID, idParam } from '../http/body.js';
 import { InvalidRequestError } from '../http/problem.js';
@@ -253,6 +254,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       let trainerOnlyFor: string | null | undefined;
       if (memberId !== undefined) {
         if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
+        await assertNotHidden(tx, memberId); // D500: a hidden card is out of every staff read
         trainerOnlyFor = (await currentTrainer(tx, memberId)) ?? '00000000-0000-0000-0000-000000000000';
       }
       const rows = await selectStaffProviders(tx, branchId, { kind, trainerOnlyFor });
@@ -367,6 +369,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       if (targetMemberId !== null) {
         const member = await loadMember(tx, targetMemberId);
         if (member === undefined) throw new DomainError('NOT_FOUND');
+        if (!isMember) await assertNotHidden(tx, targetMemberId); // D500: a hidden card is out of every staff read
         if (!memberBookableOn(member, localDateOf(now, PILOT_TIME_ZONE))) reasons.push('MEMBER_INACTIVE');
         membershipEnds = membershipExpiry(member);
         if (type.kind === 'consultant_meeting') {
