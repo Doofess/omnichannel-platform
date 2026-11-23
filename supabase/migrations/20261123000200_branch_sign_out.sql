@@ -120,8 +120,9 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION app.account_has_other_branch(uuid, uuid) FROM PUBLIC;
 
--- For the push worker: false only when a marker exists for the pair and no valid session of the account (in its current
--- security epoch) is signed in to the branch.
+-- For the push worker: false only when a marker exists for the pair and no valid, unexpired session of the account (in
+-- its current security epoch) is signed in to the branch. An expired session stays 'valid' until the sweep, so the expiry
+-- is checked here as actor_session_ok() and me_branches() check it.
 CREATE FUNCTION app.account_branch_signed_in(p_account uuid, p_branch uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
@@ -133,6 +134,7 @@ AS $$
              JOIN app.app_accounts a ON a.id = s.account_id
             WHERE s.account_id = p_account
               AND s.state = 'valid'
+              AND s.expires_at > pg_catalog.now()
               AND s.security_epoch = a.security_epoch
               AND NOT app.session_branch_signed_out(s.id, p_branch))
 $$;

@@ -7363,3 +7363,34 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-several-branches`. The PR follows this commit.
+
+## November 23, 2026 — Claude — D502: PR #185 review, round 1
+
+**Changed**
+- `supabase/migrations/20261123000200_branch_sign_out.sql`: `app.account_branch_signed_in` also requires an unexpired session (`s.expires_at > pg_catalog.now()`). An expired session keeps `state = 'valid'` until the sweep, so one with a newer code proof could keep a signed-out branch's notices going to the person's other device. `tests/integration/db/branch-sign-out.test.ts` covers it.
+- `apps/android/app/src/main/kotlin/dev/omni/pilot/auth/AuthRepository.kt`: the `branchSignedOut` notice is raised after the best-effort server sign-out, right before the session ends, so a sign-out cut short by cancellation leaves no notice for a session that is still alive.
+- `.claude/rules/migrations.md`: the lock order lists step 3a, the `account_branch_signouts` marker row.
+- `docs/DATABASE.md`: "valid, unexpired" in the sentence about `app.account_branch_signed_in`.
+
+**Decisions**
+- No new decision. Three review notes needed no change: in the branch case `revoked_sessions` counts the sessions that lost the branch (the plan's design, with `scope` in the audit row, and neither app reads the count); the Windows mark is cleared on every new session, which is a no-op on the PIN path because the PIN is not sent while the mark is set; the three `sessions.*` texts are the user's approved copy.
+
+**Not paired (D431)**
+- The Android change has no Windows counterpart: the Windows app sets its mark inside `endSession`, which does not wait for the server.
+
+**Verification**
+- The new database assertion was seen failing against the earlier function (`expected true to be false`) and passing with the change.
+- Before the run: `npx supabase db reset`, exit 0. Then `GATE_ANDROID=1 bash scripts/gate.sh`, exit 0:
+  - `typecheck ok`;
+  - db 1775 passed, api 2170 passed, domain 1337 passed, desktop 1674 passed;
+  - hooks: 228 tests, 0 failed;
+  - `android: 2736 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review the new head (round 2), then the merge by admin bypass on the user's standing answer.
+
+**Commit or PR**
+- Branch `feat/staff-several-branches`, PR #185.

@@ -505,8 +505,14 @@ describe('me_branches, account_branch_signed_in and the marker table', () => {
     await revokeStaff(a, managerA, person.staffId!);
     expect(await signedIn(a)).toBe(false);
     expect(await signedIn(b)).toBe(true);
-    await register(person.accountId, 'code');
+    const fresh = await register(person.accountId, 'code');
     expect(await signedIn(a)).toBe(true);
+    // An expired session stays 'valid' until the sweep: it no longer counts, and the person's older session never proved a code.
+    await owner`update app.session_access
+                   set signed_in_at = pg_catalog.now() - interval '2 hours', expires_at = pg_catalog.now() - interval '1 minute'
+                 where id = ${fresh}`;
+    expect(await signedIn(a)).toBe(false);
+    expect(await signedIn(b)).toBe(true);
 
     await expectSqlState(
       asApiRaw((tx) => tx`select app.account_branch_signed_in(${person.accountId}::uuid, ${a.branchId}::uuid)`),

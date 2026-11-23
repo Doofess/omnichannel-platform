@@ -153,7 +153,6 @@ class AuthRepository(
             val status = gateway.sessionStatus.first()
             if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return
             if (stamp != ApiProblem.NO_STAMP && stamp != sessionStamp) return
-            _branchSignedOut.value = true
             try {
                 api.signOut(SignoutBody(installation_id = installationId()), Mutation(newIdempotencyKey()))
             } catch (e: CancellationException) {
@@ -161,6 +160,9 @@ class AuthRepository(
             } catch (_: Exception) {
                 // Best effort: whatever the server answers, the session still ends here and nothing retries.
             }
+            // Raised only now, right before the session ends: a sign-out cut short by cancellation leaves no notice
+            // behind for a session that is still alive.
+            _branchSignedOut.value = true
             endLocally()
         }
     }
