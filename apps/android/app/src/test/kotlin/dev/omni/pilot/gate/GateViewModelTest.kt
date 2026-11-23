@@ -178,6 +178,7 @@ class GateViewModelTest {
     @Test fun `me with signed_out for the app's branch does the same`() {
         val e = env(SessionStatus.Authenticated("u1"))
         e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", signedOut = true)))
+        e.fake.on("POST", "/auth/signout", Answer.ok("""{"signed_out":true}"""))
         val s = e.gate.awaitSettled()
         assertEquals(GateRoute.PhoneSignIn, s.route)
         assertEquals(SessionStatus.NotAuthenticated, e.gateway.status.value)
@@ -185,8 +186,8 @@ class GateViewModelTest {
         assertFalse(e.auth.sessionEnded.value)
         assertTrue(e.auth.branchSignedOut.value)
         assertEquals(listOf("signOutLocal"), e.gateway.calls)
-        // A signed-out answer is the server's own: nothing is sent back.
-        assertTrue(e.fake.requestsTo("POST", "/auth/signout").isEmpty())
+        // Like the person's own sign-out, the server is told (its session and this installation's push token close).
+        assertEquals(1, e.fake.requestsTo("POST", "/auth/signout").size)
     }
 
     @Test fun `me with signed_out for another branch, or false for this one, keeps the session`() {
@@ -224,8 +225,9 @@ class GateViewModelTest {
         e.scope.launch { e.gate.refreshMe() }
         runBlocking { withTimeout(5_000) { while (!hold.isReached) delay(10) } }
         // Meanwhile the session ended (a request answered BRANCH_SIGNED_OUT) and the person signed in again with a new code.
+        e.fake.on("POST", "/auth/signout", Answer.ok("""{"signed_out":true}"""))
         e.auth.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT", sessionStamp = e.auth.sessionStamp))
-        assertEquals(SessionStatus.NotAuthenticated, e.gateway.status.value)
+        runBlocking { withTimeout(5_000) { e.gateway.status.first { it == SessionStatus.NotAuthenticated } } }
         e.auth.consumeSessionEnded()
         runBlocking { e.auth.adoptVerified(dev.omni.pilot.api.model.SessionTokens(access_token = "acc", refresh_token = "ref", expires_in = 3600)) }
         hold.release()

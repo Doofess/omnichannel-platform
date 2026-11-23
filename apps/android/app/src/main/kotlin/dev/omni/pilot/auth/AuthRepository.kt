@@ -142,8 +142,10 @@ class AuthRepository(
     /**
      * A manager signed the person out of this branch (S03): `BRANCH_SIGNED_OUT` on a request, or `/me` showing
      * `signed_out` for the app's branch. The person's own sign-out: the session ends locally, [branchSignedOut] goes up
-     * and [sessionEnded] does not, so the remembered card stays and a tap on it sends a code (D455). Nothing is sent
-     * to the server (it made the sign-out). [stamp] is the [sessionStamp] the evidence came from; if a newer session
+     * and [sessionEnded] does not, so the remembered card stays and a tap on it sends a code (D455). Like [signOut] and
+     * [endForAccessOff] it first tells the server (best effort, no acting role), which closes the server session and this
+     * installation's push token. An answer to that call that is a problem reaches [onProblem] while the lock is held; it
+     * waits, finds the session gone and does nothing, so the flag stays and the card is kept. [stamp] is the [sessionStamp] the evidence came from; if a newer session
      * has begun since, the evidence is about the session before and nothing happens.
      */
     suspend fun endForBranchSignedOut(stamp: Long = ApiProblem.NO_STAMP) {
@@ -152,6 +154,13 @@ class AuthRepository(
             if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return
             if (stamp != ApiProblem.NO_STAMP && stamp != sessionStamp) return
             _branchSignedOut.value = true
+            try {
+                api.signOut(SignoutBody(installation_id = installationId()), Mutation(newIdempotencyKey()))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Best effort: whatever the server answers, the session still ends here and nothing retries.
+            }
             endLocally()
         }
     }

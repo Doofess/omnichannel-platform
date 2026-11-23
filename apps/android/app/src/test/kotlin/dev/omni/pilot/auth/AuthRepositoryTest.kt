@@ -288,11 +288,20 @@ class AuthRepositoryTest {
 
     private val rememberedEntry = RememberedAccount("a1", "+972509700001", "Dana", byteArrayOf(1, 2, 3))
 
+    /** The sign-out call of a branch sign-out runs on the IO dispatcher: a test that drove it through [AuthRepository.onProblem] waits for its end. */
+    private fun waitForLocalSignOut(what: String) {
+        val until = System.nanoTime() + 5_000_000_000L
+        while (!gateway.calls.contains("signOutLocal") && System.nanoTime() < until) Thread.sleep(10)
+        assertTrue(what, gateway.calls.contains("signOutLocal"))
+    }
+
     @Test fun `BRANCH_SIGNED_OUT ends the session by the person's own sign-out and keeps the remembered card`() {
         val card = InMemoryRememberedAccountStore(rememberedEntry)
         forgetRememberedOnSessionEnd(repo.sessionEnded, card, scope)
         gateway.status.value = SessionStatus.Authenticated("u1")
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"signed_out":true},"request_id":"r"}""").build())
         repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT"))
+        waitForLocalSignOut("the session never ended")
         assertEquals(SessionStatus.NotAuthenticated, gateway.status.value)
         assertEquals(listOf("signOutLocal"), gateway.calls)
         assertEquals(1, signedOutCallbacks)
@@ -303,6 +312,40 @@ class AuthRepositoryTest {
         // Tapping the card sends a code as today: the notice is consumed then.
         repo.consumeSessionEnded()
         assertFalse(repo.branchSignedOut.value)
+    }
+
+    @Test fun `endForBranchSignedOut tells the server first, without an acting role, then ends locally`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"signed_out":true},"request_id":"r"}""").build())
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.endForBranchSignedOut()
+        val req = server.takeRequest(2, java.util.concurrent.TimeUnit.SECONDS)!!
+        assertEquals("/api/v1/auth/signout", req.url.encodedPath)
+        assertEquals("""{"installation_id":"11111111-2222-4333-8444-555555555555"}""", req.body!!.utf8())
+        assertEquals(null, req.headers["x-acting-role"])
+        assertEquals(listOf("signOutLocal"), gateway.calls)
+        assertTrue(repo.branchSignedOut.value)
+        assertFalse(repo.sessionEnded.value)
+    }
+
+    @Test fun `endForBranchSignedOut still ends once, locally, when the signout call fails, and the card stays`() = runBlocking {
+        val card = InMemoryRememberedAccountStore(rememberedEntry)
+        forgetRememberedOnSessionEnd(repo.sessionEnded, card, scope)
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        // Each answer to the signout call is a problem that reaches onProblem while the lock is held; none may end the session a second time or raise the server-ended flag.
+        for ((status, code) in listOf(403 to "BRANCH_SIGNED_OUT", 401 to "UNAUTHENTICATED", 401 to "SESSION_REVOKED", 503 to "TEMPORARILY_UNAVAILABLE")) {
+            gateway.calls.clear()
+            signedOutCallbacks = 0
+            gateway.status.value = SessionStatus.Authenticated("u1")
+            repo.consumeSessionEnded()
+            server.enqueue(MockResponse.Builder().code(status).body("""{"code":"$code"}""").build())
+            repo.endForBranchSignedOut()
+            assertEquals(code, listOf("signOutLocal"), gateway.calls)
+            assertEquals(code, 1, signedOutCallbacks)
+            assertTrue(code, repo.branchSignedOut.value)
+            assertFalse(code, repo.sessionEnded.value)
+            assertEquals(code, rememberedEntry, card.account.value)
+            assertEquals(code, SessionStatus.NotAuthenticated, gateway.status.value)
+        }
     }
 
     @Test fun `SESSION_REVOKED still forgets as before`() {
@@ -318,7 +361,9 @@ class AuthRepositoryTest {
     @Test fun `a BRANCH_SIGNED_OUT from a request of an earlier session cannot sign the fresh session out`() = runBlocking {
         gateway.status.value = SessionStatus.Authenticated("u1")
         val before = repo.sessionStamp
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"signed_out":true},"request_id":"r"}""").build())
         repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT", sessionStamp = before))
+        waitForLocalSignOut("the session never ended")
         assertEquals(SessionStatus.NotAuthenticated, gateway.status.value)
         repo.consumeSessionEnded()
         repo.adoptVerified(SessionTokens(access_token = "acc", refresh_token = "ref", expires_in = 3600))
@@ -328,8 +373,12 @@ class AuthRepositoryTest {
         assertEquals(SessionStatus.Authenticated("u1"), gateway.status.value)
         assertFalse(repo.branchSignedOut.value)
         assertEquals(1, signedOutCallbacks)
+        assertEquals("the stale answer sent nothing", 1, server.requestCount)
         // One that started in the fresh session is real.
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"signed_out":true},"request_id":"r"}""").build())
         repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT", sessionStamp = repo.sessionStamp))
+        val until = System.nanoTime() + 5_000_000_000L
+        while (gateway.status.value != SessionStatus.NotAuthenticated && System.nanoTime() < until) Thread.sleep(10)
         assertEquals(SessionStatus.NotAuthenticated, gateway.status.value)
         assertTrue(repo.branchSignedOut.value)
     }
