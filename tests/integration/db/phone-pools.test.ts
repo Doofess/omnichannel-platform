@@ -772,6 +772,56 @@ describe('phone pools review: a couples purchase pauses as a whole', () => {
     expect(await expiry(old[first.memberId]!)).toBe(await localDay(-15));
     expect(await expiry(old[second.memberId]!)).toBe(await localDay(-15));
   });
+
+  /** Both partners hidden: the first began 10 days ago, the second 5 days ago (the pauses overlap for 5 days). */
+  async function overlapping() {
+    const w = await coupleWorld();
+    const ids = await seedCouplesPackage(w.a, w.first.memberId, w.second.memberId, { count: 4, expiresOn: await localDay(5) });
+    await hide(w.a, w.first.memberId, w.firstStaff);
+    await backdate(w.first.memberId, 10);
+    await hide(w.a, w.second.memberId, w.secondStaff);
+    await backdate(w.second.memberId, 5);
+    return { ...w, ids };
+  }
+
+  it('overlapping pauses give the union of the days, restoring the later-hidden partner first', async () => {
+    const { a, first, second, ids } = await overlapping();
+    // The second partner restores first: its 5 days all lie inside the first partner's pause, so nothing moves yet.
+    expect(await restore(a, second.memberId)).toBe(5);
+    expect(await expiry(ids[first.memberId]!)).toBe(await localDay(5));
+    expect(await expiry(ids[second.memberId]!)).toBe(await localDay(5));
+    // The first partner then adds its whole pause: the union is 10 days.
+    expect(await restore(a, first.memberId)).toBe(10);
+    expect(await expiry(ids[first.memberId]!)).toBe(await localDay(15));
+    expect(await expiry(ids[second.memberId]!)).toBe(await localDay(15));
+  });
+
+  it('overlapping pauses give the union of the days, restoring the earlier-hidden partner first', async () => {
+    const { a, first, second, ids } = await overlapping();
+    // The first partner restores first: only the 5 days before the second partner's pause began count.
+    expect(await restore(a, first.memberId)).toBe(10);
+    expect(await expiry(ids[first.memberId]!)).toBe(await localDay(10));
+    expect(await expiry(ids[second.memberId]!)).toBe(await localDay(10));
+    // The second partner then adds its own 5 days: the union is 10 days.
+    expect(await restore(a, second.memberId)).toBe(5);
+    expect(await expiry(ids[first.memberId]!)).toBe(await localDay(15));
+    expect(await expiry(ids[second.memberId]!)).toBe(await localDay(15));
+  });
+
+  it('pauses that do not overlap add up, and an own package still moves by the whole pause', async () => {
+    const { a, first, second, firstStaff, secondStaff } = await coupleWorld();
+    const ids = await seedCouplesPackage(a, first.memberId, second.memberId, { count: 4, expiresOn: await localDay(30) });
+    const own = await seedPackage(a, first.memberId, { count: 3, expiresOn: await localDay(30) });
+    await hide(a, first.memberId, firstStaff);
+    await backdate(first.memberId, 5);
+    expect(await restore(a, first.memberId)).toBe(5);
+    await hide(a, second.memberId, secondStaff);
+    await backdate(second.memberId, 7);
+    expect(await restore(a, second.memberId)).toBe(7);
+    expect(await expiry(ids[first.memberId]!)).toBe(await localDay(42));
+    expect(await expiry(ids[second.memberId]!)).toBe(await localDay(42));
+    expect(await expiry(own)).toBe(await localDay(35));
+  });
 });
 
 describe('phone pools review: a hidden partner is not named to the visible member', () => {
@@ -795,17 +845,18 @@ describe('phone pools review: a hidden partner is not named to the visible membe
   });
 });
 
+/** A member card of the branch with a live binding to the account. */
+async function bound(accountId: string, phone: string, b: Branch) {
+  const m = await seedMember(b, { phone });
+  await registerPhone(b, m.memberId);
+  await owner`
+    insert into app.member_auth_bindings
+      (organization_id, branch_id, member_id, account_id, verified_phone_e164, phone_proof_revision, registry_revision, bound_at)
+    values (${b.orgId}, ${b.branchId}, ${m.memberId}, ${accountId}, ${phone}, 1, 1, now())`;
+  return m;
+}
+
 describe('phone pools review: set_my_details skips a hidden card', () => {
-  /** A member card of the branch with a live binding to the account. */
-  async function bound(accountId: string, phone: string, b: Branch) {
-    const m = await seedMember(b, { phone });
-    await registerPhone(b, m.memberId);
-    await owner`
-      insert into app.member_auth_bindings
-        (organization_id, branch_id, member_id, account_id, verified_phone_e164, phone_proof_revision, registry_revision, bound_at)
-      values (${b.orgId}, ${b.branchId}, ${m.memberId}, ${accountId}, ${phone}, 1, 1, now())`;
-    return m;
-  }
   const setDetails = (actor: Awaited<ReturnType<typeof seedVerifiedActor>>, b: Branch) =>
     asApi(
       { orgId: b.orgId, branchId: b.branchId, actor },
@@ -835,6 +886,61 @@ describe('phone pools review: set_my_details skips a hidden card', () => {
     const card = await bound(acct.accountId, acct.phone, a);
     await hide(a, card.memberId, await seedStaff(a.orgId, acct.phone));
     await expectRule(setDetails(acct, a), 'NOT_FOUND');
+  });
+});
+
+describe('phone pools review: set_my_contact and me_details skip a hidden card', () => {
+  const setContact = (actor: Awaited<ReturnType<typeof seedVerifiedActor>>, b: Branch) =>
+    asApi(
+      { orgId: b.orgId, branchId: b.branchId, actor },
+      (tx) => tx`select app.set_my_contact('lena@example.invalid'::text, null::text, true, false)`,
+    );
+  const email = async (customerId: string) => {
+    const [r] = await owner`select email from app.customers where id = ${customerId}`;
+    return r?.['email'] as string | null;
+  };
+
+  it('a hidden card keeps its customer email; a visible card of another branch is still written', async () => {
+    const { a, b } = await twoBranches();
+    const acct = await seedVerifiedActor();
+    const hiddenCard = await bound(acct.accountId, acct.phone, a);
+    const visibleCard = await bound(acct.accountId, acct.phone, b);
+    await hide(a, hiddenCard.memberId, await seedStaff(a.orgId, acct.phone));
+    const before = await email(hiddenCard.customerId);
+
+    await setContact(acct, b);
+
+    expect(await email(hiddenCard.customerId)).toBe(before);
+    expect(await email(visibleCard.customerId)).toBe('lena@example.invalid');
+  });
+
+  it('an account whose only card is hidden has nothing to write: NOT_FOUND, and the email stays', async () => {
+    const { a } = await twoBranches();
+    const acct = await seedVerifiedActor();
+    const card = await bound(acct.accountId, acct.phone, a);
+    await hide(a, card.memberId, await seedStaff(a.orgId, acct.phone));
+    const before = await email(card.customerId);
+    await expectRule(setContact(acct, a), 'NOT_FOUND');
+    expect(await email(card.customerId)).toBe(before);
+  });
+
+  it('me_details reads the visible card, not the hidden one bound first', async () => {
+    const { a, b } = await twoBranches();
+    const acct = await seedVerifiedActor();
+    const hiddenCard = await bound(acct.accountId, acct.phone, a);
+    const visibleCard = await bound(acct.accountId, acct.phone, b);
+    await owner`update app.customers set name_en = 'Hidden Card' where id = ${hiddenCard.customerId}`;
+    await owner`update app.customers set name_en = 'Visible Card' where id = ${visibleCard.customerId}`;
+    const read = async () => {
+      const rows = await asApi(
+        { orgId: b.orgId, branchId: b.branchId, actor: acct },
+        (tx) => tx`select app.me_details() as d`,
+      );
+      return (rows[0]?.['d'] as { name_en?: string } | null)?.name_en;
+    };
+    expect(await read()).toBe('Hidden Card');
+    await hide(a, hiddenCard.memberId, await seedStaff(a.orgId, acct.phone));
+    expect(await read()).toBe('Visible Card');
   });
 });
 

@@ -251,7 +251,8 @@ GRANT EXECUTE ON FUNCTION app.member_hide_for_staff(uuid, uuid) TO app_api;
 
 -- 6. Restore a hidden card. The card comes back as it was and stays inactive. Every package that had not expired when the
 -- pause began (expires_on on or after the hidden local date) moves later by the paused days (Asia/Jerusalem dates); a
--- couples purchase moves as a whole, both rows.
+-- couples purchase moves as a whole, both rows; when the partner's card is hidden too, only the days before the partner's
+-- own pause began move it here (the partner's restore adds the rest), so overlapping pauses count once.
 -- Returns the days added. The guard checks the number against the staff pool when hidden_at is cleared, so a card whose
 -- number is staff again is refused with PHONE_IS_STAFF and nothing is written.
 CREATE FUNCTION app.member_restore(p_member uuid) RETURNS integer
@@ -299,9 +300,26 @@ BEGIN
     -- A couples purchase (two rows with one couple_purchase_id) has one expiry (D218; a deferred check refuses two), and
     -- its couples sessions cannot be booked while one partner is hidden, so it pauses as a whole: the partner's row of
     -- every couples purchase shifted here moves by the same days, whether the partner's own card is hidden or not. One
-    -- statement, so the subquery sees the dates before the shift.
+    -- statement, so the subqueries see the dates before the shift.
+    -- When the partner's card is hidden too, the two pauses overlap from the day the later one began. The partner's own
+    -- restore adds the partner's whole pause, so this restore counts only the days before the partner's pause began
+    -- (LEAST(v_days, GREATEST(0, partner hidden local date - v_from))), and the two restores together add the union of the
+    -- two pauses, whichever restores first. Both rows of a purchase get the same number, so there is still one expiry.
     UPDATE app.workout_packages p
-       SET expires_on = p.expires_on + v_days
+       SET expires_on = p.expires_on
+             + CASE WHEN p.couple_purchase_id IS NULL THEN v_days
+                    ELSE COALESCE(
+                           (SELECT LEAST(v_days, GREATEST(0, (sm.hidden_at AT TIME ZONE 'Asia/Jerusalem')::date - v_from))
+                              FROM app.workout_packages o
+                              JOIN app.member_records sm
+                                ON sm.organization_id = o.organization_id AND sm.branch_id = o.branch_id AND sm.id = o.member_id
+                             WHERE o.organization_id = p.organization_id
+                               AND o.couple_purchase_id = p.couple_purchase_id
+                               AND o.member_id <> p_member
+                               AND sm.hidden_at IS NOT NULL
+                             LIMIT 1),
+                           v_days)
+               END
      WHERE p.organization_id = app.ctx_org()
        AND p.branch_id = app.ctx_branch()
        AND p.expires_on >= v_from
@@ -1180,3 +1198,112 @@ $$;
 REVOKE ALL ON FUNCTION app.set_my_details(text, text, text, date, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.set_my_details(text, text, text, date, text, text) TO app_api;
 
+-- D500 review: app.me_details and app.set_my_contact as in 20261120000200, plus: a card the account is bound to is skipped
+-- while it is hidden, as app.set_my_details does above, so a person who has become staff is not shown a hidden client
+-- card's details and does not write an email into it. The customer of a visible card, here or in another branch, is still
+-- read and written.
+CREATE OR REPLACE FUNCTION app.me_details() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_account   uuid := app.ctx_account();
+  v_session   uuid := app.ctx_session();
+  v_confirmed boolean;
+  v_result    jsonb;
+BEGIN
+  IF v_account IS NULL OR v_session IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED';
+  END IF;
+  PERFORM 1
+    FROM app.session_access s
+    JOIN app.app_accounts a ON a.id = s.account_id
+   WHERE s.id = v_session
+     AND s.account_id = v_account
+     AND s.state = 'valid'
+     AND s.expires_at > pg_catalog.now()
+     AND s.security_epoch = a.security_epoch;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED';
+  END IF;
+
+  SELECT a.details_confirmed_at IS NOT NULL INTO v_confirmed FROM app.app_accounts a WHERE a.id = v_account;
+
+  SELECT pg_catalog.jsonb_build_object(
+           'kind', 'staff', 'name_he', sm.name_he, 'name_en', sm.name_en, 'gender', sm.gender,
+           'birth_date', sm.birth_date, 'email', sm.email, 'home_address', sm.home_address,
+           'confirmed', v_confirmed)
+    INTO v_result
+    FROM app.staff_members sm
+   WHERE sm.account_id = v_account AND sm.state = 'active'
+   ORDER BY sm.id
+   LIMIT 1;
+  IF v_result IS NOT NULL THEN
+    RETURN v_result;
+  END IF;
+
+  SELECT pg_catalog.jsonb_build_object(
+           'kind', 'member', 'name_he', c.name_he, 'name_en', c.name_en, 'gender', c.gender,
+           'birth_date', c.birth_date, 'email', c.email, 'home_address', NULL::text,
+           'confirmed', v_confirmed)
+    INTO v_result
+    FROM app.member_auth_bindings b
+    JOIN app.member_records m
+      ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+    JOIN app.customers c ON c.organization_id = m.organization_id AND c.id = m.customer_id
+   WHERE b.account_id = v_account AND b.revoked_at IS NULL AND m.hidden_at IS NULL
+   ORDER BY b.bound_at, b.id
+   LIMIT 1;
+  RETURN v_result;
+END
+$$;
+REVOKE ALL ON FUNCTION app.me_details() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.me_details() TO app_api;
+
+CREATE OR REPLACE FUNCTION app.set_my_contact(p_email text, p_home_address text, p_set_email boolean, p_set_address boolean)
+RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_account uuid := app.ctx_account();
+  v_version bigint;
+BEGIN
+  IF v_account IS NULL OR NOT app.actor_session_ok() THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED';
+  END IF;
+
+  PERFORM 1 FROM app.app_accounts a WHERE a.id = v_account FOR UPDATE;
+  IF NOT EXISTS (SELECT 1 FROM app.staff_members sm WHERE sm.account_id = v_account AND sm.state = 'active')
+     AND NOT EXISTS (SELECT 1
+                       FROM app.member_auth_bindings b
+                       JOIN app.member_records m
+                         ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+                      WHERE b.account_id = v_account AND b.revoked_at IS NULL AND m.hidden_at IS NULL) THEN
+    RAISE EXCEPTION 'NOT_FOUND';
+  END IF;
+
+  IF COALESCE(p_set_email, false) THEN
+    UPDATE app.customers c
+       SET email = p_email
+      FROM (SELECT DISTINCT m.organization_id, m.customer_id
+              FROM app.member_auth_bindings b
+              JOIN app.member_records m
+                ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+             WHERE b.account_id = v_account AND b.revoked_at IS NULL AND m.hidden_at IS NULL) t
+     WHERE c.organization_id = t.organization_id AND c.id = t.customer_id;
+    UPDATE app.staff_members sm SET email = p_email WHERE sm.account_id = v_account AND sm.state = 'active';
+  END IF;
+  IF COALESCE(p_set_address, false) THEN
+    UPDATE app.staff_members sm SET home_address = p_home_address WHERE sm.account_id = v_account AND sm.state = 'active';
+  END IF;
+
+  UPDATE app.app_accounts a
+     SET updated_at = pg_catalog.now()
+   WHERE a.id = v_account
+  RETURNING a.version INTO v_version;
+  RETURN v_version;
+END
+$$;
+REVOKE ALL ON FUNCTION app.set_my_contact(text, text, boolean, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.set_my_contact(text, text, boolean, boolean) TO app_api;

@@ -302,6 +302,16 @@ describe('a number moves between the pools (D500)', () => {
         expect(await usedOf(hidden.pkg)).toBe(1);
       });
 
+      it('the trainer withdraws their own request for a hidden card\'s cancelled session', async () => {
+        const hidden = await booked(true);
+        expect((await lateCancel(hidden.id)).status).toBe(200);
+        const req = await requestOf(hidden.id);
+        const res = await send('POST', w.trainerA, 'trainer', `credit-requests/${req['id']}/withdraw`, { expected_version: req['version'] });
+        expect(res.status, JSON.stringify(res.body)).toBe(200);
+        expect(await count(owner`select count(*)::int as n from app.credit_requests where id = ${req['id'] as string}::uuid and state = 'withdrawn'`)).toBe(1);
+        expect(await usedOf(hidden.pkg)).toBe(1);
+      });
+
       it('a free-workout request approved after the card was hidden is refused: no new credit to a frozen card', async () => {
         const c = await client();
         const asked = await send('POST', w.receptionist, 'receptionist', `members/${c.memberId}/free-workout-requests`, {
@@ -420,9 +430,11 @@ describe('a number moves between the pools (D500)', () => {
     });
 
     it('a new booking for a hidden member is refused as MEMBER_INACTIVE, because a hidden card is always inactive', async () => {
-      const hidden = await booked(true);
+      const c = await client();
+      await assignTrainer(w.b, c.memberId, w.trainerA.staffId);
+      expect((await createStaff(c.phone, { move_client: true })).status).toBe(201);
       const res = await asManager('POST', 'appointments', {
-        member_id: hidden.m.memberId,
+        member_id: c.memberId,
         provider_staff_id: w.trainerA.staffId,
         appointment_type_id: w.typeT,
         starts_at: at(TUE, '18:00'),
@@ -576,7 +588,7 @@ describe('a number moves between the pools (D500)', () => {
       expect(dates.map((r) => r['d'])).toEqual([today.add({ days: 15 }).toString(), today.add({ days: 15 }).toString()]);
       const [pkg] = await owner`select version::int as v from app.workout_packages where id = ${ids[a.memberId]!}`;
       const res = await asManager('POST', `members/${a.memberId}/packages/${ids[a.memberId]}/extend-expiry`, {
-        expires_on: '2027-12-31', expected_version: pkg!['v'], reason: 'goodwill',
+        expires_on: today.add({ days: 60 }).toString(), expected_version: pkg!['v'], reason: 'goodwill',
       });
       expect(res.status, JSON.stringify(res.body)).toBe(200);
     });
