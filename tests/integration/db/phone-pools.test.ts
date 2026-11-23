@@ -944,7 +944,7 @@ describe('phone pools review: set_my_details skips a hidden card', () => {
     asApi(
       { orgId: b.orgId, branchId: b.branchId, actor },
       (tx) =>
-        tx`select app.set_my_details('Dana Hidden'::text, 'Dana En'::text, null::text, null::date, 'dana@example.invalid'::text, null::text)`,
+        tx`select app.set_my_details('Dana Hidden'::text, 'Dana En'::text, null::text, null::date, 'dana@example.invalid'::text, null::integer, null::text, null::text)`,
     );
 
   it('a hidden card keeps its customer row; a visible card of another branch is still written', async () => {
@@ -976,7 +976,7 @@ describe('phone pools review: set_my_contact and me_details skip a hidden card',
   const setContact = (actor: Awaited<ReturnType<typeof seedVerifiedActor>>, b: Branch) =>
     asApi(
       { orgId: b.orgId, branchId: b.branchId, actor },
-      (tx) => tx`select app.set_my_contact('lena@example.invalid'::text, null::text, true, false)`,
+      (tx) => tx`select app.set_my_contact('lena@example.invalid'::text, null::integer, null::text, null::text, true, false)`,
     );
   const email = async (customerId: string) => {
     const [r] = await owner`select email from app.customers where id = ${customerId}`;
