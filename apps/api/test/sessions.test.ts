@@ -2,9 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
+  seedAuthSession,
   seedBranch,
+  seedBranchIn,
   seedMemberActor,
   seedStaffActor,
+  seedType,
   type Actor,
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
@@ -137,5 +140,126 @@ describe('POST /branches/:b/members/:id/sessions/revoke', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body['data']).toEqual({ revoked_sessions: 1, revoked_devices: 0 });
     expect((await meAs(member)).status).toBe(401);
+  });
+});
+
+// S03 part 1: a manager's sign-out of a person who also has another branch ends the login to that branch only.
+
+/** A branch route of the acting role: the trainer's team list, or the member's own notifications. */
+async function at(actor: Actor, branch: Branch, role: string): Promise<Res> {
+  const path = role === 'member' ? 'me/notifications' : 'team';
+  const res = await app.request(`/api/v1/branches/${branch.branchId}/${path}`, {
+    headers: { authorization: `Bearer ${await tokenFor(actor)}`, 'x-acting-role': role },
+  });
+  return { status: res.status, body: (await res.json()) as Json };
+}
+
+async function grantIn(branch: Branch, staffId: string, role: string = 'trainer'): Promise<void> {
+  await owner`
+    insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+    values (${branch.orgId}, ${branch.branchId}, ${staffId}, ${role}, true, false)`;
+}
+
+/** A trainer of this branch who also has a grant in a second branch of the organization. */
+async function twoBranchTrainer() {
+  const other = await seedBranchIn(b.orgId);
+  const person = (await seedStaffActor(b, 'trainer')) as Actor & { staffId: string };
+  await grantIn(other, person.staffId);
+  return { other, person };
+}
+
+describe('a sign-out of one branch', () => {
+  it("a manager's sign-out of a two-branch staff member: 403 BRANCH_SIGNED_OUT at this branch, 200 at the other, same token", async () => {
+    const { other, person } = await twoBranchTrainer();
+    expect((await at(person, b, 'trainer')).status).toBe(200);
+    const res = await revoke(manager, 'manager', 'staff', person.staffId);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expectProblem(await at(person, b, 'trainer'), 403, 'BRANCH_SIGNED_OUT');
+    expect((await at(person, other, 'trainer')).status).toBe(200);
+    expect((await meAs(person)).status).toBe(200);
+  });
+
+  it('the answer of the revoke route has only revoked_sessions and revoked_devices', async () => {
+    const { person } = await twoBranchTrainer();
+    const res = await revoke(manager, 'manager', 'staff', person.staffId);
+    expect(Object.keys(res.body['data']).sort()).toEqual(['revoked_devices', 'revoked_sessions']);
+    expect(res.body['data']).toEqual({ revoked_sessions: 1, revoked_devices: 0 });
+  });
+
+  it('after a new code sign-in the branch opens again', async () => {
+    const { person } = await twoBranchTrainer();
+    await revoke(manager, 'manager', 'staff', person.staffId);
+    expectProblem(await at(person, b, 'trainer'), 403, 'BRANCH_SIGNED_OUT');
+    const fresh = await seedAuthSession(person.accountId);
+    await owner`select app.session_register_for(${person.accountId}::uuid, ${fresh}::uuid, 'code')`;
+    expect((await at({ ...person, sessionId: fresh }, b, 'trainer')).status).toBe(200);
+    // the old session stays signed out
+    expectProblem(await at(person, b, 'trainer'), 403, 'BRANCH_SIGNED_OUT');
+  });
+
+  it('a one-branch staff member is signed out everywhere (SESSION_REVOKED), as before', async () => {
+    const trainer = await seedStaffActor(b, 'trainer');
+    expect((await at(trainer, b, 'trainer')).status).toBe(200);
+    await revoke(manager, 'manager', 'staff', trainer.staffId!);
+    expectProblem(await at(trainer, b, 'trainer'), 401, 'SESSION_REVOKED');
+    expect((await meAs(trainer)).status).toBe(401);
+  });
+
+  it('access off wins over the sign-out (STAFF_ACCESS_OFF)', async () => {
+    const { other, person } = await twoBranchTrainer();
+    await revoke(manager, 'manager', 'staff', person.staffId);
+    await owner`insert into app.staff_branch_access_off (organization_id, branch_id, staff_id)
+                values (${b.orgId}, ${b.branchId}, ${person.staffId})`;
+    expectProblem(await at(person, b, 'trainer'), 403, 'STAFF_ACCESS_OFF');
+    expect((await at(person, other, 'trainer')).status).toBe(200);
+  });
+
+  it('a missing verified phone wins over the sign-out (PHONE_NOT_VERIFIED); no grant stays STAFF_GRANT_REQUIRED', async () => {
+    const { person } = await twoBranchTrainer();
+    await revoke(manager, 'manager', 'staff', person.staffId);
+    expectProblem(await at(person, b, 'receptionist'), 403, 'STAFF_GRANT_REQUIRED');
+    await owner`update app.app_accounts set verified_phone_e164 = null, phone_verified_at = null where id = ${person.accountId}`;
+    expectProblem(await at(person, b, 'trainer'), 403, 'PHONE_NOT_VERIFIED');
+  });
+
+  it("a member who is staff elsewhere: BRANCH_SIGNED_OUT at the member's branch, a hidden card wins (MEMBER_NOW_STAFF)", async () => {
+    const other = await seedBranchIn(b.orgId);
+    const member = await seedMemberActor(b);
+    const staffId = randomUUID();
+    await owner`
+      insert into app.staff_members (id, organization_id, account_id, display_name, state, phone_e164)
+      select ${staffId}, ${b.orgId}, a.id, ${'staff-' + staffId}, 'active', a.verified_phone_e164
+        from app.app_accounts a where a.id = ${member.accountId}`;
+    await grantIn(other, staffId);
+    expect((await at(member, b, 'member')).status).toBe(200);
+    const res = await revoke(manager, 'manager', 'members', member.memberId);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expectProblem(await at(member, b, 'member'), 403, 'BRANCH_SIGNED_OUT');
+    expect((await at(member, other, 'trainer')).status).toBe(200);
+    await owner`update app.member_records set hidden_at = now(), hidden_staff_id = ${staffId}, active = false, activity_changed_at = now()
+                 where id = ${member.memberId}`;
+    expectProblem(await at(member, b, 'member'), 403, 'MEMBER_NOW_STAFF');
+  });
+});
+
+describe('account-level routes leave out a signed-out branch (S03)', () => {
+  it('/me/colours lists the types of the open branch only, and a colour write for the closed branch is NOT_FOUND', async () => {
+    const { other, person } = await twoBranchTrainer();
+    const typeHere = await seedType(b, 'trainer_session');
+    const typeThere = await seedType(other, 'trainer_session');
+    const colours = async (): Promise<string[]> => {
+      const res = await app.request('/api/v1/me/colours', { headers: { authorization: `Bearer ${await tokenFor(person)}` } });
+      expect(res.status).toBe(200);
+      return (((await res.json()) as Json)['data']['types'] as Json[]).map((t) => t['appointment_type_id'] as string).sort();
+    };
+    expect(await colours()).toEqual([typeHere, typeThere].sort());
+    await revoke(manager, 'manager', 'staff', person.staffId);
+    expect(await colours()).toEqual([typeThere]);
+    const put = await app.request(`/api/v1/me/colours/types/${typeHere}`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${await tokenFor(person)}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ colour_key: 'blue' }),
+    });
+    expect(put.status).toBe(404);
   });
 });

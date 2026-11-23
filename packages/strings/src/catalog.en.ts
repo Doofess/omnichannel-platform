@@ -866,9 +866,9 @@ export const en = {
   'staff.clientMove.bodyOne': 'This number belongs to a client of this branch. Their client card is hidden and their membership ends. 1 workout is frozen and the package expiry pauses.',
   'staff.clientMove.confirm': 'Move to staff',
 
-  'sessions.revoke': 'Sign out of all devices',
-  'sessions.revokeConfirm': 'Sign {name} out of all devices? They can sign in again with a WhatsApp code or at reception.',
-  'sessions.revoked': '{name} was signed out of all devices.',
+  'sessions.revoke': 'Sign out of this branch on all devices',
+  'sessions.revokeConfirm': 'Sign {name} out of this branch on all devices? They can sign in again with a WhatsApp code or at reception.',
+  'sessions.revoked': '{name} was signed out of this branch on all devices.',
   'recovery.action': 'Change phone number',
   'recovery.title': 'New phone number for {name}',
   'recovery.body': 'Only after an ID check in person. All their devices are signed out. They sign in next time with the new number.',

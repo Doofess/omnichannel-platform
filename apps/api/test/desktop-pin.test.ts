@@ -615,3 +615,56 @@ describe('change PIN', () => {
     expect(SECRETS.filter((x) => stored.includes(x.value)).map((x) => x.label)).toEqual([]);
   });
 });
+
+describe('a sign-out of one branch and the PIN (S03)', () => {
+  const at = async (token: string, branch: Branch): Promise<Response> =>
+    app.request(`/api/v1/branches/${branch.branchId}/team`, { headers: { authorization: `Bearer ${token}`, 'x-acting-role': 'trainer' } });
+
+  it('a PIN sign-in after the sign-out: BRANCH_SIGNED_OUT at that branch; after a quick code on the PC a PIN sign-in gets in', async () => {
+    const s = await staff();
+    const other = await seedBranchIn(s.b.orgId);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${other.orgId}, ${other.branchId}, ${s.actor.staffId!}, 'trainer', true, false)`;
+    const data = await signInWindows(s.phone);
+    expect((await putPin(data.session.access_token, '2580')).status).toBe(204);
+
+    const manager = await seedStaffActor(s.b, 'manager', { write: true });
+    const revoked = await app.request(`/api/v1/branches/${s.b.branchId}/staff/${s.actor.staffId!}/sessions/revoke`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${await tokenFor(manager)}`,
+        'x-acting-role': 'manager',
+        'content-type': 'application/json',
+        'idempotency-key': randomUUID(),
+      },
+      body: JSON.stringify({ reason: 'test' }),
+    });
+    expect(revoked.status, JSON.stringify(await revoked.clone().json())).toBe(200);
+    expect(((await json(revoked)).data as Record<string, number>)['revoked_devices']).toBe(0);
+
+    // The PIN sign-in works (the account is not signed out), but the branch stays closed on it.
+    const pin = await pinSession(data.device.device_token, '2580');
+    expect(pin.status, JSON.stringify(await pin.clone().json())).toBe(200);
+    const pinned = (await json(pin)).data;
+    const closed = await at(pinned['access_token'] as string, s.b);
+    expect(closed.status).toBe(403);
+    expect((await json(closed)).code).toBe('BRANCH_SIGNED_OUT');
+    expect((await at(pinned['access_token'] as string, other)).status).toBe(200);
+
+    // A quick code proves WhatsApp on this PC: the branch opens, and so does a later PIN session.
+    const started = await post('/api/v1/auth/desktop/quick-challenges', { device_token: pinned['device_token'], locale: 'he' });
+    expect(started.status).toBe(201);
+    const quick = await post('/api/v1/auth/desktop/quick-sessions', {
+      device_token: pinned['device_token'],
+      challenge_id: (await json(started)).data['challenge_id'],
+      code: '123456',
+    });
+    expect(quick.status, JSON.stringify(await quick.clone().json())).toBe(200);
+    const q = (await json(quick)).data;
+    expect((await at(q['access_token'] as string, s.b)).status).toBe(200);
+    const again = await pinSession(q['device_token'] as string, '2580');
+    expect(again.status, JSON.stringify(await again.clone().json())).toBe(200);
+    expect((await at((await json(again)).data['access_token'] as string, s.b)).status).toBe(200);
+  });
+});
