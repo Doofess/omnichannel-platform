@@ -7425,3 +7425,34 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-several-branches`, PR #185.
+
+## November 23, 2026 — Claude — D502: PR #185 review, round 3
+
+**Changed**
+- `supabase/migrations/20261123000200_branch_sign_out.sql`: the staff half of `app.account_has_other_branch` also requires the staff phone to be the account's verified phone, the test `app.actor_staff_phone_ok` makes for every staff request. A person whose other branch refuses them with `STAFF_PHONE_MISMATCH` or `PHONE_NOT_VERIFIED` has no branch to use, so the manager's sign-out is the account-wide revoke and not only a marker.
+- `tests/integration/db/branch-sign-out.test.ts`: one test for it.
+- `docs/DATABASE.md`, `docs/API.md`, `docs/DECISIONS.md` (D502): the phone condition, and one sentence in `docs/API.md` that a push suppressed at sending time is final and the notice stays in the inbox.
+
+**Decisions**
+- The user chose on November 23, 2026 (through AskUserQuestion, after the third review round) to fix this gap and review once more, rather than merge and fix it later.
+- Four other review notes needed no change: the `revoked_sessions` count is as in rounds 1 and 2; the "this branch" copy for a person with one branch is the user's approved text; the Windows mark cannot lock the PIN for good, because the PIN screen always offers the code step and every new session clears the mark; a push suppressed at sending time is final for every reason, and the notice stays in the inbox.
+
+**Not paired (D431)**
+- Nothing; a database change only.
+
+**Verification**
+- The new test was seen failing before the change (`expected 'valid' to be 'revoked'`).
+- Before the run: `npx supabase db reset`, exit 0. Then `GATE_ANDROID=1 bash scripts/gate.sh`, exit 0:
+  - `typecheck ok`;
+  - db 1778 passed, api 2170 passed, domain 1337 passed, desktop 1674 passed;
+  - hooks: 228 tests, 0 failed;
+  - `android: 2736 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review the new head (a fourth round, on the user's choice), then the merge by admin bypass on the user's standing answer.
+
+**Commit or PR**
+- Branch `feat/staff-several-branches`, PR #185.

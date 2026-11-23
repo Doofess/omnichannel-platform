@@ -116,7 +116,9 @@ GRANT EXECUTE ON FUNCTION app.account_branch_signed_in(uuid, uuid) TO app_worker
 -- can_read grant whose access is on, or a live member binding to a card that is not hidden, and that branch is not itself
 -- signed out for the whole account (app.account_branch_signed_in). So a sign-out at the person's last usable branch, the
 -- other one being still closed since its own sign-out, is the account-wide revoke. (A staff row counts only while it is
--- active, as actor_staff_id reads it.) No grant: only the two revokes call it, with the account row held.
+-- active, as actor_staff_id reads it, and only while its phone is the account's verified phone, as actor_staff_phone_ok
+-- reads it: a branch that answers STAFF_PHONE_MISMATCH or PHONE_NOT_VERIFIED is not one the person can use.) No grant:
+-- only the two revokes call it, with the account row held.
 CREATE FUNCTION app.account_has_other_branch(p_account uuid, p_branch uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
@@ -124,9 +126,13 @@ AS $$
   SELECT EXISTS (
            SELECT 1
              FROM app.staff_members sm
+             JOIN app.app_accounts a ON a.id = sm.account_id
              JOIN app.staff_role_grants g ON g.organization_id = sm.organization_id AND g.staff_id = sm.id
             WHERE sm.account_id = p_account
               AND sm.state = 'active'
+              AND sm.phone_e164 IS NOT NULL
+              AND a.verified_phone_e164 IS NOT NULL
+              AND sm.phone_e164 = a.verified_phone_e164
               AND g.branch_id <> p_branch
               AND g.revoked_at IS NULL
               AND g.can_read

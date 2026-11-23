@@ -209,6 +209,18 @@ describe('the revoke: marker or account-wide', () => {
     expect(audit.map((r) => r['scope'])).toEqual(['branch', 'account']);
   });
 
+  it('another branch that refuses the person for their staff phone does not count: the revoke is account-wide', async () => {
+    const { a, b, managerA, person } = await world();
+    // The staff number was changed and the account still carries the old verified one: every branch refuses the role.
+    const moved = `+97250${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
+    await owner`update app.staff_members set phone_e164 = ${moved} where id = ${person.staffId!}`;
+    expect(await hasRole(b, person)).toBe(false);
+
+    expect(await revokeStaff(a, managerA, person.staffId!)).toEqual({ revoked_sessions: 1, revoked_devices: 0 });
+    expect((await sessionRow(person.sessionId))['state']).toBe('revoked');
+    expect(await markers(person.accountId)).toHaveLength(0);
+  });
+
   it('after a new code the first branch is usable again, so a sign-out at the other branch is a marker', async () => {
     const { a, b, managerA, managerB, person } = await world();
     await revokeStaff(a, managerA, person.staffId!);
