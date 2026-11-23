@@ -845,6 +845,7 @@ object K {
     const val STAFF_ACCESS_TURN_OFF = "staff.access.turnOff"
     const val STAFF_CLIENT_MOVE_TITLE = "staff.clientMove.title"
     const val STAFF_CLIENT_MOVE_BODY = "staff.clientMove.body"
+    const val STAFF_CLIENT_MOVE_BODY_ONE = "staff.clientMove.bodyOne"
     const val STAFF_CLIENT_MOVE_CONFIRM = "staff.clientMove.confirm"
     const val SESSIONS_REVOKE = "sessions.revoke"
     const val SESSIONS_REVOKE_CONFIRM = "sessions.revokeConfirm"
@@ -1800,6 +1801,7 @@ internal object CatalogEn {
         "staff.access.turnOff" to "Turn off",
         "staff.clientMove.title" to "Move {name} to staff?",
         "staff.clientMove.body" to "This number belongs to a client of this branch. Their client card is hidden and their membership ends. {count} workouts are frozen and the package expiry pauses.",
+        "staff.clientMove.bodyOne" to "This number belongs to a client of this branch. Their client card is hidden and their membership ends. 1 workout is frozen and the package expiry pauses.",
         "staff.clientMove.confirm" to "Move to staff",
         "sessions.revoke" to "Sign out of all devices",
         "sessions.revokeConfirm" to "Sign {name} out of all devices? They can sign in again with a WhatsApp code or at reception.",
@@ -1841,10 +1843,10 @@ internal object CatalogEn {
         "tours.filter" to "Tours",
         "tours.new" to "New tour",
         "tours.mine" to "My tours",
-        "tours.now" to "Now",
     )
 
     private fun part11(): Map<String, String> = mapOf(
+        "tours.now" to "Now",
         "tours.bookAt" to "Book at {time}",
         "tours.range" to "{from}-{to}",
         "tours.guestName" to "Name",
@@ -2761,6 +2763,7 @@ internal object CatalogHe {
         "staff.access.turnOff" to HeEntry.Plain("השבתה"),
         "staff.clientMove.title" to HeEntry.Plain("להעביר את {name} לצוות?"),
         "staff.clientMove.body" to HeEntry.Plain("המספר שייך ללקוח של הסניף. כרטיס הלקוח יוסתר והמנוי יבוטל. {count} אימונים יוקפאו ותוקף החבילות ייעצר."),
+        "staff.clientMove.bodyOne" to HeEntry.Plain("המספר שייך ללקוח של הסניף. כרטיס הלקוח יוסתר והמנוי יבוטל. אימון אחד יוקפא ותוקף החבילות ייעצר."),
         "staff.clientMove.confirm" to HeEntry.Plain("העברה לצוות"),
         "sessions.revoke" to HeEntry.Plain("ניתוק מכל המכשירים"),
         "sessions.revokeConfirm" to HeEntry.Plain("לנתק את {name} מכל המכשירים? ניתן להיכנס שוב עם קוד בוואטסאפ או בקבלה."),
@@ -2802,10 +2805,10 @@ internal object CatalogHe {
         "tours.filter" to HeEntry.Plain("סיורים"),
         "tours.new" to HeEntry.Plain("סיור חדש"),
         "tours.mine" to HeEntry.Plain("הסיורים שלי"),
-        "tours.now" to HeEntry.Plain("עכשיו"),
     )
 
     private fun part11(): Map<String, HeEntry> = mapOf(
+        "tours.now" to HeEntry.Plain("עכשיו"),
         "tours.bookAt" to HeEntry.Plain("קביעה ל-{time}"),
         "tours.range" to HeEntry.Plain("{from}-{to}"),
         "tours.guestName" to HeEntry.Plain("שם"),

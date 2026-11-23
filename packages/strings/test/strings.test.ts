@@ -18,6 +18,18 @@ describe('catalogs', () => {
     expect(Object.keys(he).sort()).toEqual(Object.keys(en).sort());
   });
 
+  it('the client move confirmation has a singular line for one frozen workout, without a count (D500)', () => {
+    for (const catalog of [en, he]) {
+      const many = catalog['staff.clientMove.body'];
+      const one = catalog['staff.clientMove.bodyOne'];
+      expect(typeof many, 'body').toBe('string');
+      expect(typeof one, 'bodyOne').toBe('string');
+      expect(many as string).toContain('{count}');
+      expect(one as string).not.toContain('{count}');
+      expect(one).not.toBe(many);
+    }
+  });
+
   it('every gendered he entry has all three non-empty forms', () => {
     for (const [key, value] of Object.entries(he)) {
       if (typeof value === 'string') {

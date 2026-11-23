@@ -1037,6 +1037,7 @@ export const he: Record<StringKey, HeEntry> = {
   'staff.access.turnOff': 'השבתה',
   'staff.clientMove.title': 'להעביר את {name} לצוות?',
   'staff.clientMove.body': 'המספר שייך ללקוח של הסניף. כרטיס הלקוח יוסתר והמנוי יבוטל. {count} אימונים יוקפאו ותוקף החבילות ייעצר.',
+  'staff.clientMove.bodyOne': 'המספר שייך ללקוח של הסניף. כרטיס הלקוח יוסתר והמנוי יבוטל. אימון אחד יוקפא ותוקף החבילות ייעצר.',
   'staff.clientMove.confirm': 'העברה לצוות',
 
   'sessions.revoke': 'ניתוק מכל המכשירים',

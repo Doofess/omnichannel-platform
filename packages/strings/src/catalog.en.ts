@@ -863,6 +863,7 @@ export const en = {
   'staff.access.turnOff': 'Turn off',
   'staff.clientMove.title': 'Move {name} to staff?',
   'staff.clientMove.body': 'This number belongs to a client of this branch. Their client card is hidden and their membership ends. {count} workouts are frozen and the package expiry pauses.',
+  'staff.clientMove.bodyOne': 'This number belongs to a client of this branch. Their client card is hidden and their membership ends. 1 workout is frozen and the package expiry pauses.',
   'staff.clientMove.confirm': 'Move to staff',
 
   'sessions.revoke': 'Sign out of all devices',
