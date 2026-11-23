@@ -154,6 +154,12 @@ export function createAuthService(deps: AuthDeps): AuthService {
   const doFetch: typeof fetch = deps.fetch ?? ((...a) => globalThis.fetch(...a));
   let current: Session | null = null;
   let teardowns: Promise<unknown> = Promise.resolve();
+  /**
+   * People a manager signed out of this branch since this PC last proved them with a WhatsApp code. Memory only: the
+   * server decides (a PIN session still shows `signed_out`), so a restart costs one more PIN try that ends at once and
+   * sets the mark again. While set, the PIN is not sent: the PIN screen leads on to the code step.
+   */
+  const codeRequired = new Set<string>();
 
   const apiOptions = (overrides: Partial<ApiClientOptions>): ApiClientOptions => ({
     baseUrl: config.apiUrl,
@@ -187,6 +193,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
           if (p.status === 401 && p.code === 'SESSION_REVOKED') void endSession(s, 'revoked');
           // D499: the person's access to the branch in use is off. Only the session ends; the PC's PIN and device stay.
           if (p.status === 403 && p.code === 'STAFF_ACCESS_OFF') void endSession(s, 'access_off');
+          // S03: a manager signed this person out of the branch in use. Only the session ends; the device, the PIN and the tile stay.
+          if (p.status === 403 && p.code === 'BRANCH_SIGNED_OUT') void endSession(s, 'branch_signed_out');
         },
       }),
     );
@@ -195,7 +203,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
     const readMe = s.api.me;
     s.api.me = async (...args) => {
       const m = await readMe(...args);
-      if (m.branches.find((b) => b.branch_id === config.pilotBranchId)?.staff_access_off === true) void endSession(s, 'access_off');
+      const here = m.branches.find((b) => b.branch_id === config.pilotBranchId);
+      // Access off wins over a sign-out of the branch (the server answers the same way).
+      if (here?.staff_access_off === true) void endSession(s, 'access_off');
+      else if (here?.signed_out === true) void endSession(s, 'branch_signed_out');
       return m;
     };
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
@@ -212,6 +223,9 @@ export function createAuthService(deps: AuthDeps): AuthService {
       onExpire: () => void endSession(s, 'idle'),
     });
     current = s;
+    // A new session comes from a code, reception or the PIN. The PIN is never tried while the mark is set, so here a code
+    // was proved: the mark goes. The replaced session below is already ending, so a late answer of it cannot set it again.
+    codeRequired.delete(s.accountId);
     // A second sign-in replaces the first one: its server session is closed without telling the renderer.
     if (previous) {
       void teardown(previous, true);
@@ -249,6 +263,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
 
   function endSession(s: Session, reason: SessionEndReason): Promise<void> {
     if (s.ending) return Promise.resolve();
+    if (reason === 'branch_signed_out') codeRequired.add(s.accountId);
     const work = teardown(s, reason !== 'revoked');
     deps.onSignedOut?.();
     deps.emitSessionEnded(reason);
@@ -710,6 +725,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
     async pinSignIn(accountId, pin) {
       const token = await remembered.token(accountId).catch(() => null);
       if (!token) return problemResult(401, 'DESKTOP_DEVICE_UNKNOWN');
+      // S03: signed out of the branch, so this PC needs a new WhatsApp code first; the PIN stays and is not sent.
+      if (codeRequired.has(accountId)) return problemResult(403, 'BRANCH_SIGNED_OUT');
       const r = await toBridgeResult(() => anonymous.desktopPinSession(token, pin));
       if (!r.ok) {
         await dropIfUnknown(accountId, r);
@@ -727,6 +744,9 @@ export function createAuthService(deps: AuthDeps): AuthService {
       const started = await startSession({ access_token: r.data.access_token, refresh_token: r.data.refresh_token }, null);
       if ('ok' in started) return started;
       await renameTile(started, accountId, issued, 'refresh');
+      // The profile read showed the sign-out and ended the session already (the end event is out): the PIN screen gets the
+      // refusal, so it leads on to the code step instead of opening a session that is gone.
+      if (codeRequired.has(accountId)) return problemResult(403, 'BRANCH_SIGNED_OUT');
       return { ok: true, data: null };
     },
 

@@ -40,6 +40,8 @@ export function PinEntry({
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
+  // S03: signed out of the branch. Like the lock, the way on is a WhatsApp code; the line is the error text of the code.
+  const [signedOut, setSignedOut] = useState<string | null>(null);
 
   const submit = (pin: string) => {
     setValue('');
@@ -54,6 +56,7 @@ export function PinEntry({
       const left = 'problem' in r ? r.problem.attemptsLeft : undefined;
       if (code === 'DESKTOP_DEVICE_UNKNOWN') onUnknownDevice();
       else if (code === 'STAFF_ACCESS_OFF') onAccessOff();
+      else if (code === 'BRANCH_SIGNED_OUT') setSignedOut(failureText(r));
       else if (code === 'PIN_NOT_SET') onCodeInstead('not_set');
       else if (code === 'DESKTOP_CODE_REQUIRED' || (code === 'PIN_INVALID' && left === 0)) setLocked(true);
       else if (code === 'PIN_INVALID' && left === 1) setError(t('auth.pin.wrongOne'));
@@ -76,8 +79,8 @@ export function PinEntry({
             {user.displayName}
           </span>
         </div>
-        {locked ? (
-          <Banner tone="danger">{t('auth.pin.locked')}</Banner>
+        {locked || signedOut ? (
+          <Banner tone="danger">{locked ? t('auth.pin.locked') : signedOut}</Banner>
         ) : (
           <>
             <CodeBoxes length={PIN_LENGTH} value={value} masked label="auth.pin.box" disabled={pending} onChange={setValue} onComplete={submit} />
@@ -85,7 +88,7 @@ export function PinEntry({
           </>
         )}
         <div className="auth-actions">
-          {locked ? (
+          {locked || signedOut ? (
             <Button variant="primary" mark="whatsapp" onClick={() => onCodeInstead('locked')}>
               {t('phone.send')}
             </Button>

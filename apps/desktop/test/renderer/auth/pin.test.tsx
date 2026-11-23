@@ -226,6 +226,20 @@ describe('PIN sign-in', () => {
     expect(host.textContent).not.toContain(OFF);
   });
 
+  it('a_pin_refused_with_branch_signed_out_shows_its_text_and_leads_to_the_code_without_a_pin_reset', async () => {
+    const SIGNED_OUT = 'You were signed out of this branch. Signing in to it again takes a new WhatsApp code.';
+    const { host, boxes, auth, done } = await mount({ pinSignIn: async () => problem('BRANCH_SIGNED_OUT', 403) });
+    await pasteInto(boxes()[0], '8642');
+    expect(host.textContent).toContain(SIGNED_OUT);
+    expect(host.textContent).not.toContain(LOCKED);
+    expect(auth.quickStart).not.toHaveBeenCalled();
+    await click(buttonByText(host, 'Send code by WhatsApp'));
+    expect(auth.quickStart).toHaveBeenCalledWith(ACCOUNT, 'en');
+    await pasteInto(host.querySelector('input[inputmode="numeric"]'), '483920');
+    expect(auth.quickVerify).toHaveBeenCalledWith(ACCOUNT, 'qc-1', '483920');
+    expect(done).toEqual([[ACCOUNT, { pinReset: false }]]);
+  });
+
   it('an_unknown_device_drops_to_the_phone_form', async () => {
     const { host, boxes, auth } = await mount({ pinSignIn: async () => problem('DESKTOP_DEVICE_UNKNOWN', 401) });
     auth.remembered.mockResolvedValue(okResult([]));
