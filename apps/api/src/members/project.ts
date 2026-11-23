@@ -167,13 +167,12 @@ export async function loadMemberViews(
   where: readonly SQL[],
   tail: SQL,
   today: Temporal.PlainDate,
-  includeHidden = false,
 ): Promise<Member[]> {
   // The viewer's own id rides on the main query (one initplan, no statement of its own); the pre-route has set the actor.
   const viewerColumn = actor.role === 'member' ? sql`(select app.actor_member_id()::text)` : sql`(select app.actor_staff_id()::text)`;
   const rows = await timed('main', () => tx.execute<MemberCardRow & { viewer_id: string | null }>(sql`
     select ${MEMBER_COLUMNS}, ${viewerColumn} as viewer_id from ${MEMBER_FROM}
-    where ${includeHidden ? sql`true` : sql`m.hidden_at is null`} and ${where.length === 0 ? sql`true` : sql.join([...where], sql` and `)}
+    where m.hidden_at is null and ${where.length === 0 ? sql`true` : sql.join([...where], sql` and `)}
     ${tail}`));
   if (rows.length === 0) return [];
   const role = actor.role as Viewer['role'];
@@ -317,9 +316,8 @@ export async function loadMemberView(
   actor: ActorContext,
   memberId: string,
   today: Temporal.PlainDate,
-  includeHidden = false,
 ): Promise<Member> {
-  const [view] = await loadMemberViews(tx, actor, [sql`m.id = ${memberId}::uuid`], sql`limit 1`, today, includeHidden);
+  const [view] = await loadMemberViews(tx, actor, [sql`m.id = ${memberId}::uuid`], sql`limit 1`, today);
   if (view === undefined) throw new DomainError('NOT_FOUND');
   if (actor.role !== ROLE.trainer) return view;
   // D469: the acting trainer's own colours for this member, one more query and only for a trainer. The two tables are

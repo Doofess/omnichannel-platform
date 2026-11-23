@@ -205,7 +205,7 @@ export async function linkCouple(
 /**
  * Ends a live couple: refused while a confirmed couples session starts in the future. Both members' links are cleared and
  * both versions move. Repeating an unlink of an already unlinked couple changes nothing and returns it as it is.
- * The Members come back in ascending id order.
+ * The Members come back in ascending id order; a hidden card (D500) is left out, so one or two come back.
  */
 export async function unlinkCouple(
   tx: Tx,
@@ -223,6 +223,14 @@ export async function unlinkCouple(
   const { member_a: memberA, member_b: memberB } = peek[0];
   // D500: a couple with a hidden partner can still be unlinked, so the visible partner is released
   await lockMembers(tx, [memberA, memberB], true);
+  // D500: only a visible card is shown or acted for. A couple whose two cards are both hidden is out of reach (NOT_FOUND),
+  // before any write and on a repeat too.
+  const visible = (
+    await tx.execute<{ id: string }>(sql`
+      select m.id::text as id from app.member_records m
+      where m.id in (${memberA}::uuid, ${memberB}::uuid) and m.hidden_at is null order by m.id`)
+  ).map((r) => r.id);
+  if (visible.length === 0) throw new DomainError('NOT_FOUND');
   const rows = await tx.execute<{ version: number; unlinked: boolean }>(sql`
     select c.version::int as version, c.unlinked_at is not null as unlinked
     from app.couples c where c.id = ${coupleId}::uuid for update`);
@@ -231,8 +239,8 @@ export async function unlinkCouple(
 
   const done = async (): Promise<CoupleResult> => ({
     couple: await loadCouple(tx, actor, coupleId),
-    // D500: the result names both cards, a hidden one too, because the couple being unlinked holds it
-    members: [await loadMemberView(tx, actor, memberA, today, true), await loadMemberView(tx, actor, memberB, today, true)],
+    // D500: the visible card only; a hidden partner's card is never returned
+    members: await Promise.all(visible.map((id) => loadMemberView(tx, actor, id, today))),
   });
   if (current.unlinked) return done();
   if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');

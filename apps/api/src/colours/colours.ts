@@ -151,7 +151,8 @@ export async function saveMemberColour(db: Db, actor: ActorContext, memberId: st
   await guarded(() =>
     withActor(db, actor, async (tx) => {
       const rows = await tx.execute<{ ok: boolean | null }>(sql`
-        select (app.ctx_role() = ${ROLE.trainer} and app.actor_trains_member(${memberId}::uuid)) as ok`);
+        select (app.ctx_role() = ${ROLE.trainer} and app.actor_trains_member(${memberId}::uuid)
+                and not exists (select 1 from app.member_records h where h.id = ${memberId}::uuid and h.hidden_at is not null)) as ok`);
       if (rows[0]?.ok !== true) throw new DomainError('NOT_FOUND');
       if (key === null) {
         await tx.execute(sql`
@@ -177,7 +178,9 @@ export async function saveCoupleColour(db: Db, actor: ActorContext, coupleId: st
     withActor(db, actor, async (tx) => {
       const pair = await tx.execute<{ member_a: string; member_b: string; ok: boolean | null }>(sql`
         select c.member_a::text as member_a, c.member_b::text as member_b,
-               (app.ctx_role() = ${ROLE.trainer} and app.actor_trains_member(c.member_a) and app.actor_trains_member(c.member_b)) as ok
+               (app.ctx_role() = ${ROLE.trainer} and app.actor_trains_member(c.member_a) and app.actor_trains_member(c.member_b)
+                and not exists (select 1 from app.member_records h
+                                 where h.id in (c.member_a, c.member_b) and h.hidden_at is not null)) as ok
         from app.couples c where c.id = ${coupleId}::uuid and c.unlinked_at is null`);
       const row = pair[0];
       if (row === undefined || row.ok !== true) throw new DomainError('NOT_FOUND');

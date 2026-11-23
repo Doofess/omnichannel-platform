@@ -221,7 +221,7 @@ const MemberDocument = Member.extend({ trainee_colour: TraineeColour.optional(),
 const RegisteredMemberDocument = MemberDocument.extend({ restored: z.boolean() });
 /** Results that embed member cards carry the same document member. */
 const ReassignResultDocument = ReassignResult.extend({ member: MemberDocument });
-const CoupleResultDocument = CoupleResult.extend({ members: z.tuple([MemberDocument, MemberDocument]) });
+const CoupleResultDocument = CoupleResult.extend({ members: z.array(MemberDocument).min(1).max(2) });
 const AppointmentDocument = AppointmentWire.extend({ colour: AppointmentColour });
 
 /** One appointment type with the viewer's resolved colour (named so it cannot collide with `AppointmentType`). */
@@ -290,7 +290,8 @@ export type Route = {
   pathParams?: string[];
   query?: z.ZodObject;
   body?: z.ZodType;
-  response: { kind: 'one' | 'list' | 'array'; schema: z.ZodType; status?: number } | { kind: 'none'; status?: number };
+  /** `alsoStatus`: a second success status with the same body (registerMember: 201 new, 200 restored). */
+  response: { kind: 'one' | 'list' | 'array'; schema: z.ZodType; status?: number; alsoStatus?: number } | { kind: 'none'; status?: number };
 };
 
 /** Component schema names: every response schema, and the nested ones a client wants a type for. Queries stay inline
@@ -1010,7 +1011,7 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id'],
     body: RegisterMemberBody,
-    response: { kind: 'one', schema: RegisteredMemberDocument, status: 201 },
+    response: { kind: 'one', schema: RegisteredMemberDocument, status: 201, alsoStatus: 200 },
   },
   {
     method: 'PATCH',

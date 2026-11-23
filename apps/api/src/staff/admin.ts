@@ -204,7 +204,7 @@ async function liveClientOf(tx: Tx, actor: ActorContext, phone: string): Promise
   const rows = await tx.execute<LiveClient>(sql`
     select m.id::text as member_id, app.name_in(c.name_he, c.name_en, ${actor.viewerLang ?? 'he'}::text) as name,
            coalesce((select sum(p.count - p.used) from app.workout_packages p
-                      where p.member_id = m.id
+                      where p.member_id = m.id and p.kind in ('personal', 'couples')
                         and (p.expires_on is null or p.expires_on >= (now() at time zone 'Asia/Jerusalem')::date)), 0)::int as workouts_left
     from app.member_records m
     join app.customers c on c.id = m.customer_id

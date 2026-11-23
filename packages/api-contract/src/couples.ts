@@ -31,6 +31,6 @@ export const UnlinkCoupleBody = z.strictObject({
 });
 export type UnlinkCoupleBody = z.output<typeof UnlinkCoupleBody>;
 
-/** The couple and both Member cards, in the order the request named them (unlink: ascending member id). */
-export const CoupleResult = z.object({ couple: Couple, members: z.tuple([Member, Member]) });
+/** The couple and both Member cards, in the order the request named them (unlink: ascending member id, a hidden card left out). */
+export const CoupleResult = z.object({ couple: Couple, members: z.array(Member).min(1).max(2) });
 export type CoupleResult = z.output<typeof CoupleResult>;

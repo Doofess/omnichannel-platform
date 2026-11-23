@@ -88,12 +88,17 @@ export async function livePartnerOf(tx: Tx, memberId: string): Promise<string | 
 
 /**
  * Both partners' member rows FOR UPDATE, one at a time in ascending id order. Returns each member's version. The first
- * id is the member the actor acts on and must be visible (NOT_FOUND when hidden); the second is its partner, whose card
- * may be hidden (D500): the lock keeps a pair write whole, it does not show the card.
+ * id is the member the actor acts on and must be visible (NOT_FOUND when hidden). The second is its partner: a hidden
+ * card (D500) is NOT_FOUND too unless the caller passes `allowHiddenPartner`, which keeps a pair write whole without
+ * showing the card. The strict lock is the default, so a new caller has to ask for the allowance.
  */
-export async function lockMemberPair(tx: Tx, ids: readonly [string, string]): Promise<Map<string, number>> {
+export async function lockMemberPair(
+  tx: Tx,
+  ids: readonly [string, string],
+  allowHiddenPartner = false,
+): Promise<Map<string, number>> {
   const out = new Map<string, number>();
-  for (const id of [...ids].sort()) out.set(id, await lockMember(tx, id, id !== ids[0]));
+  for (const id of [...ids].sort()) out.set(id, await lockMember(tx, id, allowHiddenPartner && id !== ids[0]));
   return out;
 }
 
@@ -165,7 +170,8 @@ export async function lockCouplePair(
 ): Promise<{ partnerId: string; coupleId: string }> {
   const partnerId = await livePartnerOf(tx, memberId);
   if (partnerId === null) throw new DomainError('COUPLE_REQUIRED');
-  const versions = await lockMemberPair(tx, [memberId, partnerId]);
+  // the partner's card may be hidden (D500): it is locked all the same, and refused as COUPLE_REQUIRED just below
+  const versions = await lockMemberPair(tx, [memberId, partnerId], true);
   // the link may have changed before the locks were taken
   if ((await livePartnerOf(tx, memberId)) !== partnerId) throw new DomainError('COUPLE_REQUIRED');
   // D500: a hidden card is frozen, so a couples sale or free workout (which credits both partners) needs both cards live
@@ -499,7 +505,7 @@ export async function extendExpiry(
   } else {
     if (peek[0]?.sibling_member == null) throw new DomainError('INTERNAL_ERROR');
     const pair: [string, string] = [memberId, peek[0].sibling_member];
-    await lockMemberPair(tx, pair);
+    await lockMemberPair(tx, pair, true); // D500: the sibling's card may be hidden; its package row still moves with this one
     await shareCouples(tx, pair);
     ids = await lockPackagesOf(tx, pair);
   }

@@ -7,7 +7,7 @@ import { loadMember, loadProfile, loadViewer, memberDirectory, paginate, staffAc
 import { requirePermission } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
-import { livePartnerOf, lockMember, lockMemberPair, shareCouples } from './packages.js';
+import { assertNotHidden, livePartnerOf, lockMember, lockMemberPair, shareCouples } from './packages.js';
 import { loadMemberView } from './project.js';
 
 // Trainer assignments and reassignment (plan 14, Task 6; D124). A reassignment closes the member's current row and opens
@@ -137,7 +137,8 @@ export async function reassignTrainer(
   if (partnerId === null) {
     version = await lockMember(tx, memberId);
   } else {
-    const versions = await lockMemberPair(tx, [memberId, partnerId]);
+    // D500: the partner's card may be hidden; the couple keeps one trainer all the same
+    const versions = await lockMemberPair(tx, [memberId, partnerId], true);
     // the link may have changed before the locks were taken
     if ((await livePartnerOf(tx, memberId)) !== partnerId) throw new DomainError('VERSION_CONFLICT');
     await shareCouples(tx, [memberId, partnerId]);
@@ -188,6 +189,7 @@ export async function listAssignments(tx: Tx, actor: ActorContext, memberId: str
     scope = sql`ta.valid_from <= now() and (ta.valid_until is null or ta.valid_until > now())`;
   } else {
     if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
+    await assertNotHidden(tx, memberId); // D500: a hidden card is out of every staff read
     if (viewer.role === ROLE.trainer) {
       if (viewer.staffId === null) throw new DomainError('FORBIDDEN');
       scope = sql`ta.trainer_staff_id = ${viewer.staffId}::uuid`;

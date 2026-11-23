@@ -145,10 +145,9 @@ export function buildOpenApi(routes: Route[]): OpenApiDocument {
         required: resp.kind === 'list' ? ['data', 'page', 'request_id'] : ['data', 'request_id'],
         properties,
       };
-      responses[String(resp.status ?? 200)] = {
-        description: 'Success',
-        content: { 'application/json': { schema: envelope } },
-      };
+      const success = { description: 'Success', content: { 'application/json': { schema: envelope } } };
+      responses[String(resp.status ?? 200)] = success;
+      if (resp.alsoStatus !== undefined) responses[String(resp.alsoStatus)] = success;
     }
     responses.default = { $ref: '#/components/responses/Problem' };
 

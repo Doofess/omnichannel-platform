@@ -3638,6 +3638,31 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RegisteredMember"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "201": {
             "description": "Success",
             "content": {
@@ -9360,18 +9385,12 @@
             "$ref": "#/components/schemas/Couple"
           },
           "members": {
+            "minItems": 1,
+            "maxItems": 2,
             "type": "array",
-            "prefixItems": [
-              {
-                "$ref": "#/components/schemas/Member"
-              },
-              {
-                "$ref": "#/components/schemas/Member"
-              }
-            ],
-            "items": false,
-            "minItems": 2,
-            "maxItems": 2
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            }
           }
         },
         "required": [
