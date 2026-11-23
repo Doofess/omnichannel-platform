@@ -91,7 +91,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
     const toMove = clientToMove(r);
     if (toMove) {
       setMove(toMove);
-    } else if (code === 'PHONE_INVALID' || code === 'STAFF_PHONE_TAKEN' || code === 'PHONE_IS_CLIENT') {
+    } else if (code === 'PHONE_INVALID' || code === 'STAFF_PHONE_TAKEN' || code === 'PHONE_IS_CLIENT' || code === 'CLIENT_LINKED_TO_PARTNER') {
       setStep('form');
     } else if (code !== null && DEAD.includes(code)) {
       setDead(true);

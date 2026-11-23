@@ -65,7 +65,7 @@ data class StaffWindowState(
 
 private const val REASON_MAX = 500
 private const val NOT_FOUND = "NOT_FOUND"
-private val BACK_TO_FORM = setOf("PHONE_INVALID", "STAFF_PHONE_TAKEN", "PHONE_IS_CLIENT")
+private val BACK_TO_FORM = setOf("PHONE_INVALID", "STAFF_PHONE_TAKEN", "PHONE_IS_CLIENT", "CLIENT_LINKED_TO_PARTNER")
 
 /** The answers after which this window can no longer succeed: the error stays, Confirm turns off and the list reloads (every mode). */
 private val DEAD = setOf("ROLE_GRANT_FORBIDDEN", "LAST_OWN_MANAGER_ROLE", NOT_FOUND)
@@ -82,8 +82,9 @@ private sealed interface StaffWrite {
  * carries a required reason (sent trimmed) and the version of the row as last read.
  *
  * It is one intent ([ConfirmedWrite]): after a dropped connection another press resends the same body under the same key; an
- * edit, or any answer from the server, makes a new one. [onStale] reads the list again and returns it. `PHONE_INVALID` and
- * `STAFF_PHONE_TAKEN` go back to the form with the error. `ROLE_GRANT_FORBIDDEN`, `LAST_OWN_MANAGER_ROLE` and `NOT_FOUND` keep
+ * edit, or any answer from the server, makes a new one. [onStale] reads the list again and returns it. The answers about the
+ * number (`PHONE_INVALID`, `STAFF_PHONE_TAKEN`, `PHONE_IS_CLIENT`, and D501's `CLIENT_LINKED_TO_PARTNER`) go back to the form with
+ * the error. `ROLE_GRANT_FORBIDDEN`, `LAST_OWN_MANAGER_ROLE` and `NOT_FOUND` keep
  * the error, turn Confirm off and reload the list. `VERSION_CONFLICT` takes the winner's row from the new list and goes back to
  * the form with the winner's roles (the next press sends the new version under a new key); if the row is gone it is handled as
  * `NOT_FOUND`.

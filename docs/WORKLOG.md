@@ -7264,3 +7264,28 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/no-staff-move-for-linked-client`. The PR follows this commit.
+
+## November 23, 2026 — Claude — D501: PR #184 review, round 1
+
+**Changed**
+- Both apps: after `CLIENT_LINKED_TO_PARTNER` on a staff create or roles change, the staff window goes back to the form with the error, as it does for `PHONE_IS_CLIENT`. Pressing Confirm again could only repeat the refusal. One code added to each list (`apps/desktop/src/renderer/staff/StaffWindow.tsx`, `BACK_TO_FORM` in Android's `StaffWindowModel.kt`); each app's create test now also checks the return to the form. This corrects the entry above, which says no screen code changed.
+- `packages/api-contract/src/staff.ts`: the three `move_client` comments name the new refusal. The generated OpenAPI document and Kotlin models did not change.
+
+**Decisions**
+- No new decision. Going back to the form is the assistant's choice, following the existing handling of the other refusals about the number.
+
+**Not paired (D431)**
+- Nothing; both apps got the same change.
+
+**Verification**
+- Both new assertions failed before the change (Windows: the Continue button was missing; Android: 1 of 26 failed in `StaffWindowModelTest`).
+- After it: `typecheck` exit 0; desktop 1664 passed; `bash scripts/android-gate.sh` exit 0 with `android: 2724 tests passed`, drift, Kotlin models, strings and calendar vectors ok. The database and API suites were not rerun, because since the gate on `3e99d88a` the only change in a file they cover is the three comments in the contract.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review the new head, then the merge as the user decides.
+
+**Commit or PR**
+- Branch `feat/no-staff-move-for-linked-client`, PR #184.

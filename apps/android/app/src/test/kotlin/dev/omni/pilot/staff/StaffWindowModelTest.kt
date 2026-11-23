@@ -395,7 +395,7 @@ class StaffWindowModelTest {
         assertEquals("CLIENT_MOVE_CONFIRMATION_REQUIRED", m.state.value.error)
     }
 
-    @Test fun `a staff create answered CLIENT_LINKED_TO_PARTNER shows that error and does not open the move question`() = runBlocking {
+    @Test fun `a staff create answered CLIENT_LINKED_TO_PARTNER shows that error, opens no move question and goes back to the form`() = runBlocking {
         fake.on("POST", STAFF, Answer.problem(409, "CLIENT_LINKED_TO_PARTNER"))
         val m = model(StaffMode.Add, row = null)
         m.fillAdd()
@@ -403,5 +403,8 @@ class StaffWindowModelTest {
         assertNull(m.state.value.clientMove)
         assertEquals("CLIENT_LINKED_TO_PARTNER", m.state.value.error)
         assertEquals(1, fake.requestsTo("POST", STAFF).size)
+        // the refusal is about the number, so Confirm again could only repeat it: back to the form, like PHONE_IS_CLIENT
+        assertFalse(m.state.value.confirming)
+        assertFalse(m.state.value.dead)
     }
 }
