@@ -3392,6 +3392,11 @@
       "path": "docs/superpowers/plans/2026-11-23-no-staff-move-for-linked-client.md",
       "bytes": 15772,
       "sha256": "b8f591d5347af6e28ce55238aa97ec66b4e1f0b2a5b1af86babf64bc6edb2812"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-23-staff-several-branches.md",
+      "bytes": 24631,
+      "sha256": "f3290e820a6d61014fc1a9eb89e406a9effaf3f74345108941e405d60b1c0443"
     }
   ]
 }
