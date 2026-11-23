@@ -11,14 +11,20 @@ object PersonDetails {
 
     const val BIRTH_DATE_MIN = "1900-01-01"
     const val EMAIL_MAX = 254
-    const val ADDRESS_MIN = 2
-    const val ADDRESS_MAX = 200
+    const val STREET_MIN = 2
+    const val STREET_MAX = 200
+    const val HOUSE_NUMBER_MAX = 10
 
     private val DATE_RE = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
     // JavaScript's `\s` also covers the Unicode spaces (a no-break space pasted from a chat app); Java's `\s` is ASCII only, so
     // they are named here and the rule gives the same answer as the TypeScript one on every regex engine.
     private const val NOT_SPACE_OR_AT = "[^\\s\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF@]"
     private val EMAIL_RE = Regex("^$NOT_SPACE_OR_AT+@$NOT_SPACE_OR_AT+\\.$NOT_SPACE_OR_AT+$")
+
+    // Digits, Latin letters, Hebrew letters (alef to tav) and a slash: the TypeScript pattern and the database CHECK.
+    private const val HOUSE_NUMBER_CHARS = "0-9A-Za-z\u05D0-\u05EA/"
+    private val HOUSE_NUMBER_RE = Regex("^[$HOUSE_NUMBER_CHARS]{1,$HOUSE_NUMBER_MAX}$")
+    private val NOT_HOUSE_NUMBER_CHAR = Regex("[^$HOUSE_NUMBER_CHARS]")
 
     private data class Ymd(val y: Int, val m: Int, val d: Int)
 
@@ -46,10 +52,41 @@ object PersonDetails {
     }
 
     /** The length is in characters (code points), as the database CHECK counts it with `char_length`. */
-    fun isHomeAddress(s: String): Boolean {
+    fun isStreet(s: String): Boolean {
         val t = s.trim()
         val n = t.codePointCount(0, t.length)
-        return n >= ADDRESS_MIN && n <= ADDRESS_MAX
+        return n >= STREET_MIN && n <= STREET_MAX
+    }
+
+    fun isHouseNumber(s: String): Boolean = HOUSE_NUMBER_RE.matches(s.trim())
+
+    /** What a house number field keeps while typing: only the allowed characters, the first ten. */
+    fun houseNumberInput(s: String): String = s.replace(NOT_HOUSE_NUMBER_CHAR, "").take(HOUSE_NUMBER_MAX)
+
+    /** The three address fields a person edits (the country is always Israel); a blank string counts as empty. */
+    data class Address(val cityCode: Int?, val street: String?, val houseNumber: String?)
+
+    private fun text(v: String?): String? = v?.trim()?.ifEmpty { null }
+
+    /** The fields the tree makes required right now (they drive the stars, D503), as wire names: `city_code`, `street`. */
+    fun requiredAddressFields(a: Address): List<String> {
+        val street = text(a.street) != null
+        val house = text(a.houseNumber) != null
+        val out = mutableListOf<String>()
+        if (street || house) out.add("city_code")
+        if (house) out.add("street")
+        return out
+    }
+
+    /**
+     * The required fields that are empty. An address equal to [stored] field by field (after trimming) is left as it is and
+     * gives an empty list: rows saved before the city existed hold a street alone and must save as they are.
+     */
+    fun missingAddressFields(a: Address, stored: Address? = null): List<String> {
+        if (stored != null && a.cityCode == stored.cityCode && text(a.street) == text(stored.street) && text(a.houseNumber) == text(stored.houseNumber)) {
+            return emptyList()
+        }
+        return requiredAddressFields(a).filter { if (it == "city_code") a.cityCode == null else text(a.street) == null }
     }
 
     /** `masculine`, `feminine` or `prefer_not_to_say`; null when no gender is set. */
@@ -66,15 +103,14 @@ object PersonDetails {
         val gender: String?,
         val birthDate: String?,
         val email: String?,
-        val homeAddress: String?,
     )
 
     private fun has(v: String?): Boolean = v != null && v.trim().isNotEmpty()
 
     /**
      * Members need a name (either language), gender and birth date; staff need every field. `kind` is `member` or
-     * `staff`; the result holds the wire names `name_he`, `name_en`, `names`, `gender`, `birth_date`, `email`,
-     * `home_address`, in the TypeScript order.
+     * `staff`; the result holds the wire names `name_he`, `name_en`, `names`, `gender`, `birth_date`, `email`, in the
+     * TypeScript order (the home address is checked by [missingAddressFields]).
      */
     fun missingDetails(kind: String, d: Details): List<String> {
         val staff = kind == "staff"
@@ -89,7 +125,6 @@ object PersonDetails {
         if (!has(d.birthDate)) out.add("birth_date")
         if (staff) {
             if (!has(d.email)) out.add("email")
-            if (!has(d.homeAddress)) out.add("home_address")
         }
         return out
     }

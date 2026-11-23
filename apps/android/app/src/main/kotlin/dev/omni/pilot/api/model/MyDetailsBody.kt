@@ -10,6 +10,6 @@ data class MyDetailsBody(
     val gender: Gender,
     val birth_date: String,
     val email: String?,
-    val home_address: String?,
+    val home_address: HomeAddressInput?,
     val expected_version: Int,
 )

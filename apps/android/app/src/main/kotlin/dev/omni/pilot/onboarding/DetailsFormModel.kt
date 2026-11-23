@@ -9,10 +9,12 @@ import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.addCertificate
 import dev.omni.pilot.api.me
+import dev.omni.pilot.api.localities
 import dev.omni.pilot.api.member
 import dev.omni.pilot.api.model.CardBody
 import dev.omni.pilot.api.model.CertificateBody
 import dev.omni.pilot.api.model.Gender
+import dev.omni.pilot.api.model.Locality
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.MemberPhotoBody
 import dev.omni.pilot.api.model.MyDetails
@@ -34,14 +36,19 @@ import dev.omni.pilot.gate.STAFF_ORDER
 import dev.omni.pilot.gate.rolesAt
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.formFor
+import dev.omni.pilot.ui.AddressDraft
 import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.NAME_MAX
 import dev.omni.pilot.ui.birthDateFromIso
 import dev.omni.pilot.ui.birthDateToIso
 import dev.omni.pilot.ui.shapeBirthDate
 import dev.omni.pilot.ui.PersonDetails
+import dev.omni.pilot.ui.addressErrors
 import dev.omni.pilot.ui.checkNames
+import dev.omni.pilot.ui.toDraft
+import dev.omni.pilot.ui.toValues
 import dev.omni.pilot.upload.CropRect
 import dev.omni.pilot.upload.MediaPrep
 import dev.omni.pilot.upload.PhotoPurpose
@@ -79,7 +86,10 @@ data class DetailsDraft(
     val gender: String? = null,
     val birthDate: String = "",
     val email: String = "",
-    val homeAddress: String = "",
+    val cityCode: Int? = null,
+    val cityText: String = "",
+    val street: String = "",
+    val houseNumber: String = "",
 ) {
     companion object {
         /** For `rememberSaveable`: a map of the non-null fields. */
@@ -89,8 +99,9 @@ data class DetailsDraft(
                     put("accountId", d.accountId)
                     put("base", d.base)
                     put("nameHe", d.nameHe); put("nameEn", d.nameEn); put("birthDate", d.birthDate)
-                    put("email", d.email); put("homeAddress", d.homeAddress)
+                    put("email", d.email); put("cityText", d.cityText); put("street", d.street); put("houseNumber", d.houseNumber)
                     d.gender?.let { put("gender", it) }
+                    d.cityCode?.let { put("cityCode", it) }
                 }
             },
             restore = { v ->
@@ -99,7 +110,7 @@ data class DetailsDraft(
                 // A draft saved without a base (an older build) is not restored: it cannot be tied to anything.
                 (m["base"] as? Int)?.let { base ->
                     fun str(k: String) = m[k] as? String ?: ""
-                    DetailsDraft(str("accountId"), base, str("nameHe"), str("nameEn"), m["gender"] as? String, str("birthDate"), str("email"), str("homeAddress"))
+                    DetailsDraft(str("accountId"), base, str("nameHe"), str("nameEn"), m["gender"] as? String, str("birthDate"), str("email"), m["cityCode"] as? Int, str("cityText"), str("street"), str("houseNumber"))
                 }
             },
         )
@@ -117,25 +128,27 @@ data class DetailsDraft(
 }
 
 /** The form's starting state for the details the server gave (none: an empty member form). */
-private fun initialDetails(d: MyDetails?) = DetailsState(
+private fun initialDetails(d: MyDetails?, lang: Lang = Lang.he) = DetailsState(
     staff = d?.kind?.name == "staff",
     nameHe = d?.name_he.orEmpty(),
     nameEn = d?.name_en.orEmpty(),
     gender = d?.gender?.name,
     birthDate = birthDateFromIso(d?.birth_date),
     email = d?.email.orEmpty(),
-    homeAddress = d?.home_address.orEmpty(),
+    address = d?.home_address.toDraft(lang),
     locked = d?.locked?.map { it.value }?.toSet().orEmpty(),
 )
 
 /**
- * A fingerprint of what the form started from: the account version and the six detail values the server gave. Built from strings
+ * A fingerprint of what the form started from: the account version and the detail values the server gave. Built from strings
  * only (no enum or object identity), so it is the same number in every process. A manager's edit of a staff member's details
  * changes these values without changing the account version.
  */
 internal fun detailsBase(me: Me): Int {
     val s = initialDetails(me.details)
-    return listOf(me.account_version.toString(), s.nameHe, s.nameEn, s.gender ?: "", s.birthDate, s.email, s.homeAddress).hashCode()
+    // The city's code, not its name: the name changes with the language and the base must not.
+    val a = s.address
+    return listOf(me.account_version.toString(), s.nameHe, s.nameEn, s.gender ?: "", s.birthDate, s.email, a.cityCode?.toString() ?: "", a.street, a.houseNumber).hashCode()
 }
 
 /** A certificate waiting for the Save: its title, the prepared file and preview, and a small picture of the preview. */
@@ -145,7 +158,7 @@ data class DetailsCertificate(val title: String, val prepared: PreparedCertifica
 data class DetailsCertificateDraft(val title: String, val prepared: PreparedCertificate?, val thumb: ImageBitmap?)
 
 /**
- * What the form holds. [errors] maps a field (`names`, `name_he`, `name_en`, `gender`, `birth_date`, `email`, `home_address`) to
+ * What the form holds. [errors] maps a field (`names`, `name_he`, `name_en`, `gender`, `birth_date`, `email`, `city_code`, `street`, `house_number`) to
  * the catalog key of its message. [locked] names the fields the account confirmed once (D467): they show read-only and go back
  * as received. [error] is an errorRef. [form] is the Hebrew form of address the screen reads in (the chosen gender, slash until chosen).
  */
@@ -156,7 +169,10 @@ data class DetailsState(
     val gender: String? = null,
     val birthDate: String = "",
     val email: String = "",
-    val homeAddress: String = "",
+    /** A staff member's home address (D507); a member's stays empty. */
+    val address: AddressDraft = AddressDraft.Empty,
+    /** The government's list of localities, loaded once for this form; null while it loads or when loading failed. */
+    val localities: List<Locality>? = null,
     val locked: Set<String> = emptySet(),
     val errors: Map<String, String> = emptyMap(),
     val photo: PictureSlot = PictureSlot.Keep,
@@ -177,7 +193,8 @@ data class DetailsState(
 
 private const val THUMB_PX = 256
 private const val EMAIL_FIELD = "email"
-private val FIELDS = listOf("names", "name_he", "name_en", "gender", "birth_date", "email", "home_address")
+private const val ADDRESS_FIELD = "address"
+private val FIELDS = listOf("names", "name_he", "name_en", "gender", "birth_date", "email", "city_code", "street", "house_number")
 
 /**
  * The first-sign-in details form (D464, D465, D467, S-08). A member gives a name in one language, gender and birth date (email
@@ -206,7 +223,8 @@ class DetailsFormModel(
     private var me: Me = me
     private val details: MyDetails? get() = me.details
 
-    private val _state = MutableStateFlow(withDraft(initialDetails(me.details), draft))
+    private val lang: Lang = Lang.valueOf(me.language.name)
+    private val _state = MutableStateFlow(withDraft(initialDetails(me.details, lang), draft))
     val state: StateFlow<DetailsState> = _state.asStateFlow()
 
     private val inFlight = AtomicBoolean(false)
@@ -241,18 +259,22 @@ class DetailsFormModel(
             gender = if (keep("gender")) d.gender else s.gender,
             birthDate = if (keep("birth_date")) d.birthDate else s.birthDate,
             email = d.email,
-            homeAddress = if (s.staff) d.homeAddress else s.homeAddress,
+            address = if (s.staff) AddressDraft(d.cityCode, d.cityText, d.street, d.houseNumber) else s.address,
         )
     }
 
     /** The typed text as it is now, for the screen to keep. */
-    fun draft(): DetailsDraft = _state.value.let { DetailsDraft(me.account_id, detailsBase(me), it.nameHe, it.nameEn, it.gender, it.birthDate, it.email, it.homeAddress) }
+    fun draft(): DetailsDraft = _state.value.let { DetailsDraft(me.account_id, detailsBase(me), it.nameHe, it.nameEn, it.gender, it.birthDate, it.email, it.address.cityCode, it.address.cityText, it.address.street, it.address.houseNumber) }
 
     /** Changes a field the person may edit; a locked field and a form that is saving ignore it. The field's own error goes away. */
     private fun edit(field: String, change: (DetailsState) -> DetailsState) {
         _state.update { s ->
             if (s.isLocked(field) || s.busy || s.saved) return@update s
-            val gone = if (field.startsWith("name")) setOf("names", "name_he", "name_en") else setOf(field)
+            val gone = when {
+                field.startsWith("name") -> setOf("names", "name_he", "name_en")
+                field == ADDRESS_FIELD -> setOf("city_code", "street", "house_number")
+                else -> setOf(field)
+            }
             change(s).let { it.copy(errors = it.errors - gone) }
         }
     }
@@ -262,7 +284,23 @@ class DetailsFormModel(
     fun setGender(v: String) = edit("gender") { if (v in PersonDetails.GENDERS) it.copy(gender = v) else it }
     fun setBirthDate(v: String) = edit("birth_date") { it.copy(birthDate = shapeBirthDate(v)) }
     fun setEmail(v: String) = edit(EMAIL_FIELD) { it.copy(email = v.take(PersonDetails.EMAIL_MAX + 1)) }
-    fun setHomeAddress(v: String) = edit("home_address") { it.copy(homeAddress = v.take(PersonDetails.ADDRESS_MAX + 1)) }
+    fun setAddress(d: AddressDraft) = edit(ADDRESS_FIELD) { if (it.staff) it.copy(address = d) else it }
+
+    /**
+     * Reads the list of localities once for this form (staff only). A failed read leaves the address fields usable (it can still be
+     * cleared) and shows the failed load as the screen's own error.
+     */
+    suspend fun loadLocalities() {
+        if (!_state.value.staff || _state.value.localities != null) return
+        try {
+            val list = api.localities().localities
+            _state.update { it.copy(localities = list) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(error = errorRef(e)) }
+        }
+    }
 
     fun clearError() = _state.update { it.copy(error = null) }
 
@@ -418,7 +456,7 @@ class DetailsFormModel(
     private fun today(): String = Instant.ofEpochMilli(clock()).atZone(JerusalemTime.ZONE).toLocalDate().toString()
 
     /** What each field holds as it goes to the server: a locked field exactly as `me.details` has it, the others trimmed (empty is null). */
-    private class Merged(val nameHe: String?, val nameEn: String?, val gender: String?, val birthDate: String?, val email: String?, val address: String?)
+    private class Merged(val nameHe: String?, val nameEn: String?, val gender: String?, val birthDate: String?, val email: String?, val address: AddressDraft)
 
     private fun merged(s: DetailsState, d: MyDetails?): Merged {
         val names = checkNames(s.nameHe, s.nameEn)
@@ -431,8 +469,8 @@ class DetailsFormModel(
             // present, so not "missing"; the check below says it is invalid) and never reaches the body.
             birthDate = if (s.isLocked("birth_date")) d?.birth_date else blank(s.birthDate)?.let { birthDateToIso(it) ?: it },
             email = blank(s.email),
-            // A member has no home address.
-            address = if (s.staff) blank(s.homeAddress) else null,
+            // A member has no home address. City text that was typed and not picked becomes the one city it names exactly.
+            address = if (s.staff) s.address.withExactCity(s.localities) else AddressDraft.Empty,
         )
     }
 
@@ -442,7 +480,7 @@ class DetailsFormModel(
         val out = linkedMapOf<String, String>()
         val missing = PersonDetails.missingDetails(
             if (s.staff) "staff" else "member",
-            PersonDetails.Details(m.nameHe, m.nameEn, m.gender, m.birthDate, m.email, m.address),
+            PersonDetails.Details(m.nameHe, m.nameEn, m.gender, m.birthDate, m.email),
         )
         for (field in missing) out[field] = missingKey(field)
         // The letters of a name that is not locked (checked as the server does on a first form: with no stored name to compare).
@@ -455,7 +493,7 @@ class DetailsFormModel(
         val birth = m.birthDate
         if (birth != null && !s.isLocked("birth_date") && !PersonDetails.isBirthDate(birth, today())) out["birth_date"] = K.DETAILS_BIRTH_DATE_INVALID
         if (m.email != null && !PersonDetails.isEmail(m.email)) out[EMAIL_FIELD] = K.DETAILS_EMAIL_INVALID
-        if (m.address != null && !PersonDetails.isHomeAddress(m.address)) out["home_address"] = K.DETAILS_REQUIRED
+        if (s.staff) out.putAll(addressErrors(m.address, details?.home_address.toValues()))
         return out
     }
 
@@ -519,7 +557,7 @@ class DetailsFormModel(
             gender = Gender.valueOf(m.gender ?: error("gender checked before sending")),
             birth_date = m.birthDate ?: error("birth date checked before sending"),
             email = m.email,
-            home_address = m.address,
+            home_address = m.address.body(),
             expected_version = me.account_version,
         )
     }
@@ -582,15 +620,16 @@ class DetailsFormModel(
     }
 
     /**
-     * `DETAILS_INCOMPLETE` names no field, so the fields are the ones this form's own check finds missing, then the ones
+     * `DETAILS_INCOMPLETE` names no field, so the fields are the ones this form's own check finds missing (the address is checked
+     * again without the stored-address exemption: the server has refused it), then the ones
      * `me.details.missing` lists, then any the answer names.
      */
     private fun incompleteFields(s: DetailsState, e: ApiProblem): Map<String, String> {
         val m = merged(s, details)
         val local = PersonDetails.missingDetails(
             if (s.staff) "staff" else "member",
-            PersonDetails.Details(m.nameHe, m.nameEn, m.gender, m.birthDate, m.email, m.address),
-        )
+            PersonDetails.Details(m.nameHe, m.nameEn, m.gender, m.birthDate, m.email),
+        ) + if (s.staff) PersonDetails.missingAddressFields(m.address.values()) else emptyList()
         val named = e.fieldErrors.map { it.field }.filter { it in FIELDS }
         val fields = local.ifEmpty { named }.ifEmpty { details?.missing?.map { it.value }.orEmpty() }.ifEmpty { listOf(if (s.staff) "name_he" else "names") }
         return fields.associateWith { missingKey(it) }

@@ -2,6 +2,7 @@ package dev.omni.pilot.onboarding
 
 import dev.omni.pilot.api.model.Admission
 import dev.omni.pilot.api.model.Gender
+import dev.omni.pilot.api.model.HomeAddress
 import dev.omni.pilot.api.model.DetailsKind
 import dev.omni.pilot.api.model.Language
 import dev.omni.pilot.api.model.Locked
@@ -21,6 +22,8 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.LOCALITIES_JSON
+import dev.omni.pilot.ui.AddressDraft
 import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.upload.PhotoPurpose
 import dev.omni.pilot.upload.UploadBatch
@@ -65,7 +68,7 @@ class DetailsFormModelTest {
         gender: Gender? = null,
         birth: String? = null,
         email: String? = null,
-        address: String? = null,
+        address: HomeAddress? = null,
         locked: List<String> = emptyList(),
         missing: List<String> = emptyList(),
     ) = MyDetails(kind, he, en, gender, birth, email, address, missing.map { Missing(it) }, locked.map { Locked(it) })
@@ -104,9 +107,19 @@ class DetailsFormModelTest {
     private fun resultJson(d: MyDetails, version: Int = 8): String {
         fun s(v: String?) = v?.let { "\"$it\"" } ?: "null"
         return """{"account_version":$version,"details":{"kind":"${d.kind.name}","name_he":${s(d.name_he)},"name_en":${s(d.name_en)},""" +
-            """"gender":${s(d.gender?.name)},"birth_date":${s(d.birth_date)},"email":${s(d.email)},"home_address":${s(d.home_address)},""" +
+            """"gender":${s(d.gender?.name)},"birth_date":${s(d.birth_date)},"email":${s(d.email)},"home_address":${addressJsonOf(d.home_address)},""" +
             """"missing":[],"locked":[${d.locked.joinToString(",") { "\"${it.value}\"" }}]}}"""
     }
+
+    private fun addressJsonOf(a: HomeAddress?): String {
+        if (a == null) return "null"
+        fun q(v: String?) = v?.let { "\"$it\"" } ?: "null"
+        return """{"country":${q(a.country)},"city_code":${a.city_code ?: "null"},"city_he":${q(a.city_he)},"city_en":${q(a.city_en)},"street":${q(a.street)},"house_number":${q(a.house_number)}}"""
+    }
+
+    private val jerusalem = HomeAddress("IL", 3000, "ירושלים", "Jerusalem", "הרצל", "12א")
+    private val legacy = HomeAddress(null, null, null, null, "הרצל", null)
+    private val herzl = AddressDraft(3000, "ירושלים", "הרצל", "12א")
 
     private fun putBody(i: Int = 0): JsonObject = Json.parseToJsonElement(h.fake.requestsTo("PUT", "/me/details")[i].body).jsonObject
 
@@ -120,7 +133,7 @@ class DetailsFormModelTest {
         fillMember(m)
         m.setNameEn("Dana Cohen")
         m.setEmail("dana@example.com")
-        m.setHomeAddress("Herzl 1, Tel Aviv")
+        m.setAddress(herzl)
     }
 
     @Test fun `prefills from me details`() {
@@ -150,10 +163,10 @@ class DetailsFormModelTest {
         assertEquals(1, done)
     }
 
-    @Test fun `staff needs all six`() = runBlocking {
+    @Test fun `staff needs all five, the address is optional`() = runBlocking {
         val m = model(me(details(kind = DetailsKind.staff)))
         m.submit()
-        assertEquals(setOf("name_he", "name_en", "gender", "birth_date", "email", "home_address"), m.state.value.errors.keys)
+        assertEquals(setOf("name_he", "name_en", "gender", "birth_date", "email"), m.state.value.errors.keys)
         assertEquals(K.DETAILS_BOTH_NAMES_REQUIRED, m.state.value.errors["name_en"])
         assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
     }
@@ -554,6 +567,171 @@ class DetailsFormModelTest {
         assertNull(m.state.value.error)
     }
 
+    // The home address (D507) ----------------------------------------------------------------------------------------
+
+    private fun staffModel(stored: HomeAddress? = null): DetailsFormModel {
+        val m = model(me(details(kind = DetailsKind.staff, address = stored)))
+        fillMember(m)
+        m.setNameEn("Dana Cohen")
+        m.setEmail("dana@example.com")
+        return m
+    }
+
+    private fun staffResult() = Answer.ok(resultJson(details(kind = DetailsKind.staff, he = "דנה כהן", en = "Dana Cohen", gender = Gender.female, birth = "1990-04-12", email = "dana@example.com")))
+
+    @Test fun `an empty address sends home_address null`() = runBlocking {
+        h.fake.on("PUT", "/me/details", staffResult())
+        val m = staffModel()
+        m.submit()
+        assertTrue(m.state.value.errors.isEmpty())
+        assertEquals(JsonNull, putBody()["home_address"])
+    }
+
+    @Test fun `a street alone gives the city error and sends nothing`() = runBlocking {
+        val m = staffModel()
+        m.setAddress(AddressDraft(null, "", "הרצל", ""))
+        m.submit()
+        assertEquals(mapOf("city_code" to K.DETAILS_REQUIRED), m.state.value.errors)
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+    }
+
+    @Test fun `a house number alone gives the city and street errors`() = runBlocking {
+        val m = staffModel()
+        m.setAddress(AddressDraft(null, "", "", "12"))
+        m.submit()
+        assertEquals(mapOf("city_code" to K.DETAILS_REQUIRED, "street" to K.DETAILS_REQUIRED), m.state.value.errors)
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+    }
+
+    @Test fun `editing the address takes its errors away`() = runBlocking {
+        val m = staffModel()
+        m.setAddress(AddressDraft(null, "", "הרצל", ""))
+        m.submit()
+        m.setAddress(AddressDraft(3000, "ירושלים", "הרצל", ""))
+        assertTrue(m.state.value.errors.isEmpty())
+    }
+
+    @Test fun `a full address goes out as the object`() = runBlocking {
+        h.fake.on("PUT", "/me/details", staffResult())
+        val m = staffModel()
+        m.setAddress(herzl)
+        m.submit()
+        assertEquals("""{"city_code":3000,"street":"הרצל","house_number":"12א"}""", putBody().getValue("home_address").toString())
+    }
+
+    @Test fun `a street shorter than two characters is an error under the street`() = runBlocking {
+        val m = staffModel()
+        m.setAddress(AddressDraft(3000, "ירושלים", "ה", ""))
+        m.submit()
+        assertEquals(mapOf("street" to K.DETAILS_REQUIRED), m.state.value.errors)
+    }
+
+    @Test fun `city text that was never picked gives an error`() = runBlocking {
+        val m = staffModel()
+        m.setAddress(AddressDraft(null, "ירוש", "", ""))
+        m.submit()
+        assertEquals(mapOf("city_code" to K.DETAILS_REQUIRED), m.state.value.errors)
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+    }
+
+    @Test fun `text that names exactly one city picks it on save`() = runBlocking {
+        h.fake.on("GET", "/localities", Answer.ok(LOCALITIES_JSON))
+        h.fake.on("PUT", "/me/details", staffResult())
+        val m = staffModel()
+        m.loadLocalities()
+        assertEquals(3, m.state.value.localities?.size)
+        m.setAddress(AddressDraft(null, "jerusalem", "הרצל", ""))
+        m.submit()
+        assertTrue(m.state.value.errors.isEmpty())
+        assertEquals("""{"city_code":3000,"street":"הרצל"}""", putBody().getValue("home_address").toString())
+    }
+
+    @Test fun `text that names no city exactly is still an error with the list loaded`() = runBlocking {
+        h.fake.on("GET", "/localities", Answer.ok(LOCALITIES_JSON))
+        val m = staffModel()
+        m.loadLocalities()
+        m.setAddress(AddressDraft(null, "ירוש", "", ""))
+        m.submit()
+        assertEquals(mapOf("city_code" to K.DETAILS_REQUIRED), m.state.value.errors)
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+    }
+
+    @Test fun `a failed list load leaves the address clearable and shows the load error`() = runBlocking {
+        h.fake.on("GET", "/localities", Answer.problem(500, "INTERNAL"))
+        h.fake.on("PUT", "/me/details", staffResult())
+        val m = staffModel(jerusalem)
+        m.loadLocalities()
+        assertNotNull(m.state.value.error)
+        assertNull(m.state.value.localities)
+        assertEquals(herzl, m.state.value.address)
+        m.setAddress(AddressDraft.Empty)
+        m.submit()
+        assertEquals(JsonNull, putBody()["home_address"])
+    }
+
+    @Test fun `the list is read once per form and never for a member`() = runBlocking {
+        h.fake.on("GET", "/localities", Answer.ok(LOCALITIES_JSON))
+        val staff = staffModel()
+        staff.loadLocalities()
+        staff.loadLocalities()
+        assertEquals(1, h.fake.requestsTo("GET", "/localities").size)
+        model(me(details())).loadLocalities()
+        assertEquals(1, h.fake.requestsTo("GET", "/localities").size)
+    }
+
+    @Test fun `a legacy address sent back unchanged saves`() = runBlocking {
+        h.fake.on("PUT", "/me/details", staffResult())
+        val m = staffModel(legacy)
+        assertEquals(AddressDraft(null, "", "הרצל", ""), m.state.value.address)
+        m.submit()
+        assertTrue(m.state.value.errors.isEmpty())
+        assertEquals("""{"street":"הרצל"}""", putBody().getValue("home_address").toString())
+    }
+
+    @Test fun `a legacy address that is changed needs its city`() = runBlocking {
+        val m = staffModel(legacy)
+        m.setAddress(AddressDraft(null, "", "דיזנגוף", ""))
+        m.submit()
+        assertEquals(mapOf("city_code" to K.DETAILS_REQUIRED), m.state.value.errors)
+    }
+
+    @Test fun `a stored address shows the city in the language of the account`() {
+        assertEquals("ירושלים", model(me(details(kind = DetailsKind.staff, address = jerusalem))).state.value.address.cityText)
+        val en = me(details(kind = DetailsKind.staff, address = jerusalem)).copy(language = Language.en)
+        assertEquals("Jerusalem", model(en).state.value.address.cityText)
+    }
+
+    @Test fun `a DETAILS_INCOMPLETE answer marks the city and the street`() = runBlocking {
+        // The stored address holds a house number alone and the form sends it back unchanged, so the form's own check lets it pass
+        // (D507, decision 1). The server still refuses it, and its answer names no field: the form checks the address again
+        // without the exemption and marks the two fields above the house number.
+        h.fake.on("PUT", "/me/details", Answer.problem(400, "DETAILS_INCOMPLETE"))
+        val m = staffModel(HomeAddress(null, null, null, null, null, "12"))
+        m.submit()
+        assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
+        assertEquals(mapOf("city_code" to K.DETAILS_REQUIRED, "street" to K.DETAILS_REQUIRED), m.state.value.errors)
+        assertNull(m.state.value.error)
+        assertFalse(m.state.value.busy)
+    }
+
+    @Test fun `the base ignores the language but not the address`() {
+        val a = me(details(kind = DetailsKind.staff, address = jerusalem))
+        assertEquals(detailsBase(a), detailsBase(a.copy(language = Language.en)))
+        assertTrue(detailsBase(a) != detailsBase(me(details(kind = DetailsKind.staff, address = jerusalem.copy(street = "אחר")))))
+    }
+
+    @Test fun `the address draft survives the saver and the model that restores it`() {
+        val first = staffModel()
+        first.setAddress(herzl)
+        val saved = with(DetailsDraft.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(first.draft()) }
+        val back = DetailsDraft.Saver.restore(saved!!)!!
+        assertEquals(3000, back.cityCode)
+        assertEquals("ירושלים", back.cityText)
+        assertEquals("הרצל", back.street)
+        assertEquals("12א", back.houseNumber)
+        assertEquals(herzl, modelFrom(me(details(kind = DetailsKind.staff)), back).state.value.address)
+    }
+
     // Process death (6d): the typed text comes back as the starting draft.
     @Test fun `a model recreated from a saved draft has the typed fields`() {
         val first = model(me(details(kind = DetailsKind.staff)))
@@ -566,12 +744,12 @@ class DetailsFormModelTest {
         assertEquals("female", s.gender)
         assertEquals("12/04/1990", s.birthDate)
         assertEquals("dana@example.com", s.email)
-        assertEquals("Herzl 1, Tel Aviv", s.homeAddress)
+        assertEquals(herzl, s.address)
     }
 
     @Test fun `a locked field keeps the server value over the draft`() {
         val served = me(details(he = "דנה", gender = Gender.female, birth = "1990-04-12", locked = listOf("name_he", "gender", "birth_date")))
-        val d = DetailsDraft(accountId = "a1", base = detailsBase(served), nameHe = "אחר", nameEn = "Other", gender = "male", birthDate = "01/01/2000", email = "x@example.com", homeAddress = "")
+        val d = DetailsDraft(accountId = "a1", base = detailsBase(served), nameHe = "אחר", nameEn = "Other", gender = "male", birthDate = "01/01/2000", email = "x@example.com")
         val m = modelFrom(served, d)
         val s = m.state.value
         assertEquals("דנה", s.nameHe)
@@ -594,7 +772,7 @@ class DetailsFormModelTest {
         assertEquals(null, s.gender)
         assertEquals("", s.birthDate)
         assertEquals("", s.email)
-        assertEquals("", s.homeAddress)
+        assertEquals(AddressDraft.Empty, s.address)
     }
 
     @Test fun `a draft whose details were changed elsewhere is ignored`() {
@@ -607,7 +785,7 @@ class DetailsFormModelTest {
         assertEquals(null, s.gender)
         assertEquals("", s.birthDate)
         assertEquals("new@example.com", s.email)
-        assertEquals("", s.homeAddress)
+        assertEquals(AddressDraft.Empty, s.address)
     }
 
     @Test fun `a draft of an older account version is ignored`() {
@@ -628,7 +806,7 @@ class DetailsFormModelTest {
 
     // The fingerprint is built from strings only, so a draft saved by a killed process still matches in the new one.
     @Test fun `the base is the same in every process`() {
-        assertEquals(BASE_OF_FIXED_ME, detailsBase(me(details(kind = DetailsKind.staff, he = "דנה", en = "Dana", gender = Gender.female, birth = "1990-04-12", email = "d@example.com", address = "Herzl 1"))))
+        assertEquals(BASE_OF_FIXED_ME, detailsBase(me(details(kind = DetailsKind.staff, he = "דנה", en = "Dana", gender = Gender.female, birth = "1990-04-12", email = "d@example.com", address = jerusalem))))
     }
 
     @Test fun `a saved draft without a base is not restored`() {
@@ -639,14 +817,14 @@ class DetailsFormModelTest {
     }
 
     @Test fun `the draft survives the saver`() {
-        val d = DetailsDraft(accountId = "a1", base = 123, nameHe = "דנה", gender = null, birthDate = "12/04/1990", email = "d@example.com")
+        val d = DetailsDraft(accountId = "a1", base = 123, nameHe = "דנה", gender = null, birthDate = "12/04/1990", email = "d@example.com", cityCode = 3000, cityText = "ירושלים", street = "הרצל", houseNumber = "12א")
         val saved = with(DetailsDraft.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }
         assertEquals(d, DetailsDraft.Saver.restore(saved!!))
     }
 
     // What process death does to the saved value: it is written to a Parcel and read back by another class loader's rules.
     @Test fun `the saved draft comes back from a Parcel`() {
-        val d = DetailsDraft(accountId = "a1", base = 123, nameHe = "דנה", nameEn = "Dana", gender = "female", birthDate = "12/04/1990", email = "d@example.com", homeAddress = "Herzl 1")
+        val d = DetailsDraft(accountId = "a1", base = 123, nameHe = "דנה", nameEn = "Dana", gender = "female", birthDate = "12/04/1990", email = "d@example.com", cityCode = 3000, cityText = "ירושלים", street = "הרצל", houseNumber = "12א")
         val saved = with(DetailsDraft.Optional) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }
         val parcel = android.os.Parcel.obtain()
         try {
@@ -676,6 +854,6 @@ class DetailsFormModelTest {
     }
 
     private companion object {
-        const val BASE_OF_FIXED_ME = -350687962
+        const val BASE_OF_FIXED_ME = 594510608
     }
 }

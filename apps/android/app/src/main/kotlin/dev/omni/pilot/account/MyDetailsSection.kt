@@ -25,6 +25,11 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.Gender
 import dev.omni.pilot.api.model.DetailsKind
 import dev.omni.pilot.api.model.MyDetails
+import dev.omni.pilot.ui.AddressDraftSaver
+import dev.omni.pilot.ui.HomeAddressFields
+import dev.omni.pilot.ui.addressChanged
+import dev.omni.pilot.ui.toDraft
+import dev.omni.pilot.ui.toValues
 import dev.omni.pilot.branch.Avatar
 import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.media.RemoteImage
@@ -82,8 +87,12 @@ internal fun MyDetailsSection(
     val staff = details.kind == DetailsKind.staff
     // The fields start from what is stored and follow it when the account is read again after a save.
     var email by rememberSaveable(details.email) { mutableStateOf(details.email.orEmpty()) }
-    var address by rememberSaveable(details.home_address) { mutableStateOf(details.home_address.orEmpty()) }
-    val changed = email.trim() != details.email.orEmpty() || (staff && address.trim() != details.home_address.orEmpty())
+    val lang = LocalStrings.current.lang
+    val stored = details.home_address
+    var address by rememberSaveable(stored, lang, stateSaver = AddressDraftSaver) { mutableStateOf(stored.toDraft(lang)) }
+    val localities by vm.localities.collectAsState()
+    if (staff) LaunchedEffect(vm) { vm.loadLocalities() }
+    val changed = email.trim() != details.email.orEmpty() || (staff && addressChanged(address, stored.toValues()))
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionHeading(str(K.ACCOUNT_DETAILS), "settings-details")
@@ -114,13 +123,13 @@ internal fun MyDetailsSection(
         )
         if (!staff) MutedText(str(K.DETAILS_EMAIL_HELP))
         if (staff) {
-            OmniTextField(
-                value = address,
-                onValueChange = { address = it.take(dev.omni.pilot.ui.PersonDetails.ADDRESS_MAX + 1); vm.editedContact() },
-                label = str(K.DETAILS_HOME_ADDRESS),
-                modifier = Modifier.testTag("my-address"),
-                error = errors["home_address"]?.let { str(it) },
+            HomeAddressFields(
+                draft = address,
+                localities = localities,
+                onChange = { address = it; vm.editedContact() },
+                errors = errors,
                 enabled = !state.busy,
+                tag = "my-address",
             )
         }
         OmniButton(

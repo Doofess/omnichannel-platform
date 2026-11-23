@@ -15,6 +15,7 @@ import dev.omni.pilot.api.model.BranchInfoBody
 import dev.omni.pilot.api.model.BranchLocationBody
 import dev.omni.pilot.api.model.CardBody
 import dev.omni.pilot.api.model.MemberPhotoBody
+import dev.omni.pilot.api.model.Localities
 import dev.omni.pilot.api.model.MyContactBody
 import dev.omni.pilot.api.model.MyDetailsBody
 import dev.omni.pilot.api.model.MyDetailsResult
@@ -197,6 +198,9 @@ suspend fun ApiClient.authConfiguration(): AuthConfiguration = one("GET", "/auth
 
 suspend fun ApiClient.me(): Me = one("GET", "/me", Me.serializer())
 
+/** The government's list of localities (D507), fetched once per screen and filtered on the phone. */
+suspend fun ApiClient.localities(): Localities = one("GET", "/localities", Localities.serializer())
+
 /**
  * The details form (D464): every key is sent, so `name_he`, `name_en`, `email` and `home_address` go out as explicit JSON
  * nulls when empty (the server's body is strict and a missing key is INVALID_REQUEST). No branch, no acting role.
@@ -213,14 +217,15 @@ suspend fun ApiClient.putMyDetails(body: MyDetailsBody, m: Mutation): MyDetailsR
 
 /**
  * Changes the signed-in person's own email and, for staff, home address (D467); answers like [putMyDetails]. A field left null is not
- * sent; [clearEmail] sends `"email":null` (a member may clear it; staff never do).
+ * sent; [clearEmail] sends `"email":null` (a member may clear it; staff never do) and [clearAddress] sends `"home_address":null`
+ * (a staff member may clear the saved address, D505).
  */
-suspend fun ApiClient.patchMyDetails(body: MyContactBody, m: Mutation, clearEmail: Boolean = false): MyDetailsResult =
+suspend fun ApiClient.patchMyDetails(body: MyContactBody, m: Mutation, clearEmail: Boolean = false, clearAddress: Boolean = false): MyDetailsResult =
     one(
         "PATCH",
         "/me/details",
         MyDetailsResult.serializer(),
-        withNulls(body, MyContactBody.serializer(), if (clearEmail) setOf("email") else emptySet()),
+        withNulls(body, MyContactBody.serializer(), setOfNotNull("email".takeIf { clearEmail }, "home_address".takeIf { clearAddress })),
         JsonObject.serializer(),
         mutation = m,
     )

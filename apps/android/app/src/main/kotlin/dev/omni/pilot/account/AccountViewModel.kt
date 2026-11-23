@@ -5,12 +5,18 @@ import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.model.DetailsKind
+import dev.omni.pilot.api.localities
 import dev.omni.pilot.api.model.Language
+import dev.omni.pilot.api.model.Locality
 import dev.omni.pilot.api.model.MyContactBody
 import dev.omni.pilot.api.patchMyDetails
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.AddressDraft
 import dev.omni.pilot.ui.PersonDetails
+import dev.omni.pilot.ui.addressChanged
+import dev.omni.pilot.ui.addressErrors
+import dev.omni.pilot.ui.toValues
 import dev.omni.pilot.members.MemberChanges
 import dev.omni.pilot.api.model.PreferencesBody
 import dev.omni.pilot.api.patchPreferences
@@ -32,7 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** [error] is an [errorRef]. [fieldErrors] maps `email` or `home_address` to the catalog key of its message; [saved] is set after a contact save. */
+/** [error] is an [errorRef]. [fieldErrors] maps `email`, `city_code`, `street` or `house_number` to the catalog key of its message; [saved] is set after a contact save. */
 data class AccountState(
     val busy: Boolean = false,
     val error: String? = null,
@@ -54,6 +60,11 @@ class AccountViewModel(
 ) {
     private val _state = MutableStateFlow(AccountState())
     val state: StateFlow<AccountState> = _state.asStateFlow()
+
+    private val _localities = MutableStateFlow<List<Locality>?>(null)
+
+    /** The government's list of localities for the address fields; null while it loads or when loading failed. */
+    val localities: StateFlow<List<Locality>?> = _localities.asStateFlow()
     private val inFlight = AtomicBoolean(false)
 
     // The account version the server refused, and its error, while the re-read that should have replaced it failed.
@@ -76,16 +87,33 @@ class AccountViewModel(
         }
     }
 
+    /**
+     * Reads the list of localities once for this screen. A failed read leaves the address fields usable (the address can still be
+     * cleared) and shows the failed load as the screen's own error.
+     */
+    suspend fun loadLocalities() {
+        if (_localities.value != null) return
+        try {
+            _localities.value = api.localities().localities
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(error = errorRef(e)) }
+        }
+    }
+
     /** The field's own error goes away as soon as it is edited again. */
     fun editedContact() = _state.update { if (it.fieldErrors.isEmpty() && !it.saved) it else it.copy(fieldErrors = emptyMap(), saved = false) }
 
     /**
      * Sends what changed of the person's own email and (staff only) home address with `PATCH /me/details` (D467). The shared rules
-     * decide first: a staff member's email and home address cannot be emptied, a member's email can (it is sent as an explicit null),
-     * and a member has no home address. On `VERSION_CONFLICT` the account is read again once and the write goes out with the
-     * fresh version. After a save the account is read again, so the screen shows what is stored.
+     * decide first: a staff member's email cannot be emptied, a member's email can (it is sent as an explicit null), and a member has
+     * no home address. A staff member's address may be cleared (`"home_address":null`, D505); a filled one needs its tree (the city
+     * for a street, both for a house number) unless it equals the stored one, and city text typed and not picked is resolved against
+     * the list first. On `VERSION_CONFLICT` the account is read again once and the write goes out with the fresh version. After a
+     * save the account is read again, so the screen shows what is stored.
      */
-    suspend fun saveContact(email: String, address: String) {
+    suspend fun saveContact(email: String, address: AddressDraft) {
         if (!inFlight.compareAndSet(false, true)) return
         _state.update { AccountState(busy = true) }
         try {
@@ -93,9 +121,10 @@ class AccountViewModel(
             val details = me.details ?: return
             val staff = details.kind == DetailsKind.staff
             val newEmail = email.trim()
-            val newAddress = address.trim()
+            val stored = details.home_address.toValues()
+            val newAddress = address.withExactCity(_localities.value)
             val emailChanged = newEmail != details.email.orEmpty()
-            val addressChanged = staff && newAddress != details.home_address.orEmpty()
+            val addressChanged = staff && addressChanged(newAddress, stored)
             if (!emailChanged && !addressChanged) return
             val errors = linkedMapOf<String, String>()
             if (emailChanged) {
@@ -105,21 +134,23 @@ class AccountViewModel(
                     errors["email"] = K.DETAILS_EMAIL_INVALID
                 }
             }
-            if (addressChanged && (newAddress.isEmpty() || !PersonDetails.isHomeAddress(newAddress))) errors["home_address"] = K.DETAILS_REQUIRED
+            if (addressChanged) errors.putAll(addressErrors(newAddress, stored))
             if (errors.isNotEmpty()) {
                 _state.update { it.copy(fieldErrors = errors) }
                 return
             }
             val clearEmail = emailChanged && newEmail.isEmpty()
+            val addressBody = if (addressChanged) newAddress.body() else null
+            val clearAddress = addressChanged && addressBody == null
             var version = me.account_version
             for (attempt in 0..1) {
                 val body = MyContactBody(
                     email = newEmail.takeIf { emailChanged && it.isNotEmpty() },
-                    home_address = newAddress.takeIf { addressChanged },
+                    home_address = addressBody,
                     expected_version = version,
                 )
                 try {
-                    calls.run("contact:$body:$clearEmail") { key -> api.patchMyDetails(body, Mutation(key), clearEmail) }
+                    calls.run("contact:$body:$clearEmail:$clearAddress") { key -> api.patchMyDetails(body, Mutation(key), clearEmail, clearAddress) }
                     gate.refreshMe()
                     _state.update { it.copy(saved = true) }
                     Feedback.show(K.FEEDBACK_SAVED)

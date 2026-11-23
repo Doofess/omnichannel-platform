@@ -97,14 +97,14 @@ class DetailsFormScreenTest {
         starTag("details-name-he").assertStarred()
     }
 
-    @Test fun `a staff form stars both names, gender, birth date, email and home address`() {
+    @Test fun `a staff form stars both names, gender, birth date and email, and not the empty address`() {
         show(me(DetailsKind.staff, he = "דנה"))
         starTag("details-name-he").assertStarred()
         starTag("details-name-en").assertStarred()
         starTag("details-gender").assertStarred()
         starTag("details-birth-date").assertStarred()
         starTag("details-email").assertStarred()
-        starTag("details-address").assertStarred()
+        for (part in listOf("city", "street", "house", "country")) starTag("details-address-$part").assertNotStarred()
         starTag("details-certificates").assertNotStarred()
     }
 
@@ -139,7 +139,10 @@ class DetailsFormScreenTest {
 
     @Test fun `staff also see the home address and certificates`() {
         show(me(DetailsKind.staff))
-        rule.onNodeWithTag("details-address").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("details-address-city").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("details-address-street").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("details-address-house").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("details-address-country").performScrollTo().assertIsNotEnabled()
         rule.onNodeWithTag("details-certificates").performScrollTo()
         assertTrue(exists("details-certificates"))
     }
@@ -221,13 +224,13 @@ class DetailsFormScreenTest {
             { false }, h.scope, { java.time.Instant.parse("2026-11-21T09:00:00Z").toEpochMilli() },
         )
         model.setNameHe("דנה כהן"); model.setNameEn("Dana Cohen"); model.setGender("female"); model.setBirthDate("12041990")
-        model.setEmail("dana@example.com"); model.setHomeAddress("Herzl 1, Tel Aviv")
-        h.fake.on("PUT", "/me/details", dev.omni.pilot.testing.Answer.ok("""{"account_version":8,"details":{"kind":"staff","name_he":"דנה כהן","name_en":"Dana Cohen","gender":"female","birth_date":"1990-04-12","email":"dana@example.com","home_address":"Herzl 1, Tel Aviv","missing":[],"locked":[]}}"""))
+        model.setEmail("dana@example.com"); model.setAddress(dev.omni.pilot.ui.AddressDraft(3000, "Jerusalem", "Herzl", "12"))
+        h.fake.on("PUT", "/me/details", dev.omni.pilot.testing.Answer.ok("""{"account_version":8,"details":{"kind":"staff","name_he":"דנה כהן","name_en":"Dana Cohen","gender":"female","birth_date":"1990-04-12","email":"dana@example.com","home_address":{"country":"IL","city_code":3000,"city_he":"x","city_en":null,"street":"Herzl","house_number":"12"},"missing":[],"locked":[]}}"""))
         rule.setOmni { DetailsFormScreen(model, onSignOut = {}) }
         kotlinx.coroutines.runBlocking { model.submit() }
         rule.waitForIdle()
         assertTrue(model.state.value.saved)
-        for (tag in listOf("details-name-he", "details-name-en", "details-gender-male", "details-birth-date", "details-email", "details-address", "details-certificate-add")) {
+        for (tag in listOf("details-name-he", "details-name-en", "details-gender-male", "details-birth-date", "details-email", "details-address-city", "details-address-street", "details-address-house", "details-certificate-add")) {
             rule.onNodeWithTag(tag).performScrollTo().assertIsNotEnabled()
         }
         // The photo buttons carry no tag: found by their text.

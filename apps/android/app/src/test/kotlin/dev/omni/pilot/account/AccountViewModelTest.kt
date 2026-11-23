@@ -8,6 +8,9 @@ import dev.omni.pilot.requests.RequestChanges
 import dev.omni.pilot.shell.Prefs
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.LOCALITIES_JSON
+import dev.omni.pilot.testing.addressJson
+import dev.omni.pilot.ui.AddressDraft
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.detailsJson
 import dev.omni.pilot.testing.meJson
@@ -140,7 +143,7 @@ class AccountViewModelTest {
         env.fake.on("PATCH", contact, Answer.problem(409, "VERSION_CONFLICT", "\"current_version\":4"), contactResult(5))
         val v = vm()
         version = 4
-        v.saveContact("new@example.com", "")
+        v.saveContact("new@example.com", AddressDraft.Empty)
         assertEquals(listOf("3", "4"), contactVersions())
         assertEquals(null, v.state.value.error)
         val keys = env.fake.requestsTo("PATCH", contact).map { it.headers["idempotency-key"] }
@@ -153,7 +156,7 @@ class AccountViewModelTest {
         env.fake.on("PATCH", contact, conflict, conflict, contactResult(5))
         val v = vm()
         version = 4
-        v.saveContact("new@example.com", "")
+        v.saveContact("new@example.com", AddressDraft.Empty)
         assertEquals(listOf("3", "4"), contactVersions())
         assertNotNull(v.state.value.error)
     }
@@ -164,7 +167,7 @@ class AccountViewModelTest {
         val v = vm()
         details = detailsJson(email = "new@example.com")
         version = 4
-        v.saveContact("new@example.com", "")
+        v.saveContact("new@example.com", AddressDraft.Empty)
         assertEquals("new@example.com", env.gate.state.value.me!!.details!!.email)
         assertEquals(true, v.state.value.saved)
     }
@@ -173,28 +176,102 @@ class AccountViewModelTest {
         details = detailsJson(email = "old@example.com")
         env.fake.on("PATCH", contact, contactResult())
         val v = vm()
-        v.saveContact("  ", "")
+        v.saveContact("  ", AddressDraft.Empty)
         val body = Json.parseToJsonElement(env.fake.requestsTo("PATCH", contact).single().body).jsonObject
         assertEquals(kotlinx.serialization.json.JsonNull, body["email"])
         assertEquals(null, v.state.value.error)
     }
 
-    @Test fun `a staff member's empty email or address sends nothing and names the field`() = runBlocking {
-        details = detailsJson(kind = "staff", en = "Dana", email = "a@b.co", address = "Herzl 1")
+
+    private val staffEmail = "a@b.co"
+    private fun staffWith(address: String?) {
+        details = detailsJson(kind = "staff", en = "Dana", email = staffEmail, address = address)
+    }
+    private fun patchBody() = Json.parseToJsonElement(env.fake.requestsTo("PATCH", contact).single().body).jsonObject
+    private val herzl = AddressDraft(3000, "ירושלים", "הרצל", "12א")
+
+    @Test fun `a staff member's empty email sends nothing and names the field`() = runBlocking {
+        staffWith(addressJson())
         val v = vm()
-        v.saveContact("", "Herzl 1")
+        v.saveContact("", herzl)
         assertEquals(mapOf("email" to "details.required"), v.state.value.fieldErrors)
-        v.saveContact("a@b.co", " ")
-        assertEquals(mapOf("home_address" to "details.required"), v.state.value.fieldErrors)
         assertEquals(0, env.fake.requestsTo("PATCH", contact).size)
+    }
+
+    @Test fun `clearing the whole address sends home_address null and nothing else`() = runBlocking {
+        staffWith(addressJson())
+        env.fake.on("PATCH", contact, contactResult())
+        val v = vm()
+        v.saveContact(staffEmail, AddressDraft.Empty)
+        assertEquals(null, v.state.value.error)
+        val body = patchBody()
+        assertEquals(setOf("home_address", "expected_version"), body.keys)
+        assertEquals(kotlinx.serialization.json.JsonNull, body["home_address"])
+    }
+
+    @Test fun `a full address goes out as the object`() = runBlocking {
+        staffWith(null)
+        env.fake.on("PATCH", contact, contactResult())
+        val v = vm()
+        v.saveContact(staffEmail, herzl)
+        assertEquals("""{"city_code":3000,"street":"הרצל","house_number":"12א"}""", patchBody().getValue("home_address").toString())
+    }
+
+    @Test fun `on a legacy row an email change alone sends only the email`() = runBlocking {
+        staffWith(addressJson(city = null, house = null))
+        env.fake.on("PATCH", contact, contactResult())
+        val v = vm()
+        v.saveContact("new@example.com", AddressDraft(null, "", "הרצל", ""))
+        assertEquals(null, v.state.value.error)
+        assertEquals(setOf("email", "expected_version"), patchBody().keys)
+    }
+
+    @Test fun `a broken tree sends nothing and names the city`() = runBlocking {
+        staffWith(addressJson(city = null, house = null))
+        val v = vm()
+        v.saveContact(staffEmail, AddressDraft(null, "", "דיזנגוף", ""))
+        assertEquals(mapOf("city_code" to "details.required"), v.state.value.fieldErrors)
+        v.saveContact(staffEmail, AddressDraft(null, "", "", "5"))
+        assertEquals(mapOf("city_code" to "details.required", "street" to "details.required"), v.state.value.fieldErrors)
+        assertEquals(0, env.fake.requestsTo("PATCH", contact).size)
+    }
+
+    @Test fun `city text that was typed and not picked is an error`() = runBlocking {
+        staffWith(null)
+        val v = vm()
+        v.saveContact(staffEmail, AddressDraft(null, "ירוש", "", ""))
+        assertEquals(mapOf("city_code" to "details.required"), v.state.value.fieldErrors)
+        assertEquals(0, env.fake.requestsTo("PATCH", contact).size)
+    }
+
+    @Test fun `text that names exactly one city picks it on save`() = runBlocking {
+        staffWith(null)
+        env.fake.on("GET", "/localities", Answer.ok(LOCALITIES_JSON))
+        env.fake.on("PATCH", contact, contactResult())
+        val v = vm()
+        v.loadLocalities()
+        v.saveContact(staffEmail, AddressDraft(null, " ירושלים ", "הרצל", ""))
+        assertEquals(null, v.state.value.error)
+        assertEquals("""{"city_code":3000,"street":"הרצל"}""", patchBody().getValue("home_address").toString())
+    }
+
+    @Test fun `a failed list load leaves the address fields usable and clearing possible`() = runBlocking {
+        staffWith(addressJson())
+        env.fake.on("GET", "/localities", Answer.problem(500, "INTERNAL"))
+        env.fake.on("PATCH", contact, contactResult())
+        val v = vm()
+        v.loadLocalities()
+        assertNotNull(v.state.value.error)
+        assertEquals(null, v.localities.value)
+        v.saveContact(staffEmail, AddressDraft.Empty)
+        assertEquals(kotlinx.serialization.json.JsonNull, patchBody()["home_address"])
     }
 
     @Test fun `an address is never sent for a member`() = runBlocking {
         details = detailsJson(email = null)
         env.fake.on("PATCH", contact, contactResult())
         val v = vm()
-        v.saveContact("new@example.com", "Herzl 1")
-        val body = Json.parseToJsonElement(env.fake.requestsTo("PATCH", contact).single().body).jsonObject
-        assertEquals(setOf("email", "expected_version"), body.keys)
+        v.saveContact("new@example.com", AddressDraft(3000, "ירושלים", "הרצל", "1"))
+        assertEquals(setOf("email", "expected_version"), patchBody().keys)
     }
 }
