@@ -189,7 +189,7 @@ $$;
 -- As in 20261107000200, plus: a code, desktop_code or desk proof stamps code_proved_at with the clock, read after the
 -- account row is held FOR SHARE (a revoke that holds the row FOR UPDATE is either finished, and older, or queued behind
 -- this registration, and newer). A pin session is stamped by desktop_pin_complete from its device. desk_branch_id stays
--- NULL here; desk_sign_in_complete sets it.
+-- NULL here; desk_sign_in_complete sets it, and replaces a desk proof's time with the approval's.
 CREATE OR REPLACE FUNCTION app.session_register_for(p_account uuid, p_session uuid, p_proof text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
@@ -223,7 +223,9 @@ END
 $$;
 
 -- As in 20261107000400, plus: the session just registered records the branch the reception approval was for, so the
--- approval reopens only that branch. Only a row this call made (proof desk, this account) is written.
+-- approval reopens only that branch, and takes the approval's time (decided_at) as its proof time instead of the time of
+-- this claim: an approval stays claimable for 30 minutes, and one given before a sign-out must not reopen the branch
+-- when it is claimed after it. Only a row this call made (proof desk, this account) is written.
 CREATE OR REPLACE FUNCTION app.desk_sign_in_complete(p_pickup_digest bytea, p_account uuid, p_session uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
@@ -241,7 +243,7 @@ BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || v_phone, 0));
 
   SELECT r.id, r.organization_id, r.branch_id, r.phone_e164, r.decided_role, r.decided_by_staff_id,
-         r.decided_session_id, r.client
+         r.decided_session_id, r.client, r.decided_at
     INTO v_req
     FROM app.desk_verification_requests r
    WHERE r.kind = 'sign_in' AND r.pickup_digest = p_pickup_digest AND r.state = 'approved'
@@ -261,7 +263,7 @@ BEGIN
    WHERE r.id = v_req.id;
   PERFORM app.session_register_for(p_account, p_session, 'desk');
   UPDATE app.session_access s
-     SET desk_branch_id = v_req.branch_id
+     SET desk_branch_id = v_req.branch_id, code_proved_at = v_req.decided_at
    WHERE s.id = p_session AND s.account_id = p_account AND s.proof = 'desk';
 
   INSERT INTO app.audit_log

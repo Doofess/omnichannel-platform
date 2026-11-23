@@ -412,7 +412,8 @@ describe('the check: which sessions are signed out of the marked branch', () => 
 });
 
 describe('desk_sign_in_complete', () => {
-  it('records the request\'s branch on the session it registers', async () => {
+  // A reception approval of a member's sign-in at branch b, bound to a new account and not yet claimed.
+  const approvedDeskSignIn = async () => {
     const b = await seedBranch();
     const staff = await seedStaffActor(b, 'receptionist', { write: true });
     const phone = randomPhone();
@@ -436,13 +437,46 @@ describe('desk_sign_in_complete', () => {
     );
     const account = await seedAuthUser();
     await asApiRaw((tx) => tx`select * from app.desk_sign_in_bind(${digest}, ${account}::uuid)`);
+    return { b, digest, account, requestId: req!['id'] as string };
+  };
+  const claim = async (digest: Buffer, account: string) => {
     const session = await seedAuthSession(account);
     await asApiRaw((tx) => tx`select app.desk_sign_in_complete(${digest}, ${account}::uuid, ${session}::uuid)`);
+    return session;
+  };
+  const signedOut = async (session: string, branchId: string) => {
+    const [r] = await owner`select app.session_branch_signed_out(${session}::uuid, ${branchId}::uuid) as out`;
+    return r!['out'] as boolean;
+  };
+
+  it('records the request\'s branch and the approval time on the session it registers', async () => {
+    const { b, digest, account, requestId } = await approvedDeskSignIn();
+    const session = await claim(digest, account);
 
     const row = await sessionRow(session);
     expect(row['proof']).toBe('desk');
-    expect(row['code_proved_at']).not.toBeNull();
     expect(row['desk_branch_id']).toBe(b.branchId);
+    // The proof is the approval at the desk, not the later claim on the device.
+    const [req] = await owner`select decided_at from app.desk_verification_requests where id = ${requestId}`;
+    expect(row['code_proved_at']).toEqual(req!['decided_at']);
+  });
+
+  it('an approval given before the sign-out does not reopen the branch when it is claimed after it', async () => {
+    const { b, digest, account } = await approvedDeskSignIn();
+    await owner`insert into app.account_branch_signouts (account_id, organization_id, branch_id, signed_out_at)
+                values (${account}, ${b.orgId}, ${b.branchId}, clock_timestamp())`;
+    const session = await claim(digest, account);
+
+    expect(await signedOut(session, b.branchId)).toBe(true);
+  });
+
+  it('an approval given after the sign-out reopens the branch', async () => {
+    const { b, digest, account } = await approvedDeskSignIn();
+    await owner`insert into app.account_branch_signouts (account_id, organization_id, branch_id, signed_out_at)
+                values (${account}, ${b.orgId}, ${b.branchId}, clock_timestamp() - interval '1 hour')`;
+    const session = await claim(digest, account);
+
+    expect(await signedOut(session, b.branchId)).toBe(false);
   });
 });
 
