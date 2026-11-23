@@ -511,6 +511,22 @@ class StaffScreenTest {
         assertFalse(within("staff-move-dialog", hebrew(K.STAFF_CLIENT_MOVE_BODY, "count" to 1)))
     }
 
+    @Test fun `a confirmed access-on retry answered CLIENT_MOVE again asks again naming the other client`() {
+        val other = Answer.problem(
+            409, "CLIENT_MOVE_CONFIRMATION_REQUIRED",
+            """"client":{"member_id":"m8","name":"Ron Katz","workouts_left":2}""",
+        )
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 4, access = "off")))
+        fake.on("PUT", accessUrl, clientMove, other)
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-access-switch").assertIsOff().performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-move-dialog") }
+        tap("staff-move-confirm")
+        rule.waitUntil(5_000) { fake.requestsTo("PUT", accessUrl).size == 2 && exists("staff-move-dialog") }
+        assertTrue(within("staff-move-dialog", hebrew(K.STAFF_CLIENT_MOVE_TITLE, "name" to "Ron Katz")))
+    }
+
     @Test fun `cancelling the access-on move confirmation sends nothing more`() {
         fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 4, access = "off")))
         fake.on("PUT", accessUrl, clientMove)

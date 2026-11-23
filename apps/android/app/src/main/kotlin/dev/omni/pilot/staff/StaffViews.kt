@@ -194,7 +194,7 @@ fun StaffWindowsHost(model: StaffListModel, windows: StaffWindows, scope: Corout
             q.client,
             onMove = {
                 windows.moveConfirm = null
-                scope.launch { model.setAccess(q.row, true, moveClient = true) }
+                scope.launch { model.setAccess(q.row, true, moveClient = true)?.let { windows.moveConfirm = MoveConfirm(q.row, it) } }
             },
             onDismiss = { windows.moveConfirm = null },
         )

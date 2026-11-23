@@ -544,12 +544,6 @@ export async function extendExpiry(
 
 // ------------------------------------------------------------------------------------------------------- reads
 
-/**
- * Who reads a member's packages and credits (D133): the member themself, the member's current trainer, consultants
- * and managers, and (plan 21, ruling 4) receptionists, who read counselling entries only (the row policies narrow them).
- * A trainer reads no counselling entries. A member the actor's row policies hide is NOT_FOUND; a visible one the actor
- * may not read about (a former trainer) is FORBIDDEN.
- */
 /** D500: a hidden client card is out of every staff read; its packages are frozen, not shown. */
 export async function assertNotHidden(tx: Tx, memberId: string, code: 'NOT_FOUND' | 'COUPLE_REQUIRED' = 'NOT_FOUND'): Promise<void> {
   const rows = await tx.execute<{ hidden: boolean }>(
@@ -557,6 +551,13 @@ export async function assertNotHidden(tx: Tx, memberId: string, code: 'NOT_FOUND
   );
   if (rows[0]?.hidden === true) throw new DomainError(code);
 }
+
+/**
+ * Who reads a member's packages and credits (D133): the member themself, the member's current trainer, consultants
+ * and managers, and (plan 21, ruling 4) receptionists, who read counselling entries only (the row policies narrow them).
+ * A trainer reads no counselling entries. A member the actor's row policies hide is NOT_FOUND; a visible one the actor
+ * may not read about (a former trainer) is FORBIDDEN.
+ */
 
 async function assertMayRead(
   tx: Tx,

@@ -254,6 +254,12 @@ describe('a number moves between the pools (D500)', () => {
       const hidden = await booked(true);
       const control = await booked(false);
 
+      // the trainer's manual WhatsApp reminder must not open a chat with the number that now belongs to staff
+      const reminder = (id: string) => send('GET', w.trainerA, 'trainer', `appointments/${id}/prepared-whatsapp-reminder`);
+      expect((await reminder(control.id)).status).toBe(200);
+      const refused = await reminder(hidden.id);
+      expect([refused.status, refused.body['code']]).toEqual([422, 'CONTACT_UNAVAILABLE']);
+
       for (const x of [hidden, control]) {
         const res = await cancel(x.id);
         expect(res.status, JSON.stringify(res.body)).toBe(200);
@@ -548,6 +554,16 @@ describe('a number moves between the pools (D500)', () => {
       const res = await asManager('POST', `couples/${coupleId}/unlink`, { reason: 'both are staff', expected_version: couple['version'] });
       expect([res.status, res.body['code']]).toEqual([404, 'NOT_FOUND']);
       expect(await count(owner`select count(*)::int as n from app.couples where id = ${coupleId} and unlinked_at is null`)).toBe(1);
+    });
+
+    it('a staff read of the couple is NOT_FOUND with both cards hidden, and 200 with one hidden', async () => {
+      const { a, coupleId } = await hiddenPartner();
+      const one = await asManager('GET', `couples/${coupleId}`);
+      expect(one.status, JSON.stringify(one.body)).toBe(200);
+      const [acct] = await owner`select verified_phone_e164 as p from app.app_accounts where id = ${a.accountId}`;
+      expect((await createStaff(acct!['p'] as string, { move_client: true })).status).toBe(201);
+      const both = await asManager('GET', `couples/${coupleId}`);
+      expect([both.status, both.body['code']]).toEqual([404, 'NOT_FOUND']);
     });
 
     it('with_workouts leaves a hidden partner out of the count of a couples package', async () => {

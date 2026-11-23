@@ -317,9 +317,12 @@ export async function loadCouple(tx: Tx, actor: ActorContext, coupleId: string):
     names.set(viewer.memberId, own[0].display_name);
     names.set(partner.member_id, partner.display_name);
   } else {
-    const found = await tx.execute<{ id: string; display_name: string }>(sql`
-      select m.id::text as id, app.shown_name(cu.name_he, cu.name_en) as display_name from app.member_records m join app.customers cu on cu.id = m.customer_id
+    // D500: the names stay (the unlink windows need the version), but a couple with no visible card is out of every staff read
+    const found = await tx.execute<{ id: string; display_name: string; hidden: boolean }>(sql`
+      select m.id::text as id, app.shown_name(cu.name_he, cu.name_en) as display_name, m.hidden_at is not null as hidden
+      from app.member_records m join app.customers cu on cu.id = m.customer_id
       where m.id in (${row.member_a}::uuid, ${row.member_b}::uuid)`);
+    if (found.length > 0 && found.every((f) => f.hidden)) throw new DomainError('NOT_FOUND');
     for (const f of found) names.set(f.id, f.display_name);
   }
   const a = names.get(row.member_a);
