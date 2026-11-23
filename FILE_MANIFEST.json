@@ -3407,6 +3407,11 @@
       "path": "docs/superpowers/specs/2026-11-23-required-marks-date-picker-design.md",
       "bytes": 6265,
       "sha256": "16815015f15b76625f020ae3a26b0e76b773e7530dec60935c8f87440ac29c4a"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-23-staff-address-fields.md",
+      "bytes": 40912,
+      "sha256": "dc98cd786a2471eb0338b3fe62d0111357b00aabf7725704ada7e1fc4fcd7c63"
     }
   ]
 }
