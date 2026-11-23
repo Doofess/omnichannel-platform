@@ -597,6 +597,17 @@ describe('moving a client to staff (D500)', () => {
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(3));
   });
 
+  it('one frozen workout shows the singular move question', async () => {
+    const one = { ok: false, problem: { status: 409, code: 'CLIENT_MOVE_CONFIRMATION_REQUIRED', fieldErrors: [], client: { ...CLIENT, workouts_left: 1 } } };
+    const lists = [[ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer'], { access: 'off', version: 7 })]];
+    const { host } = mount('manager', { setStaffAccess: () => one }, lists);
+    await ready(host);
+    await click(sw(host));
+    await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
+    expect(dialog(host).textContent).toContain('1 workout is frozen');
+    expect(dialog(host).textContent).not.toContain('1 workouts');
+  });
+
   it('cancelling the access move confirmation sends nothing and the switch stays off', async () => {
     const lists = [[ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer'], { access: 'off', version: 7 })]];
     const { host, call } = mount('manager', { setStaffAccess: () => needsMove }, lists);

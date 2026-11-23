@@ -52,7 +52,9 @@ export function ClientMoveDialog({
       <div className="book-form">
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <div className="st-summary">
-          <p data-testid="client-move-body">{t('staff.clientMove.body', { count: client.workouts_left })}</p>
+          <p data-testid="client-move-body">
+            {client.workouts_left === 1 ? t('staff.clientMove.bodyOne') : t('staff.clientMove.body', { count: client.workouts_left })}
+          </p>
         </div>
       </div>
     </Dialog>
