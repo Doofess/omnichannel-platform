@@ -5,6 +5,7 @@ import {
   AdmissionCheckBody,
   DeskApproveBody,
   DeskSignInBody,
+  HomeAddressInput,
   InboxQuery,
   MyContactBody,
   MyDetailsBody,
@@ -170,6 +171,7 @@ import {
 } from '../staff.js';
 import { Device, DeviceRegistered, DeviceRevoked, RegisterDeviceBody, RevokeDeviceBody } from '../devices.js';
 import { SetColourBodySchema as SetColourBody } from '../colours.js';
+import { HomeAddress, Localities, Locality } from '../localities.js';
 
 // The foundation route manifest (plan 26): the routes the native Android app calls, with the contract schemas each one
 // reads and writes. `build.ts` turns it into the OpenAPI 3.1 document; the Android build generates its Kotlin client
@@ -305,6 +307,9 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   MeBranch,
   DetailsKind,
   MyDetails,
+  HomeAddress,
+  Locality,
+  Localities,
   MyDetailsResult,
   Preferences,
   SignedOut,
@@ -405,6 +410,7 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
   BranchInfoBody,
   BranchLocationBody,
   BranchGalleryBody,
+  HomeAddressInput,
   MyDetailsBody,
   MyContactBody,
   PreferencesBody,
@@ -856,6 +862,14 @@ export const ROUTES: Route[] = [
     pathParams: ['branch_id'],
     query: TourGiversQuery,
     response: { kind: 'array', schema: TourGiver },
+  },
+  {
+    method: 'GET',
+    path: '/localities',
+    operationId: 'localities',
+    summary: 'The Israeli localities a home address is picked from',
+    ...read,
+    response: { kind: 'one', schema: Localities },
   },
   {
     method: 'GET',

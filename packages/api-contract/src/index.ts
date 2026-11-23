@@ -13,6 +13,7 @@ export * from './tours.js';
 export * from './standing.js';
 export * from './colours.js';
 export * from './observances.js';
+export * from './localities.js';
 export * from './desktop.js';
 export * from './names.js';
 export * from './details.js';

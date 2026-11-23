@@ -69,6 +69,19 @@ export const PreferencesBody = z
 export type PreferencesBody = z.output<typeof PreferencesBody>;
 
 /**
+ * The home address a person sends (D507): the city by its code, the street and the house number as text. Every key
+ * is optional and null or missing means empty, because the Android client leaves null keys out. The country is not
+ * here: the server sets it to Israel exactly when a city is set. The API trims the text and checks the tree
+ * (DETAILS_INCOMPLETE) and the values (DETAILS_INVALID).
+ */
+export const HomeAddressInput = z.strictObject({
+  city_code: z.number().int().nullable().optional(),
+  street: z.string().nullable().optional(),
+  house_number: z.string().nullable().optional(),
+});
+export type HomeAddressInput = z.output<typeof HomeAddressInput>;
+
+/**
  * The details form (D464), the whole of it at once: every key is sent, a field the person leaves empty as null. Which
  * fields are required depends on the person (a client or a staff member); the API decides that and answers
  * DETAILS_INCOMPLETE, so a missing key is INVALID_REQUEST and an empty one is not. Dates are `YYYY-MM-DD`; the format and
@@ -80,19 +93,19 @@ export const MyDetailsBody = z.strictObject({
   gender: Gender,
   birth_date: z.string(),
   email: z.string().nullable(),
-  home_address: z.string().nullable(),
+  home_address: HomeAddressInput.nullable(),
   expected_version: EXPECTED_VERSION,
 });
 export type MyDetailsBody = z.output<typeof MyDetailsBody>;
 
 /**
- * What a person changes later in Settings (D467): the email (null clears it) and, for staff, the home address. Names,
- * gender and birth date are not here. At least one of the two fields is sent.
+ * What a person changes later in Settings (D467): the email (null clears it) and, for staff, the home address (null
+ * clears it, D505). Names, gender and birth date are not here. At least one of the two fields is sent.
  */
 export const MyContactBody = z
   .strictObject({
     email: z.string().nullable().optional(),
-    home_address: z.string().optional(),
+    home_address: HomeAddressInput.nullable().optional(),
     expected_version: EXPECTED_VERSION,
   })
   .refine((b) => b.email !== undefined || b.home_address !== undefined, {

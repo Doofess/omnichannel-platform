@@ -1,0 +1,221 @@
+{
+  "localityName": [
+    { "in": { "locality": { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" }, "lang": "he" }, "out": "תל אביב - יפו" },
+    { "in": { "locality": { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" }, "lang": "en" }, "out": "Tel Aviv - Yafo" },
+    { "in": { "locality": { "code": 1234, "name_he": "גנות", "name_en": null }, "lang": "en" }, "out": "גנות" }
+  ],
+  "matchLocalities": [
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" },
+          { "code": 1234, "name_he": "גנות", "name_en": null },
+          { "code": 8600, "name_he": "רמת גן", "name_en": "Ramat Gan" },
+          { "code": 1500, "name_he": "גן נר", "name_en": "Gan Ner" }
+        ],
+        "query": "",
+        "lang": "he",
+        "limit": null
+      },
+      "out": []
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" },
+          { "code": 1234, "name_he": "גנות", "name_en": null },
+          { "code": 8600, "name_he": "רמת גן", "name_en": "Ramat Gan" },
+          { "code": 1500, "name_he": "גן נר", "name_en": "Gan Ner" }
+        ],
+        "query": " ",
+        "lang": "he",
+        "limit": null
+      },
+      "out": []
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" },
+          { "code": 1234, "name_he": "גנות", "name_en": null },
+          { "code": 8600, "name_he": "רמת גן", "name_en": "Ramat Gan" },
+          { "code": 1500, "name_he": "גן נר", "name_en": "Gan Ner" }
+        ],
+        "query": "ת",
+        "lang": "he",
+        "limit": null
+      },
+      "out": [5000, 1234, 8600]
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" },
+          { "code": 1234, "name_he": "גנות", "name_en": null },
+          { "code": 8600, "name_he": "רמת גן", "name_en": "Ramat Gan" },
+          { "code": 1500, "name_he": "גן נר", "name_en": "Gan Ner" }
+        ],
+        "query": "יפו",
+        "lang": "he",
+        "limit": null
+      },
+      "out": [5000]
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" },
+          { "code": 1234, "name_he": "גנות", "name_en": null },
+          { "code": 8600, "name_he": "רמת גן", "name_en": "Ramat Gan" },
+          { "code": 1500, "name_he": "גן נר", "name_en": "Gan Ner" }
+        ],
+        "query": "תל אביב-יפו",
+        "lang": "he",
+        "limit": null
+      },
+      "out": [5000]
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" },
+          { "code": 1234, "name_he": "גנות", "name_en": null },
+          { "code": 8600, "name_he": "רמת גן", "name_en": "Ramat Gan" },
+          { "code": 1500, "name_he": "גן נר", "name_en": "Gan Ner" }
+        ],
+        "query": "tel",
+        "lang": "en",
+        "limit": null
+      },
+      "out": [5000]
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" },
+          { "code": 1234, "name_he": "גנות", "name_en": null },
+          { "code": 8600, "name_he": "רמת גן", "name_en": "Ramat Gan" },
+          { "code": 1500, "name_he": "גן נר", "name_en": "Gan Ner" }
+        ],
+        "query": "TEL AVIV",
+        "lang": "en",
+        "limit": null
+      },
+      "out": [5000]
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" },
+          { "code": 1234, "name_he": "גנות", "name_en": null },
+          { "code": 8600, "name_he": "רמת גן", "name_en": "Ramat Gan" },
+          { "code": 1500, "name_he": "גן נר", "name_en": "Gan Ner" }
+        ],
+        "query": "גן",
+        "lang": "he",
+        "limit": 2
+      },
+      "out": [2600, 1500]
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" },
+          { "code": 1234, "name_he": "גנות", "name_en": null },
+          { "code": 8600, "name_he": "רמת גן", "name_en": "Ramat Gan" },
+          { "code": 1500, "name_he": "גן נר", "name_en": "Gan Ner" }
+        ],
+        "query": "gan",
+        "lang": "en",
+        "limit": null
+      },
+      "out": [1500, 2600, 8600]
+    }
+  ],
+  "exactLocality": [
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" }
+        ],
+        "text": "ירושלים"
+      },
+      "out": 3000
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" }
+        ],
+        "text": "JERUSALEM"
+      },
+      "out": 3000
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" }
+        ],
+        "text": "תל אביב-יפו"
+      },
+      "out": 5000
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" }
+        ],
+        "text": ""
+      },
+      "out": null
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" }
+        ],
+        "text": "ירושל"
+      },
+      "out": null
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 2600, "name_he": "גן שמואל", "name_en": "Gan Shmuel" },
+          { "code": 2601, "name_he": "גן שמואל (קיבוץ)", "name_en": "Gan Shmuel" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" }
+        ],
+        "text": "gan shmuel"
+      },
+      "out": null
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { STAFF_ROLES } from '@omni/booking-domain';
 import { PersonName } from './members.js';
 import { PHONE_E164 } from './requests.js';
 import { Gender } from './details.js';
+import { HomeAddress } from './localities.js';
 
 // Staff administration (plan 30, Task 7; D137, D297, D298). Request schemas are strict, responses tolerant (envelope.ts).
 
@@ -43,7 +44,7 @@ export const StaffRow = z.object({
   gender: z.string().nullable().optional(),
   birth_date: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
-  home_address: z.string().nullable().optional(),
+  home_address: HomeAddress.nullable().optional(),
   /**
    * D499: whether the person's access to the branch of the path is on or off (a plain string, so a value added later
    * still parses on an installed app). Last so that the generated Kotlin constructor keeps its positional order; optional
