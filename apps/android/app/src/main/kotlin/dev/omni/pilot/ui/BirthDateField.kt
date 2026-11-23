@@ -1,7 +1,15 @@
 package dev.omni.pilot.ui
 
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
@@ -12,6 +20,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import java.time.DateTimeException
+import dev.omni.pilot.calendar.JerusalemTime
+import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
 
 private val TYPED = Regex("^(\\d{2})/(\\d{2})/(\\d{4})$")
@@ -121,6 +131,22 @@ fun BirthDateField(
     enabled: Boolean = true,
     required: Boolean = false,
 ) {
+    val c = LocalOmniColors.current
+    val focus = LocalFocusManager.current
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val today = JerusalemTime.today()
+    val choose = str(K.COMMON_CHOOSE_DATE)
+    if (picking) {
+        BirthDatePickerDialog(
+            start = pickerStart(value, today), today = today,
+            // The same text typing the eight digits would produce, so the models see no new kind of edit.
+            onChoose = { date ->
+                picking = false
+                onValueChange(shapeBirthDate(date.dayOfMonth.toString().padStart(2, '0') + date.monthValue.toString().padStart(2, '0') + date.year.toString().padStart(4, '0')))
+            },
+            onDismiss = { picking = false },
+        )
+    }
     OmniTextField(
         value = birthDateDigits(value),
         onValueChange = { onValueChange(shapeBirthDate(it)) },
@@ -134,5 +160,10 @@ fun BirthDateField(
         placeholder = str(K.DETAILS_BIRTH_DATE_SAMPLE),
         inputFilter = ::filterBirthDateInput,
         transformation = BirthDateTransformation,
+        trailing = {
+            IconButton(onClick = { focus.clearFocus(); picking = true }, enabled = enabled, modifier = Modifier.testTag("birth-date-pick")) {
+                Icon(AppIcons.CalendarBlank, contentDescription = choose, tint = if (enabled) c.text else c.muted)
+            }
+        },
     )
 }

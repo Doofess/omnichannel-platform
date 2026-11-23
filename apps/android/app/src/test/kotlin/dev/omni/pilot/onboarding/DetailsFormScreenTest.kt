@@ -1,5 +1,6 @@
 package dev.omni.pilot.onboarding
 
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -19,6 +20,7 @@ import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.MeBranch
 import dev.omni.pilot.api.model.MyDetails
 import dev.omni.pilot.api.model.StaffRole
+import dev.omni.pilot.branch.edit.EditFixtures
 import dev.omni.pilot.branch.edit.EditHarness
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
@@ -103,6 +105,20 @@ class DetailsFormScreenTest {
         rule.onNodeWithTag("details-address").performScrollTo().assertIsEnabled()
         rule.onNodeWithTag("details-certificates").performScrollTo()
         assertTrue(exists("details-certificates"))
+    }
+
+    @Test fun `a certificate's title has room beside its thumbnail, with Remove in a row of its own`() {
+        val model = show(me(DetailsKind.staff))
+        model.certificatePicked(h.gallery(), pdf = false)
+        EditFixtures.waitFor(what = "the certificate") { model.state.value.certificateDraft?.prepared != null }
+        model.certificateTitle("כושר")
+        model.addCertificate()
+        rule.waitForIdle()
+        rule.onNodeWithTag("details-certificate-title-0").performScrollTo()
+        val remove = rule.onNodeWithTag("details-certificate-remove-0").performScrollTo().fetchSemanticsNode().boundsInRoot
+        val title = rule.onNodeWithTag("details-certificate-title-0").fetchSemanticsNode().boundsInRoot
+        assertTrue("the title is as wide as it is tall or wider: $title", title.width > title.height)
+        assertTrue("Remove sits under the title: $title $remove", remove.top >= title.bottom)
     }
 
     @Test fun `a locked field's tag is not enabled and the others are`() {

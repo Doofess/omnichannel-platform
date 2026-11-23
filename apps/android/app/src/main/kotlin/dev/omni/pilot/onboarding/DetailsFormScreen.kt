@@ -222,10 +222,13 @@ private fun Certificates(model: DetailsFormModel, state: DetailsState, idle: Boo
         Text(str(K.DETAILS_CERTIFICATES), style = MaterialTheme.typography.titleMedium, color = c.text)
         MutedText(str(K.DETAILS_OPTIONAL))
         state.certificates.forEachIndexed { i, cert ->
-            Row(Modifier.fillMaxWidth().testTag("details-certificate-$i"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                val thumb = cert.thumb
-                if (thumb != null) Image(thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)))
-                Text(cert.title, color = c.text, modifier = Modifier.weight(1f))
+            // The button fills the width it is given, so it sits in a row of its own: beside the title it would leave the title no width.
+            Column(Modifier.fillMaxWidth().testTag("details-certificate-$i"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val thumb = cert.thumb
+                    if (thumb != null) Image(thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)))
+                    Text(cert.title, color = c.text, modifier = Modifier.weight(1f).testTag("details-certificate-title-$i"))
+                }
                 OmniButton(str(K.MEDIA_REMOVE), onClick = { model.removeCertificate(i) }, variant = ButtonVariant.Quiet, enabled = idle, modifier = Modifier.testTag("details-certificate-remove-$i"))
             }
         }
