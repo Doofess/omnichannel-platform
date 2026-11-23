@@ -24,6 +24,7 @@ import {
   Device,
   DeviceRegistered,
   DeviceRevoked,
+  Localities,
   Me,
   Member,
   RegisteredMember,
@@ -366,6 +367,8 @@ export function createApiClient(o: ApiClientOptions) {
     // Personal appointment colours (plan 22): the caller's own, last-write-wins, so no idempotency key. null clears.
     myColours: () => one('GET', '/me/colours', MyColoursResponseSchema),
     // Israeli holidays and memorial days for a civil-date range (plan 22, D212): display only, every signed-in role.
+    // The government's list of Israeli localities for the staff home address (D507): global, no idempotency key.
+    localities: () => one('GET', '/localities', Localities),
     observances: (from: string, to: string) => one('GET', '/observances', ObservancesResponseSchema, { query: qs({ from, to }) }),
     setTypeColour: async (typeId: string, key: ColourKeyWire | null): Promise<void> => {
       await call('PUT', `/me/colours/types/${encodeURIComponent(typeId)}`, z.unknown(), { body: { colour_key: key } });

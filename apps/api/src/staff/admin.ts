@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   isBirthDate,
   type CreateStaffBody,
+  type HomeAddress,
   type SetStaffAccessBody,
   type StaffRolesBody,
   type StaffRow,
@@ -55,7 +56,7 @@ type RowSet = {
   gender: string | null;
   birth_date: string | null;
   email: string | null;
-  home_address: string | null;
+  home_address: HomeAddress | null;
   role: string | null;
   access_off: boolean;
 };
@@ -68,7 +69,8 @@ type RowSet = {
 async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
   const rows = await tx.execute<RowSet>(sql`
     select sm.id::text as staff_id, sm.staff_number, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.name_he, sm.name_en, sm.phone_e164, sm.state, sm.version::int as version,
-           sm.gender, sm.birth_date::text as birth_date, sm.email, sm.home_address, g.role,
+           sm.gender, sm.birth_date::text as birth_date, sm.email,
+           app.home_address_json(sm.home_country, sm.home_city_code, sm.home_street, sm.home_house_number) as home_address, g.role,
            not app.staff_access_on(sm.id, app.ctx_branch()) as access_off
     from app.staff_members sm
     ${staffId === null ? sql`join` : sql`left join`} app.staff_role_grants g

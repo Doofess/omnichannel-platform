@@ -1,7 +1,6 @@
 import {
   isBirthDate,
   isEmail,
-  isHomeAddress,
   lockedDetails,
   missingDetails,
   MyContactBody,
@@ -9,6 +8,7 @@ import {
   PreferencesBody,
   SignoutBody,
   type Gender,
+  type HomeAddress,
   type LockedField,
   type MyDetails,
   type MyDetailsResult,
@@ -23,6 +23,7 @@ import { VersionConflictError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { checkedNames } from '../members/names.js';
 import { runIdempotent } from '../ops/idempotency.js';
+import { addressFromBody, addressOfStored, assertAddressComplete, assertAddressValid } from '../staff/address.js';
 import { nowOf } from './booking-read.js';
 
 interface AccountRow extends Record<string, unknown> {
@@ -62,7 +63,7 @@ interface StoredDetails {
   gender: Gender | null;
   birth_date: string | null;
   email: string | null;
-  home_address: string | null;
+  home_address: HomeAddress | null;
   confirmed: boolean;
 }
 
@@ -161,7 +162,8 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
       const current = await readDetails(tx);
       if (current === null) throw new DomainError('NOT_FOUND');
       const email = blankToNull(body.email);
-      const address = blankToNull(body.home_address);
+      const address = addressFromBody(body.home_address);
+      const storedAddress = addressOfStored(current.home_address);
       // D467: a reopened form (confirmed once) only fills what is empty. The names, gender and birth date a record holds
       // are locked: the form must send them back unchanged, they are not checked again (a stored legacy name must not trap
       // the person) and the record keeps them. A first form locks nothing.
@@ -174,9 +176,12 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
         birth_date: isLocked('birth_date') ? current.birth_date : body.birth_date,
       };
       // In this order: what is missing, then the letters of the names, then the format of each value.
-      if (missingDetails(current.kind, { ...merged, email, home_address: address }).length > 0) {
+      if (missingDetails(current.kind, { ...merged, email }).length > 0) {
         throw new DomainError('DETAILS_INCOMPLETE');
       }
+      // The tree (a street needs a city, a house number needs both) only for staff: a client never has an address, and a
+      // non-empty one is refused below. It applies only when the address differs from the stored one (decision 1).
+      if (current.kind === 'staff') assertAddressComplete(address, storedAddress);
       // A value equal to the stored one is not checked by its letters again, so a locked name passes as it is.
       const names = checkedNames(
         { name_he: merged.name_he, name_en: merged.name_en },
@@ -184,9 +189,8 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
       );
       if (!isLocked('birth_date') && !isBirthDate(body.birth_date, today)) throw new DomainError('DETAILS_INVALID');
       if (email !== null && !isEmail(email)) throw new DomainError('DETAILS_INVALID');
-      if (address !== null && (current.kind === 'member' || !isHomeAddress(address))) {
-        throw new DomainError('DETAILS_INVALID');
-      }
+      if (address !== null && current.kind === 'member') throw new DomainError('DETAILS_INVALID');
+      await assertAddressValid(tx, address);
       await lockAccountVersion(tx, body.expected_version);
       // Asked after the version lock, so a request that lost a race with another device's form gets VERSION_CONFLICT; one
       // that holds the current version read `current` with nothing committed in between (a commit would have moved the
@@ -196,7 +200,8 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
       if (locked.some((f) => body[f] !== current[f])) throw new DomainError('FORBIDDEN');
       const rows = await tx.execute<{ v: number }>(sql`
         select app.set_my_details(${names.name_he}::text, ${names.name_en}::text, ${merged.gender}::text,
-                                  ${merged.birth_date}::date, ${email}::text, ${address}::text)::int as v`);
+                                  ${merged.birth_date}::date, ${email}::text, ${address?.city_code ?? null}::integer,
+                                  ${address?.street ?? null}::text, ${address?.house_number ?? null}::text)::int as v`);
       const version = rows[0]?.v;
       if (version === undefined) throw new DomainError('NOT_FOUND');
       return detailsResult(tx, version);
@@ -211,16 +216,20 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
       const setEmail = body.email !== undefined;
       const setAddress = body.home_address !== undefined;
       const email = blankToNull(body.email);
-      const address = blankToNull(body.home_address);
-      // A client has no home address; staff need both values, so neither can be cleared.
+      // Key absent: the address is left alone. Present as null, {} or blank fields: cleared (D505). A client never has one.
+      const address = addressFromBody(body.home_address);
       if (setAddress && current.kind === 'member') throw new DomainError('DETAILS_INVALID');
+      // Staff need an email, so it cannot be cleared; the address can.
       if (setEmail && email === null && current.kind === 'staff') throw new DomainError('DETAILS_INCOMPLETE');
-      if (setAddress && address === null) throw new DomainError('DETAILS_INCOMPLETE');
       if (email !== null && !isEmail(email)) throw new DomainError('DETAILS_INVALID');
-      if (address !== null && !isHomeAddress(address)) throw new DomainError('DETAILS_INVALID');
+      if (setAddress) {
+        assertAddressComplete(address, addressOfStored(current.home_address));
+        await assertAddressValid(tx, address);
+      }
       await lockAccountVersion(tx, body.expected_version);
       const rows = await tx.execute<{ v: number }>(sql`
-        select app.set_my_contact(${email}::text, ${address}::text, ${setEmail}::boolean, ${setAddress}::boolean)::int as v`);
+        select app.set_my_contact(${email}::text, ${address?.city_code ?? null}::integer, ${address?.street ?? null}::text,
+                                  ${address?.house_number ?? null}::text, ${setEmail}::boolean, ${setAddress}::boolean)::int as v`);
       const version = rows[0]?.v;
       if (version === undefined) throw new DomainError('NOT_FOUND');
       return detailsResult(tx, version);
