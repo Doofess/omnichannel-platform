@@ -61,6 +61,12 @@ const hide = async (b: Branch, memberId: string, staffId: string): Promise<void>
   await asApi({ orgId: b.orgId, branchId: b.branchId, actor }, (tx) => tx`select app.member_hide_for_staff(${memberId}, ${staffId})`);
 };
 
+/** D501: a linked card cannot be hidden through the function any more. The backstop tests set that state as the owner
+ * (the hidden-column guard refuses only app_api), with the same columns app.member_hide_for_staff writes. */
+const hideLinked = (memberId: string, staffId: string) =>
+  owner`update app.member_records set hidden_at = now(), hidden_staff_id = ${staffId}, active = false, activity_changed_at = now()
+        where id = ${memberId}`;
+
 const restore = async (b: Branch, memberId: string): Promise<number> => {
   const actor = await managerActor(b);
   const rows = await asApi(
@@ -729,30 +735,31 @@ describe('phone pools review: member_hide_for_staff checks the staff member and 
   });
 });
 
-describe('phone pools review: a couples purchase pauses as a whole', () => {
-  async function coupleWorld() {
-    const { a } = await twoBranches();
-    const trainer = await trainerOf(a);
-    const firstPhone = randomPhone();
-    const secondPhone = randomPhone();
-    const first = await seedMember(a, { phone: firstPhone });
-    const second = await seedMember(a, { phone: secondPhone });
-    await assignTrainer(a, first.memberId, trainer);
-    await assignTrainer(a, second.memberId, trainer);
-    await linkCouple(a, first.memberId, second.memberId);
-    return {
-      a,
-      first,
-      second,
-      firstStaff: await seedStaff(a.orgId, firstPhone),
-      secondStaff: await seedStaff(a.orgId, secondPhone),
-    };
-  }
+/** Two members of one branch, linked as a couple, each with a staff row of the same phone (the move target). */
+async function coupleWorld() {
+  const { a } = await twoBranches();
+  const trainer = await trainerOf(a);
+  const firstPhone = randomPhone();
+  const secondPhone = randomPhone();
+  const first = await seedMember(a, { phone: firstPhone });
+  const second = await seedMember(a, { phone: secondPhone });
+  await assignTrainer(a, first.memberId, trainer);
+  await assignTrainer(a, second.memberId, trainer);
+  await linkCouple(a, first.memberId, second.memberId);
+  return {
+    a,
+    first,
+    second,
+    firstStaff: await seedStaff(a.orgId, firstPhone),
+    secondStaff: await seedStaff(a.orgId, secondPhone),
+  };
+}
 
+describe('phone pools review: a couples purchase pauses as a whole', () => {
   it('member_restore shifts the visible sibling row of a couples purchase by the same days', async () => {
     const { a, first, second, firstStaff } = await coupleWorld();
     const ids = await seedCouplesPackage(a, first.memberId, second.memberId, { count: 4, expiresOn: await localDay(5) });
-    await hide(a, first.memberId, firstStaff);
+    await hideLinked(first.memberId, firstStaff);
     await backdate(first.memberId, 10);
     expect(await restore(a, first.memberId)).toBe(10);
     expect(await expiry(ids[first.memberId]!)).toBe(await localDay(15));
@@ -763,8 +770,8 @@ describe('phone pools review: a couples purchase pauses as a whole', () => {
     const { a, first, second, firstStaff, secondStaff } = await coupleWorld();
     const live = await seedCouplesPackage(a, first.memberId, second.memberId, { count: 4, expiresOn: await localDay(5) });
     const old = await seedCouplesPackage(a, first.memberId, second.memberId, { count: 4, expiresOn: await localDay(-15) });
-    await hide(a, second.memberId, secondStaff);
-    await hide(a, first.memberId, firstStaff);
+    await hideLinked(second.memberId, secondStaff);
+    await hideLinked(first.memberId, firstStaff);
     await backdate(first.memberId, 10);
     await restore(a, first.memberId);
     expect(await expiry(live[first.memberId]!)).toBe(await localDay(15));
@@ -777,9 +784,9 @@ describe('phone pools review: a couples purchase pauses as a whole', () => {
   async function overlapping() {
     const w = await coupleWorld();
     const ids = await seedCouplesPackage(w.a, w.first.memberId, w.second.memberId, { count: 4, expiresOn: await localDay(5) });
-    await hide(w.a, w.first.memberId, w.firstStaff);
+    await hideLinked(w.first.memberId, w.firstStaff);
     await backdate(w.first.memberId, 10);
-    await hide(w.a, w.second.memberId, w.secondStaff);
+    await hideLinked(w.second.memberId, w.secondStaff);
     await backdate(w.second.memberId, 5);
     return { ...w, ids };
   }
@@ -812,10 +819,10 @@ describe('phone pools review: a couples purchase pauses as a whole', () => {
     const { a, first, second, firstStaff, secondStaff } = await coupleWorld();
     const ids = await seedCouplesPackage(a, first.memberId, second.memberId, { count: 4, expiresOn: await localDay(30) });
     const own = await seedPackage(a, first.memberId, { count: 3, expiresOn: await localDay(30) });
-    await hide(a, first.memberId, firstStaff);
+    await hideLinked(first.memberId, firstStaff);
     await backdate(first.memberId, 5);
     expect(await restore(a, first.memberId)).toBe(5);
-    await hide(a, second.memberId, secondStaff);
+    await hideLinked(second.memberId, secondStaff);
     await backdate(second.memberId, 7);
     expect(await restore(a, second.memberId)).toBe(7);
     expect(await expiry(ids[first.memberId]!)).toBe(await localDay(42));
@@ -838,10 +845,86 @@ describe('phone pools review: a hidden partner is not named to the visible membe
     const named = () => asApi(ctx, (tx) => tx`select member_id from app.member_partner()`);
 
     expect((await named()).map((r) => r['member_id'])).toEqual([partner.memberId]);
-    await hide(a, partner.memberId, await seedStaff(a.orgId, partnerPhone));
+    await hideLinked(partner.memberId, await seedStaff(a.orgId, partnerPhone));
     expect(await named()).toEqual([]);
     await restore(a, partner.memberId);
     expect((await named()).map((r) => r['member_id'])).toEqual([partner.memberId]);
+  });
+});
+
+describe('D501: a linked card is not hidden for staff', () => {
+  const hiddenAt = async (memberId: string) => {
+    const [m] = await owner`select hidden_at, active from app.member_records where id = ${memberId}`;
+    return m as { hidden_at: Date | null; active: boolean };
+  };
+
+  it('member_hide_for_staff refuses a card linked to a partner', async () => {
+    const { a, first, firstStaff } = await coupleWorld();
+    const before = await hiddenAt(first.memberId);
+    await expectRule(hide(a, first.memberId, firstStaff), 'CLIENT_LINKED_TO_PARTNER');
+    const after = await hiddenAt(first.memberId);
+    expect(after.hidden_at).toBeNull();
+    expect(after.active).toBe(before.active);
+    expect(
+      await owner`select 1 from app.audit_log where subject_id = ${first.memberId} and action = 'member.hidden_for_staff'`,
+    ).toHaveLength(0);
+  });
+
+  it('a card already hidden stays as it is when it is still linked', async () => {
+    const { a, first, firstStaff } = await coupleWorld();
+    await hideLinked(first.memberId, firstStaff);
+    const before = await hiddenAt(first.memberId);
+    expect(before.hidden_at).not.toBeNull();
+    await hide(a, first.memberId, firstStaff);
+    const after = await hiddenAt(first.memberId);
+    expect(after.hidden_at?.getTime()).toBe(before.hidden_at?.getTime());
+  });
+
+  it('after the link is removed the card can be hidden, and its couples purchase still pauses as a whole', async () => {
+    const { a, first, second, firstStaff } = await coupleWorld();
+    const ids = await seedCouplesPackage(a, first.memberId, second.memberId, { count: 4, expiresOn: await localDay(5) });
+    const staffId = await seedStaff(a.orgId);
+    await owner.begin(async (tx) => {
+      await tx`
+        update app.couples set unlinked_at = now(), unlinked_by_staff_id = ${staffId}, unlink_reason = 'ended'
+        where member_a in (${first.memberId}, ${second.memberId}) and unlinked_at is null`;
+      await tx`update app.member_records set couple_id = null where id in (${first.memberId}, ${second.memberId})`;
+    });
+    await hide(a, first.memberId, firstStaff);
+    expect((await hiddenAt(first.memberId)).hidden_at).not.toBeNull();
+    await backdate(first.memberId, 10);
+    expect(await restore(a, first.memberId)).toBe(10);
+    expect(await expiry(ids[first.memberId]!)).toBe(await localDay(15));
+    expect(await expiry(ids[second.memberId]!)).toBe(await localDay(15));
+  });
+
+  it('a link that commits first is seen by a waiting hide', async () => {
+    const { a } = await twoBranches();
+    const trainer = await trainerOf(a);
+    const firstPhone = randomPhone();
+    const first = await seedMember(a, { phone: firstPhone });
+    const second = await seedMember(a, { phone: randomPhone() });
+    await assignTrainer(a, first.memberId, trainer);
+    await assignTrainer(a, second.memberId, trainer);
+    const firstStaff = await seedStaff(a.orgId, firstPhone);
+    const linkedBy = await seedStaff(a.orgId);
+    const [memberA, memberB] = first.memberId < second.memberId ? [first.memberId, second.memberId] : [second.memberId, first.memberId];
+    const manager = await managerActor(a);
+
+    // The link holds both member rows inside an open transaction; the hide parks on the first card's row.
+    const linking = await session();
+    const coupleId = randomUUID();
+    await linking.c`
+      insert into app.couples (id, organization_id, branch_id, member_a, member_b, linked_by_staff_id)
+      values (${coupleId}, ${a.orgId}, ${a.branchId}, ${memberA}, ${memberB}, ${linkedBy})`;
+    await linking.c`update app.member_records set couple_id = ${coupleId} where id in (${memberA}, ${memberB})`;
+    const hiding = inApiTx({ orgId: a.orgId, branchId: a.branchId, actor: manager }, (tx) =>
+      tx`select app.member_hide_for_staff(${first.memberId}, ${firstStaff})`,
+    );
+    await waitUntilBlocked(await hiding.pid());
+    await linking.c`commit`;
+    await expectRule(hiding.result, 'CLIENT_LINKED_TO_PARTNER');
+    expect((await hiddenAt(first.memberId)).hidden_at).toBeNull();
   });
 });
 
