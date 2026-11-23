@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1018394,
-      "sha256": "1b195df8914b52131c1ad4dc847e6f3066f01e6f0e58a585def4760f249c72bb"
+      "bytes": 1020901,
+      "sha256": "68172e34d3ac9055045a1ec5322cf24cf4d0254d8efcf3c280d7e28868a9246b"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3405,8 +3405,8 @@
     },
     {
       "path": "docs/superpowers/specs/2026-11-23-required-marks-date-picker-design.md",
-      "bytes": 6164,
-      "sha256": "9f71294cda80a13239954cefe528e972ee61debaec39a9609bbcc4e55d53d642"
+      "bytes": 6265,
+      "sha256": "16815015f15b76625f020ae3a26b0e76b773e7530dec60935c8f87440ac29c4a"
     }
   ]
 }

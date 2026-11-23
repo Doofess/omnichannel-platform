@@ -46,7 +46,7 @@ Fields that get the star. Anything not listed gets none.
 | Branch information | address in Hebrew; address in English; WhatsApp number | |
 | Map location | latitude; longitude | |
 | Staff card editor | reason (a manager editing another person's card) | |
-| Certificate add; rename | file; name; reason (a manager) | |
+| Certificate add; rename | file; name; reason (a manager) | the file's star is on Windows only: the phone app's file chooser has no label of its own to carry it |
 | Card visibility | reason | |
 
 Two errors found on the way are fixed with the star: the phone app shows `common.reasonRequired` under an empty tour guest name (book and edit) and shows `details.required` instead; and the first-sign-in form draws a certificate's name one letter per line, because its remove button takes the row's whole width.

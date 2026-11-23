@@ -143,11 +143,4 @@ class RequiredMarkTest {
         rule.onNodeWithTag("b1", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("b2", useUnmergedTree = true).assertNotStarred()
     }
-
-    @Test fun `gender and birth date are starred together`() {
-        rule.setOmni {
-            dev.omni.pilot.members.GenderBirthFields("g", null, "", null, {}, {}, required = true)
-        }
-        rule.onNodeWithTag("g-birth-date", useUnmergedTree = true).assertStarred()
-    }
 }

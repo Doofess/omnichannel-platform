@@ -7527,3 +7527,35 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #187, branch `feat/required-marks-date-picker`.
+
+## November 23, 2026 — Claude — D503, D504: PR #187 review, round 2
+
+**Changed**
+- `apps/android/.../members/GenderBirthFields.kt`, `apps/desktop/src/renderer/ui/GenderBirthFields.tsx`: the `required` option added on this branch is removed, with its two tests; both files are as on `main`. No form passed it: the first-sign-in forms draw their own gender and birth date, and registering or editing a member keeps both optional.
+- `docs/superpowers/specs/2026-11-23-required-marks-date-picker-design.md`: the star map says the certificate file's star is on Windows only.
+
+**Decisions**
+- No new decision. Round 2 had seven remarks and no bug. Left unchanged, each by a rule already recorded:
+  - a disabled field has no star, also while a form is saving (D503's ruling; one rule in both apps). The stars of a form therefore go for the moment of a save. Telling a locked field from a busy one would need a second flag on every shared field and form; it is noted for the user.
+  - the Windows time picker's star stays after the week title: the title's live region is not atomic and only the week text changes, so the hidden "Required field" text is not read again on a week change.
+  - a starred field keeps its star when it holds a value, the certificate file included, like every text field.
+  - one of two names: a field is starred while the other is blank, as the spec says; both apps test the state with one name typed.
+  - the Windows star's spoken text is the app's own `common.requiredField` inside the label, by the spec; the built-in `required` attribute stays off so the browser's own validation bubble never shows.
+  - choosing while a wheel settles between two rows answers with the row already reported, which is the row it settles on.
+
+**Not paired (D431)**
+- Nothing new: the removal is in both apps.
+
+**Verification**
+- `bash ci-nodb.sh` on the changed tree: install exit 0; `typecheck` exit 0; hooks 228 tests, 0 failed; domain 60 files, 1337 tests passed; desktop 112 files, 1729 tests passed.
+- `bash scripts/android-gate.sh`, exit 0: `android: tests ok`, `android: 2822 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+- No database reset and no database or API tests, as before.
+
+**Open questions**
+- For the user, not blocking: whether the stars should stay visible while a form is saving.
+
+**Next action**
+- Review the new head of PR #187, then merge; then D505 with D507, then D506.
+
+**Commit or PR**
+- PR #187, branch `feat/required-marks-date-picker`.

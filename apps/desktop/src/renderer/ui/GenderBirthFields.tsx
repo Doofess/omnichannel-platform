@@ -3,7 +3,6 @@ import { GENDERS, type Gender } from '@omni/client-core/details';
 import type { StringKey } from '@omni/strings';
 import { useId } from 'react';
 import { useLocale } from '../app/Providers';
-import { RequiredMark } from './RequiredMark';
 import { TextField } from './TextField';
 import '../appointments/appointments.css';
 
@@ -27,7 +26,6 @@ export function GenderBirthFields({
   onBirth,
   birthError,
   disabled,
-  required,
 }: {
   testIdPrefix: string;
   gender: Gender | null;
@@ -37,8 +35,6 @@ export function GenderBirthFields({
   onBirth: (v: string, incomplete: boolean) => void;
   birthError?: StringKey | null | undefined;
   disabled?: boolean | undefined;
-  /** The red star on both labels (D503); a locked (disabled) pair gets none. */
-  required?: boolean | undefined;
 }) {
   const { t } = useLocale();
   const labelId = useId();
@@ -47,7 +43,6 @@ export function GenderBirthFields({
       <div className="st-choice" role="group" aria-labelledby={labelId}>
         <p id={labelId} className="appt-lead">
           {t('details.gender')}
-          {required && !disabled ? <RequiredMark /> : null}
         </p>
         <div className="chip-row">
           {GENDERS.map((g) => (
@@ -72,7 +67,6 @@ export function GenderBirthFields({
         max={todayLocal().toString()}
         value={birth}
         disabled={disabled}
-        {...(required ? { required: true } : {})}
         onChange={(e) => onBirth(e.target.value, e.target.validity.badInput)}
         onBlur={(e) => onBirth(e.target.value, e.target.validity.badInput)}
         {...(birthError ? { error: t(birthError) } : {})}

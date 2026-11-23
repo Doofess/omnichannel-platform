@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
-import { GenderBirthFields } from '../../../src/renderer/ui/GenderBirthFields';
 import { NameFields } from '../../../src/renderer/ui/NameFields';
 import { TextArea } from '../../../src/renderer/ui/TextArea';
 import { TextField } from '../../../src/renderer/ui/TextField';
@@ -87,22 +86,5 @@ describe('the required mark', () => {
     const host = inHe(<NameFields testIdPrefix="n" he="" en="" onHe={() => {}} onEn={() => {}} shown={null} />);
     expectNotStarred(byId(host, 'n-he'));
     expectNotStarred(byId(host, 'n-en'));
-  });
-
-  it('gender_and_birth_date_are_starred_only_when_required_and_not_disabled', () => {
-    const fields = (props: { required?: boolean; disabled?: boolean }) => (
-      <GenderBirthFields testIdPrefix="g" gender={null} birth="" onGender={() => {}} onBirth={() => {}} {...props} />
-    );
-    let host = inHe(fields({ required: true }));
-    expectStarred(byId(host, 'g-birth-date'));
-    expectStarred(host.querySelector<HTMLElement>('[role="group"]'));
-    cleanup();
-    host = inHe(fields({ required: true, disabled: true }));
-    expectNotStarred(byId(host, 'g-birth-date'));
-    expectNotStarred(host.querySelector<HTMLElement>('[role="group"]'));
-    cleanup();
-    host = inHe(fields({}));
-    expectNotStarred(byId(host, 'g-birth-date'));
-    expectNotStarred(host.querySelector<HTMLElement>('[role="group"]'));
   });
 });
