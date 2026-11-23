@@ -1040,9 +1040,9 @@ export const he: Record<StringKey, HeEntry> = {
   'staff.clientMove.bodyOne': 'המספר שייך למתאמן של הסניף. כרטיס המתאמן יוסתר והמנוי יבוטל. אימון אחד יוקפא ותוקף החבילות ייעצר.',
   'staff.clientMove.confirm': 'העברה לצוות',
 
-  'sessions.revoke': 'ניתוק מכל המכשירים',
-  'sessions.revokeConfirm': 'לנתק את {name} מכל המכשירים? ניתן להיכנס שוב עם קוד בוואטסאפ או בקבלה.',
-  'sessions.revoked': 'החיבור של {name} נותק בכל המכשירים.',
+  'sessions.revoke': 'ניתוק מהסניף בכל המכשירים',
+  'sessions.revokeConfirm': 'לנתק את {name} מהסניף הזה בכל המכשירים? ניתן להיכנס שוב עם קוד בוואטסאפ או בקבלה.',
+  'sessions.revoked': 'החיבור של {name} לסניף נותק בכל המכשירים.',
   'recovery.action': 'שינוי מספר טלפון',
   'recovery.title': 'מספר טלפון חדש עבור {name}',
   'recovery.body': 'רק אחרי בדיקת תעודה מזהה במקום. החיבור בכל המכשירים ינותק. הכניסה הבאה תהיה עם המספר החדש.',

@@ -23,4 +23,11 @@ class SessionEndTest {
         assertEquals(SessionEndReason.AccessOff, endReasonOf("STAFF_ACCESS_OFF"))
         assertEquals(SessionEndReason.Revoked, endReasonOf("SESSION_REVOKED"))
     }
+
+    @Test fun `BRANCH_SIGNED_OUT is the person's own sign-out, not an end the server makes`() {
+        assertTrue(signsPersonOut("BRANCH_SIGNED_OUT"))
+        assertFalse(endsSession("BRANCH_SIGNED_OUT"))
+        assertFalse(signsPersonOut("SESSION_REVOKED"))
+        assertFalse(signsPersonOut("STAFF_ACCESS_OFF"))
+    }
 }

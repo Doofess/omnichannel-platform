@@ -341,6 +341,7 @@ private fun Routed(services: AppServices) {
                     } else {
                         val sessionEnded by services.auth.sessionEnded.collectAsState()
                         val endReason by services.auth.endReason.collectAsState()
+                        val branchSignedOut by services.auth.branchSignedOut.collectAsState()
                         val remembered by services.remembered.account.collectAsState()
                         PhoneScreen(
                             phone,
@@ -348,6 +349,7 @@ private fun Routed(services: AppServices) {
                             onNoticeSeen = services.auth::consumeSessionEnded,
                             accessOff = endReason == dev.omni.pilot.auth.SessionEndReason.AccessOff,
                             nowStaff = endReason == dev.omni.pilot.auth.SessionEndReason.NowStaff,
+                            branchSignedOut = branchSignedOut,
                             remembered = remembered,
                             onForgetRemembered = services.remembered::forget,
                         )

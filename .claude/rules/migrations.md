@@ -15,6 +15,7 @@ paths:
   1. the per-phone advisory lock, taken exactly as the existing phone functions do (copy the key expression from the latest migration that defines them; currently `hashtextextended('phone:' || phone, 0)`);
   2. the account's request rows;
   3. the account row;
+  3a. the `account_branch_signouts` marker row, right after the account row (D502);
   4. registry, member, then staff rows.
 
   Re-check every precondition after a lock is taken.

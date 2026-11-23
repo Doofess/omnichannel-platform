@@ -48,7 +48,7 @@ private const val CODE_LENGTH = 6
 
 /**
  * S-02, the signed-out screen. Enter a phone number, receive a six-digit WhatsApp code and verify it. [sessionEnded]
- * shows the "you were signed out" notice (the access-off one when [accessOff], D499; the now-staff one when [nowStaff], D500) until a code is sent ([onNoticeSeen]). The line under the field points to
+ * shows the "you were signed out" notice (the access-off one when [accessOff], D499; the now-staff one when [nowStaff], D500) until a code is sent ([onNoticeSeen]); [branchSignedOut] shows the `BRANCH_SIGNED_OUT` text instead (S03). The line under the field points to
  * reception and the screen has no branch links (D456). With a [remembered] account the number step shows its card
  * instead of the field until the person picks the field (D455); the card's tap
  * sends the code like "Send code", and its x asks to forget the entry ([onForgetRemembered]). On the code step
@@ -62,6 +62,7 @@ fun PhoneScreen(
     modifier: Modifier = Modifier,
     accessOff: Boolean = false,
     nowStaff: Boolean = false,
+    branchSignedOut: Boolean = false,
     remembered: RememberedAccount? = null,
     onForgetRemembered: suspend () -> Unit = {},
 ) {
@@ -116,7 +117,10 @@ fun PhoneScreen(
                 style = MaterialTheme.typography.titleMedium,
             )
         }
-        if (sessionEnded) {
+        if (branchSignedOut) {
+            // The person's own sign-out (S03): the error text of BRANCH_SIGNED_OUT, shown where the other end notices show.
+            Banner(resolveError("BRANCH_SIGNED_OUT", ctx), tone = BannerTone.Info, modifier = Modifier.testTag("session-ended"))
+        } else if (sessionEnded) {
             Banner(str(if (nowStaff) K.AUTH_SESSION_ENDED_NOW_STAFF else if (accessOff) K.AUTH_SESSION_ENDED_ACCESS_OFF else K.AUTH_SESSION_ENDED_REVOKED), tone = BannerTone.Info, modifier = Modifier.testTag("session-ended"))
         }
         desk.notice?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("desk-notice")) }

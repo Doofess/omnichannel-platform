@@ -28,4 +28,10 @@ class ApiProblem(
     val nextFreeStartsAt: String? = null,
     /** CLIENT_MOVE_CONFIRMATION_REQUIRED: the client the number belongs to; null when absent or malformed. */
     val client: ClientToMove? = null,
-) : Exception("HTTP $status $code")
+    /** The session stamp read when the request started ([ApiClient]'s `sessionStamp`), [NO_STAMP] when none was read. */
+    val sessionStamp: Long = NO_STAMP,
+) : Exception("HTTP $status $code") {
+    companion object {
+        const val NO_STAMP = -1L
+    }
+}

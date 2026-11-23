@@ -35,6 +35,8 @@ describe('app.me_branches()', () => {
     expect(await branches(m)).toEqual([
       {
         branch_id: b.branchId,
+        branch_name_he: 'סניף בדיקה',
+        signed_out: false,
         admission: 'admitted',
         member_id: m.memberId,
         member_active: true,
@@ -47,6 +49,8 @@ describe('app.me_branches()', () => {
     expect(await branches(s)).toEqual([
       {
         branch_id: b.branchId,
+        branch_name_he: 'סניף בדיקה',
+        signed_out: false,
         staff_roles: ['manager'],
         staff_id: s.staffId,
         staff_display_name: 'staff-' + s.staffId,

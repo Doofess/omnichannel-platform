@@ -46,6 +46,12 @@ type Opts = { branchId?: string | undefined; limit?: number | undefined };
 const scopeOf = (branchId: string | undefined) => (branchId === undefined ? sql`` : sql`and n.branch_id = ${branchId}::uuid`);
 const safeCode = (code: string): string => (/^[A-Za-z0-9_.-]{1,64}$/.test(code) ? code : 'ticket_error');
 
+/** S03: false when the account was signed out of the branch and no valid session of it has proved a code since. */
+async function branchSignedIn(tx: Tx, accountId: string, branchId: string): Promise<boolean> {
+  const rows = await tx.execute<{ ok: boolean }>(sql`select app.account_branch_signed_in(${accountId}::uuid, ${branchId}::uuid) as ok`);
+  return rows[0]!.ok;
+}
+
 // ------------------------------------------------------------------------------------------------------------ plan
 
 async function plan(db: WorkerDb, clock: WorkerClock, branchId: string | undefined, limit: number): Promise<number> {
@@ -65,11 +71,13 @@ async function plan(db: WorkerDb, clock: WorkerClock, branchId: string | undefin
             from (select x.account_id from app.member_auth_bindings x
                   where x.member_id = n.recipient_member_id and x.revoked_at is null order by x.bound_at desc limit 1) b
             join app.app_accounts ac on ac.id = b.account_id and ac.access_state = 'enabled'
+              and app.account_branch_signed_in(ac.id, n.branch_id)
             join app.device_push_tokens d on d.account_id = ac.id and d.state = 'active' and d.permission_state = 'granted'))
           or (n.recipient_staff_id is not null and exists (
             select 1
             from app.staff_members s
             join app.app_accounts ac on ac.id = s.account_id and ac.access_state = 'enabled'
+              and app.account_branch_signed_in(ac.id, n.branch_id)
             join app.device_push_tokens d on d.account_id = ac.id and d.state = 'active' and d.permission_state = 'granted'
             where s.id = n.recipient_staff_id and s.state = 'active'
               and not exists (select 1 from app.staff_branch_access_off o where o.staff_id = s.id and o.branch_id = n.branch_id)
@@ -84,6 +92,7 @@ async function plan(db: WorkerDb, clock: WorkerClock, branchId: string | undefin
       if (who === null) continue;
       const recipient = await resolveRecipient(tx, who, row.branch_id);
       if (recipient === null || recipient.accountId === null) continue; // X9: no usable account, no attempts; the row stays
+      if (!(await branchSignedIn(tx, recipient.accountId, row.branch_id))) continue; // S03: signed out of this branch; the row stays
       const inserted = await tx.execute<{ id: string }>(sql`
         insert into app.push_attempts (notification_id, device_id, recipient_account_id, attempt_no, created_at)
         select ${row.id}::uuid, d.id, d.account_id, 1, ${now.toString()}::timestamptz
@@ -279,6 +288,8 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
     const recipient = who === null ? null : await resolveRecipient(tx, who, row.branch_id);
     if (recipient === null) return suppress('recipient_gone');
     if (recipient.accountId !== row.account_id) return suppress('account_changed'); // X9: the recipient's current account
+    // S03: the account was signed out of this branch after planning and has not proved a code since
+    if (!(await branchSignedIn(tx, row.account_id, row.branch_id))) return suppress('branch_signed_out');
 
     if (row.template_key === 'provider_lock_reminder') {
       if (

@@ -10848,6 +10848,15 @@
           },
           "staff_access_off": {
             "type": "boolean"
+          },
+          "branch_name_he": {
+            "type": "string"
+          },
+          "branch_name_en": {
+            "type": "string"
+          },
+          "signed_out": {
+            "type": "boolean"
           }
         },
         "required": [

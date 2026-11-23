@@ -40,7 +40,10 @@ class TestEnv(initial: SessionStatus = SessionStatus.Authenticated("u1"), val br
         FakeSecretBox(),
     )
     val auth: AuthRepository = AuthRepository(gateway, fake.api, store, { "11111111-2222-4333-8444-555555555555" }, scope)
-        .also { repo -> fake.onProblem = { repo.onProblem(it) } }
+        .also { repo ->
+            fake.onProblem = { repo.onProblem(it) }
+            fake.sessionStamp = { repo.sessionStamp }
+        }
 
     /** Lazy: building the gate reads `/me` at once, so a test programs the fake first. */
     val gate: GateViewModel by lazy { GateViewModel(auth, fake.api, branchId, scope) }
@@ -103,8 +106,11 @@ fun meJson(
     details: String? = null,
     /** `staff_access_off` of the branch entry (D499); null leaves it out. */
     staffAccessOff: Boolean? = null,
+    /** `signed_out` of the branch entry (S03); null leaves it out. */
+    signedOut: Boolean? = null,
 ): String {
-    val accessOffJson = if (staffAccessOff == null) "" else ""","staff_access_off":$staffAccessOff"""
+    val accessOffJson = (if (staffAccessOff == null) "" else ""","staff_access_off":$staffAccessOff""") +
+        (if (signedOut == null) "" else ""","signed_out":$signedOut""")
     val staffIdJson = (if (staffId == null) "" else ""","staff_id":"$staffId"""") +
         (if (staffName == null) "" else ""","staff_display_name":"$staffName"""") +
         (if (memberName == null) "" else ""","member_display_name":"$memberName"""")

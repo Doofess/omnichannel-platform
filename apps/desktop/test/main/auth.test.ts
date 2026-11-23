@@ -1497,3 +1497,171 @@ describe('secrets', () => {
     expect(seen.length).toBeGreaterThan(25);
   });
 });
+
+describe('BRANCH_SIGNED_OUT (S03)', () => {
+  const PIN_SESSIONS = 'POST /auth/desktop/pin-sessions';
+  const QUICK_SESSIONS = 'POST /auth/desktop/quick-sessions';
+  const DEVICE_REVOKE = 'POST /auth/desktop/devices/revoke';
+  const signedOutMe = () => ({
+    ...me(),
+    branches: [{ branch_id: BRANCH, admission: 'admitted', staff_roles: ['trainer'], signed_out: true }],
+  });
+  const seedNamed = () => remembered.upsert({ accountId: ACCOUNT, displayName: 'Dana Levi', photoDataUrl: null }, DEVICE_1, FUTURE_ISO);
+
+  /** The server's state: a manager signed this person out of the branch, so /me says so until a code is proved on this PC. */
+  function signedOutRoutes() {
+    const state = { signedOut: true };
+    const routes = baseRoutes();
+    routes['GET /me'] = () => ok(200, state.signedOut ? signedOutMe() : me());
+    return { routes, state };
+  }
+
+  it('signed_out at the branch after a PIN sign-in: the session ends with the BRANCH_SIGNED_OUT text, the device and the remembered entry stay', async () => {
+    const { routes } = signedOutRoutes();
+    const h = harness(routes);
+    await seedNamed();
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { status: 403, code: 'BRANCH_SIGNED_OUT' } });
+    expect(h.ended).toEqual(['branch_signed_out']);
+    expect(h.auth.client()).toBeNull();
+    // The rotated device token and the tile stay; no device revoke goes out.
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    expect((await remembered.list()).length).toBe(1);
+    expect(h.net.count(DEVICE_REVOKE)).toBe(0);
+  });
+
+  it('a later BRANCH_SIGNED_OUT answer from any API call ends the session the same way', async () => {
+    const routes = baseRoutes();
+    let reads = 0;
+    routes['GET /me'] = () => (++reads === 1 ? ok(200, me()) : problem(403, 'BRANCH_SIGNED_OUT'));
+    const h = harness(routes);
+    await seedNamed();
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+    expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { status: 403, code: 'BRANCH_SIGNED_OUT' } });
+    await vi.waitFor(() => expect(h.ended).toEqual(['branch_signed_out']));
+    expect(h.auth.client()).toBeNull();
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    expect(h.net.count(DEVICE_REVOKE)).toBe(0);
+    // The person's next PIN is not tried.
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { code: 'BRANCH_SIGNED_OUT' } });
+    expect(h.net.count(PIN_SESSIONS)).toBe(1);
+  });
+
+  it('the next sign-in of that person asks for a WhatsApp code', async () => {
+    const { routes } = signedOutRoutes();
+    const h = harness(routes);
+    await seedNamed();
+    await h.auth.pinSignIn(ACCOUNT, PIN);
+    // The PIN is not sent to the server again; the code step is open as it is today.
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { status: 403, code: 'BRANCH_SIGNED_OUT' } });
+    expect(h.net.count(PIN_SESSIONS)).toBe(1);
+    expect(await h.auth.quickStart(ACCOUNT, 'he')).toMatchObject({ ok: true, data: { challengeId: CHALLENGE } });
+    expect(h.net.count('POST /auth/desktop/quick-challenges')).toBe(1);
+  });
+
+  it('after the code, establish succeeds', async () => {
+    const { routes, state } = signedOutRoutes();
+    const h = harness(routes);
+    await seedNamed();
+    await h.auth.pinSignIn(ACCOUNT, PIN);
+    // The code is proved on this PC: the server no longer reports the sign-out, and the session stays open.
+    state.signedOut = false;
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    expect(h.auth.client()).not.toBeNull();
+    expect(h.ended).toEqual(['branch_signed_out']);
+    // The PIN works again.
+    await h.auth.signOut();
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+    expect(h.net.count(PIN_SESSIONS)).toBe(2);
+    expect(h.auth.client()).not.toBeNull();
+    expect(h.ended).toEqual(['branch_signed_out', 'signed_out']);
+  });
+
+  it('a code through the phone number step also frees the PIN', async () => {
+    const { routes, state } = signedOutRoutes();
+    const h = harness(routes);
+    await seedNamed();
+    await h.auth.pinSignIn(ACCOUNT, PIN);
+    state.signedOut = false;
+    expect((await h.auth.signInStart(PHONE, 'he')).ok).toBe(true);
+    expect(await h.auth.signInVerify(CHALLENGE, '123456')).toMatchObject({ ok: true });
+    await h.auth.signOut();
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+  });
+
+  it('SESSION_REVOKED still ends as before', async () => {
+    const routes = baseRoutes();
+    let reads = 0;
+    routes['GET /me'] = () => (++reads === 1 ? ok(200, me()) : problem(401, 'SESSION_REVOKED'));
+    const h = harness(routes);
+    await seedNamed();
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+    expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { status: 401, code: 'SESSION_REVOKED' } });
+    await vi.waitFor(() => expect(h.ended).toEqual(['revoked']));
+    expect(h.net.count('POST /auth/signout')).toBe(0);
+    // Not a sign-out of the branch: the PIN is tried at the server as usual.
+    routes['GET /me'] = () => ok(200, me());
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+    expect(h.net.count(PIN_SESSIONS)).toBe(2);
+  });
+
+  it('an answer still in flight from the old session does not end the new one', async () => {
+    const routes = baseRoutes();
+    let reads = 0;
+    let release: (r: Response) => void = () => {};
+    const stalled = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    // Read 1 is the first sign-in's profile, read 2 is the call left in flight, the rest answer normally.
+    routes['GET /me'] = () => (++reads === 2 ? stalled : ok(200, me()));
+    const h = harness(routes);
+    await seedNamed();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    const late = h.api.call('me', []);
+    await vi.waitFor(() => expect(reads).toBe(2));
+    // A new code replaces the session while that call is out; then the old answer arrives.
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    release(problem(403, 'BRANCH_SIGNED_OUT'));
+    await late;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(h.ended).toEqual([]);
+    expect(h.auth.client()).not.toBeNull();
+    // And it left no mark: the PIN is still tried at the server.
+    await h.auth.signOut();
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+  });
+
+  it('a stale refusal that lands between the code answer and the new session leaves no mark', async () => {
+    const routes = baseRoutes();
+    let reads = 0;
+    let release: (r: Response) => void = () => {};
+    const stalled = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    routes['GET /me'] = () => (++reads === 2 ? stalled : ok(200, me()));
+    // The session step of the new code answers only when the test lets it, so the old answer can arrive first.
+    let answerSession: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      answerSession = resolve;
+    });
+    const sessionStep = routes[QUICK_SESSIONS]!;
+    routes[QUICK_SESSIONS] = async (req) => {
+      if (reads >= 2) await gate;
+      return sessionStep(req);
+    };
+    const h = harness(routes);
+    await seedNamed();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    const late = h.api.call('me', []);
+    await vi.waitFor(() => expect(reads).toBe(2));
+    const second = h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456');
+    await vi.waitFor(() => expect(h.net.count(QUICK_SESSIONS)).toBe(2));
+    release(problem(403, 'BRANCH_SIGNED_OUT')); // the old session ends here, before the code answer is used
+    await late;
+    answerSession();
+    expect(await second).toEqual({ ok: true, data: null });
+    // The code was proved after that refusal, so the mark it left is gone and the new session stays.
+    expect(h.auth.client()).not.toBeNull();
+    await h.auth.signOut();
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+  });
+});

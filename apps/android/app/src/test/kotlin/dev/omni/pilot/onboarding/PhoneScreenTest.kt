@@ -66,6 +66,7 @@ class PhoneScreenTest {
     private val sessionEnded = mutableStateOf(false)
     private val accessOff = mutableStateOf(false)
     private val nowStaff = mutableStateOf(false)
+    private val branchSignedOut = mutableStateOf(false)
     private var noticeSeen = 0
     private var outerBacks = 0
 
@@ -127,7 +128,7 @@ class PhoneScreenTest {
             val stored by remembered.account.collectAsState()
             val entry = shown?.value ?: stored
             if (!hidden.value) PhoneScreen(
-                vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, accessOff = accessOff.value, nowStaff = nowStaff.value,
+                vm, sessionEnded.value, onNoticeSeen = { noticeSeen++ }, accessOff = accessOff.value, nowStaff = nowStaff.value, branchSignedOut = branchSignedOut.value,
                 remembered = entry, onForgetRemembered = { remembered.forget() },
             )
         }
@@ -216,6 +217,17 @@ class PhoneScreenTest {
         sessionEnded.value = true
         rule.waitUntil(5_000) { exists("session-ended") }
         rule.onNodeWithTag("session-ended").assertTextEquals(hebrew(K.AUTH_SESSION_ENDED_ACCESS_OFF))
+    }
+
+    @Test fun `the sign-in screen shows the BRANCH_SIGNED_OUT text`() {
+        screen()
+        assertEquals(false, exists("session-ended"))
+        branchSignedOut.value = true
+        rule.waitUntil(5_000) { exists("session-ended") }
+        rule.onNodeWithTag("session-ended").assertTextEquals(dev.omni.pilot.strings.Strings.errorMessage("BRANCH_SIGNED_OUT", dev.omni.pilot.strings.StringContext(dev.omni.pilot.strings.Lang.he, dev.omni.pilot.strings.Form.slash))!!)
+        assertEquals(0, noticeSeen)
+        sendCode()
+        assertEquals(1, noticeSeen)
     }
 
     @Test fun `the sign-in screen offers no branch links`() {

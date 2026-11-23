@@ -79,6 +79,8 @@ class GateViewModel(
             if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return@withLock true
             if (_state.value.me == null) _state.value = _state.value.copy(loading = true)
             val mine = ++started
+            // The session this read is for: a sign-in that begins while it is in flight makes its answer stale.
+            val stamp = auth.sessionStamp
             val me = try {
                 api.me()
             } catch (e: CancellationException) {
@@ -88,10 +90,18 @@ class GateViewModel(
             }
             // The session may have ended while the read was in flight: the NotAuthenticated state is already set.
             if (auth.session.value == SessionStatus.NotAuthenticated) return@withLock true
+            // A new sign-in began while the read was in flight: the answer is about the session before (a `signed_out`
+            // in it must not end the fresh session), and the new session's own read follows.
+            if (auth.sessionStamp != stamp) return@withLock true
             // Access to this branch is off and nothing else is left to sign in with (D499): the session ends here, so the
             // sign-in screen explains it; the route follows from the session going away.
             if (me != null && me.branches.any { it.branch_id == pilotBranchId && it.staff_access_off == true && it.member_id == null }) {
                 auth.endForAccessOff()
+                return@withLock true
+            }
+            // A manager signed the person out of this branch (S03): their own sign-out, so the card stays and a new code is asked for.
+            if (me != null && me.branches.any { it.branch_id == pilotBranchId && it.signed_out == true }) {
+                auth.endForBranchSignedOut(stamp)
                 return@withLock true
             }
             val before = _state.value

@@ -35,6 +35,12 @@ export const MeBranch = z.object({
   // D499: true while this person's staff access to the branch is off (the entry then has no staff roles or permissions);
   // always sent by the server, optional so that an older server still parses.
   staff_access_off: z.boolean().optional(),
+  // S03: the branch's names as stored (name_en is left out when the branch has none), and whether this session was
+  // signed out of the branch by a manager (the branch is still listed, with its roles). Always sent by the server;
+  // optional so that an older server still parses.
+  branch_name_he: z.string().optional(),
+  branch_name_en: z.string().optional(),
+  signed_out: z.boolean().optional(),
 });
 export type MeBranch = z.output<typeof MeBranch>;
 

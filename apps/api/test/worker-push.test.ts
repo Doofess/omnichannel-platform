@@ -3,7 +3,7 @@ import { render, type TemplateKey } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
-import { publishPeriod, seedAccount, seedMemberActor, seedPackage, seedPeriod, seedStaffActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
+import { publishPeriod, seedAccount, seedBranchIn, seedMemberActor, seedPackage, seedPeriod, seedStaffActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { createDb } from '../src/db/client.js';
 import { ExpoPushTransport, type PushMessage, type PushReceipt, type PushTicket, type PushTransport } from '../src/notify/expo.js';
 import { encryptToken, fingerprintToken } from '../src/notify/token-crypto.js';
@@ -631,6 +631,71 @@ describe('push dispatch', () => {
     expect(await go(t)).toMatchObject({ accepted: 0, suppressed: 1 });
     expect(t.sent).toHaveLength(1);
     expect((await attemptsOf(after))[0]).toMatchObject({ state: 'suppressed', last_error_code: 'not_authorized' });
+  });
+
+  // S03: a receptionist with a live grant in this branch and in a second branch of the organization
+  async function twoBranchReceptionist() {
+    const rec = (await seedStaffActor(w.b, 'receptionist', { write: true })) as Person;
+    const other = await seedBranchIn(w.b.orgId);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${other.orgId}, ${other.branchId}, ${rec.staffId}, 'receptionist', true, false)`;
+    const d = await device(rec.accountId);
+    const args = { consultant_name: staffName(w.consultant), period_start: T('2027-01-03T00:00:00Z').toString() };
+    const target = { kind: 'period' as const, id: w.perC1 };
+    const notice = () => inbox({ staff: rec.staffId, key: 'slots_published_consultant', args, target, category: 'availability' });
+    const signOut = (branchId: string) => owner`
+      insert into app.account_branch_signouts (account_id, organization_id, branch_id, signed_out_at)
+      values (${rec.accountId}, ${w.b.orgId}, ${branchId}, clock_timestamp())`;
+    return { rec, other, d, notice, signOut };
+  }
+
+  it('a notice of a signed-out branch is not pushed', async () => {
+    const { notice, signOut } = await twoBranchReceptionist();
+    await signOut(w.b.branchId);
+    const nid = await notice();
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ planned: 0, accepted: 0 });
+    expect(t.sent).toHaveLength(0);
+    expect(await attemptsOf(nid)).toHaveLength(0);
+    const [row] = await owner`select visibility_state from app.notification_inbox where id = ${nid}::uuid`;
+    expect(row!['visibility_state']).toBe('visible');
+  });
+
+  it("the same account's notice of its other branch is pushed", async () => {
+    const { d, notice, signOut, other } = await twoBranchReceptionist();
+    await signOut(other.branchId); // signed out of the second branch only
+    const nid = await notice(); // a notice of this branch
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ planned: 1, accepted: 1 });
+    expect(t.sent.map((s) => s.to)).toEqual([d.token]);
+    expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'accepted' });
+  });
+
+  it('signed out between planning and sending: suppressed with branch_signed_out', async () => {
+    const { rec, d, notice, signOut } = await twoBranchReceptionist();
+    const nid = await notice();
+    await owner`
+      insert into app.push_attempts (notification_id, device_id, recipient_account_id, attempt_no, created_at)
+      values (${nid}::uuid, ${d.id}::uuid, ${rec.accountId}::uuid, 1, ${workerNow.toString()}::timestamptz)`;
+    await signOut(w.b.branchId);
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ accepted: 0, suppressed: 1 });
+    expect(t.sent).toHaveLength(0);
+    expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'suppressed', last_error_code: 'branch_signed_out' });
+  });
+
+  it("after a new code sign-in the branch's notices are pushed again", async () => {
+    const { rec, d, notice, signOut } = await twoBranchReceptionist();
+    await signOut(w.b.branchId);
+    const nid = await notice();
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ planned: 0, accepted: 0 });
+    // a WhatsApp code proved on a valid session reopens the branch
+    await owner`update app.session_access set code_proved_at = clock_timestamp() where account_id = ${rec.accountId}::uuid and state = 'valid'`;
+    expect(await go(t)).toMatchObject({ planned: 1, accepted: 1 });
+    expect(t.sent.map((s) => s.to)).toEqual([d.token]);
+    expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'accepted' });
   });
 
   it('provider lock reminder is suppressed once the period is published (period_locked)', async () => {

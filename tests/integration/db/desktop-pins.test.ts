@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { afterEach, describe, expect, it } from 'vitest';
-import { asApiRaw, connect, expectRule, owner } from './support/db.js';
+import { applyApiContext, asApiRaw, connect, expectRule, owner } from './support/db.js';
 import {
   seedAuthSession,
   seedBranch,
@@ -459,6 +459,185 @@ describe('lock order: the account row comes first', () => {
     expect(Number(rows[0]?.['revoked_sessions'])).toBeGreaterThanOrEqual(0);
     const [left] = await owner`select count(*)::int as n from auth.sessions where user_id = ${actor.accountId}`;
     expect(left?.['n']).toBe(0);
+  });
+});
+
+// S03 part 1: a sign-in against the branch sign-out. Whichever takes the account row second decides: a sign-in that
+// stamped before the revoke is signed out of the branch, one that stamped after it gets in. Both stamp with
+// clock_timestamp() read after the account row is held, and the revoke does the same for the marker.
+describe('lock order: the branch sign-out and a sign-in on the same account', () => {
+  /** A trainer in two branches with a code session, a PIN and a device, and a manager of the first branch. */
+  async function twoBranchWorld() {
+    const a = await seedBranch();
+    const b = await seedBranchIn(a.orgId);
+    const manager = await seedStaffActor(a, 'manager', { write: true });
+    const person = await seedStaffActor(a, 'trainer');
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${person.staffId as string}, 'trainer', true, false)`;
+    const first = await seedAuthSession(person.accountId);
+    await asApiRaw((tx) => tx`select app.session_register_for(${person.accountId}::uuid, ${first}::uuid, 'code')`);
+    const code: Actor = { ...person, sessionId: first };
+    await pinSet(code);
+    const device = token();
+    await issueFor(code, randomUUID(), device, first);
+    return { a, b, manager, person, device };
+  }
+
+  const roleAt = (br: Branch, actor: Actor, session: string) =>
+    owner.begin(async (tx) => {
+      await tx`SET LOCAL ROLE app_api`;
+      await applyApiContext(tx, { orgId: br.orgId, branchId: br.branchId, actor: { ...actor, sessionId: session } });
+      return (await tx`select app.actor_has_role('trainer') as ok`)[0]!['ok'] as boolean;
+    });
+
+  /** The revoke as the manager's route runs it, on connection `c`: the transaction stays open until the caller commits. */
+  async function openRevoke(c: postgres.Sql, br: Branch, manager: Actor, staffId: string) {
+    await c`begin`;
+    await c`SET LOCAL ROLE app_api`;
+    await c`select set_config('app.org_id', ${br.orgId}, true)`;
+    await c`select set_config('app.branch_id', ${br.branchId}, true)`;
+    await c`select set_config('app.account_id', ${manager.accountId}, true)`;
+    await c`select set_config('app.session_id', ${manager.sessionId}, true)`;
+    await c`select set_config('app.acting_role', ${manager.role}, true)`;
+    await c`select set_config('app.operator_id', '', true)`;
+    await c`select app.staff_sessions_revoke(${staffId}::uuid, 'race')`;
+  }
+
+  const signedOutAt = async (accountId: string, branchId: string) =>
+    (await owner`select signed_out_at from app.account_branch_signouts where account_id = ${accountId} and branch_id = ${branchId}`)[0]!['signed_out_at'] as Date;
+
+  it('revoke waits for a PIN sign-in that holds the account row, and that session is signed out', async () => {
+    const { a, b, manager, person, device } = await twoBranchWorld();
+    const session = await seedAuthSession(person.accountId);
+    // The PIN sign-in holds the account row FOR SHARE (and its session row, uncommitted) in an open transaction.
+    const c = connect();
+    held.push(c);
+    await c`begin`;
+    await c`SET LOCAL ROLE app_api`;
+    await c`select * from app.desktop_pin_complete(${device}, ${token()}, ${session}::uuid, ${'90 days'}::interval)`;
+
+    const revoker = connect();
+    held.push(revoker);
+    const [r] = await revoker`select pg_backend_pid() as pid`;
+    const result = revoker
+      .begin(async (tx) => {
+        await tx`SET LOCAL ROLE app_api`;
+        await applyApiContext(tx, { orgId: a.orgId, branchId: a.branchId, actor: manager });
+        return tx`select app.staff_sessions_revoke(${person.staffId as string}::uuid, 'race') as r`;
+      })
+      .then((rows) => rows[0]!['r'] as Record<string, number>);
+    result.catch(() => {});
+    await waitUntilBlocked(Number(r?.['pid']));
+    // Parked: no marker yet.
+    expect(await owner`select 1 from app.account_branch_signouts where account_id = ${person.accountId}`).toHaveLength(0);
+    await c`commit`;
+    const answer = await result;
+    // The revoke saw the PIN session the sign-in committed: the seeded session, the code session and the PIN session.
+    expect(answer['revoked_sessions']).toBe(3);
+    expect(await roleAt(a, person, session)).toBe(false);
+    expect(await roleAt(b, person, session)).toBe(true);
+  });
+
+  /** A sign-in transaction whose clock starts now, before the revoke below stamps its marker: begun, as app_api, with `now()` read. */
+  async function beginEarly() {
+    const conn = connect();
+    held.push(conn);
+    await conn`begin`;
+    await conn`SET LOCAL ROLE app_api`;
+    const [t] = await conn`select now() as started, pg_backend_pid() as pid`;
+    return { conn, started: t?.['started'] as Date, pid: Number(t?.['pid']) };
+  }
+
+  it('a code sign-in waiting behind the revoke gets in, though its transaction started before the revoke', async () => {
+    const { a, b, manager, person } = await twoBranchWorld();
+    const session = await seedAuthSession(person.accountId);
+    const early = await beginEarly();
+    const c = connect();
+    held.push(c);
+    await openRevoke(c, a, manager, person.staffId as string);
+
+    const registered = early.conn`select app.session_register_for(${person.accountId}::uuid, ${session}::uuid, 'code')`;
+    registered.catch(() => {});
+    await waitUntilBlocked(early.pid);
+    await c`commit`;
+    await registered;
+    await early.conn`commit`;
+    const marker = await signedOutAt(person.accountId, a.branchId);
+    // The setup proves itself: the sign-in's transaction clock is older than the marker, so only clock_timestamp() lets it in.
+    expect(early.started.getTime()).toBeLessThan(marker.getTime());
+    const [row] = await owner`select code_proved_at from app.session_access where id = ${session}`;
+    expect((row?.['code_proved_at'] as Date).getTime()).toBeGreaterThan(marker.getTime());
+    expect(await roleAt(a, person, session)).toBe(true);
+    expect(await roleAt(b, person, session)).toBe(true);
+  });
+
+  it('a quick code waiting behind the revoke reopens the branch, though its transaction started before the revoke', async () => {
+    const { a, b, manager, person, device } = await twoBranchWorld();
+    const challenge = randomUUID();
+    await asApiRaw(
+      (tx) => tx`select * from app.desktop_quick_start(${device}, ${sha('c')}, ${'5 minutes'}::interval, ${'0 seconds'}::interval,
+                                                       5, 10, ${challenge}::uuid)`,
+    );
+    await asApiRaw((tx) => tx`select * from app.desktop_quick_attempt(${challenge}::uuid, ${device}, 10)`);
+    const early = await beginEarly();
+    const c = connect();
+    held.push(c);
+    await openRevoke(c, a, manager, person.staffId as string);
+
+    const next = token();
+    const done = early.conn`select * from app.desktop_quick_complete(${challenge}::uuid, ${device}, ${next}, ${'90 days'}::interval)`;
+    done.catch(() => {});
+    await waitUntilBlocked(early.pid);
+    await c`commit`;
+    await done;
+    await early.conn`commit`;
+    const marker = await signedOutAt(person.accountId, a.branchId);
+    expect(early.started.getTime()).toBeLessThan(marker.getTime());
+    const [dev] = await owner`select code_proved_at from app.desktop_devices where account_id = ${person.accountId} and revoked_at is null`;
+    expect((dev?.['code_proved_at'] as Date).getTime()).toBeGreaterThan(marker.getTime());
+
+    const pinSession = await seedAuthSession(person.accountId);
+    await complete(next, token(), pinSession);
+    expect(await roleAt(a, person, pinSession)).toBe(true);
+    expect(await roleAt(b, person, pinSession)).toBe(true);
+  });
+
+  it('a code sign-in that stamped before the revoke is signed out, though the revoke\'s transaction started earlier', async () => {
+    const { a, b, manager, person } = await twoBranchWorld();
+    const session = await seedAuthSession(person.accountId);
+    // The revoke's transaction begins first and reads its clock...
+    const c = connect();
+    held.push(c);
+    await c`begin`;
+    await c`SET LOCAL ROLE app_api`;
+    const [t] = await c`select now() as started, pg_backend_pid() as pid`;
+    await c`select set_config('app.org_id', ${a.orgId}, true)`;
+    await c`select set_config('app.branch_id', ${a.branchId}, true)`;
+    await c`select set_config('app.account_id', ${manager.accountId}, true)`;
+    await c`select set_config('app.session_id', ${manager.sessionId}, true)`;
+    await c`select set_config('app.acting_role', ${manager.role}, true)`;
+    await c`select set_config('app.operator_id', '', true)`;
+    // ...then a code sign-in registers and stays open, holding the account row FOR SHARE...
+    const signIn = connect();
+    held.push(signIn);
+    await signIn`begin`;
+    await signIn`SET LOCAL ROLE app_api`;
+    await signIn`select app.session_register_for(${person.accountId}::uuid, ${session}::uuid, 'code')`;
+    // ...and the revoke now queues for FOR UPDATE behind it.
+    const revoked = c`select app.staff_sessions_revoke(${person.staffId as string}::uuid, 'race') as r`;
+    revoked.catch(() => {});
+    await waitUntilBlocked(Number(t?.['pid']));
+    await signIn`commit`;
+    await revoked;
+    await c`commit`;
+    const marker = await signedOutAt(person.accountId, a.branchId);
+    const [row] = await owner`select code_proved_at from app.session_access where id = ${session}`;
+    // The sign-in stamped first (after the revoke's transaction began, before its marker): only the clock makes it older.
+    expect((t?.['started'] as Date).getTime()).toBeLessThan((row?.['code_proved_at'] as Date).getTime());
+    expect((row?.['code_proved_at'] as Date).getTime()).toBeLessThan(marker.getTime());
+    expect(await roleAt(a, person, session)).toBe(false);
+    expect(await roleAt(b, person, session)).toBe(true);
   });
 });
 

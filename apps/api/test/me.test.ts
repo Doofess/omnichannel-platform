@@ -7,6 +7,7 @@ import {
   registerPhone,
   seedAccount,
   seedBranch,
+  seedBranchIn,
   seedMember,
   seedMemberActor,
   seedSession,
@@ -126,6 +127,8 @@ describe('GET /me', () => {
         member_display_name: expect.any(String),
         staff_roles: [],
         staff_access_off: false,
+        branch_name_he: expect.any(String),
+        signed_out: false,
       },
     ]);
   });
@@ -207,7 +210,7 @@ describe('GET /me', () => {
     expect(((await check.json()) as Envelope).data?.['state']).toBe('pending');
     const data = await me(token);
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'pending', staff_roles: [], staff_access_off: false },
+      { branch_id: b.branchId, admission: 'pending', staff_roles: [], staff_access_off: false, branch_name_he: expect.any(String), signed_out: false },
     ]);
   });
 
@@ -217,7 +220,7 @@ describe('GET /me', () => {
     await owner`update app.member_auth_bindings set revoked_at = now(), revocation_reason = 'test' where account_id = ${m.accountId}`;
     const data = await me(await actorToken(m));
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'revoked', staff_roles: [], staff_access_off: false },
+      { branch_id: b.branchId, admission: 'revoked', staff_roles: [], staff_access_off: false, branch_name_he: expect.any(String), signed_out: false },
     ]);
   });
 
@@ -228,7 +231,47 @@ describe('GET /me', () => {
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;
     const data = await me(await actorToken(s));
-    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }], staff_access_off: false }]);
+    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }], staff_access_off: false, branch_name_he: expect.any(String), signed_out: false }]);
+  });
+
+  it('/me lists the signed-out branch with signed_out true and both names; signed_out is false without a marker', async () => {
+    const a = await seedBranch();
+    const b = await seedBranchIn(a.orgId);
+    await owner`update app.branches set name_en = 'Branch B' where id = ${b.branchId}`;
+    const manager = await seedStaffActor(a, 'manager', { write: true });
+    const person = await seedStaffActor(a, 'trainer');
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${person.staffId!}, 'trainer', true, false)`;
+    const token = await tokenFor(person);
+    const names = new Map(
+      (await owner`select id, name_he, name_en from app.branches where id in (${a.branchId}, ${b.branchId})`).map((r) => [r['id'], r]),
+    );
+    const before = ((await me(token))['branches'] as Record<string, unknown>[]);
+    expect(before).toHaveLength(2);
+    for (const e of before) expect(e['signed_out']).toBe(false);
+
+    const res = await app.request(`/api/v1/branches/${a.branchId}/staff/${person.staffId!}/sessions/revoke`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${await tokenFor(manager)}`,
+        'x-acting-role': 'manager',
+        'content-type': 'application/json',
+        'idempotency-key': randomUUID(),
+      },
+      body: JSON.stringify({ reason: 'x' }),
+    });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const after = ((await me(token))['branches'] as Record<string, unknown>[]);
+    const here = after.find((e) => e['branch_id'] === a.branchId)!;
+    const there = after.find((e) => e['branch_id'] === b.branchId)!;
+    expect(here['signed_out']).toBe(true);
+    expect(here['staff_roles']).toEqual(['trainer']);
+    expect(there['signed_out']).toBe(false);
+    expect(here['branch_name_he']).toBe(names.get(a.branchId)!['name_he']);
+    expect(here['branch_name_en']).toBeUndefined();
+    expect(there['branch_name_he']).toBe(names.get(b.branchId)!['name_he']);
+    expect(there['branch_name_en']).toBe('Branch B');
   });
 
   it('role_permissions has one entry per live grant and equals ROLE_PERMISSIONS[role] (plan 30)', async () => {

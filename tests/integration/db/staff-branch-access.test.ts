@@ -336,7 +336,13 @@ describe('actor_has_role, sign_in_code_eligible and me_branches', () => {
     const after = await branchesOf(actor);
     const entryA = after.find((e) => e['branch_id'] === a.branchId)!;
     const entryB = after.find((e) => e['branch_id'] === b.branchId)!;
-    expect(entryA).toEqual({ branch_id: a.branchId, staff_roles: [], staff_access_off: true });
+    expect(entryA).toEqual({
+      branch_id: a.branchId,
+      branch_name_he: 'סניף בדיקה',
+      signed_out: false,
+      staff_roles: [],
+      staff_access_off: true,
+    });
     expect(entryB).toEqual(before.find((e) => e['branch_id'] === b.branchId));
     expect(entryB['staff_roles']).toEqual(['trainer']);
     await switchOn(a, actor.staffId!);

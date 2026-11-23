@@ -10,7 +10,7 @@ const branch = { pilotBranchId: arg('--desktop-pilot-branch-id=') };
 const ACTIVITY_THROTTLE_MS = 5000;
 let lastActivityPing = 0;
 
-const REASONS: readonly string[] = ['signed_out', 'idle', 'revoked', 'access_off'] satisfies SessionEndReason[];
+const REASONS: readonly string[] = ['signed_out', 'idle', 'revoked', 'access_off', 'branch_signed_out'] satisfies SessionEndReason[];
 
 /** Subscribes to a main-to-renderer event. The IPC event object (and its `sender`) is never passed on. */
 function subscribe<T>(channel: string, accept: (payload: unknown) => payload is T, cb: (payload: T) => void): () => void {

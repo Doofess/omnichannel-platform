@@ -134,16 +134,26 @@ export async function resolveRequest(
 
 /**
  * The allow decision is the Task 2 helpers (`actor_has_role`, `actor_member_id`). The extra read only
- * picks the error code for a denied staff role. Null means allowed.
+ * picks the error code for a denied role. Null means allowed. Staff order: access off, no phone, a different phone,
+ * then `BRANCH_SIGNED_OUT` (a live grant and the marker is the only reason); member order: a hidden card, then
+ * `BRANCH_SIGNED_OUT` (a live binding to a visible card), then ADMISSION_REQUIRED.
  */
 async function roleRefusal(tx: Tx, role: BranchRole): Promise<ErrorCode | null> {
   if (role === 'member') {
-    const rows = await tx.execute<{ ok: boolean; hidden: boolean }>(
-      sql`select app.actor_member_id() is not null as ok, app.actor_member_hidden() as hidden`,
-    );
-    if (rows[0]?.ok === true) return null;
+    const rows = await tx.execute<{ ok: boolean; hidden: boolean; signed_out: boolean; bound: boolean }>(sql`
+      select app.actor_member_id() is not null as ok, app.actor_member_hidden() as hidden,
+             coalesce(app.actor_branch_signed_out(), false) as signed_out,
+             exists (
+               select 1 from app.member_auth_bindings b
+               where b.organization_id = app.ctx_org() and b.branch_id = app.ctx_branch()
+                 and b.account_id = app.ctx_account() and b.revoked_at is null
+             ) as bound`);
+    const m = rows[0];
+    if (m?.ok === true) return null;
     // D500: the bound card was hidden when the number went to the branch's staff pool.
-    return rows[0]?.hidden === true ? 'MEMBER_NOW_STAFF' : 'ADMISSION_REQUIRED';
+    if (m?.hidden === true) return 'MEMBER_NOW_STAFF';
+    // S03: a live binding to a visible card, so the branch sign-out marker is the only thing left.
+    return m?.signed_out === true && m.bound ? 'BRANCH_SIGNED_OUT' : 'ADMISSION_REQUIRED';
   }
   const allowed = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_has_role(${role}) as ok`);
   if (allowed[0]?.ok === true) return null;
@@ -154,6 +164,7 @@ async function roleRefusal(tx: Tx, role: BranchRole): Promise<ErrorCode | null> 
     access_off: boolean;
     account_phone: string | null;
     staff_phone: string | null;
+    signed_out: boolean;
   }>(sql`
     select exists (
              select 1 from app.staff_role_grants g
@@ -166,12 +177,15 @@ async function roleRefusal(tx: Tx, role: BranchRole): Promise<ErrorCode | null> 
              where o.staff_id = app.actor_staff_id() and o.organization_id = app.ctx_org() and o.branch_id = app.ctx_branch()
            ) as access_off,
            (select a.verified_phone_e164 from app.app_accounts a where a.id = app.ctx_account()) as account_phone,
-           (select sm.phone_e164 from app.staff_members sm where sm.id = app.actor_staff_id()) as staff_phone`);
+           (select sm.phone_e164 from app.staff_members sm where sm.id = app.actor_staff_id()) as staff_phone,
+           coalesce(app.actor_branch_signed_out(), false) as signed_out`);
   const r = why[0];
   if (r?.has_grant === true) {
     if (r.access_off) return 'STAFF_ACCESS_OFF';
     if (r.account_phone == null) return 'PHONE_NOT_VERIFIED';
     if (r.staff_phone !== r.account_phone) return 'STAFF_PHONE_MISMATCH';
+    // S03: the grant is live, access is on and the phone is right, so a sign-out of this branch is the only reason left.
+    if (r.signed_out) return 'BRANCH_SIGNED_OUT';
   }
   return 'STAFF_GRANT_REQUIRED';
 }

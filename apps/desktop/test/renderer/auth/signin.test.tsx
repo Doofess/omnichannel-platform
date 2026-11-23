@@ -94,6 +94,21 @@ describe('sign-in', () => {
     expect(host.querySelector('.banner-danger')).toBeNull();
   });
 
+  it('the_branch_signed_out_end_reason_shows_the_error_text_on_the_tiles_and_keeps_the_tile', async () => {
+    installAuth({}, [dana]);
+    const host = render(
+      <Providers>
+        <SignIn notice="branch_signed_out" onSignedIn={() => {}} />
+      </Providers>,
+    );
+    await flush(5);
+    expect(host.querySelector('.banner-info')?.textContent).toContain(
+      'You were signed out of this branch. Signing in to it again takes a new WhatsApp code.',
+    );
+    expect(host.querySelector('.banner-danger')).toBeNull();
+    expect(host.querySelector('[data-testid="remembered-pick"]')).not.toBeNull();
+  });
+
   it('phone_instead_opens_the_phone_form', async () => {
     const { host } = await mount();
     expect(host.querySelector('input[type="tel"]')).toBeNull();
