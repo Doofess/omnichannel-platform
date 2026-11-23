@@ -7456,3 +7456,45 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-several-branches`, PR #185.
+
+## November 23, 2026 — Claude — D503, D504: the required star and the birth date picker
+
+**Changed**
+- `docs/DECISIONS.md`: D503 (a red star marks required fields), D504 (the birth date has a picker in the phone app), D505 (what the first-sign-in form requires, revised), D506 (a database barrier for staff email and home address), D507 (the staff home address as separate fields); notes on D464 and D467. Spec `docs/superpowers/specs/2026-11-23-required-marks-date-picker-design.md`, plan `docs/superpowers/plans/2026-11-23-required-marks-date-picker.md`.
+- `packages/strings`: two new texts, `common.requiredField` and `common.chooseDate`; `branchEdit.whatsappPhone` loses its "(required)" word. The Kotlin lookup is regenerated.
+- `apps/android`: `ui/RequiredMark.kt` (the star, read by a screen reader as `common.requiredField`); `required` on `OmniTextField`, `OmniDropdown`, `BirthDateField`, `GenderBirthFields`, `TimeField` and `MemberSearch`, and a `NameRule` on `NameFields`; every form of the spec's star map passes it. `ui/BirthDatePicker.kt`: three snapping wheels in a centred window, opened by a calendar button in the birth date field, which stays typeable. The certificate rows of the first-sign-in form give the name its own row. An empty tour guest name shows `details.required` instead of the missing-reason text.
+- `apps/desktop`: `ui/RequiredMark.tsx`; `required` on `TextField`, `TextArea`, `FileDrop`, `GenderBirthFields`, the member search, the selects, the time picker and the role chips, and `rule` on `NameFields`; every form of the star map passes it.
+- Both apps: the cancel-tour window shows the existing text `appointments.reason` above its three reasons, to hold the star.
+- `apps/android/.../gate/GateViewModelTest.kt`: the test "a me read from before a new sign-in cannot sign the fresh session out again" (from D502) waits for the gate to show the sign-in route before the new sign-in. The new session has the same user id, so a watcher that had not yet seen the ended session saw no change and never read `/me`; the test then timed out waiting for the third read. It failed in three full runs on this branch and passed alone. No app code changed for it.
+
+**Decisions**
+- D503 to D507 are user decisions of November 23, 2026, in the user's own words and through AskUserQuestion; the rows quote them. The two new texts and the changed label were approved as written.
+- Assistant rulings, recorded in the rows: a field that always holds a value and a disabled or read-only field get no star; the picker is a centred window with no date after today and none before 1900, and it opens on 1 January 2000 when the field holds no real date.
+- Placement rulings made while building: a star goes on the control's own label, not on an information line or on one of several alternatives. The member pickers carry it on the search field. Where a required choice has only an instruction line (the time, the new trainer, the trainer to assign), the star follows that line. The certificate file has no label of its own on Android and gets no star there.
+- D505, D506 and D507 are recorded only; nothing of them is built here.
+
+**Not paired (D431)**
+- The birth date picker is Android only by D504; Windows keeps its built-in date field.
+- Change phone and sign out of all devices have no Windows window, as before this work.
+- The certificate-row fault was Android only: the Windows first-sign-in form lists certificates without a button beside the name.
+- The certificate file is starred on Windows (its drop area has a label) and not on Android.
+
+**Verification**
+- `bash ci-nodb.sh` (the CI steps without the database), on the final tree:
+  - install exit 0; `typecheck` exit 0;
+  - hooks: 228 tests, 0 failed;
+  - domain: 60 files, 1337 tests passed;
+  - desktop: 112 files, 1730 tests passed.
+- `bash scripts/android-gate.sh`, exit 0: `android: tests ok`, `android: 2816 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+- Seen failing first: the Windows mark tests (5 of 7), the certificate-row layout test on the old row (the name measured 0 by 0), and the Android `OneOf` name test. The picker's tests and most per-form star assertions were written after the code.
+- No database reset and no database or API tests: the change is in the two apps and the texts only, and the local database holds the user's hand-check data.
+- On the emulator (a build of this branch against the local API, dark mode, Hebrew): the register-member window shows the star on the phone and the client number and none on the optional fields; the calendar button opens the picker, and scrolling the day and month wheels, tapping a year row and pressing the choose button put `05/03/1999` in the field. The Windows app was not opened.
+
+**Open questions**
+- None for D503 and D504. For D507 the reading "no separate apartment field" was told to the user and is open to correction.
+
+**Next action**
+- Review and merge this branch; then plan and build D505 with D507 (the staff rules and the address fields), then D506 (the database barrier); then back to the slice 2 file at S03 part 2 with issue #186.
+
+**Commit or PR**
+- Branch `feat/required-marks-date-picker`.
