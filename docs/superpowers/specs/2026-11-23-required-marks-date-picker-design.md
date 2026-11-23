@@ -65,6 +65,7 @@ Two errors found on the way are fixed with the star: the phone app shows `common
 
 - Staff home address: optional at the form and clearable in Settings.
 - Staff photo: required for every staff role, only for staff who have not finished the form yet. Once set, it can be replaced and not removed, also by a manager editing that card.
+- Staff home address as four fields (D507): country (`מדינה` / `Country`, fixed to `ישראל` / `Israel`, not editable), city (`יישוב` / `City`, picked from a list of Israel's localities), street (`רחוב` / `Street`, typed), house number (`מספר בית` / `House number`). Filling a field requires every field above it, in that order; a city alone is allowed. No apartment field.
 - Everything else stays as built (D464 for members; certificates optional).
 
 ## 4. The database barrier (D506), a separate change after section 3

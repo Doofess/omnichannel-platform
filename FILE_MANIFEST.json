@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 459013,
-      "sha256": "493e2f8012b5e6b00d961b906143dc6e91781ea3d78be32be1fa3a4685950a00"
+      "bytes": 460603,
+      "sha256": "7c9de5f1acb3049bf9a03a82c17233c948e5212c9bcaee44e04f3485cfcb898c"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3405,8 +3405,8 @@
     },
     {
       "path": "docs/superpowers/specs/2026-11-23-required-marks-date-picker-design.md",
-      "bytes": 5766,
-      "sha256": "33624dc3b932b2296cb9a46f34cfc103451e0486fcbd007176c48179c6bcfaff"
+      "bytes": 6164,
+      "sha256": "9f71294cda80a13239954cefe528e972ee61debaec39a9609bbcc4e55d53d642"
     }
   ]
 }
