@@ -322,7 +322,7 @@ describe('the staff edit form (D467)', () => {
   });
 
   it('the staff edit form has no email or home address field', async () => {
-    const { host } = await open({}, { gender: 'female', birth_date: '1990-02-03', email: 'dana@example.com', home_address: 'Dizengoff 1' });
+    const { host } = await open({}, { gender: 'female', birth_date: '1990-02-03', email: 'dana@example.com', home_address: { country: 'IL', city_code: 5000, city_he: 'תל אביב - יפו', city_en: 'Tel Aviv - Yafo', street: 'Dizengoff', house_number: '1' } });
     const d = dlg(host);
     expect(d.querySelector('input[type="email"], [data-testid*="email"], [data-testid*="address"]')).toBeNull();
     expect(d.textContent).not.toContain('Email');
