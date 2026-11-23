@@ -91,35 +91,6 @@ $$;
 REVOKE ALL ON FUNCTION app.actor_branch_signed_out() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.actor_branch_signed_out() TO app_api;
 
--- True when the account has, in a branch other than p_branch, a staff row with a live can_read grant whose access is on,
--- or a live member binding to a card that is not hidden. (A staff row counts only while it is active, as actor_staff_id
--- reads it.) No grant: only the two revokes call it.
-CREATE FUNCTION app.account_has_other_branch(p_account uuid, p_branch uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = ''
-AS $$
-  SELECT EXISTS (
-           SELECT 1
-             FROM app.staff_members sm
-             JOIN app.staff_role_grants g ON g.organization_id = sm.organization_id AND g.staff_id = sm.id
-            WHERE sm.account_id = p_account
-              AND sm.state = 'active'
-              AND g.branch_id <> p_branch
-              AND g.revoked_at IS NULL
-              AND g.can_read
-              AND app.staff_access_on(sm.id, g.branch_id))
-      OR EXISTS (
-           SELECT 1
-             FROM app.member_auth_bindings b
-             JOIN app.member_records m
-               ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
-            WHERE b.account_id = p_account
-              AND b.branch_id <> p_branch
-              AND b.revoked_at IS NULL
-              AND m.hidden_at IS NULL)
-$$;
-REVOKE ALL ON FUNCTION app.account_has_other_branch(uuid, uuid) FROM PUBLIC;
-
 -- For the push worker: false only when a marker exists for the pair and no valid, unexpired session of the account (in
 -- its current security epoch) is signed in to the branch. An expired session stays 'valid' until the sweep, so the expiry
 -- is checked here as actor_session_ok() and me_branches() check it.
@@ -140,6 +111,39 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION app.account_branch_signed_in(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.account_branch_signed_in(uuid, uuid) TO app_worker;
+
+-- True when the account has another branch it can still use: in a branch other than p_branch, a staff row with a live
+-- can_read grant whose access is on, or a live member binding to a card that is not hidden, and that branch is not itself
+-- signed out for the whole account (app.account_branch_signed_in). So a sign-out at the person's last usable branch, the
+-- other one being still closed since its own sign-out, is the account-wide revoke. (A staff row counts only while it is
+-- active, as actor_staff_id reads it.) No grant: only the two revokes call it, with the account row held.
+CREATE FUNCTION app.account_has_other_branch(p_account uuid, p_branch uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+           SELECT 1
+             FROM app.staff_members sm
+             JOIN app.staff_role_grants g ON g.organization_id = sm.organization_id AND g.staff_id = sm.id
+            WHERE sm.account_id = p_account
+              AND sm.state = 'active'
+              AND g.branch_id <> p_branch
+              AND g.revoked_at IS NULL
+              AND g.can_read
+              AND app.staff_access_on(sm.id, g.branch_id)
+              AND app.account_branch_signed_in(p_account, g.branch_id))
+      OR EXISTS (
+           SELECT 1
+             FROM app.member_auth_bindings b
+             JOIN app.member_records m
+               ON m.organization_id = b.organization_id AND m.branch_id = b.branch_id AND m.id = b.member_id
+            WHERE b.account_id = p_account
+              AND b.branch_id <> p_branch
+              AND b.revoked_at IS NULL
+              AND m.hidden_at IS NULL
+              AND app.account_branch_signed_in(p_account, b.branch_id))
+$$;
+REVOKE ALL ON FUNCTION app.account_has_other_branch(uuid, uuid) FROM PUBLIC;
 
 -- actor_has_role as in 20261122000100, plus: the session is not signed out of the context branch.
 CREATE OR REPLACE FUNCTION app.actor_has_role(p_role text, p_write boolean DEFAULT false) RETURNS boolean

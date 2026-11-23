@@ -7394,3 +7394,34 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-several-branches`, PR #185.
+
+## November 23, 2026 — Claude — D502: PR #185 review, round 2
+
+**Changed**
+- `supabase/migrations/20261123000200_branch_sign_out.sql`: `app.account_has_other_branch` counts another branch only while that branch is not itself still closed by its own sign-out (`app.account_branch_signed_in`, now defined before it). Before, a person signed out of branch A and then, with no new code in between, of branch B got two markers and kept their sessions, Windows devices and push tokens, with no branch left to use. Now the second sign-out is the account-wide revoke.
+- `tests/integration/db/branch-sign-out.test.ts`: two tests, the second sign-out with the first still closed (account-wide, no second marker, audit scopes `branch` then `account`), and the same after a new code (a marker again).
+- `docs/DATABASE.md`, `docs/API.md`, `docs/DECISIONS.md` (D502): the rule in one sentence each.
+
+**Decisions**
+- Assistant ruling, added to D502 and open to the user: another branch counts as usable only while it is not still closed by its own sign-out.
+- Six other review notes needed no change: there is no step-up code any more (`app.mark_session_assured` was dropped with D377); the `revoked_sessions` count is as in round 1; no backfill is the intended safe side and could not change an outcome, since every marker is newer than the migration; the policies call the role helper through a subselect, once per statement; on Android a sign-in cannot begin while a `/me` read is in flight (`holdRouting` holds the read lock); the Windows failure text is never empty.
+
+**Not paired (D431)**
+- Nothing; a database change only.
+
+**Verification**
+- The first new test was seen failing before the change (the answer had `revoked_devices: 0`).
+- Before the run: `npx supabase db reset`, exit 0. Then `GATE_ANDROID=1 bash scripts/gate.sh`, exit 0:
+  - `typecheck ok`;
+  - db 1777 passed, api 2170 passed, domain 1337 passed, desktop 1674 passed;
+  - hooks: 228 tests, 0 failed;
+  - `android: 2736 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review the new head (the third and last round), then the merge by admin bypass on the user's standing answer.
+
+**Commit or PR**
+- Branch `feat/staff-several-branches`, PR #185.

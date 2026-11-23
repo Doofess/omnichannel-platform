@@ -189,6 +189,37 @@ describe('the revoke: marker or account-wide', () => {
     expect((rows[0]!['signed_out_at'] as Date).getTime()).toBeGreaterThan((first!['signed_out_at'] as Date).getTime());
   });
 
+  it('a sign-out at the other branch while the first is still closed is account-wide: no branch is left to use', async () => {
+    const { a, b, managerA, managerB, person } = await world();
+    const device = await addDevice(person.accountId);
+    const pushToken = await addPushToken(person.accountId);
+    expect(await revokeStaff(a, managerA, person.staffId!)).toEqual({ revoked_sessions: 1, revoked_devices: 0 });
+
+    // No new code since: branch A is closed for every session, so B was the last usable branch.
+    expect(await revokeStaff(b, managerB, person.staffId!)).toEqual({ revoked_sessions: 1, revoked_devices: 1 });
+    expect((await sessionRow(person.sessionId))['state']).toBe('revoked');
+    expect((await owner`select revoked_at is not null as at from app.desktop_devices where id = ${device}`)[0]!['at']).toBe(true);
+    expect((await owner`select state from app.device_push_tokens where id = ${pushToken}`)[0]!['state']).toBe('revoked');
+    // The account-wide revoke writes no marker; the first one stays.
+    const rows = await markers(person.accountId);
+    expect(rows.map((m) => m['branch_id'])).toEqual([a.branchId]);
+    const audit = await owner`
+      select after_redacted->>'scope' as scope from app.audit_log
+       where subject_id = ${person.staffId!} and action = 'account.sessions_revoked' order by created_at`;
+    expect(audit.map((r) => r['scope'])).toEqual(['branch', 'account']);
+  });
+
+  it('after a new code the first branch is usable again, so a sign-out at the other branch is a marker', async () => {
+    const { a, b, managerA, managerB, person } = await world();
+    await revokeStaff(a, managerA, person.staffId!);
+    const fresh = await register(person.accountId, 'code');
+    expect(await revokeStaff(b, managerB, person.staffId!)).toEqual({ revoked_sessions: 2, revoked_devices: 0 });
+    expect((await sessionRow(fresh))['state']).toBe('valid');
+    expect(await markers(person.accountId)).toHaveLength(2);
+    expect(await hasRole(a, as(person, fresh))).toBe(true);
+    expect(await hasRole(b, as(person, fresh))).toBe(false);
+  });
+
   it('a member who is staff elsewhere: member_sessions_revoke marks the branch', async () => {
     const a = await seedBranch();
     const b = await seedBranchIn(a.orgId);
