@@ -180,13 +180,13 @@ private fun CancelWindow(vm: TourDetailViewModel, t: Tour, form: TourCancelForm)
     OmniDialog(title = str(K.TOURS_CONFIRM_CANCEL, "time" to startText(t)), onDismiss = vm::closeCancel, dismissEnabled = !form.busy, testTag = "tour-cancel-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             form.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-cancel-error")) }
-            if (form.reasonMissing) MutedText(str(K.COMMON_REASON_REQUIRED), Modifier.testTag("tour-reason-missing"))
             RequiredLabel(str(K.APPOINTMENTS_REASON), required = true, modifier = Modifier.testTag("tour-reason-label"))
             ChoiceRow {
                 Choice(str(K.TOURS_REASON_GUEST_CANCELLED), form.reason == Reason.guest_cancelled, "tour-reason-guest_cancelled") { vm.setCancelReason("guest_cancelled") }
                 Choice(str(K.TOURS_REASON_GUEST_NO_ANSWER), form.reason == Reason.guest_no_answer, "tour-reason-guest_no_answer") { vm.setCancelReason("guest_no_answer") }
                 Choice(str(K.TOURS_REASON_OTHER), form.reason == Reason.other, "tour-reason-other") { vm.setCancelReason("other") }
             }
+            if (form.reasonMissing) MutedText(str(K.COMMON_REASON_REQUIRED), Modifier.testTag("tour-reason-missing"))
             if (form.reason == Reason.other) {
                 OmniTextField(form.note, onValueChange = vm::setCancelNote, label = str(K.TOURS_NOTE), multiline = true, maxLength = TOUR_NOTE_MAX, modifier = Modifier.testTag("tour-cancel-note"))
             }

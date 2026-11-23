@@ -138,7 +138,7 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
     )
 
     Column(Modifier.testTag("details-gender"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RequiredLabel(str(K.DETAILS_GENDER), required = !state.isLocked("gender"))
+        RequiredLabel(str(K.DETAILS_GENDER), required = !state.isLocked("gender") && !frozen)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val enabled = !state.isLocked("gender") && !frozen
             for ((value, key) in GENDER_CHIPS) {

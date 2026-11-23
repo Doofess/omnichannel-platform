@@ -69,7 +69,8 @@ fun OmniDropdown(
     val fixed = current != null && options.size == 1
     val usable = enabled && options.isNotEmpty()
     val interactive = usable && !fixed
-    val starred = required && enabled
+    // A field that always holds a value (one option, already chosen) has no star (D503).
+    val starred = required && enabled && !fixed
     val requiredSpoken = str(K.COMMON_REQUIRED_FIELD)
     var open by remember { mutableStateOf(false) }
     val source = remember { MutableInteractionSource() }

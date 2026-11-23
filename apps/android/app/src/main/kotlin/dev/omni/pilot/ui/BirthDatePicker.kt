@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -76,10 +77,8 @@ fun pickerDays(year: Int, month: Int, today: LocalDate): IntRange {
 /**
  * The nearest date the wheels offer for the three numbers: a year outside 1900 to [today]'s year moves to the nearest, a month out of
  * range to the last one offered, then a day out of range to the last one offered (29 February 2024 with the year moved to 2023 is 28 February).
- * [current] is the date the wheels showed before the move; the answer depends on the numbers alone.
  */
-@Suppress("UNUSED_PARAMETER")
-fun pickerMove(current: LocalDate, year: Int, month: Int, day: Int, today: LocalDate): LocalDate {
+fun pickerMove(year: Int, month: Int, day: Int, today: LocalDate): LocalDate {
     val y = year.coerceIn(BIRTH_MIN_YEAR, today.year)
     val m = month.coerceIn(1, pickerMonths(y, today).last)
     val d = day.coerceIn(1, pickerDays(y, m, today).last)
@@ -91,7 +90,8 @@ private val ROW_HEIGHT = 44.dp
 
 /**
  * The birth date window: three snapping wheels (day, month, year in the screen's direction) between two hairlines, over [start]. Choose
- * answers with the date the wheels show, Cancel and Back close the window only.
+ * answers with the date the wheels show (a wheel reports its row only once it stops, so Choose waits for any moving wheel), Cancel and
+ * Back close the window only.
  */
 @Composable
 fun BirthDatePickerDialog(start: LocalDate, today: LocalDate, onChoose: (LocalDate) -> Unit, onDismiss: () -> Unit) {
@@ -102,10 +102,18 @@ fun BirthDatePickerDialog(start: LocalDate, today: LocalDate, onChoose: (LocalDa
     val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     val rowHeight = ROW_HEIGHT * fontScale
     fun move(y: Int, m: Int, d: Int) {
-        val moved = pickerMove(LocalDate.of(year, month, day), y, m, d, today)
+        val moved = pickerMove(y, m, d, today)
         year = moved.year
         month = moved.monthValue
         day = moved.dayOfMonth
+    }
+    var dayMoving by remember { mutableStateOf(false) }
+    var monthMoving by remember { mutableStateOf(false) }
+    var yearMoving by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
+    // Choose answers once every wheel has stopped and reported its row.
+    LaunchedEffect(choosing, dayMoving, monthMoving, yearMoving) {
+        if (choosing && !dayMoving && !monthMoving && !yearMoving) onChoose(LocalDate.of(year, month, day))
     }
     OmniDialog(title = str(K.DETAILS_BIRTH_DATE), onDismiss = onDismiss, testTag = "birth-picker") {
         // The two hairlines run across all three wheels, around the centred row.
@@ -121,21 +129,21 @@ fun BirthDatePickerDialog(start: LocalDate, today: LocalDate, onChoose: (LocalDa
             val days = pickerDays(year, month, today)
             Wheel(
                 tag = "birth-wheel-day", count = days.last, selected = day - 1, rowHeight = rowHeight,
-                onSelect = { move(year, month, it + 1) }, label = { isolate((it + 1).toString()) }, modifier = Modifier.weight(1f),
+                onSelect = { move(year, month, it + 1) }, onMoving = { dayMoving = it }, label = { isolate((it + 1).toString()) }, modifier = Modifier.weight(1f),
             )
             Wheel(
                 tag = "birth-wheel-month", count = pickerMonths(year, today).last, selected = month - 1, rowHeight = rowHeight,
-                onSelect = { move(year, it + 1, day) }, label = { str("calendar.month.${it + 1}") }, modifier = Modifier.weight(1.6f),
+                onSelect = { move(year, it + 1, day) }, onMoving = { monthMoving = it }, label = { str("calendar.month.${it + 1}") }, modifier = Modifier.weight(1.6f),
             )
             Wheel(
                 tag = "birth-wheel-year", count = today.year - BIRTH_MIN_YEAR + 1, selected = year - BIRTH_MIN_YEAR, rowHeight = rowHeight,
-                onSelect = { move(it + BIRTH_MIN_YEAR, month, day) }, label = { isolate((it + BIRTH_MIN_YEAR).toString()) }, modifier = Modifier.weight(1.2f),
+                onSelect = { move(it + BIRTH_MIN_YEAR, month, day) }, onMoving = { yearMoving = it }, label = { isolate((it + BIRTH_MIN_YEAR).toString()) }, modifier = Modifier.weight(1.2f),
             )
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OmniButton(str(K.COMMON_CANCEL), onClick = onDismiss, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("birth-picker-cancel"))
             OmniButton(
-                str(K.COMMON_CHOOSE), onClick = { onChoose(LocalDate.of(year, month, day)) },
+                str(K.COMMON_CHOOSE), onClick = { choosing = true },
                 modifier = Modifier.weight(1f).testTag("birth-picker-choose"),
             )
         }
@@ -151,7 +159,8 @@ private fun LazyListState.centreDelta(index: Int): Int? {
 
 /**
  * One wheel of [count] rows (the row at [selected] is where it opens). It snaps so one row is centred between two empty rows' worth of padding
- * at each end; the centred row is the selection, reported by [onSelect] once the wheel stops. Tapping a row scrolls it to the centre.
+ * at each end; the centred row is the selection, reported by [onSelect] once the wheel stops ([onMoving] tells whether it is moving, and
+ * is set false only after [onSelect] has run). Tapping a row scrolls it to the centre.
  * An outside change of [selected] (a day cut short by a shorter month) scrolls the wheel there.
  */
 @Composable
@@ -161,6 +170,7 @@ private fun Wheel(
     selected: Int,
     rowHeight: Dp,
     onSelect: (Int) -> Unit,
+    onMoving: (Boolean) -> Unit,
     label: @Composable (Int) -> String,
     modifier: Modifier = Modifier,
 ) {
@@ -169,6 +179,7 @@ private fun Wheel(
     val scope = rememberCoroutineScope()
     val selectedNow by rememberUpdatedState(selected)
     val onSelectNow by rememberUpdatedState(onSelect)
+    val onMovingNow by rememberUpdatedState(onMoving)
     val nearest by remember {
         derivedStateOf {
             val info = state.layoutInfo
@@ -178,8 +189,13 @@ private fun Wheel(
     }
     LaunchedEffect(state) {
         snapshotFlow { state.isScrollInProgress to nearest }.collect { (moving, index) ->
-            if (moving) return@collect
+            if (moving) {
+                onMovingNow(true)
+                return@collect
+            }
+            // The date is updated before "not moving" is reported, so Choose never reads a stale one.
             onSelectNow(index)
+            onMovingNow(false)
             // A wheel that stopped between two rows goes to the nearer one.
             val off = state.centreDelta(index)
             if (off != null && abs(off) > 1) state.animateScrollToItem(index)

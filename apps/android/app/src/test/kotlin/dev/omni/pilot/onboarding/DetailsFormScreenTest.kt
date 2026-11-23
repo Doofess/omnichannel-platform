@@ -233,5 +233,7 @@ class DetailsFormScreenTest {
         // The photo buttons carry no tag: found by their text.
         for (key in listOf(K.MEDIA_PICK, K.MEDIA_TAKE_PHOTO)) rule.onAllNodesWithText(hebrew(key))[0].performScrollTo().assertIsNotEnabled()
         rule.onNodeWithTag("details-save").performScrollTo().assertIsEnabled()
+        // A frozen form takes no input, so its gender heading carries no star either.
+        starTag("details-gender").assertNotStarred()
     }
 }

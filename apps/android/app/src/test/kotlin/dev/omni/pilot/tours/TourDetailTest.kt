@@ -635,6 +635,14 @@ class TourDetailTest {
         rule.waitUntil(5_000) { exists("tour-cancel-dialog") }
         rule.onNodeWithTag("tour-reason-label", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("tour-reason-guest_cancelled", useUnmergedTree = true).assertNotStarred()
+        // With no reason chosen, Confirm shows the missing-reason line below the choices, not above the heading.
+        rule.onNodeWithTag("tour-cancel-confirm").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("tour-reason-missing") }
+        val labelTop = rule.onNodeWithTag("tour-reason-label").fetchSemanticsNode().boundsInRoot.top
+        val choiceBottom = rule.onNodeWithTag("tour-reason-other").fetchSemanticsNode().boundsInRoot.bottom
+        val missingTop = rule.onNodeWithTag("tour-reason-missing").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(missingTop > labelTop)
+        assertTrue(missingTop >= choiceBottom)
         rule.onNodeWithTag("tour-reason-other").performClick()
         rule.waitUntil(5_000) { exists("tour-cancel-note") }
         rule.onNodeWithTag("tour-cancel-note", useUnmergedTree = true).assertNotStarred()

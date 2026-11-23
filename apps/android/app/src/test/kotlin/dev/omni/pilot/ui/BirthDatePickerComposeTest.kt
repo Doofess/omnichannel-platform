@@ -4,6 +4,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import org.junit.Assert.assertTrue
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -33,6 +36,32 @@ class BirthDatePickerComposeTest {
     @Test fun `it opens on the start date`() {
         show(LocalDate.of(1990, 5, 17))
         assertEquals(LocalDate.of(1990, 5, 17), choose())
+    }
+
+    @Test fun `Choose with idle wheels answers once with the shown date`() {
+        val answers = mutableListOf<LocalDate>()
+        rule.setOmni { BirthDatePickerDialog(LocalDate.of(1990, 5, 17), today, onChoose = { answers += it }, onDismiss = {}) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("birth-picker-choose").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(LocalDate.of(1990, 5, 17)), answers)
+    }
+
+    @Test fun `Choose while the year wheel is still flinging waits and answers with the year it settles on`() {
+        val answers = mutableListOf<LocalDate>()
+        rule.mainClock.autoAdvance = false
+        rule.setOmni { BirthDatePickerDialog(LocalDate.of(2000, 6, 15), today, onChoose = { answers += it }, onDismiss = {}) }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithTag("birth-wheel-year").performTouchInput { swipeUp(startY = bottom * 0.8f, endY = top * 1.2f, durationMillis = 80) }
+        rule.mainClock.advanceTimeBy(100)
+        rule.onNodeWithTag("birth-picker-choose").performClick()
+        rule.mainClock.advanceTimeBy(50)
+        assertTrue("Choose answered before the wheel settled: $answers", answers.none { it.year == 2000 })
+        assertTrue(answers.isEmpty())
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertEquals(1, answers.size)
+        assertTrue("the year is still 2000", answers[0].year != 2000)
     }
 
     @Test fun `29 February 2024 with the year moved to 2023 becomes 28 February`() {

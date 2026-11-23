@@ -124,7 +124,7 @@ fun OmniTextField(
             singleLine = !multiline,
             minLines = if (multiline) 3 else 1,
             // The label keeps the screen's direction too, so "הדבקת קישור של Google Maps" reads in order; it still sits where the input starts.
-            label = { CompositionLocalProvider(LocalLayoutDirection provides outer) { Text(requiredLabel(label, required && enabled)) } },
+            label = { CompositionLocalProvider(LocalLayoutDirection provides outer) { Text(requiredLabel(label, required && enabled), Modifier.requiredSpoken(label, required && enabled)) } },
             trailingIcon = trailing,
             placeholder = placeholder?.let { { Text(it) } },
             isError = error != null,

@@ -10,7 +10,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.text.VerbatimTtsAnnotation
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertTextEquals
 import dev.omni.pilot.testing.assertNotStarred
 import dev.omni.pilot.testing.assertStarred
 import dev.omni.pilot.testing.setOmni
@@ -26,20 +28,47 @@ import org.robolectric.annotation.Config
 class RequiredMarkTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun `a required label is the label, a no-break space and a red star read aloud as the spoken text`() {
-        val s = requiredLabel("שם", true, Color.Red, "שדה חובה")
+    private val spoken = "שם, שדה חובה"
+
+    private fun descriptions() = rule.onAllNodes(
+        androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription), useUnmergedTree = true,
+    ).fetchSemanticsNodes().flatMap { it.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription] }
+
+    @Test fun `a required heading is read as the label and Required field, and its text keeps the star`() {
+        rule.setOmni { RequiredLabel("שם", required = true, modifier = Modifier.testTag("h")) }
+        rule.onNodeWithTag("h", useUnmergedTree = true).assertContentDescriptionEquals(spoken)
+        rule.onNodeWithTag("h", useUnmergedTree = true).assertTextEquals("שם *")
+    }
+
+    @Test fun `a heading that is not required has no content description`() {
+        rule.setOmni { RequiredLabel("שם", required = false, modifier = Modifier.testTag("h")) }
+        rule.onNodeWithTag("h", useUnmergedTree = true).assert(androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription))
+    }
+
+    @Test fun `a starred text field has exactly one node reading the label and Required field`() {
+        rule.setOmni { OmniTextField("", {}, "שם", modifier = Modifier.testTag("req"), required = true) }
+        assertEquals(listOf(spoken), descriptions())
+    }
+
+    @Test fun `a disabled or not required text field has no such description`() {
+        rule.setOmni {
+            OmniTextField("", {}, "שם", modifier = Modifier.testTag("off"), required = true, enabled = false)
+            OmniTextField("", {}, "גם", modifier = Modifier.testTag("opt"))
+        }
+        assertEquals(emptyList<String>(), descriptions())
+    }
+
+    @Test fun `a required label is the label, a no-break space and a red star, with no spoken annotation`() {
+        val s = requiredLabel("שם", true, Color.Red)
         assertEquals("שם *", s.text)
         assertEquals(1, s.spanStyles.size)
         assertEquals(Color.Red, s.spanStyles[0].item.color)
         assertEquals(3 to 4, s.spanStyles[0].start to s.spanStyles[0].end)
-        val tts = s.getTtsAnnotations(0, s.length)
-        assertEquals(1, tts.size)
-        assertEquals(VerbatimTtsAnnotation("שדה חובה"), tts[0].item)
-        assertEquals(3 to 4, tts[0].start to tts[0].end)
+        assertEquals(0, s.getTtsAnnotations(0, s.length).size)
     }
 
     @Test fun `a label that is not required is the plain label`() {
-        val s = requiredLabel("שם", false, Color.Red, "שדה חובה")
+        val s = requiredLabel("שם", false, Color.Red)
         assertEquals("שם", s.text)
         assertEquals(0, s.spanStyles.size)
         assertEquals(0, s.getTtsAnnotations(0, s.length).size)

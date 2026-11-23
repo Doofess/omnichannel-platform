@@ -35,12 +35,12 @@ class BirthDatePickerTest {
     }
 
     @Test fun `29 February 2024 with the year moved to 2023 becomes 28 February`() {
-        assertEquals(LocalDate.of(2023, 2, 28), pickerMove(LocalDate.of(2024, 2, 29), 2023, 2, 29, today))
+        assertEquals(LocalDate.of(2023, 2, 28), pickerMove(2023, 2, 29, today))
     }
 
     @Test fun `a month or day out of range moves to the last one offered`() {
-        assertEquals(today, pickerMove(LocalDate.of(2000, 12, 31), 2026, 12, 31, today))
-        assertEquals(LocalDate.of(2026, 11, 23), pickerMove(LocalDate.of(2025, 11, 30), 2026, 11, 30, today))
-        assertEquals(LocalDate.of(1990, 5, 17), pickerMove(LocalDate.of(2000, 1, 1), 1990, 5, 17, today))
+        assertEquals(today, pickerMove(2026, 12, 31, today))
+        assertEquals(LocalDate.of(2026, 11, 23), pickerMove(2026, 11, 30, today))
+        assertEquals(LocalDate.of(1990, 5, 17), pickerMove(1990, 5, 17, today))
     }
 }

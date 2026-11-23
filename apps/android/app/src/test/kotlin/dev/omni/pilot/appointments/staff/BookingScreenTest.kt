@@ -515,7 +515,8 @@ class BookingScreenTest {
         )
         rule.setOmni { BookingScreen(vm, onDone = {}, onTour = {}) }
         rule.waitUntil(5_000) { exists("time-2026-11-02T07:30:00.000Z") }
-        rule.onNodeWithTag("book-type", useUnmergedTree = true).assertStarred()
+        // The only type is already chosen, so that field always holds a value and has no star (D503).
+        rule.onNodeWithTag("book-type", useUnmergedTree = true).assertNotStarred()
         rule.onNodeWithTag("book-staff", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("member-search", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("book-choose-time", useUnmergedTree = true).assertStarred()

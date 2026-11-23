@@ -5,10 +5,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.VerbatimTtsAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import dev.omni.pilot.strings.K
@@ -22,24 +23,31 @@ private const val NBSP = "\u00A0"
 enum class NameRule { None, OneOf, Both }
 
 /**
- * [label] alone when not [required]; otherwise `label + " *"` (the space is a no-break space), the `*` drawn in [star] and read
- * aloud as [spoken] instead of "star".
+ * [label] alone when not [required]; otherwise `label + " *"` (the space is a no-break space), the `*` drawn in [star].
  */
-fun requiredLabel(label: String, required: Boolean, star: Color, spoken: String): AnnotatedString {
+fun requiredLabel(label: String, required: Boolean, star: Color): AnnotatedString {
     if (!required) return AnnotatedString(label)
     return buildAnnotatedString {
         append(label)
         append(NBSP)
-        pushTtsAnnotation(VerbatimTtsAnnotation(spoken))
         withStyle(SpanStyle(color = star)) { append("*") }
-        pop()
     }
 }
 
 /** The label of a field with the star when [required], in the theme's danger colour. */
 @Composable
 internal fun requiredLabel(label: String, required: Boolean): AnnotatedString =
-    requiredLabel(label, required, LocalOmniColors.current.danger, if (required) str(K.COMMON_REQUIRED_FIELD) else "")
+    requiredLabel(label, required, LocalOmniColors.current.danger)
+
+/**
+ * When [required], the node reads "[label], Required field" aloud. A screen reader reads a text node's content description instead of
+ * its text, so it says the label and "Required field" rather than "star".
+ */
+@Composable
+internal fun Modifier.requiredSpoken(label: String, required: Boolean): Modifier {
+    val spoken = "$label, ${str(K.COMMON_REQUIRED_FIELD)}"
+    return if (required) this.semantics { contentDescription = spoken } else this
+}
 
 /** A heading for a group of chips or a picker row, with the star when [required]. */
 @Composable
@@ -50,5 +58,5 @@ fun RequiredLabel(
     style: TextStyle = MaterialTheme.typography.titleMedium,
     color: Color = LocalOmniColors.current.text,
 ) {
-    Text(requiredLabel(text, required), modifier = modifier, style = style, color = color)
+    Text(requiredLabel(text, required), modifier = modifier.requiredSpoken(text, required), style = style, color = color)
 }
