@@ -60,6 +60,8 @@ fun OmniDropdown(
     tag: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** The red star after the label; drawn only while the field is usable. */
+    required: Boolean = false,
 ) {
     val c = LocalOmniColors.current
     val current = options.firstOrNull { it.id == selected }
@@ -67,6 +69,8 @@ fun OmniDropdown(
     val fixed = current != null && options.size == 1
     val usable = enabled && options.isNotEmpty()
     val interactive = usable && !fixed
+    val starred = required && enabled
+    val requiredSpoken = str(K.COMMON_REQUIRED_FIELD)
     var open by remember { mutableStateOf(false) }
     val source = remember { MutableInteractionSource() }
     ExposedDropdownMenuBox(
@@ -95,7 +99,8 @@ fun OmniDropdown(
                 .fillMaxWidth()
                 .testTag(tag)
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "$label, $shown"
+                    // The field reads its description, not the label's text, so the star's spoken text goes here too.
+                    contentDescription = if (starred) "$label, $requiredSpoken, $shown" else "$label, $shown"
                     if (interactive) role = Role.DropdownList
                     if (!usable) disabled()
                 },
@@ -116,7 +121,7 @@ fun OmniDropdown(
                 singleLine = true,
                 visualTransformation = VisualTransformation.None,
                 interactionSource = source,
-                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(requiredLabel(label, starred), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 trailingIcon = if (fixed) null else ({ ExposedDropdownMenuDefaults.TrailingIcon(expanded = open && interactive) }),
                 colors = colors,
             )

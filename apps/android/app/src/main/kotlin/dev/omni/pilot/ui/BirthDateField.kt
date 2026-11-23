@@ -119,6 +119,7 @@ fun BirthDateField(
     modifier: Modifier = Modifier,
     error: String? = null,
     enabled: Boolean = true,
+    required: Boolean = false,
 ) {
     OmniTextField(
         value = birthDateDigits(value),
@@ -129,6 +130,7 @@ fun BirthDateField(
         ltr = true,
         error = error,
         enabled = enabled,
+        required = required,
         placeholder = str(K.DETAILS_BIRTH_DATE_SAMPLE),
         inputFilter = ::filterBirthDateInput,
         transformation = BirthDateTransformation,

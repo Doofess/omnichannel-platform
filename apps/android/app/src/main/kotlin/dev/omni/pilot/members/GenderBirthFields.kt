@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -13,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.BirthDateField
-import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.ui.RequiredLabel
 
 private val GENDER_CHIPS = listOf(
     "male" to K.GENDER_MALE,
@@ -37,17 +35,18 @@ fun GenderBirthFields(
     onGender: (String) -> Unit,
     onBirthDate: (String) -> Unit,
     enabled: Boolean = true,
+    required: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(str(K.DETAILS_GENDER), style = MaterialTheme.typography.titleMedium, color = LocalOmniColors.current.text)
+            RequiredLabel(str(K.DETAILS_GENDER), required && enabled)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((value, key) in GENDER_CHIPS) ChoiceChip(str(key), gender == value, "$prefix-gender-$value", enabled) { onGender(value) }
             }
         }
         BirthDateField(
             value = birthDate, onValueChange = onBirthDate, label = str(K.DETAILS_BIRTH_DATE),
-            modifier = Modifier.testTag("$prefix-birth-date"), error = birthError?.let { str(it) }, enabled = enabled,
+            modifier = Modifier.testTag("$prefix-birth-date"), error = birthError?.let { str(it) }, enabled = enabled, required = required,
         )
     }
 }

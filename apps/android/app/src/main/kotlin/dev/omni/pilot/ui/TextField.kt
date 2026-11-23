@@ -72,6 +72,10 @@ fun OmniTextField(
     inputFilter: ((TextFieldValue) -> TextFieldValue)? = null,
     /** Draws the text differently from what it holds (the birth date's slashes). Ignored for a [secure] field. */
     transformation: VisualTransformation? = null,
+    /** The red star after the label; drawn only while the field is [enabled]. */
+    required: Boolean = false,
+    /** The field's trailing icon (the birth date's picker button). */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = LocalOmniColors.current
     val outer = LocalLayoutDirection.current
@@ -120,7 +124,8 @@ fun OmniTextField(
             singleLine = !multiline,
             minLines = if (multiline) 3 else 1,
             // The label keeps the screen's direction too, so "הדבקת קישור של Google Maps" reads in order; it still sits where the input starts.
-            label = { CompositionLocalProvider(LocalLayoutDirection provides outer) { Text(label) } },
+            label = { CompositionLocalProvider(LocalLayoutDirection provides outer) { Text(requiredLabel(label, required && enabled)) } },
+            trailingIcon = trailing,
             placeholder = placeholder?.let { { Text(it) } },
             isError = error != null,
             // The error keeps the screen's direction, so a Hebrew message under a left-to-right field reads and aligns right to left.
