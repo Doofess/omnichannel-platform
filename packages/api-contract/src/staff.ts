@@ -73,6 +73,11 @@ export const CreateStaffBody = z.strictObject({
   roles: z.array(StaffRoleInput).min(1).max(8),
   name_he: PersonName.optional(),
   name_en: PersonName.optional(),
+  /**
+   * D500: confirms moving a live client of this branch with this phone to the staff pool. Without it, such a phone is
+   * 409 CLIENT_MOVE_CONFIRMATION_REQUIRED (the problem names the client) and nothing is written.
+   */
+  move_client: z.boolean().optional(),
 });
 export type CreateStaffBody = z.output<typeof CreateStaffBody>;
 
@@ -83,6 +88,8 @@ export const StaffRolesBody = z
     remove: z.array(StaffRoleInput).max(8),
     reason: REASON,
     expected_version: z.number().int().min(1),
+    /** D500: confirms the move of a live client of this branch with the person's phone when this adds their first role here. */
+    move_client: z.boolean().optional(),
   })
   .superRefine((body, ctx) => {
     if (body.add.length + body.remove.length === 0) {
@@ -127,6 +134,8 @@ export type UpdateStaffDetailsBody = z.output<typeof UpdateStaffDetailsBody>;
 export const SetStaffAccessBody = z.strictObject({
   access: z.enum(STAFF_ACCESS),
   expected_version: z.number().int().min(1),
+  /** D500: confirms the move of a live client of this branch with the person's phone when access is turned on. */
+  move_client: z.boolean().optional(),
 });
 export type SetStaffAccessBody = z.output<typeof SetStaffAccessBody>;
 

@@ -71,6 +71,9 @@ import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.LinkCoupleBody
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.MemberAssignedConsultant
+import dev.omni.pilot.api.model.MemberAssignedTrainer
+import dev.omni.pilot.api.model.RegisteredMember
 import dev.omni.pilot.api.model.MemberPhotoEntry
 import dev.omni.pilot.api.model.MonthlyReport
 import dev.omni.pilot.api.model.MoveBody
@@ -631,9 +634,25 @@ suspend fun ApiClient.extendPackageExpiry(
         mutation = m,
     )
 
-/** Registers a member's phone with the client number (D094, D286); answers the new Member (201). */
-suspend fun ApiClient.registerMember(branchId: String, role: ActingRole, body: RegisterMemberBody, m: Mutation): Member =
-    one("POST", branchPath(branchId, "/members"), Member.serializer(), body, RegisterMemberBody.serializer(), role = role, mutation = m)
+/**
+ * Registers a member's phone with the client number (D094, D286); answers the new Member (201), or the hidden card that came back
+ * for a number that returned from the staff pool (200, `restored` true, D500).
+ */
+suspend fun ApiClient.registerMember(branchId: String, role: ActingRole, body: RegisterMemberBody, m: Mutation): RegisteredMember =
+    one("POST", branchPath(branchId, "/members"), RegisteredMember.serializer(), body, RegisterMemberBody.serializer(), role = role, mutation = m)
+
+/** The [Member] inside a register answer (the two share every field; the answer adds `restored`). */
+fun RegisteredMember.toMember(): Member = Member(
+    id = id, branch_id = branch_id, display_name = display_name, form_of_address = form_of_address, phone_e164 = phone_e164,
+    client_number = client_number, active = active, membership_expires_on = membership_expires_on, membership_current = membership_current,
+    bookable = bookable, admission_state = admission_state,
+    assigned_trainer = assigned_trainer?.let { MemberAssignedTrainer(it.staff_id, it.display_name) },
+    credit = credit, couples_credit = couples_credit, counselling_credit = counselling_credit,
+    assigned_consultant = assigned_consultant?.let { MemberAssignedConsultant(it.staff_id, it.display_name) },
+    couple_id = couple_id, partner = partner, version = version, name_he = name_he, name_en = name_en,
+    trainee_colour = trainee_colour, couple_colour = couple_colour, gender = gender, age = age, birth_date = birth_date,
+    email = email, photo = photo,
+)
 
 suspend fun ApiClient.updateClientNumber(branchId: String, role: ActingRole, memberId: String, body: UpdateClientNumberBody, m: Mutation): Member =
     one("PATCH", memberPath(branchId, memberId, "/client-number"), Member.serializer(), body, UpdateClientNumberBody.serializer(), role = role, mutation = m)

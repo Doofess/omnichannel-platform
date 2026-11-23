@@ -283,4 +283,15 @@ class AuthRepositoryTest {
         type = "",
         expiresAt = kotlin.time.Instant.fromEpochSeconds(1_800_000_000),
     )
+
+    @Test fun `MEMBER_NOW_STAFF ends the session with the now-staff reason and the notice is consumed back to revoked`() {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "MEMBER_NOW_STAFF"))
+        assertTrue(repo.sessionEnded.value)
+        assertEquals(SessionEndReason.NowStaff, repo.endReason.value)
+        assertEquals(SessionStatus.NotAuthenticated, gateway.status.value)
+        repo.consumeSessionEnded()
+        assertFalse(repo.sessionEnded.value)
+        assertEquals(SessionEndReason.Revoked, repo.endReason.value)
+    }
 }

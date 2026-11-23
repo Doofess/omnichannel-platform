@@ -162,7 +162,7 @@ export async function requestFreeWorkout(
     select c.id::text as couple_id
     from app.member_records m
     left join app.couples c on c.id = m.couple_id and c.unlinked_at is null
-    where m.id = ${memberId}::uuid`);
+    where m.id = ${memberId}::uuid and m.hidden_at is null`);
   if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
   const coupleId = body.kind === 'couples' ? rows[0].couple_id : null;
   if (body.kind === 'couples' && coupleId === null) throw new DomainError('COUPLE_REQUIRED');

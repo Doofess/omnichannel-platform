@@ -49,5 +49,7 @@ export const Problem = z.looseObject({
   details: z.looseObject({ next_free_starts_at: z.string().nullable().optional() }).optional(),
   /** CONSULTANT_CONFIRMATION_REQUIRED: the member's assigned consultant. */
   assigned_consultant: z.object({ staff_id: z.string(), display_name: z.string() }).optional(),
+  /** CLIENT_MOVE_CONFIRMATION_REQUIRED (D500): the live client whose card would be hidden; `name` is in the actor's language. */
+  client: z.object({ member_id: z.string(), name: z.string(), workouts_left: z.number().int() }).optional(),
 });
 export type Problem = z.output<typeof Problem>;

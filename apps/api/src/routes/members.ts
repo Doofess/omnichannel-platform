@@ -33,7 +33,7 @@ import { listAssignments, reassignTrainer } from '../members/assignments.js';
 import { updateClientNumber } from '../members/client-number.js';
 import { listConsultantAssignments, reassignConsultant } from '../members/consultants.js';
 import { checkRawNames, updateMemberDetails, updateMemberNames } from '../members/names.js';
-import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
+import { assertNotHidden, createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { grantFreeWorkout } from '../sales/free-workout.js';
 import { memberPurchases } from '../sales/history.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
@@ -116,7 +116,7 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
                join app.workout_packages p
                  on p.organization_id = pm.organization_id and p.branch_id = pm.branch_id and p.member_id = pm.id
                where pm.organization_id = m.organization_id and pm.branch_id = m.branch_id
-                 and pm.couple_id = m.couple_id and pm.id <> m.id
+                 and pm.couple_id = m.couple_id and pm.id <> m.id and pm.hidden_at is null
                  and p.kind = 'couples' and p.used < p.count and (p.expires_on is null or p.expires_on >= ${day}::date))))`);
       }
       if (after !== null) where.push(sql`(app.shown_name(c.name_he, c.name_en), m.id) > (${after[0]!}::text, ${after[1]!}::uuid)`);
@@ -197,7 +197,8 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     const body = parseBody(raw, RegisterMemberBody);
     return runIdempotent(c, 'member.register', body, async (tx) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
-      return { status: 201, data: await registerMember(tx, actor, body, today) };
+      const registered = await registerMember(tx, actor, body, today);
+      return { status: registered.restored ? 200 : 201, data: registered };
     });
   });
 
@@ -408,6 +409,8 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     requirePermission(actor.role, 'members.sessions_revoke', 'STAFF_GRANT_REQUIRED');
     const body = parseBody(await jsonObject(c), RevokeSessionsBody);
     return runIdempotent(c, 'members.sessions_revoke', { member_id: id, ...body }, async (tx) => {
+      // D500: a hidden client card is out of every staff action; its account may now be a staff member's own sessions
+      await assertNotHidden(tx, id);
       const rows = await tx.execute<{ r: SessionsRevoked }>(
         sql`select app.member_sessions_revoke(${id}::uuid, ${body.reason}) as r`,
       );

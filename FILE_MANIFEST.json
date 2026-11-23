@@ -185,8 +185,8 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 30096,
-      "sha256": "04c70b7169f5ed73ffdaf5b97cc3b6a9e6bf64dc9c2890b62b0208d04235d744"
+      "bytes": 30365,
+      "sha256": "b9b51eb28aa1ac5f6793cc2fe47cd0f24effe29fe8b10c6ee2d79648c8c12e4e"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 47841,
-      "sha256": "ab09d85ab8b59bad8dff9c0074c80c0ffe59cf8c0108abffd35404f1e51f48ed"
+      "bytes": 49614,
+      "sha256": "3b6c4952139a818f7d0db48282f54a127118cbdc3b8ac892a0fc8b98e57eaec6"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 43686,
-      "sha256": "206f587e00de7bd1b034d7fa1aebcc7cab7f61a8f75ef6e8b13633a3e337274a"
+      "bytes": 47493,
+      "sha256": "bb3e7b8a10e44e6d8f6546cdfb523e3fce1623a363d59410137e80adf6de69bf"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 443100,
-      "sha256": "1f9d2aec07aa1a4d184eed1698d64f299e279344f6c7a16e9f0533d69921475e"
+      "bytes": 446342,
+      "sha256": "37e8366ffe037e980c2cad07d6f7fa7c23b2cadc2861cabb38fb044b43047ab7"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 94849,
-      "sha256": "749ea71de9a28c8bf3f7f4ba38776bae3deaf4198ba6e27da7c1aaf4054c285c"
+      "bytes": 95532,
+      "sha256": "cbb659d8f8ec9b4a6163fd31d5105a595d7c4f7e09e9c823a763ef0914307666"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 36098,
-      "sha256": "0f2ee585649d924d34e17dc02cc36ff671801c3177f6787bad0ea2571c2d8cfc"
+      "bytes": 36714,
+      "sha256": "91c96523ce4285bfd6355479d2a3c1a33f7bed761c24d028a20884544c0eb4a9"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 111585,
-      "sha256": "f963a98f2a1a3a066634bfeb5cf78a6d23b36a2e73e4941e82e36b14b558dd85"
+      "bytes": 112036,
+      "sha256": "4014aa26f5de1d003e80fc5c2f7a69c02a1ceefed8bd7d297330f461ffaed0ab"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 982888,
-      "sha256": "266f46197be2c4454141ac89a9f10ff36e9df1dae59cdb63e97c4993a0f4b9b6"
+      "bytes": 989309,
+      "sha256": "f2d8b8dadb5031dc612ea1ce73c04a1656e70288232e09069693cef2331314e1"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1570,13 +1570,13 @@
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 66133,
-      "sha256": "4941e5ae6d0d41c8461dd7dea49c3e43fb60f47daf5d4154bf1693373a71db6b"
+      "bytes": 67128,
+      "sha256": "c8b983d8293826ac76d8a9411f869e9504593d17bab77faeac01a76e006fecf4"
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 26596,
-      "sha256": "05376bd09cc206a8268ef9c782151ea0b63bd69ca0cc37e728050e89217b9196"
+      "bytes": 27013,
+      "sha256": "d81110394042949f1218010684219b6662d6d9ca4ce747fc4d9bc874a266122c"
     },
     {
       "path": "packages/strings/src/index.ts",
@@ -3375,13 +3375,18 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 20098,
-      "sha256": "75d0abb7e310c6962adde6d395048188ebb79408a661112d36802d878fe4ccac"
+      "bytes": 20219,
+      "sha256": "537d5c5f89646e83eaefdb98ca2683a40e3b09dda68a02c96293c78245856779"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
       "bytes": 19796,
       "sha256": "eabe78d18d89e0ab5968d03956b89e7b23078cdbe2f2e02f798089ff86341966"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-22-phone-pools-per-branch.md",
+      "bytes": 17912,
+      "sha256": "7b007a0b611b07009b46c7be8d694b1eff5961175b8810dbf6f4df4bdbc60b4c"
     }
   ]
 }

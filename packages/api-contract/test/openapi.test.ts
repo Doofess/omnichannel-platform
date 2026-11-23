@@ -127,6 +127,7 @@ describe('generated OpenAPI document', () => {
     const B = '/branches/{branch_id}';
     const expected: [string, string, string, string][] = [
       ['registerMember', 'post', `${B}/members`, '201'],
+      ['registerMember', 'post', `${B}/members`, '200'], // D500: a hidden card brought back
       ['updateClientNumber', 'patch', `${B}/members/{id}/client-number`, '200'],
       ['updateMemberNames', 'patch', `${B}/members/{id}/names`, '200'],
       ['updateMemberDetails', 'patch', `${B}/members/{id}/details`, '200'],

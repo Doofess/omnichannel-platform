@@ -10,4 +10,5 @@ data class CreateStaffBody(
     val roles: List<StaffRoleInput>,
     val name_he: String? = null,
     val name_en: String? = null,
+    val move_client: Boolean? = null,
 )

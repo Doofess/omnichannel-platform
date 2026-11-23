@@ -8,7 +8,7 @@ import { type Viewer } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { pgConstraint, pgSqlState } from '../http/problem.js';
 import { checkedNames } from './names.js';
-import { projectMember } from './project.js';
+import { loadMemberView, projectMember } from './project.js';
 
 /** The unique constraint on (organization, client number); a 23505 that names it is a taken number, not a taken phone. */
 export const CLIENT_NUMBER_KEY = 'customer_numbers_org_number_key';
@@ -31,7 +31,7 @@ export async function registerMember(
   actor: ActorContext,
   body: RegisterMemberBody,
   today: Temporal.PlainDate,
-): Promise<Member> {
+): Promise<Member & { restored: boolean }> {
   const org = actor.orgId;
   const branch = actor.branchId;
   if (org === undefined || branch === undefined) throw new DomainError('FORBIDDEN');
@@ -44,6 +44,19 @@ export async function registerMember(
   if (canRows[0]?.ok !== true) throw new DomainError('STAFF_GRANT_REQUIRED');
 
   await tx.execute(sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || ${body.phone_e164}::text, 0))`);
+
+  // D500: a phone whose client card was hidden when it went to staff gets that card back, as it was (the names typed on
+  // this form are ignored). The database refuses it with PHONE_IS_STAFF while the phone is still in the branch's staff
+  // pool; the card stays inactive until a manager turns it on, with its package expiry moved by the paused days.
+  const hidden = await tx.execute<{ id: string }>(sql`
+    select m.id::text as id from app.member_records m
+    where m.organization_id = ${org}::uuid and m.branch_id = ${branch}::uuid and m.phone_e164 = ${body.phone_e164}
+      and m.hidden_at is not null
+    limit 1`);
+  if (hidden[0] !== undefined) {
+    await tx.execute(sql`select app.member_restore(${hidden[0].id}::uuid)`);
+    return { ...(await loadMemberView(tx, actor, hidden[0].id, today)), restored: true };
+  }
 
   const customerId = randomUUID();
   const memberId = randomUUID();
@@ -104,7 +117,7 @@ export async function registerMember(
   );
   const shownName = shown!.n;
 
-  return projectMember(
+  const created = projectMember(
     {
       id: memberId,
       branch_id: branch,
@@ -141,4 +154,5 @@ export async function registerMember(
     null,
     { role: actor.role as Viewer['role'], accountId: actor.accountId, staffId, memberId: null },
   );
+  return { ...created, restored: false };
 }

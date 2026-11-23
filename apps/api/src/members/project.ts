@@ -172,7 +172,7 @@ export async function loadMemberViews(
   const viewerColumn = actor.role === 'member' ? sql`(select app.actor_member_id()::text)` : sql`(select app.actor_staff_id()::text)`;
   const rows = await timed('main', () => tx.execute<MemberCardRow & { viewer_id: string | null }>(sql`
     select ${MEMBER_COLUMNS}, ${viewerColumn} as viewer_id from ${MEMBER_FROM}
-    where ${where.length === 0 ? sql`true` : sql.join([...where], sql` and `)}
+    where m.hidden_at is null and ${where.length === 0 ? sql`true` : sql.join([...where], sql` and `)}
     ${tail}`));
   if (rows.length === 0) return [];
   const role = actor.role as Viewer['role'];
@@ -238,7 +238,7 @@ async function partnersOf(tx: Tx, viewer: Viewer, rows: readonly MemberCardRow[]
     join app.member_records p
       on p.organization_id = m.organization_id and p.branch_id = m.branch_id and p.couple_id = m.couple_id and p.id <> m.id
     join app.customers c on c.id = p.customer_id
-    where m.id in (${list})`);
+    where m.id in (${list}) and p.hidden_at is null`);
   for (const f of found) out.set(f.member_id, { member_id: f.partner_id, display_name: f.display_name });
   return out;
 }
@@ -311,7 +311,12 @@ async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDat
 }
 
 /** One member as the actor may see them; an id the actor may not see is NOT_FOUND. */
-export async function loadMemberView(tx: Tx, actor: ActorContext, memberId: string, today: Temporal.PlainDate): Promise<Member> {
+export async function loadMemberView(
+  tx: Tx,
+  actor: ActorContext,
+  memberId: string,
+  today: Temporal.PlainDate,
+): Promise<Member> {
   const [view] = await loadMemberViews(tx, actor, [sql`m.id = ${memberId}::uuid`], sql`limit 1`, today);
   if (view === undefined) throw new DomainError('NOT_FOUND');
   if (actor.role !== ROLE.trainer) return view;

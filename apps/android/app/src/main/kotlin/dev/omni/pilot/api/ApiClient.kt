@@ -180,6 +180,17 @@ class ApiClient(
         }
     }
 
+    private fun clientOf(raw: JsonElement?): ClientToMove? {
+        if (raw !is JsonObject) return null
+        return try {
+            OmniJson.json.decodeFromJsonElement(ProblemClient.serializer(), raw).let { ClientToMove(it.member_id, it.name, it.workouts_left) }
+        } catch (_: SerializationException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
     private fun problemOf(raw: Raw): ApiProblem {
         val parsed = try {
             OmniJson.json.decodeFromString(Problem.serializer(), raw.text)
@@ -199,6 +210,7 @@ class ApiClient(
                 assignedConsultant = assignedConsultantOf(parsed.assigned_consultant),
                 hasNextFreeStartsAt = parsed.details?.containsKey("next_free_starts_at") == true,
                 nextFreeStartsAt = (parsed.details?.get("next_free_starts_at") as? JsonPrimitive)?.takeIf { it.isString }?.content,
+                client = clientOf(parsed.client),
             )
         } else {
             ApiProblem(raw.status, "TEMPORARILY_UNAVAILABLE")

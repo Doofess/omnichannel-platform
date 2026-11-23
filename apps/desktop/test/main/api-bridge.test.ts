@@ -175,6 +175,13 @@ describe('api bridge: allowlist and problems', () => {
       expect(r).toMatchObject({ ok: false, problem: { assignedConsultant } });
     });
 
+    it('CLIENT_MOVE_CONFIRMATION_REQUIRED keeps the client (D500)', async () => {
+      const client = { member_id: 'm1', name: 'Dana Levi', workouts_left: 3 };
+      const r = await failWith({ status: 409, code: 'CLIENT_MOVE_CONFIRMATION_REQUIRED', message: 'm', client }).call('book', []);
+      expect(structuredClone(r)).toEqual(r);
+      expect(r).toMatchObject({ ok: false, problem: { code: 'CLIENT_MOVE_CONFIRMATION_REQUIRED', client } });
+    });
+
     it('a_problem_keeps_its_tries_left', async () => {
       const r = await failWith({ status: 401, code: 'PIN_INVALID', message: 'm', attemptsLeft: 2 }).call('book', []);
       expect(structuredClone(r)).toEqual(r);
@@ -186,7 +193,7 @@ describe('api bridge: allowlist and problems', () => {
     it('an undefined field is not a key', async () => {
       const r = await failWith({ status: 404, code: 'NOT_FOUND', message: 'm' }).call('book', []);
       if (r.ok || !('problem' in r)) throw new Error('expected a problem');
-      for (const key of ['overlapConfirmation', 'currentVersion', 'assignedConsultant', 'conflicts', 'retryAfterSeconds', 'requestId', 'attemptsLeft']) {
+      for (const key of ['overlapConfirmation', 'currentVersion', 'assignedConsultant', 'conflicts', 'retryAfterSeconds', 'requestId', 'attemptsLeft', 'client']) {
         expect(Object.keys(r.problem)).not.toContain(key);
       }
       expect(structuredClone(r)).toEqual(r);

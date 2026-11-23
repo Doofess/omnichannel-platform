@@ -5,6 +5,7 @@ import { hasPermission, requirePermission } from '../auth/permissions.js';
 import { currentTrainer, loadMember, loadViewer } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
+import { assertNotHidden } from '../members/packages.js';
 
 // Purchase history and monthly branch totals (plan 31, Task 6; D295). Both read `package_sales` only, so a later list
 // change never alters them. Every query names the organization and branch of the route context, not only the row policy.
@@ -43,6 +44,7 @@ async function assertMayReadPurchases(tx: Tx, actor: ActorContext, memberId: str
     if (viewer.staffId === null || (await currentTrainer(tx, memberId)) !== viewer.staffId) throw new DomainError('FORBIDDEN');
   }
   if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
+  await assertNotHidden(tx, memberId);
 }
 
 /** The member's sales, imports and free workouts, newest first, with the totals. A couples sale lists under both partners. */

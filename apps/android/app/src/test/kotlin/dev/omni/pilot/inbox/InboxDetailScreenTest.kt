@@ -142,15 +142,37 @@ class InboxDetailScreenTest {
         assertEquals("m1", opened)
     }
 
+    private fun stubCouple() = fake.on(
+        "GET", "/branches/b1/couples/c1",
+        Answer.ok(
+            """{"id":"c1","member_a":{"member_id":"m7","display_name":"Dana"},"member_b":{"member_id":"m8","display_name":"Lior"},""" +
+                """"linked_at":"2026-10-01T08:00:00.000Z","unlinked_at":null,"version":4}""",
+        ),
+    )
+
+    private fun memberJson(id: String) =
+        """{"id":"$id","branch_id":"b1","display_name":"Dana","form_of_address":"feminine","phone_e164":"+972501234567","active":true,""" +
+            """"membership_expires_on":null,"membership_current":true,"bookable":true,"admission_state":"registered","assigned_trainer":null,""" +
+            """"credit":null,"couples_credit":null,"counselling_credit":null,"assigned_consultant":null,"couple_id":null,"partner":null,"version":7}"""
+
+    // D500: the first partner's card may be hidden (its number moved to staff); the notice then opens the other partner.
+    @Test fun `a couple notice opens the second member when the first card is hidden`() {
+        fake.on("GET", path, item("couple", "c1"))
+        stubCouple()
+        fake.on("GET", "/branches/b1/members/m7", Answer.problem(404, "NOT_FOUND"))
+        var opened: String? = null
+        val staff = InboxDetailViewModel(fake.api, "b1", ActingRole.receptionist, "n1")
+        rule.setOmni { InboxDetailScreen(staff, onOpenHome = {}, onOpenMember = { opened = it }) }
+        rule.waitUntil(5_000) { shownTag("inbox-open-member") }
+        rule.onNodeWithTag("inbox-open-member").performClick()
+        rule.waitUntil(5_000) { opened != null }
+        assertEquals("m8", opened)
+    }
+
     @Test fun `a couple notice opens the first member for staff`() {
         fake.on("GET", path, item("couple", "c1"))
-        fake.on(
-            "GET", "/branches/b1/couples/c1",
-            Answer.ok(
-                """{"id":"c1","member_a":{"member_id":"m7","display_name":"Dana"},"member_b":{"member_id":"m8","display_name":"Lior"},""" +
-                    """"linked_at":"2026-10-01T08:00:00.000Z","unlinked_at":null,"version":4}""",
-            ),
-        )
+        stubCouple()
+        fake.on("GET", "/branches/b1/members/m7", Answer.ok(memberJson("m7")))
         var opened: String? = null
         val staff = InboxDetailViewModel(fake.api, "b1", ActingRole.receptionist, "n1")
         rule.setOmni { InboxDetailScreen(staff, onOpenHome = {}, onOpenMember = { opened = it }) }

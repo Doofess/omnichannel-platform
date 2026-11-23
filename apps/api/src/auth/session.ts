@@ -138,8 +138,12 @@ export async function resolveRequest(
  */
 async function roleRefusal(tx: Tx, role: BranchRole): Promise<ErrorCode | null> {
   if (role === 'member') {
-    const rows = await tx.execute<{ ok: boolean }>(sql`select app.actor_member_id() is not null as ok`);
-    return rows[0]?.ok === true ? null : 'ADMISSION_REQUIRED';
+    const rows = await tx.execute<{ ok: boolean; hidden: boolean }>(
+      sql`select app.actor_member_id() is not null as ok, app.actor_member_hidden() as hidden`,
+    );
+    if (rows[0]?.ok === true) return null;
+    // D500: the bound card was hidden when the number went to the branch's staff pool.
+    return rows[0]?.hidden === true ? 'MEMBER_NOW_STAFF' : 'ADMISSION_REQUIRED';
   }
   const allowed = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_has_role(${role}) as ok`);
   if (allowed[0]?.ok === true) return null;

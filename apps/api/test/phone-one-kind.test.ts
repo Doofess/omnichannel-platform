@@ -5,8 +5,9 @@ import { randomPhone, seedBranch, seedMember, seedStaff, type Actor } from '../.
 import { seedBookingWorld, type BookingWorld } from './support/booking.js';
 import { testApp, tokenFor } from './support/harness.js';
 
-// D473: a phone is a client's or a staff member's of an organization, never both. The database guard
-// (app.guard_phone_one_kind) answers 409 PHONE_IS_STAFF or PHONE_IS_CLIENT over HTTP, and the refused request writes nothing.
+// D473 as revised by D500: a phone is in a branch's member pool or its staff pool, never both. The database guard
+// (app.guard_phone_one_kind) answers 409 PHONE_IS_STAFF over HTTP, and the refused request writes nothing. A staff create
+// with a live client's phone asks for confirmation first (CLIENT_MOVE_CONFIRMATION_REQUIRED; phone-pools.test.ts moves it).
 
 const { app, db } = testApp({ now: () => new Date('2027-01-04T10:00:00Z') });
 let w: BookingWorld;
@@ -49,7 +50,11 @@ const count = async (query: PromiseLike<readonly Record<string, unknown>[]>): Pr
 describe('phone one kind over HTTP (D473)', () => {
   it('a receptionist registering a client with a staff member\'s phone gets 409 PHONE_IS_STAFF, and nothing is written', async () => {
     const phone = randomPhone();
-    await seedStaff(w.b.orgId, phone);
+    const staffId = await seedStaff(w.b.orgId, phone);
+    // in the branch's staff pool: a live grant here (a staff member with no grant in this branch is in no pool of it)
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${w.b.orgId}, ${w.b.branchId}, ${staffId}, 'trainer', true, true)`;
     const clientNumber = num();
     const customersBefore = await count(owner`select count(*)::int as n from app.customers where organization_id = ${w.b.orgId}`);
 
@@ -65,7 +70,7 @@ describe('phone one kind over HTTP (D473)', () => {
     expect(await count(owner`select count(*)::int as n from app.phone_registry where organization_id = ${w.b.orgId} and phone_e164 = ${phone}`)).toBe(0);
   });
 
-  it('a manager creating staff with a client\'s phone gets 409 PHONE_IS_CLIENT, and no staff row or grant is written', async () => {
+  it('a manager creating staff with a client\'s phone gets 409 CLIENT_MOVE_CONFIRMATION_REQUIRED, and no staff row or grant is written', async () => {
     const phone = randomPhone();
     await seedMember(w.b, { phone });
     const grantsBefore = await count(owner`select count(*)::int as n from app.staff_role_grants where organization_id = ${w.b.orgId}`);
@@ -73,7 +78,7 @@ describe('phone one kind over HTTP (D473)', () => {
 
     const res = await createStaff(phone);
     expect(res.status, JSON.stringify(res.body)).toBe(409);
-    expect(res.body['code']).toBe('PHONE_IS_CLIENT');
+    expect(res.body['code']).toBe('CLIENT_MOVE_CONFIRMATION_REQUIRED');
 
     expect(await count(owner`select count(*)::int as n from app.staff_members where organization_id = ${w.b.orgId} and phone_e164 = ${phone}`)).toBe(0);
     expect(await count(owner`select count(*)::int as n from app.staff_members where organization_id = ${w.b.orgId}`)).toBe(staffBefore);
@@ -86,7 +91,8 @@ describe('phone one kind over HTTP (D473)', () => {
     const detail = JSON.stringify([client.body, staff.body]);
     expect([client.status, staff.status].sort(), detail).toEqual([201, 409]);
     if (client.status === 201) {
-      expect(staff.body['code'], detail).toBe('PHONE_IS_CLIENT');
+      // the phone lock orders the two: the staff create then reads the committed client and asks for the move
+      expect(staff.body['code'], detail).toBe('CLIENT_MOVE_CONFIRMATION_REQUIRED');
     } else {
       expect(client.body['code'], detail).toBe('PHONE_IS_STAFF');
     }

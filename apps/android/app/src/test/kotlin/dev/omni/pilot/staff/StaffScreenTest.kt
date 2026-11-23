@@ -438,4 +438,104 @@ class StaffScreenTest {
         assertTrue(body, body.contains("\"gender\":\"male\"") && body.contains("\"birth_date\":\"1990-01-31\"") && body.contains("\"expected_version\":5"))
         assertTrue("no names call when the names did not change", fake.requestsTo("PATCH", "$STAFF/s2/names").isEmpty())
     }
+
+    // ---- D500: moving a client's number to staff ----
+
+    private val clientMove = Answer.problem(
+        409, "CLIENT_MOVE_CONFIRMATION_REQUIRED",
+        """"client":{"member_id":"m7","name":"Dana Levi","workouts_left":4}""",
+    )
+
+    @Test fun `a staff create answered CLIENT_MOVE shows the confirmation, Cancel keeps the form and Move to staff resends with move_client`() {
+        fake.on("GET", STAFF, list)
+        fake.on("POST", STAFF, clientMove, clientMove, Answer.ok(StaffFixtures.row("s5", 20, "Noa Levi", listOf("trainer"))))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-add") }
+        tap("staff-add")
+        rule.waitUntil(5_000) { exists("staff-dialog") }
+        type("staff-name-en", "Noa Levi")
+        type("staff-phone", "050-123 4567")
+        tap("staff-chip-trainer")
+        tap("staff-next")
+        rule.waitUntil(5_000) { exists("staff-summary") }
+        tap("staff-confirm")
+        rule.waitUntil(5_000) { exists("staff-move-dialog") }
+        assertTrue(within("staff-move-dialog", hebrew(K.STAFF_CLIENT_MOVE_TITLE, "name" to "Dana Levi")))
+        assertTrue(within("staff-move-dialog", hebrew(K.STAFF_CLIENT_MOVE_BODY, "count" to 4)))
+        assertEquals("nothing resent before the button", 1, fake.requestsTo("POST", STAFF).size)
+        tap("staff-move-cancel")
+        rule.waitUntil(5_000) { !exists("staff-move-dialog") }
+        // The form is back as typed.
+        assertTrue(exists("staff-phone"))
+        assertTrue(rule.onAllNodes(hasTestTag("staff-phone") and hasText("050-123 4567")).fetchSemanticsNodes().isNotEmpty())
+        tap("staff-next")
+        rule.waitUntil(5_000) { exists("staff-summary") }
+        tap("staff-confirm")
+        rule.waitUntil(5_000) { exists("staff-move-dialog") }
+        tap("staff-move-confirm")
+        rule.waitUntil(5_000) { !exists("staff-dialog") }
+        val sent = fake.requestsTo("POST", STAFF)
+        assertEquals(3, sent.size)
+        assertTrue(sent.last().body, sent.last().body.contains("\"move_client\":true"))
+        assertFalse(sent.first().body.contains("move_client"))
+    }
+
+    @Test fun `turning access on answered CLIENT_MOVE shows the same confirmation, and Move to staff sends ON with move_client`() {
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 4, access = "off")))
+        fake.on("PUT", accessUrl, clientMove, Answer.ok(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 5)))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-access-switch").assertIsOff().performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-move-dialog") }
+        assertTrue(within("staff-move-dialog", hebrew(K.STAFF_CLIENT_MOVE_TITLE, "name" to "Dana Levi")))
+        assertFalse("the access error line is not used for the question", exists("staff-access-error"))
+        assertEquals(1, fake.requestsTo("PUT", accessUrl).size)
+        tap("staff-move-confirm")
+        rule.waitUntil(5_000) { !exists("staff-move-dialog") && fake.requestsTo("PUT", accessUrl).size == 2 }
+        val sent = fake.requestsTo("PUT", accessUrl).last().body
+        assertTrue(sent, sent.contains("\"access\":\"on\"") && sent.contains("\"move_client\":true") && sent.contains("\"expected_version\":4"))
+    }
+
+    @Test fun `one frozen workout shows the singular move question`() {
+        val one = Answer.problem(
+            409, "CLIENT_MOVE_CONFIRMATION_REQUIRED",
+            """"client":{"member_id":"m7","name":"Dana Levi","workouts_left":1}""",
+        )
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 4, access = "off")))
+        fake.on("PUT", accessUrl, one)
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-access-switch").assertIsOff().performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-move-dialog") }
+        assertTrue(within("staff-move-dialog", hebrew(K.STAFF_CLIENT_MOVE_BODY_ONE)))
+        assertFalse(within("staff-move-dialog", hebrew(K.STAFF_CLIENT_MOVE_BODY, "count" to 1)))
+    }
+
+    @Test fun `a confirmed access-on retry answered CLIENT_MOVE again asks again naming the other client`() {
+        val other = Answer.problem(
+            409, "CLIENT_MOVE_CONFIRMATION_REQUIRED",
+            """"client":{"member_id":"m8","name":"Ron Katz","workouts_left":2}""",
+        )
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 4, access = "off")))
+        fake.on("PUT", accessUrl, clientMove, other)
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-access-switch").assertIsOff().performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-move-dialog") }
+        tap("staff-move-confirm")
+        rule.waitUntil(5_000) { fake.requestsTo("PUT", accessUrl).size == 2 && exists("staff-move-dialog") }
+        assertTrue(within("staff-move-dialog", hebrew(K.STAFF_CLIENT_MOVE_TITLE, "name" to "Ron Katz")))
+    }
+
+    @Test fun `cancelling the access-on move confirmation sends nothing more`() {
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), version = 4, access = "off")))
+        fake.on("PUT", accessUrl, clientMove)
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        inRow("s2", "staff-access-switch").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-move-dialog") }
+        tap("staff-move-cancel")
+        rule.waitUntil(5_000) { !exists("staff-move-dialog") }
+        assertEquals(1, fake.requestsTo("PUT", accessUrl).size)
+    }
 }

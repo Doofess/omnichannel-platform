@@ -7,7 +7,7 @@ import { loadMember, loadViewer, paginate, staffAccessOn } from '../booking/load
 import { mayHandleConsultants } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
-import { lockMember } from './packages.js';
+import { assertNotHidden, lockMember } from './packages.js';
 import { loadMemberView } from './project.js';
 
 // The member's assigned consultant (plan 21, ruling 6). It mirrors the trainer assignment (assignments.ts), minus the
@@ -122,6 +122,7 @@ export async function listConsultantAssignments(tx: Tx, actor: ActorContext, mem
   const viewer = await loadViewer(tx, actor);
   if (!mayHandleConsultants(viewer.role)) throw new DomainError('FORBIDDEN');
   if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
+  await assertNotHidden(tx, memberId); // D500: a hidden card is out of every staff read
   const rows = await tx.execute<ConsultantAssignment>(sql`
     select ca.id::text as id, ca.member_id::text as member_id, ca.consultant_staff_id::text as consultant_staff_id,
       coalesce((select app.shown_name(s.name_he, s.name_en) from app.staff_members s where s.id = ca.consultant_staff_id), '') as consultant_display_name,

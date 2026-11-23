@@ -161,7 +161,7 @@ export function bookingContactRoutes(deps: AppDeps): Hono<AppEnv> {
         invalid('member_id', 'Must be the session member.');
       }
       const m = await tx.execute<{ phone: string }>(
-        sql`select m.phone_e164 as phone from app.member_records m where m.id = ${memberId}::uuid`,
+        sql`select m.phone_e164 as phone from app.member_records m where m.id = ${memberId}::uuid and m.hidden_at is null`,
       );
       const phone = m[0]?.phone;
       if (phone === undefined) throw new DomainError('CONTACT_UNAVAILABLE');

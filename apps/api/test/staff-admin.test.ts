@@ -474,7 +474,7 @@ describe('POST /staff/{id}/roles', () => {
     }
   });
 
-  it("a revive whose phone became a client's while it waited answers PHONE_IS_CLIENT and changes nothing", async () => {
+  it("a revive whose phone became a client's while it waited asks for the move to staff (D500) and changes nothing", async () => {
     const s = await seedStaffActor(w.b, 'trainer', { write: true });
     await owner`update app.staff_members set state = 'disabled' where id = ${s.staffId!}`;
     await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${s.staffId!}`;
@@ -494,7 +494,8 @@ describe('POST /staff/{id}/roles', () => {
       await holder`insert into app.member_records (id, organization_id, branch_id, customer_id, phone_e164, active, workout_history_state)
         values (${randomUUID()}, ${w.b.orgId}, ${w.b.branchId}, ${customerId}, ${s.phone!}, true, 'none')`;
       await holder`commit`;
-      expectProblem(await call, 409, 'PHONE_IS_CLIENT');
+      // read after the phone lock: the client is seen, and the move needs the manager's confirmation
+      expectProblem(await call, 409, 'CLIENT_MOVE_CONFIRMATION_REQUIRED');
       expect(await staffRow(s.staffId!)).toEqual(before);
       expect(before['state']).toBe('disabled');
       expect(await liveRoles(s.staffId!)).toEqual([]);

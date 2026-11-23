@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
 import type { Tx } from '../db/client.js';
 
-// Who a notification can go to (§2.5, X8, X9). A member is a recipient whenever the member record exists in the branch:
+// Who a notification can go to (§2.5, X8, X9). A member is a recipient whenever the member record exists in the branch and is not hidden (D500):
 // the inbox is the member's, not the account's, so an unbound member still gets rows. `accountId` is what push needs
 // (Task 6): null when the binding is revoked or missing, or the account is not enabled. A staff member is a recipient
 // only while active and holding a live grant in the branch.
@@ -40,9 +40,10 @@ export async function resolveRecipient(
   /**
    * `grantOptional`: a staff member counts while their record is active, with or without a live grant (D314). The record
    * must still belong to `organizationId` and hold, or have held, a grant at this branch: a forged event cannot reach staff
-   * elsewhere.
+   * elsewhere. `includeHidden`: a member whose client card is hidden (D500) is resolved too. Only for the name and form
+   * that staff text speaks of: a hidden card is never a recipient, so a notice for the member must not pass this.
    */
-  opts: { grantOptional?: { organizationId: string } } = {},
+  opts: { grantOptional?: { organizationId: string }; includeHidden?: boolean } = {},
 ): Promise<Recipient | null> {
   if ('memberId' in who) {
     const rows = await tx.execute<Row>(sql`
@@ -56,7 +57,8 @@ export async function resolveRecipient(
         select x.account_id from app.member_auth_bindings x
         where x.member_id = m.id and x.revoked_at is null order by x.bound_at desc limit 1) b on true
       left join app.app_accounts a on a.id = b.account_id
-      where m.id = ${who.memberId}::uuid and m.branch_id = ${branchId}::uuid`);
+      where m.id = ${who.memberId}::uuid and m.branch_id = ${branchId}::uuid
+        and (${opts.includeHidden === true}::boolean or m.hidden_at is null)`);
     const r = rows[0];
     if (r === undefined) return null;
     return {

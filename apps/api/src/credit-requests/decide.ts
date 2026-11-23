@@ -178,7 +178,9 @@ async function approveNoCharge(
   const appt = appts[0];
   if (appt === undefined) throw new DomainError('INTERNAL_ERROR');
   const members = [appt.member_id, ...(appt.partner_member_id === null ? [] : [appt.partner_member_id])].sort(compareIds);
-  for (const memberId of members) await lockMember(tx, memberId);
+  // D500: a cancelled workout returns to the package of a hidden (frozen) card too: the card stays hidden, nothing new is
+  // credited and the member is not told (a hidden card is no recipient).
+  for (const memberId of members) await lockMember(tx, memberId, true);
 
   const entries = await tx.execute<{ id: string; member_id: string; package_id: string }>(sql`
     select l.id::text as id, l.member_id::text as member_id, l.package_id::text as package_id

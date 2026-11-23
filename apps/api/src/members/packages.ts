@@ -68,9 +68,10 @@ export async function selectPackage(tx: Tx, id: string): Promise<PackageRow | un
 // ------------------------------------------------------------------------------------------------------ locks
 
 /** Step 1 of the lock order. A member the actor cannot see is NOT_FOUND. Returns the member's version. */
-export async function lockMember(tx: Tx, memberId: string): Promise<number> {
+export async function lockMember(tx: Tx, memberId: string, allowHidden = false): Promise<number> {
   const rows = await tx.execute<{ version: number }>(sql`
-    select m.version::int as version from app.member_records m where m.id = ${memberId}::uuid for update`);
+    select m.version::int as version from app.member_records m
+    where m.id = ${memberId}::uuid and (${allowHidden} or m.hidden_at is null) for update`);
   if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
   return rows[0].version;
 }
@@ -80,15 +81,24 @@ export async function livePartnerOf(tx: Tx, memberId: string): Promise<string | 
   const rows = await tx.execute<{ partner: string | null }>(sql`
     select (select case when c.member_a = m.id then c.member_b else c.member_a end::text
               from app.couples c where c.id = m.couple_id and c.unlinked_at is null) as partner
-    from app.member_records m where m.id = ${memberId}::uuid`);
+    from app.member_records m where m.id = ${memberId}::uuid and m.hidden_at is null`);
   if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
   return rows[0].partner;
 }
 
-/** Both partners' member rows FOR UPDATE, one at a time in ascending id order. Returns each member's version. */
-export async function lockMemberPair(tx: Tx, ids: readonly [string, string]): Promise<Map<string, number>> {
+/**
+ * Both partners' member rows FOR UPDATE, one at a time in ascending id order. Returns each member's version. The first
+ * id is the member the actor acts on and must be visible (NOT_FOUND when hidden). The second is its partner: a hidden
+ * card (D500) is NOT_FOUND too unless the caller passes `allowHiddenPartner`, which keeps a pair write whole without
+ * showing the card. The strict lock is the default, so a new caller has to ask for the allowance.
+ */
+export async function lockMemberPair(
+  tx: Tx,
+  ids: readonly [string, string],
+  allowHiddenPartner = false,
+): Promise<Map<string, number>> {
   const out = new Map<string, number>();
-  for (const id of [...ids].sort()) out.set(id, await lockMember(tx, id));
+  for (const id of [...ids].sort()) out.set(id, await lockMember(tx, id, allowHiddenPartner && id !== ids[0]));
   return out;
 }
 
@@ -160,9 +170,12 @@ export async function lockCouplePair(
 ): Promise<{ partnerId: string; coupleId: string }> {
   const partnerId = await livePartnerOf(tx, memberId);
   if (partnerId === null) throw new DomainError('COUPLE_REQUIRED');
-  const versions = await lockMemberPair(tx, [memberId, partnerId]);
+  // the partner's card may be hidden (D500): it is locked all the same, and refused as COUPLE_REQUIRED just below
+  const versions = await lockMemberPair(tx, [memberId, partnerId], true);
   // the link may have changed before the locks were taken
   if ((await livePartnerOf(tx, memberId)) !== partnerId) throw new DomainError('COUPLE_REQUIRED');
+  // D500: a hidden card is frozen, so a couples sale or free workout (which credits both partners) needs both cards live
+  await assertNotHidden(tx, partnerId, 'COUPLE_REQUIRED');
   if (expectedVersion !== undefined && versions.get(memberId) !== expectedVersion) throw new DomainError('VERSION_CONFLICT');
   await shareCouples(tx, [memberId, partnerId]);
   await lockPackagesOf(tx, [memberId, partnerId]);
@@ -492,7 +505,7 @@ export async function extendExpiry(
   } else {
     if (peek[0]?.sibling_member == null) throw new DomainError('INTERNAL_ERROR');
     const pair: [string, string] = [memberId, peek[0].sibling_member];
-    await lockMemberPair(tx, pair);
+    await lockMemberPair(tx, pair, true); // D500: the sibling's card may be hidden; its package row still moves with this one
     await shareCouples(tx, pair);
     ids = await lockPackagesOf(tx, pair);
   }
@@ -531,6 +544,14 @@ export async function extendExpiry(
 
 // ------------------------------------------------------------------------------------------------------- reads
 
+/** D500: a hidden client card is out of every staff read; its packages are frozen, not shown. */
+export async function assertNotHidden(tx: Tx, memberId: string, code: 'NOT_FOUND' | 'COUPLE_REQUIRED' = 'NOT_FOUND'): Promise<void> {
+  const rows = await tx.execute<{ hidden: boolean }>(
+    sql`select hidden_at is not null as hidden from app.member_records where id = ${memberId}::uuid`,
+  );
+  if (rows[0]?.hidden === true) throw new DomainError(code);
+}
+
 /**
  * Who reads a member's packages and credits (D133): the member themself, the member's current trainer, consultants
  * and managers, and (plan 21, ruling 4) receptionists, who read counselling entries only (the row policies narrow them).
@@ -548,6 +569,7 @@ async function assertMayRead(
     return { reader: 'member', hideCounselling: false };
   }
   if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
+  await assertNotHidden(tx, memberId);
   if (viewer.role === ROLE.trainer) {
     if (viewer.staffId !== null && (await currentTrainer(tx, memberId)) === viewer.staffId) {
       return { reader: 'staff', hideCounselling: true };

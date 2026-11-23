@@ -41,14 +41,14 @@ type LockedMember = {
   membership_expires_on: string | null;
 };
 
-/** Both members FOR UPDATE, one at a time in ascending id order. An id the actor cannot see is NOT_FOUND. */
-async function lockMembers(tx: Tx, ids: readonly string[]): Promise<Map<string, LockedMember>> {
+/** Both members FOR UPDATE, one at a time in ascending id order. An id the actor cannot see is NOT_FOUND (a hidden card too, unless `allowHidden`). */
+async function lockMembers(tx: Tx, ids: readonly string[], allowHidden = false): Promise<Map<string, LockedMember>> {
   const out = new Map<string, LockedMember>();
   for (const id of [...ids].sort()) {
     const rows = await tx.execute<LockedMember>(sql`
       select m.id::text as id, m.version::int as version, m.admission_state, m.couple_id::text as couple_id,
              m.active, m.membership_expires_on::text as membership_expires_on
-      from app.member_records m where m.id = ${id}::uuid for update`);
+      from app.member_records m where m.id = ${id}::uuid and (${allowHidden} or m.hidden_at is null) for update`);
     if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
     out.set(id, rows[0]);
   }
@@ -205,7 +205,7 @@ export async function linkCouple(
 /**
  * Ends a live couple: refused while a confirmed couples session starts in the future. Both members' links are cleared and
  * both versions move. Repeating an unlink of an already unlinked couple changes nothing and returns it as it is.
- * The Members come back in ascending id order.
+ * The Members come back in ascending id order; a hidden card (D500) is left out, so one or two come back.
  */
 export async function unlinkCouple(
   tx: Tx,
@@ -221,7 +221,16 @@ export async function unlinkCouple(
     select c.member_a::text as member_a, c.member_b::text as member_b from app.couples c where c.id = ${coupleId}::uuid`);
   if (peek[0] === undefined) throw new DomainError('NOT_FOUND');
   const { member_a: memberA, member_b: memberB } = peek[0];
-  await lockMembers(tx, [memberA, memberB]);
+  // D500: a couple with a hidden partner can still be unlinked, so the visible partner is released
+  await lockMembers(tx, [memberA, memberB], true);
+  // D500: only a visible card is shown or acted for. A couple whose two cards are both hidden is out of reach (NOT_FOUND),
+  // before any write and on a repeat too.
+  const visible = (
+    await tx.execute<{ id: string }>(sql`
+      select m.id::text as id from app.member_records m
+      where m.id in (${memberA}::uuid, ${memberB}::uuid) and m.hidden_at is null order by m.id`)
+  ).map((r) => r.id);
+  if (visible.length === 0) throw new DomainError('NOT_FOUND');
   const rows = await tx.execute<{ version: number; unlinked: boolean }>(sql`
     select c.version::int as version, c.unlinked_at is not null as unlinked
     from app.couples c where c.id = ${coupleId}::uuid for update`);
@@ -230,7 +239,8 @@ export async function unlinkCouple(
 
   const done = async (): Promise<CoupleResult> => ({
     couple: await loadCouple(tx, actor, coupleId),
-    members: [await loadMemberView(tx, actor, memberA, today), await loadMemberView(tx, actor, memberB, today)],
+    // D500: the visible card only; a hidden partner's card is never returned
+    members: await Promise.all(visible.map((id) => loadMemberView(tx, actor, id, today))),
   });
   if (current.unlinked) return done();
   if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
@@ -307,9 +317,12 @@ export async function loadCouple(tx: Tx, actor: ActorContext, coupleId: string):
     names.set(viewer.memberId, own[0].display_name);
     names.set(partner.member_id, partner.display_name);
   } else {
-    const found = await tx.execute<{ id: string; display_name: string }>(sql`
-      select m.id::text as id, app.shown_name(cu.name_he, cu.name_en) as display_name from app.member_records m join app.customers cu on cu.id = m.customer_id
+    // D500: the names stay (the unlink windows need the version), but a couple with no visible card is out of every staff read
+    const found = await tx.execute<{ id: string; display_name: string; hidden: boolean }>(sql`
+      select m.id::text as id, app.shown_name(cu.name_he, cu.name_en) as display_name, m.hidden_at is not null as hidden
+      from app.member_records m join app.customers cu on cu.id = m.customer_id
       where m.id in (${row.member_a}::uuid, ${row.member_b}::uuid)`);
+    if (found.length > 0 && found.every((f) => f.hidden)) throw new DomainError('NOT_FOUND');
     for (const f of found) names.set(f.id, f.display_name);
   }
   const a = names.get(row.member_a);

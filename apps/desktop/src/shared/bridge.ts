@@ -165,6 +165,8 @@ export type BridgeProblem = {
   currentVersion?: number;
   /** CONSULTANT_CONFIRMATION_REQUIRED: the member's assigned consultant. */
   assignedConsultant?: { staff_id: string; display_name: string };
+  /** CLIENT_MOVE_CONFIRMATION_REQUIRED (D500): the live client whose card the write would hide; send the write again with move_client to go on. */
+  client?: { member_id: string; name: string; workouts_left: number };
   /** A wrong PIN or code: how many tries are left (0 = none). */
   attemptsLeft?: number;
   /** SLOT_UNAVAILABLE on a tour: the giver's first free start that day (an instant), or null when none is free. */

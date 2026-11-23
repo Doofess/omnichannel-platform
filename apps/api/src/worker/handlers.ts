@@ -146,7 +146,8 @@ async function subjectNames(
 ): Promise<SpokenName | null> {
   let joined: SpokenName | null = null;
   for (const id of participants(appt)) {
-    const r = await resolveRecipient(tx, { memberId: id }, branchId);
+    // D500: staff text still names a member whose card is hidden; their kept appointments stay in the staff's work
+    const r = await resolveRecipient(tx, { memberId: id }, branchId, { includeHidden: true });
     if (r === null) return null;
     joined = joined === null ? r.name : joinNames(joined, r.name);
   }
@@ -524,10 +525,15 @@ const reminderDue: Handler = async (ctx) => {
   if (reminderVerdict({ deliverAfter, appointmentVersion: job.appointment_version }, appt, now) !== 'emit') return;
 
   const memberIds = appt.partnerMemberId === null ? [appt.memberId] : [appt.memberId, appt.partnerMemberId];
+  // `members` are who the reminder goes to (a hidden card is none, D500); `names` are who the provider's reminder names,
+  // a hidden card included, because its kept appointment is still the provider's work
   const members: Recipient[] = [];
+  const names: SpokenName[] = [];
   for (const id of memberIds) {
     const r = await resolveRecipient(tx, { memberId: id }, event.branchId);
     if (r !== null) members.push(r);
+    const named = r ?? (await resolveRecipient(tx, { memberId: id }, event.branchId, { includeHidden: true }));
+    if (named !== null) names.push(named.name);
   }
   const provider = await resolveRecipient(tx, { staffId: appt.providerStaffId }, event.branchId);
   const give = async (to: Recipient, counterpart: SpokenName): Promise<void> => {
@@ -547,7 +553,7 @@ const reminderDue: Handler = async (ctx) => {
   // both names.
   const providerName = await staffName(tx, appt.providerStaffId);
   for (const member of members) if (mayReceive(member)) await give(member, providerName);
-  if (mayReceive(provider) && members.length === memberIds.length) await give(provider, members.map((m) => m.name).reduce(joinNames));
+  if (mayReceive(provider) && names.length === memberIds.length) await give(provider, names.reduce(joinNames));
 };
 
 /**

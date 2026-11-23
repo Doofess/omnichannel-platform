@@ -9,6 +9,7 @@ import dev.omni.pilot.api.model.ActivityBody
 import dev.omni.pilot.api.model.Gender
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.RegisterMemberBody
+import dev.omni.pilot.api.toMember
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.registerMember
 import dev.omni.pilot.api.setMemberActivity
@@ -42,7 +43,8 @@ import kotlinx.coroutines.launch
  * and [emailError] their `details.*Invalid` keys. [confirming] is the second step. [error] is an errorRef shown as a banner. [registered] is the
  * member once the register write was answered: from then on register is never sent again. [activationFailed] says the
  * registration is saved but the follow-up activation was not done. [existing] is the duplicate-phone state (the window
- * offers the member already registered), [existingNotFound] says that member could not be listed.
+ * offers the member already registered), [existingNotFound] says that member could not be listed. [restored] says the register
+ * answer was the hidden earlier card of a number that came back from the staff pool (D500), not a new one.
  */
 data class RegisterMemberState(
     val nameHe: String = "",
@@ -67,6 +69,7 @@ data class RegisterMemberState(
     val activationFailed: Boolean = false,
     val existing: Boolean = false,
     val existingNotFound: Boolean = false,
+    val restored: Boolean = false,
 ) {
     /** The name the confirmation shows: the viewer's language, the other one when that is empty. */
     fun shownName(lang: Lang): String = shownName(nameHe, nameEn, lang)
@@ -128,7 +131,7 @@ class RegisterMemberModel(
         prepare = ::prepareRegister,
         send = { body, key ->
             val answered = api.registerMember(acting.branchId, acting.role, body, Mutation(key))
-            _state.update { it.copy(registered = answered) }
+            _state.update { it.copy(registered = answered.toMember(), restored = answered.restored) }
         },
         onError = ::registerFailed,
         newKey = newKey,
@@ -307,7 +310,14 @@ class RegisterMemberModel(
             null
         }
         // The note shows as the window closes, so a slow read cannot use up its time behind the window.
-        Feedback.show(if (activate) K.FEEDBACK_MEMBER_REGISTERED_ACTIVE else K.FEEDBACK_MEMBER_REGISTERED)
+        // A returned card stays inactive until a manager turns it on (D500): the note says so, unless it was just activated.
+        Feedback.show(
+            when {
+                activate -> K.FEEDBACK_MEMBER_REGISTERED_ACTIVE
+                _state.value.restored -> K.MEMBERS_RESTORED
+                else -> K.FEEDBACK_MEMBER_REGISTERED
+            },
+        )
         if (fresh != null) _open.value = fresh else _closed.value = true
     }
 

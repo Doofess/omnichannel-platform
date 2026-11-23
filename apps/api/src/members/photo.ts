@@ -33,7 +33,7 @@ async function ownMemberId(tx: Tx, actor: ActorContext): Promise<string> {
 async function slotOf(tx: Tx, memberId: string): Promise<Slot> {
   const rows = await tx.execute<Slot>(sql`
     select m.id::text as member_id, m.version::int as version, m.photo_media_id::text as photo
-    from app.member_records m where m.id = ${memberId}::uuid`);
+    from app.member_records m where m.id = ${memberId}::uuid and m.hidden_at is null`);
   const slot = rows[0];
   if (slot === undefined) throw new DomainError('NOT_FOUND');
   return slot;
@@ -104,7 +104,7 @@ export async function photoRows(tx: Tx, memberIds: readonly string[]): Promise<P
     from app.member_records m
     join app.media_objects o on o.id = m.photo_media_id and o.state = 'attached'
     left join app.media_objects s on s.id = o.small_media_id and s.state = 'attached'
-    where m.id in (${list})`);
+    where m.id in (${list}) and m.hidden_at is null`);
   return rows.map(({ member_id, ...row }) => ({ member_id, row }));
 }
 

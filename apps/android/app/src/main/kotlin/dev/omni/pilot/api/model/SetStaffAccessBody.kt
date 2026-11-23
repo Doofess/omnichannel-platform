@@ -7,4 +7,5 @@ import kotlinx.serialization.Serializable
 data class SetStaffAccessBody(
     val access: Access,
     val expected_version: Int,
+    val move_client: Boolean? = null,
 )

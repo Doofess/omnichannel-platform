@@ -3602,7 +3602,7 @@
       },
       "post": {
         "operationId": "registerMember",
-        "summary": "Register a member; the membership starts inactive (staff)",
+        "summary": "Register a member; the membership starts inactive (staff). A phone with a hidden client card of this branch brings it back and answers 200 with restored true (D500)",
         "security": [
           {
             "bearer": []
@@ -3638,6 +3638,31 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RegisteredMember"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "201": {
             "description": "Success",
             "content": {
@@ -3650,7 +3675,7 @@
                   ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/Member"
+                      "$ref": "#/components/schemas/RegisteredMember"
                     },
                     "operation_id": {
                       "type": "string"
@@ -9360,18 +9385,12 @@
             "$ref": "#/components/schemas/Couple"
           },
           "members": {
+            "minItems": 1,
+            "maxItems": 2,
             "type": "array",
-            "prefixItems": [
-              {
-                "$ref": "#/components/schemas/Member"
-              },
-              {
-                "$ref": "#/components/schemas/Member"
-              }
-            ],
-            "items": false,
-            "minItems": 2,
-            "maxItems": 2
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            }
           }
         },
         "required": [
@@ -9595,6 +9614,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120
+          },
+          "move_client": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -11963,6 +11985,25 @@
               "staff_id",
               "display_name"
             ]
+          },
+          "client": {
+            "type": "object",
+            "properties": {
+              "member_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "workouts_left": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "member_id",
+              "name",
+              "workouts_left"
+            ]
           }
         },
         "required": [
@@ -12434,6 +12475,216 @@
         ],
         "additionalProperties": false
       },
+      "RegisteredMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "branch_id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "form_of_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone_e164": {
+            "type": "string"
+          },
+          "client_number": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "membership_expires_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "membership_current": {
+            "type": "boolean"
+          },
+          "bookable": {
+            "type": "boolean"
+          },
+          "admission_state": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "revoked"
+            ],
+            "x-open-enum": true
+          },
+          "assigned_trainer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "staff_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "staff_id",
+                  "display_name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "couples_credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counselling_credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assigned_consultant": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "staff_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "staff_id",
+                  "display_name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "couple_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CouplePartner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "name_he": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "trainee_colour": {
+            "$ref": "#/components/schemas/TraineeColour"
+          },
+          "couple_colour": {
+            "$ref": "#/components/schemas/TraineeColour"
+          },
+          "gender": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birth_date": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberPhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "branch_id",
+          "display_name",
+          "form_of_address",
+          "phone_e164",
+          "active",
+          "membership_expires_on",
+          "membership_current",
+          "bookable",
+          "admission_state",
+          "assigned_trainer",
+          "credit",
+          "couples_credit",
+          "counselling_credit",
+          "assigned_consultant",
+          "couple_id",
+          "partner",
+          "version",
+          "restored"
+        ]
+      },
       "RejectCreditRequestBody": {
         "type": "object",
         "properties": {
@@ -12620,6 +12871,9 @@
           "expected_version": {
             "type": "integer",
             "minimum": 1
+          },
+          "move_client": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -13017,6 +13271,9 @@
           "expected_version": {
             "type": "integer",
             "minimum": 1
+          },
+          "move_client": {
+            "type": "boolean"
           }
         },
         "required": [

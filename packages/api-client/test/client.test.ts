@@ -886,8 +886,42 @@ describe('appointment action client (plan 19)', () => {
     expect(headers(calls2[0]!).get('x-acting-role')).toBe('manager');
   });
 
+  it('registerMember returns the card with restored (D500): true when a hidden client card came back', async () => {
+    const { client } = setup(() => wrap({ ...memberCard, restored: true }, 200));
+    const card = await client.registerMember('b1', { display_name: 'N', phone_e164: '+972521234567', client_number: '12345' }, 'receptionist');
+    expect(card.restored).toBe(true);
+    expect(card.id).toBe(memberCard.id);
+  });
+
+  it('a staff write the client move has to confirm carries the client of CLIENT_MOVE_CONFIRMATION_REQUIRED (D500)', async () => {
+    const { client } = setup(() =>
+      json(
+        {
+          type: 't', title: 'x', status: 409, code: 'CLIENT_MOVE_CONFIRMATION_REQUIRED', detail: 'd', request_id: 'r',
+          client: { member_id: 'm9', name: 'Dana', workouts_left: 3 },
+        },
+        409,
+      ),
+    );
+    const e = await client
+      .createStaff('b1', { phone_e164: '+972501234567', roles: ['trainer'] }, 'manager')
+      .catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiProblem);
+    expect((e as ApiProblem).code).toBe('CLIENT_MOVE_CONFIRMATION_REQUIRED');
+    expect((e as ApiProblem).client).toEqual({ member_id: 'm9', name: 'Dana', workouts_left: 3 });
+  });
+
+  it('createStaff, setStaffAccess and changeStaffRoles send move_client when given (D500)', async () => {
+    const row = { staff_id: 's1', staff_number: 1, display_name: 'A', phone_e164: null, state: 'active', roles: ['trainer'], version: 1 };
+    const { client, calls } = setup(() => wrap(row));
+    await client.createStaff('b1', { phone_e164: '+972501234567', roles: ['trainer'], move_client: true }, 'manager');
+    await client.setStaffAccess('b1', 's1', { access: 'on', expected_version: 2, move_client: true }, 'manager');
+    await client.changeStaffRoles('b1', 's1', { add: ['trainer'], remove: [], reason: 'r', expected_version: 1, move_client: true }, 'manager');
+    expect(calls.map((c) => JSON.parse(c.init.body as string).move_client)).toEqual([true, true, true]);
+  });
+
   it('the member administration writes send the method, path, body and key (plan 38)', async () => {
-    const { client, calls } = setup(() => wrap(memberCard));
+    const { client, calls } = setup(() => wrap({ ...memberCard, restored: false }));
     const k = (i: number) => ({ idempotencyKey: `k${i}` });
     await client.registerMember('b1', { display_name: 'N', phone_e164: '+972521234567', client_number: '12345' }, 'receptionist', k(1));
     await client.updateClientNumber('b1', 'm1', { client_number: '23456', reason: 'r', expected_member_version: 2 }, 'manager', k(2));

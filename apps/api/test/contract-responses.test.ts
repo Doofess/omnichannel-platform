@@ -77,6 +77,9 @@ const strict = {
   creditEntry: CreditEntry.extend({ actor: CreditEntry.shape.actor.unwrap().strict().optional() }).strict(),
 };
 
+/** The register response (D500): the Member and `restored`. */
+const strictRegistered = strict.member.extend({ restored: z.boolean() }).strict();
+
 async function send(
   method: string,
   path: string,
@@ -254,9 +257,29 @@ describe('member routes', () => {
     const created = await parsed(
       await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone, client_number }, { role: 'manager' }),
       201,
-      Ok(strict.member),
+      Ok(strictRegistered),
     );
     expect(created.data).toMatchObject({ active: false, bookable: false, phone_e164: phone, client_number });
+    // D500: the same phone with a hidden client card of the branch brings the card back: 200, restored true
+    const moved = await parsed(
+      await send('POST', `/branches/${b.branchId}/staff`, mgr, { phone_e164: phone, roles: ['trainer'], move_client: true }, { role: 'manager' }),
+      201,
+      Ok(z.object({ staff_id: z.string(), version: z.number() }).passthrough()),
+    );
+    const off = await send(
+      'PUT',
+      `/branches/${b.branchId}/staff/${moved.data.staff_id}/access`,
+      mgr,
+      { access: 'off', expected_version: moved.data.version },
+      { role: 'manager' },
+    );
+    expect(off.status, await off.clone().text()).toBe(200);
+    const restoredCard = await parsed(
+      await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone, client_number: String(Number(client_number) + 1) }, { role: 'manager' }),
+      200,
+      Ok(strictRegistered),
+    );
+    expect(restoredCard.data).toMatchObject({ id: created.data.id, restored: true, active: false, phone_e164: phone });
     await invalid(await send('POST', base, mgr, { display_name: 'Dana', phone_e164: '0501', client_number }, { role: 'manager' }), 'PHONE_INVALID');
     await invalid(await send('POST', base, mgr, { display_name: '', phone_e164: phone, client_number }, { role: 'manager' }));
     await invalid(await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone, client_number: '12' }, { role: 'manager' }), 'CLIENT_NUMBER_INVALID');

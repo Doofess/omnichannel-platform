@@ -7162,3 +7162,64 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #182, branch `feat/staff-branch-access`.
+
+## November 23, 2026 — Claude — S02 (D500): phone pools per branch
+
+**Changed**
+- Database (`supabase/migrations/20261122000400_phone_pools_per_branch.sql`, `tests/integration/db/phone-pools.test.ts`; the D473 tests in `phone-one-kind`, `account-recovery` and `import-validate` keep their intent and now use branch scope):
+  - The D473 phone guard works per branch. A number is in a branch's member pool (a live card that is not hidden) or its staff pool (a staff row that is not disabled, with a live grant there and access on), never both. The guard fires on member rows, staff rows, grants and the D499 access-off rows. It takes the phone lock and reads the phone again after the lock.
+  - New columns `member_records.hidden_at` and `hidden_staff_id`. Only `app.member_hide_for_staff` and `app.member_restore` write them; a guard refuses a direct write by `app_api`.
+    - Hiding needs the staff member's phone to match the card. It turns the card inactive and writes an audit row (`member.hidden_for_staff`).
+    - Restoring moves every package that expires on or after the hide date by the hidden days (Asia/Jerusalem dates). A couples purchase moves as a whole, and overlapping pauses count once. It writes an audit row (`member.restored`).
+  - A hidden card is left out of `actor_member_id`, sign-in eligibility, `me_branches`, `admit_account` (it answers `pending`), the desk sign-in steps (requests, approve, bind), `member_partner`, `set_my_details`, `set_my_contact` and `me_details`. Import collisions count only the branch's own staff pool.
+- API (`apps/api/src`), contract and client:
+  - Moving a number to staff:
+    - Staff create, turning access on and a role change that adds the first grant take `move_client`.
+    - Without it, a live client of the branch answers 409 `CLIENT_MOVE_CONFIRMATION_REQUIRED` with `client {member_id, name, workouts_left}` and writes nothing. `workouts_left` counts workout packages only.
+  - Registration and requests on a hidden card:
+    - Registering a number brings back its hidden card: 200 with `restored: true`. A new card is 201 with `restored: false`, and both answers are in the OpenAPI document.
+    - A member's own request on a hidden card answers 403 `MEMBER_NOW_STAFF`.
+  - Every member read or write answers NOT_FOUND for a hidden card: card, packages, purchases, photo, status, client number, couples, credit requests, both assignment histories, sessions revoke and colours. `with_workouts` leaves out a hidden partner.
+  - A hidden card's kept appointments:
+    - Staff can still move or cancel them.
+    - A no-charge return goes to the frozen package, while a free workout for a hidden card is refused.
+    - Member notices and reminders are dropped when they are sent; staff notices still go.
+  - The unlink answer lists only visible cards (`CoupleResult.members` holds one or two cards).
+  - `packages/api-client`: `registerMember` returns `RegisteredMember`, and `ApiProblem` carries `client`.
+- Strings: `staff.clientMove.title`, `.body`, `.bodyOne` and `.confirm`, `auth.sessionEnded.nowStaff`, `members.restored`, and the two error codes. The Hebrew says מתאמן, as the member screens do.
+- Android: the move question (adding staff, changing roles, turning access on) sends again with `move_client`. `MEMBER_NOW_STAFF` ends the session with the now-staff line on the phone screen. A registration that brings a card back shows the `members.restored` note.
+- Windows: the same move question in the staff window, on the Staff page's access switch and in role changes, and the restored note on registration. The bridge passes `problem.client` on.
+- Docs: `API.md`, `DATABASE.md`, `PERMISSIONS.md`, `FRONTEND_PLAN.md`, `STATUS.md`, the slice plan's S02 row, D473 marked as revised by D500, and the D500 rulings.
+
+**Decision source**
+- D500: the user's words and the planning answers (2026-11-22). The Hebrew word מתאמן is the user's choice of 2026-11-23 (AskUserQuestion).
+- Claude's rulings, recorded in the D500 row:
+  - A couples purchase pauses as a whole.
+  - A no-charge return goes to the frozen package, and a free workout for a hidden card is refused.
+  - The unlink answer lists only visible cards.
+  - Staff keep seeing a hidden card's name on its kept appointments, standing series, pending credit requests and the couple record.
+  - At a cold start with a stored session, a hidden client lands on the staff screens without the now-staff line.
+  - Known limit: account recovery (D389) cannot move the number of a person who is a client in one branch and staff in another.
+
+**Not paired (D431)**
+- The member sign-out reason (`MEMBER_NOW_STAFF`, `auth.sessionEnded.nowStaff`) is Android only, because members do not use Windows.
+
+**Verification**
+- The final head, `81bcee21` plus the two doc lines in this commit. Before the run: `npx supabase db reset`, exit 0. Then `GATE_ANDROID=1 bash scripts/gate.sh`:
+  - `typecheck ok`;
+  - db 1743 passed, api 2146 passed, domain 1337 passed, desktop 1662 passed;
+  - hooks: 228 tests, 0 failed;
+  - Android 2719 of 2720 passed. The failure was `AppRootTest` "an inactive member sees the same tab, because D098 blocks only new bookings" (a Compose 5-second wait), the case an earlier entry already lists as possibly flaky. `AppRootTest` alone passed 23 of 23.
+  - Rerun of `bash scripts/android-gate.sh`: exit 0, `android: 2720 tests passed`, with drift, Kotlin models, strings and calendar vectors ok.
+- Each task had an Opus check, and an Opus review covered the whole branch. Its three important findings, the hook's two security notes and the minor findings are fixed, apart from the open points below.
+
+**Open questions**
+- The restore's audit row records the card's own pause length. For a couples purchase whose partner is also hidden, the purchase moved fewer days than that.
+- `admit_account` answers `pending` (reception's information) for a hidden card, not a staff-specific line.
+- The first build workflow stopped when the PC switched off on November 22 at 23:37, during the Task 2 check. This session started again from a fresh check, and nothing committed was lost.
+
+**Next action**
+- Open the PR, then `/code-review high`, then the merge as the user decides (CI is blocked by billing). Then slice item S03 (staff in several branches), using `docs/research/SLICE_2_UX_RESEARCH.md`.
+
+**Commit or PR**
+- Branch `feat/phone-pools-per-branch`. The PR follows this commit.
