@@ -453,13 +453,13 @@ describe('branch info dialog', () => {
     const labels = [...host.querySelectorAll('input[type="tel"]')].map(
       (el) => [...host.querySelectorAll('label')].find((l) => l.htmlFor === el.id)?.textContent,
     );
-    expect(labels).toEqual(['WhatsApp number (required)', 'Customer service phone']);
+    expect(labels).toEqual(['WhatsApp number', 'Customer service phone']);
   });
 
   it('without a new background the field is left out, and typed phones become E.164', async () => {
     const { host, call, media } = mount({ kind: 'editInfo' }, baseInfo, { saveBranchInfo: () => baseInfo });
     await flush();
-    await typeInto(input(host, 'WhatsApp number (required)'), '03-555-0102');
+    await typeInto(input(host, 'WhatsApp number'), '03-555-0102');
     await click(saveButton(host));
     await flush();
     expect(media.upload).not.toHaveBeenCalled();
