@@ -7289,3 +7289,26 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/no-staff-move-for-linked-client`, PR #184.
+
+## November 23, 2026 — Claude — D501: PR #184 review, round 2
+
+**Changed**
+- `apps/api/test/phone-pools.test.ts`: one more test, for the other direction of the rule. A hidden card cannot be linked to a partner: `POST couples` answers 404 `NOT_FOUND` and neither card gets a `couple_id`. The code already refused this (`lockMembers` in `apps/api/src/couples/link.ts` leaves a hidden card out); nothing pinned it.
+
+**Decisions**
+- No new decision. Three other review notes needed no change: every role that can move a number (`staff.admin`, `staff.access`) also holds `members.couples`, so whoever meets the refusal can remove the link; the database refusal reaches the caller through the general mapping of a known code raised with `P0001`; the two apps keep their own short lists of answers that return to the form.
+
+**Not paired (D431)**
+- Nothing; a server test only.
+
+**Verification**
+- `npx vitest run --project api apps/api/test/phone-pools.test.ts`: 38 passed. `typecheck` exit 0.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review the new head (the third and last round), then the merge as the user decides.
+
+**Commit or PR**
+- Branch `feat/no-staff-move-for-linked-client`, PR #184.

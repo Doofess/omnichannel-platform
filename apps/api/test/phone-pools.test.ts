@@ -756,6 +756,21 @@ describe('a number moves between the pools (D500)', () => {
       expect(await card(c.memberId)).toMatchObject({ hidden_staff_id: moved.body['data']['staff_id'], active: false });
     });
 
+    it('the other way round: a hidden card cannot be linked to a partner (NOT_FOUND)', async () => {
+      const c = await client();
+      expect((await createStaff(c.phone, { move_client: true })).status).toBe(201);
+      const partner = (await seedMemberActor(w.b)) as MemberPerson;
+      await assignTrainer(w.b, partner.memberId, w.trainerA.staffId);
+      const [hidden] = await owner`select version::int as v from app.member_records where id = ${c.memberId}`;
+      const partnerVersion = (await asManager('GET', `members/${partner.memberId}`)).body['data']['version'] as number;
+      const res = await asManager('POST', 'couples', {
+        member_ids: [c.memberId, partner.memberId],
+        expected_member_versions: [hidden!['v'], partnerVersion],
+      });
+      expect([res.status, res.body['code']], JSON.stringify(res.body)).toEqual([404, 'NOT_FOUND']);
+      expect(await count(owner`select count(*)::int as n from app.member_records where id in (${c.memberId}, ${partner.memberId}) and couple_id is not null`)).toBe(0);
+    });
+
     it('a linked client of another branch is untouched', async () => {
       const other = await seedBranchIn(w.b.orgId);
       const phone = randomPhone();
