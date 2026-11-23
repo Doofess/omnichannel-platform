@@ -7498,3 +7498,32 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/required-marks-date-picker`.
+
+## November 23, 2026 — Claude — D503, D504: PR #187 review, round 1
+
+**Changed**
+- `apps/android/.../ui/RequiredMark.kt`, `ui/TextField.kt`: the star no longer carries a verbatim text-to-speech span, which a screen reader spells out letter by letter. A starred label has a content description instead, the label then `common.requiredField` (`Modifier.requiredSpoken`), on the text field's label and on `RequiredLabel`. The dropdown and the time field already spoke it in their own description.
+- `ui/OmniDropdown.kt`: a dropdown with one option that is already chosen has no star. The booking form's type field with a single type is the case; the Windows form does not show that field at all then.
+- `ui/BirthDatePicker.kt`: the choose button waits for a moving wheel and then answers with the date shown, instead of the date from before the spin. `pickerMove` loses an argument it never used.
+- `onboarding/DetailsFormScreen.kt`: the gender star goes while the form is saving, like the stars of the fields beside it.
+- `tours/TourDetailScreen.kt`: in the cancel window the missing-reason line sits under the three reasons, as in the Windows window.
+
+**Decisions**
+- No new decision. The dropdown change applies D503's ruling that a field which always holds a value has no star. Waiting for the wheels is an assistant ruling inside D504: a member cannot change the birth date after the first form, so a silently stale date is worth the wait.
+
+**Not paired (D431)**
+- All six findings were in the phone app. The Windows app already speaks the star through a hidden text, hides the single-type field, orders the cancel-tour window this way, and has no wheel picker.
+
+**Verification**
+- `bash scripts/android-gate.sh`, exit 0: `android: tests ok`, `android: 2823 tests passed`, with drift, Kotlin models, strings and calendar vectors ok. The Windows app and the shared packages did not change after the last full run.
+- Seen failing before the fix: the text field's spoken-label test, the one-option dropdown test, the choose-while-spinning test (it answered 15 June 2000 while the year wheel was still moving), the frozen gender star test and the cancel-window order test.
+- On the emulator, a build of the fixed branch: in the register-member window the accessibility tree gives the phone label the text `טלפון *` and the description `טלפון, שדה חובה`, the same for the client number, and no description on the optional fields. No screen reader was listened to, so the spoken sound itself is unheard; the check is the description a screen reader reads.
+
+**Open questions**
+- None.
+
+**Next action**
+- Review the new head of PR #187, then merge; then D505 with D507, then D506.
+
+**Commit or PR**
+- PR #187, branch `feat/required-marks-date-picker`.
