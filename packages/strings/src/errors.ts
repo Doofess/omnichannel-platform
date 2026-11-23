@@ -68,7 +68,7 @@ export const heErrors: Record<ErrorCode, HeEntry> = {
   STAFF_PHONE_TAKEN: 'המספר הזה כבר שייך לעובד אחר.',
   PHONE_IS_STAFF: 'המספר הזה שייך לעובד. מספר יכול להיות של מתאמן או של עובד, לא של שניהם.',
   PHONE_IS_CLIENT: 'המספר הזה שייך למתאמן. מספר יכול להיות של מתאמן או של עובד, לא של שניהם.',
-  CLIENT_MOVE_CONFIRMATION_REQUIRED: 'המספר שייך ללקוח של הסניף. צריך לאשר את ההעברה לצוות.',
+  CLIENT_MOVE_CONFIRMATION_REQUIRED: 'המספר שייך למתאמן של הסניף. צריך לאשר את ההעברה לצוות.',
   MEMBER_NOW_STAFF: 'המספר שלך רשום עכשיו בצוות הסניף.',
   PRICE_TAKEN: 'המחיר הזה כבר קיים במחירון.',
   PRICE_RETIRED: 'הפריט הזה הוסר מהמחירון. יש לרענן ולבחור שוב.',

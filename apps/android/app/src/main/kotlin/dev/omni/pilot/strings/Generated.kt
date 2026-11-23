@@ -2222,7 +2222,7 @@ internal object CatalogHe {
         "members.allMembers" to HeEntry.Plain("כל המתאמנים"),
         "members.inactiveOnly" to HeEntry.Plain("רק לא פעילים"),
         "members.refreshing" to HeEntry.Plain("הרשימה מתעדכנת…"),
-        "members.restored" to HeEntry.Plain("כרטיס הלקוח הקודם של המספר חזר. הוא לא פעיל עד שמנהל יפעיל אותו."),
+        "members.restored" to HeEntry.Plain("כרטיס המתאמן הקודם של המספר חזר. הוא לא פעיל עד שמנהל יפעיל אותו."),
         "memberAdmin.register" to HeEntry.Plain("רישום מתאמן"),
     )
 
@@ -2762,8 +2762,8 @@ internal object CatalogHe {
         "staff.access.confirmFuture" to HeEntry.Plain("תורים עתידיים שנשארים במערכת: {count}"),
         "staff.access.turnOff" to HeEntry.Plain("השבתה"),
         "staff.clientMove.title" to HeEntry.Plain("להעביר את {name} לצוות?"),
-        "staff.clientMove.body" to HeEntry.Plain("המספר שייך ללקוח של הסניף. כרטיס הלקוח יוסתר והמנוי יבוטל. {count} אימונים יוקפאו ותוקף החבילות ייעצר."),
-        "staff.clientMove.bodyOne" to HeEntry.Plain("המספר שייך ללקוח של הסניף. כרטיס הלקוח יוסתר והמנוי יבוטל. אימון אחד יוקפא ותוקף החבילות ייעצר."),
+        "staff.clientMove.body" to HeEntry.Plain("המספר שייך למתאמן של הסניף. כרטיס המתאמן יוסתר והמנוי יבוטל. {count} אימונים יוקפאו ותוקף החבילות ייעצר."),
+        "staff.clientMove.bodyOne" to HeEntry.Plain("המספר שייך למתאמן של הסניף. כרטיס המתאמן יוסתר והמנוי יבוטל. אימון אחד יוקפא ותוקף החבילות ייעצר."),
         "staff.clientMove.confirm" to HeEntry.Plain("העברה לצוות"),
         "sessions.revoke" to HeEntry.Plain("ניתוק מכל המכשירים"),
         "sessions.revokeConfirm" to HeEntry.Plain("לנתק את {name} מכל המכשירים? ניתן להיכנס שוב עם קוד בוואטסאפ או בקבלה."),
@@ -3035,7 +3035,7 @@ internal object ErrorsHe {
         "STAFF_PHONE_TAKEN" to HeEntry.Plain("המספר הזה כבר שייך לעובד אחר."),
         "PHONE_IS_STAFF" to HeEntry.Plain("המספר הזה שייך לעובד. מספר יכול להיות של מתאמן או של עובד, לא של שניהם."),
         "PHONE_IS_CLIENT" to HeEntry.Plain("המספר הזה שייך למתאמן. מספר יכול להיות של מתאמן או של עובד, לא של שניהם."),
-        "CLIENT_MOVE_CONFIRMATION_REQUIRED" to HeEntry.Plain("המספר שייך ללקוח של הסניף. צריך לאשר את ההעברה לצוות."),
+        "CLIENT_MOVE_CONFIRMATION_REQUIRED" to HeEntry.Plain("המספר שייך למתאמן של הסניף. צריך לאשר את ההעברה לצוות."),
         "MEMBER_NOW_STAFF" to HeEntry.Plain("המספר שלך רשום עכשיו בצוות הסניף."),
         "PRICE_TAKEN" to HeEntry.Plain("המחיר הזה כבר קיים במחירון."),
         "PRICE_RETIRED" to HeEntry.Plain("הפריט הזה הוסר מהמחירון. יש לרענן ולבחור שוב."),

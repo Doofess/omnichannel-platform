@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 445647,
-      "sha256": "a4e1f952b294a939626ed8a5b30a42a15c7c798496f48399185257678e4d7c2a"
+      "bytes": 445735,
+      "sha256": "320d64be8132517da4c7c1ce4d74d9e6d78ab56b41893808dcf07a45d539e7d5"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -1570,13 +1570,13 @@
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 66133,
-      "sha256": "4941e5ae6d0d41c8461dd7dea49c3e43fb60f47daf5d4154bf1693373a71db6b"
+      "bytes": 67128,
+      "sha256": "c8b983d8293826ac76d8a9411f869e9504593d17bab77faeac01a76e006fecf4"
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 26596,
-      "sha256": "05376bd09cc206a8268ef9c782151ea0b63bd69ca0cc37e728050e89217b9196"
+      "bytes": 27013,
+      "sha256": "d81110394042949f1218010684219b6662d6d9ca4ce747fc4d9bc874a266122c"
     },
     {
       "path": "packages/strings/src/index.ts",
@@ -3385,8 +3385,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-phone-pools-per-branch.md",
-      "bytes": 17628,
-      "sha256": "db8e1b2321d704caa3768514bc790ebc2e0a0c163a0ba7f844f68dbbe42d67c1"
+      "bytes": 17912,
+      "sha256": "7b007a0b611b07009b46c7be8d694b1eff5961175b8810dbf6f4df4bdbc60b4c"
     }
   ]
 }

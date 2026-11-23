@@ -43,7 +43,8 @@
     - he "להעביר את {name} לצוות?"
   - The confirmation body is `staff.clientMove.body`:
     - en "This number belongs to a client of this branch. Their client card is hidden and their membership ends. {count} workouts are frozen and the package expiry pauses."
-    - he "המספר שייך ללקוח של הסניף. כרטיס הלקוח יוסתר והמנוי יבוטל. {count} אימונים יוקפאו ותוקף החבילות ייעצר."
+    - he "המספר שייך למתאמן של הסניף. כרטיס המתאמן יוסתר והמנוי יבוטל. {count} אימונים יוקפאו ותוקף החבילות ייעצר."
+    - `staff.clientMove.bodyOne` is the singular line, used when exactly one workout freezes: he "המספר שייך למתאמן של הסניף. כרטיס המתאמן יוסתר והמנוי יבוטל. אימון אחד יוקפא ותוקף החבילות ייעצר."
   - The confirmation button is `staff.clientMove.confirm`:
     - en "Move to staff"
     - he "העברה לצוות"
@@ -52,10 +53,10 @@
     - he g('המספר שלך רשום עכשיו בצוות הסניף. התחבר שוב.', 'המספר שלך רשום עכשיו בצוות הסניף. התחברי שוב.', 'המספר שלך רשום עכשיו בצוות הסניף. התחבר/י שוב.')
   - The restored notice is `members.restored`:
     - en "This number's earlier client card is back. It stays inactive until a manager turns it on."
-    - he "כרטיס הלקוח הקודם של המספר חזר. הוא לא פעיל עד שמנהל יפעיל אותו."
+    - he "כרטיס המתאמן הקודם של המספר חזר. הוא לא פעיל עד שמנהל יפעיל אותו."
   - The error `CLIENT_MOVE_CONFIRMATION_REQUIRED` (409):
     - en "This number belongs to a client of this branch. Confirm to move it to staff."
-    - he "המספר שייך ללקוח של הסניף. צריך לאשר את ההעברה לצוות."
+    - he "המספר שייך למתאמן של הסניף. צריך לאשר את ההעברה לצוות."
   - The error `MEMBER_NOW_STAFF` (403):
     - en "Your number is now registered as staff of this branch."
     - he "המספר שלך רשום עכשיו בצוות הסניף."
