@@ -3422,6 +3422,11 @@
       "path": "docs/superpowers/plans/2026-11-24-staff-contact-barrier.md",
       "bytes": 37533,
       "sha256": "fa289116c43e4d86f94326a2032c2ddf44e73e1bc382d5f83a0937f42b2e537d"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-24-branch-chooser-server.md",
+      "bytes": 25317,
+      "sha256": "0228744034b5d7ec24368dc1b1d759948a65a01e0184af0d5bfbd218417a8b45"
     }
   ]
 }
