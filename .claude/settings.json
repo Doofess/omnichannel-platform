@@ -123,7 +123,8 @@
     "pg-lsp@omni-local": true,
     "frontend-design@claude-plugins-official": true,
     "context7@claude-plugins-official": true,
-    "security-guidance@claude-plugins-official": true
+    "security-guidance@claude-plugins-official": true,
+    "github@claude-plugins-official": false
   },
   "extraKnownMarketplaces": {
     "omni-local": {

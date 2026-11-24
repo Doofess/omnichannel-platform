@@ -7739,3 +7739,48 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #190, branch `feat/staff-photo-required`.
+
+## November 24, 2026 — Claude — D506: the database keeps a staff member's email, home address and birth date from the API's role
+
+**Changed**
+- Database, `supabase/migrations/20261124000200_staff_contact_barrier.sql`: the table-level `SELECT` of `app_api` on `app.staff_members` is replaced by a column grant without `email`, `home_country`, `home_city_code`, `home_street`, `home_house_number` and `birth_date`; the function `app.staff_admin_contacts()` (definer) is the one read path and answers only an acting role holding `staff.admin`, for the people it may administer in its organization.
+- API, `apps/api/src/staff/admin.ts`: the staff list, the answers of the staff-administration writes and the before-image of a details change read the values through that function. No response shape changed.
+- Tests: `tests/integration/db/staff-contact-barrier.test.ts` (new), two tests of `tests/integration/db/rls.test.ts` adapted to the column grant, `apps/api/test/contact-leak.test.ts` (new: a client asking for the staff list, and a scan of every read a client may make), a new block in `apps/api/test/staff-details.test.ts`.
+- Docs: `DATABASE.md`, `PERMISSIONS.md`, `API.md`, `pilot/DATA_MODEL_AND_API.md`, `DECISIONS.md` (implementation notes), the plan `docs/superpowers/plans/2026-11-24-staff-contact-barrier.md`.
+- The audit policy `audit_log_select` (same migration): the rows of a staff details change are shown only to an acting role holding `staff.admin`.
+- Claude's project setup, `.claude/settings.json` and `.claude/rules/tools.md`: the official GitHub plugin is set to off by name, and the rules say GitHub goes through the `gh` CLI only.
+
+**Decisions**
+- D506 (the user, November 23, 2026: "we must make sure that certian fields like email and addresses are only visible to staff. i don't want other members seeing other users seeing other people's info such as those 2") and D467 (the audience) hold the rule. Nothing new was asked.
+- Claude's rulings while building (implementation notes "The staff contact barrier" in `DECISIONS.md`), both to be confirmed or overruled by the user:
+  - The staff birth date is behind the barrier too; gender is not. D467 names the birth date with the email and the home address, and until now any staff role could read it from the database.
+  - One answer changed: when a manager removes a person's last role in the branch and that person keeps a role in another branch, the answer carries no email, home address or birth date of that person (they are outside the branch, D408).
+- User, November 24, 2026: "you must make sure that we are working with github only through its cli and not the official plugin mcp". The plugin was not on at any level; it is now off by name in the project settings and written into the tools rule.
+- A client could not read another person's staff row before this change either: the row policy of `app.staff_members` lets only staff of the organization and the person themself read it. The barrier closes what was left to the API layer: staff without `staff.admin` reading the six columns, and any later query that would name them by mistake.
+- Branch review (Opus, `ebe691ef..fc68d47b`): every way around the barrier that was tried as `app_api` was refused with 42501, in a member, a trainer and a manager context: selecting a column, `*`, the whole row as JSON or text, `WHERE`/`ORDER BY`/`GROUP BY` on a hidden column, `UPDATE ... RETURNING`, copying a hidden column into a readable one, `ON CONFLICT DO UPDATE`, `COPY`. With no context or a forged one the function returns nothing. One important finding, fixed in the commit after `fc68d47b`: the audit rows of a details change (`app.audit_log`, action `staff.details`) hold the birth date before and after, and the policy `audit_log_select` showed them to the whole manager family, the fitness manager included; it now needs `staff.admin` for those rows. No route reads the audit log, so no client received it.
+- From the same review, corrected here: the docs and the migration comment said that an ungranted new column makes every staff read fail; only the statements that name it, and whole-row reads, fail. Left, with reasons: a manager can confirm a guessed email with a hand-written `UPDATE` (the write guard compares old and new; it needs a statement the API does not send); `GET /operations/{id}` does not check the acting role, so an account with manager and trainer roles can re-read for one day an answer it received as manager (older than this branch); the leak scan proves seven client reads answer 200 and does not scan six single-item reads or the staff-role clients; each staff-administration statement computes the whole organization's reach (13-52 ms for 197 staff). The staff phone stays readable to staff, and members' birth dates in the audit log follow the members' own rule: neither is named by D506.
+- PR #190, round 2 of its pre-merge review (head `b5989b8d`), which could not be written into that pull request: six remarks, none changed, each with its reason in the pull request's review comment. A known limit from it: a session approved at reception for one branch, of a person who is a member there and staff only at another branch, cannot save the required photo until they sign in with a WhatsApp code or at their own branch. #190 merged as `ebe691ef` by the standing bypass.
+
+**Not paired (D431)**
+- Nothing to pair: no response shape and no screen changed.
+
+**Verification**
+- `pnpm test:db` on the final tree, local stack, no reset (the migration applied with `supabase migration up --local` and re-applied through `psql` after the fix): 94 files, 1845 passed.
+- `pnpm test:api` on `fc68d47b`: 116 files passed and 2 skipped, 2187 tests passed and 21 skipped. Run again by the worker after the fix (which changes no API file): the same numbers.
+- `bash "$TEMP/omni-meta/hc/ci-nodb.sh"`: exit 0; hooks, domain 1426 passed, desktop 1798 passed, typecheck exit 0.
+- Live database: the six columns are the only ones `app_api` cannot select; `app.staff_admin_contacts()` is a definer function with an empty search path, executable by `app_api` only.
+- Failing first: 14 of the 19 new database tests failed before the migration ("function app.staff_admin_contacts() does not exist", the unreadable set was empty); the audit test failed before the policy change (`expected [ { action: 'staff.details', … } ] to deeply equal []`). The API tests pass against the committed code by design; each group was shown able to fail by breaking the code it guards in the working tree and restoring it (a `/team` answer with an `email` key, the staff list without its permission check, `loadRows` without the function).
+- Two runs had timeouts that did not repeat: one 60 s timeout in `standing-series-routes` during a loaded run, and two 30 s timeouts in `import-apply-concurrency` during a run in which the laptop slept. Both files pass alone and in the full runs quoted above.
+- Not done: no hand check in the apps (no screen changed); the phone app's check was not run (no file of the apps changed); no full `scripts/gate.sh` with a database reset; CI `check` does not run (GitHub billing), so the merge uses the standing bypass after the recorded review.
+- The local API server was restarted (its one process, by PID) after the migration was applied, because the running process still read the columns directly.
+
+**Open questions**
+- For the user: the two rulings above (the birth date behind the barrier; the one changed answer).
+- Staging: this migration and the API must be deployed together. The old API answers 500 on staff administration once the migration is applied; it does not leak. Staging is deployed only when the user asks.
+- A later column on `app.staff_members` is unreadable to the API's role until it gets its own `GRANT SELECT (column) ... TO app_api`, so the statements that name it fail; a database test fails loudly for a column added without that decision. The queued name split (D508) will meet this.
+
+**Next action**
+- Pull request, pre-merge review, merge. Then the slice-2 file from S03's second half (issue #186), then D508.
+
+**Commit or PR**
+- Branch `feat/staff-contact-barrier`, commits `b4c8ec34` to the handoff commit; the pull request number is on GitHub.
