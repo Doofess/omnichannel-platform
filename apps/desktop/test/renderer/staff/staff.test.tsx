@@ -437,7 +437,7 @@ describe('access switch', () => {
     const w = dialog(host);
     expect(calls(call, 'staffFutureAppointments')[0]!.slice(0, 4)).toEqual(['staffFutureAppointments', 'b1', 's2', 'manager']);
     expect(w.textContent).toContain("Turn off Dana Coach's access?");
-    expect(w.textContent).toContain('signed out on every device');
+    expect(w.textContent).toContain('signed out of this branch on every device');
     expect(w.textContent).toContain('Future appointments that stay booked: 4');
     expect(calls(call, 'setStaffAccess')).toHaveLength(0);
     await press(w, 'Turn off');

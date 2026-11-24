@@ -480,3 +480,20 @@ describe('a wrong code reads the one hint for everyone (D463)', () => {
     });
   });
 });
+
+describe('branch chooser texts (S03 part 2)', () => {
+  const approved: [StringKey, string, string][] = [
+    ['branch.choose.title', 'Choose a branch', 'בחירת סניף'],
+    ['settings.switchBranch', 'Switch branch', 'החלפת סניף'],
+    [
+      'staff.access.confirmBody',
+      "This account can't sign in to this branch and is signed out of this branch on every device. Roles are kept and come back when access is turned on.",
+      'לא ניתן יהיה להתחבר לסניף הזה עם החשבון הזה. החשבון ינותק מהסניף הזה בכל המכשירים. התפקידים נשמרים וחוזרים כשהגישה מוחזרת.',
+    ],
+  ];
+
+  it.each(approved)('%s reads as the user approved it, the same for every form of address', (key, enText, heText) => {
+    expect(t(key, { lang: 'en', form: 'slash' })).toBe(enText);
+    for (const form of FORMS) expect(t(key, { lang: 'he', form })).toBe(heText);
+  });
+});

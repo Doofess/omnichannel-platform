@@ -82,6 +82,7 @@ export const en = {
   'tabs.settings': 'Settings',
   'settings.title': 'Settings',
   'settings.display': 'Display',
+  'settings.switchBranch': 'Switch branch',
 
 
   'inbox.title': 'Notifications',
@@ -132,6 +133,7 @@ export const en = {
   'crop.apply': 'Use this crop',
   'crop.skip': 'Use the whole picture',
   'branch.title': 'Branch',
+  'branch.choose.title': 'Choose a branch',
   'branch.customerService': 'Customer service',
   'branch.contactWhatsApp': 'Message us on WhatsApp',
   'branch.mapsGoogle': 'Google Maps',
@@ -867,7 +869,7 @@ export const en = {
   'staff.access.label': 'Access to this branch',
   'staff.access.offTag': 'Inactive',
   'staff.access.confirmTitle': "Turn off {name}'s access?",
-  'staff.access.confirmBody': "This account can't sign in to this branch and is signed out on every device. Roles are kept and come back when access is turned on.",
+  'staff.access.confirmBody': "This account can't sign in to this branch and is signed out of this branch on every device. Roles are kept and come back when access is turned on.",
   'staff.access.confirmFuture': 'Future appointments that stay booked: {count}',
   'staff.access.turnOff': 'Turn off',
   'staff.clientMove.title': 'Move {name} to staff?',

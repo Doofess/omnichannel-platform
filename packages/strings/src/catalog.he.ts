@@ -123,6 +123,7 @@ export const he: Record<StringKey, HeEntry> = {
   'tabs.settings': 'הגדרות',
   'settings.title': 'הגדרות',
   'settings.display': 'תצוגה',
+  'settings.switchBranch': 'החלפת סניף',
 
 
   'inbox.title': 'התראות', // verbatim
@@ -186,6 +187,7 @@ export const he: Record<StringKey, HeEntry> = {
   'crop.apply': 'שימוש בחיתוך',
   'crop.skip': 'שימוש בתמונה המלאה',
   'branch.title': 'הסניף',
+  'branch.choose.title': 'בחירת סניף',
   'branch.customerService': 'שירות לקוחות',
   'branch.contactWhatsApp': 'שליחת הודעה בוואטסאפ',
   'branch.mapsGoogle': 'Google Maps',
@@ -1041,7 +1043,7 @@ export const he: Record<StringKey, HeEntry> = {
   'staff.access.label': 'גישה לסניף',
   'staff.access.offTag': 'לא פעיל',
   'staff.access.confirmTitle': 'להשבית את הגישה של {name}?',
-  'staff.access.confirmBody': 'לא ניתן יהיה להתחבר לסניף הזה עם החשבון הזה. החשבון ינותק בכל המכשירים. התפקידים נשמרים וחוזרים כשהגישה מוחזרת.',
+  'staff.access.confirmBody': 'לא ניתן יהיה להתחבר לסניף הזה עם החשבון הזה. החשבון ינותק מהסניף הזה בכל המכשירים. התפקידים נשמרים וחוזרים כשהגישה מוחזרת.',
   'staff.access.confirmFuture': 'תורים עתידיים שנשארים במערכת: {count}',
   'staff.access.turnOff': 'השבתה',
   'staff.clientMove.title': 'להעביר את {name} לצוות?',
