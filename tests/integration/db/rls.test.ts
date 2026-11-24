@@ -715,7 +715,8 @@ describe('roles and grants', () => {
       }
       const appendOnly = (APPEND_ONLY as readonly string[]).includes(t);
       expect(r, t).toMatchObject({
-        sel: true,
+        // D506: staff_members is readable by column only (the six contact columns are not)
+        sel: t !== 'staff_members',
         // session and account rows are created by app.register_session only: no INSERT privilege at all
         ins: !SECURITY_STATE_TABLES.includes(t) && !(WORKER_WRITTEN as readonly string[]).includes(t),
         // session_access takes no UPDATE at all; app_accounts only on two columns (asserted below)
@@ -847,6 +848,22 @@ describe('roles and grants', () => {
       'notification_inbox.read_at',
       'package_prices.price_minor',
       'package_prices.retired_at',
+      // D506: SELECT on every column but the six contact columns (email, home address, birth date); the exact list is
+      // asserted in staff-contact-barrier.test.ts
+      'staff_members.account_id',
+      'staff_members.created_at',
+      'staff_members.display_name',
+      'staff_members.form_of_address',
+      'staff_members.gender',
+      'staff_members.id',
+      'staff_members.name_en',
+      'staff_members.name_he',
+      'staff_members.organization_id',
+      'staff_members.phone_e164',
+      'staff_members.staff_number',
+      'staff_members.state',
+      'staff_members.updated_at',
+      'staff_members.version',
     ]);
     // the Data API is configured without the app schema
     const config = readFileSync(new URL('../../../supabase/config.toml', import.meta.url), 'utf8');

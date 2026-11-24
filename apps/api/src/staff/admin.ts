@@ -69,10 +69,10 @@ type RowSet = {
 async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
   const rows = await tx.execute<RowSet>(sql`
     select sm.id::text as staff_id, sm.staff_number, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.name_he, sm.name_en, sm.phone_e164, sm.state, sm.version::int as version,
-           sm.gender, sm.birth_date::text as birth_date, sm.email,
-           app.home_address_json(sm.home_country, sm.home_city_code, sm.home_street, sm.home_house_number) as home_address, g.role,
+           sm.gender, sc.birth_date::text as birth_date, sc.email, sc.home_address, g.role,
            not app.staff_access_on(sm.id, app.ctx_branch()) as access_off
     from app.staff_members sm
+    left join app.staff_admin_contacts() sc on sc.staff_id = sm.id
     ${staffId === null ? sql`join` : sql`left join`} app.staff_role_grants g
       on g.organization_id = sm.organization_id and g.staff_id = sm.id and g.branch_id = app.ctx_branch()
          and g.revoked_at is null
@@ -466,8 +466,9 @@ export async function updateStaffDetails(
   if (body.birth_date !== null && !isBirthDate(body.birth_date, today.toString())) throw new DomainError('DETAILS_INVALID');
 
   const [stored] = await tx.execute<{ gender: string | null; birth_date: string | null }>(sql`
-    select gender, birth_date::text as birth_date from app.staff_members
-    where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
+    select sm.gender, sc.birth_date::text as birth_date from app.staff_members sm
+    left join app.staff_admin_contacts() sc on sc.staff_id = sm.id
+    where sm.organization_id = ${who.org}::uuid and sm.id = ${staffId}::uuid`);
   const before = { gender: stored?.gender ?? null, birth_date: stored?.birth_date ?? null };
   const after = { gender: body.gender, birth_date: body.birth_date };
   if (before.gender === after.gender && before.birth_date === after.birth_date) return loadRow(tx, staffId);
