@@ -130,6 +130,9 @@ const OPERATOR_ONLY_FUNCTIONS = [
   'session_branch_signed_out',
   'account_has_other_branch',
   'account_branch_signed_in',
+  // S03 part 2: the push worker's token check and title label (app_worker only)
+  'push_token_branch_signed_in',
+  'push_branch_label',
 ];
 
 /** Policy scope of every app table. A new table must be classified here (see the coverage test). */

@@ -500,8 +500,8 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 56522,
-      "sha256": "913ec7dde1cc03aac05f77d98cb9ca67ec709b77d179d2e4086b860e4820979d"
+      "bytes": 59623,
+      "sha256": "f9dead9da54baf8940880e088f84830eb772e4d8656189e4445629b106c11876"
     },
     {
       "path": "docs/DECISIONS.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 261120,
-      "sha256": "468ca564651d528d1fc684a29f0c45b2a092a190a4d776a93cb3a082889360da"
+      "bytes": 262170,
+      "sha256": "8431b6018bf289ff0d13296b8782f181e1e781defcb874bddfaa18fb008cafee"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -1315,8 +1315,8 @@
     },
     {
       "path": "tests/integration/db/me-signout.test.ts",
-      "bytes": 6168,
-      "sha256": "99808ae0ec4b01f4475f5de94959667c82557469386bf083d418cecd15ba62a9"
+      "bytes": 6346,
+      "sha256": "82aace40d18179cc1464f42d5cf4b8563d94b0ce8ac6982467c1c92d5159fe51"
     },
     {
       "path": "tests/integration/db/ops.test.ts",
@@ -1350,8 +1350,8 @@
     },
     {
       "path": "tests/integration/db/rls.test.ts",
-      "bytes": 62519,
-      "sha256": "9da6f0dfa85109478c1275df136da3265dc9e118fa44d9308fb0e47ddb8584a4"
+      "bytes": 63799,
+      "sha256": "765e8d97f9e303edf5423ecfc3f31027d78fb81a0ca77bda361c40099ad762c2"
     },
     {
       "path": "tests/integration/db/security-epoch-changed-at.test.ts",
