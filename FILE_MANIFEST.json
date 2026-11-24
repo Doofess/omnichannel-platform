@@ -3412,6 +3412,11 @@
       "path": "docs/superpowers/plans/2026-11-23-staff-address-fields.md",
       "bytes": 40912,
       "sha256": "dc98cd786a2471eb0338b3fe62d0111357b00aabf7725704ada7e1fc4fcd7c63"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-24-staff-photo-required.md",
+      "bytes": 36257,
+      "sha256": "44dc6a9231bd942275183d90d762f9fab09fe67ed93080f2a7a13022082518c4"
     }
   ]
 }
