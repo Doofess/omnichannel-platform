@@ -3427,6 +3427,11 @@
       "path": "docs/superpowers/plans/2026-11-24-branch-chooser-server.md",
       "bytes": 25317,
       "sha256": "0228744034b5d7ec24368dc1b1d759948a65a01e0184af0d5bfbd218417a8b45"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-24-branch-chooser-apps.md",
+      "bytes": 45089,
+      "sha256": "daa6bd39776c93452cf5875cd7a86cf1cea087736545d9b353cf4d83cace6f3a"
     }
   ]
 }
