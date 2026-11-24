@@ -21,6 +21,9 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertIsNotEnabled
+import dev.omni.pilot.testing.editableText
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.onboarding.DetailsUploads
 import dev.omni.pilot.testing.detailsJson
@@ -38,6 +41,8 @@ import dev.omni.pilot.shell.Prefs
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.LOCALITIES_JSON
+import dev.omni.pilot.testing.addressJson
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.english
 import dev.omni.pilot.testing.hebrew
@@ -88,9 +93,11 @@ class SettingsScreenTest {
         memberId: String? = null,
         photo: Boolean = false,
         noteHost: Boolean = false,
+        localities: Answer = Answer.ok(LOCALITIES_JSON),
     ) {
         env.fake.on("GET", "/me", Answer.ok(meJson(admission = admission, staff = staff, staffName = name, memberName = memberName, details = details, staffId = staffId, memberId = memberId)))
         env.fake.on("GET", "/me/colours", colours)
+        env.fake.on("GET", "/localities", localities)
         runBlocking { env.gate.state.first { !it.loading } }
         val me = env.gate.state.value.me!!
         val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
@@ -292,7 +299,7 @@ class SettingsScreenTest {
 
     private fun save() = rule.onNodeWithTag("my-details-save").performScrollTo().performClick()
 
-    private fun staffDetails(email: String? = "dana@example.com", address: String? = "Herzl 1, Tel Aviv") =
+    private fun staffDetails(email: String? = "dana@example.com", address: String? = addressJson()) =
         detailsJson(kind = "staff", he = "דנה כהן", en = "Dana Cohen", email = email, address = address)
 
     @Test fun `settings shows no form-of-address choice and shows my details`() {
@@ -328,10 +335,32 @@ class SettingsScreenTest {
         }
     }
 
-    @Test fun `staff have email and home address and no other text field`() {
+    @Test fun `staff have email, city, street and house number, and no other text field`() {
         show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails())
-        assertEquals(2, rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
-        rule.onNodeWithTag("my-address").assertExists()
+        assertEquals(4, rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
+        for (part in listOf("city", "street", "house", "country")) rule.onNodeWithTag("my-address-$part").assertExists()
+        rule.onNodeWithTag("my-address-country").assertIsNotEnabled()
+        assertEquals(hebrew(K.DETAILS_COUNTRY_ISRAEL), rule.onNodeWithTag("my-address-country").editableText())
+        assertEquals("ירושלים", rule.onNodeWithTag("my-address-city").editableText())
+        assertEquals("הרצל", rule.onNodeWithTag("my-address-street").editableText())
+        assertEquals("12א", rule.onNodeWithTag("my-address-house").editableText())
+    }
+
+    @Test fun `a stored address shows the English city name in English`() {
+        show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails(), lang = Lang.en)
+        assertEquals("Jerusalem", rule.onNodeWithTag("my-address-city").editableText())
+    }
+
+    @Test fun `the list of localities is read once for staff`() {
+        show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails())
+        rule.waitForIdle()
+        assertEquals(1, env.fake.requestsTo("GET", "/localities").size)
+    }
+
+    @Test fun `a member never reads the list of localities`() {
+        show(emptyList(), details = detailsJson())
+        rule.waitForIdle()
+        assertEquals(0, env.fake.requestsTo("GET", "/localities").size)
     }
 
     @Test fun `email edit sends PATCH me details`() {
@@ -373,13 +402,46 @@ class SettingsScreenTest {
         assertTrue(rule.onAllNodesWithText(hebrew(K.DETAILS_REQUIRED)).fetchSemanticsNodes().isNotEmpty())
     }
 
-    @Test fun `a staff member cannot save an empty home address`() {
+    @Test fun `a staff member can clear the whole home address`() {
         show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails())
-        rule.onNodeWithTag("my-address").performScrollTo().performTextReplacement("")
+        env.fake.on("PATCH", "/me/details", result(details = staffDetails(address = null)))
+        for (part in listOf("house", "street", "city")) rule.onNodeWithTag("my-address-$part").performScrollTo().performTextReplacement("")
+        save()
+        rule.waitUntil(5_000) { patches().isNotEmpty() }
+        val body = patchBody()
+        assertEquals(JsonNull, body["home_address"])
+        assertTrue(body.keys.toString(), "email" !in body)
+    }
+
+    @Test fun `a street with no city is refused before sending and names the city`() {
+        show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails(address = null))
+        rule.onNodeWithTag("my-address-street").performScrollTo().performTextReplacement("דיזנגוף")
         save()
         rule.waitForIdle()
         assertTrue(patches().isEmpty())
         assertTrue(rule.onAllNodesWithText(hebrew(K.DETAILS_REQUIRED)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun `a picked city and a street are sent as the object`() {
+        show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails(address = null))
+        env.fake.on("PATCH", "/me/details", result(details = staffDetails()))
+        rule.onNodeWithTag("my-address-city").performScrollTo().performTextInput("ירו")
+        rule.onNodeWithTag("my-address-city-option-3000").performScrollTo().performClick()
+        rule.onNodeWithTag("my-address-street").performScrollTo().performTextInput("הרצל")
+        save()
+        rule.waitUntil(5_000) { patches().isNotEmpty() }
+        assertEquals("""{"city_code":3000,"street":"הרצל"}""", patchBody().getValue("home_address").toString())
+    }
+
+    @Test fun `a failed list load shows the load error and the address can still be cleared`() {
+        show(listOf("trainer"), admission = null, staffId = "s1", details = staffDetails(), localities = Answer.problem(500, "INTERNAL"))
+        env.fake.on("PATCH", "/me/details", result(details = staffDetails(address = null)))
+        rule.waitForIdle()
+        rule.onNodeWithTag("error").assertExists()
+        for (part in listOf("house", "street", "city")) rule.onNodeWithTag("my-address-$part").performScrollTo().performTextReplacement("")
+        save()
+        rule.waitUntil(5_000) { patches().isNotEmpty() }
+        assertEquals(JsonNull, patchBody()["home_address"])
     }
 
     @Test fun `an invalid email is refused before sending`() {

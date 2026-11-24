@@ -3,6 +3,8 @@ import {
   AdmissionCheckBody,
   AdmissionResult,
   Appointment,
+  Localities,
+  MyContactBody,
   BookBody,
   BranchInfo,
   BranchInfoBody,
@@ -113,12 +115,15 @@ describe('response schemas tolerate additive server changes', () => {
       gender: 'female',
       birth_date: '1990-05-17',
       email: null,
-      home_address: null,
+      home_address: { country: 'IL', city_code: 5000, city_he: 'תל אביב - יפו', city_en: 'Tel Aviv - Yafo', street: 'הרצל', house_number: '12א' },
       missing: ['somefuturefield'],
       locked: ['name_en', 'somefuturefield'],
     };
     expect(Me.parse({ ...me, details }).details?.gender).toBe('female');
     expect(Me.parse({ ...me, details }).details?.locked).toEqual(['name_en', 'somefuturefield']);
+    expect(Me.parse({ ...me, details }).details?.home_address?.city_code).toBe(5000);
+    expect(Me.safeParse({ ...me, details: { ...details, home_address: 'הרצל 1' } }).success).toBe(false);
+    expect(Me.parse({ ...me, details: { ...details, home_address: null } }).details?.home_address).toBeNull();
     const { locked: _l, ...withoutLocked } = details;
     expect(Me.safeParse({ ...me, details: withoutLocked }).success).toBe(false);
     const { details: _d, ...withoutDetails } = me;
@@ -406,4 +411,23 @@ describe('standing series, duration (plan 19)', () => {
 
 describe('member importer (D350)', () => {
   it('credit_entry_kinds_include_import_used', () => expect(CREDIT_ENTRY_KINDS).toContain('import_used'));
+});
+
+describe('home address (D507)', () => {
+  const sent = { expected_version: 1 };
+
+  it('MyContactBody takes the address as an object, null to clear it, and no keys it does not know', () => {
+    expect(MyContactBody.safeParse({ ...sent, home_address: { city_code: 5000, street: 'x' } }).success).toBe(true);
+    expect(MyContactBody.safeParse({ ...sent, home_address: {} }).success).toBe(true);
+    expect(MyContactBody.safeParse({ ...sent, home_address: null }).success).toBe(true);
+    expect(MyContactBody.safeParse({ ...sent, home_address: 'text' }).success).toBe(false);
+    expect(MyContactBody.safeParse({ ...sent, home_address: { country: 'IL' } }).success).toBe(false);
+    expect(MyContactBody.safeParse(sent).success).toBe(false);
+  });
+
+  it('Localities is a list of codes with a Hebrew name and an English one or null', () => {
+    const list = { localities: [{ code: 3000, name_he: 'ירושלים', name_en: 'Jerusalem' }, { code: 1, name_he: 'א', name_en: null }] };
+    expect(Localities.parse(list).localities).toHaveLength(2);
+    expect(Localities.safeParse({ localities: [{ code: 1.5, name_he: 'א', name_en: null }] }).success).toBe(false);
+  });
 });

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import type { Me, MyDetails, StaffCard } from '@omni/api-contract';
+import type { HomeAddress, Locality, Me, MyDetails, StaffCard } from '@omni/api-contract';
+import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
@@ -9,6 +10,14 @@ import { installApi } from '../calendar/fakeApi';
 import { buttonByText, cleanup, click, expectNotStarred, expectStarred, flush, render, stubMatchMedia, typeHalfDate, typeInto } from '../helpers';
 import { installAuth, problem } from './fakeAuth';
 
+const LOCALITIES: Locality[] = [
+  { code: 5000, name_he: 'תל אביב - יפו', name_en: 'Tel Aviv - Yafo' },
+  { code: 3000, name_he: 'ירושלים', name_en: 'Jerusalem' },
+];
+const TEL_AVIV_ADDRESS: HomeAddress = { country: 'IL', city_code: 5000, city_he: 'תל אביב - יפו', city_en: 'Tel Aviv - Yafo', street: 'Dizengoff', house_number: '1' };
+// A street saved before the city existed (D507): no country, no city.
+const LEGACY_ADDRESS: HomeAddress = { country: null, city_code: null, city_he: null, city_en: null, street: 'Dizengoff', house_number: null };
+
 const empty: MyDetails = { kind: 'staff', name_he: null, name_en: null, gender: null, birth_date: null, email: null, home_address: null, missing: [], locked: [] };
 const filled: MyDetails = {
   kind: 'staff',
@@ -17,7 +26,7 @@ const filled: MyDetails = {
   gender: 'female',
   birth_date: '1990-02-03',
   email: 'dana@example.test',
-  home_address: 'Dizengoff 1, Tel Aviv',
+  home_address: TEL_AVIV_ADDRESS,
   missing: [],
   locked: [],
 };
@@ -50,6 +59,7 @@ let client: QueryClient;
 function mount(details: MyDetails, handlers: Parameters<typeof installApi>[0] = {}) {
   call = installApi({
     putMyDetails: (b: unknown) => ({ account_version: 8, details: { ...details, ...(b as object) } }),
+    localities: () => ({ localities: LOCALITIES }),
     myCard: () => card(),
     saveCard: () => card({ version: 4 }),
     addCertificate: () => ({ card: card() }),
@@ -81,10 +91,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** Lets a query answer and its observers (react-query notifies on a timer) reach the screen. */
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
 const byId = (host: HTMLElement, id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLInputElement;
 const calls = (name: string) => call.mock.calls.filter((c) => c[0] === name);
 const save = (host: HTMLElement) => byId(host, 'details-save');
-const FIELDS = ['details-name-he', 'details-name-en', 'details-birth-date', 'details-email', 'details-address'];
+const FIELDS = ['details-name-he', 'details-name-en', 'details-birth-date', 'details-email', 'details-city', 'details-street', 'details-house-number'];
 
 async function fillAll(host: HTMLElement) {
   await typeInto(byId(host, 'details-name-he'), 'דנה לוי');
@@ -92,7 +104,22 @@ async function fillAll(host: HTMLElement) {
   await click(byId(host, 'details-gender-female'));
   await typeInto(byId(host, 'details-birth-date'), '1990-02-03');
   await typeInto(byId(host, 'details-email'), 'dana@example.test');
-  await typeInto(byId(host, 'details-address'), 'Dizengoff 1, Tel Aviv');
+  await fillAddress(host);
+}
+
+/** Types into the city field and clicks the match. */
+async function pickCity(host: HTMLElement, typed: string, shown: string) {
+  const city = byId(host, 'details-city');
+  await act(async () => city.focus());
+  await typeInto(city, typed);
+  const option = [...host.querySelectorAll('[role="option"]')].find((o) => o.textContent === shown);
+  await click(option);
+}
+
+async function fillAddress(host: HTMLElement) {
+  await pickCity(host, 'tel', 'Tel Aviv - Yafo');
+  await typeInto(byId(host, 'details-street'), 'Dizengoff');
+  await typeInto(byId(host, 'details-house-number'), '1');
 }
 
 describe('staff details form', () => {
@@ -105,23 +132,147 @@ describe('staff details form', () => {
     expect(byId(host, 'details-gender-male').getAttribute('aria-pressed')).toBe('false');
     expect(byId(host, 'details-birth-date').value).toBe('1990-02-03');
     expect(byId(host, 'details-email').value).toBe('dana@example.test');
-    expect(byId(host, 'details-address').value).toBe('Dizengoff 1, Tel Aviv');
+    expect(byId(host, 'details-city').value).toBe('Tel Aviv - Yafo');
+    expect(byId(host, 'details-street').value).toBe('Dizengoff');
+    expect(byId(host, 'details-house-number').value).toBe('1');
+    expect(byId(host, 'details-country').value).toBe('Israel');
+    expect(byId(host, 'details-country').disabled).toBe(true);
   });
 
-  it('all six staff fields required', async () => {
+  it('the staff fields except the address are required', async () => {
     const host = mount(empty);
     await flush();
     await click(save(host));
     expect(calls('putMyDetails')).toHaveLength(0);
     expect(host.textContent).toContain('Fill in a name in Hebrew and in English.');
-    // gender, birth date, email and home address each say they are required
-    expect(host.textContent!.split('This field is required.').length - 1).toBe(4);
-    // one at a time: a form with only the address missing still refuses
+    // gender, birth date and email each say they are required; the address is optional (D507)
+    expect(host.textContent!.split('This field is required.').length - 1).toBe(3);
+    // one at a time: a form with only the email missing still refuses
     await fillAll(host);
-    await typeInto(byId(host, 'details-address'), '');
+    await typeInto(byId(host, 'details-email'), '');
     await click(save(host));
     expect(calls('putMyDetails')).toHaveLength(0);
     expect(host.textContent!.split('This field is required.').length - 1).toBe(1);
+  });
+
+  it('the address fields have their own ids', async () => {
+    const host = mount(empty);
+    await flush();
+    for (const id of ['details-country', 'details-city', 'details-street', 'details-house-number']) expect(byId(host, id), id).not.toBeNull();
+    expect(byId(host, 'details-address')).toBeNull();
+  });
+
+  it('an empty address sends home_address: null', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    for (const id of ['details-city', 'details-street', 'details-house-number']) await typeInto(byId(host, id), '');
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(1);
+    expect(calls('putMyDetails')[0]![1]).toMatchObject({ home_address: null });
+  });
+
+  it('a street alone says the city is required and sends nothing', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    for (const id of ['details-city', 'details-house-number']) await typeInto(byId(host, id), '');
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(0);
+    const cityField = byId(host, 'details-city').closest('.field')!;
+    expect(cityField.textContent).toContain('This field is required.');
+    expect(host.textContent!.split('This field is required.').length - 1).toBe(1);
+  });
+
+  it('a house number alone needs the city and the street', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    for (const id of ['details-city', 'details-street']) await typeInto(byId(host, id), '');
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(0);
+    expect(host.textContent!.split('This field is required.').length - 1).toBe(2);
+  });
+
+  it('a bad street is required under its field', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    await typeInto(byId(host, 'details-street'), 'א');
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(0);
+    expect(byId(host, 'details-street').closest('.field')!.textContent).toContain('This field is required.');
+  });
+
+  it('sends the whole address as city code, street and house number', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    await click(save(host));
+    expect(calls('putMyDetails')[0]![1]).toMatchObject({ home_address: { city_code: 5000, street: 'Dizengoff', house_number: '1' } });
+  });
+
+  it('city text typed and not picked is picked on Save when it names one city exactly', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    await typeInto(byId(host, 'details-city'), 'jerusalem');
+    await click(save(host));
+    expect(calls('putMyDetails')[0]![1]).toMatchObject({ home_address: { city_code: 3000, street: 'Dizengoff', house_number: '1' } });
+  });
+
+  it('city text that names no city exactly is required under the city, with no call', async () => {
+    const host = mount(empty);
+    await flush();
+    await fillAll(host);
+    await typeInto(byId(host, 'details-city'), 'Jerus');
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(0);
+    expect(byId(host, 'details-city').closest('.field')!.textContent).toContain('This field is required.');
+  });
+
+  it('a legacy street without a city prefills and saves unchanged', async () => {
+    const host = mount({ ...filled, home_address: LEGACY_ADDRESS });
+    await flush();
+    expect(byId(host, 'details-city').value).toBe('');
+    expect(byId(host, 'details-street').value).toBe('Dizengoff');
+    expectStarred(byId(host, 'details-city'));
+    await click(save(host));
+    expect(host.textContent).not.toContain('This field is required.');
+    expect(calls('putMyDetails')[0]![1]).toMatchObject({ home_address: { city_code: null, street: 'Dizengoff', house_number: null } });
+  });
+
+  it('a legacy street that is then changed needs a city', async () => {
+    const host = mount({ ...filled, home_address: LEGACY_ADDRESS });
+    await flush();
+    await typeInto(byId(host, 'details-street'), 'Ibn Gabirol');
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(0);
+    expect(byId(host, 'details-city').closest('.field')!.textContent).toContain('This field is required.');
+  });
+
+  it('a list that failed to load shows the network error and the address can still be cleared', async () => {
+    const host = mount(filled, { localities: () => ({ ok: false, network: true }) });
+    await settle();
+    expect(host.textContent).toContain('No connection. Check your internet and try again.');
+    const city = byId(host, 'details-city');
+    expect(city.value).toBe('Tel Aviv - Yafo');
+    await act(async () => city.focus());
+    await typeInto(city, 'Jer');
+    expect(host.querySelectorAll('[role="option"]')).toHaveLength(0);
+    expect(host.querySelector('[data-testid="details-city-none"]')).toBeNull();
+    for (const id of ['details-city', 'details-street', 'details-house-number']) await typeInto(byId(host, id), '');
+    await click(save(host));
+    expect(calls('putMyDetails')[0]![1]).toMatchObject({ home_address: null });
+  });
+
+  it('with the list not loaded, city text that was typed is required, not sent', async () => {
+    const host = mount(filled, { localities: () => ({ ok: false, network: true }) });
+    await flush();
+    await typeInto(byId(host, 'details-city'), 'Jerusalem');
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(0);
+    expect(byId(host, 'details-city').closest('.field')!.textContent).toContain('This field is required.');
   });
 
   it('future birth date error', async () => {
@@ -196,7 +347,7 @@ describe('staff details form', () => {
       gender: 'female',
       birth_date: '1990-02-03',
       email: 'dana@example.test',
-      home_address: 'Dizengoff 1, Tel Aviv',
+      home_address: { city_code: 5000, street: 'Dizengoff', house_number: '1' },
       expected_version: 7,
     });
     expect(calls('putMyDetails')[0]![2]).toEqual({ idempotencyKey: expect.any(String) });
@@ -243,10 +394,10 @@ describe('staff details form', () => {
     for (const g of ['male', 'female', 'other', 'prefer_not_to_say']) expect((byId(host, `details-gender-${g}`) as unknown as HTMLButtonElement).disabled).toBe(true);
     expect(byId(host, 'details-name-he').value).toBe('דנה לוי');
     expect(byId(host, 'details-email').disabled).toBe(false);
-    expect(byId(host, 'details-address').disabled).toBe(false);
+    expect(byId(host, 'details-street').disabled).toBe(false);
     await click(byId(host, 'details-gender-male')); // a disabled chip does not change the value
     await typeInto(byId(host, 'details-email'), 'dana@example.test');
-    await typeInto(byId(host, 'details-address'), 'Dizengoff 1, Tel Aviv');
+    await fillAddress(host);
     await click(save(host));
     expect(calls('putMyDetails')[0]![1]).toEqual({
       name_he: 'דנה לוי',
@@ -254,7 +405,7 @@ describe('staff details form', () => {
       gender: 'female',
       birth_date: '1990-02-03',
       email: 'dana@example.test',
-      home_address: 'Dizengoff 1, Tel Aviv',
+      home_address: { city_code: 5000, street: 'Dizengoff', house_number: '1' },
       expected_version: 7,
     });
   });
@@ -287,12 +438,13 @@ describe('staff details form', () => {
 });
 
 describe('staff details form required marks (D503)', () => {
-  const MARKED = ['details-name-he', 'details-name-en', 'details-birth-date', 'details-email', 'details-address'];
+  const MARKED = ['details-name-he', 'details-name-en', 'details-birth-date', 'details-email'];
 
-  it('stars the names, gender, birth date, email and address, not the optional photo', async () => {
+  it('stars the names, gender, birth date and email, not the optional photo or the optional address', async () => {
     const host = mount(empty);
     await flush();
     for (const id of MARKED) expectStarred(byId(host, id));
+    for (const id of ['details-country', 'details-city', 'details-street', 'details-house-number']) expectNotStarred(byId(host, id));
     expect(host.querySelector('#dt-gender-label .field-required')).not.toBeNull();
     expect(host.querySelector('[data-testid="details-photo"] .field-required')).toBeNull();
   });
@@ -305,6 +457,16 @@ describe('staff details form required marks (D503)', () => {
     expect(host.querySelector('#dt-gender-label .field-required')).toBeNull();
     expectStarred(byId(host, 'details-name-en'));
     expectStarred(byId(host, 'details-email'));
-    expectStarred(byId(host, 'details-address'));
+  });
+
+  it('the address stars follow the tree', async () => {
+    const host = mount(empty);
+    await flush();
+    await typeInto(byId(host, 'details-street'), 'Dizengoff');
+    expectStarred(byId(host, 'details-city'));
+    expectNotStarred(byId(host, 'details-street'));
+    await typeInto(byId(host, 'details-house-number'), '1');
+    expectStarred(byId(host, 'details-street'));
+    expectNotStarred(byId(host, 'details-country'));
   });
 });

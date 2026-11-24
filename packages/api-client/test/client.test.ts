@@ -134,9 +134,9 @@ describe('api client', () => {
   });
 
   it('putMyDetails sends PUT /me/details with an Idempotency-Key and parses the result', async () => {
-    const details = { kind: 'staff', name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'd@x.test', home_address: 'Dizengoff 1', missing: [], locked: [] };
+    const details = { kind: 'staff', name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'd@x.test', home_address: { country: 'IL', city_code: 5000, city_he: 'תל אביב - יפו', city_en: 'Tel Aviv - Yafo', street: 'דיזנגוף', house_number: '1' }, missing: [], locked: [] };
     const { client, calls } = setup(() => json({ data: { account_version: 5, details }, request_id: 'r' }));
-    const body = { name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'd@x.test', home_address: 'Dizengoff 1', expected_version: 4 } as const;
+    const body = { name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'd@x.test', home_address: { city_code: 5000, street: 'דיזנגוף', house_number: '1' }, expected_version: 4 } as const;
     expect(await client.putMyDetails(body, { idempotencyKey: 'k'.repeat(20) })).toEqual({ account_version: 5, details });
     expect(calls[0]!.url).toBe('http://x:1/api/v1/me/details');
     expect(calls[0]!.init.method).toBe('PUT');
@@ -145,14 +145,22 @@ describe('api client', () => {
   });
 
   it('patchMyDetails sends PATCH /me/details with an Idempotency-Key and parses the result', async () => {
-    const details = { kind: 'staff', name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'new@x.test', home_address: 'Dizengoff 1', missing: [], locked: [] };
+    const details = { kind: 'staff', name_he: 'דנה', name_en: 'Dana', gender: 'female', birth_date: '1990-02-03', email: 'new@x.test', home_address: { country: 'IL', city_code: 3000, city_he: 'ירושלים', city_en: 'Jerusalem', street: 'הרצל', house_number: null }, missing: [], locked: [] };
     const { client, calls } = setup(() => json({ data: { account_version: 6, details }, request_id: 'r' }));
-    const body = { email: 'new@x.test', expected_version: 5 } as const;
+    const body = { email: 'new@x.test', home_address: { city_code: 3000, street: 'הרצל' }, expected_version: 5 } as const;
     expect(await client.patchMyDetails(body, { idempotencyKey: 'k'.repeat(20) })).toEqual({ account_version: 6, details });
     expect(calls[0]!.url).toBe('http://x:1/api/v1/me/details');
     expect(calls[0]!.init.method).toBe('PATCH');
     expect(headers(calls[0]!).get('idempotency-key')).toBe('k'.repeat(20));
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual(body);
+  });
+
+  it('localities reads GET /localities and parses the list', async () => {
+    const localities = [{ code: 3000, name_he: 'ירושלים', name_en: 'Jerusalem' }, { code: 1, name_he: 'יישוב', name_en: null }];
+    const { client, calls } = setup(() => json({ data: { localities }, request_id: 'r' }));
+    expect(await client.localities()).toEqual({ localities });
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/localities');
+    expect(calls[0]!.init.method).toBe('GET');
   });
 
   it('reads the personal colours and writes them without an idempotency key', async () => {

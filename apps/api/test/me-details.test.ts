@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
   seedBranch,
+  seedLegacyStreet,
   seedMemberActor,
   seedStaffActor,
   seedVerifiedActor,
@@ -61,6 +62,11 @@ async function me(token: string): Promise<Record<string, unknown>> {
   expect(res.status).toBe(200);
   return ((await res.json()) as Envelope).data ?? {};
 }
+async function addressRow(staffId: string | undefined) {
+  const [row] = await owner`select home_country, home_city_code, home_street, home_house_number
+                              from app.staff_members where id = ${staffId ?? null}`;
+  return { ...row };
+}
 async function versionOf(token: string): Promise<number> {
   return (await me(token))['account_version'] as number;
 }
@@ -81,7 +87,7 @@ const staffForm = (version: number, over: Record<string, unknown> = {}) => ({
   gender: 'female',
   birth_date: '1990-05-17',
   email: 'dana@example.invalid',
-  home_address: 'Dizengoff 1, Tel Aviv',
+  home_address: { city_code: 5000, street: 'דיזנגוף', house_number: '1' } as Record<string, unknown> | null,
   expected_version: version,
   ...over,
 });
@@ -173,11 +179,12 @@ describe('GET /me details', () => {
       'PUT',
       '/me/details',
       token,
-      staffForm(await versionOf(token), { gender: 'male', birth_date: '1985-02-03', email: 'new@example.invalid', home_address: 'Allenby 5, Tel Aviv' }),
+      staffForm(await versionOf(token), { gender: 'male', birth_date: '1985-02-03', email: 'new@example.invalid', home_address: { city_code: 3000, street: 'אלנבי', house_number: '5' } }),
     );
     expect(res.status).toBe(200);
     const [row] = await owner`
-      select name_he, name_en, gender, birth_date::text as birth_date, email, home_address
+      select name_he, name_en, gender, birth_date::text as birth_date, email, home_country, home_city_code, home_street,
+             home_house_number
         from app.staff_members where id = ${s.staffId ?? null}`;
     expect({ ...row }).toEqual({
       name_he: 'דנה לוי',
@@ -185,7 +192,10 @@ describe('GET /me details', () => {
       gender: 'male',
       birth_date: '1985-02-03',
       email: 'new@example.invalid',
-      home_address: 'Allenby 5, Tel Aviv',
+      home_country: 'IL',
+      home_city_code: 3000,
+      home_street: 'אלנבי',
+      home_house_number: '5',
     });
     expect((await me(token))['details']).toMatchObject({ locked: ['name_he', 'name_en', 'gender', 'birth_date'], missing: [] });
   });
@@ -236,7 +246,8 @@ describe('GET /me details', () => {
     const s = await seedStaffActor(await seedBranch(), 'trainer');
     const details = (await me(await tokenFor(s)))['details'] as { kind: string; missing: string[] };
     expect(details.kind).toBe('staff');
-    expect(details.missing).toEqual(expect.arrayContaining(['gender', 'birth_date', 'email', 'home_address']));
+    expect(details.missing).toEqual(expect.arrayContaining(['gender', 'birth_date', 'email']));
+    expect(details.missing).not.toContain('home_address');
   });
 });
 
@@ -265,19 +276,93 @@ describe('PUT /me/details', () => {
     const token = await tokenFor(s);
     const res = await call('PUT', '/me/details', token, staffForm(await versionOf(token)));
     expect(res.status).toBe(200);
-    const [row] = await owner`select home_address, email, gender from app.staff_members where id = ${s.staffId ?? null}`;
-    expect(row).toMatchObject({ home_address: 'Dizengoff 1, Tel Aviv', email: 'dana@example.invalid', gender: 'female' });
+    expect(await addressRow(s.staffId)).toMatchObject({ home_country: 'IL', home_city_code: 5000, home_street: 'דיזנגוף', home_house_number: '1' });
+    expect((await owner`select email, gender from app.staff_members where id = ${s.staffId ?? null}`)[0]).toMatchObject({ email: 'dana@example.invalid', gender: 'female' });
+    expect((await me(token))['details']).toMatchObject({
+      home_address: { country: 'IL', city_code: 5000, city_he: 'תל אביב - יפו', city_en: 'Tel Aviv - Yafo', street: 'דיזנגוף', house_number: '1' },
+    });
     expect((await me(token))['profile_completion_required']).toBe(false);
   });
 
-  it('a staff PUT without home_address is 400 DETAILS_INCOMPLETE', async () => {
+  it('a staff PUT without an address is 200 and stores four nulls; the address is optional (D505)', async () => {
     const s = await seedStaffActor(await seedBranch(), 'trainer');
     const token = await tokenFor(s);
+    const res = await call('PUT', '/me/details', token, staffForm(await versionOf(token), { home_address: null }));
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    expect(await addressRow(s.staffId)).toEqual({ home_country: null, home_city_code: null, home_street: null, home_house_number: null });
+    const data = await me(token);
+    expect(data['profile_completion_required']).toBe(false);
+    expect(data['details']).toMatchObject({ home_address: null, missing: [] });
+  });
+
+  it('a staff PUT with a city alone, or with blank fields, is 200 (blank counts as no address)', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    expect((await call('PUT', '/me/details', token, staffForm(await versionOf(token), { home_address: { city_code: 3000 } }))).status).toBe(200);
+    expect(await addressRow(s.staffId)).toMatchObject({ home_country: 'IL', home_city_code: 3000, home_street: null, home_house_number: null });
+    const s2 = await seedStaffActor(await seedBranch(), 'trainer');
+    const t2 = await tokenFor(s2);
+    const blank = { city_code: null, street: '   ', house_number: ' ' };
+    expect((await call('PUT', '/me/details', t2, staffForm(await versionOf(t2), { home_address: blank }))).status).toBe(200);
+    expect(await addressRow(s2.staffId)).toEqual({ home_country: null, home_city_code: null, home_street: null, home_house_number: null });
+  });
+
+  it('a staff PUT with a street and no city, or a house number and no street, is DETAILS_INCOMPLETE and moves nothing', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    const v = await versionOf(token);
+    for (const home_address of [{ street: 'הרצל' }, { city_code: 3000, house_number: '5' }, { street: 'הרצל', house_number: '5' }]) {
+      await expectProblem(await call('PUT', '/me/details', token, staffForm(v, { home_address })), 400, 'DETAILS_INCOMPLETE');
+    }
+    expect(await versionOf(token)).toBe(v);
+    expect(await addressRow(s.staffId)).toEqual({ home_country: null, home_city_code: null, home_street: null, home_house_number: null });
+  });
+
+  it('a staff PUT with an unknown city, a one-letter street or a bad house number is DETAILS_INVALID (never a 500)', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    const v = await versionOf(token);
+    for (const home_address of [
+      { city_code: 999999 },
+      { city_code: 3000000000 },
+      { city_code: 0 },
+      { city_code: -5 },
+      { city_code: 3000, street: 'x' },
+      { city_code: 3000, street: 'הרצל', house_number: '12 א' },
+      { city_code: 3000, street: 'הרצל', house_number: '12345678901' },
+    ]) {
+      await expectProblem(await call('PUT', '/me/details', token, staffForm(v, { home_address })), 400, 'DETAILS_INVALID');
+    }
+    expect(await versionOf(token)).toBe(v);
+  });
+
+  it('a string address, an extra key or a mistyped city is INVALID_REQUEST', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    const v = await versionOf(token);
+    for (const home_address of ['Dizengoff 1, Tel Aviv', { city_code: 3000, apartment: '4' }, { city_code: '3000' }]) {
+      await expectProblem(await call('PUT', '/me/details', token, staffForm(v, { home_address })), 400, 'INVALID_REQUEST');
+    }
+  });
+
+  it('a legacy street with no city, sent back unchanged, saves; changed without a city it is DETAILS_INCOMPLETE', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    await seedLegacyStreet(s.staffId!, 'הרצל 1, תל אביב');
+    expect((await me(token))['details']).toMatchObject({ home_address: { country: null, city_code: null, street: 'הרצל 1, תל אביב' } });
+    const same = { city_code: null, street: 'הרצל 1, תל אביב', house_number: null };
+    expect((await call('PUT', '/me/details', token, staffForm(await versionOf(token), { home_address: same }))).status).toBe(200);
+    expect((await addressRow(s.staffId)).home_street).toBe('הרצל 1, תל אביב');
     await expectProblem(
-      await call('PUT', '/me/details', token, staffForm(await versionOf(token), { home_address: null })),
+      await call('PUT', '/me/details', token, staffForm(await versionOf(token), { home_address: { street: 'ביאליק 2' } })),
       400,
       'DETAILS_INCOMPLETE',
     );
+  });
+
+  it('a staff PUT without a name is DETAILS_INCOMPLETE', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
     await expectProblem(
       await call('PUT', '/me/details', token, staffForm(await versionOf(token), { name_he: null })),
       400,
@@ -310,28 +395,28 @@ describe('PUT /me/details', () => {
     expect(ok.status).toBe(200);
   });
 
-  it('a bad birth date, email or address is 400 DETAILS_INVALID', async () => {
+  it('a bad birth date or email is 400 DETAILS_INVALID', async () => {
     const s = await seedStaffActor(await seedBranch(), 'trainer');
     const token = await tokenFor(s);
     const v = await versionOf(token);
-    for (const over of [
-      { birth_date: '1899-12-31' },
-      { birth_date: '1990-02-30' },
-      { email: 'not-an-email' },
-      { home_address: 'x' },
-    ]) {
+    for (const over of [{ birth_date: '1899-12-31' }, { birth_date: '1990-02-30' }, { email: 'not-an-email' }]) {
       await expectProblem(await call('PUT', '/me/details', token, staffForm(v, over)), 400, 'DETAILS_INVALID');
     }
   });
 
-  it('a member sending a home_address is 400 DETAILS_INVALID', async () => {
+  it('a member sending a non-empty home_address is 400 DETAILS_INVALID; an all-null object is 200', async () => {
     const m = await seedMemberActor(await seedBranch());
     const token = await tokenFor(m);
-    await expectProblem(
-      await call('PUT', '/me/details', token, memberForm(await versionOf(token), { home_address: 'Dizengoff 1, Tel Aviv' })),
-      400,
-      'DETAILS_INVALID',
-    );
+    for (const home_address of [{ city_code: 3000 }, { street: 'הרצל' }, { house_number: '5' }]) {
+      await expectProblem(
+        await call('PUT', '/me/details', token, memberForm(await versionOf(token), { home_address })),
+        400,
+        'DETAILS_INVALID',
+      );
+    }
+    const res = await call('PUT', '/me/details', token, memberForm(await versionOf(token), { home_address: { city_code: null, street: null, house_number: null } }));
+    expect(res.status).toBe(200);
+    expect((await me(token))['details']).toMatchObject({ kind: 'member', home_address: null });
   });
 
   it('a Latin name in name_he is NAME_INVALID', async () => {
@@ -444,10 +529,14 @@ describe('PATCH /me/details', () => {
     expect(data?.account_version).toBeGreaterThan(v);
     const v2 = await versionOf(token);
     await expectProblem(
-      await call('PATCH', '/me/details', token, { home_address: 'Dizengoff 1, Tel Aviv', expected_version: v2 }),
+      await call('PATCH', '/me/details', token, { home_address: { city_code: 3000, street: 'הרצל' }, expected_version: v2 }),
       400,
       'DETAILS_INVALID',
     );
+    // the key in any form is refused for a member: null and {} as well
+    for (const home_address of [null, {}]) {
+      await expectProblem(await call('PATCH', '/me/details', token, { home_address, expected_version: v2 }), 400, 'DETAILS_INVALID');
+    }
     // A member may clear the email.
     const cleared = await call('PATCH', '/me/details', token, { email: null, expected_version: v2 });
     expect(cleared.status).toBe(200);
@@ -458,9 +547,19 @@ describe('PATCH /me/details', () => {
     const s = await seedStaffActor(await seedBranch(), 'trainer');
     const token = await tokenFor(s);
     await call('PUT', '/me/details', token, staffForm(await versionOf(token)));
-    const ok = await call('PATCH', '/me/details', token, { home_address: 'Allenby 5, Tel Aviv', expected_version: await versionOf(token) });
+    const ok = await call('PATCH', '/me/details', token, {
+      home_address: { city_code: 3000, street: 'אלנבי', house_number: '5' },
+      expected_version: await versionOf(token),
+    });
     expect(ok.status).toBe(200);
-    expect(((await ok.json()) as Envelope<{ details: { home_address: unknown } }>).data?.details.home_address).toBe('Allenby 5, Tel Aviv');
+    expect(((await ok.json()) as Envelope<{ details: { home_address: unknown } }>).data?.details.home_address).toEqual({
+      country: 'IL',
+      city_code: 3000,
+      city_he: 'ירושלים',
+      city_en: 'Jerusalem',
+      street: 'אלנבי',
+      house_number: '5',
+    });
     await expectProblem(
       await call('PATCH', '/me/details', token, { email: null, expected_version: await versionOf(token) }),
       400,
@@ -471,8 +570,75 @@ describe('PATCH /me/details', () => {
       400,
       'DETAILS_INVALID',
     );
-    const [row] = await owner`select email, home_address from app.staff_members where id = ${s.staffId ?? null}`;
-    expect(row).toMatchObject({ email: 'dana@example.invalid', home_address: 'Allenby 5, Tel Aviv' });
+    const [row] = await owner`select email, home_street from app.staff_members where id = ${s.staffId ?? null}`;
+    expect(row).toMatchObject({ email: 'dana@example.invalid', home_street: 'אלנבי' });
+  });
+
+  it('a staff PATCH clears the address with null, {} or blank fields; each moves the version by one', async () => {
+    for (const clear of [null, {}, { city_code: null, street: ' ', house_number: '' }]) {
+      const s = await seedStaffActor(await seedBranch(), 'trainer');
+      const token = await tokenFor(s);
+      expect((await call('PUT', '/me/details', token, staffForm(await versionOf(token)))).status).toBe(200);
+      const v = await versionOf(token);
+      const res = await call('PATCH', '/me/details', token, { home_address: clear, expected_version: v });
+      expect(res.status, JSON.stringify(clear)).toBe(200);
+      expect(await versionOf(token)).toBe(v + 1);
+      expect(await addressRow(s.staffId)).toEqual({ home_country: null, home_city_code: null, home_street: null, home_house_number: null });
+      expect((await me(token))['details']).toMatchObject({ home_address: null });
+    }
+  });
+
+  it('a staff PATCH without the key leaves the address alone, a legacy street included', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    await seedLegacyStreet(s.staffId!, 'הרצל 1, תל אביב');
+    const res = await call('PATCH', '/me/details', token, { email: 'legacy@example.invalid', expected_version: await versionOf(token) });
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    expect(await addressRow(s.staffId)).toMatchObject({ home_street: 'הרצל 1, תל אביב', home_city_code: null });
+  });
+
+  it('a legacy street changed with no city is DETAILS_INCOMPLETE; with city 3000 it saves and the country is IL', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    await seedLegacyStreet(s.staffId!, 'הרצל 1, תל אביב');
+    const v = await versionOf(token);
+    await expectProblem(await call('PATCH', '/me/details', token, { home_address: { street: 'ביאליק' }, expected_version: v }), 400, 'DETAILS_INCOMPLETE');
+    expect(await versionOf(token)).toBe(v);
+    const ok = await call('PATCH', '/me/details', token, { home_address: { city_code: 3000, street: 'ביאליק' }, expected_version: v });
+    expect(ok.status).toBe(200);
+    expect(await addressRow(s.staffId)).toMatchObject({ home_country: 'IL', home_city_code: 3000, home_street: 'ביאליק' });
+  });
+
+  it('a staff PATCH with a legacy address sent back unchanged is 200', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    await seedLegacyStreet(s.staffId!, 'הרצל 1, תל אביב');
+    const res = await call('PATCH', '/me/details', token, { home_address: { street: 'הרצל 1, תל אביב' }, expected_version: await versionOf(token) });
+    expect(res.status).toBe(200);
+  });
+
+  it('a staff PATCH with an unknown city, a bad street or a bad house number is DETAILS_INVALID; a broken tree DETAILS_INCOMPLETE', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    const v = await versionOf(token);
+    for (const home_address of [{ city_code: 999999 }, { city_code: 3000000000 }, { city_code: 3000, street: 'x' }, { city_code: 3000, street: 'הרצל', house_number: '12 א' }]) {
+      await expectProblem(await call('PATCH', '/me/details', token, { home_address, expected_version: v }), 400, 'DETAILS_INVALID');
+    }
+    for (const home_address of [{ street: 'הרצל' }, { city_code: 3000, house_number: '5' }]) {
+      await expectProblem(await call('PATCH', '/me/details', token, { home_address, expected_version: v }), 400, 'DETAILS_INCOMPLETE');
+    }
+    expect(await versionOf(token)).toBe(v);
+  });
+
+  it('two concurrent address PATCHes with the same expected_version: one 200, one 409', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const token = await tokenFor(s);
+    const v = await versionOf(token);
+    const [a, b] = await Promise.all([
+      call('PATCH', '/me/details', token, { home_address: { city_code: 3000 }, expected_version: v }),
+      call('PATCH', '/me/details', token, { home_address: { city_code: 5000 }, expected_version: v }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
   });
 
   it('names in the PATCH body are INVALID_REQUEST; so is an empty change', async () => {

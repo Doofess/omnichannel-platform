@@ -449,3 +449,42 @@ html:has(dialog:modal) {
   padding-inline: 0;
   border-radius: 50%;
 }
+
+/* The city combobox's list (D507): the same look as the member search's list, under the field, scrolling past ~6 rows. */
+.city-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+.city-list[hidden] {
+  display: none;
+}
+.city-option {
+  padding: var(--space-m);
+  cursor: pointer;
+}
+.city-option + .city-option {
+  border-block-start: 1px solid var(--border);
+}
+.city-option[data-active] {
+  background: color-mix(in oklch, var(--text) 8%, transparent);
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.city-none {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The home address's four fields (D507): two to a row where the width allows, one column below that. */
+.address-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--space-m);
+  align-items: start;
+}

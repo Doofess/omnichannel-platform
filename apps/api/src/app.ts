@@ -9,6 +9,7 @@ import { operationsRoutes } from './ops/routes.js';
 import { admissionRoutes } from './routes/admission.js';
 import { cardRoutes } from './routes/cards.js';
 import { colourRoutes } from './routes/colours.js';
+import { localityRoutes } from './routes/localities.js';
 import { observanceRoutes } from './routes/observances.js';
 import { branchInfoRoutes } from './routes/branch-info.js';
 import { bookingContactRoutes } from './routes/booking-contact.js';
@@ -170,6 +171,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', branchInfoRoutes(deps));
   app.route('/api/v1', colourRoutes(deps));
   app.route('/api/v1', observanceRoutes(deps));
+  app.route('/api/v1', localityRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));

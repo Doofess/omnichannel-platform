@@ -145,6 +145,17 @@ export async function seedStaff(orgId: string, phone: string | null = randomPhon
   return id;
 }
 
+/**
+ * A staff row that holds a street and no city, as the rows saved before the four address fields do (D507). The replica
+ * role skips the guard trigger, so the address tree rule does not see the write; the table CHECKs still do.
+ */
+export async function seedLegacyStreet(staffId: string, street: string): Promise<void> {
+  await owner.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`update app.staff_members set home_street = ${street} where id = ${staffId}`;
+  });
+}
+
 /** Inserts the D150 regular hours (Sun-Thu 06-23, Fri 07-17, Sat 08-13 and 17-22). */
 export async function seedRegularHours(b: Branch): Promise<void> {
   await owner.begin(async (tx) => {

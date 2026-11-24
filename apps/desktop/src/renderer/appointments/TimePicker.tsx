@@ -138,8 +138,8 @@ export function TimePicker({ branchId, role, providerId, typeId, durationMinutes
         <button type="button" className="week-nav" aria-label={t('appointments.prevWeek')} onClick={() => goWeek(-7)}>
           <Icon name="caret-left" size={20} />
         </button>
-        <span className="week-title" aria-live="polite">
-          {dates.week(days)}
+        <span className="week-title">
+          <span aria-live="polite">{dates.week(days)}</span>
           {required ? <RequiredMark /> : null}
         </span>
         <button type="button" className="week-nav" aria-label={t('appointments.nextWeek')} onClick={() => goWeek(7)}>

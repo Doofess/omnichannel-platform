@@ -33,7 +33,7 @@
     { "in": { "s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co" }, "out": true },
     { "in": { "s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co" }, "out": false }
   ],
-  "isHomeAddress": [
+  "isStreet": [
     { "in": { "s": "x" }, "out": false },
     { "in": { "s": " x " }, "out": false },
     { "in": { "s": "xy" }, "out": true },
@@ -42,6 +42,58 @@
     { "in": { "s": "Herzl 1, Tel Aviv" }, "out": true },
     { "in": { "s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }, "out": true },
     { "in": { "s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }, "out": false }
+  ],
+  "isHouseNumber": [
+    { "in": { "s": "1" }, "out": true },
+    { "in": { "s": "12א" }, "out": true },
+    { "in": { "s": "12/3" }, "out": true },
+    { "in": { "s": "3B" }, "out": true },
+    { "in": { "s": "b12" }, "out": true },
+    { "in": { "s": "ך" }, "out": true },
+    { "in": { "s": "ת" }, "out": true },
+    { "in": { "s": "1234567890" }, "out": true },
+    { "in": { "s": " 12 " }, "out": true },
+    { "in": { "s": "" }, "out": false },
+    { "in": { "s": "   " }, "out": false },
+    { "in": { "s": "12 א" }, "out": false },
+    { "in": { "s": "12-3" }, "out": false },
+    { "in": { "s": "12'" }, "out": false },
+    { "in": { "s": "١٢" }, "out": false },
+    { "in": { "s": "12345678901" }, "out": false },
+    { "in": { "s": "é" }, "out": false },
+    { "in": { "s": "ּ1" }, "out": false },
+    { "in": { "s": "😀" }, "out": false }
+  ],
+  "houseNumberInput": [
+    { "in": { "s": "12 א" }, "out": "12א" },
+    { "in": { "s": "12-3" }, "out": "123" },
+    { "in": { "s": "😀5" }, "out": "5" },
+    { "in": { "s": "abcdefghijkl" }, "out": "abcdefghij" },
+    { "in": { "s": "ּ" }, "out": "" }
+  ],
+  "requiredAddressFields": [
+    { "in": { "a": { "city_code": null, "street": null, "house_number": null } }, "out": [] },
+    { "in": { "a": { "city_code": 5000, "street": null, "house_number": null } }, "out": [] },
+    { "in": { "a": { "city_code": null, "street": "הרצל", "house_number": null } }, "out": ["city_code"] },
+    { "in": { "a": { "city_code": null, "street": null, "house_number": "12" } }, "out": ["city_code", "street"] },
+    { "in": { "a": { "city_code": 5000, "street": null, "house_number": "12" } }, "out": ["city_code", "street"] },
+    { "in": { "a": { "city_code": null, "street": "  ", "house_number": "  " } }, "out": [] }
+  ],
+  "missingAddressFields": [
+    { "in": { "a": { "city_code": null, "street": "הרצל", "house_number": null }, "stored": null }, "out": ["city_code"] },
+    { "in": { "a": { "city_code": 5000, "street": null, "house_number": "12" }, "stored": null }, "out": ["street"] },
+    { "in": { "a": { "city_code": null, "street": null, "house_number": "12" }, "stored": null }, "out": ["city_code", "street"] },
+    { "in": { "a": { "city_code": 5000, "street": "הרצל", "house_number": "12" }, "stored": null }, "out": [] },
+    { "in": { "a": { "city_code": null, "street": "  ", "house_number": null }, "stored": null }, "out": [] },
+    { "in": { "a": { "city_code": 5000, "street": null, "house_number": null }, "stored": null }, "out": [] },
+    {
+      "in": { "a": { "city_code": null, "street": "הרצל", "house_number": null }, "stored": { "city_code": null, "street": "הרצל", "house_number": null } },
+      "out": []
+    },
+    {
+      "in": { "a": { "city_code": null, "street": "הרצל", "house_number": null }, "stored": { "city_code": 5000, "street": "הרצל", "house_number": null } },
+      "out": ["city_code"]
+    }
   ],
   "formForGender": [
     { "in": { "g": "male" }, "out": "masculine" },
@@ -52,23 +104,23 @@
   ],
   "missingDetails": [
     {
-      "in": { "kind": "member", "d": { "name_he": null, "name_en": null, "gender": null, "birth_date": null, "email": null, "home_address": null } },
+      "in": { "kind": "member", "d": { "name_he": null, "name_en": null, "gender": null, "birth_date": null, "email": null } },
       "out": ["names", "gender", "birth_date"]
     },
     {
-      "in": { "kind": "staff", "d": { "name_he": "דנה", "name_en": null, "gender": null, "birth_date": null, "email": null, "home_address": null } },
-      "out": ["name_en", "gender", "birth_date", "email", "home_address"]
+      "in": { "kind": "staff", "d": { "name_he": "דנה", "name_en": null, "gender": null, "birth_date": null, "email": null } },
+      "out": ["name_en", "gender", "birth_date", "email"]
     },
     {
-      "in": { "kind": "member", "d": { "name_he": "דנה", "name_en": null, "gender": "female", "birth_date": "1990-05-17", "email": null, "home_address": null } },
+      "in": { "kind": "member", "d": { "name_he": "דנה", "name_en": null, "gender": "female", "birth_date": "1990-05-17", "email": null } },
       "out": []
     },
     {
-      "in": { "kind": "staff", "d": { "name_he": null, "name_en": null, "gender": "male", "birth_date": "1990-05-17", "email": "a@b.co", "home_address": "Herzl 1" } },
+      "in": { "kind": "staff", "d": { "name_he": null, "name_en": null, "gender": "male", "birth_date": "1990-05-17", "email": "a@b.co" } },
       "out": ["name_he", "name_en"]
     },
     {
-      "in": { "kind": "staff", "d": { "name_he": "דנה", "name_en": "Dana", "gender": "male", "birth_date": "1990-05-17", "email": "a@b.co", "home_address": "Herzl 1" } },
+      "in": { "kind": "staff", "d": { "name_he": "דנה", "name_en": "Dana", "gender": "male", "birth_date": "1990-05-17", "email": "a@b.co" } },
       "out": []
     }
   ],

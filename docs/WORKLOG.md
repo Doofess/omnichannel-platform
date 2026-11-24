@@ -7590,3 +7590,84 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #187, branch `feat/required-marks-date-picker`.
+
+## November 24, 2026 — Claude — D507 and D505's address rule: the staff home address as four fields
+
+**Changed**
+- Database, `supabase/migrations/20261123000300_staff_address_fields.sql`: the read-only table `app.localities` (the government's list, 1,316 rows, 27 of them without an English name); `app.staff_members` gets `home_country`, `home_city_code`, `home_street` and `home_house_number` in place of `home_address` (the old text is copied into `home_street`, no row's version moves); the contact guard trigger now names the four columns and checks the tree rule for every role; `app.set_my_details`, `app.set_my_contact` and `app.me_details` take and return the fields; new helpers `app.home_address_tree_ok` and `app.home_address_json`.
+- `scripts/localities/`: the snapshot of the list (data.gov.il resource `5c78e9fa-c2e2-4771-93ff-7f400a12f7ba`, downloaded November 23, 2026) and the generator of the migration's seed rows, with a drift test.
+- Contract and shared rules (`packages/api-contract`, `packages/client-core`): `home_address` is an object in answers and `{city_code, street, house_number}` in bodies; `isStreet`, `isHouseNumber`, `houseNumberInput`, `requiredAddressFields`, `missingAddressFields`, and the city search (`localityName`, `searchKey`, `matchLocalities`, `exactLocality`), with shared cases that the Kotlin port runs. `GET /localities` is in the OpenAPI document.
+- API (`apps/api`): `PUT` and `PATCH /me/details` take the fields, staff may clear the address, `GET /api/v1/localities`; `packages/api-client` and the Windows bridge allow-list get `localities()`.
+- Strings: `details.country`, `details.countryIsrael`, `details.city`, `details.street`, `details.houseNumber`, `details.citySearch`, `details.cityNone`.
+- Phone app (`apps/android`): the first-sign-in form and "my details" show the four fields (`ui/HomeAddressFields.kt`, `ui/LocalityMatch.kt`); `ui/OmniDropdown.kt` draws no star on a required dropdown that has no options.
+- Windows app (`apps/desktop`): the same fields (`ui/HomeAddressFields.tsx`, `ui/CityCombobox.tsx`, `account/address.ts`, `account/useLocalities.ts`); `appointments/TimePicker.tsx` keeps its live region to the week text only.
+- Docs: `API.md`, `DATABASE.md`, `PERMISSIONS.md`, `FRONTEND_PLAN.md`, `pilot/DATA_MODEL_AND_API.md`, `pilot/AUTHENTICATION.md`, `AUTH_AND_PILOT.md`, `STAFF_MEMBER_FLOWS.md`, the star map in the required-marks spec, `DECISIONS.md` (implementation notes), the plan `docs/superpowers/plans/2026-11-23-staff-address-fields.md`.
+
+**Decisions**
+- User, November 23, 2026: "i want to seperate the address to be 4 different fields -> state, hardlocked to Israel, but is there for the future, city / יישוב, street address, number." (D507), with the AskUserQuestion answers recorded in D507 (the one-way tree, "Pick from a list", no apartment field, the four labels) and D505 ("Yes, clearable").
+- User, November 23, 2026 (AskUserQuestion), the city field's two texts: "As proposed (Recommended)": `חיפוש יישוב` / `Search for a city` and `לא נמצא יישוב מתאים` / `No matching city`.
+- PR #187, round 4 of its review (head `ac0c28e3`), which the round 3 entry above announced: five remarks, no bug. The user was asked and chose "Merge now, fix both next (Recommended)"; the pull request merged as `2a3af16b`. The two carried fixes are in this change: the phone dropdown's star (`required && usable && !fixed`) and the Windows time picker's live region. The three left as they are: the text area's native `required` (on `main` before #187; no text area sits inside a `<form>`), the wheels' state after a rotation (nothing is written until Choose), and the import order (no rule checks it).
+- User, November 23, 2026 (AskUserQuestion), on the open question of the round 3 entry, whether the phone app's stars should stay while a form is saving: "Leave as it is (Recommended)". The question is closed.
+- Claude's rulings while building (implementation notes under D507 in `DECISIONS.md`; none is a new rule):
+  - an address from before this change (a street with no city) stays valid until it is changed, and saving it unchanged passes in the database, the API and both apps;
+  - the English names of the source are cut at 20 characters, so a name that long, an empty one, or one that two localities share is left out and the apps show the Hebrew name (27 rows);
+  - city text that was typed and not picked is resolved on Save when it names exactly one locality; otherwise the city shows the existing `details.required` text;
+  - the phone app lists at most 8 matches under the city field, the Windows app up to 50 in a scrolling list;
+  - a city code outside the column's range is `DETAILS_INVALID`;
+  - `app.localities` keeps the government's code as its key; later updates add or rename rows, and a retired locality stays.
+- The wire change is not additive (D119): `home_address` was a string and is now an object. It is safe: the only released client, Windows v0.2.1 of November 17, 2026, predates the details form and never reads the field, and the phone app has no store release.
+- Whole-branch review (Opus, fresh context, head `c8cd9f0e`): no fault in the rules. Fixed after it: two localities sharing one English name (four pairs) showed as two identical rows in English; the Windows "my details" page kept its address draft when the stored address changed; the search-key rules had no shared cases for the Kotlin port. Left, not new with this change: a NUL character in a street answers 503 and not a coded 400, as an email does; the house-number case lists of the database test and of the shared cases are not one list.
+
+**Not paired (D431)**
+- The city list's length differs by layout: 8 rows inline on the phone, a scrolling list of up to 50 on Windows. Everything else is the same in both apps.
+
+**Verification**
+- Local stack only, synthetic data, `VERIFY_MODE=dev`; nothing was sent and nothing was deployed. Claude's own runs:
+- The CI steps without the database (`ci-nodb.sh`: install, `typecheck`, hooks, domain, desktop), on the final code: every step exit 0; hooks 241 tests passed, 0 failed; domain and packages 61 files, 1417 tests passed; desktop 114 files, 1789 tests passed.
+- `bash scripts/android-gate.sh`, exit 0, on the phone app's final code: `android: 2871 tests passed`, with drift, Kotlin models, strings and calendar vectors ok (the run after the review fixes was started by the fix worker; Claude read its log).
+- `pnpm test:db` at `c8cd9f0e`, without a reset of the database: 92 files, 1801 tests passed. After the review fixes changed eight seed names, those eight rows were updated by hand in the local database and `staff-address.test.ts` ran again: 24 passed.
+- `pnpm test:api` on the final code: 115 files and 2166 tests passed, 2 files and 21 tests skipped (the skips sit in test files this change does not touch).
+- `node --test scripts/localities/`: 13 passed, including the test that the migration's rows equal the generator's output.
+- Seen failing first: the city code beyond the column's range (expected 503 to be 400); the arrow-key scroll of the Windows city list (expected [] to equal the first row's id); the shared English names (1136 and 44 share "Zohar"); the stale Windows draft (expected Jerusalem, got Tel Aviv - Yafo); the Kotlin runner check of the shared search-key cases.
+- Not run: a full `scripts/gate.sh` with a database reset, because the user was signed in on the emulator against the local database; the migration was applied by a reset earlier in the build (before the eight names changed). CI `check` does not run until the GitHub Actions usage resets (the user's standing answer of November 23, 2026).
+- No hand check by Claude: the new phone build is installed on the emulator, where the user was using the app during the work, and the Windows app was not opened by hand.
+
+**Open questions**
+- For the user, not blocking: a street of one letter, or one cut at the length limit, shows "This field is required" under the street, because no new text was approved for it. A text of its own would be clearer.
+- Not hand-checked by Claude on the emulator: the user was using the emulator during the build. No screen reader was listened to.
+- Staging lacks the migrations from `20261122000400` on; it is deployed only when the user asks.
+
+**Next action**
+- Open the pull request, run the pre-merge review, merge. Then the staff photo rules of D505 (required for staff who have not finished the form; replace only), then the database barrier D506, then the slice-2 file from S03's second half.
+
+**Commit or PR**
+- Branch `feat/staff-address-fields`, commits `6dfaa001` to the handoff commit; the pull request number is in the next entry or on GitHub.
+
+## November 24, 2026 — Claude — PR #188, round 1 of the pre-merge review
+
+**Changed**
+- `apps/desktop/src/renderer/account/MyDetails.tsx`: a language change starts the address draft again, so a picked city shows its name in the new language, as the phone app does. `apps/desktop/test/renderer/account.test.tsx` has the test.
+- `packages/api-client/src/client.ts`: the comment of `observances` is back above it; the new `localities` line had been put between the two.
+
+**Decisions**
+- `/code-review high` of head `679ba98f`: six remarks, no bug. Fixed: the two above. Not changed, each for a reason read in the code:
+  - with two active staff rows holding different addresses, the API compares with the first row (`app.me_details`, `ORDER BY sm.id LIMIT 1`) and the write functions with every row, so an unchanged broken address is refused by the database: implementation note 4 under D507 records it, and no account has two such rows;
+  - `app.localities` has an integer key against the UUID rule of `.claude/rules/migrations.md`: the migration's header and implementation note 1 under D507 record the exception;
+  - Save pressed on a city retyped by hand that equals the stored one sends nothing: nothing needs saving; Windows writes the picked city back into the field and Save turns off, the phone app returns with the stored address intact;
+  - `failure ?? list.failure` in `DetailsForm.tsx` would hide the list's failure behind an empty `failure`: `failure` is only set from `useFailureText`, which never returns an empty text (`app/failure.ts`).
+
+**Not paired (D431)**
+- Nothing: the language change brings the Windows page in line with the phone app.
+
+**Verification**
+- Seen failing first: "a picked city shows its name in the new language after the language changes" (expected 'Tel Aviv - Yafo' to be the Hebrew name).
+- `pnpm typecheck` exit 0; `pnpm test:desktop`: 114 files, 1790 tests passed; `vitest run packages/api-client`: 91 passed. No phone, API or database code changed since the runs of the entry above.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review the new head, record, merge.
+
+**Commit or PR**
+- PR #188, branch `feat/staff-address-fields`.

@@ -79,6 +79,14 @@ describe('book dialog', () => {
     await flush();
     expect(must(d.querySelector('.member-search label'), 'member label').querySelector('.field-required')).not.toBeNull();
     expect(must(d.querySelector('.time-picker .week-title'), 'time title').querySelector('.field-required')).not.toBeNull();
+    // The live region holds the week text only: the star sits beside it, outside, so a week change does not announce it.
+    const title = must(d.querySelector('.time-picker .week-title'), 'time title');
+    expect(title.hasAttribute('aria-live')).toBe(false);
+    const live = must(title.querySelector('[aria-live="polite"]'), 'live week');
+    expect(live.querySelector('.field-required')).toBeNull();
+    expect(live.textContent!.trim()).not.toBe('');
+    expect(live.textContent).not.toContain('Required');
+    expect(live.parentElement).toBe(title);
   });
 
   it('staff_is_disabled_until_a_type_is_chosen', async () => {

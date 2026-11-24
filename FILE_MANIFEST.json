@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 52245,
-      "sha256": "150d73c5acb363676ae8ce479d814a5f9ac9920cf4dc79e786c6fbdd3ce47611"
+      "bytes": 53489,
+      "sha256": "7bc8472122367a65c1c10fc950a8f7c3ed86f0df0c60fa0bf8605c7717a722d9"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -470,8 +470,8 @@
     },
     {
       "path": "docs/AUTH_AND_PILOT.md",
-      "bytes": 5659,
-      "sha256": "f5702527c3bea374aaaf77bf03f2c140ccb7e95ea1e26efe29491e20d3ea7e4f"
+      "bytes": 5683,
+      "sha256": "9a96261034c29a509eecff0257c1b5a1f59a146b216f52f338584136e641ed41"
     },
     {
       "path": "docs/BRANCH_INFORMATION.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 52977,
-      "sha256": "7c361e91363fb800383ddd54b1198a97096c700945d6eb79e797bd73ab371855"
+      "bytes": 54335,
+      "sha256": "696103367024a87b073b6ac037dded416d75291958c5f430bdc44e7a6139e425"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 460603,
-      "sha256": "7c9de5f1acb3049bf9a03a82c17233c948e5212c9bcaee44e04f3485cfcb898c"
+      "bytes": 463655,
+      "sha256": "9d4e7755c9a4ef19aff121458b695f7e4860ea6102b5b6a2cf8b924308935bb7"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 96922,
-      "sha256": "78ed8b43333bf8342555a965b9932a76ca10af84d6d9185beadccf9e53b797b2"
+      "bytes": 97800,
+      "sha256": "8f397ca8487c45a0e9105830d73848568b17ac9b015f0b8082691f78d45639c5"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -630,13 +630,13 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 36714,
-      "sha256": "91c96523ce4285bfd6355479d2a3c1a33f7bed761c24d028a20884544c0eb4a9"
+      "bytes": 36937,
+      "sha256": "24d9fe13c06c8a6a55a66318f5d64bca868c3eda1e2a4093c9e02d09f9066330"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
-      "bytes": 21974,
-      "sha256": "a4b3e74ec711e4fc04bc8cdf54e0b2658ad0e826e8a18a74cdb23a1e85e05652"
+      "bytes": 22071,
+      "sha256": "38b499f364a4f91c345b27c1c08d9c83999ff2d05eedf92e1903231181c50926"
     },
     {
       "path": "docs/pilot/BENCHMARKS.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 259595,
-      "sha256": "44dc37dda658aa901450e1372786b041a041c1fe58ebc4abb0dfe5f3ff67b862"
+      "bytes": 260681,
+      "sha256": "68c6a2f3d9b361432d44ee668b6013ece68adc4bba235f55162fe89f87a00334"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -755,13 +755,13 @@
     },
     {
       "path": "docs/STAFF_MEMBER_FLOWS.md",
-      "bytes": 23189,
-      "sha256": "b0ea5b02db4f7fc87bb58eea15e5ac00661dfe97003f3536898cf8414e7e018c"
+      "bytes": 23219,
+      "sha256": "063b6860735fbc240be583c6bb9dde4fc42f95c896e0ae46e45e5746267d1c84"
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 113540,
-      "sha256": "05b4771560aedd95bcb3456450e32802f83d0cbf9a3589376aa16fb334dea2ea"
+      "bytes": 114050,
+      "sha256": "15cfb6062f507fc4621d004f34321ff161e326c145663b4a625a788712325a09"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1023709,
-      "sha256": "9ba1eb6a099ffcae07d9bf7b5eaed770e6e2334b3539dd7914af52aadb733176"
+      "bytes": 1034628,
+      "sha256": "615b01b17c693fcfd6410a4d05710d873e70d1833ea00a3ecdc709da4a02d2ef"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1490,8 +1490,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 40111,
-      "sha256": "b76fe9b6b9841fb4e14594a7f5fca0f45c566251e59fa4a67bd7fe58e16ebc6b"
+      "bytes": 40767,
+      "sha256": "1feafedbcb7f21fa7786f90beb78db4084e71df3212fd12cb976be705ac8c3aa"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -3405,8 +3405,13 @@
     },
     {
       "path": "docs/superpowers/specs/2026-11-23-required-marks-date-picker-design.md",
-      "bytes": 6265,
-      "sha256": "16815015f15b76625f020ae3a26b0e76b773e7530dec60935c8f87440ac29c4a"
+      "bytes": 6360,
+      "sha256": "731ff256d4c00567cf2625b9a44c98095f2397cd9f40fb41625e06b70e92b887"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-23-staff-address-fields.md",
+      "bytes": 40912,
+      "sha256": "dc98cd786a2471eb0338b3fe62d0111357b00aabf7725704ada7e1fc4fcd7c63"
     }
   ]
 }

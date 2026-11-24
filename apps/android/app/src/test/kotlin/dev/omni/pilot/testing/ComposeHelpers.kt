@@ -145,12 +145,34 @@ fun detailsJson(
     gender: String? = "female",
     birth: String? = "1990-04-12",
     email: String? = null,
+    /** The `home_address` object as JSON (see [addressJson]), or null for none. */
     address: String? = null,
 ): String {
     fun s(v: String?) = v?.let { "\"$it\"" } ?: "null"
     return """{"kind":"$kind","name_he":${s(he)},"name_en":${s(en)},"gender":${s(gender)},"birth_date":${s(birth)},""" +
-        """"email":${s(email)},"home_address":${s(address)},"missing":[],"locked":["name_he","gender","birth_date"]}"""
+        """"email":${s(email)},"home_address":${address ?: "null"},"missing":[],"locked":["name_he","gender","birth_date"]}"""
 }
+
+/**
+ * A stored `home_address` as the server sends it. The default is Jerusalem, Herzl 12a; pass `city = null` for a legacy address
+ * (a street and no city, from before the city existed).
+ */
+fun addressJson(
+    city: Int? = 3000,
+    cityHe: String? = "ירושלים",
+    cityEn: String? = "Jerusalem",
+    street: String? = "הרצל",
+    house: String? = "12א",
+): String {
+    fun s(v: String?) = v?.let { "\"$it\"" } ?: "null"
+    return """{"country":${if (city == null) "null" else "\"IL\""},"city_code":${city ?: "null"},"city_he":${s(if (city == null) null else cityHe)},""" +
+        """"city_en":${s(if (city == null) null else cityEn)},"street":${s(street)},"house_number":${s(house)}}"""
+}
+
+/** The localities list as `GET /localities` answers it: Jerusalem, Tel Aviv - Yafo, a place with no English name. */
+const val LOCALITIES_JSON =
+    """{"localities":[{"code":3000,"name_he":"ירושלים","name_en":"Jerusalem"},{"code":5000,"name_he":"תל אביב - יפו","name_en":"Tel Aviv - Yafo"},""" +
+        """{"code":1234,"name_he":"גנות","name_en":null}]}"""
 
 /** Android's back while a pop-up window is open: it goes to that window (a Dialog), not to the activity under it. */
 fun ComposeContentTestRule.dialogBack() {

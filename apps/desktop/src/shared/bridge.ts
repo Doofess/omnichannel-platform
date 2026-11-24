@@ -56,6 +56,7 @@ export type ApiClient = ReturnType<typeof createApiClient>;
 export const ALLOWED_METHODS = [
   'me',
   'myColours',
+  'localities',
   'observances',
   'putMyDetails',
   'patchMyDetails',

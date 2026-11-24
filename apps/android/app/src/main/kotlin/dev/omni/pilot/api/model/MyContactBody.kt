@@ -6,6 +6,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MyContactBody(
     val email: String? = null,
-    val home_address: String? = null,
+    val home_address: HomeAddressInput? = null,
     val expected_version: Int,
 )

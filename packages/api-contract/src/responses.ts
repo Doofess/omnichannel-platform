@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { STAFF_ROLES } from '@omni/booking-domain';
 import { Gender, LOCKABLE_FIELDS } from './details.js';
+import { HomeAddress } from './localities.js';
 
 // Values the server may extend are open: the known ones are listed for the client's switch statements, and any other
 // string still parses (an old app shows a generic row or hides the feature instead of failing the whole response).
@@ -44,7 +45,7 @@ export const MeBranch = z.object({
 });
 export type MeBranch = z.output<typeof MeBranch>;
 
-const DETAIL_FIELDS = ['name_he', 'name_en', 'names', 'gender', 'birth_date', 'email', 'home_address'] as const;
+const DETAIL_FIELDS = ['name_he', 'name_en', 'names', 'gender', 'birth_date', 'email'] as const;
 
 /** Which record the details belong to. A named schema, so the Kotlin model is `DetailsKind`, not a bare `Kind`. */
 export const DetailsKind = z.enum(['member', 'staff']);
@@ -61,7 +62,7 @@ export const MyDetails = z.object({
   gender: Gender.nullable(),
   birth_date: z.string().nullable(),
   email: z.string().nullable(),
-  home_address: z.string().nullable(),
+  home_address: HomeAddress.nullable(),
   missing: z.array(open(DETAIL_FIELDS)),
   /** The fields a reopened form shows read-only (D467): the held name_he, name_en, gender and birth_date. Empty on a first form. */
   locked: z.array(open(LOCKABLE_FIELDS)),

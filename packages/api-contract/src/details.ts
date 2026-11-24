@@ -12,8 +12,9 @@ export type Gender = z.infer<typeof Gender>;
 
 export const BIRTH_DATE_MIN = '1900-01-01';
 export const EMAIL_MAX = 254;
-export const ADDRESS_MIN = 2;
-export const ADDRESS_MAX = 200;
+export const STREET_MIN = 2;
+export const STREET_MAX = 200;
+export const HOUSE_NUMBER_MAX = 10;
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -43,9 +44,60 @@ export function isEmail(s: string): boolean {
 }
 
 /** The length is in characters (code points), as the database CHECK counts it with `char_length`. */
-export function isHomeAddress(s: string): boolean {
+export function isStreet(s: string): boolean {
   const n = [...s.trim()].length;
-  return n >= ADDRESS_MIN && n <= ADDRESS_MAX;
+  return n >= STREET_MIN && n <= STREET_MAX;
+}
+
+/** Digits, Latin letters, Hebrew letters (alef to tav, the final forms included) and `/`; the same pattern as the database CHECK. */
+const HOUSE_NUMBER_RE = /^[0-9A-Za-z\u05D0-\u05EA/]{1,10}$/;
+
+export function isHouseNumber(s: string): boolean {
+  return HOUSE_NUMBER_RE.test(s.trim());
+}
+
+/** What a house number field keeps while typing: only the allowed characters, the first ten. */
+export function houseNumberInput(s: string): string {
+  return s.replace(/[^0-9A-Za-z\u05D0-\u05EA/]/g, '').slice(0, HOUSE_NUMBER_MAX);
+}
+
+export type AddressField = 'city_code' | 'street' | 'house_number';
+export type AddressValues = { city_code: number | null; street: string | null; house_number: string | null };
+
+const text = (v: string | null): string | null => {
+  const t = v === null ? '' : v.trim();
+  return t === '' ? null : t;
+};
+
+/**
+ * The fields the tree makes required right now (they drive the stars, D503): the city while the street or the house
+ * number holds text, the street while the house number holds text. A blank value counts as empty.
+ */
+export function requiredAddressFields(a: AddressValues): AddressField[] {
+  const out: AddressField[] = [];
+  const street = text(a.street) !== null;
+  const house = text(a.house_number) !== null;
+  if (street || house) out.push('city_code');
+  if (house) out.push('street');
+  return out;
+}
+
+/**
+ * The required fields that are empty, so the tree is broken (a street needs a city; a house number needs both). An
+ * address equal to `stored` field by field (after trimming and blank-to-null) is left as it is and gives `[]`: rows
+ * saved before the city existed hold a street alone, and reopening the form must not refuse them.
+ */
+export function missingAddressFields(a: AddressValues, stored?: AddressValues | null): AddressField[] {
+  if (
+    stored !== undefined &&
+    stored !== null &&
+    a.city_code === stored.city_code &&
+    text(a.street) === text(stored.street) &&
+    text(a.house_number) === text(stored.house_number)
+  ) {
+    return [];
+  }
+  return requiredAddressFields(a).filter((f) => (f === 'city_code' ? a.city_code === null : text(a[f]) === null));
 }
 
 export function formForGender(g: Gender | null): 'masculine' | 'feminine' | 'prefer_not_to_say' | null {
@@ -56,7 +108,7 @@ export function formForGender(g: Gender | null): 'masculine' | 'feminine' | 'pre
 }
 
 export type PersonKind = 'member' | 'staff';
-export type DetailField = 'name_he' | 'name_en' | 'names' | 'gender' | 'birth_date' | 'email' | 'home_address';
+export type DetailField = 'name_he' | 'name_en' | 'names' | 'gender' | 'birth_date' | 'email';
 
 type Details = {
   name_he: string | null;
@@ -64,12 +116,11 @@ type Details = {
   gender: string | null;
   birth_date: string | null;
   email: string | null;
-  home_address: string | null;
 };
 
 const has = (v: string | null): boolean => v !== null && v.trim() !== '';
 
-/** Members need a name (either language), gender and birth date; staff need every field. */
+/** Members need a name (either language), gender and birth date; staff also need both names and an email. The home address is optional (D505). */
 export function missingDetails(kind: PersonKind, d: Details): DetailField[] {
   const out: DetailField[] = [];
   if (kind === 'member') {
@@ -82,7 +133,6 @@ export function missingDetails(kind: PersonKind, d: Details): DetailField[] {
   if (!has(d.birth_date)) out.push('birth_date');
   if (kind === 'staff') {
     if (!has(d.email)) out.push('email');
-    if (!has(d.home_address)) out.push('home_address');
   }
   return out;
 }

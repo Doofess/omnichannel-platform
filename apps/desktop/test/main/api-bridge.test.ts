@@ -8,6 +8,13 @@ describe('api bridge', () => {
     expect(ALLOWED_METHODS as readonly string[]).not.toContain('putSignupProfile');
   });
 
+  it('the localities list (D507) is allowlisted', async () => {
+    expect(ALLOWED_METHODS as readonly string[]).toContain('localities');
+    const localities = vi.fn(async () => ({ localities: [] }));
+    const bridge = createApiBridge(() => ({ localities }));
+    expect(await bridge.call('localities', [])).toEqual({ ok: true, data: { localities: [] } });
+  });
+
   it('unknown method is refused', async () => {
     const me = vi.fn();
     const bridge = createApiBridge(() => ({ me, secretAdminThing: vi.fn() }));

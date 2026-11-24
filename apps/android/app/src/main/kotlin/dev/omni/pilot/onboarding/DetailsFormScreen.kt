@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.HomeAddressFields
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.NameFields
 import dev.omni.pilot.ui.OmniButton
@@ -75,7 +77,7 @@ private val GENDER_CHIPS = listOf(
  * date, the email, and for staff the home address and certificates; then Save. Hebrew copy reads in the form of the chosen gender,
  * the slash form until one is chosen. A field the account confirmed once is shown read-only (D467). While a pick waits for its crop,
  * [CropScreen] covers the form. Android's back is swallowed while a Save is out. Tags: `details-photo`, `details-name-he`,
- * `details-name-en`, `details-gender-<value>`, `details-birth-date`, `details-email`, `details-address`, `details-certificates`,
+ * `details-name-en`, `details-gender-<value>`, `details-birth-date`, `details-email`, `details-address` (the block; `-country`, `-city`, `-city-option-<code>`, `-city-none`, `-street`, `-house`), `details-certificates`,
  * `details-save`, `details-error`, `sign-out`.
  */
 @Composable
@@ -172,14 +174,15 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
     MutedText(str(K.DETAILS_EMAIL_HELP))
 
     if (state.staff) {
-        OmniTextField(
-            value = state.homeAddress,
-            onValueChange = model::setHomeAddress,
-            label = str(K.DETAILS_HOME_ADDRESS),
-            modifier = Modifier.testTag("details-address"),
-            error = e["home_address"]?.let { str(it) },
+        // The list of localities loads once while the form shows; a failed load leaves the fields usable and the form's own error shows.
+        LaunchedEffect(model) { model.loadLocalities() }
+        HomeAddressFields(
+            draft = state.address,
+            localities = state.localities,
+            onChange = model::setAddress,
+            errors = e,
             enabled = !frozen,
-            required = true,
+            tag = "details-address",
         )
         Certificates(model, state, idle)
     }

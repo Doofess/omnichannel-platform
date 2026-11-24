@@ -46,6 +46,12 @@ class PersonDetailsTest {
         )
     }
 
+    private fun address(e: JsonElement?): PersonDetails.Address? {
+        if (e == null || e is JsonNull) return null
+        val o = e.jsonObject
+        return PersonDetails.Address(o["city_code"].text()?.toInt(), o["street"].text(), o["house_number"].text())
+    }
+
     private val runners: Map<String, (JsonObject) -> Unit> = mapOf(
         "ageOn" to { c ->
             val i = c.getValue("in").jsonObject
@@ -70,12 +76,33 @@ class PersonDetailsTest {
                 PersonDetails.isEmail(c.getValue("in").jsonObject.getValue("s").jsonPrimitive.content),
             )
         },
-        "isHomeAddress" to { c ->
+        "isStreet" to { c ->
             assertEquals(
                 c.toString().take(120),
                 c.getValue("out").jsonPrimitive.boolean,
-                PersonDetails.isHomeAddress(c.getValue("in").jsonObject.getValue("s").jsonPrimitive.content),
+                PersonDetails.isStreet(c.getValue("in").jsonObject.getValue("s").jsonPrimitive.content),
             )
+        },
+        "isHouseNumber" to { c ->
+            assertEquals(
+                c.toString().take(120),
+                c.getValue("out").jsonPrimitive.boolean,
+                PersonDetails.isHouseNumber(c.getValue("in").jsonObject.getValue("s").jsonPrimitive.content),
+            )
+        },
+        "houseNumberInput" to { c ->
+            assertEquals(
+                c.toString().take(120),
+                c.getValue("out").jsonPrimitive.content,
+                PersonDetails.houseNumberInput(c.getValue("in").jsonObject.getValue("s").jsonPrimitive.content),
+            )
+        },
+        "requiredAddressFields" to { c ->
+            assertEquals(c.toString(), c.getValue("out").jsonArray.map { it.jsonPrimitive.content }, PersonDetails.requiredAddressFields(address(c.getValue("in").jsonObject.getValue("a"))!!))
+        },
+        "missingAddressFields" to { c ->
+            val i = c.getValue("in").jsonObject
+            assertEquals(c.toString(), c.getValue("out").jsonArray.map { it.jsonPrimitive.content }, PersonDetails.missingAddressFields(address(i.getValue("a"))!!, address(i["stored"])))
         },
         "formForGender" to { c ->
             assertEquals(
@@ -95,7 +122,6 @@ class PersonDetailsTest {
                     d["gender"].text(),
                     d["birth_date"].text(),
                     d["email"].text(),
-                    d["home_address"].text(),
                 ),
             )
             assertEquals(c.toString(), c.getValue("out").jsonArray.map { it.jsonPrimitive.content }, got)

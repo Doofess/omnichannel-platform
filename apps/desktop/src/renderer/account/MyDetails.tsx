@@ -1,15 +1,18 @@
 import type { ActingRole } from '@omni/api-client';
 import type { Me, MyContactBody, StaffCard } from '@omni/api-contract';
-import { isEmail, isHomeAddress, type Gender } from '@omni/client-core/details';
+import { isEmail, type Gender } from '@omni/client-core/details';
 import type { StringKey } from '@omni/strings';
 import { useState } from 'react';
 import { useBridge, useLocale } from '../app/Providers';
+import { addressErrors, bodyOf, draftOf, sameAddress, withExactCity, type AddressDraft, type AddressErrors } from './address';
+import { useLocalities } from './useLocalities';
 import { CardEditorDialog } from '../branch/CardEditorDialog';
 import { useDateText } from '../calendar/dates';
 import { parseDay } from '../members/standingText';
 import { isFailure, problemCode, useFailureText, useIdempotentCall, useSingleFlight } from '../auth/support';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { HomeAddressFields } from '../ui/HomeAddressFields';
 import { TextField } from '../ui/TextField';
 
 const GENDER_KEY: Record<Gender, StringKey> = {
@@ -19,7 +22,7 @@ const GENDER_KEY: Record<Gender, StringKey> = {
   prefer_not_to_say: 'gender.preferNotToSay',
 };
 
-type Errors = Partial<Record<'email' | 'home_address', StringKey>>;
+type Errors = Partial<Record<'email', StringKey>>;
 
 /**
  * "My details" on the account page (D467): the names, gender and birth date are read-only here (only staff with
@@ -37,7 +40,7 @@ export function MyDetails({
   role: ActingRole | null;
   onMeChanged: () => Promise<Me | null | void> | void;
 }) {
-  const { t } = useLocale();
+  const { t, lang } = useLocale();
   const dates = useDateText();
   const bridge = useBridge();
   const failureText = useFailureText();
@@ -45,17 +48,41 @@ export function MyDetails({
   const { pending, run } = useSingleFlight();
   const details = me.details;
   const [email, setEmail] = useState(details?.email ?? '');
-  const [address, setAddress] = useState(details?.home_address ?? '');
+  const staff = details?.kind === 'staff';
+  const [address, setAddress] = useState<AddressDraft>(() => draftOf(details?.home_address, lang));
+  const [addressErrs, setAddressErrs] = useState<AddressErrors>({});
+  // The list is read for staff only: members have no address.
+  const list = useLocalities(staff);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [card, setCard] = useState<StaffCard | null>(null);
   const [opening, setOpening] = useState(false);
 
+  // When the stored email or address changes (a save answered with the server's values, or `me` read again after another device saved), the
+  // drafts start again from the stored values. Reset here, not by a `key`, so the "saved" notice and an open card editor stay. The same
+  // stored values leave the drafts as typed.
+  const home = details?.home_address;
+  const storedKey = JSON.stringify([details?.email ?? null, home?.city_code ?? null, home?.street ?? null, home?.house_number ?? null]);
+  const [seenKey, setSeenKey] = useState(storedKey);
+  if (seenKey !== storedKey) {
+    setSeenKey(storedKey);
+    setEmail(details?.email ?? '');
+    setAddress(draftOf(details?.home_address, lang));
+    setAddressErrs({});
+    setErrors({});
+  }
+  // The city's name is shown in the reader's language, so a language change starts the address draft again, as the phone app does.
+  const [seenLang, setSeenLang] = useState(lang);
+  if (seenLang !== lang) {
+    setSeenLang(lang);
+    setAddress(draftOf(details?.home_address, lang));
+    setAddressErrs({});
+  }
+
   if (!details) return null;
-  const staff = details.kind === 'staff';
   const emailChanged = email.trim() !== (details.email ?? '');
-  const addressChanged = staff && address.trim() !== (details.home_address ?? '');
+  const addressChanged = staff && !sameAddress(address, details.home_address);
 
   const save = () =>
     run(async () => {
@@ -66,12 +93,19 @@ export function MyDetails({
         if (email.trim() === '') found.email = 'details.required';
         else if (!isEmail(email)) found.email = 'details.emailInvalid';
       }
-      if (addressChanged && (address.trim() === '' || !isHomeAddress(address))) found.home_address = 'details.required';
+      // Text typed in the city field and not picked is resolved when it names one city exactly. An address equal to the stored one
+      // is left alone, a legacy street with no city included (D507).
+      const resolved = staff ? withExactCity(address, list.localities) : address;
+      const resolvedChanged = staff && !sameAddress(resolved, details.home_address);
+      const addressFound = staff ? addressErrors(resolved, details.home_address) : {};
       setErrors(found);
-      if (Object.keys(found).length > 0) return;
+      setAddressErrs(addressFound);
+      setAddress(resolved);
+      if (Object.keys(found).length > 0 || Object.keys(addressFound).length > 0) return;
+      if (!emailChanged && !resolvedChanged) return;
       const change: Omit<MyContactBody, 'expected_version'> = {
         ...(emailChanged ? { email: email.trim() } : {}),
-        ...(addressChanged ? { home_address: address.trim() } : {}),
+        ...(resolvedChanged ? { home_address: bodyOf(resolved) } : {}),
       };
       let version = me.account_version;
       for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -123,7 +157,13 @@ export function MyDetails({
       <h2 id="account-details-title" className="account-heading">
         {t('account.details')}
       </h2>
-      {failure ? <Banner tone="danger" onDismiss={() => setFailure(null)}>{failure}</Banner> : null}
+      {failure ? (
+        <Banner tone="danger" onDismiss={() => setFailure(null)}>
+          {failure}
+        </Banner>
+      ) : staff && list.failure ? (
+        <Banner tone="danger">{list.failure}</Banner>
+      ) : null}
       {/* Before the list, not in it: a value without a label would shift every row of the two-column list by one cell. */}
       {details.name_he == null && details.name_en == null ? (
         <span className="account-hint" data-testid="my-name-none">
@@ -160,16 +200,7 @@ export function MyDetails({
           onChange={(e) => setEmail(e.target.value)}
           {...(errors.email ? { error: t(errors.email) } : {})}
         />
-        {staff ? (
-          <TextField
-            label={t('details.homeAddress')}
-            data-testid="account-address"
-            autoComplete="off"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            {...(errors.home_address ? { error: t(errors.home_address) } : {})}
-          />
-        ) : null}
+        {staff ? <HomeAddressFields value={address} onChange={setAddress} localities={list.localities} errors={addressErrs} testIdPrefix="account" /> : null}
         <div className="account-actions">
           <Button variant="primary" type="submit" busy={pending} disabled={!emailChanged && !addressChanged} data-testid="account-details-save">
             {t('cardEdit.save')}

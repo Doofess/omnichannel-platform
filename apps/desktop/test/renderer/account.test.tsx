@@ -1,6 +1,6 @@
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Me } from '@omni/api-contract';
+import type { HomeAddress, Locality, Me } from '@omni/api-contract';
 import { Providers } from '../../src/renderer/app/Providers';
 import { AccountPage } from '../../src/renderer/account/AccountPage';
 import type { StaffRole } from '../../src/renderer/app/actingRole';
@@ -22,6 +22,15 @@ const me = (role: string, extra: Record<string, unknown> = {}): Me =>
     ...extra,
   }) as unknown as Me;
 
+const LOCALITIES: Locality[] = [
+  { code: 5000, name_he: 'תל אביב - יפו', name_en: 'Tel Aviv - Yafo' },
+  { code: 3000, name_he: 'ירושלים', name_en: 'Jerusalem' },
+];
+const ADDRESS: HomeAddress = { country: 'IL', city_code: 5000, city_he: 'תל אביב - יפו', city_en: 'Tel Aviv - Yafo', street: 'Dizengoff', house_number: '1' };
+// A street saved before the city existed (D507): no country, no city.
+const LEGACY_ADDRESS: HomeAddress = { country: null, city_code: null, city_he: null, city_en: null, street: 'Dizengoff', house_number: null };
+const localitiesAnswer = { ok: true, data: { localities: LOCALITIES } };
+
 const details = {
   kind: 'staff',
   name_he: 'דנה לוי',
@@ -29,7 +38,7 @@ const details = {
   gender: 'female',
   birth_date: '1990-02-03',
   email: 'dana@x.test',
-  home_address: 'Dizengoff 1',
+  home_address: ADDRESS,
   missing: [],
   locked: ['name_he', 'name_en', 'gender', 'birth_date'],
 };
@@ -39,7 +48,9 @@ const flush = () => act(async () => void (await new Promise((r) => setTimeout(r,
 function install(changePin: (current: string, pin: string) => Promise<unknown> = async () => ({ ok: true, data: null })) {
   const setIdleMinutes = vi.fn(async (n: number) => ({ ok: true, data: n }));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const call = vi.fn<(...a: any[]) => Promise<unknown>>(async () => ({ ok: true, data: { language: 'en', version: 5, updated_at: 'x' } }));
+  const call = vi.fn<(...a: any[]) => Promise<unknown>>(async (method: string) =>
+    method === 'localities' ? localitiesAnswer : { ok: true, data: { language: 'en', version: 5, updated_at: 'x' } },
+  );
   const signOut = vi.fn(async () => ({ ok: true, data: null }));
   const changePinSpy = vi.fn(changePin);
   (window as unknown as { desktop: unknown }).desktop = {
@@ -289,7 +300,29 @@ describe('account page', () => {
     // the birth date reads as a date, not as the stored value
     expect(section.textContent).not.toContain('1990-02-03');
     // Names, gender and birth date are not editable here (D467): only the email and the home address are inputs.
-    expect([...section.querySelectorAll('input')].map((i) => i.getAttribute('data-testid'))).toEqual(['account-email', 'account-address']);
+    expect([...section.querySelectorAll('input')].map((i) => i.getAttribute('data-testid'))).toEqual([
+      'account-email',
+      'account-country',
+      'account-city',
+      'account-street',
+      'account-house-number',
+    ]);
+    expect(section.textContent).toContain('Home address');
+    expect((section.querySelector('[data-testid="account-city"]') as HTMLInputElement).value).toBe('Tel Aviv - Yafo');
+    expect((section.querySelector('[data-testid="account-street"]') as HTMLInputElement).value).toBe('Dizengoff');
+    expect((section.querySelector('[data-testid="account-house-number"]') as HTMLInputElement).value).toBe('1');
+    const country = section.querySelector('[data-testid="account-country"]') as HTMLInputElement;
+    expect(country.value).toBe('Israel');
+    expect(country.disabled).toBe(true);
+  });
+
+  it('a member sees no address fields and the list is not read', async () => {
+    const { call } = install();
+    const host = mount('trainer', { me: me('trainer', { details: { ...details, kind: 'client', home_address: null } }) });
+    await flush();
+    expect(host.querySelector('[data-testid="account-city"]')).toBeNull();
+    expect(host.querySelector('[data-testid="account-street"]')).toBeNull();
+    expect(call).not.toHaveBeenCalledWith('localities');
   });
 
   it('a person without a name gets one line with the no-name text (#164)', async () => {
@@ -316,6 +349,173 @@ describe('account page', () => {
     expect(changed).toHaveBeenCalled();
   });
 
+  it('an unchanged form keeps Save disabled', async () => {
+    install();
+    const host = mount('trainer', { me: me('trainer', { details }) });
+    await flush();
+    const saveButton = () => host.querySelector('[data-testid="account-details-save"]') as HTMLButtonElement;
+    expect(saveButton().disabled).toBe(true);
+    await typeInto(host.querySelector('[data-testid="account-street"]'), 'Ibn Gabirol');
+    expect(saveButton().disabled).toBe(false);
+    await typeInto(host.querySelector('[data-testid="account-street"]'), 'Dizengoff');
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('an address change sends the whole address, and only the address', async () => {
+    const { call } = install();
+    const host = mount('trainer', { me: me('trainer', { details }) });
+    await flush();
+    await typeInto(host.querySelector('[data-testid="account-street"]'), 'Ibn Gabirol');
+    await typeInto(host.querySelector('[data-testid="account-house-number"]'), '5/א');
+    await click(host.querySelector('[data-testid="account-details-save"]'));
+    await flush();
+    expect(call).toHaveBeenCalledWith(
+      'patchMyDetails',
+      { home_address: { city_code: 5000, street: 'Ibn Gabirol', house_number: '5/א' }, expected_version: 4 },
+      { idempotencyKey: expect.any(String) },
+    );
+  });
+
+  it('clearing the address sends home_address: null', async () => {
+    const { call } = install();
+    const host = mount('trainer', { me: me('trainer', { details }) });
+    await flush();
+    for (const id of ['account-city', 'account-street', 'account-house-number']) await typeInto(host.querySelector(`[data-testid="${id}"]`), '');
+    await click(host.querySelector('[data-testid="account-details-save"]'));
+    await flush();
+    expect(call).toHaveBeenCalledWith('patchMyDetails', { home_address: null, expected_version: 4 }, { idempotencyKey: expect.any(String) });
+  });
+
+  it('a street alone says the city is required and sends nothing', async () => {
+    const { call } = install();
+    const host = mount('trainer', { me: me('trainer', { details }) });
+    await flush();
+    await typeInto(host.querySelector('[data-testid="account-city"]'), '');
+    await click(host.querySelector('[data-testid="account-details-save"]'));
+    await flush();
+    expect(call).not.toHaveBeenCalledWith('patchMyDetails', expect.anything(), expect.anything());
+    expect(host.querySelector('[data-testid="account-city"]')!.closest('.field')!.textContent).toContain('This field is required.');
+  });
+
+  it('city text typed and not picked is picked on Save when it names one city exactly', async () => {
+    const { call } = install();
+    const host = mount('trainer', { me: me('trainer', { details }) });
+    await flush();
+    await typeInto(host.querySelector('[data-testid="account-city"]'), 'jerusalem');
+    await click(host.querySelector('[data-testid="account-details-save"]'));
+    await flush();
+    expect(call).toHaveBeenCalledWith(
+      'patchMyDetails',
+      { home_address: { city_code: 3000, street: 'Dizengoff', house_number: '1' }, expected_version: 4 },
+      { idempotencyKey: expect.any(String) },
+    );
+  });
+
+  it('on a legacy street with no city, an email change alone sends no home_address', async () => {
+    const { call } = install();
+    const host = mount('trainer', { me: me('trainer', { details: { ...details, home_address: LEGACY_ADDRESS } }) });
+    await flush();
+    expect((host.querySelector('[data-testid="account-street"]') as HTMLInputElement).value).toBe('Dizengoff');
+    await typeInto(host.querySelector('[data-testid="account-email"]'), 'new@x.test');
+    await click(host.querySelector('[data-testid="account-details-save"]'));
+    await flush();
+    expect(call).toHaveBeenCalledWith('patchMyDetails', { email: 'new@x.test', expected_version: 4 }, { idempotencyKey: expect.any(String) });
+    expect(host.textContent).not.toContain('This field is required.');
+  });
+
+  it('a list that failed to load shows the network error and the address can still be cleared', async () => {
+    const { call } = install();
+    call.mockImplementation(async (method: string) => (method === 'localities' ? { ok: false, network: true } : { ok: true, data: { language: 'en', version: 5, updated_at: 'x' } }));
+    const host = mount('trainer', { me: me('trainer', { details }) });
+    await flush();
+    expect(host.textContent).toContain('No connection. Check your internet and try again.');
+    for (const id of ['account-city', 'account-street', 'account-house-number']) await typeInto(host.querySelector(`[data-testid="${id}"]`), '');
+    await click(host.querySelector('[data-testid="account-details-save"]'));
+    await flush();
+    expect(call).toHaveBeenCalledWith('patchMyDetails', { home_address: null, expected_version: 4 }, { idempotencyKey: expect.any(String) });
+  });
+
+  describe('the drafts follow the stored details', () => {
+    let setMe: (m: Me) => void = () => {};
+    let setLanguage: (l: 'he' | 'en') => void = () => {};
+    /** The page with `me` held in state, so a test can change the stored details under the form like a re-read of `me` does. */
+    function Harness({ first, changed }: { first: Me; changed?: () => Me | null }) {
+      const [current, setCurrent] = useState(first);
+      const [language, setLang] = useState<'he' | 'en'>('en');
+      setMe = setCurrent;
+      setLanguage = setLang;
+      return (
+        <Providers me={{ language, form_of_address: 'feminine' }}>
+          <AccountPage
+            me={current}
+            branchId="b1"
+            displayName="Dana Levi"
+            themePreference="system"
+            onThemePreferenceChange={() => {}}
+            onMeChanged={() => {
+              const next = changed?.() ?? null;
+              if (next) setCurrent(next);
+            }}
+            acting={{ role: 'trainer', staffRoles: ['trainer'], setRole: () => {} }}
+          />
+        </Providers>
+      );
+    }
+    const field = (host: HTMLElement, id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLInputElement;
+    const JERUSALEM: HomeAddress = { country: 'IL', city_code: 3000, city_he: 'ירושלים', city_en: 'Jerusalem', street: 'Ibn Gabirol', house_number: '7' };
+
+    it('a stored address that changes shows in the fields, and an email-only save does not send the old address back', async () => {
+      const { call } = install();
+      const host = render(<Harness first={me('trainer', { details })} />);
+      await flush();
+      expect(field(host, 'account-street').value).toBe('Dizengoff');
+      await act(async () => setMe(me('trainer', { details: { ...details, home_address: JERUSALEM }, account_version: 5 })));
+      await flush();
+      expect(field(host, 'account-city').value).toBe('Jerusalem');
+      expect(field(host, 'account-street').value).toBe('Ibn Gabirol');
+      expect(field(host, 'account-house-number').value).toBe('7');
+      await typeInto(field(host, 'account-email'), 'new@x.test');
+      await click(host.querySelector('[data-testid="account-details-save"]'));
+      await flush();
+      const patches = call.mock.calls.filter((c) => c[0] === 'patchMyDetails').map((c) => c[1]);
+      expect(patches).toEqual([{ email: 'new@x.test', expected_version: 5 }]);
+    });
+
+    it('a city saved from another spelling shows the stored name', async () => {
+      install();
+      const host = render(<Harness first={me('trainer', { details })} changed={() => me('trainer', { details: { ...details, home_address: { ...ADDRESS, ...JERUSALEM, street: 'Dizengoff', house_number: '1' } }, account_version: 5 })} />);
+      await flush();
+      await typeInto(field(host, 'account-city'), 'JERUSALEM');
+      await click(host.querySelector('[data-testid="account-details-save"]'));
+      await flush();
+      expect(field(host, 'account-city').value).toBe('Jerusalem');
+      expect(field(host, 'account-street').value).toBe('Dizengoff');
+    });
+
+    it('a picked city shows its name in the new language after the language changes', async () => {
+      install();
+      const host = render(<Harness first={me('trainer', { details })} />);
+      await flush();
+      expect(field(host, 'account-city').value).toBe(ADDRESS.city_en);
+      await act(async () => setLanguage('he'));
+      await flush();
+      expect(field(host, 'account-city').value).toBe(ADDRESS.city_he);
+      expect(field(host, 'account-street').value).toBe('Dizengoff');
+    });
+
+    it('typing is kept when the stored details are the same and the page renders again', async () => {
+      install();
+      const host = render(<Harness first={me('trainer', { details })} />);
+      await flush();
+      await typeInto(field(host, 'account-street'), 'Ibn Gabirol');
+      await typeInto(field(host, 'account-email'), 'new@x.test');
+      await act(async () => setMe(me('trainer', { details: { ...details, home_address: { ...ADDRESS } }, account_version: 5 })));
+      await flush();
+      expect(field(host, 'account-street').value).toBe('Ibn Gabirol');
+      expect(field(host, 'account-email').value).toBe('new@x.test');
+    });
+  });
+
   it('an invalid email is not sent', async () => {
     const { call } = install();
     const host = mount('trainer', { me: me('trainer', { details }) });
@@ -330,6 +530,7 @@ describe('account page', () => {
   it('a version conflict reads the account again and retries once', async () => {
     const { call } = install();
     call.mockImplementation(async (method: string, ...rest: unknown[]) => {
+      if (method === 'localities') return localitiesAnswer;
       if (method === 'me') return { ok: true, data: me('trainer', { details, account_version: 6 }) };
       if (method === 'myColours') return { ok: true, data: { types: [] } };
       if (method !== 'patchMyDetails') return { ok: true, data: null };
@@ -339,7 +540,7 @@ describe('account page', () => {
     });
     const host = mount('trainer', { me: me('trainer', { details }) });
     await flush();
-    await typeInto(host.querySelector('[data-testid="account-address"]'), 'Ibn Gabirol 5');
+    await typeInto(host.querySelector('[data-testid="account-street"]'), 'Ibn Gabirol');
     await click(host.querySelector('[data-testid="account-details-save"]'));
     await flush();
     const sent = call.mock.calls.filter((c) => c[0] === 'patchMyDetails').map((c) => (c[1] as { expected_version: number }).expected_version);
@@ -349,7 +550,9 @@ describe('account page', () => {
   it('photo and certificates opens the card editor on my own card', async () => {
     const { call } = install();
     call.mockImplementation(async (method: string) =>
-      method === 'myCard'
+      method === 'localities'
+        ? localitiesAnswer
+        : method === 'myCard'
         ? { ok: true, data: { staff_id: 'S1', display_name: 'Dana', roles: [], bio: null, photo: null, background: null, certificates: [], social_links: [], phone: null, phone_visible: false, version: 3, media_complete: true } }
         : { ok: true, data: { types: [] } },
     );

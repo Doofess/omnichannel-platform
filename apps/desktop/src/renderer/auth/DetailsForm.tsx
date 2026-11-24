@@ -6,7 +6,6 @@ import {
   formForGender,
   isBirthDate,
   isEmail,
-  isHomeAddress,
   type Gender,
   type LockedField,
 } from '@omni/client-core/details';
@@ -17,12 +16,15 @@ import { formFor, t as translate, type StringKey } from '@omni/strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import type { PreparedRef } from '../../shared/bridge';
+import { addressErrors, bodyOf, draftOf, withExactCity, type AddressDraft, type AddressErrors } from '../account/address';
+import { useLocalities } from '../account/useLocalities';
 import { useBridge, useLocale } from '../app/Providers';
 import { CertificateEditor } from '../branch/CertificateEditor';
 import { useCardSave } from '../branch/useCardSave';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { FileDrop } from '../ui/FileDrop';
+import { HomeAddressFields } from '../ui/HomeAddressFields';
 import { RequiredMark } from '../ui/RequiredMark';
 import { TextField } from '../ui/TextField';
 import { useUpload } from '../ui/useUpload';
@@ -37,7 +39,7 @@ const GENDER_KEY: Record<Gender, StringKey> = {
   prefer_not_to_say: 'gender.preferNotToSay',
 };
 
-type Errors = Partial<Record<'names' | 'name_he' | 'name_en' | 'gender' | 'birth_date' | 'email' | 'home_address', StringKey>>;
+type Errors = Partial<Record<'names' | 'name_he' | 'name_en' | 'gender' | 'birth_date' | 'email', StringKey>>;
 type Phase = 'form' | 'photo-failed';
 
 /**
@@ -67,7 +69,9 @@ export function DetailsForm({ me }: { me: Me }) {
   // A half-typed date reads '' but is not an empty field: it says the date is not valid, not that it is required.
   const [birthPartial, setBirthPartial] = useState(false);
   const [email, setEmail] = useState(details?.email ?? '');
-  const [address, setAddress] = useState(details?.home_address ?? '');
+  const [address, setAddress] = useState<AddressDraft>(() => draftOf(details?.home_address, lang));
+  const [addressErrs, setAddressErrs] = useState<AddressErrors>({});
+  const list = useLocalities();
   const [photo, setPhoto] = useState<PreparedRef | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -101,7 +105,7 @@ export function DetailsForm({ me }: { me: Me }) {
   };
 
   /** The fields' errors; a locked field is never checked, the held value goes back as it came. */
-  function validate(d: Me['details']): { errors: Errors; body: Omit<MyDetailsBody, 'expected_version'> | null } {
+  function validate(d: Me['details']): { errors: Errors; address: AddressDraft; addressErrors: AddressErrors; body: Omit<MyDetailsBody, 'expected_version'> | null } {
     const isLocked = (f: LockedField) => lockedIn(d).includes(f);
     const found: Errors = {};
     const today = todayLocal().toString();
@@ -123,17 +127,20 @@ export function DetailsForm({ me }: { me: Me }) {
     }
     if (email.trim() === '') found.email = 'details.required';
     else if (!isEmail(email)) found.email = 'details.emailInvalid';
-    if (address.trim() === '' || !isHomeAddress(address)) found.home_address = 'details.required';
-    if (Object.keys(found).length > 0 || gender === null) return { errors: found, body: null };
+    // Text typed in the city field and not picked is resolved when it names one city exactly; the address is optional (D507).
+    const resolved = withExactCity(address, list.localities);
+    const addressFound = addressErrors(resolved, d?.home_address);
+    const none = { errors: found, address: resolved, addressErrors: addressFound };
+    if (Object.keys(found).length > 0 || Object.keys(addressFound).length > 0 || gender === null) return { ...none, body: null };
     return {
-      errors: found,
+      ...none,
       body: {
         name_he: isLocked('name_he') ? (d?.name_he ?? null) : names.name_he,
         name_en: isLocked('name_en') ? (d?.name_en ?? null) : names.name_en,
         gender: isLocked('gender') ? (d?.gender ?? gender) : gender,
         birth_date: isLocked('birth_date') ? (d?.birth_date ?? birth) : birth,
         email: email.trim(),
-        home_address: address.trim(),
+        home_address: bodyOf(resolved),
       },
     };
   }
@@ -182,6 +189,8 @@ export function DetailsForm({ me }: { me: Me }) {
       let current = details;
       let checked = validate(current);
       setErrors(checked.errors);
+      setAddressErrs(checked.addressErrors);
+      setAddress(checked.address);
       if (!checked.body) return;
       let version = me.account_version;
       for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -205,6 +214,8 @@ export function DetailsForm({ me }: { me: Me }) {
               current = fresh.data.details;
               checked = validate(current);
               setErrors(checked.errors);
+              setAddressErrs(checked.addressErrors);
+              setAddress(checked.address);
               if (!checked.body) return;
               continue;
             }
@@ -241,7 +252,7 @@ export function DetailsForm({ me }: { me: Me }) {
           void save();
         }}
       >
-        {failure ? <Banner tone="danger">{failure}</Banner> : null}
+        {failure ?? list.failure ? <Banner tone="danger">{failure ?? list.failure}</Banner> : null}
 
         <div className="dt-photo-row" data-testid="details-photo">
           <FileDrop
@@ -345,15 +356,7 @@ export function DetailsForm({ me }: { me: Me }) {
           </div>
         </div>
 
-        <TextField
-          label={tf('details.homeAddress')}
-          required
-          data-testid="details-address"
-          autoComplete="off"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          {...(errors.home_address ? { error: tf(errors.home_address) } : {})}
-        />
+        <HomeAddressFields value={address} onChange={setAddress} localities={list.localities} errors={addressErrs} testIdPrefix="details" />
 
         {card && role ? (
           <Certificates card={card} role={role} branchId={branchId} reload={() => void loadCard()} title={tf('details.certificates')} />

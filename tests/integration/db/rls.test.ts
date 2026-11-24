@@ -99,7 +99,7 @@ const FUNCTION_ONLY = [
 
 // Shared reference data, readable by every app_api session, written by nobody (observances.test.ts and
 // roles-permissions.test.ts cover them).
-const GLOBAL_READ_ONLY = ['observances', 'role_permissions'] as const;
+const GLOBAL_READ_ONLY = ['localities', 'observances', 'role_permissions'] as const;
 
 // Configuration tables the API edits by replacement: the only app tables app_api may DELETE from.
 const CONFIG_DELETABLE = [

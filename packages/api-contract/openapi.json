@@ -2734,6 +2734,52 @@
         }
       }
     },
+    "/localities": {
+      "get": {
+        "operationId": "localities",
+        "summary": "The Israeli localities a home address is picked from",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Localities"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/me/colours": {
       "get": {
         "operationId": "myColours",
@@ -10460,6 +10506,87 @@
           "count"
         ]
       },
+      "HomeAddress": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city_he": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "house_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "country",
+          "city_code",
+          "city_he",
+          "city_en",
+          "street",
+          "house_number"
+        ]
+      },
+      "HomeAddressInput": {
+        "type": "object",
+        "properties": {
+          "city_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "house_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "ImportApprovalBody": {
         "type": "object",
         "properties": {
@@ -10680,6 +10807,42 @@
           "expected_member_versions"
         ],
         "additionalProperties": false
+      },
+      "Localities": {
+        "type": "object",
+        "properties": {
+          "localities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Locality"
+            }
+          }
+        },
+        "required": [
+          "localities"
+        ]
+      },
+      "Locality": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "name_he": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "name_he",
+          "name_en"
+        ]
       },
       "MarkTourBody": {
         "type": "object",
@@ -11340,7 +11503,14 @@
             ]
           },
           "home_address": {
-            "type": "string"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeAddressInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "expected_version": {
             "type": "integer",
@@ -11399,9 +11569,13 @@
             ]
           },
           "home_address": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeAddress"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "missing": {
@@ -11414,8 +11588,7 @@
                 "names",
                 "gender",
                 "birth_date",
-                "email",
-                "home_address"
+                "email"
               ],
               "x-open-enum": true
             }
@@ -11492,9 +11665,13 @@
             ]
           },
           "home_address": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeAddressInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "expected_version": {
@@ -13354,9 +13531,13 @@
             ]
           },
           "home_address": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeAddress"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "access": {

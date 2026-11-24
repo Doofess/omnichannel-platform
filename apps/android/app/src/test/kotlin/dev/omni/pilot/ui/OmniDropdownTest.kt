@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -63,6 +64,13 @@ class OmniDropdownTest {
         rule.onNodeWithTag("fixed").assertContentDescriptionEquals("One, Alpha")
         rule.onNodeWithTag("open", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("open").assertContentDescriptionContains("שדה חובה", substring = true)
+    }
+
+    @Test fun `a required dropdown with no options has no star and is not spoken as required`() {
+        rule.setOmni { OmniDropdown("Empty", emptyList(), null, {}, tag = "none", required = true) }
+        rule.onNodeWithTag("none", useUnmergedTree = true).assertNotStarred()
+        val spoken = rule.onNodeWithTag("none").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
+        assertTrue(spoken, !spoken.contains("שדה חובה"))
     }
 
     @Test fun `one option is fixed and opens no menu`() {

@@ -21,7 +21,8 @@ type Opts = { branch?: Branch; key?: string };
 
 const BIRTH = '1988-08-08';
 const EMAIL = 'staff.one@example.invalid';
-const ADDRESS = 'Ben Yehuda 1, Tel Aviv';
+const STREET = 'רחוב בן יהודה';
+const ADDRESS = { country: 'IL', city_code: 3000, city_he: 'ירושלים', city_en: 'Jerusalem', street: STREET, house_number: '12א' };
 
 beforeAll(async () => {
   w = await seedBookingWorld();
@@ -63,7 +64,9 @@ const patchDetails = (actor: Actor, role: string, id: string, body: Record<strin
 const versionOf = async (id: string): Promise<number> =>
   Number((await owner`select version from app.staff_members where id = ${id}`)[0]!['version']);
 const stored = async (id: string) =>
-  (await owner`select gender, birth_date::text as birth_date, email, home_address from app.staff_members where id = ${id}`)[0]!;
+  (await owner`select gender, birth_date::text as birth_date, email, home_country, home_city_code, home_street, home_house_number
+    from app.staff_members where id = ${id}`)[0]!;
+const STORED_ADDRESS = { home_country: 'IL', home_city_code: 3000, home_street: STREET, home_house_number: '12א' };
 const detailsAudit = (id: string) =>
   owner`select subject_kind, actor_role, actor_staff_id::text as staff, operation_id, before_redacted, after_redacted
     from app.audit_log where subject_id = ${id} and action = 'staff.details'`;
@@ -71,7 +74,8 @@ const detailsAudit = (id: string) =>
 /** A trainer of the world's branch with an account, a gender, a birth date, an email and a home address stored. */
 async function person(): Promise<Person> {
   const s = (await seedStaffActor(w.b, 'trainer', { write: true })) as Person;
-  await owner`update app.staff_members set gender = 'female', birth_date = ${BIRTH}::date, email = ${EMAIL}, home_address = ${ADDRESS}
+  await owner`update app.staff_members set gender = 'female', birth_date = ${BIRTH}::date, email = ${EMAIL},
+    home_country = 'IL', home_city_code = 3000, home_street = ${STREET}, home_house_number = '12א'
     where id = ${s.staffId}`;
   return s;
 }
@@ -141,15 +145,15 @@ describe('PATCH staff/:id/details', () => {
     expect(again.status, JSON.stringify(again.body)).toBe(200);
     expect(await detailsAudit(s.staffId)).toHaveLength(1);
     // email and home address are untouched
-    expect(await stored(s.staffId)).toMatchObject({ email: EMAIL, home_address: ADDRESS });
+    expect(await stored(s.staffId)).toMatchObject({ email: EMAIL, ...STORED_ADDRESS });
   });
 
   it('a staff details PATCH with email or home_address is 400 INVALID_REQUEST', async () => {
     const s = await person();
     const base = { gender: 'male', birth_date: BIRTH, expected_version: await versionOf(s.staffId) };
     expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { ...base, email: 'other@example.invalid' }), 400, 'INVALID_REQUEST');
-    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { ...base, home_address: 'Elsewhere 2, Haifa' }), 400, 'INVALID_REQUEST');
-    expect(await stored(s.staffId)).toMatchObject({ gender: 'female', email: EMAIL, home_address: ADDRESS });
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { ...base, home_address: { city_code: 5000 } }), 400, 'INVALID_REQUEST');
+    expect(await stored(s.staffId)).toMatchObject({ gender: 'female', email: EMAIL, ...STORED_ADDRESS });
   });
 
   it('a stale version is 409, a bad date is 400 DETAILS_INVALID, null clears, a replay writes one audit row', async () => {
@@ -228,7 +232,7 @@ describe('lock order and the columns a details edit writes (issue #164)', () => 
       const ctx = { orgId: '', branchId: '', actor: { ...s, role: 'account' as const } };
       await applyApiContext(holder as unknown as postgres.TransactionSql, ctx);
       const [pid] = await holder`select pg_backend_pid() as pid`;
-      await holder`select app.set_my_details(${null}::text, ${'Dana Levi'}::text, ${'other'}::text, ${BIRTH}::date, ${EMAIL}::text, ${ADDRESS}::text)`;
+      await holder`select app.set_my_details(${null}::text, ${'Dana Levi'}::text, ${'other'}::text, ${BIRTH}::date, ${EMAIL}::text, ${3000}::integer, ${STREET}::text, ${'12א'}::text)`;
       const call = patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: BIRTH, expected_version: version });
       await waitUntilBlockedBy(pid!['pid'] as number);
       await holder`commit`;
@@ -291,7 +295,7 @@ async function staffRowFree(staffId: string): Promise<boolean> {
 }
 
 describe('staff details reach only staff.admin (D467)', () => {
-  const HIDDEN = ['gender', 'birth_date', 'email', 'home_address'];
+  const HIDDEN = ['gender', 'birth_date', 'email', 'home_address', 'city_he', 'city_en', 'street', 'house_number'];
 
   it('the staff list carries them for a branch manager and is 403 for a fitness manager and a receptionist', async () => {
     const s = await person();
@@ -299,6 +303,8 @@ describe('staff details reach only staff.admin (D467)', () => {
     expect(list.status, JSON.stringify(list.body)).toBe(200);
     const row = list.body['data']['staff'].find((r: Json) => r['staff_id'] === s.staffId);
     expect(row).toMatchObject({ gender: 'female', birth_date: BIRTH, email: EMAIL, home_address: ADDRESS });
+    // the whole object, not a text: the city by code and by both names (D507)
+    expect(Object.keys(row.home_address).sort()).toEqual(['city_code', 'city_en', 'city_he', 'country', 'house_number', 'street']);
     expectProblem(await send('GET', fitness, 'fitness_manager', 'staff'), 403, 'FORBIDDEN');
     expectProblem(await send('GET', w.receptionist, 'receptionist', 'staff'), 403, 'FORBIDDEN');
   });
@@ -315,13 +321,13 @@ describe('staff details reach only staff.admin (D467)', () => {
       expect(card.status, `${name} card ${JSON.stringify(card.body)}`).toBe(200);
       const text = JSON.stringify(card.body);
       for (const key of HIDDEN) expect(text, `${name} card ${key}`).not.toContain(`"${key}"`);
-      for (const value of [BIRTH, EMAIL, ADDRESS]) expect(text, `${name} card value`).not.toContain(value);
+      for (const value of [BIRTH, EMAIL, STREET, ADDRESS.city_he]) expect(text, `${name} card value`).not.toContain(value);
       const team = await send('GET', viewer, role, 'team');
       expect(team.status, `${name} team`).toBe(200);
       expect(team.body['data'].some((r: Json) => r['staff_id'] === s.staffId), `${name} team lists S`).toBe(true);
       const teamText = JSON.stringify(team.body);
       for (const key of HIDDEN) expect(teamText, `${name} team ${key}`).not.toContain(`"${key}"`);
-      for (const value of [BIRTH, EMAIL, ADDRESS]) expect(teamText, `${name} team value`).not.toContain(value);
+      for (const value of [BIRTH, EMAIL, STREET, ADDRESS.city_he]) expect(teamText, `${name} team value`).not.toContain(value);
     }
   });
 });

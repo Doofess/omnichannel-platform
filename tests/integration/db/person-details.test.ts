@@ -89,22 +89,33 @@ type Details = {
   gender?: string | null;
   birth?: string | null;
   email?: string | null;
-  address?: string | null;
+  city?: number | null;
+  street?: string | null;
+  house?: string | null;
 };
+
+/** The four address fields as the writers take them (D507); country follows the city. */
+type Addr = { city: number | null; street: string | null; house: string | null };
+const TLV: Addr = { city: 5000, street: 'הרצל', house: '1' };
+const TLV2: Addr = { city: 5000, street: 'דיזנגוף', house: '2' };
+const STORED_TLV = { home_country: 'IL', home_city_code: 5000, home_street: 'הרצל', home_house_number: '1' };
+const NO_ADDRESS = { home_country: null, home_city_code: null, home_street: null, home_house_number: null };
 
 function setMyDetails(actor: Actor, d: Details): Promise<number> {
   return asApi(accountCtx(actor), async (tx) => {
     const [r] = await tx`
       select app.set_my_details(${d.he ?? null}::text, ${d.en ?? null}::text, ${d.gender ?? null}::text,
-                                ${d.birth ?? null}::date, ${d.email ?? null}::text, ${d.address ?? null}::text) as v`;
+                                ${d.birth ?? null}::date, ${d.email ?? null}::text, ${d.city ?? null}::integer,
+                                ${d.street ?? null}::text, ${d.house ?? null}::text) as v`;
     return Number(r?.['v']);
   });
 }
 
-function setMyContact(actor: Actor, email: string | null, address: string | null, setEmail: boolean, setAddress: boolean) {
+function setMyContact(actor: Actor, email: string | null, address: Addr | null, setEmail: boolean, setAddress: boolean) {
   return asApi(accountCtx(actor), async (tx) => {
     const [r] = await tx`
-      select app.set_my_contact(${email}::text, ${address}::text, ${setEmail}::boolean, ${setAddress}::boolean) as v`;
+      select app.set_my_contact(${email}::text, ${address?.city ?? null}::integer, ${address?.street ?? null}::text,
+                                ${address?.house ?? null}::text, ${setEmail}::boolean, ${setAddress}::boolean) as v`;
     return Number(r?.['v']);
   });
 }
@@ -189,24 +200,6 @@ describe('column checks', () => {
     expect(longest.length).toBe(254);
     await owner`update app.customers set email = ${longest} where id = ${customerId}`;
     await owner`update app.staff_members set email = 'dana@example.invalid' where id = ${staff.staffId!}`;
-  });
-
-  it('home_address on staff is 2 to 200 characters; on customers it does not exist', async () => {
-    const cols = await owner`
-      select table_name, column_name from information_schema.columns
-       where table_schema = 'app' and column_name = 'home_address' order by table_name`;
-    expect(cols.map((c) => c['table_name'])).toEqual(['staff_members']);
-    const b = await seedBranch();
-    const staff = await seedStaffActor(b, 'trainer');
-    for (const bad of ['x', ' ab', 'x'.repeat(201)]) {
-      await expectSqlState(
-        owner`update app.staff_members set home_address = ${bad} where id = ${staff.staffId!}`,
-        '23514',
-        'staff_members_home_address_check',
-      );
-    }
-    await owner`update app.staff_members set home_address = ${'x'.repeat(200)} where id = ${staff.staffId!}`;
-    await owner`update app.staff_members set home_address = 'ab' where id = ${staff.staffId!}`;
   });
 
   it('the import rows carry the same three columns with the same checks', async () => {
@@ -477,7 +470,7 @@ describe('set_my_details', () => {
       gender: 'female',
       birth: '1990-05-17',
       email: 'dana@example.invalid',
-      address: 'הרצל 1, תל אביב',
+      ...TLV,
     });
     expect(v).toBeGreaterThan(before);
     expect(v).toBe(await accountVersion(acct.accountId));
@@ -496,7 +489,7 @@ describe('set_my_details', () => {
       });
     }
     const [s] = await owner`
-      select name_he, name_en, gender, birth_date::text as birth_date, email, home_address, form_of_address
+      select name_he, name_en, gender, birth_date::text as birth_date, email, home_country, home_city_code, home_street, home_house_number, form_of_address
         from app.staff_members where id = ${staffId}`;
     expect({ ...s }).toEqual({
       name_he: HE,
@@ -504,7 +497,7 @@ describe('set_my_details', () => {
       gender: 'female',
       birth_date: '1990-05-17',
       email: 'dana@example.invalid',
-      home_address: 'הרצל 1, תל אביב',
+      ...STORED_TLV,
       form_of_address: 'feminine',
     });
     const [a] = await owner`select form_of_address from app.app_accounts where id = ${acct.accountId}`;
@@ -571,9 +564,9 @@ describe('set_my_details', () => {
     await owner`update app.staff_members set name_he = 'שם צוות', name_en = null, gender = 'male', birth_date = '1980-01-01'
                  where id = ${staffId}`;
     await owner`update app.app_accounts set details_confirmed_at = now() where id = ${acct.accountId}`;
-    await setMyDetails(acct, { he: HE, en: EN, gender: 'female', birth: '1990-05-17', email: 'new@example.invalid', address: 'הרצל 1, תל אביב' });
+    await setMyDetails(acct, { he: HE, en: EN, gender: 'female', birth: '1990-05-17', email: 'new@example.invalid', ...TLV });
     const [s] = await owner`
-      select name_he, name_en, gender, birth_date::text as birth_date, email, home_address
+      select name_he, name_en, gender, birth_date::text as birth_date, email, home_country, home_city_code, home_street, home_house_number
         from app.staff_members where id = ${staffId}`;
     expect({ ...s }).toEqual({
       name_he: 'שם צוות',
@@ -581,7 +574,7 @@ describe('set_my_details', () => {
       gender: 'male',
       birth_date: '1980-01-01',
       email: 'new@example.invalid',
-      home_address: 'הרצל 1, תל אביב',
+      ...STORED_TLV,
     });
   });
 
@@ -609,7 +602,7 @@ describe('set_my_details', () => {
     const b = await seedBranch();
     const acct = await seedVerifiedActor();
     const m = await bindMember(acct.accountId, acct.phone, b);
-    await setMyDetails(acct, { he: HE, gender: 'male', birth: '1991-01-02', address: 'הרצל 1, תל אביב' });
+    await setMyDetails(acct, { he: HE, gender: 'male', birth: '1991-01-02', ...TLV });
     const [c] = await owner`select to_jsonb(c) as r from app.customers c where id = ${m.customerId}`;
     expect(c?.['r']).not.toHaveProperty('home_address');
     expect(await meDetails(acct)).toMatchObject({ kind: 'member', home_address: null });
@@ -628,12 +621,12 @@ describe('set_my_details', () => {
 
   it('refuses without a session', async () => {
     await expectRule(
-      asApiRaw((tx) => tx`select app.set_my_details(null::text, null::text, null::text, null::date, null::text, null::text)`),
+      asApiRaw((tx) => tx`select app.set_my_details(null::text, null::text, null::text, null::date, null::text, null::integer, null::text, null::text)`),
       'UNAUTHENTICATED',
     );
     await expectRule(asApiRaw((tx) => tx`select app.me_details()`), 'UNAUTHENTICATED');
     await expectRule(
-      asApiRaw((tx) => tx`select app.set_my_contact(null::text, null::text, true, true)`),
+      asApiRaw((tx) => tx`select app.set_my_contact(null::text, null::integer, null::text, null::text, true, true)`),
       'UNAUTHENTICATED',
     );
   });
@@ -666,7 +659,7 @@ describe('set_my_details', () => {
     const other = await bindMember(theirs.accountId, theirs.phone, b1);
     await linkStaff(mine.accountId, b3.orgId, mine.phone);
     const otherStaff = await linkStaff(theirs.accountId, b3.orgId, theirs.phone);
-    await setMyDetails(mine, { he: HE, en: EN, gender: 'female', birth: '1990-05-17', email: 'a@b.co', address: 'הרצל 1, תל אביב' });
+    await setMyDetails(mine, { he: HE, en: EN, gender: 'female', birth: '1990-05-17', email: 'a@b.co', ...TLV });
     const [c] = await owner`select name_he, gender, birth_date, email, form_of_address from app.customers where id = ${other.customerId}`;
     expect(c?.['name_he']).toBeNull();
     expect({ gender: c?.['gender'], birth: c?.['birth_date'], email: c?.['email'], form: c?.['form_of_address'] }).toEqual({
@@ -675,8 +668,8 @@ describe('set_my_details', () => {
       email: null,
       form: null,
     });
-    const [s] = await owner`select gender, birth_date, email, home_address from app.staff_members where id = ${otherStaff}`;
-    expect({ ...s }).toEqual({ gender: null, birth_date: null, email: null, home_address: null });
+    const [s] = await owner`select gender, birth_date, email, home_country, home_city_code, home_street, home_house_number from app.staff_members where id = ${otherStaff}`;
+    expect({ ...s }).toEqual({ gender: null, birth_date: null, email: null, ...NO_ADDRESS });
     const [a] = await owner`select form_of_address, details_confirmed_at from app.app_accounts where id = ${theirs.accountId}`;
     expect({ ...a }).toEqual({ form_of_address: null, details_confirmed_at: null });
   });
@@ -690,13 +683,13 @@ describe('set_my_details', () => {
     const oldMember = await bindMember(acct.accountId, acct.phone, old);
     await owner`update app.member_auth_bindings set revoked_at = now() where member_id = ${oldMember.memberId}`;
     const disabled = await linkStaff(acct.accountId, gone.orgId, acct.phone, 'disabled');
-    await setMyDetails(acct, { he: HE, en: EN, gender: 'male', birth: '1990-05-17', email: 'a@b.co', address: 'הרצל 1, תל אביב' });
+    await setMyDetails(acct, { he: HE, en: EN, gender: 'male', birth: '1990-05-17', email: 'a@b.co', ...TLV });
     const [l] = await owner`select gender from app.customers where id = ${liveMember.customerId}`;
     expect(l?.['gender']).toBe('male');
     const [o] = await owner`select gender, email, name_he from app.customers where id = ${oldMember.customerId}`;
     expect({ gender: o?.['gender'], email: o?.['email'], he: o?.['name_he'] }).toEqual({ gender: null, email: null, he: null });
-    const [d] = await owner`select gender, email, home_address, name_he from app.staff_members where id = ${disabled}`;
-    expect({ ...d }).toEqual({ gender: null, email: null, home_address: null, name_he: null });
+    const [d] = await owner`select gender, email, home_country, home_city_code, home_street, home_house_number, name_he from app.staff_members where id = ${disabled}`;
+    expect({ ...d }).toEqual({ gender: null, email: null, ...NO_ADDRESS, name_he: null });
   });
 });
 
@@ -711,7 +704,8 @@ describe('me_details', () => {
     await owner`
       update app.staff_members
          set name_he = 'שם עובד', name_en = 'Staff Name', gender = 'female', birth_date = '1985-03-04',
-             email = 'staff@example.invalid', home_address = 'הרצל 1, תל אביב'
+             email = 'staff@example.invalid', home_country = 'IL', home_city_code = 5000, home_street = 'הרצל',
+             home_house_number = '1'
        where id = ${staffId}`;
     const r = await meDetails(acct);
     expect(Object.keys(r!).sort()).toEqual(
@@ -724,7 +718,14 @@ describe('me_details', () => {
       gender: 'female',
       birth_date: '1985-03-04',
       email: 'staff@example.invalid',
-      home_address: 'הרצל 1, תל אביב',
+      home_address: {
+        country: 'IL',
+        city_code: 5000,
+        city_he: 'תל אביב - יפו',
+        city_en: 'Tel Aviv - Yafo',
+        street: 'הרצל',
+        house_number: '1',
+      },
       confirmed: false,
     });
   });
@@ -772,24 +773,24 @@ describe('set_my_contact', () => {
     const m = await bindMember(acct.accountId, acct.phone, b1);
     const staffId = await linkStaff(acct.accountId, b3.orgId, acct.phone);
     const before = await accountVersion(acct.accountId);
-    const v = await setMyContact(acct, 'new@example.invalid', 'הרצל 1, תל אביב', true, true);
+    const v = await setMyContact(acct, 'new@example.invalid', TLV, true, true);
     expect(v).toBeGreaterThan(before);
     const [c] = await owner`select email from app.customers where id = ${m.customerId}`;
-    const [s] = await owner`select email, home_address from app.staff_members where id = ${staffId}`;
+    const [s] = await owner`select email, home_country, home_city_code, home_street, home_house_number from app.staff_members where id = ${staffId}`;
     expect(c?.['email']).toBe('new@example.invalid');
-    expect({ ...s }).toEqual({ email: 'new@example.invalid', home_address: 'הרצל 1, תל אביב' });
+    expect({ ...s }).toEqual({ email: 'new@example.invalid', ...STORED_TLV });
     // only the address
-    await setMyContact(acct, 'ignored@example.invalid', 'דיזנגוף 2, תל אביב', false, true);
+    await setMyContact(acct, 'ignored@example.invalid', TLV2, false, true);
     const [c2] = await owner`select email from app.customers where id = ${m.customerId}`;
-    const [s2] = await owner`select email, home_address from app.staff_members where id = ${staffId}`;
+    const [s2] = await owner`select email, home_country, home_city_code, home_street, home_house_number from app.staff_members where id = ${staffId}`;
     expect(c2?.['email']).toBe('new@example.invalid');
-    expect({ ...s2 }).toEqual({ email: 'new@example.invalid', home_address: 'דיזנגוף 2, תל אביב' });
+    expect({ ...s2 }).toEqual({ email: 'new@example.invalid', ...STORED_TLV, home_street: 'דיזנגוף', home_house_number: '2' });
     // the client's email is optional: asking for it with null clears it
     await setMyContact(acct, null, null, true, false);
     const [c3] = await owner`select email from app.customers where id = ${m.customerId}`;
-    const [s3] = await owner`select email, home_address from app.staff_members where id = ${staffId}`;
+    const [s3] = await owner`select email, home_country, home_city_code, home_street, home_house_number from app.staff_members where id = ${staffId}`;
     expect(c3?.['email']).toBeNull();
-    expect({ ...s3 }).toEqual({ email: null, home_address: 'דיזנגוף 2, תל אביב' });
+    expect({ ...s3 }).toEqual({ email: null, ...STORED_TLV, home_street: 'דיזנגוף', home_house_number: '2' });
   });
 });
 
@@ -1053,7 +1054,7 @@ describe('email and address stay with the person (D467, ruling 15)', () => {
     expect(c?.['email']).toBe('me@example.invalid');
   });
 
-  it('app_api cannot update staff_members.email or home_address directly, even with staff.admin', async () => {
+  it('app_api cannot update staff_members.email or the address columns directly, even with staff.admin', async () => {
     const b = await seedBranch();
     const manager = await staffOf(b, 'manager');
     const trainer = await staffOf(b, 'trainer');
@@ -1069,27 +1070,27 @@ describe('email and address stay with the person (D467, ruling 15)', () => {
         'FORBIDDEN',
       );
       await expectRule(
-        asApi(ctxOf(b, manager), (tx) => tx`update app.staff_members set home_address = 'הרצל 1, תל אביב' where id = ${target}`),
+        asApi(ctxOf(b, manager), (tx) => tx`update app.staff_members set home_street = 'הרצל' where id = ${target}`),
         'FORBIDDEN',
       );
     }
-    const [r] = await owner`select email, home_address from app.staff_members where id = ${trainer.staffId!}`;
-    expect({ ...r }).toEqual({ email: null, home_address: null });
+    const [r] = await owner`select email, home_country, home_city_code, home_street, home_house_number from app.staff_members where id = ${trainer.staffId!}`;
+    expect({ ...r }).toEqual({ email: null, ...NO_ADDRESS });
     // the person's own writer passes
-    await setMyContact(trainer, 'trainer@example.invalid', 'הרצל 1, תל אביב', true, true);
-    const [after] = await owner`select email, home_address from app.staff_members where id = ${trainer.staffId!}`;
-    expect({ ...after }).toEqual({ email: 'trainer@example.invalid', home_address: 'הרצל 1, תל אביב' });
+    await setMyContact(trainer, 'trainer@example.invalid', TLV, true, true);
+    const [after] = await owner`select email, home_country, home_city_code, home_street, home_house_number from app.staff_members where id = ${trainer.staffId!}`;
+    expect({ ...after }).toEqual({ email: 'trainer@example.invalid', ...STORED_TLV });
   });
 
   it('set_my_details and set_my_contact write email through the guard', async () => {
     const b = await seedBranch();
     const staff = await seedStaffActor(b, 'trainer');
-    await setMyDetails(staff, { he: HE, en: EN, gender: 'male', birth: '1990-05-17', email: 'one@example.invalid', address: 'הרצל 1, תל אביב' });
+    await setMyDetails(staff, { he: HE, en: EN, gender: 'male', birth: '1990-05-17', email: 'one@example.invalid', ...TLV });
     const [s1] = await owner`select email from app.staff_members where id = ${staff.staffId!}`;
     expect(s1?.['email']).toBe('one@example.invalid');
     await setMyContact(staff, 'two@example.invalid', null, true, false);
-    const [s2] = await owner`select email, home_address from app.staff_members where id = ${staff.staffId!}`;
-    expect({ ...s2 }).toEqual({ email: 'two@example.invalid', home_address: 'הרצל 1, תל אביב' });
+    const [s2] = await owner`select email, home_country, home_city_code, home_street, home_house_number from app.staff_members where id = ${staff.staffId!}`;
+    expect({ ...s2 }).toEqual({ email: 'two@example.invalid', ...STORED_TLV });
   });
 
   it('an INSERT of a customer with an email as app_api is allowed (registration, D466)', async () => {
@@ -1133,12 +1134,14 @@ describe('import', () => {
 });
 
 describe('worker', () => {
-  it('app_worker cannot select gender, birth_date, email or home_address, and still reads form_of_address', async () => {
+  it('app_worker cannot select gender, birth_date, email or the address columns, and still reads form_of_address', async () => {
     for (const column of ['gender', 'birth_date', 'email']) {
       await expectSqlState(withWorker((tx) => tx.unsafe(`select ${column} from app.customers limit 1`)), '42501');
       await expectSqlState(withWorker((tx) => tx.unsafe(`select ${column} from app.staff_members limit 1`)), '42501');
     }
-    await expectSqlState(withWorker((tx) => tx.unsafe('select home_address from app.staff_members limit 1')), '42501');
+    for (const column of ['home_country', 'home_city_code', 'home_street', 'home_house_number']) {
+      await expectSqlState(withWorker((tx) => tx.unsafe(`select ${column} from app.staff_members limit 1`)), '42501');
+    }
     await expectSqlState(withWorker((tx) => tx.unsafe('select photo_media_id from app.member_records limit 1')), '42501');
     await expectSqlState(withWorker((tx) => tx.unsafe('select details_confirmed_at from app.app_accounts limit 1')), '42501');
     await withWorker((tx) => tx`select form_of_address from app.customers limit 1`);
