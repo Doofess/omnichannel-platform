@@ -148,6 +148,22 @@
         "limit": null
       },
       "out": [1500, 2600, 8600]
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" },
+          { "code": 1234, "name_he": "גנות", "name_en": null },
+          { "code": 8600, "name_he": "רמת גן", "name_en": "Ramat Gan" },
+          { "code": 1500, "name_he": "גן נר", "name_en": "Gan Ner" }
+        ],
+        "query": "תל אביב יפו",
+        "lang": "he",
+        "limit": null
+      },
+      "out": [5000]
     }
   ],
   "exactLocality": [
@@ -191,6 +207,39 @@
           { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
           { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" }
         ],
+        "text": "תל אביב יפו"
+      },
+      "out": 5000
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" }
+        ],
+        "text": "tel aviv yafo"
+      },
+      "out": 5000
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" }
+        ],
+        "text": "Tel-Aviv-Yafo"
+      },
+      "out": 5000
+    },
+    {
+      "in": {
+        "list": [
+          { "code": 5000, "name_he": "תל אביב - יפו", "name_en": "Tel Aviv - Yafo" },
+          { "code": 3000, "name_he": "ירושלים", "name_en": "Jerusalem" },
+          { "code": 2600, "name_he": "גן יבנה", "name_en": "Gan Yavne" }
+        ],
         "text": ""
       },
       "out": null
@@ -219,15 +268,20 @@
     }
   ],
   "searchKey": [
-    {"input": "TEL AVIV - YAFO", "expected": "tel aviv-yafo"},
+    {"input": "TEL AVIV - YAFO", "expected": "tel aviv yafo"},
     {"input": "Jerusalem", "expected": "jerusalem"},
-    {"input": "\u05ea\u05dc \u05d0\u05d1\u05d9\u05d1\u05be\u05d9\u05e4\u05d5", "expected": "\u05ea\u05dc \u05d0\u05d1\u05d9\u05d1-\u05d9\u05e4\u05d5"},
-    {"input": "Tel Aviv\u2013Yafo", "expected": "tel aviv-yafo"},
-    {"input": "Tel Aviv \u2013 Yafo", "expected": "tel aviv-yafo"},
+    {"input": "\u05ea\u05dc \u05d0\u05d1\u05d9\u05d1\u05be\u05d9\u05e4\u05d5", "expected": "\u05ea\u05dc \u05d0\u05d1\u05d9\u05d1 \u05d9\u05e4\u05d5"},
+    {"input": "\u05ea\u05dc \u05d0\u05d1\u05d9\u05d1 \u05d9\u05e4\u05d5", "expected": "\u05ea\u05dc \u05d0\u05d1\u05d9\u05d1 \u05d9\u05e4\u05d5"},
+    {"input": "\u05ea\u05dc \u05d0\u05d1\u05d9\u05d1 - \u05d9\u05e4\u05d5", "expected": "\u05ea\u05dc \u05d0\u05d1\u05d9\u05d1 \u05d9\u05e4\u05d5"},
+    {"input": "-", "expected": ""},
+    {"input": "a--b", "expected": "a b"},
+    {"input": "-tel aviv-", "expected": "tel aviv"},
+    {"input": "Tel Aviv\u2013Yafo", "expected": "tel aviv yafo"},
+    {"input": "Tel Aviv \u2013 Yafo", "expected": "tel aviv yafo"},
     {"input": "G\u05f3at", "expected": "g'at"},
     {"input": "A\u05f4B", "expected": "a\"b"},
-    {"input": "tel aviv  -  yafo", "expected": "tel aviv-yafo"},
-    {"input": "tel aviv -yafo", "expected": "tel aviv-yafo"},
+    {"input": "tel aviv  -  yafo", "expected": "tel aviv yafo"},
+    {"input": "tel aviv -yafo", "expected": "tel aviv yafo"},
     {"input": "tel     aviv", "expected": "tel aviv"},
     {"input": "tel\taviv", "expected": "tel aviv"},
     {"input": "tel\n aviv", "expected": "tel aviv"},

@@ -121,7 +121,6 @@ private class Snapshot(
     /** The platforms of [links], by position: a `social_links.N.url` error names N. */
     val sent: List<SocialPlatformInput>,
     val photo: PreparedFile?,
-    val removePhoto: Boolean,
     val background: PreparedFile?,
     val removeBackground: Boolean,
     val reason: String?,
@@ -453,7 +452,10 @@ class CardEditModel(
         }
     }
 
-    /** Marks [slot]'s stored picture for removal on Save (a prepared file in it is dropped). */
+    /**
+     * Marks the background's stored picture for removal on Save (a prepared file in it is dropped). A staff photo is never removed
+     * (D505): for it, a prepared pick is dropped and the stored photo stays.
+     */
     fun removePicture(slot: String) {
         if (purposeOf(slot) == null) return
         val old = AtomicReference<PictureSlot>(PictureSlot.Keep)
@@ -461,7 +463,7 @@ class CardEditModel(
         _state.update { s ->
             old.set(slotOf(s, slot))
             changed = canChangePictures(s, slot) && !s.preparing
-            if (changed) withSlot(s, slot, PictureSlot.Remove) else s
+            if (changed) withSlot(s, slot, if (slot == SLOT_PHOTO) PictureSlot.Keep else PictureSlot.Remove) else s
         }
         if (!changed) return
         discardSlot(old.get())
@@ -505,7 +507,6 @@ class CardEditModel(
             links = if (c.links) filled.map { CardBodySocialLink(it.platform, it.url.trim()) } else null,
             sent = filled.map { it.platform },
             photo = (photo as? PictureSlot.New)?.file,
-            removePhoto = photo == PictureSlot.Remove,
             background = (background as? PictureSlot.New)?.file,
             removeBackground = background == PictureSlot.Remove,
             reason = reason.takeIf { manager },
@@ -529,7 +530,6 @@ class CardEditModel(
         )
         val nulls = buildSet {
             if (snapshot.clearBio) add("bio")
-            if (snapshot.removePhoto) add("photo_media_id")
             if (snapshot.removeBackground) add("background_media_id")
         }
         answer.set(api.saveCard(acting.branchId, staffId, acting.role, body, nulls, Mutation(key)))

@@ -87,6 +87,27 @@ class CardEditModelTest {
         assertTrue("the temp files are gone after a save", h.leftovers().isEmpty())
     }
 
+    @Test fun `a stored photo cannot be removed removePicture keeps it and Save sends no photo_media_id`() {
+        val m = owner()
+        h.fake.on("PATCH", cardPath(), cardAnswer(cardJson(version = 4, bio = "Edited")))
+        m.removePicture(SLOT_PHOTO)
+        assertEquals(PictureSlot.Keep, m.state.value.draft.photo)
+        m.setBio("Edited")
+        m.saveAndWait()
+        val sent = body(patch.single())
+        assertEquals(setOf("bio", "expected_version"), sent.keys)
+    }
+
+    @Test fun `a picked photo dropped returns to the stored one`() {
+        val m = owner()
+        m.pickAndKeep(SLOT_PHOTO, h.gallery())
+        assertTrue(m.state.value.draft.photo is PictureSlot.New)
+        m.removePicture(SLOT_PHOTO)
+        assertEquals(PictureSlot.Keep, m.state.value.draft.photo)
+        assertTrue("the dropped pick's files are gone", h.leftovers().isEmpty())
+        assertFalse(m.state.value.hasChanges())
+    }
+
     @Test fun `nothing changed sends nothing`() {
         val m = owner()
         m.saveAndWait()

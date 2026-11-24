@@ -7671,3 +7671,71 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #188, branch `feat/staff-address-fields`.
+
+## November 24, 2026 — Claude — D505's photo rules: a staff photo is required on the first form and cannot be removed
+
+**Changed**
+- Database, `supabase/migrations/20261124000100_staff_photo_required.sql`: `app.set_my_details` refuses the first form of an account that can act as staff and has no photo on any card; `app.me_details()` reports `staff_photo` and `staff_acts`; the helpers `app.account_has_staff_photo` and `app.account_acts_as_staff`; the trigger `staff_cards_photo_keep` (`app.guard_staff_photo`) stops the API's role from clearing a stored photo.
+- Contract and API: `details.missing` may list `photo`; `PUT /me/details` answers `DETAILS_INCOMPLETE` while it does; a card `PATCH` with `photo_media_id: null` over a stored photo is 403 `FORBIDDEN` (`apps/api/src/cards/save.ts`, `apps/api/src/routes/me.ts`, `packages/api-contract/src/responses.ts`, the OpenAPI document and the Kotlin model `Missing`).
+- Phone app: the first-sign-in form shows the `cardEdit.photo` label with the star, refuses Save without a photo and saves the photo to the own card before the details (`onboarding/DetailsFormModel.kt`, `DetailsFormScreen.kt`); the card editor offers Remove only for a newly picked photo (`branch/edit/PictureSlot.kt`, `CardEditModel.kt`, `CardEditScreen.kt`).
+- Windows app: the same (`auth/DetailsForm.tsx`, `branch/CardEditorDialog.tsx`).
+- City search (issue #189, item 1): the search key turns a hyphen, the maqaf and the en dash into a space (`packages/client-core/src/localities.ts`, `apps/android/.../ui/LocalityMatch.kt`, the shared cases).
+- Docs: `API.md`, `DATABASE.md`, `PERMISSIONS.md`, `FRONTEND_PLAN.md`, `AUTH_AND_PILOT.md`, `STAFF_MEMBER_FLOWS.md`, `pilot/AUTHENTICATION.md`, `pilot/DATA_MODEL_AND_API.md`, the star map of the required-marks spec, `DECISIONS.md` (D508 and the implementation notes), the plan `docs/superpowers/plans/2026-11-24-staff-photo-required.md`.
+
+**Decisions**
+- D505 (the user's answers of November 23, 2026) holds the rules: "Both names, Email, Photo" for staff, "New staff only", "Replace only (Recommended)". Nothing new was asked for this change.
+- New request, recorded as D508 and not built. User, November 24, 2026: "i want to seperate the first and last name fields in both langs. anything i add here, add it to end of the list and don't do it straight away". It waits at the end of the work list; its design questions are asked when its turn comes.
+- Claude's rulings while building (implementation notes "The staff photo rules" in `DECISIONS.md`; none is a new rule): which accounts are asked (only those that can act as staff somewhere), what counts as having a photo (any card of an active staff row), how the apps learn it (`photo` in `details.missing`), the order photo-then-details, `FORBIDDEN` for a refused removal, the `cardEdit.photo` label on the phone form, and the hyphen-as-space search key.
+- PR #188, round 2 of its pre-merge review (head `f4384739`), which could not be written into that pull request: five remarks, no bug, none changed. Left with reasons read in the code: the wire change is not additive on purpose; the first-sign-in form has no language control; the functions' owner bypasses row security on Supabase, as every definer function here relies on. Two became issue #189: a hyphenated city typed with a space (built in this change) and a retry when the city list fails to load (open). #188 merged as `b8b4feb6` by the standing bypass.
+- Correction to the entry "PR #188, round 1 of the pre-merge review" above: the details form takes its failure text from `auth/support.ts`, not `app/failure.ts`; the conclusion stands (the helper never returns an empty text).
+- Branch review (Opus, `b8b4feb6..b863d752`): one important finding, fixed in `1ee1c0b9`. The server asks for the photo when the account acts as staff at any branch, but the phone form could save it only at the app's own branch, so a member here who is staff at another branch was held at the form. The photo now goes to the app's branch when the person is staff there, otherwise to the first other branch where they are and are not signed out. The Windows app is not affected (its gate shows another screen first).
+- From the same review, corrected here: four doc sentences that left out "can act as staff at some branch" and `staff_acts`, and a comment in `cards/save.ts`. Left, with reasons: the Windows form treats "no acting role" as a saved photo (not reachable, the gate comes first); neither app re-reads `me` after `DETAILS_INCOMPLETE`, so a photo that became required while the form was open shows only the general message until the form is reopened; the staff-phone check is not part of "can act as staff" (an account cannot change its verified phone and staff administration never changes a recorded one; account recovery was not traced); certificates and a not-required photo on the phone form still go to the app's own branch only.
+
+**Not paired (D431)**
+- Nothing: both forms and both card editors follow the same rules. The phone form gained the photo label that the Windows form already had.
+
+**Verification**
+- `bash "$TEMP/omni-meta/hc/ci-nodb.sh"` on `1ee1c0b9`: exit 0; hooks 241 passed, domain 61 files 1426 passed, desktop 114 files 1797 passed, typecheck exit 0.
+- `bash scripts/android-gate.sh` on `1ee1c0b9`: exit 0, "android: 2886 tests passed", drift, Kotlin models, strings and calendar vectors ok.
+- `pnpm test:db` on `b863d752`, local stack, no reset (the migration applied with `supabase migration up --local`): 93 files, 1822 passed.
+- `pnpm test:api` on `b863d752`: 115 files passed and 2 skipped, 2175 tests passed and 21 skipped. Not run again after `1ee1c0b9`, which changes one comment in the API.
+- `npx vitest run packages/client-core`: 15 files, 289 passed; the search-key check over the 1,316 localities found no key shared by two of them.
+- Failing first: each worker reported the failing run of its new tests before the code; the two tests of the review fix failed first (`expected:<[GET /branches/b2/me/card, ...]> but was:<[]>`). Two Windows tests and two phone tests passed before the change and only pin behaviour.
+- Not done: no hand check in either app (the emulator still has the build of #188); no full `scripts/gate.sh` with a database reset, because the local database is in use for hand checks; CI `check` does not run (GitHub billing), so the merge uses the standing bypass after the recorded review.
+
+**Open questions**
+- For the user, not blocking, carried from the entry of the address fields: a street of one letter or over the length limit shows "This field is required".
+- Issue #189, item 2 (a retry when the city list fails to load) is open.
+- Staging lacks the migrations from `20261122000400` on; it is deployed only when the user asks.
+
+**Next action**
+- Pull request, pre-merge review, merge. Then the database barrier D506, then the slice-2 file from S03's second half, then D508.
+
+**Commit or PR**
+- Branch `feat/staff-photo-required`, commits `319b6f7c` to the handoff commit; the pull request number is on GitHub.
+
+## November 24, 2026 — Claude — PR #190, round 1 of the pre-merge review
+
+**Changed**
+- `apps/desktop/src/renderer/auth/DetailsForm.tsx`: while the photo is required and the person has no role at this PC's branch, Save shows the general error, sends nothing and keeps the photo required. Before, the photo counted as saved and the details were sent and refused.
+- `apps/desktop/test/renderer/auth/DetailsForm.test.tsx`: one test for it.
+
+**Decisions**
+- None. Three findings of `/code-review high` on head `60325afe`:
+  - Fixed: the Windows form treated "no role here" as a saved photo. The gate (`auth/gate.ts`, `desktopRoute`) shows another screen before the form to anyone without a staff role at this PC's branch, so the form was not reachable in that state; the form no longer relies on that. It does not look for another branch as the phone does: a PC belongs to one branch, and its gate does not let other branches' staff in.
+  - Not changed: after the photo is saved and the details fail, the form stops asking for the photo and shows "Optional". The card holds the photo and the server accepts the details on the retry; the phone app does the same.
+  - Not changed: the city search change is said to ride along unannounced. It has its own commit (`c0149fc2`), and the pull request text, the entry above, the status line and implementation note 7 name it (issue #189, item 1).
+
+**Verification**
+- The new test failed first: `expected 'Your detailsCheck your details and fi…' to contain 'Something went wrong'`.
+- `pnpm typecheck`: exit 0. `pnpm test:desktop`: 114 files, 1798 passed.
+- Not run again: the phone app's check and the database and API suites (no file of theirs changed).
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review the new head, record, merge.
+
+**Commit or PR**
+- PR #190, branch `feat/staff-photo-required`.

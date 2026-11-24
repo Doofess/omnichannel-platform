@@ -65,6 +65,10 @@ interface StoredDetails {
   email: string | null;
   home_address: HomeAddress | null;
   confirmed: boolean;
+  /** Some active staff row of the account has a photo on a card, in any branch (false for a client). */
+  staff_photo: boolean;
+  /** The account can act as staff somewhere: a live grant at a branch with staff access on (false for a client). */
+  staff_acts: boolean;
 }
 
 async function readDetails(tx: Tx): Promise<StoredDetails | null> {
@@ -72,8 +76,18 @@ async function readDetails(tx: Tx): Promise<StoredDetails | null> {
   return rows[0]?.d ?? null;
 }
 
+/**
+ * D505: a staff member who has not finished the first form, can act as staff somewhere and has no photo on any card
+ * must save one first. Kept out of `missingDetails`, which stays about the person's own fields.
+ */
+function photoMissing(d: StoredDetails): boolean {
+  return d.kind === 'staff' && !d.confirmed && d.staff_acts && !d.staff_photo;
+}
+
 /** The wire form of the stored details: the same fields and what the form still needs (`missing`). */
 function myDetailsOf(d: StoredDetails): MyDetails {
+  const missing: MyDetails['missing'] = missingDetails(d.kind, d);
+  if (photoMissing(d)) missing.push('photo');
   return {
     kind: d.kind,
     name_he: d.name_he,
@@ -82,7 +96,7 @@ function myDetailsOf(d: StoredDetails): MyDetails {
     birth_date: d.birth_date,
     email: d.email,
     home_address: d.kind === 'member' ? null : d.home_address,
-    missing: missingDetails(d.kind, d),
+    missing,
     locked: lockedDetails(d.confirmed, d),
   };
 }
@@ -175,8 +189,9 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
         gender: isLocked('gender') ? current.gender : body.gender,
         birth_date: isLocked('birth_date') ? current.birth_date : body.birth_date,
       };
-      // In this order: what is missing, then the letters of the names, then the format of each value.
-      if (missingDetails(current.kind, { ...merged, email }).length > 0) {
+      // In this order: what is missing (the staff photo included, D505), then the letters of the names, then the format
+      // of each value.
+      if (missingDetails(current.kind, { ...merged, email }).length > 0 || photoMissing(current)) {
         throw new DomainError('DETAILS_INCOMPLETE');
       }
       // The tree (a street needs a city, a house number needs both) only for staff: a client never has an address, and a

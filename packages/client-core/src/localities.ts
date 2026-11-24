@@ -11,18 +11,17 @@ export function localityName(l: Locality, lang: Lang): string {
 }
 
 /**
- * What two spellings of a name share: lower case; the maqaf and the en dash are `-`; the geresh and gershayim marks
- * are `'` and `"`; no spaces around a `-`; runs of spaces collapse; no space at either end. The Kotlin port applies
+ * What two spellings of a name share: lower case; a hyphen, the maqaf and the en dash are each a space; the geresh and
+ * gershayim marks are `'` and `"`; runs of spaces collapse; no space at either end. The Kotlin port applies
  * the same rules (cases in `packages/client-core/test/locality-vectors.json`).
  */
 export function searchKey(s: string): string {
   return s
     .toLowerCase()
-    .replace(/[־–]/g, '-')
+    .replace(/[-־–]/g, ' ')
     .replace(/׳/g, "'")
     .replace(/״/g, '"')
     .replace(/\s+/g, ' ')
-    .replace(/ ?- ?/g, '-')
     .trim();
 }
 

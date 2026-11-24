@@ -25,6 +25,7 @@ import {
   seedMember,
   seedMemberActor,
   seedStaffActor,
+  seedStaffCardPhoto,
   seedVerifiedActor,
   type Actor,
   type Branch,
@@ -709,7 +710,7 @@ describe('me_details', () => {
        where id = ${staffId}`;
     const r = await meDetails(acct);
     expect(Object.keys(r!).sort()).toEqual(
-      ['birth_date', 'confirmed', 'email', 'gender', 'home_address', 'kind', 'name_en', 'name_he'].sort(),
+      ['birth_date', 'confirmed', 'email', 'gender', 'home_address', 'kind', 'name_en', 'name_he', 'staff_acts', 'staff_photo'].sort(),
     );
     expect(r).toEqual({
       kind: 'staff',
@@ -727,6 +728,8 @@ describe('me_details', () => {
         house_number: '1',
       },
       confirmed: false,
+      staff_photo: false,
+      staff_acts: false,
     });
   });
 
@@ -744,6 +747,8 @@ describe('me_details', () => {
       email: null,
       home_address: null,
       confirmed: false,
+      staff_photo: false,
+      staff_acts: false,
     });
     await setMyDetails(acct, { he: HE, en: EN, gender: 'male', birth: '1990-05-17' });
     expect(await meDetails(acct)).toMatchObject({ kind: 'member', gender: 'male', confirmed: true });
@@ -1085,6 +1090,7 @@ describe('email and address stay with the person (D467, ruling 15)', () => {
   it('set_my_details and set_my_contact write email through the guard', async () => {
     const b = await seedBranch();
     const staff = await seedStaffActor(b, 'trainer');
+    await seedStaffCardPhoto(b, staff.staffId!);
     await setMyDetails(staff, { he: HE, en: EN, gender: 'male', birth: '1990-05-17', email: 'one@example.invalid', ...TLV });
     const [s1] = await owner`select email from app.staff_members where id = ${staff.staffId!}`;
     expect(s1?.['email']).toBe('one@example.invalid');

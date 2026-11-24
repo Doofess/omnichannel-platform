@@ -190,8 +190,9 @@ export function CardEditorDialog({
       <div className="ce-section" key={name}>
         <FileDrop kind="photo" label={label} current={current} disabled={mediaLocked || working} onChosen={(c) => setSlot(name, { status: 'ready', ref: c.file })} />
         {mediaLocked ? <p className="ce-help">{t('branch.mediaUnavailable')}</p> : null}
-        {has ? (
-          <Button variant="quiet" disabled={mediaLocked || working} onClick={() => setSlot(name, { status: 'removed' })} data-testid={`${name}-remove`}>
+        {/* A stored photo is replaced, never removed (D505); only a newly picked one is dropped back. */}
+        {(name === 'photo' ? slot.status === 'ready' : has) ? (
+          <Button variant="quiet" disabled={mediaLocked || working} onClick={() => setSlot(name, name === 'photo' ? { status: 'idle' } : { status: 'removed' })} data-testid={`${name}-remove`}>
             {t('media.remove')}
           </Button>
         ) : null}

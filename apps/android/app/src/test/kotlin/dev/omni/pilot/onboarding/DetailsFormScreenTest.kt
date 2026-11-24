@@ -18,6 +18,7 @@ import dev.omni.pilot.api.model.Language
 import dev.omni.pilot.api.model.Locked
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.MeBranch
+import dev.omni.pilot.api.model.Missing
 import dev.omni.pilot.api.model.MyDetails
 import dev.omni.pilot.api.model.StaffRole
 import dev.omni.pilot.branch.edit.EditFixtures
@@ -56,7 +57,7 @@ class DetailsFormScreenTest {
 
     private fun exists(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
-    private fun me(kind: DetailsKind, locked: List<String> = emptyList(), he: String? = null, en: String? = null, gender: Gender? = null, birth: String? = null): Me {
+    private fun me(kind: DetailsKind, locked: List<String> = emptyList(), he: String? = null, en: String? = null, gender: Gender? = null, birth: String? = null, missing: List<String> = emptyList()): Me {
         val staff = kind == DetailsKind.staff
         return Me(
             account_id = "a1", account_version = 3, language = Language.he, profile_completion_required = true,
@@ -68,7 +69,7 @@ class DetailsFormScreenTest {
                 ),
             ),
             capabilities = emptyList(), passkey_enrollment_available = false, pin_set = false,
-            details = MyDetails(kind, he, en, gender, birth, null, null, emptyList(), locked.map { Locked(it) }),
+            details = MyDetails(kind, he, en, gender, birth, null, null, missing.map { Missing(it) }, locked.map { Locked(it) }),
         )
     }
 
@@ -106,6 +107,26 @@ class DetailsFormScreenTest {
         starTag("details-email").assertStarred()
         for (part in listOf("city", "street", "house", "country")) starTag("details-address-$part").assertNotStarred()
         starTag("details-certificates").assertNotStarred()
+    }
+
+    @Test fun `with photo in missing the photo label carries the star and no optional line shows under it`() {
+        show(me(DetailsKind.staff, missing = listOf("photo")))
+        starTag("details-photo").assertStarred()
+        // Only the certificates' own "optional" line is left.
+        assertEquals(1, rule.onAllNodesWithText(hebrew(K.DETAILS_OPTIONAL)).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `a member's photo label has no star and keeps its optional line`() {
+        show(me(DetailsKind.member))
+        starTag("details-photo").assertNotStarred()
+        assertEquals(1, rule.onAllNodesWithText(hebrew(K.DETAILS_OPTIONAL)).fetchSemanticsNodes().size)
+        assertEquals(1, rule.onAllNodesWithText(hebrew(K.CARD_EDIT_PHOTO)).fetchSemanticsNodes().size)
+    }
+
+    @Test fun `a staff member whose photo is stored sees no star at the photo`() {
+        show(me(DetailsKind.staff))
+        starTag("details-photo").assertNotStarred()
+        assertEquals(2, rule.onAllNodesWithText(hebrew(K.DETAILS_OPTIONAL)).fetchSemanticsNodes().size)
     }
 
     @Test fun `a locked name, gender and birth date carry no star`() {

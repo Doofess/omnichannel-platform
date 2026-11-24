@@ -328,7 +328,7 @@ describe('GET and PATCH /staff/:staff_id/card', () => {
     expectProblem(await patchCard(t, 'trainer', t.staffId, { photo_media_id: randomUUID(), expected_version: 1 }), 400, 'MEDIA_INVALID');
   });
 
-  it('replacing or clearing the photo retires the old file', async () => {
+  it('replacing the photo retires the old file; clearing a stored photo is 403 FORBIDDEN and keeps it', async () => {
     const t = await trainer();
     const first = await upload(t, 'staff_photo');
     await patchCard(t, 'trainer', t.staffId, { photo_media_id: first.id, expected_version: 0 });
@@ -336,9 +336,62 @@ describe('GET and PATCH /staff/:staff_id/card', () => {
     const replaced = await patchCard(t, 'trainer', t.staffId, { photo_media_id: second.id, expected_version: 1 });
     expect(replaced.body['data'].card.photo.media_id).toBe(second.id);
     expect(await stateOf(first.id)).toBe('retired');
-    const cleared = await patchCard(t, 'trainer', t.staffId, { photo_media_id: null, expected_version: 2 });
-    expect(cleared.body['data'].card.photo).toBeNull();
-    expect(await stateOf(second.id)).toBe('retired');
+    expectProblem(await patchCard(t, 'trainer', t.staffId, { photo_media_id: null, expected_version: 2 }), 403, 'FORBIDDEN');
+    const card = (await getCard(t, 'trainer', t.staffId)).body['data'].card as Json;
+    expect(card.photo.media_id).toBe(second.id);
+    expect(card.version).toBe(2);
+    expect(await stateOf(second.id)).toBe('attached');
+  });
+
+  it("a manager clearing a trainer's stored photo with a reason is 403 FORBIDDEN and writes no audit row", async () => {
+    const t = await trainer();
+    const photo = await upload(t, 'staff_photo');
+    expect((await patchCard(t, 'trainer', t.staffId, { photo_media_id: photo.id, expected_version: 0 })).status).toBe(200);
+    const cardId = (await owner`select id from app.staff_cards where staff_id = ${t.staffId}`)[0]!['id'] as string;
+    const auditRows = async (): Promise<number> =>
+      Number((await owner`select count(*)::int as n from app.audit_log where subject_id = ${cardId}`)[0]!['n']);
+    const before = await auditRows();
+    expectProblem(
+      await patchCard(manager, 'manager', t.staffId, { photo_media_id: null, reason: 'remove it', expected_version: 1 }),
+      403,
+      'FORBIDDEN',
+    );
+    expect(await auditRows()).toBe(before);
+    const card = (await getCard(t, 'trainer', t.staffId)).body['data'].card as Json;
+    expect(card.photo.media_id).toBe(photo.id);
+    expect(card.version).toBe(1);
+    expect(await stateOf(photo.id)).toBe('attached');
+  });
+
+  it('photo_media_id null on a card with no photo is a no-op 200 at the same version', async () => {
+    const t = await trainer();
+    expect((await patchCard(t, 'trainer', t.staffId, { bio: 'Coach', expected_version: 0 })).status).toBe(200);
+    const res = await patchCard(t, 'trainer', t.staffId, { photo_media_id: null, expected_version: 1 });
+    expect(res.status).toBe(200);
+    expect(res.body['data'].card.photo).toBeNull();
+    expect(res.body['data'].card.version).toBe(1);
+  });
+
+  it('the same media id sent again with the new version and a fresh key is 200, nothing retired, version unchanged', async () => {
+    const t = await trainer();
+    const photo = await upload(t, 'staff_photo');
+    expect((await patchCard(t, 'trainer', t.staffId, { photo_media_id: photo.id, expected_version: 0 })).status).toBe(200);
+    const again = await patchCard(t, 'trainer', t.staffId, { photo_media_id: photo.id, expected_version: 1 });
+    expect(again.status).toBe(200);
+    expect(again.body['data'].card.photo.media_id).toBe(photo.id);
+    expect(again.body['data'].card.version).toBe(1);
+    expect(await stateOf(photo.id)).toBe('attached');
+    // a replay with the same Idempotency-Key returns the stored card
+    const key = randomUUID();
+    const body = { bio: 'Replay', expected_version: 1 };
+    const first = await call(t, 'trainer', 'PATCH', cardPath(t.staffId), body, key);
+    const replay = await call(t, 'trainer', 'PATCH', cardPath(t.staffId), body, key);
+    expect(first.status).toBe(200);
+    // the card is rendered (and its links signed) again, so compare what the save decided, not the signatures
+    expect(replay.status).toBe(200);
+    expect(replay.body['data'].operation_id).toBe(first.body['data'].operation_id);
+    expect(replay.body['data'].card.version).toBe(first.body['data'].card.version);
+    expect(replay.body['data'].card.photo.media_id).toBe(photo.id);
   });
 
   it('a storage outage while checking an upload is STORAGE_UNAVAILABLE and the card is unchanged', async () => {
@@ -521,7 +574,7 @@ describe('small versions (D429)', () => {
     expect(card.photo!.url).toContain(path);
   });
 
-  it('retiring a main row never leaves its small attached: photo replaced, photo cleared, background replaced and certificate paths', async () => {
+  it('retiring a main row never leaves its small attached: photo replaced, photo clear refused, background replaced and cleared and certificate paths', async () => {
     const t = await trainer();
     const ph1 = await uploadPair(app, store, b, t, 'trainer', 'staff_photo');
     const bg1 = await uploadPair(app, store, b, t, 'trainer', 'staff_background');
@@ -538,11 +591,11 @@ describe('small versions (D429)', () => {
       expect(String(s.retired_at)).toBe(String(m.retired_at));
     }
     for (const live of [ph2, bg2]) expect((await rowsOf(live.id, live.smallId)).map((r) => r.state)).toEqual(['attached', 'attached']);
-    // photo cleared
-    expect((await patchCard(t, 'trainer', t.staffId, { photo_media_id: null, expected_version: 2 })).body['data'].card.photo).toBeNull();
-    expect((await rowsOf(ph2.id, ph2.smallId)).map((r) => r.state)).toEqual(['retired', 'retired']);
+    // photo cleared: refused, the pair stays attached
+    expectProblem(await patchCard(t, 'trainer', t.staffId, { photo_media_id: null, expected_version: 2 }), 403, 'FORBIDDEN');
+    expect((await rowsOf(ph2.id, ph2.smallId)).map((r) => r.state)).toEqual(['attached', 'attached']);
     // background cleared
-    expect((await patchCard(t, 'trainer', t.staffId, { background_media_id: null, expected_version: 3 })).body['data'].card.background).toBeNull();
+    expect((await patchCard(t, 'trainer', t.staffId, { background_media_id: null, expected_version: 2 })).body['data'].card.background).toBeNull();
     expect((await rowsOf(bg2.id, bg2.smallId)).map((r) => r.state)).toEqual(['retired', 'retired']);
 
     // certificate files have no small and retire as before

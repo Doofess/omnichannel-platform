@@ -264,6 +264,176 @@ class DetailsFormModelTest {
         assertNull(Feedback.note.value)
     }
 
+    private fun stubPhotoRoutes(put: Answer = Answer.ok(resultJson(details(kind = DetailsKind.staff, he = "דנה כהן", en = "Dana Cohen")))) {
+        h.fake.on("PUT", "/me/details", put)
+        h.fake.on("GET", "/branches/b1/me/card", EditFixtures.cardAnswer(EditFixtures.cardJson(version = 3)))
+        h.fake.on("PATCH", "/branches/b1/staff/s1/card", EditFixtures.cardAnswer(EditFixtures.cardJson(version = 4)))
+        h.okPut()
+    }
+
+    @Test fun `photo in missing and no pick shows details required at the photo and sends nothing`() = runBlocking {
+        val m = model(me(details(kind = DetailsKind.staff, missing = listOf("photo"))))
+        assertTrue(m.state.value.photoRequired)
+        fillStaff(m)
+        m.submit()
+        assertEquals(mapOf("photo" to K.DETAILS_REQUIRED), m.state.value.errors)
+        assertTrue(h.fake.requests.isEmpty())
+    }
+
+    @Test fun `photo in missing sends GET me card, the upload, PATCH card, then PUT me details, then certificates`() = runBlocking {
+        val m = model(me(details(kind = DetailsKind.staff, missing = listOf("photo"))))
+        fillStaff(m)
+        pickPhoto(m)
+        m.certificatePicked(h.gallery(), pdf = false)
+        EditFixtures.waitFor(what = "the certificate") { m.state.value.certificateDraft?.prepared != null }
+        m.certificateTitle("First aid")
+        m.addCertificate()
+        stubPhotoRoutes()
+        val added = BranchFixtures.certificate("n1", "First aid", position = 1)
+        h.fake.on("POST", "/branches/b1/staff/s1/card/certificates", Answer.Reply(201, """{"data":{"certificate":$added,"card":${EditFixtures.cardJson(version = 5, certificates = listOf(added))}},"request_id":"r"}"""))
+        h.okPut(); h.okPut()
+        m.submit()
+        assertEquals(
+            listOf(
+                "GET /branches/b1/me/card", "POST /branches/b1/media-uploads", "PATCH /branches/b1/staff/s1/card", "PUT /me/details",
+                "POST /branches/b1/media-uploads", "POST /branches/b1/media-uploads", "POST /branches/b1/staff/s1/card/certificates",
+            ),
+            h.fake.requests.map { "${it.method} ${it.path}" },
+        )
+        assertFalse(m.state.value.photoRequired)
+        assertEquals(1, done)
+    }
+
+    @Test fun `a failed photo save shows its error and sends no PUT and no certificate`() = runBlocking {
+        val m = model(me(details(kind = DetailsKind.staff, missing = listOf("photo"))))
+        fillStaff(m)
+        pickPhoto(m)
+        m.certificatePicked(h.gallery(), pdf = false)
+        EditFixtures.waitFor(what = "the certificate") { m.state.value.certificateDraft?.prepared != null }
+        m.certificateTitle("First aid")
+        m.addCertificate()
+        stubPhotoRoutes()
+        h.fake.on("PATCH", "/branches/b1/staff/s1/card", Answer.problem(400, "MEDIA_INVALID"))
+        m.submit()
+        assertEquals("MEDIA_INVALID", m.state.value.error)
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+        assertTrue(h.fake.requestsTo("POST", "/branches/b1/staff/s1/card/certificates").isEmpty())
+        assertTrue(m.state.value.photoRequired)
+        assertFalse(m.state.value.busy)
+        assertEquals(0, done)
+    }
+
+    @Test fun `after the photo saved and PUT failed, the retry sends one upload and one PATCH card in all and a second PUT`() = runBlocking {
+        val m = model(me(details(kind = DetailsKind.staff, missing = listOf("photo"))))
+        fillStaff(m)
+        pickPhoto(m)
+        stubPhotoRoutes(Answer.problem(500, "TEMPORARILY_UNAVAILABLE"))
+        m.submit()
+        assertEquals(1, h.fake.requestsTo("PUT", "/me/details").size)
+        assertEquals("the photo is saved before the PUT", 1, h.fake.requestsTo("PATCH", "/branches/b1/staff/s1/card").size)
+        assertFalse(m.state.value.photoRequired)
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(kind = DetailsKind.staff, he = "דנה כהן", en = "Dana Cohen"))))
+        m.submit()
+        assertEquals(2, h.fake.requestsTo("PUT", "/me/details").size)
+        assertEquals(1, h.fake.requestsTo("PATCH", "/branches/b1/staff/s1/card").size)
+        assertEquals(1, h.fake.requestsTo("POST", "/branches/b1/media-uploads").size)
+        assertEquals(1, h.fake.requestsTo("GET", "/branches/b1/me/card").size)
+        assertEquals(1, done)
+    }
+
+    @Test fun `DETAILS_INCOMPLETE with photo in me details missing marks the photo`() = runBlocking {
+        val m = model(me(details(kind = DetailsKind.staff, missing = listOf("photo"))))
+        fillStaff(m)
+        pickPhoto(m)
+        stubPhotoRoutes(Answer.problem(400, "DETAILS_INCOMPLETE"))
+        m.submit()
+        assertEquals(mapOf("photo" to K.DETAILS_REQUIRED), m.state.value.errors)
+        assertNull(m.state.value.error)
+        val calls = h.fake.requests.map { "${it.method} ${it.path}" }
+        assertEquals(listOf("GET /branches/b1/me/card", "POST /branches/b1/media-uploads", "PATCH /branches/b1/staff/s1/card", "PUT /me/details"), calls)
+    }
+
+    // Several branches: the app's branch is b1; b2 and b3 are other branches of the same account.
+    private fun branch(id: String, trainer: Boolean = false, member: Boolean = false, signedOut: Boolean? = null) = MeBranch(
+        branch_id = id,
+        admission = if (member) Admission("admitted") else null,
+        member_id = if (member) "m-$id" else null,
+        staff_roles = if (trainer) listOf(StaffRole.TRAINER) else emptyList(),
+        staff_id = if (trainer) "s-$id" else null,
+        signed_out = signedOut,
+    )
+
+    private fun photoModel(vararg branches: MeBranch): DetailsFormModel {
+        val base = me(details(kind = DetailsKind.staff, missing = listOf("photo")))
+        return model(base.copy(branches = branches.toList()))
+    }
+
+    /** Routes for the card, the reservation and the card save at [id]; the staff id there is `s-<id>`. */
+    private fun stubPhotoRoutesAt(id: String) {
+        h.fake.on("PUT", "/me/details", Answer.ok(resultJson(details(kind = DetailsKind.staff, he = "דנה כהן", en = "Dana Cohen"))))
+        h.fake.on("GET", "/branches/$id/me/card", EditFixtures.cardAnswer(EditFixtures.cardJson(version = 3)))
+        h.fake.on("PATCH", "/branches/$id/staff/s-$id/card", EditFixtures.cardAnswer(EditFixtures.cardJson(version = 4)))
+        h.fake.on("POST", "/branches/$id/media-uploads") {
+            val url = h.server.url("/storage/v1/object/upload/sign/media/$id?token=t")
+            val small = h.server.url("/storage/v1/object/upload/sign/media/$id-small?token=t")
+            Answer.ok("""{"media_id":"m-$id","upload_url":"$url","expires_at":"2026-11-04T10:15:00.000Z","small":{"media_id":"s-$id","upload_url":"$small","expires_at":"2026-11-04T10:15:00.000Z"}}""")
+        }
+        h.okPut()
+    }
+
+    @Test fun `a required staff photo of a member at the app's branch who is staff at another branch goes to that branch's card`() = runBlocking {
+        val m = photoModel(branch("b1", member = true), branch("b2", trainer = true))
+        fillStaff(m)
+        pickPhoto(m)
+        stubPhotoRoutesAt("b2")
+        m.submit()
+        assertEquals(
+            listOf("GET /branches/b2/me/card", "POST /branches/b2/media-uploads", "PATCH /branches/b2/staff/s-b2/card", "PUT /me/details"),
+            h.fake.requests.map { "${it.method} ${it.path}" },
+        )
+        assertNull(m.state.value.error)
+        assertFalse(m.state.value.photoRequired)
+        assertEquals(1, done)
+    }
+
+    @Test fun `staff at the app's branch and at another one saves the photo at the app's branch`() = runBlocking {
+        val m = photoModel(branch("b2", trainer = true), branch("b1", trainer = true))
+        fillStaff(m)
+        pickPhoto(m)
+        stubPhotoRoutesAt("b1")
+        stubPhotoRoutesAt("b2")
+        m.submit()
+        assertEquals(
+            listOf("GET /branches/b1/me/card", "POST /branches/b1/media-uploads", "PATCH /branches/b1/staff/s-b1/card", "PUT /me/details"),
+            h.fake.requests.map { "${it.method} ${it.path}" },
+        )
+        assertNull(m.state.value.error)
+    }
+
+    @Test fun `a branch the person was signed out of is skipped`() = runBlocking {
+        val m = photoModel(branch("b1", member = true), branch("b2", trainer = true, signedOut = true), branch("b3", trainer = true))
+        fillStaff(m)
+        pickPhoto(m)
+        stubPhotoRoutesAt("b3")
+        m.submit()
+        assertEquals(1, h.fake.requestsTo("PATCH", "/branches/b3/staff/s-b3/card").size)
+        assertTrue(h.fake.requests.none { it.path.startsWith("/branches/b2") })
+        assertNull(m.state.value.error)
+    }
+
+    @Test fun `no branch with a staff role shows the error and sends no PUT`() = runBlocking {
+        val m = photoModel(branch("b1", member = true), branch("b2", member = true))
+        fillStaff(m)
+        pickPhoto(m)
+        stubPhotoRoutesAt("b2")
+        m.submit()
+        assertNotNull(m.state.value.error)
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+        assertTrue(h.fake.requests.isEmpty())
+        assertTrue(m.state.value.photoRequired)
+        assertEquals(0, done)
+    }
+
     @Test fun `a member photo goes to members me photo with the member version`() = runBlocking {
         val m = model(me(details()))
         fillMember(m)

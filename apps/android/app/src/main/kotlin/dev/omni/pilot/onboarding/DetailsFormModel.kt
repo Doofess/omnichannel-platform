@@ -17,6 +17,7 @@ import dev.omni.pilot.api.model.Gender
 import dev.omni.pilot.api.model.Locality
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.MemberPhotoBody
+import dev.omni.pilot.api.model.Missing
 import dev.omni.pilot.api.model.MyDetails
 import dev.omni.pilot.api.model.MyDetailsBody
 import dev.omni.pilot.api.myCard
@@ -137,6 +138,7 @@ private fun initialDetails(d: MyDetails?, lang: Lang = Lang.he) = DetailsState(
     email = d?.email.orEmpty(),
     address = d?.home_address.toDraft(lang),
     locked = d?.locked?.map { it.value }?.toSet().orEmpty(),
+    photoRequired = d?.kind?.name == "staff" && d.missing.any { it == Missing.PHOTO },
 )
 
 /**
@@ -174,6 +176,8 @@ data class DetailsState(
     /** The government's list of localities, loaded once for this form; null while it loads or when loading failed. */
     val localities: List<Locality>? = null,
     val locked: Set<String> = emptySet(),
+    /** The server still needs a staff photo before it takes the form (`me.details.missing` lists `photo`): the photo is starred and saved first. */
+    val photoRequired: Boolean = false,
     val errors: Map<String, String> = emptyMap(),
     val photo: PictureSlot = PictureSlot.Keep,
     val certificates: List<DetailsCertificate> = emptyList(),
@@ -194,7 +198,7 @@ data class DetailsState(
 private const val THUMB_PX = 256
 private const val EMAIL_FIELD = "email"
 private const val ADDRESS_FIELD = "address"
-private val FIELDS = listOf("names", "name_he", "name_en", "gender", "birth_date", "email", "city_code", "street", "house_number")
+private val FIELDS = listOf("names", "name_he", "name_en", "gender", "birth_date", "email", "city_code", "street", "house_number", "photo")
 
 /**
  * The first-sign-in details form (D464, D465, D467, S-08). A member gives a name in one language, gender and birth date (email
@@ -249,6 +253,9 @@ class DetailsFormModel(
     private val lock = picker.lock
     private var closed = false
     private var pickJob: Job? = null
+
+    // The pick already saved to the staff card (while the photo is required); the later file step skips it, so a retry sends no second upload.
+    private var photoOnCard: PreparedFile? = null
 
     private fun withDraft(s: DetailsState, d: DetailsDraft?): DetailsState {
         if (d == null || d.accountId != me.account_id || d.base != detailsBase(me)) return s
@@ -325,7 +332,7 @@ class DetailsFormModel(
     /** Puts a prepared photo in the frame (called under the picker's lock); one it replaces is deleted. */
     private fun acceptPhoto(file: PreparedFile, thumb: ImageBitmap?): Boolean {
         val old = _state.value.photo
-        _state.update { it.copy(photo = PictureSlot.New(file, thumb)) }
+        _state.update { it.copy(photo = PictureSlot.New(file, thumb), errors = it.errors - "photo") }
         discardSlot(old)
         return true
     }
@@ -494,6 +501,7 @@ class DetailsFormModel(
         if (birth != null && !s.isLocked("birth_date") && !PersonDetails.isBirthDate(birth, today())) out["birth_date"] = K.DETAILS_BIRTH_DATE_INVALID
         if (m.email != null && !PersonDetails.isEmail(m.email)) out[EMAIL_FIELD] = K.DETAILS_EMAIL_INVALID
         if (s.staff) out.putAll(addressErrors(m.address, details?.home_address.toValues()))
+        if (s.photoRequired && s.photo !is PictureSlot.New) out["photo"] = K.DETAILS_REQUIRED
         return out
     }
 
@@ -528,6 +536,20 @@ class DetailsFormModel(
                 return
             }
             _state.update { it.copy(busy = true, errors = emptyMap(), error = null) }
+            if (s.photoRequired) {
+                // The server refuses the form without a staff photo, so the photo goes onto the card first; a failure sends nothing else.
+                val file = (s.photo as PictureSlot.New).file
+                try {
+                    savePhotoToCard(file)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _state.update { it.copy(error = errorRef(e)) }
+                    return
+                }
+                photoOnCard = file
+                _state.update { it.copy(photoRequired = false) }
+            }
             if (!writeDetails()) return
             _state.update { it.copy(saved = true) }
             val failed = !sendFiles()
@@ -611,6 +633,7 @@ class DetailsFormModel(
         _state.update { s ->
             s.copy(
                 locked = locked,
+                photoRequired = s.photoRequired && d.missing.any { it == Missing.PHOTO },
                 nameHe = if ("name_he" in locked) d.name_he.orEmpty() else s.nameHe,
                 nameEn = if ("name_en" in locked) d.name_en.orEmpty() else s.nameEn,
                 gender = if ("gender" in locked) d.gender?.name else s.gender,
@@ -629,16 +652,39 @@ class DetailsFormModel(
         val local = PersonDetails.missingDetails(
             if (s.staff) "staff" else "member",
             PersonDetails.Details(m.nameHe, m.nameEn, m.gender, m.birthDate, m.email),
-        ) + if (s.staff) PersonDetails.missingAddressFields(m.address.values()) else emptyList()
+        ) + (if (s.staff) PersonDetails.missingAddressFields(m.address.values()) else emptyList()) +
+            (if (s.photoRequired && s.photo !is PictureSlot.New) listOf("photo") else emptyList())
         val named = e.fieldErrors.map { it.field }.filter { it in FIELDS }
         val fields = local.ifEmpty { named }.ifEmpty { details?.missing?.map { it.value }.orEmpty() }.ifEmpty { listOf(if (s.staff) "name_he" else "names") }
         return fields.associateWith { missingKey(it) }
     }
 
+    /**
+     * Puts [photo] on a staff card: the card is read, the file uploaded, then the card saved. The server asks for the photo when the
+     * account acts as staff at any branch, so the branch is the app's own when the person is staff there, else the first other one
+     * (not signed out) where they are; the upload is reserved at that same branch. Throws on any failure.
+     */
+    private suspend fun savePhotoToCard(photo: PreparedFile) {
+        val at = staffBranches().firstOrNull() ?: throw IllegalStateException("no staff role")
+        val card = api.myCard(at.branchId, at.role)
+        val id = uploads.batch.ensure(at.role, listOf(photo), at.branchId).single()
+        api.saveCard(at.branchId, at.staffId, at.role, CardBody(photo_media_id = id, expected_version = card.version), emptySet(), Mutation(newIdempotencyKey()))
+    }
+
+    private class StaffAt(val branchId: String, val staffId: String, val role: ActingRole)
+
+    /** The branches where the person is staff with a role the app knows, not signed out of: the app's branch first, then the rest in the order `me` gives. */
+    private fun staffBranches(): List<StaffAt> =
+        me.branches.sortedByDescending { it.branch_id == pilotBranchId }.mapNotNull { b ->
+            val role = STAFF_ORDER.firstOrNull { it in rolesAt(me, b.branch_id) }
+            val staffId = b.staff_id
+            if (role == null || staffId == null || b.signed_out == true) null else StaffAt(b.branch_id, staffId, role)
+        }
+
     /** The photo, then the certificates. False when any of it failed (the details are already saved). */
     private suspend fun sendFiles(): Boolean {
         val s = _state.value
-        val photo = (s.photo as? PictureSlot.New)?.file
+        val photo = (s.photo as? PictureSlot.New)?.file?.takeIf { it != photoOnCard }
         if (photo == null && s.certificates.isEmpty()) return true
         val branch = me.branches.firstOrNull { it.branch_id == pilotBranchId } ?: return false
         var ok = true
@@ -665,13 +711,7 @@ class DetailsFormModel(
         val role = STAFF_ORDER.firstOrNull { it in roles }
         val staffId = branch.staff_id
         if (role == null || staffId == null) return false
-        if (photo != null) {
-            step {
-                val card = api.myCard(pilotBranchId, role)
-                val id = uploads.batch.ensure(role, listOf(photo)).single()
-                api.saveCard(pilotBranchId, staffId, role, CardBody(photo_media_id = id, expected_version = card.version), emptySet(), Mutation(newIdempotencyKey()))
-            }
-        }
+        if (photo != null) step { savePhotoToCard(photo) }
         for (c in s.certificates) {
             step {
                 // The preview first, then the file; the batch remembers what went up.

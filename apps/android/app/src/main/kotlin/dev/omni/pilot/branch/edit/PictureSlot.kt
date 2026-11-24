@@ -35,6 +35,7 @@ sealed interface PictureSlot {
 /**
  * One picture of the card: its label, the picture as it will be after Save (a new one from its thumbnail, a kept one from
  * its stored link, a removed one as [fallback]) and, when [controls] is on, the choose, take and remove buttons.
+ * With [keepStored] a stored picture is replaced and never removed: Remove is offered only for a new pick.
  * [wide] is the 12:5 background; otherwise a round 96 dp photo. Tag: [tag] on the whole slot, `{tag}-preview` on the picture.
  */
 @Composable
@@ -49,6 +50,7 @@ fun PictureSlotEditor(
     enabled: Boolean,
     source: PhotoSource,
     onRemove: () -> Unit,
+    keepStored: Boolean = false,
     fallback: @Composable () -> Unit,
     tag: String,
     modifier: Modifier = Modifier,
@@ -84,6 +86,6 @@ fun PictureSlotEditor(
                 )
             }
         }
-        if (controls) PictureButtons(source, enabled = enabled, onRemove = if (has) onRemove else null)
+        if (controls) PictureButtons(source, enabled = enabled, onRemove = if (has && (!keepStored || slot is PictureSlot.New)) onRemove else null)
     }
 }

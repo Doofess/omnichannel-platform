@@ -80,7 +80,7 @@ class CardEditScreenTest {
         assertTrue(exists("card-edit-background"))
         assertEquals("choose twice, once per picture", 2, count(hebrew("media.pick")))
         assertEquals(2, count(hebrew("media.takePhoto")))
-        assertEquals("a stored photo and background can be removed", 2, count(hebrew("media.remove")))
+        assertEquals("only the stored background can be removed; a stored photo is replaced, not removed", 1, count(hebrew("media.remove")))
         assertFalse(exists("reason-input"))
         assertFalse(shown(hebrew("cardEdit.mediaNeedsRole")))
     }
@@ -137,6 +137,17 @@ class CardEditScreenTest {
         rule.onNodeWithTag("card-save").performScrollTo().performClick()
         rule.waitUntil(5_000) { done == 1 }
         assertEquals(1, h.fake.requestsTo("PATCH", cardPath()).size)
+    }
+
+    @Test fun `after a photo pick Remove shows for the new photo as well`() {
+        val model = show(ActingRole.trainer)
+        assertEquals(1, count(hebrew("media.remove")))
+        model.picked(SLOT_PHOTO, h.gallery())
+        rule.waitUntil(5_000) { exists("crop-screen") }
+        rule.onNodeWithTag("crop-skip").performClick()
+        rule.waitUntil(5_000) { !exists("crop-screen") && model.state.value.draft.photo is PictureSlot.New }
+        rule.waitUntil(5_000) { count(hebrew("media.remove")) == 2 }
+        assertEquals(2, count(hebrew("media.remove")))
     }
 
     @Test fun `a pick covers the form with the crop screen, and Back from it removes the copy`() {

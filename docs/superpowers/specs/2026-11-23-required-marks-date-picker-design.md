@@ -20,7 +20,7 @@ Fields that get the star. Anything not listed gets none.
 | Form | Starred fields | Condition |
 |---|---|---|
 | First-sign-in details, member | Hebrew name, English name (one of two); gender; birth date | not on a locked field |
-| First-sign-in details, staff | Hebrew name, English name (both); gender; birth date; email. The home address is optional (D505, D507): the city is starred while the street or house number holds text, the street while the house number holds text, the country never. | not on a locked field |
+| First-sign-in details, staff | Hebrew name, English name (both); gender; birth date; email; the photo, while the staff member has none on any card (D505). The home address is optional (D505, D507): the city is starred while the street or house number holds text, the street while the house number holds text, the country never. | not on a locked field |
 | Register a member | phone; client number | |
 | Edit a person's names and details | Hebrew name, English name (one of two) | |
 | Add a staff member | phone; roles | |

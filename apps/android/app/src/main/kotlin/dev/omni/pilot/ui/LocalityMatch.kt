@@ -16,7 +16,6 @@ object LocalityMatch {
 
     // JavaScript's `\s` also covers the Unicode spaces; Java's is ASCII only, so they are named (as in PersonDetails).
     private val SPACES = Regex("[\\s\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+")
-    private val AROUND_DASH = Regex(" ?- ?")
 
     // Written as code points, so no editor or tool turns them into invisible characters.
     private val MAQAF = 0x05BE.toChar()
@@ -30,16 +29,15 @@ object LocalityMatch {
     fun name(l: Locality, lang: Lang): String = if (lang == Lang.en && l.name_en != null) l.name_en else l.name_he
 
     /**
-     * What two spellings of a name share: lower case; the maqaf and the en dash are `-`; the geresh and gershayim marks are
-     * `'` and `"`; no spaces around a `-`; runs of spaces collapse; no space at either end.
+     * What two spellings of a name share: lower case; a hyphen, the maqaf and the en dash are each a space; the geresh and
+     * gershayim marks are `'` and `"`; runs of spaces collapse; no space at either end.
      */
     fun searchKey(s: String): String {
         val spaced = s.lowercase()
-            .replace(MAQAF, '-').replace(EN_DASH, '-')
+            .replace('-', ' ').replace(MAQAF, ' ').replace(EN_DASH, ' ')
             .replace(GERESH.toString(), "'")
             .replace(GERSHAYIM, '"')
             .replace(SPACES, " ")
-            .replace(AROUND_DASH, "-")
         // JavaScript's trim() also drops the Unicode spaces and the byte-order mark.
         return spaced.trim { it.isWhitespace() || it == BOM || it == NO_BREAK_SPACE }
     }

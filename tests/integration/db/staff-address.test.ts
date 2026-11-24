@@ -9,6 +9,7 @@ import {
   seedOrg,
   seedStaff,
   seedStaffActor,
+  seedStaffCardPhoto,
   seedVerifiedActor,
   type Actor,
   type Branch,
@@ -277,6 +278,7 @@ describe('set_my_details', () => {
   it('stores a full address with country IL, and a city alone', async () => {
     const b = await seedBranch();
     const staff = await seedStaffActor(b, 'trainer');
+    await seedStaffCardPhoto(b, staff.staffId!);
     await setMyDetails(staff, FULL);
     expect(await addressOf(staff.staffId!)).toEqual(STORED_FULL);
     await setMyDetails(staff, { city: 5000, street: null, house: null });
@@ -291,6 +293,7 @@ describe('set_my_details', () => {
   it('a street with no city, or a house number with no street, is DETAILS_INCOMPLETE and nothing moves', async () => {
     const b = await seedBranch();
     const staff = await seedStaffActor(b, 'trainer');
+    await seedStaffCardPhoto(b, staff.staffId!);
     const before = await accountVersion(staff.accountId);
     await expectRule(setMyDetails(staff, { city: null, street: STREET, house: null }), 'DETAILS_INCOMPLETE');
     await expectRule(setMyDetails(staff, { city: null, street: STREET, house: '1' }), 'DETAILS_INCOMPLETE');
@@ -303,6 +306,7 @@ describe('set_my_details', () => {
   it('an unknown city is DETAILS_INVALID, not a foreign-key error', async () => {
     const b = await seedBranch();
     const staff = await seedStaffActor(b, 'trainer');
+    await seedStaffCardPhoto(b, staff.staffId!);
     const before = await accountVersion(staff.accountId);
     await expectRule(setMyDetails(staff, { city: 999999, street: null, house: null }), 'DETAILS_INVALID');
     await expectRule(setMyDetails(staff, { city: 999999, street: STREET, house: '1' }), 'DETAILS_INVALID');
@@ -312,6 +316,7 @@ describe('set_my_details', () => {
   it('all nulls clear a stored address, the country included', async () => {
     const b = await seedBranch();
     const staff = await seedStaffActor(b, 'trainer');
+    await seedStaffCardPhoto(b, staff.staffId!);
     await setMyDetails(staff, FULL);
     expect(await addressOf(staff.staffId!)).toEqual(STORED_FULL);
     await setMyDetails(staff, NONE);
@@ -326,6 +331,7 @@ describe('set_my_details', () => {
   it('a legacy address sent back unchanged passes; a changed legacy street without a city does not', async () => {
     const b = await seedBranch();
     const staff = await seedStaffActor(b, 'trainer');
+    await seedStaffCardPhoto(b, staff.staffId!);
     await seedLegacyStreet(staff.staffId!, LEGACY);
     await setMyDetails(staff, { city: null, street: LEGACY, house: null });
     expect((await addressOf(staff.staffId!)).home_street).toBe(LEGACY);
@@ -405,6 +411,7 @@ describe('me_details and home_address_json', () => {
   it('returns the address object for staff: full, legacy and none', async () => {
     const b = await seedBranch();
     const staff = await seedStaffActor(b, 'trainer');
+    await seedStaffCardPhoto(b, staff.staffId!);
     expect((await meDetails(staff))?.['home_address']).toBeNull();
     await setMyDetails(staff, FULL);
     expect((await meDetails(staff))?.['home_address']).toEqual({
@@ -437,6 +444,7 @@ describe('me_details and home_address_json', () => {
     expect(row).toBeDefined();
     const b = await seedBranch();
     const staff = await seedStaffActor(b, 'trainer');
+    await seedStaffCardPhoto(b, staff.staffId!);
     await setMyDetails(staff, { city: Number(row?.['code']), street: null, house: null });
     expect((await meDetails(staff))?.['home_address']).toMatchObject({
       city_code: row?.['code'],

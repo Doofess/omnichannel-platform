@@ -14,5 +14,6 @@ value class Missing(val value: String) {
         val GENDER = Missing("gender")
         val BIRTH_DATE = Missing("birth_date")
         val EMAIL = Missing("email")
+        val PHOTO = Missing("photo")
     }
 }

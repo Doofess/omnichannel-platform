@@ -35,13 +35,13 @@ class MediaUploader(
     private val storage: OkHttpClient,
     private val branchId: String,
 ) {
-    /** The `media_id` of the stored file. */
-    suspend fun upload(role: ActingRole, file: PreparedFile): String {
+    /** The `media_id` of the stored file, reserved at [atBranch] (this uploader's own branch when not given). */
+    suspend fun upload(role: ActingRole, file: PreparedFile, atBranch: String = branchId): String {
         val body = UploadBody(purpose = purposeOf(file.purpose), content_type = contentTypeOf(file.contentType), byte_size = file.byteSize.toInt(),
             small = file.small?.let { UploadBodySmall(content_type = UploadBodySmallContentType.IMAGE_JPEG, byte_size = it.byteSize.toInt()) },
         )
         // Fresh on every call: a retry never reuses an upload link.
-        val reserved = api.reserveUpload(branchId, role, body, Mutation(newIdempotencyKey()))
+        val reserved = api.reserveUpload(atBranch, role, body, Mutation(newIdempotencyKey()))
         val smallFile = file.small
         val smallReserved = reserved.small
         // A small that was asked for but not reserved, or any refused link, stops everything before the first PUT.
@@ -103,9 +103,9 @@ class MediaUploader(
 class UploadBatch(private val uploader: MediaUploader) {
     private val done = LinkedHashMap<PreparedFile, String>()
 
-    /** The `media_id`s of [files], in order; uploads sequentially and stops at the first failure. */
-    suspend fun ensure(role: ActingRole, files: List<PreparedFile>): List<String> =
-        files.map { file -> done[file] ?: uploader.upload(role, file).also { done[file] = it } }
+    /** The `media_id`s of [files], in order; uploads sequentially and stops at the first failure. [atBranch] reserves them at another branch than the uploader's. */
+    suspend fun ensure(role: ActingRole, files: List<PreparedFile>, atBranch: String? = null): List<String> =
+        files.map { file -> done[file] ?: (if (atBranch == null) uploader.upload(role, file) else uploader.upload(role, file, atBranch)).also { done[file] = it } }
 
     /** The file was replaced or removed: a later [ensure] uploads it again. */
     fun forget(file: PreparedFile) {
