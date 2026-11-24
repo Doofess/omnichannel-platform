@@ -56,6 +56,9 @@ import dev.omni.pilot.upload.CropScreen
 import dev.omni.pilot.upload.cropShape
 import kotlinx.coroutines.launch
 
+/** The Branch row of Settings: the branch in use ([name], null when it has none) and [onSwitch], which opens the chooser. */
+data class SettingsBranch(val name: String?, val onSwitch: () -> Unit)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ChipRow(label: String, options: List<Triple<String, String, T>>, selected: T?, icons: Map<String, ImageVector> = emptyMap(), onPick: (T) -> Unit) {
@@ -117,6 +120,8 @@ fun SettingsScreen(
     photo: MyPhotoModel? = null,
     /** Opens the person's own card in the card editor (owner mode); null hides the button. Gets the person's staff id. */
     onOpenCard: ((staffId: String) -> Unit)? = null,
+    /** The branch in use and the way to the chooser; null when the person is listed at one branch only. */
+    branch: SettingsBranch? = null,
 ) {
     val state by vm.state.collectAsState()
     val theme by vm.theme.collectAsState(ThemePreference.system)
@@ -152,6 +157,17 @@ fun SettingsScreen(
                         roles.map { Triple("role-${it.wire}", str(roleKey(it)), it) },
                         acting,
                     ) { scope.launch { vm.setRole(it) } }
+                }
+            }
+        }
+        if (branch != null) {
+            OmniCard(onClick = null, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MutedText(str(K.BRANCH_TITLE))
+                    if (!branch.name.isNullOrBlank()) {
+                        Text(branch.name, color = c.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("settings-branch-name"))
+                    }
+                    OmniButton(str(K.SETTINGS_SWITCH_BRANCH), onClick = branch.onSwitch, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("settings-switch-branch"))
                 }
             }
         }

@@ -19,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -43,6 +44,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import dev.omni.pilot.account.SettingsBranch
 import dev.omni.pilot.account.SettingsScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.api.ActingRole
@@ -78,13 +80,18 @@ import dev.omni.pilot.branch.edit.mapsAvailable
 import dev.omni.pilot.branch.edit.mayUploadCardFiles
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.desk.DeskApprovalsScreen
+import dev.omni.pilot.gate.gateOptions
 import dev.omni.pilot.gate.resolveActingRole
+import dev.omni.pilot.gate.showsSwitchRow
 import dev.omni.pilot.home.HomeScreen
 import dev.omni.pilot.home.displayNameFor
 import dev.omni.pilot.inbox.InboxDetailScreen
 import dev.omni.pilot.inbox.InboxScreen
+import dev.omni.pilot.inbox.TapBranch
 import dev.omni.pilot.inbox.routeTap
+import dev.omni.pilot.inbox.tapBranchAction
 import dev.omni.pilot.members.LinkPartnerScreen
+import dev.omni.pilot.onboarding.branchNameFor
 import dev.omni.pilot.members.MemberPageScreen
 import dev.omni.pilot.members.MembersScreen
 import dev.omni.pilot.members.PurchaseHistoryScreen
@@ -443,9 +450,12 @@ fun NavController.swapForm(entry: NavBackStackEntry, route: String) {
     navigate(route) { popUpTo(entry.destination.id) { inclusive = true } }
 }
 
-/** The signed-in shell: five tabs, each keeping its own state while another is shown. */
+// The chooser opened from Settings: it belongs to the Settings tab (its root is `settings`).
+const val SETTINGS_BRANCHES = "settings/branches"
+
+/** The signed-in shell for [branchId]: five tabs, each keeping its own state while another is shown. [roles] are the ones held there. */
 @Composable
-fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: AppServices, modifier: Modifier = Modifier) {
+fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountViewModel, services: AppServices, modifier: Modifier = Modifier) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     // The stack is always [home, (one other tab root)?, pages...] (openTab pops up to Home), so the tab on show is the one
@@ -498,15 +508,24 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             previous = next
         }
     }
-    LaunchedEffect(tap, role, graphReady) {
+    LaunchedEffect(tap, role, graphReady, me) {
         val t = tap ?: return@LaunchedEffect
-        if (!graphReady || role == null || !services.pendingTap.compareAndSet(t, null)) return@LaunchedEffect
+        if (!graphReady || role == null) return@LaunchedEffect
+        // A push for another branch this phone can use: switch first and leave the tap pending, so the shell built for that
+        // branch takes it (once: it then names the branch on show). A branch it cannot use (signed out, greyed, not listed)
+        // opens here, so there is no switch to loop on.
+        val action = tapBranchAction(t, branchId, gateOptions(me))
+        if (action is TapBranch.SwitchTo) {
+            services.scope.launch { services.gate.choose(action.branchId) }
+            return@LaunchedEffect
+        }
+        if (!services.pendingTap.compareAndSet(t, null)) return@LaunchedEffect
         // Its own scope: the tap is already taken, so a change of role or tap must not cancel it half way. On the main
         // thread: the read returns on whatever thread resumed it, and navigation must not run there.
         shellScope.launch(Dispatchers.Main.immediate) {
             routeTap(
                 t,
-                markRead = { id -> services.api.markNotificationRead(services.pilotBranchId, role, id, Mutation(newIdempotencyKey())) },
+                markRead = { id -> services.api.markNotificationRead(branchId, role, id, Mutation(newIdempotencyKey())) },
                 openAppointment = { id -> nav.openAppointment(id) },
                 openRequest = { id -> nav.openRequest(id) },
                 openTour = { id -> nav.openTour(id) },
@@ -565,20 +584,30 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             // Colours belong to the account, not to a role: one model, kept across a role switch.
                             val colours = services.retained("Home:colours") { services.appointmentColours() }
                             // A member's own photo (shown while the acting role is member) and, for staff, the own card in the card editor.
-                            val memberId = me.branches.firstOrNull { it.branch_id == services.pilotBranchId }?.member_id
+                            val memberId = me.branches.firstOrNull { it.branch_id == branchId }?.member_id
                             val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
                             val photo = memberId?.let { id -> services.retained("Home:myPhoto:$id") { services.myPhoto(id) { discardCapture(app, it) } } }
+                            val options = gateOptions(me)
+                            val lang = LocalStrings.current.lang
                             SettingsScreen(
-                                account, colours, me, roles, services.pilotBranchId,
+                                account, colours, me, roles, branchId,
                                 photo = photo,
                                 onOpenCard = { staffId -> nav.navigate("branch/card/${android.net.Uri.encode(staffId)}/edit") },
+                                branch = if (showsSwitchRow(options)) {
+                                    SettingsBranch(
+                                        name = options.firstOrNull { it.branchId == branchId }?.let { branchNameFor(it, lang) },
+                                        onSwitch = { nav.navigate(SETTINGS_BRANCHES) { launchSingleTop = true } },
+                                    )
+                                } else {
+                                    null
+                                },
                             )
                         }
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
                             val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, requests = requests, scope = services.scope, name = displayNameFor(me, services.pilotBranchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, requests = requests, scope = services.scope, name = displayNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
@@ -607,8 +636,29 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     }
                 }
             }
+            // The chooser over the branches the person is listed at, opened from the Branch row of Settings. Back keeps the branch.
+            composable(SETTINGS_BRANCHES) {
+                var attempt by remember { mutableIntStateOf(0) }
+                var loading by remember { mutableStateOf(true) }
+                var failed by remember { mutableStateOf(false) }
+                // The account is read each time the page opens (and on Try again): its answer drives loading and failure.
+                LaunchedEffect(attempt) {
+                    loading = true
+                    failed = false
+                    failed = !services.gate.refreshMe()
+                    loading = false
+                }
+                BranchChooserFlow(
+                    me, services, phoneKey = "Home:chooserPhone", loading = loading, failed = failed,
+                    onChoose = { id ->
+                        if (id == branchId) nav.popResumed() else services.scope.launch { services.gate.choose(id) }
+                    },
+                    onRetry = { attempt++ },
+                    onSignOut = null,
+                )
+            }
             // Detail and move belong to the Appointments tab.
-            composable(APPOINTMENT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+            composable(APPOINTMENT,arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
                 if (role != null && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }

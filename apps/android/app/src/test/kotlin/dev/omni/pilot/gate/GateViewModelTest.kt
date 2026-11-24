@@ -1,9 +1,12 @@
 package dev.omni.pilot.gate
 
+import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
+import dev.omni.pilot.testing.branchJson
 import dev.omni.pilot.testing.meJson
+import dev.omni.pilot.testing.meJsonBranches
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -192,8 +195,9 @@ class GateViewModelTest {
 
     @Test fun `me with signed_out for another branch, or false for this one, keeps the session`() {
         val e = env(SessionStatus.Authenticated("u1"))
-        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", branch = "b2", signedOut = true)))
-        assertEquals(GateRoute.Pending, e.gate.awaitSettled().route)
+        // Another branch signed out while this one is usable: the session stays and this branch opens.
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"), branchJson("b2", signedOut = true))))
+        assertEquals(GateRoute.Home, e.gate.awaitSettled().route)
         assertFalse(e.auth.branchSignedOut.value)
         e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", signedOut = false)))
         runBlocking { e.gate.refreshMe() }
@@ -240,5 +244,186 @@ class GateViewModelTest {
         assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
         assertFalse(e.auth.branchSignedOut.value)
         assertEquals(1, e.gateway.calls.count { it == "signOutLocal" })
+    }
+
+    // ---- Task 7: the branch decision ----
+
+    private fun twoUsable() = Answer.ok(meJsonBranches(branchJson("b1"), branchJson("b2")))
+
+    private fun GateViewModel.awaitHome(branch: String): GateState =
+        runBlocking { withTimeout(5_000) { state.first { it.route == GateRoute.Home && it.branchId == branch && !it.loading } } }
+
+    private fun TestEnv.waitForMeReads(n: Int) =
+        runBlocking { withTimeout(5_000) { while (fake.requestsTo("GET", "/me").size < n) delay(10) } }
+
+    @Test fun `choose writes the last branch and routes Home there`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", twoUsable())
+        // A cold start with two usable branches and no last-used one asks.
+        val first = e.gate.awaitSettled()
+        assertEquals(GateRoute.Chooser, first.route)
+        assertNull(first.branchId)
+        assertNotNull(first.me)
+        runBlocking { e.gate.choose("b2") }
+        val s = e.gate.state.value
+        assertEquals(GateRoute.Home, s.route)
+        assertEquals("b2", s.branchId)
+        assertEquals(listOf("a1:b2"), e.memory.writes)
+    }
+
+    @Test fun `choose for a branch that is not usable in the last me reads again`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"), branchJson("b2"), branchJson("b3", signedOut = true))))
+        assertEquals(GateRoute.Chooser, e.gate.awaitSettled().route)
+        // The person signed in to b3 elsewhere, so the next read shows it usable.
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"), branchJson("b2"), branchJson("b3"))))
+        runBlocking { e.gate.choose("b3") }
+        val s = e.gate.state.value
+        assertEquals(GateRoute.Home, s.route)
+        assertEquals("b3", s.branchId)
+        assertEquals(2, e.fake.requestsTo("GET", "/me").size)
+    }
+
+    @Test fun `Home writes the last branch when it differs from the stored one`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"))))
+        e.gate.awaitHome("b1")
+        assertEquals(listOf("a1:b1"), e.memory.writes)
+        runBlocking { e.gate.refreshMe() }
+        assertEquals(listOf("a1:b1"), e.memory.writes)
+    }
+
+    @Test fun `a cold start with a usable last branch enters it and a fresh sign-in asks`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.memory.preload("a1", "b2")
+        e.fake.on("GET", "/me", twoUsable())
+        assertEquals("b2", e.gate.awaitHome("b2").branchId)
+        e.gate.freshSignIn()
+        runBlocking { e.gate.refreshMe() }
+        assertEquals(GateRoute.Chooser, e.gate.state.value.route)
+        // A refresh while the chooser is up keeps it, whatever the last-used branch says.
+        runBlocking { e.gate.refreshMe() }
+        assertEquals(GateRoute.Chooser, e.gate.state.value.route)
+    }
+
+    @Test fun `a late BRANCH_SIGNED_OUT of the branch left before does not leave the current branch`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.memory.preload("a1", "b1")
+        e.fake.on("GET", "/me", twoUsable())
+        e.gate.awaitHome("b1")
+        runBlocking { e.gate.choose("b2") }
+        assertEquals("b2", e.gate.state.value.branchId)
+        // A request for b1 was in flight during the switch; the manager had signed the person out of b1.
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", signedOut = true), branchJson("b2"))))
+        e.fake.on("POST", "/auth/signout", Answer.ok("""{"signed_out":true}"""))
+        val reads = e.fake.requestsTo("GET", "/me").size
+        e.auth.onProblem(ApiProblem(403, "BRANCH_SIGNED_OUT", sessionStamp = e.auth.sessionStamp))
+        e.waitForMeReads(reads + 1)
+        runBlocking { delay(300) }
+        val s = e.gate.state.value
+        assertEquals(GateRoute.Home, s.route)
+        assertEquals("b2", s.branchId)
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+        assertEquals(0, e.fake.requestsTo("POST", "/auth/signout").size)
+        assertFalse(e.auth.branchSignedOut.value)
+        assertFalse(e.auth.sessionEnded.value)
+    }
+
+    @Test fun `current branch signed out with another usable - Chooser, session kept`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.memory.preload("a1", "b1")
+        e.fake.on("GET", "/me", twoUsable())
+        e.gate.awaitHome("b1")
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", signedOut = true), branchJson("b2"))))
+        runBlocking { e.gate.refreshMe() }
+        val s = e.gate.state.value
+        assertEquals(GateRoute.Chooser, s.route)
+        assertNull(s.branchId)
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+        assertEquals(0, e.fake.requestsTo("POST", "/auth/signout").size)
+        assertFalse(e.auth.branchSignedOut.value)
+    }
+
+    @Test fun `the chooser stays through a refresh when one usable branch is left`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.memory.preload("a1", "b1")
+        e.fake.on("GET", "/me", twoUsable())
+        e.gate.awaitHome("b1")
+        // b1 ends while b2 is the only usable branch left: the chooser, as the person has not picked.
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", signedOut = true), branchJson("b2"))))
+        runBlocking { e.gate.refreshMe() }
+        assertEquals(GateRoute.Chooser, e.gate.state.value.route)
+        // A later refresh (resume, token refresh) keeps the chooser, with the account it just read.
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", signedOut = true), branchJson("b2"), branchJson("b3", accessOff = true, admission = null))))
+        runBlocking { e.gate.refreshMe() }
+        val s = e.gate.state.value
+        assertEquals(GateRoute.Chooser, s.route)
+        assertNull(s.branchId)
+        assertEquals(3, s.me?.branches?.size)
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+        // The pick still opens the branch.
+        runBlocking { e.gate.choose("b2") }
+        assertEquals(GateRoute.Home, e.gate.state.value.route)
+        assertEquals("b2", e.gate.state.value.branchId)
+    }
+
+    @Test fun `current branch signed out with nothing else - endForBranchSignedOut as before`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"), branchJson("b2", admission = null))))
+        e.gate.awaitHome("b1")
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", signedOut = true), branchJson("b2", admission = null))))
+        e.fake.on("POST", "/auth/signout", Answer.ok("""{"signed_out":true}"""))
+        runBlocking { e.gate.refreshMe() }
+        assertEquals(SessionStatus.NotAuthenticated, e.gateway.status.value)
+        assertTrue(e.auth.branchSignedOut.value)
+        assertFalse(e.auth.sessionEnded.value)
+        assertEquals(1, e.fake.requestsTo("POST", "/auth/signout").size)
+    }
+
+    @Test fun `single branch signed out at cold start ends as before`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", signedOut = true))))
+        e.fake.on("POST", "/auth/signout", Answer.ok("""{"signed_out":true}"""))
+        assertEquals(GateRoute.PhoneSignIn, e.gate.awaitSettled().route)
+        runBlocking { withTimeout(5_000) { e.auth.branchSignedOut.first { it } } }
+        assertEquals(SessionStatus.NotAuthenticated, e.gateway.status.value)
+        assertFalse(e.auth.sessionEnded.value)
+    }
+
+    @Test fun `access off with another usable - Chooser`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.memory.preload("a1", "b1")
+        e.fake.on("GET", "/me", twoUsable())
+        e.gate.awaitHome("b1")
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", admission = null, accessOff = true), branchJson("b2"))))
+        runBlocking { e.gate.refreshMe() }
+        val s = e.gate.state.value
+        assertEquals(GateRoute.Chooser, s.route)
+        assertNull(s.branchId)
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+        assertFalse(e.auth.sessionEnded.value)
+    }
+
+    @Test fun `a branch-ended answer with another usable branch goes to the Chooser and keeps the session`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.memory.preload("a1", "b1")
+        e.fake.on("GET", "/me", twoUsable())
+        e.gate.awaitHome("b1")
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", signedOut = true), branchJson("b2"))))
+        assertTrue(runBlocking { e.gate.branchEnded("BRANCH_SIGNED_OUT", e.auth.sessionStamp) })
+        assertEquals(GateRoute.Chooser, e.gate.state.value.route)
+        assertNull(e.gate.state.value.branchId)
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+    }
+
+    @Test fun `a branch-ended answer with nothing else usable is false and ends nothing itself`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"))))
+        e.gate.awaitHome("b1")
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", signedOut = true))))
+        assertFalse(runBlocking { e.gate.branchEnded("BRANCH_SIGNED_OUT", e.auth.sessionStamp) })
+        // The caller ends the session with the code's own reason; the gate did not.
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+        assertEquals(0, e.fake.requestsTo("POST", "/auth/signout").size)
     }
 }

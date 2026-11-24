@@ -16,6 +16,7 @@ import dev.omni.pilot.auth.FakeAuthGateway
 import dev.omni.pilot.auth.FakeSecretBox
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.auth.SessionStore
+import dev.omni.pilot.gate.BranchMemory
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.Lang
@@ -45,10 +46,30 @@ class TestEnv(initial: SessionStatus = SessionStatus.Authenticated("u1"), val br
             fake.sessionStamp = { repo.sessionStamp }
         }
 
+    /** The branch each account last used, in memory: a test preloads it and reads what the gate wrote. */
+    val memory = InMemoryBranchMemory()
+
     /** Lazy: building the gate reads `/me` at once, so a test programs the fake first. */
-    val gate: GateViewModel by lazy { GateViewModel(auth, fake.api, branchId, scope) }
+    val gate: GateViewModel by lazy { GateViewModel(auth, fake.api, branchId, memory, scope) }
 
     fun close() = scope.cancel()
+}
+
+/** [BranchMemory] over a map; [writes] lists every `setLastBranch` as `account:branch`. */
+class InMemoryBranchMemory : BranchMemory {
+    private val map = java.util.concurrent.ConcurrentHashMap<String, String>()
+    val writes: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
+
+    override suspend fun lastBranch(accountId: String): String? = map[accountId]
+
+    override suspend fun setLastBranch(accountId: String, branchId: String) {
+        writes += "$accountId:$branchId"
+        map[accountId] = branchId
+    }
+
+    fun preload(accountId: String, branchId: String) {
+        map[accountId] = branchId
+    }
 }
 
 /** Sets the content under the theme and strings the app root provides: Hebrew and RTL by default. */
@@ -136,6 +157,33 @@ fun meJson(
         """"branches":[{"branch_id":"$branch"$admissionJson$memberJson$activeJson$staffIdJson$accessOffJson,"staff_roles":[$staffJson]$grantsJson}],""" +
         """"capabilities":[],"passkey_enrollment_available":false,"pin_set":false,"details":${details ?: "null"}}"""
 }
+
+/**
+ * One entry of `me.branches`. [staff] are the staff roles; a null [admission] leaves it out. [signedOut], [accessOff] and
+ * [memberId] are left out when null. The names are `Branch <id>` in English and `סניף <id>` in Hebrew.
+ */
+fun branchJson(
+    id: String,
+    admission: String? = "admitted",
+    staff: List<String> = emptyList(),
+    signedOut: Boolean? = null,
+    accessOff: Boolean? = null,
+    memberId: String? = null,
+): String {
+    val parts = mutableListOf("\"branch_id\":\"$id\"", "\"branch_name_he\":\"סניף $id\"", "\"branch_name_en\":\"Branch $id\"")
+    if (admission != null) parts += "\"admission\":\"$admission\""
+    if (memberId != null) parts += "\"member_id\":\"$memberId\""
+    if (signedOut != null) parts += "\"signed_out\":$signedOut"
+    if (accessOff != null) parts += "\"staff_access_off\":$accessOff"
+    parts += "\"staff_roles\":[${staff.joinToString(",") { "\"$it\"" }}]"
+    return "{" + parts.joinToString(",") + "}"
+}
+
+/** `me` with several branch entries (see [branchJson]). */
+fun meJsonBranches(vararg branches: String, profileRequired: Boolean = false): String =
+    "{\"account_id\":\"a1\",\"account_version\":3,\"language\":\"he\",\"profile_completion_required\":$profileRequired," +
+        "\"verified_phone_e164\":\"+972501234567\",\"branches\":[${branches.joinToString(",")}]," +
+        "\"capabilities\":[],\"passkey_enrollment_available\":false,\"pin_set\":false,\"details\":null}"
 
 /** `me.details` as the server sends it. [kind] is `member` or `staff`; every field but the two names may be null. */
 fun detailsJson(

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -22,6 +23,7 @@ import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.account.AppointmentColoursViewModel
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.model.Locale
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.detail.AppointmentDetailViewModel
@@ -48,6 +50,7 @@ import dev.omni.pilot.branch.edit.LocationEditModel
 import dev.omni.pilot.branch.edit.VisibilityModel
 import dev.omni.pilot.desk.DeskApprovalsModel
 import dev.omni.pilot.gate.GateRoute
+import dev.omni.pilot.gate.gateOptions
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.gate.rolesAt
 import dev.omni.pilot.home.HomeViewModel
@@ -64,6 +67,7 @@ import dev.omni.pilot.members.MembersViewModel
 import dev.omni.pilot.members.PurchasesModel
 import dev.omni.pilot.members.SeriesFormViewModel
 import dev.omni.pilot.onboarding.AdmissionChecker
+import dev.omni.pilot.onboarding.BranchChooserScreen
 import dev.omni.pilot.onboarding.DeskSignInModel
 import dev.omni.pilot.onboarding.DeskSignInScreen
 import dev.omni.pilot.onboarding.DeskTicketStore
@@ -75,6 +79,8 @@ import dev.omni.pilot.onboarding.DetailsUploads
 import dev.omni.pilot.onboarding.PendingScreen
 import dev.omni.pilot.onboarding.PendingViewModel
 import dev.omni.pilot.onboarding.PhoneScreen
+import dev.omni.pilot.onboarding.PhoneStep
+import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.onboarding.PhoneViewModel
 import dev.omni.pilot.onboarding.SignInFinisher
 import dev.omni.pilot.push.PushRegistrar
@@ -88,6 +94,7 @@ import dev.omni.pilot.tours.TourDetailViewModel
 import dev.omni.pilot.sales.PriceListModel
 import dev.omni.pilot.staff.StaffListModel
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.str
@@ -155,11 +162,19 @@ class AppServices(
     /** Shared by the phone and pending screens: only an admission answer carries the branch WhatsApp link. */
     private val checker by lazy { AdmissionChecker(api, IdempotentCall(), pilotBranchId, gate::refreshMe) }
 
+    /**
+     * The branch the person works in: the gate's while it is Home, the build branch otherwise. The build branch stays only for
+     * reception sign-in ([desk]), the admission check, the details form and the fallbacks of the gate.
+     */
+    val branchId: String get() = gate.state.value.branchId ?: pilotBranchId
+
     /** Ends every sign-in in the app scope: import the session, check admission, then let the gate route. */
     val finisher: SignInFinisher by lazy { SignInFinisher(auth, checker, gate, scope) }
 
     fun desk() = DeskSignInModel(api, deskTickets, installationId, pilotBranchId, finisher, scope, Dispatchers.IO)
-    fun phone(desk: DeskSignInModel = desk()) = PhoneViewModel(api, IdempotentCall(), clock, installationId, finisher, desk, scope)
+    /** [target] is the branch a code is asked for from the chooser (a signed-out row); the sign-in opens it when it is usable. */
+    fun phone(desk: DeskSignInModel = desk(), target: String? = null) =
+        PhoneViewModel(api, IdempotentCall(), clock, installationId, finisher, desk, scope, target)
     fun pending() = PendingViewModel(checker, clock, scope)
     /** The first-sign-in details form over the account just read; a save moves the gate on by reading `/me` again. [discardPick] drops a camera capture. */
     fun details(me: Me, draft: DetailsDraft? = null, discardPick: (android.net.Uri) -> Unit = {}) = DetailsFormModel(
@@ -171,12 +186,12 @@ class AppServices(
 
     /** A member's own photo in Settings (D467), over the same media steps as the details form. [discardPick] drops a camera capture. */
     fun myPhoto(memberId: String?, discardPick: (android.net.Uri) -> Unit = {}) = MyPhotoModel(
-        api, pilotBranchId, memberId,
-        DetailsUploads(prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), discardPick),
+        api, branchId, memberId,
+        DetailsUploads(prep, UploadBatch(MediaUploader(api, storage, branchId)), discardPick),
         scope,
     )
     fun appointmentColours() = AppointmentColoursViewModel(api, scope)
-    fun acting(role: ActingRole, me: Me) = ActingContext(api, pilotBranchId, role, me)
+    fun acting(role: ActingRole, me: Me) = ActingContext(api, branchId, role, me)
     fun home(acting: ActingContext) = HomeViewModel(api, acting)
     fun memberAppointments(acting: ActingContext) = MemberAppointmentsViewModel(api, acting)
     fun selfBooking(acting: ActingContext) = SelfBookingViewModel(api, acting)
@@ -198,30 +213,30 @@ class AppServices(
     fun priceList(acting: ActingContext) = PriceListModel(api, acting)
     fun staffList(acting: ActingContext) = StaffListModel(api, acting)
     fun deskApprovals(acting: ActingContext) = DeskApprovalsModel(api, acting)
-    fun branch() = BranchModel(api, pilotBranchId, clock, scope)
+    fun branch() = BranchModel(api, branchId, clock, scope)
     fun team(acting: ActingContext) = TeamModel(api, acting, clock)
     fun card(acting: ActingContext, staffId: String) = CardModel(api, acting, staffId, clock)
 
     /** The card editor over [card], the model the card page shows: a save replaces what that page shows. [discardPick] drops a camera capture. */
     fun cardEdit(acting: ActingContext, staffId: String, card: CardModel, discardPick: (android.net.Uri) -> Unit = {}) =
-        CardEditModel(api, acting, staffId, prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), card::replace, scope, discardPick)
+        CardEditModel(api, acting, staffId, prep, UploadBatch(MediaUploader(api, storage, branchId)), card::replace, scope, discardPick)
 
     /** The branch information editor over [branch], the model the Branch tab shows: a save replaces what that page shows. [discardPick] drops a camera capture. */
     fun branchEdit(acting: ActingContext, branch: BranchModel, discardPick: (android.net.Uri) -> Unit = {}) =
-        BranchInfoEditModel(api, acting, prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), branch::replace, scope, discardPick)
+        BranchInfoEditModel(api, acting, prep, UploadBatch(MediaUploader(api, storage, branchId)), branch::replace, scope, discardPick)
 
     /** The gallery editor over [branch], the model the Branch tab shows: a save replaces what that page shows. */
     fun galleryEdit(acting: ActingContext, branch: BranchModel, discardPick: (android.net.Uri) -> Unit = {}) =
-        GalleryEditModel(api, acting, prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), branch::replace, scope, clock, discardPick)
+        GalleryEditModel(api, acting, prep, UploadBatch(MediaUploader(api, storage, branchId)), branch::replace, scope, clock, discardPick)
 
     /** The map-pin editor over [branch], the model the Branch tab shows: a save or a remove replaces what that page shows. */
     fun locationEdit(acting: ActingContext, branch: BranchModel) = LocationEditModel(api, acting, branch::replace, scope)
 
     /** The visibility page over [card], the model the card page shows: each answer replaces what that page shows. */
     fun cardVisibility(acting: ActingContext, staffId: String, card: CardModel) = VisibilityModel(api, acting, staffId, card::replace, scope)
-    fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
+    fun inbox(role: ActingRole) = InboxViewModel(api, branchId, role)
     fun inboxDetail(role: ActingRole, id: String, onRead: (String, String) -> Unit = { _, _ -> }) =
-        InboxDetailViewModel(api, pilotBranchId, role, id, onRead)
+        InboxDetailViewModel(api, branchId, role, id, onRead)
 
     private val retained = mutableMapOf<String, Any>()
 
@@ -264,6 +279,32 @@ class AppServices(
         keys.forEach { holders.remove(it) }
         // A model that owns temp files (the card editor) is closed with its entry.
         keys.mapNotNull { retained.remove(it) }.forEach { (it as? AutoCloseable)?.close() }
+    }
+
+    // The branch the retained Home models were built for.
+    private var modelsBranch: String? = null
+
+    /**
+     * Called as Home is composed, before any screen asks for a model: when the branch is another one than the models were built
+     * for, [clearBranchState] runs first, so nothing of the branch before shows (Review Focus 4). The first branch is no change.
+     */
+    @Synchronized
+    fun noteBranch(branchId: String) {
+        val before = modelsBranch
+        modelsBranch = branchId
+        if (before != null && before != branchId) clearBranchState()
+    }
+
+    /**
+     * Drops every retained Home model (`"Home"` and `"Home:*"`: the account, the screens, the Members rows) and the kept Members
+     * lists: the person works in another branch now. Models are closed like [retainOnly] does.
+     */
+    @Synchronized
+    fun clearBranchState() {
+        val gone = retained.keys.filter { it == "Home" || it.startsWith("Home:") }
+        gone.forEach { holders.remove(it) }
+        gone.mapNotNull { retained.remove(it) }.forEach { (it as? AutoCloseable)?.close() }
+        memberLists.clear()
     }
 
     /** The keys of the models held now. */
@@ -366,17 +407,80 @@ private fun Routed(services: AppServices) {
                     Banner(str(K.COMMON_NETWORK_ERROR), tone = BannerTone.Danger, modifier = Modifier.testTag("retry-banner"))
                     OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { services.gate.refreshMe() } }, modifier = Modifier.testTag("retry"))
                 }
+                // After a sign-in with several usable branches, and after the branch in use ended. No BackHandler: the system Back leaves the app.
+                GateRoute.Chooser -> {
+                    val me = gate.me
+                    if (me != null) {
+                        BranchChooserFlow(
+                            me, services, phoneKey = "Chooser:phone", loading = false, failed = false,
+                            onChoose = { id -> services.scope.launch { services.gate.choose(id) } },
+                            onRetry = { services.scope.launch { services.gate.refreshMe() } },
+                            onSignOut = signOut,
+                        )
+                    }
+                }
                 GateRoute.Home -> {
                     val me = gate.me
                     if (me != null) {
+                        val branchId = gate.branchId ?: services.pilotBranchId
+                        // Before any model is asked for: a switch of branch drops the models of the branch before.
+                        services.noteBranch(branchId)
                         val account = services.retained(gate.route.name) { services.account() }
                         services.push?.let { push -> RequestNotificationPermissionOnce(services.prefs) { push.permissionChanged() } }
-                        Tabs(me, rolesAt(me, services.pilotBranchId), account, services)
+                        key(branchId) { Tabs(me, branchId, rolesAt(me, branchId), account, services) }
                     }
                 }
             }
         }
         // The signed-in shell has its own host in its Scaffold; the sign-in routes show a note (a link nothing can open) here, clear of the system bars.
         if (!gate.loading && gate.route != GateRoute.Home) BottomFeedbackHost()
+    }
+}
+
+/**
+ * The chooser over the branches of [me], with the code step of a signed-out row: Send code asks for a code to the verified phone,
+ * names the branch it is for (the sign-in opens it) and shows the code screen while that step is on; Back from it returns here.
+ * [phoneKey] keeps the code model through a rotation; it is released for each new Send code, as a model carries one branch.
+ */
+@Composable
+internal fun BranchChooserFlow(
+    me: Me,
+    services: AppServices,
+    phoneKey: String,
+    loading: Boolean,
+    failed: Boolean,
+    onChoose: (String) -> Unit,
+    onRetry: () -> Unit,
+    onSignOut: (() -> Unit)?,
+) {
+    val ctx = LocalStrings.current
+    val locale = if (ctx.lang == Lang.he) Locale.he else Locale.en
+    val scope = rememberCoroutineScope()
+    var codeFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val phone = codeFor?.let { id -> services.retained(phoneKey) { services.phone(target = id) } }
+    val phoneStep = phone?.state?.collectAsState()?.value?.step
+    if (phone != null && phoneStep == PhoneStep.Code) {
+        PhoneScreen(phone, sessionEnded = false, onNoticeSeen = {})
+    } else {
+        // The error of a code that could not be sent, as the phone screen words it; the number is the verified one, so its own field error is the same kind.
+        val notice = phone?.state?.collectAsState()?.value?.let { st -> (st.error ?: st.phoneError)?.let { resolveError(it, ctx) } }
+        BranchChooserScreen(
+            notice = notice,
+            options = gateOptions(me),
+            loading = loading,
+            failed = failed,
+            onChoose = onChoose,
+            onSendCode = { id ->
+                val number = me.verified_phone_e164
+                if (number != null) {
+                    services.release(listOf(phoneKey))
+                    codeFor = id
+                    val model = services.retained(phoneKey) { services.phone(target = id) }
+                    scope.launch { model.send(number, locale) }
+                }
+            },
+            onRetry = onRetry,
+            onSignOut = onSignOut,
+        )
     }
 }

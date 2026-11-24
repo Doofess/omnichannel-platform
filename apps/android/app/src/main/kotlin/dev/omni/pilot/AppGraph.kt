@@ -170,7 +170,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
 
     /** The gate's first use starts the keeper that keeps [remembered] current from `/me`; no screen starts it. */
     val gate: GateViewModel by lazy {
-        GateViewModel(authRepository, api, BuildInfo.pilotBranchId, scope).also { g ->
+        GateViewModel(authRepository, api, BuildInfo.pilotBranchId, prefs.branchMemory, scope).also { g ->
             RememberedAccountKeeper(
                 gate = g.state,
                 store = remembered,

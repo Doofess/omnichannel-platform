@@ -107,6 +107,8 @@ class PhoneViewModel(
     private val finisher: SignInFinisher,
     val desk: DeskSignInModel,
     private val scope: CoroutineScope,
+    /** The branch this code is asked for from the chooser (a signed-out row); the sign-in opens it when usable. */
+    private val target: String? = null,
 ) {
     private val _state = MutableStateFlow(PhoneState())
     val state: StateFlow<PhoneState> = _state.asStateFlow()
@@ -270,7 +272,7 @@ class PhoneViewModel(
             return@single
         }
         try {
-            finisher.finish(completed.session)
+            finisher.finish(completed.session, target)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

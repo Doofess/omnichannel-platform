@@ -66,8 +66,17 @@ class AppRootTest {
         file.delete()
     }
 
-    private fun services(initial: SessionStatus, now: Long = 0L, tickets: DeskTicketStore = testDeskTickets()): AppServices {
+    private fun services(
+        initial: SessionStatus,
+        now: Long = 0L,
+        tickets: DeskTicketStore = testDeskTickets(),
+        /** `me` to answer from the gate's first read on (the gate reads at once), and the branch last used on this phone. */
+        me: String? = null,
+        last: String? = null,
+    ): AppServices {
         val e = TestEnv(initial).also { env = it }
+        if (me != null) e.fake.on("GET", "/me", Answer.ok(me))
+        if (last != null) e.memory.preload("a1", last)
         val prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file })
         return AppServices(
             api = e.fake.api, auth = e.auth, gate = e.gate, prefs = prefs,
@@ -548,6 +557,113 @@ class AppRootTest {
             rule.systemBack()
             rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && !rule.onAllTags(screen) }
         }
+    }
+
+    // ---- Task 7: the branch chooser ----
+
+    private val session = dev.omni.pilot.api.model.SessionTokens(access_token = "A", refresh_token = "R", expires_in = 3600)
+
+    private fun twoBranches() = dev.omni.pilot.testing.meJsonBranches(dev.omni.pilot.testing.branchJson("b1"), dev.omni.pilot.testing.branchJson("b2"))
+
+    @Test fun `a failed Send code shows its error on the chooser`() {
+        val me = dev.omni.pilot.testing.meJsonBranches(
+            dev.omni.pilot.testing.branchJson("b1"), dev.omni.pilot.testing.branchJson("b3"), dev.omni.pilot.testing.branchJson("b2", signedOut = true),
+        )
+        val s = services(SessionStatus.NotAuthenticated, me = me, last = "b1")
+        env!!.fake.on("POST", "/me/admission-checks", Answer.ok("""{"state":"admitted","member":{"id":"m1","branch_id":"b1","active":true},"branch_whatsapp_url":null}"""))
+        env!!.fake.on("POST", "/auth/sign-in/codes", Answer.problem(400, "SOMETHING_ODD"))
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
+        runBlocking { s.finisher.finish(session) }
+        rule.waitUntil(5_000) { rule.onAllTags("chooser-send-b2") }
+        assertTrue(!rule.onAllTags("chooser-notice"))
+        rule.onNodeWithTag("chooser-send-b2").performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("chooser-notice") }
+        rule.onNodeWithText(hebrew(K.COMMON_UNEXPECTED_ERROR)).assertIsDisplayed()
+        // Still the chooser, session kept.
+        assertTrue(rule.onAllTags("chooser-row-b1"))
+        assertTrue(!rule.onAllTags("code-input"))
+    }
+
+    @Test fun `the chooser rows are the gate's own view`() {
+        // staff access off with no member part: the row is greyed, as the gate treats it, and it cannot be picked.
+        val me = dev.omni.pilot.testing.meJsonBranches(
+            dev.omni.pilot.testing.branchJson("b1"), dev.omni.pilot.testing.branchJson("b2"), dev.omni.pilot.testing.branchJson("b3", accessOff = true),
+        )
+        val s = services(SessionStatus.NotAuthenticated, me = me, last = "b1")
+        env!!.fake.on("POST", "/me/admission-checks", Answer.ok("""{"state":"admitted","member":{"id":"m1","branch_id":"b1","active":true},"branch_whatsapp_url":null}"""))
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
+        runBlocking { s.finisher.finish(session) }
+        rule.waitUntil(5_000) { rule.onAllTags("chooser-row-b3") }
+        rule.onNodeWithText(hebrew(K.AUTH_SESSION_ENDED_ACCESS_OFF)).assertIsDisplayed()
+    }
+
+    @Test fun `a code sign-in with two usable branches shows the chooser`() {
+        val s = services(SessionStatus.NotAuthenticated, me = twoBranches(), last = "b1")
+        env!!.fake.on("POST", "/me/admission-checks", Answer.ok("""{"state":"admitted","member":{"id":"m1","branch_id":"b1","active":true},"branch_whatsapp_url":null}"""))
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
+        runBlocking { s.finisher.finish(session) }
+        // Even with a last-used branch on the phone, a fresh sign-in asks.
+        rule.waitUntil(5_000) { rule.onAllTags("chooser-row-b2") }
+        assertTrue(rule.onAllTags("chooser-row-b1"))
+        assertTrue(!rule.onAllTags("tab-home"))
+        rule.onNodeWithText(hebrew(K.BRANCH_CHOOSE_TITLE)).assertIsDisplayed()
+        // The chooser offers Sign out, and choosing a row opens Home there and remembers it.
+        assertTrue(rule.onAllTags("chooser-sign-out"))
+        rule.onNodeWithTag("chooser-row-b2").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        assertEquals("b2", s.gate.state.value.branchId)
+        assertEquals("b2", runBlocking { env!!.memory.lastBranch("a1") })
+    }
+
+    @Test fun `switching branch drops every Home model and the members cache`() {
+        val s = services(SessionStatus.Authenticated("u1"), me = twoBranches(), last = "b1")
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        assertEquals("b1", s.gate.state.value.branchId)
+        fun acting(): dev.omni.pilot.appointments.ActingContext? =
+            runCatching { s.retained<Any>("Home:acting:member") { error("not built") } }.getOrNull() as? dev.omni.pilot.appointments.ActingContext
+        rule.waitUntil(5_000) { acting() != null }
+        val old = acting()!!
+        assertEquals("b1", old.branchId)
+        val key = dev.omni.pilot.members.MemberListKey("a1", "b1", ActingRole.member)
+        s.memberLists.put(key, emptyList(), s.memberLists.generation())
+        assertTrue(s.memberLists.get(key) != null)
+        val homeModels = s.retainedKeys().filter { it == "Home" || it.startsWith("Home:") }.toSet()
+        assertTrue(homeModels.isNotEmpty())
+
+        runBlocking { s.gate.choose("b2") }
+
+        rule.waitUntil(5_000) { acting()?.branchId == "b2" }
+        // Nothing of branch A is left: the model is a new one and the cache is empty.
+        assertTrue(acting() !== old)
+        assertEquals(null, s.memberLists.get(key))
+        assertEquals("b2", s.branchId)
+        // The branch left tears its entries down after the new ones took their keys: that must not drop or close the new models.
+        rule.waitForIdle()
+        assertEquals("b2", acting()?.branchId)
+        assertTrue(s.retainedKeys().any { it == "Home" || it.startsWith("Home:") })
+    }
+
+    @Test fun `a tap for another usable branch switches and opens once`() {
+        val s = services(SessionStatus.Authenticated("u1"), me = twoBranches(), last = "b1")
+        val fake = env!!.fake
+        fake.on("GET", "/branches/b1/appointments", dev.omni.pilot.appointments.member.MemberFixtures.page(emptyList()))
+        fake.on("GET", "/branches/b2/appointments", dev.omni.pilot.appointments.member.MemberFixtures.page(emptyList()))
+        fake.on("POST", "/branches/b2/me/notifications/n1/read", Answer.ok("""{"id":"n1","read_at":"2026-10-29T10:05:00Z"}"""))
+        fake.on("GET", "/branches/b2/appointments/a1", Answer.ok(dev.omni.pilot.appointments.detail.DetailFixtures.appt(actions = """["cancel"]""")))
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        assertEquals("b1", s.gate.state.value.branchId)
+        s.pendingTap.value = NotificationTap("n1", "b2", "appointment", "a1")
+        rule.waitUntil(5_000) { rule.onAllTags("appt-title") }
+        assertEquals("b2", s.gate.state.value.branchId)
+        assertEquals(null, s.pendingTap.value)
+        assertEquals(1, fake.requestsTo("POST", "/branches/b2/me/notifications/n1/read").size)
+        assertEquals(0, fake.requestsTo("POST", "/branches/b1/me/notifications/n1/read").size)
+        assertEquals("b2", runBlocking { env!!.memory.lastBranch("a1") })
     }
 }
 

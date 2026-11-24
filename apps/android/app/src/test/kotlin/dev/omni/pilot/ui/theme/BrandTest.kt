@@ -17,8 +17,12 @@ class BrandTest {
         assertEquals(Brand.gymbro, brandFor(me(meJson(admission = "pending")), "b1"))
     }
 
-    @Test fun `a role at another branch only is GymBro`() {
-        assertEquals(Brand.gymbro, brandFor(me(meJson(admission = "admitted", branch = "b2")), "b1"))
+    @Test fun `a role at another branch only is Golds, because any listed branch counts (D452)`() {
+        assertEquals(Brand.golds, brandFor(me(meJson(admission = "admitted", branch = "b2")), "b1"))
+    }
+
+    @Test fun `a listed branch the person is signed out of still counts`() {
+        assertEquals(Brand.golds, brandFor(me(meJson(admission = "admitted", signedOut = true)), "b1"))
     }
 
     @Test fun `a role at the branch is Golds`() {

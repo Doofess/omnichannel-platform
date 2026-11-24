@@ -54,8 +54,9 @@ class GateTest {
         assertEquals(GateRoute.Pending, route(me(branches = emptyList())))
     }
 
-    @Test fun `gate - a different branch admitted goes to pending`() {
-        assertEquals(GateRoute.Pending, route(me(branches = listOf(branchEntry(id = "other", admission = "admitted")))))
+    @Test fun `gate - a different branch admitted goes home there`() {
+        // Task 7: the build branch is only the fallback; a person with one usable branch enters it.
+        assertEquals(GateDecision(GateRoute.Home, "other"), nextGate(GateInput.Loaded(me(branches = listOf(branchEntry(id = "other", admission = "admitted"))), branch)))
     }
 
     @Test fun `gate - pending and revoked admission go to pending`() {
@@ -125,5 +126,58 @@ class GateTest {
         assertEquals(ActingRole.member, resolveActingRole(roles, ActingRole.member))
         assertEquals(ActingRole.trainer, resolveActingRole(roles, ActingRole.manager))
         assertEquals(ActingRole.trainer, resolveActingRole(roles, null))
+    }
+
+    // ---- Task 7: the branch decision ----
+
+    private fun usable(id: String) = MeBranch(branch_id = id, admission = Admission("admitted"), staff_roles = emptyList())
+    private fun signedOut(id: String) = usable(id).copy(signed_out = true)
+
+    private fun gate(
+        branches: List<MeBranch>,
+        current: String? = null,
+        last: String? = null,
+        fresh: Boolean = false,
+        target: String? = null,
+        profileRequired: Boolean = false,
+    ) = nextGate(GateInput.Loaded(me(profileRequired = profileRequired, branches = branches), branch, current, last, fresh, target))
+
+    @Test fun `fresh sign-in with two usable branches - Chooser`() {
+        // Even with a last-used branch: a fresh sign-in always asks.
+        assertEquals(GateDecision(GateRoute.Chooser, null), gate(listOf(usable("b1"), usable("b2")), last = "b2", fresh = true))
+    }
+
+    @Test fun `cold start with a usable last branch - Home there`() {
+        assertEquals(GateDecision(GateRoute.Home, "b2"), gate(listOf(usable("b1"), usable("b2")), last = "b2"))
+    }
+
+    @Test fun `last branch signed out, two usable - Chooser`() {
+        assertEquals(GateDecision(GateRoute.Chooser, null), gate(listOf(usable("b1"), usable("b2"), signedOut("b3")), last = "b3"))
+    }
+
+    @Test fun `one usable plus one signed out - Home there`() {
+        assertEquals(GateDecision(GateRoute.Home, "b2"), gate(listOf(signedOut("b1"), usable("b2")), fresh = true))
+    }
+
+    @Test fun `a target after a reopen code - Home there`() {
+        assertEquals(GateDecision(GateRoute.Home, "b2"), gate(listOf(usable("b1"), usable("b2")), last = "b1", fresh = true, target = "b2"))
+        // A target that is still not usable is ignored: the fresh sign-in asks.
+        assertEquals(GateDecision(GateRoute.Chooser, null), gate(listOf(usable("b1"), usable("b2"), signedOut("b3")), fresh = true, target = "b3"))
+    }
+
+    @Test fun `a refresh keeps the current branch`() {
+        assertEquals(GateDecision(GateRoute.Home, "b2"), gate(listOf(usable("b1"), usable("b2")), current = "b2", last = "b1"))
+        // A fresh sign-in does not keep a current branch of the session before.
+        assertEquals(GateDecision(GateRoute.Chooser, null), gate(listOf(usable("b1"), usable("b2")), current = "b2", fresh = true))
+    }
+
+    @Test fun `no usable branch - Pending`() {
+        assertEquals(GateDecision(GateRoute.Pending, branch), gate(emptyList()))
+        assertEquals(GateDecision(GateRoute.Pending, branch), gate(listOf(signedOut("b1"))))
+    }
+
+    @Test fun `details come first and nextRoute is the route of nextGate`() {
+        assertEquals(GateDecision(GateRoute.Details, null), gate(listOf(usable("b1"), usable("b2")), fresh = true, profileRequired = true))
+        assertEquals(GateRoute.Chooser, nextRoute(GateInput.Loaded(me(branches = listOf(usable("b1"), usable("b2"))), branch, fresh = true)))
     }
 }
