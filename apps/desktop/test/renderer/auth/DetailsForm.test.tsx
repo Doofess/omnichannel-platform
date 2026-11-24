@@ -56,7 +56,7 @@ let call: ReturnType<typeof installApi>;
 let media: Record<'choose' | 'upload' | 'discard' | 'fromBytes' | 'image', Fn>;
 let client: QueryClient;
 
-function mount(details: MyDetails, handlers: Parameters<typeof installApi>[0] = {}, meOver: Partial<Me> = {}) {
+function mount(details: MyDetails, handlers: Parameters<typeof installApi>[0] = {}, meOver: Partial<Me> = {}, branchId = 'b1') {
   call = installApi({
     putMyDetails: (b: unknown) => ({ account_version: 8, details: { ...details, ...(b as object) } }),
     localities: () => ({ localities: LOCALITIES }),
@@ -72,7 +72,7 @@ function mount(details: MyDetails, handlers: Parameters<typeof installApi>[0] = 
   const host = render(
     <QueryClientProvider client={client}>
       <Providers me={en}>
-        <DetailsForm me={{ ...me(details), ...meOver }} />
+        <DetailsForm me={{ ...me(details), ...meOver }} branchId={branchId} />
       </Providers>
     </QueryClientProvider>,
   );
@@ -356,6 +356,17 @@ describe('staff details form', () => {
     expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['me'] });
     // a certificate is added through the card's certificate editor, as in the card dialog
     expect(host.querySelector('[data-testid="details-certificates"]')).not.toBeNull();
+  });
+
+  it('uploads at the chosen branch', async () => {
+    const host = mount(empty, {}, { branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: ['trainer'] }, { branch_id: 'b2', admission: 'admitted', staff_roles: ['trainer'] }] } as Partial<Me>, 'b2');
+    await flush();
+    await fillAll(host);
+    await click(buttonByText(host.querySelector('[role="group"]') as HTMLElement, 'Choose file'));
+    await click(save(host));
+    expect(calls('myCard').length).toBeGreaterThan(0);
+    expect(calls('myCard').every((c) => c[1] === 'b2')).toBe(true);
+    expect(calls('saveCard')[0]![1]).toBe('b2');
   });
 
   it('a certificate is added through the certificate editor', async () => {

@@ -1,14 +1,15 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Appointment, Me, Tour } from '@omni/api-contract';
-import { rolesAt } from '@omni/client-core/roles';
+import { branchEntry, branchOptions, rolesAt, showsSwitchRow } from '@omni/client-core/roles';
 import { requestPowers, seesRequests } from '@omni/client-core/requests';
 import { salesPowers, seesSales } from '@omni/client-core/sales';
 import { staffPowers } from '@omni/client-core/staff';
 import type { SessionEndReason } from '../../shared/bridge';
 import { AuthCard } from '../auth/AuthCard';
+import { BranchChooser } from '../auth/BranchChooser';
 import { DetailsForm } from '../auth/DetailsForm';
-import { desktopRoute } from '../auth/gate';
+import { automaticBranch, desktopRoute, type DesktopRoute } from '../auth/gate';
 import { IdleWarning } from '../auth/IdleWarning';
 import { Pending } from '../auth/Pending';
 import { SetPin } from '../auth/SetPin';
@@ -37,7 +38,7 @@ import { Providers, useBridge, useLocale, type ThemePreference } from './Provide
 import { useActingRole } from './actingRole';
 import { brandOf, rememberBrand } from './brand';
 import { Shell } from './Shell';
-import { endSessionInMemory } from './sessionEnd';
+import { clearBranchQueries, endSessionInMemory } from './sessionEnd';
 import type { Section } from './routes';
 
 /** The signed-in account, read through the bridge and kept per account id. Refetches when the window regains focus. */
@@ -62,8 +63,22 @@ const UNREAD_REFRESH_MS = 60_000;
 type ThemeChoice = { preference: ThemePreference; change: (p: ThemePreference) => void };
 
 /** The signed-in window, once the gate says `app`: calendar, inbox and account in the Slack-style shell. */
-function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; onMeChanged: () => Promise<Me | null> }) {
+function AppSections({
+  me,
+  branchId,
+  theme,
+  onMeChanged,
+  onSwitchBranch,
+}: {
+  me: Me;
+  branchId: string;
+  theme: ThemeChoice;
+  onMeChanged: () => Promise<Me | null>;
+  /** Opens the branch chooser; given only when the person lists two or more branches (the Settings row). */
+  onSwitchBranch?: (() => void) | undefined;
+}) {
   const bridge = useBridge();
+  const { lang } = useLocale();
   // null until the person picks a section: a role that may book its own tours (the receptionist) then starts on the desk page (D404), everyone else on the calendar.
   const [section, setSection] = useState<Section | null>(null);
   const [memberId, setMemberId] = useState<string | null>(null);
@@ -72,7 +87,6 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   const [toOpen, setToOpen] = useState<Appointment | null>(null);
   const [toOpenTour, setToOpenTour] = useState<Tour | null>(null);
   const [unread, setUnread] = useState(0);
-  const branchId = bridge.branch.pilotBranchId;
   const roles = rolesAt(me, branchId);
   const acting = useActingRole(roles, me.account_id, branchId, bridge.branch.pilotBranchId);
   const role = acting.role;
@@ -146,7 +160,10 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
     };
   }, [bridge]);
 
-  const displayName = me.branches.find((b) => b.branch_id === branchId)?.staff_display_name ?? null;
+  const here = me.branches.find((b) => b.branch_id === branchId);
+  const displayName = here?.staff_display_name ?? null;
+  // The Settings row names the branch in the screen language, falling back to the other one.
+  const branchName = (lang === 'he' ? (here?.branch_name_he ?? here?.branch_name_en) : (here?.branch_name_en ?? here?.branch_name_he)) ?? null;
   let page: ReactNode = null;
   if (shown === 'desk' && role)
     page = (
@@ -219,6 +236,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         themePreference={theme.preference}
         onThemePreferenceChange={theme.change}
         onMeChanged={onMeChanged}
+        {...(onSwitchBranch ? { branch: { name: branchName, onSwitch: onSwitchBranch } } : {})}
       />
     );
 
@@ -248,12 +266,22 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
 
 type GateState = {
   accountId: string | null;
+  /** Which screen shows (`desktopRoute`, computed by the root, which also runs the automatic branch choice). */
+  route: DesktopRoute;
   /** True after the quick code of a forgotten PIN: the gate asks for a new PIN once, then `pinDone` clears it. */
   pinReset: boolean;
+  /** The branch this session works in; null until one is chosen. */
+  branchId: string | null;
+  lastBranchId: string | null;
+  /** The Switch branch row was used: the chooser shows with the current branch preselected. */
+  asked: boolean;
+  onChosen: (branchId: string) => void;
+  onSwitch: () => void;
   ended: SessionEndReason | null;
   signedIn: (id: string, opts: { pinReset: boolean }) => void;
   pinDone: () => void;
   me: Me | undefined;
+  /** Reading `me` failed, or the automatic branch choice was refused. */
   meFailed: boolean;
   retryMe: () => void;
   refetchMe: () => Promise<Me | null>;
@@ -279,12 +307,7 @@ function Gate({ g }: { g: GateState }) {
   }, [bridge, signedIn]);
 
   const me = g.me;
-  const route = desktopRoute({
-    session: signedIn,
-    me,
-    pinReset: g.pinReset,
-    pilotBranchId: bridge.branch.pilotBranchId,
-  });
+  const route = g.route;
 
   let screen = null;
   switch (route) {
@@ -315,8 +338,25 @@ function Gate({ g }: { g: GateState }) {
     case 'set-pin':
       screen = g.accountId ? <SetPin accountId={g.accountId} onDone={g.pinDone} onSignOut={() => void bridge.auth.signOut()} /> : null;
       break;
+    case 'choose-branch': {
+      if (!me || !g.accountId) break;
+      const options = branchOptions(me, { staffOnly: true });
+      const entry = branchEntry(options, { lastBranchId: g.lastBranchId, fallbackBranchId: bridge.branch.pilotBranchId, fresh: true });
+      // From Settings the current branch is preselected; after sign-in the last-used one, else the build's, else the first.
+      const preselect = g.asked ? g.branchId : entry.kind === 'choose' ? entry.preselect : null;
+      screen = (
+        <BranchChooser
+          options={options}
+          preselect={preselect}
+          accountId={g.accountId}
+          onChosen={g.onChosen}
+          onSignOut={() => void bridge.auth.signOut()}
+        />
+      );
+      break;
+    }
     case 'details':
-      screen = me ? <DetailsForm me={me} /> : null;
+      screen = me && g.branchId ? <DetailsForm me={me} branchId={g.branchId} /> : null;
       break;
     case 'pending':
       screen = <Pending />;
@@ -325,7 +365,17 @@ function Gate({ g }: { g: GateState }) {
       screen = <StaffOnly />;
       break;
     case 'app':
-      screen = me ? <AppSections me={me} theme={g.theme} onMeChanged={g.refetchMe} /> : null;
+      screen =
+        me && g.branchId ? (
+          <AppSections
+            key={g.branchId}
+            me={me}
+            branchId={g.branchId}
+            theme={g.theme}
+            onMeChanged={g.refetchMe}
+            onSwitchBranch={showsSwitchRow(branchOptions(me, { staffOnly: true })) ? g.onSwitch : undefined}
+          />
+        ) : null;
       break;
   }
 
@@ -353,6 +403,16 @@ function Root() {
   const queryClient = useQueryClient();
   const [accountId, setAccountId] = useState<string | null>(null);
   const [pinReset, setPinReset] = useState(false);
+  // The branch this session works in, the one last used on this PC (read from the remembered tile at sign-in), and whether
+  // the person asked to choose again from Settings.
+  const [branchId, setBranchId] = useState<string | null>(null);
+  const [lastBranchId, setLastBranchId] = useState<string | null>(null);
+  const [lastRead, setLastRead] = useState(false);
+  const [asked, setAsked] = useState(false);
+  // Between a branch ending and the fresh `me` that shows what is left, nothing is chosen from the stale rows.
+  const [refreshing, setRefreshing] = useState(false);
+  const [autoFailed, setAutoFailed] = useState(false);
+  const signInCount = useRef(0);
   const [ended, setEnded] = useState<SessionEndReason | null>(null);
   const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
   const meQuery = useMe(accountId);
@@ -360,15 +420,74 @@ function Root() {
   useEffect(
     () =>
       bridge.auth.onSessionEnded((reason) => {
+        signInCount.current += 1; // an answer still out about the last sign-in belongs to nobody
         setAccountId(null);
         setPinReset(false);
+        setBranchId(null);
+        setLastBranchId(null);
+        setLastRead(false);
+        setAsked(false);
+        setRefreshing(false);
+        setAutoFailed(false);
         setEnded(reason);
         endSessionInMemory(queryClient); // nothing of the last session stays in memory
       }),
     [bridge, queryClient],
   );
 
+  // The branch in use ended but the session stays: back to the chooser (or the one branch left), from a fresh `me`.
+  useEffect(
+    () =>
+      bridge.branch.onEnded(() => {
+        setBranchId(null);
+        setAsked(false);
+        clearBranchQueries(queryClient);
+        setRefreshing(true);
+        void queryClient.refetchQueries({ queryKey: ['me'] }).finally(() => setRefreshing(false));
+      }),
+    [bridge, queryClient],
+  );
+
   const me = meQuery.data;
+  // The route waits for the remembered tile (the last-used branch) and for a fresh `me` after a branch ended.
+  const routeMe = lastRead && !refreshing ? me : undefined;
+  const route = desktopRoute({
+    session: accountId !== null,
+    me: routeMe,
+    pinReset,
+    pilotBranchId: bridge.branch.pilotBranchId,
+    branchId,
+    lastBranchId,
+    asked,
+  });
+  // One usable staff branch: enter it without asking, while the screen reads Loading.
+  const auto = route === 'loading' && !autoFailed ? automaticBranch({ me: routeMe, pilotBranchId: bridge.branch.pilotBranchId, lastBranchId }) : null;
+  useEffect(() => {
+    if (auto === null) return;
+    let alive = true;
+    void bridge.branch.choose(auto).then((r) => {
+      if (!alive) return;
+      if (isFailure(r)) {
+        setAutoFailed(true);
+        void queryClient.refetchQueries({ queryKey: ['me'] });
+      } else {
+        setBranchId(auto);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [auto, bridge, queryClient]);
+
+  // The bridge accepted a choice. A new branch starts from nothing (no query of the last one, no kept members list);
+  // the same branch (Continue from Settings) keeps what it has. `me` is read again first: a new code proof changes its rows.
+  const chosen = async (id: string) => {
+    await queryClient.refetchQueries({ queryKey: ['me'] });
+    if (id !== branchId) clearBranchQueries(queryClient);
+    setBranchId(id);
+    setAsked(false);
+  };
+
   // `me` is undefined while signed out: useMe is keyed on the account and disabled without one.
   const brand = brandOf({ me, pilotBranchId: bridge.branch.pilotBranchId });
   // The PC keeps Gold's only once someone with a role at the branch has signed in here (D459).
@@ -386,17 +505,39 @@ function Root() {
       <Gate
         g={{
           accountId,
+          route,
           pinReset,
+          branchId,
+          lastBranchId,
+          asked,
+          onChosen: (id) => void chosen(id),
+          onSwitch: () => setAsked(true),
           ended,
           signedIn: (id, opts) => {
             setEnded(null);
             setPinReset(opts.pinReset);
+            setBranchId(null);
+            setAsked(false);
+            setAutoFailed(false);
+            setRefreshing(false);
+            setLastBranchId(null);
+            setLastRead(false);
             setAccountId(id);
+            // The tile remembers the branch last worked in; the chooser preselects it.
+            const mine = ++signInCount.current;
+            void bridge.auth.remembered().then((r) => {
+              if (mine !== signInCount.current) return;
+              setLastBranchId(isFailure(r) ? null : (r.data.find((u) => u.accountId === id)?.lastBranchId ?? null));
+              setLastRead(true);
+            });
           },
           pinDone: () => setPinReset(false),
           me,
-          meFailed: meQuery.isError,
-          retryMe: () => void meQuery.refetch(),
+          meFailed: meQuery.isError || autoFailed,
+          retryMe: () => {
+            setAutoFailed(false);
+            void meQuery.refetch();
+          },
           refetchMe: async () => (await meQuery.refetch()).data ?? null,
           theme: { preference: themePreference, change: setThemePreference },
         }}
