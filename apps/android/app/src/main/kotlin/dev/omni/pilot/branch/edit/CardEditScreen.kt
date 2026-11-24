@@ -124,6 +124,7 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
             enabled = idle,
             source = photoSource,
             onRemove = { model.removePicture(SLOT_PHOTO) },
+            keepStored = true,
             fallback = { Avatar(card.display_name, 96.dp) },
             tag = "card-edit-photo",
         )

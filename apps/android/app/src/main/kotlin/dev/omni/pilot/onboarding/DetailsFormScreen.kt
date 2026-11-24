@@ -203,7 +203,9 @@ private fun PhotoPicker(model: DetailsFormModel, state: DetailsState, idle: Bool
     val c = LocalOmniColors.current
     val source = rememberPhotoSource(DetailsFormModel.SLOT, { _, uri -> model.photoPicked(uri) }, model::noCamera)
     val slot = state.photo
+    val frozen = state.busy || state.saved
     Column(Modifier.fillMaxWidth().testTag("details-photo"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RequiredLabel(str(K.CARD_EDIT_PHOTO), required = state.photoRequired && !frozen)
         Box(Modifier.size(112.dp).clip(CircleShape).background(c.border).testTag("details-photo-preview"), contentAlignment = Alignment.Center) {
             val thumb = (slot as? PictureSlot.New)?.thumb
             when {
@@ -215,7 +217,8 @@ private fun PhotoPicker(model: DetailsFormModel, state: DetailsState, idle: Bool
             }
         }
         PictureButtons(source, enabled = idle, onRemove = if (slot is PictureSlot.New) model::removePhoto else null, modifier = Modifier.fillMaxWidth())
-        MutedText(str(K.DETAILS_OPTIONAL))
+        state.errors["photo"]?.let { Text(str(it), color = c.danger, modifier = Modifier.testTag("details-photo-error")) }
+        if (!state.photoRequired) MutedText(str(K.DETAILS_OPTIONAL))
     }
 }
 
