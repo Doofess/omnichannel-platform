@@ -11588,7 +11588,8 @@
                 "names",
                 "gender",
                 "birth_date",
-                "email"
+                "email",
+                "photo"
               ],
               "x-open-enum": true
             }

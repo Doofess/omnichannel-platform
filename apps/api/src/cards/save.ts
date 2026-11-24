@@ -251,6 +251,8 @@ export async function saveCard(
 
   const bio = body.bio === undefined ? undefined : body.bio === null || body.bio === '' ? null : body.bio;
   const changes = slotChanges(existing, body);
+  // D505: a stored staff photo can be replaced, never removed, by anyone. Refused before any lock, write or audit row.
+  if (changes.photo === null && existing?.photo_media_id) throw new DomainError('FORBIDDEN');
   const changed: string[] = [];
   const values: { bio?: string | null; phone_visible?: boolean; social_links?: SocialLinks } = {};
   if (bio !== undefined && bio !== (existing?.bio ?? null)) {

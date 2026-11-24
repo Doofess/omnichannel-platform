@@ -3,12 +3,17 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
   seedBranch,
+  seedBranchIn,
   seedLegacyStreet,
+  seedMedia,
   seedMemberActor,
   seedStaffActor,
+  seedStaffCardPhoto,
   seedVerifiedActor,
   type Actor,
+  type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
+import { pngBytes } from '../../../tests/integration/db/support/image-bytes.js';
 import { createDb } from '../src/db/client.js';
 import { API_DATABASE_URL, newUser, testApp, tokenFor } from './support/harness.js';
 
@@ -69,6 +74,29 @@ async function addressRow(staffId: string | undefined) {
 }
 async function versionOf(token: string): Promise<number> {
   return (await me(token))['account_version'] as number;
+}
+/** An unconfirmed trainer with a write grant whose card already holds a photo (D505), so the form needs none. */
+async function trainerWithPhoto(): Promise<Actor> {
+  const b = await seedBranch();
+  const s = await seedStaffActor(b, 'trainer', { write: true });
+  await seedStaffCardPhoto(b, s.staffId!);
+  return s;
+}
+/** A PATCH of a staff card as `actor` acting as `role`: a fresh upload of `actor`'s account is its photo. */
+async function savePhoto(b: Branch, actor: Actor, role: string, staffId: string, extra: Record<string, unknown> = {}) {
+  const media = await seedMedia(b, 'staff_photo', { state: 'pending', uploadedBy: actor.accountId, bytes: 3000, contentType: 'image/png' });
+  h.store.put(media.objectPath, pngBytes(), 'image/png');
+  const res = await h.app.request(`/api/v1/branches/${b.branchId}/staff/${staffId}/card`, {
+    method: 'PATCH',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${await tokenFor(actor)}`,
+      'x-acting-role': role,
+      'idempotency-key': randomUUID(),
+    },
+    body: JSON.stringify({ photo_media_id: media.id, expected_version: 0, ...extra }),
+  });
+  expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
 }
 
 const memberForm = (version: number, over: Record<string, unknown> = {}) => ({
@@ -171,7 +199,7 @@ describe('GET /me details', () => {
   });
 
   it('a reopened form fills the empty field and may change the email', async () => {
-    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const s = await trainerWithPhoto();
     const token = await tokenFor(s);
     expect((await call('PUT', '/me/details', token, staffForm(await versionOf(token)))).status).toBe(200);
     await owner`update app.staff_members set birth_date = null, gender = null where id = ${s.staffId ?? null}`;
@@ -272,7 +300,7 @@ describe('PUT /me/details', () => {
   });
 
   it('a staff PUT with every field succeeds and stores the home address', async () => {
-    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const s = await trainerWithPhoto();
     const token = await tokenFor(s);
     const res = await call('PUT', '/me/details', token, staffForm(await versionOf(token)));
     expect(res.status).toBe(200);
@@ -285,7 +313,7 @@ describe('PUT /me/details', () => {
   });
 
   it('a staff PUT without an address is 200 and stores four nulls; the address is optional (D505)', async () => {
-    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const s = await trainerWithPhoto();
     const token = await tokenFor(s);
     const res = await call('PUT', '/me/details', token, staffForm(await versionOf(token), { home_address: null }));
     expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
@@ -296,11 +324,11 @@ describe('PUT /me/details', () => {
   });
 
   it('a staff PUT with a city alone, or with blank fields, is 200 (blank counts as no address)', async () => {
-    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const s = await trainerWithPhoto();
     const token = await tokenFor(s);
     expect((await call('PUT', '/me/details', token, staffForm(await versionOf(token), { home_address: { city_code: 3000 } }))).status).toBe(200);
     expect(await addressRow(s.staffId)).toMatchObject({ home_country: 'IL', home_city_code: 3000, home_street: null, home_house_number: null });
-    const s2 = await seedStaffActor(await seedBranch(), 'trainer');
+    const s2 = await trainerWithPhoto();
     const t2 = await tokenFor(s2);
     const blank = { city_code: null, street: '   ', house_number: ' ' };
     expect((await call('PUT', '/me/details', t2, staffForm(await versionOf(t2), { home_address: blank }))).status).toBe(200);
@@ -308,7 +336,7 @@ describe('PUT /me/details', () => {
   });
 
   it('a staff PUT with a street and no city, or a house number and no street, is DETAILS_INCOMPLETE and moves nothing', async () => {
-    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const s = await trainerWithPhoto();
     const token = await tokenFor(s);
     const v = await versionOf(token);
     for (const home_address of [{ street: 'הרצל' }, { city_code: 3000, house_number: '5' }, { street: 'הרצל', house_number: '5' }]) {
@@ -319,7 +347,7 @@ describe('PUT /me/details', () => {
   });
 
   it('a staff PUT with an unknown city, a one-letter street or a bad house number is DETAILS_INVALID (never a 500)', async () => {
-    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const s = await trainerWithPhoto();
     const token = await tokenFor(s);
     const v = await versionOf(token);
     for (const home_address of [
@@ -346,7 +374,7 @@ describe('PUT /me/details', () => {
   });
 
   it('a legacy street with no city, sent back unchanged, saves; changed without a city it is DETAILS_INCOMPLETE', async () => {
-    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const s = await trainerWithPhoto();
     const token = await tokenFor(s);
     await seedLegacyStreet(s.staffId!, 'הרצל 1, תל אביב');
     expect((await me(token))['details']).toMatchObject({ home_address: { country: null, city_code: null, street: 'הרצל 1, תל אביב' } });
@@ -361,7 +389,7 @@ describe('PUT /me/details', () => {
   });
 
   it('a staff PUT without a name is DETAILS_INCOMPLETE', async () => {
-    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const s = await trainerWithPhoto();
     const token = await tokenFor(s);
     await expectProblem(
       await call('PUT', '/me/details', token, staffForm(await versionOf(token), { name_he: null })),
@@ -396,7 +424,7 @@ describe('PUT /me/details', () => {
   });
 
   it('a bad birth date or email is 400 DETAILS_INVALID', async () => {
-    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const s = await trainerWithPhoto();
     const token = await tokenFor(s);
     const v = await versionOf(token);
     for (const over of [{ birth_date: '1899-12-31' }, { birth_date: '1990-02-30' }, { email: 'not-an-email' }]) {
@@ -517,6 +545,95 @@ describe('PUT /me/details', () => {
   });
 });
 
+describe('the staff photo on the first form (D505)', () => {
+  const missingOf = async (token: string): Promise<string[]> =>
+    ((await me(token))['details'] as { missing: string[] }).missing;
+
+  it('an unfinished staff PUT with no card photo is DETAILS_INCOMPLETE, moves nothing, and GET /me lists photo in missing', async () => {
+    const s = await seedStaffActor(await seedBranch(), 'trainer', { write: true });
+    const token = await tokenFor(s);
+    const v = await versionOf(token);
+    const before = await owner`select name_he, name_en, email, gender from app.staff_members where id = ${s.staffId ?? null}`;
+    await expectProblem(await call('PUT', '/me/details', token, staffForm(v)), 400, 'DETAILS_INCOMPLETE');
+    expect(await versionOf(token)).toBe(v);
+    expect(await owner`select name_he, name_en, email, gender from app.staff_members where id = ${s.staffId ?? null}`).toEqual(before);
+    const missing = await missingOf(token);
+    expect(missing.at(-1)).toBe('photo');
+    expect(missing).toEqual(expect.arrayContaining(['gender', 'birth_date', 'email']));
+    expect((await me(token))['profile_completion_required']).toBe(true);
+  });
+
+  it('a staff member saves their own card photo first, then PUT is 200 and missing has no photo', async () => {
+    const b = await seedBranch();
+    const s = await seedStaffActor(b, 'trainer', { write: true });
+    const token = await tokenFor(s);
+    expect(await missingOf(token)).toContain('photo');
+    await savePhoto(b, s, 'trainer', s.staffId!);
+    expect(await missingOf(token)).not.toContain('photo');
+    const res = await call('PUT', '/me/details', token, staffForm(await versionOf(token)));
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    expect(((await res.json()) as Envelope<{ details: { missing: string[] } }>).data?.details.missing).toEqual([]);
+    expect((await me(token))['profile_completion_required']).toBe(false);
+  });
+
+  it('a photo a manager saved on the trainer card before the first sign-in: no photo in missing, PUT 200', async () => {
+    const b = await seedBranch();
+    const manager = await seedStaffActor(b, 'manager', { write: true });
+    const s = await seedStaffActor(b, 'trainer', { write: true });
+    await savePhoto(b, manager, 'manager', s.staffId!, { reason: 'before the first sign-in' });
+    const token = await tokenFor(s);
+    expect(await missingOf(token)).not.toContain('photo');
+    const res = await call('PUT', '/me/details', token, staffForm(await versionOf(token)));
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+  });
+
+  it("a photo on the card of the account's other branch only: PUT 200", async () => {
+    const b = await seedBranch();
+    const elsewhere = await seedBranchIn(b.orgId);
+    const s = await seedStaffActor(b, 'trainer', { write: true });
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${elsewhere.orgId}, ${elsewhere.branchId}, ${s.staffId ?? null}, 'trainer', true, true)`;
+    await seedStaffCardPhoto(elsewhere, s.staffId!);
+    const token = await tokenFor(s);
+    expect(await missingOf(token)).not.toContain('photo');
+    const res = await call('PUT', '/me/details', token, staffForm(await versionOf(token)));
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+  });
+
+  it('a confirmed member who later became staff: the reopened form saves without a photo', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const token = await tokenFor(m);
+    expect((await call('PUT', '/me/details', token, memberForm(await versionOf(token)))).status).toBe(200);
+    const [{ phone }] = (await owner`select verified_phone_e164 as phone from app.app_accounts where id = ${m.accountId}`) as unknown as [{ phone: string }];
+    const staffId = randomUUID();
+    // one phone is a client's or a staff member's, so the client record is revoked before the staff row takes the phone
+    await owner`update app.member_records set admission_state = 'revoked' where id = ${m.memberId}`;
+    await owner`
+      insert into app.staff_members (id, organization_id, account_id, display_name, state, phone_e164)
+      values (${staffId}, ${b.orgId}, ${m.accountId}, ${'staff-' + staffId}, 'active', ${phone})`;
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${staffId}, 'trainer', true, true)`;
+    const details = (await me(token))['details'] as { kind: string; missing: string[]; name_en: string };
+    expect(details.kind).toBe('staff');
+    expect(details.missing).not.toContain('photo');
+    expect(details.missing).toEqual(expect.arrayContaining(['email']));
+    // the staff record already holds a name (its display name), which a reopened form must send back as it is
+    const res = await call('PUT', '/me/details', token, staffForm(await versionOf(token), { name_en: details.name_en }));
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+  });
+
+  it("a member's missing never lists photo", async () => {
+    const m = await seedMemberActor(await seedBranch());
+    const token = await tokenFor(m);
+    expect(await missingOf(token)).toEqual(['gender', 'birth_date']);
+    expect((await call('PUT', '/me/details', token, memberForm(await versionOf(token)))).status).toBe(200);
+    expect(await missingOf(token)).toEqual([]);
+  });
+});
+
 describe('PATCH /me/details', () => {
   it('changes a member email; a member sending home_address is 400 DETAILS_INVALID', async () => {
     const m = await seedMemberActor(await seedBranch());
@@ -544,7 +661,7 @@ describe('PATCH /me/details', () => {
   });
 
   it('a staff member changes the home address; clearing the email is 400 DETAILS_INCOMPLETE', async () => {
-    const s = await seedStaffActor(await seedBranch(), 'trainer');
+    const s = await trainerWithPhoto();
     const token = await tokenFor(s);
     await call('PUT', '/me/details', token, staffForm(await versionOf(token)));
     const ok = await call('PATCH', '/me/details', token, {
@@ -576,7 +693,7 @@ describe('PATCH /me/details', () => {
 
   it('a staff PATCH clears the address with null, {} or blank fields; each moves the version by one', async () => {
     for (const clear of [null, {}, { city_code: null, street: ' ', house_number: '' }]) {
-      const s = await seedStaffActor(await seedBranch(), 'trainer');
+      const s = await trainerWithPhoto();
       const token = await tokenFor(s);
       expect((await call('PUT', '/me/details', token, staffForm(await versionOf(token)))).status).toBe(200);
       const v = await versionOf(token);

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type postgres from 'postgres';
 import { applyApiContext, connect, owner } from '../../../tests/integration/db/support/db.js';
-import { randomPhone, seedBranchIn, seedStaffActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
+import { randomPhone, seedBranchIn, seedStaffActor, seedStaffCardPhoto, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { seedBookingWorld, type BookingWorld, type Person } from './support/booking.js';
 import { testApp, tokenFor } from './support/harness.js';
 
@@ -222,6 +222,8 @@ describe('lock order and the columns a details edit writes (issue #164)', () => 
 
   it("a gender edit that waited for the person's own details save answers VERSION_CONFLICT, never a 503 or a deadlock", async () => {
     const s = await person();
+    // the person's form needs a staff photo (D505), so the card holds one before the save
+    await seedStaffCardPhoto(w.b, s.staffId);
     const version = await versionOf(s.staffId);
     const holder = connect();
     try {

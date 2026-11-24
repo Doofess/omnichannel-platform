@@ -210,8 +210,8 @@
     },
     {
       "path": "apps/api/src/routes/me.ts",
-      "bytes": 6588,
-      "sha256": "d7d900142a5198c7b2a117668b8a6400ea37881a5303f539f0a16437c49c870f"
+      "bytes": 14361,
+      "sha256": "66ff695783e0414e6f7dfb7f3f50b12c9e3eb3ada8af78e66058b79feda5ce94"
     },
     {
       "path": "apps/api/src/routes/passkey.ts",
@@ -1535,8 +1535,8 @@
     },
     {
       "path": "packages/api-contract/src/responses.ts",
-      "bytes": 8963,
-      "sha256": "42725b81ce70ada4b80edd63ded2ea1e5c281876c99133c98cb987c5f3736552"
+      "bytes": 9577,
+      "sha256": "9b6348a32429d2c4f63f86e8e131b6ee8bd812c745749cdcb02ed1786ca83359"
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
