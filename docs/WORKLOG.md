@@ -7784,3 +7784,45 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-contact-barrier`, commits `b4c8ec34` to the handoff commit; the pull request number is on GitHub.
+
+## November 24, 2026 — Claude — D509 / S03 part 2, first pull request: the server side of the branch chooser
+
+**Changed**
+- Database, `supabase/migrations/20261124000300_branch_chooser.sql`: `device_push_tokens.session_id`; `app.push_token_branch_signed_in(device, branch)` and `app.push_branch_label(account, branch, lang)` for the push worker; `app.admit_staff_client_branches()` for the admission check; `app.me_branches()` adds `staff_phone_ok` to staff entries.
+- API: `apps/api/src/routes/devices.ts` (a registration records its session), `apps/api/src/worker/push.ts` (each token is checked against its own session, at planning and before sending; the branch name before the title), `apps/api/src/routes/admission.ts` (the client-branch lookup in a savepoint), `packages/api-contract/src/responses.ts` (`MeBranch.staff_phone_ok`, optional), with `openapi.json` and the Kotlin model regenerated.
+- Strings: `branch.choose.title`, `settings.switchBranch`, and the new `staff.access.confirmBody`; the Kotlin strings regenerated.
+- Shared helper: `branchOptions(me, { staffOnly })` in `packages/client-core/src/roles.ts` and `apps/android/.../gate/BranchOptions.kt`, both pinned by `packages/client-core/test/branch-option-vectors.json`. No screen uses it yet.
+- Tests: `tests/integration/db/branch-chooser.test.ts` (new), API tests of the worker, the device routes, the admission check, `/me` and the contract, the strings test, the helper's tests in both languages.
+- Docs: `DATABASE.md`, `API.md`, `pilot/DATA_MODEL_AND_API.md` (also the columns issue #186 found missing there), `DECISIONS.md` (row D509 and implementation notes), the plan.
+
+**Decisions**
+- D509 holds the user's seven answers of November 24, 2026 (AskUserQuestion) and Claude's rulings to confirm. D502 (e) had already decided the chooser for every account with two or more usable branches and the Switch branch row.
+- Issue #186 is closed by this change: a lost phone whose own session is signed out of a branch no longer gets that branch's notices after the person proves a new code on another phone.
+- Branch review (Opus, `90ddc8b9..167f5a6e`): no critical finding and no code change. It compared the client-branch lookup with `app.admit_account` guard by guard (the lookup is stricter), checked the grants of the new functions in the live database, found no key lost from `app.me_branches()`, no account-wide path left in the push worker, and no way for a device whose own session is signed out of a branch to get that branch's notice. Two findings were about records, both met in this entry: the decision row and handoff were missing, and the requirement below for the second pull request.
+- Requirement for the second pull request, from the review: push now trusts the session recorded on the device's token, and the phone app registers its token again only after a sign-out or when the token or the permission changes. The Switch branch flow will take a fresh code while the person stays signed in, so the app must register the device again after every new code proof (forget the registration and reset its idempotent call), or that branch's pushes do not return on that phone.
+- Left, with reasons: the client-branch lookup's failure is swallowed without a log line and has no lock timeout of its own (a log of the SQLSTATE, a forced-failure test and a `lock_timeout` inside the savepoint are the proposed follow-up); the lookup's organization filter is tested with a revoked grant only; an English reader of a branch without an English name gets a Hebrew branch name before an English title; a token whose own session expired keeps getting notices of branches without a sign-out marker (older than this branch; `session_id` now makes a per-token revoke possible).
+- Rulings for the user to confirm, from the review's "declined to judge" list: the lookup binds every registered client card carrying the staff member's phone in the other branches of their organizations without asking (one member per phone, D093; if a relative's card carries that phone, the staff account gets that card); for a person whose client card was bound this way, a manager's sign-out of all devices ends one branch only (D502); the branch name before the title is decided per account, not per device.
+
+**Not paired (D431)**
+- No screen changed in either app. The apps' side of the chooser (the screen, the Switch branch row, the last-used branch, the tap that switches branch) is the second pull request, built for the phone app and the Windows app together.
+
+**Verification**
+- `pnpm test:db` on the final tree, local stack, no reset (the migration applied with `supabase migration up --local`): 95 files, 1867 passed.
+- `pnpm test:api`: 116 files passed and 2 skipped, 2200 tests passed and 21 skipped.
+- `bash "$TEMP/omni-meta/hc/ci-nodb.sh"`: exit 0; typecheck exit 0, hooks ok, domain 1447 passed, desktop 1798 passed.
+- `bash scripts/android-gate.sh`: exit 0; 2887 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- `node scripts/openapi/check.mjs`: "openapi.json is current."; `generate-kotlin.ts --check`: "Generated.kt is current".
+- Failing first: all 22 new database tests failed before the migration ("column session_id ... does not exist", "function app.push_token_branch_signed_in(uuid, uuid) does not exist"); 10 API tests failed before the change (for example "expected { planned: 2, accepted: 2 } to match { planned: 1, accepted: 1 }" for a token without a session at a signed-out branch); the three text tests failed on the old text and the missing keys; the helper's tests failed on the missing export and, in Kotlin, on "Unresolved reference 'BranchOptionState'". One API test (`a staff entry carries staff_phone_ok`) passed at once because the migration already produced the key.
+- Not done: no hand check in the apps (no screen changed); no full `scripts/gate.sh` with a database reset; no test forces the client-branch lookup to fail or runs two sign-ins at once; CI `check` does not run (GitHub billing), so the merge uses the standing bypass after the recorded review.
+- Deploy order: the migration first, then the API. The API on a database without the migration fails every push registration and stops the push planner; the migration under the old API is safe.
+
+**Open questions**
+- For the user: Claude's rulings in D509 (Back on the chooser, what the remembered card shows, the organizations searched for client branches).
+- Until the apps' side is installed, an older phone app opens a tapped notice of another branch in its build branch and fails to load it, as a second staff branch's notice already did.
+- Staging: the migration goes out first, then the API (the API alone fails every push registration and stops the push planner). Devices registered before the deploy have no recorded session and get no pushes at a branch with a sign-out marker until the app next starts.
+
+**Next action**
+- Pull request, pre-merge review, merge. Then the second pull request: the chooser in both apps and the wording of D408, D499, D500, D452, D456, D457 and D459.
+
+**Commit or PR**
+- Branch `feat/branch-chooser-server`, commits `617ed535` to the handoff commit; the pull request number is on GitHub.
