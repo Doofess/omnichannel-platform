@@ -10,6 +10,7 @@ import { supabaseObjectStore, type ObjectStore } from '../media/store.js';
 import { seedBranchPictures, type PutObject } from './pictures.js';
 import { buildRoster, LOCAL_PHONES, type RosterPhones } from './roster.js';
 import { seedNotices } from './notices.js';
+import { seedSecondBranch } from './second-branch.js';
 import { planAppointments, planTours } from './schedule.js';
 import {
   deactivateSeededInactive,
@@ -127,6 +128,7 @@ export async function localSeedMain(
     const plan = planAppointments(roster, today);
     const target = deps.target ?? { orgId: LANDMARK.orgId, branchId: LANDMARK.branchId };
     const report = await seedPeopleAndAvailability(owner, worker, target, roster, today);
+    await seedSecondBranch(owner, target, deps.phones ?? LOCAL_PHONES);
     await seedAppointments(owner, target, roster, plan, report);
     await seedTours(owner, target, planTours(roster, today), report);
     await seedNotices(owner, target, roster, now, report);
@@ -169,6 +171,7 @@ export async function localSeedMain(
     ];
     for (const [role, phone] of rows) out(`  ${role.padEnd(16)}${phoneLabel(phone)}`);
     out("050-970-0001 stays the device script's manager.");
+    out(`Second branch (Landmark North): the manager is staff in both; ${phoneLabel(s.receptionist)} is a client there.`);
     return 0;
   } catch (e) {
     const code = errorCode(e);
