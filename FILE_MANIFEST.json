@@ -3417,6 +3417,11 @@
       "path": "docs/superpowers/plans/2026-11-24-staff-photo-required.md",
       "bytes": 36257,
       "sha256": "44dc6a9231bd942275183d90d762f9fab09fe67ed93080f2a7a13022082518c4"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-24-staff-contact-barrier.md",
+      "bytes": 37533,
+      "sha256": "fa289116c43e4d86f94326a2032c2ddf44e73e1bc382d5f83a0937f42b2e537d"
     }
   ]
 }
