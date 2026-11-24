@@ -211,6 +211,9 @@ export function DetailsForm({ me }: { me: Me }) {
       setAddress(checked.address);
       if (!checked.body) return;
       if (photoRequired) {
+        // The gate shows this form only to staff of this PC's branch. Without a role here there is no card to save the
+        // photo to, so nothing is sent and the photo stays required.
+        if (!role) return setFailure(tf('common.unexpectedError'));
         const text = await savePhoto();
         if (text !== null) return setFailure(text);
         setPhotoRequired(false);

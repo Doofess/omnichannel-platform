@@ -7713,3 +7713,29 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-photo-required`, commits `319b6f7c` to the handoff commit; the pull request number is on GitHub.
+
+## November 24, 2026 — Claude — PR #190, round 1 of the pre-merge review
+
+**Changed**
+- `apps/desktop/src/renderer/auth/DetailsForm.tsx`: while the photo is required and the person has no role at this PC's branch, Save shows the general error, sends nothing and keeps the photo required. Before, the photo counted as saved and the details were sent and refused.
+- `apps/desktop/test/renderer/auth/DetailsForm.test.tsx`: one test for it.
+
+**Decisions**
+- None. Three findings of `/code-review high` on head `60325afe`:
+  - Fixed: the Windows form treated "no role here" as a saved photo. The gate (`auth/gate.ts`, `desktopRoute`) shows another screen before the form to anyone without a staff role at this PC's branch, so the form was not reachable in that state; the form no longer relies on that. It does not look for another branch as the phone does: a PC belongs to one branch, and its gate does not let other branches' staff in.
+  - Not changed: after the photo is saved and the details fail, the form stops asking for the photo and shows "Optional". The card holds the photo and the server accepts the details on the retry; the phone app does the same.
+  - Not changed: the city search change is said to ride along unannounced. It has its own commit (`c0149fc2`), and the pull request text, the entry above, the status line and implementation note 7 name it (issue #189, item 1).
+
+**Verification**
+- The new test failed first: `expected 'Your detailsCheck your details and fi…' to contain 'Something went wrong'`.
+- `pnpm typecheck`: exit 0. `pnpm test:desktop`: 114 files, 1798 passed.
+- Not run again: the phone app's check and the database and API suites (no file of theirs changed).
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review the new head, record, merge.
+
+**Commit or PR**
+- PR #190, branch `feat/staff-photo-required`.

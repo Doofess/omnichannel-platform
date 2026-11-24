@@ -56,7 +56,7 @@ let call: ReturnType<typeof installApi>;
 let media: Record<'choose' | 'upload' | 'discard' | 'fromBytes' | 'image', Fn>;
 let client: QueryClient;
 
-function mount(details: MyDetails, handlers: Parameters<typeof installApi>[0] = {}) {
+function mount(details: MyDetails, handlers: Parameters<typeof installApi>[0] = {}, meOver: Partial<Me> = {}) {
   call = installApi({
     putMyDetails: (b: unknown) => ({ account_version: 8, details: { ...details, ...(b as object) } }),
     localities: () => ({ localities: LOCALITIES }),
@@ -72,7 +72,7 @@ function mount(details: MyDetails, handlers: Parameters<typeof installApi>[0] = 
   const host = render(
     <QueryClientProvider client={client}>
       <Providers me={en}>
-        <DetailsForm me={me(details)} />
+        <DetailsForm me={{ ...me(details), ...meOver }} />
       </Providers>
     </QueryClientProvider>,
   );
@@ -474,6 +474,20 @@ describe('staff details form, photo required (D505)', () => {
     expect(calls('saveCard')[0]!.slice(1, 4)).toEqual(['b1', 'S1', { photo_media_id: 'id-tok-photo', expected_version: 3 }]);
     expect(calls('putMyDetails')).toHaveLength(1);
     expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['me'] });
+  });
+
+  it('photo in missing and no role at this branch: an error, nothing saved and the photo stays required', async () => {
+    const host = mount(needsPhoto, {}, { branches: [] });
+    await flush();
+    await fillAll(host);
+    await chooseFile(host);
+    await click(save(host));
+    await flush();
+    expect(host.textContent).toContain('Something went wrong');
+    expect(calls('putMyDetails')).toHaveLength(0);
+    expect(calls('saveCard')).toHaveLength(0);
+    expect(media.upload).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain('Optional');
   });
 
   it('a failed saveCard shows its failure and sends no putMyDetails', async () => {
