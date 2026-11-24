@@ -282,7 +282,7 @@ class AppointmentsNavigationTest {
             ),
         )
         val s = services(e)
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-appointments") }
         rule.onNodeWithTag("tab-appointments").performClick()
@@ -292,7 +292,7 @@ class AppointmentsNavigationTest {
         // The manager's booking page stays on the Appointments tab's stack while the account switches to the trainer.
         rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitForIdle()
         val before = fake.requests.size
         rule.onNodeWithTag("tab-appointments").performClick()
@@ -325,7 +325,7 @@ class AppointmentsNavigationTest {
 
     private fun membersCardOpensList(role: String, acting: ActingRole) {
         val (_, s) = staffEnv(role)
-        runBlocking { s.prefs.setActingRole(acting) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", acting) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("home-members") }
         rule.onNodeWithTag("home-members").performClick()
@@ -342,13 +342,13 @@ class AppointmentsNavigationTest {
             "GET", "/me/colours",
             Answer.ok("""{"types":[{"appointment_type_id":"t1","kind":"trainer_session","name_he":"x","name_en":"Session","colour":{"key":"blue","source":"default"}}]}"""),
         )
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-settings") }
         rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
         rule.waitUntil(5_000) { exists("type-colour-t1") }
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         // Wait until the shell acts as the trainer (the Appointments tab asks for the calendar as one), then come back:
         // the colours model must have outlived that change (one model, not one per role), not merely be there before it took effect.
         rule.onNodeWithTag("tab-appointments").performClick()
@@ -400,7 +400,7 @@ class AppointmentsNavigationTest {
         e.fake.on("GET", "/branches/b1/calendar", page(listOf(appt)))
         e.fake.on("GET", "/branches/b1/appointments/a1", Answer.ok(appt))
         e.fake.on("GET", "/branches/b1/availability", Answer.ok(StaffFixtures.availabilityJson(emptyList(), emptyList())))
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-appointments") }
         rule.onNodeWithTag("tab-appointments").performClick()
@@ -413,11 +413,11 @@ class AppointmentsNavigationTest {
 
     @Test fun `a role switch leaves the member page`() {
         val (_, s) = staffEnv("manager", "trainer")
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         openMemberPage(s)
         rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitForIdle()
         rule.onNodeWithTag("tab-home").performClick()
         rule.waitUntil(5_000) { exists("home") || exists("member-page") }
@@ -431,7 +431,7 @@ class AppointmentsNavigationTest {
         e.fake.on("GET", "/branches/b1/calendar", page(listOf(appt)))
         e.fake.on("GET", "/branches/b1/appointments/a1", Answer.ok(appt))
         e.fake.on("GET", "/branches/b1/availability", Answer.ok(StaffFixtures.availabilityJson(emptyList(), emptyList())))
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-appointments") }
         rule.onNodeWithTag("tab-appointments").performClick()
@@ -457,7 +457,7 @@ class AppointmentsNavigationTest {
         openHandoff(e, s)
         rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitForIdle()
         rule.onNodeWithTag("tab-appointments").performClick()
         rule.waitUntil(5_000) { exists("staff-calendar") || exists("handoff") }
@@ -470,14 +470,14 @@ class AppointmentsNavigationTest {
 
     @Test fun `a role switch releases the member page model of the saved Home stack at the switch`() {
         val (_, s) = staffEnv("manager", "trainer")
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         openMemberPage(s)
         assertEquals(memberModels(s).toString(), 1, memberModels(s).size)
         rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
         // The page is only saved now, so it keeps its model.
         assertEquals("a saved entry keeps its model", 1, memberModels(s).size)
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         // The saved stack is cleared for good, and its models go at the switch, while the Account tab is still on show.
         rule.waitUntil(5_000) { memberModels(s).isEmpty() }
         assertTrue("the Account tab stays on show", exists("sign-out"))
@@ -487,11 +487,11 @@ class AppointmentsNavigationTest {
 
     @Test fun `after a role switch that cleared Home's saved pages, Back on Account still goes to Home`() {
         val (_, s) = staffEnv("manager", "trainer")
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         openMemberPage(s)
         rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { exists("sign-out") }
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitUntil(5_000) { memberModels(s).isEmpty() }
         rule.waitForIdle()
         assertTrue("the Account tab stays on show", exists("sign-out"))
@@ -503,10 +503,10 @@ class AppointmentsNavigationTest {
 
     @Test fun `a role switch released while the member page is on show drops its model too`() {
         val (_, s) = staffEnv("manager", "trainer")
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         openMemberPage(s)
         assertEquals(memberModels(s).toString(), 1, memberModels(s).size)
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitUntil(5_000) { exists("home") && !exists("member-page") }
         rule.waitUntil(5_000) { memberModels(s).isEmpty() }
     }

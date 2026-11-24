@@ -1,6 +1,7 @@
 package dev.omni.pilot.account
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.members.MemberChanges
@@ -49,11 +50,28 @@ class AccountViewModelTest {
     private fun vm(): AccountViewModel {
         env.fake.on("GET", "/me") { if (meFails) Answer.problem(500, "INTERNAL") else Answer.ok(meJson(version = version, details = details)) }
         runBlocking { env.gate.state.first { !it.loading } }
-        return AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
+        return AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.branchId, env.scope)
     }
 
     private fun sentVersions() = env.fake.requestsTo("PATCH", patch).map {
         Json.parseToJsonElement(it.body).jsonObject["expected_version"]!!.jsonPrimitive.content
+    }
+
+    @Test fun `role and setRole follow the current account and branch`() = runBlocking {
+        val v = vm()
+        assertEquals(null, v.role.first())
+        v.setRole(ActingRole.trainer)
+        // Written for the gate's account and branch (the build branch while Home is the only branch there is).
+        assertEquals(ActingRole.trainer, prefs.actingRole("a1", "b1").first())
+        assertEquals(null, prefs.actingRole("a1", "b2").first())
+        assertEquals(null, prefs.actingRole("a2", "b1").first())
+        assertEquals(ActingRole.trainer, v.role.first())
+        // Another account on the same phone has its own role, and the flow follows the gate's account.
+        prefs.setActingRole("a2", "b1", ActingRole.manager)
+        assertEquals(ActingRole.trainer, v.role.first())
+        env.fake.on("GET", "/me") { Answer.ok(meJson(version = version).replace("\"account_id\":\"a1\"", "\"account_id\":\"a2\"")) }
+        env.gate.refreshMe()
+        assertEquals(ActingRole.manager, v.role.first())
     }
 
     @Test fun `a saved language change tells every list of names to read again`() = runBlocking {

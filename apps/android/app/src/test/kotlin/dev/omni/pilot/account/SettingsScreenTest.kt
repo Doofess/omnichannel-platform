@@ -100,7 +100,7 @@ class SettingsScreenTest {
         env.fake.on("GET", "/localities", localities)
         runBlocking { env.gate.state.first { !it.loading } }
         val me = env.gate.state.value.me!!
-        val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
+        val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.branchId, env.scope)
         val coloursVm = AppointmentColoursViewModel(env.fake.api, env.scope)
         val roles = rolesAt(me, env.branchId)
         val photoVm = if (photo) MyPhotoModel(env.fake.api, env.branchId, memberId, myPhotoUploads(), env.scope) else null
@@ -204,7 +204,7 @@ class SettingsScreenTest {
         show(listOf("trainer"))
         rule.onNodeWithTag("role-member").assertExists()
         rule.onNodeWithTag("role-trainer").performScrollTo().performClick()
-        rule.waitUntil(5_000) { runBlocking { prefs.actingRole.first() } == ActingRole.trainer }
+        rule.waitUntil(5_000) { runBlocking { prefs.actingRole("a1", "b1").first() } == ActingRole.trainer }
     }
 
     @Test fun `a manager with one role and a display name sees the name and the role and no role buttons`() {
@@ -218,7 +218,7 @@ class SettingsScreenTest {
         show(listOf("trainer", "consultant"), admission = null)
         roleLine().assertTextEquals(hebrew(K.ACCOUNT_ROLE_CONSULTANT))
         rule.onNodeWithTag("role-trainer").performScrollTo().performClick()
-        rule.waitUntil(5_000) { runBlocking { prefs.actingRole.first() } == ActingRole.trainer }
+        rule.waitUntil(5_000) { runBlocking { prefs.actingRole("a1", "b1").first() } == ActingRole.trainer }
         rule.waitForIdle()
         roleLine().assertTextEquals(hebrew(K.ACCOUNT_ROLE_TRAINER))
     }
@@ -226,7 +226,7 @@ class SettingsScreenTest {
     @Test fun `a trainer acting as the member sees the member role on the line`() {
         show(listOf("trainer"))
         rule.onNodeWithTag("role-member").performScrollTo().performClick()
-        rule.waitUntil(5_000) { runBlocking { prefs.actingRole.first() } == ActingRole.member }
+        rule.waitUntil(5_000) { runBlocking { prefs.actingRole("a1", "b1").first() } == ActingRole.member }
         rule.waitForIdle()
         roleLine().assertTextEquals(hebrew(K.ACCOUNT_ROLE_MEMBER))
     }

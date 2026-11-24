@@ -27,11 +27,13 @@ import dev.omni.pilot.requests.RequestChanges
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.shell.Prefs
+import dev.omni.pilot.shell.actingRoleOf
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.theme.ThemePreference
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +57,7 @@ class AccountViewModel(
     private val auth: AuthRepository,
     private val prefs: Prefs,
     private val gate: GateViewModel,
+    private val pilotBranchId: String,
     private val scope: CoroutineScope,
     private val calls: IdempotentCall = IdempotentCall(),
 ) {
@@ -72,7 +75,9 @@ class AccountViewModel(
     private var refusedError: String? = null
 
     val theme = prefs.themePreference
-    val role = prefs.actingRole
+
+    /** The role stored for the gate's current account and branch ([pilotBranchId] while the gate names none). */
+    val role: Flow<ActingRole?> = prefs.actingRoleOf(gate.state, pilotBranchId)
 
     suspend fun setLanguage(lang: Lang) {
         patch("language:${lang.wire}") { v ->
@@ -179,7 +184,11 @@ class AccountViewModel(
 
     suspend fun setTheme(theme: ThemePreference) = prefs.setTheme(theme)
 
-    suspend fun setRole(role: ActingRole) = prefs.setActingRole(role)
+    suspend fun setRole(role: ActingRole) {
+        val state = gate.state.value
+        val account = state.me?.account_id ?: return
+        prefs.setActingRole(account, state.branchId ?: pilotBranchId, role)
+    }
 
     /**
      * Runs on the app scope, not the screen's: ending the session removes this screen from the composition, and a

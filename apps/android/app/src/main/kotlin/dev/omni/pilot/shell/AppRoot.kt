@@ -167,7 +167,7 @@ class AppServices(
         DetailsUploads(prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), discardPick),
         onDone = { gate.refreshMe() }, scope = scope, clock = clock, draft = draft,
     )
-    fun account() = AccountViewModel(api, auth, prefs, gate, scope)
+    fun account() = AccountViewModel(api, auth, prefs, gate, pilotBranchId, scope)
 
     /** A member's own photo in Settings (D467), over the same media steps as the details form. [discardPick] drops a camera capture. */
     fun myPhoto(memberId: String?, discardPick: (android.net.Uri) -> Unit = {}) = MyPhotoModel(

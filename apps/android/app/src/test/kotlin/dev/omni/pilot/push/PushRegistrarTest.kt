@@ -243,6 +243,61 @@ class PushRegistrarTest {
         assertEquals("a success ends the retries", 3, puts().size)
     }
 
+    @Test fun `a new session of the same account registers again under a new idempotency key`() {
+        // The first answer was lost, so its key would be reused for the same body: a new session must not reuse it.
+        val (registrar, _) = setUp(SessionStatus.Authenticated("u1"), backoff = listOf(60_000)) {
+            it.fake.on("PUT", PUT, Answer.NetworkFailure, registered(1))
+        }
+        await("first PUT") { puts().size == 1 }
+        registrar.newSession()
+        await("second PUT") { puts().size == 2 }
+        settle()
+        assertEquals(2, puts().size)
+        assertEquals(SessionStatus.Authenticated("u1"), env!!.auth.session.value)
+        assertNotEquals(puts()[0].headers["idempotency-key"], puts()[1].headers["idempotency-key"])
+        assertNull(puts()[1].expectedVersion())
+    }
+
+    @Test fun `an answer to a registration of the session before does not mark the new session registered`() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val first = java.util.concurrent.atomic.AtomicBoolean(true)
+        val (registrar, _) = setUp(SessionStatus.Authenticated("u1")) {
+            it.fake.on("PUT", PUT) { _ ->
+                if (first.getAndSet(false)) {
+                    release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    registered(7)
+                } else {
+                    registered(2)
+                }
+            }
+        }
+        await("first PUT in flight") { puts().size == 1 }
+        registrar.newSession()
+        await("second PUT") { puts().size == 2 }
+        release.countDown()
+        settle()
+        // The new session's own answer (version 2) is what the next change sends, not the old session's 7.
+        permission = PermissionState.denied
+        registrar.permissionChanged()
+        await("third PUT") { puts().size == 3 }
+        assertEquals("2", puts()[2].expectedVersion())
+        assertNotEquals(puts()[0].headers["idempotency-key"], puts()[1].headers["idempotency-key"])
+    }
+
+    @Test fun `a sign-out resets the idempotent call - a key whose answer was lost is not reused after it`() {
+        setUp(SessionStatus.Authenticated("u1"), backoff = listOf(60_000)) {
+            it.fake.on("PUT", PUT, Answer.NetworkFailure, registered(1))
+            it.fake.on("POST", "/auth/signout", Answer.ok("""{"signed_out":true}"""))
+        }
+        await("first PUT") { puts().size == 1 }
+        runBlocking { env!!.auth.signOut() }
+        settle()
+        assertEquals(1, puts().size)
+        env!!.gateway.status.value = SessionStatus.Authenticated("u1")
+        await("second PUT") { puts().size == 2 }
+        assertNotEquals(puts()[0].headers["idempotency-key"], puts()[1].headers["idempotency-key"])
+    }
+
     @Test fun `sign-out forgets the registration so the next sign-in registers again without expected_version`() {
         setUp(SessionStatus.Authenticated("u1")) {
             it.fake.on("PUT", PUT, registered(3), registered(1))

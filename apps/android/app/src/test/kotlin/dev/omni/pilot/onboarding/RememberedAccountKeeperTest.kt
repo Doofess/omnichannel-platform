@@ -30,11 +30,13 @@ class RememberedAccountKeeperTest {
     private class FakePhotos(var answer: () -> PhotoAnswer = { PhotoAnswer.None }) : RememberedPhotoSource {
         var calls = 0
         var roles = mutableListOf<ActingRole>()
+        val branchesAsked = mutableListOf<String>()
         var gate: CompletableDeferred<Unit>? = null
 
         override suspend fun fetch(branchId: String, role: ActingRole): PhotoAnswer {
             calls++
             roles += role
+            branchesAsked += branchId
             gate?.await()
             return answer()
         }
@@ -42,8 +44,12 @@ class RememberedAccountKeeperTest {
 
     private class FakeBranches(var answer: suspend () -> BranchAnswer = { BranchAnswer.Found(BranchName("סניף", "Branch")) }) : RememberedBranchSource {
         var calls = 0
+        val asked = mutableListOf<String>()
+        val names = mutableMapOf<String, BranchName>()
         override suspend fun fetch(branchId: String): BranchAnswer {
             calls++
+            asked += branchId
+            names[branchId]?.let { return BranchAnswer.Found(it) }
             return answer()
         }
     }
@@ -56,14 +62,18 @@ class RememberedAccountKeeperTest {
         staffName: String? = "Dana",
         memberName: String? = null,
         form: String? = null,
+        /** A second branch entry, as JSON, put in front of the first. */
+        extraBranch: String? = null,
     ): Me {
         var json = meJson(staff = staff, staffId = staffId, staffName = staffName, memberName = memberName, form = form)
             .replace("\"account_id\":\"a1\"", "\"account_id\":\"$account\"")
+        if (extraBranch != null) json = json.replace("\"branches\":[", "\"branches\":[$extraBranch,")
         json = if (phone == null) json.replace("\"verified_phone_e164\":\"+972501234567\",", "") else json.replace("+972501234567", phone)
         return OmniJson.json.decodeFromString(Me.serializer(), json)
     }
 
-    private fun state(me: Me?) = GateState(if (me == null) GateRoute.PhoneSignIn else GateRoute.Home, me, loading = false)
+    private fun state(me: Me?, branchId: String? = null) =
+        GateState(if (me == null) GateRoute.PhoneSignIn else GateRoute.Home, me, loading = false, branchId = branchId)
 
     private class Rig(
         val gate: MutableStateFlow<GateState>, val store: InMemoryRememberedAccountStore, val photos: FakePhotos, val branches: FakeBranches,
@@ -76,11 +86,14 @@ class RememberedAccountKeeperTest {
         stored: ActingRole? = null,
         sessionEnded: () -> Boolean = { false },
         storedRole: suspend () -> ActingRole? = { stored },
+        roleAt: (suspend (String, String) -> ActingRole?)? = null,
     ): Rig {
         val gate = MutableStateFlow(state(null))
         val store = InMemoryRememberedAccountStore()
         val roleChanges = MutableStateFlow<ActingRole?>(null)
-        RememberedAccountKeeper(gate, store, photos, branches, storedRole, "b1", backgroundScope, sessionEnded, roleChanges).also {
+        RememberedAccountKeeper(
+            gate, store, photos, branches, roleAt ?: { _, _ -> storedRole() }, { it.branchId ?: "b1" }, backgroundScope, sessionEnded, roleChanges,
+        ).also {
             it.start()
             it.start()
         }
@@ -286,7 +299,7 @@ class RememberedAccountKeeperTest {
     @Test fun aStoreFailureNeitherEscapesNorStopsTheKeeper() = runTest(UnconfinedTestDispatcher()) {
         val gate = MutableStateFlow(state(null))
         val store = FailingStore(failures = 1)
-        RememberedAccountKeeper(gate, store, FakePhotos(), FakeBranches(), { null }, "b1", backgroundScope).start()
+        RememberedAccountKeeper(gate, store, FakePhotos(), FakeBranches(), { _, _ -> null }, { "b1" }, backgroundScope).start()
         gate.value = state(me())
         assertNull(store.account.value)
         gate.value = state(me(staffName = "Dana Levi"))
@@ -298,7 +311,7 @@ class RememberedAccountKeeperTest {
         val store = FailingStore(failures = 0)
         val photos = FakePhotos { PhotoAnswer.Found(byteArrayOf(1)) }
         photos.gate = CompletableDeferred()
-        RememberedAccountKeeper(gate, store, photos, FakeBranches(), { null }, "b1", backgroundScope).start()
+        RememberedAccountKeeper(gate, store, photos, FakeBranches(), { _, _ -> null }, { "b1" }, backgroundScope).start()
         gate.value = state(me())
         store.failures = 1
         photos.gate!!.complete(Unit)
@@ -307,6 +320,39 @@ class RememberedAccountKeeperTest {
     }
 
     private val named = BranchName("סניף", "Branch")
+
+    private val second = """{"branch_id":"b2","admission":"revoked","staff_id":"s2","staff_display_name":"Dana B","staff_roles":["trainer"]}"""
+
+    @Test fun `the card shows the gate's branch name, photo and the role last used there`() = runTest(UnconfinedTestDispatcher()) {
+        val photos = FakePhotos { PhotoAnswer.Found(byteArrayOf(4, 2)) }
+        val branches = FakeBranches().also { it.names["b2"] = BranchName("סניף ב", "Branch B") }
+        val r = rig(photos, branches, roleAt = { account, branch -> if (account == "a1" && branch == "b2") ActingRole.trainer else ActingRole.manager })
+        r.gate.value = state(me(staff = listOf("manager", "trainer"), extraBranch = second), branchId = "b2")
+        val card = r.store.account.value!!
+        assertEquals(listOf("b2"), branches.asked)
+        assertEquals(BranchName("סניף ב", "Branch B"), card.branch)
+        assertEquals(listOf("b2"), photos.branchesAsked)
+        assertEquals(listOf(ActingRole.trainer), photos.roles)
+        assertArrayEquals(byteArrayOf(4, 2), card.photo)
+        assertEquals(ActingRole.trainer, card.role)
+    }
+
+    @Test fun `a switch reads the new branch's name`() = runTest(UnconfinedTestDispatcher()) {
+        val branches = FakeBranches().also {
+            it.names["b1"] = BranchName("סניף א", "Branch A")
+            it.names["b2"] = BranchName("סניף ב", "Branch B")
+        }
+        val r = rig(FakePhotos { PhotoAnswer.Found(byteArrayOf(1)) }, branches)
+        val me = me(staff = listOf("manager"), extraBranch = second)
+        r.gate.value = state(me, branchId = "b1")
+        assertEquals(BranchName("סניף א", "Branch A"), r.store.account.value!!.branch)
+        r.gate.value = state(me, branchId = "b2")
+        assertEquals(BranchName("סניף ב", "Branch B"), r.store.account.value!!.branch)
+        // Back again: the marks of the branch left are gone, so the first branch's name is read afresh.
+        r.gate.value = state(me, branchId = "b1")
+        assertEquals(BranchName("סניף א", "Branch A"), r.store.account.value!!.branch)
+        assertEquals(listOf("b1", "b2", "b1"), branches.asked)
+    }
 
     @Test fun aMemberGetsTheBranchName() = runTest(UnconfinedTestDispatcher()) {
         val r = rig()
@@ -452,7 +498,7 @@ class RememberedAccountKeeperTest {
             }
         }
         val changes = MutableStateFlow<ActingRole?>(null)
-        RememberedAccountKeeper(gate, store, FakePhotos(), FakeBranches(), { null }, "b1", backgroundScope, roleChanges = changes).start()
+        RememberedAccountKeeper(gate, store, FakePhotos(), FakeBranches(), { _, _ -> null }, { "b1" }, backgroundScope, roleChanges = changes).start()
         gate.value = state(me(staff = listOf("manager", "trainer")))
         changes.value = ActingRole.trainer
         assertEquals(ActingRole.manager, store.account.value!!.role)

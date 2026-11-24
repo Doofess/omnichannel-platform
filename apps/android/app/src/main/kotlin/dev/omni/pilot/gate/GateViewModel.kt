@@ -17,9 +17,16 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * What the app shows: [route], the account it was derived from, and [loading] while the stored session is still being
- * read or the first account read is in flight (nothing to route on yet, so no screen should be chosen).
+ * read or the first account read is in flight (nothing to route on yet, so no screen should be chosen). [branchId] is
+ * the branch the person works in while [route] is Home, null otherwise.
  */
-data class GateState(val route: GateRoute, val me: Me?, val loading: Boolean)
+data class GateState(val route: GateRoute, val me: Me?, val loading: Boolean, val branchId: String? = null)
+
+/** The branch each account last worked in on this phone; it survives a sign-out. */
+interface BranchMemory {
+    suspend fun lastBranch(accountId: String): String?
+    suspend fun setLastBranch(accountId: String, branchId: String)
+}
 
 /** Follows the sign-in state, reads `/me`, and turns both into a [GateRoute]. Owned by the app graph; it lives as long as [scope]. */
 class GateViewModel(
@@ -106,7 +113,9 @@ class GateViewModel(
             }
             val before = _state.value
             _state.value = when {
-                me != null -> GateState(nextRoute(GateInput.Loaded(me, pilotBranchId)), me, loading = false)
+                me != null -> nextRoute(GateInput.Loaded(me, pilotBranchId)).let { route ->
+                    GateState(route, me, loading = false, branchId = pilotBranchId.takeIf { route == GateRoute.Home })
+                }
                 before.me != null -> before.copy(loading = false)
                 else -> GateState(nextRoute(GateInput.MeFailed), null, loading = false)
             }

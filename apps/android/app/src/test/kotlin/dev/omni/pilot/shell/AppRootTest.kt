@@ -69,8 +69,6 @@ class AppRootTest {
     private fun services(initial: SessionStatus, now: Long = 0L, tickets: DeskTicketStore = testDeskTickets()): AppServices {
         val e = TestEnv(initial).also { env = it }
         val prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file })
-        // The same wiring as AppGraph: the next account must not inherit the acting role.
-        e.auth.addOnSignedOut { prefs.clearActingRole() }
         return AppServices(
             api = e.fake.api, auth = e.auth, gate = e.gate, prefs = prefs,
             pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = tickets, scope = e.scope, clock = { now },
@@ -171,7 +169,7 @@ class AppRootTest {
         assertTrue(fake.routes.contains("PATCH /me/preferences"))
     }
 
-    @Test fun `sign out finishes and clears the acting role when the screen is disposed during the call`() {
+    @Test fun `sign out finishes and keeps the acting role when the screen is disposed during the call`() {
         val s = services(SessionStatus.Authenticated("u1"))
         val fake = env!!.fake
         fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("trainer"))))
@@ -182,7 +180,7 @@ class AppRootTest {
             release.await(10, TimeUnit.SECONDS)
             Answer.ok("""{"signed_out":true}""")
         }
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         runBlocking { s.gate.refreshMe() }
         val shown = mutableStateOf(true)
         rule.setContent { if (shown.value) AppRoot(s, deviceLanguage = "he") }
@@ -201,7 +199,8 @@ class AppRootTest {
         rule.waitForIdle()
         release.countDown()
         rule.waitUntil(5_000) { env!!.gateway.calls.contains("signOutLocal") }
-        rule.waitUntil(5_000) { runBlocking { s.prefs.actingRole.first() } == null }
+        // The role stays on the phone per account and branch, so the remembered card can show the role last used.
+        assertEquals(ActingRole.trainer, runBlocking { s.prefs.actingRole("a1", "b1").first() })
     }
 
     @Test fun `a notification tap opens its item in the Inbox tab, and an unreadable one shows inbox gone`() {
@@ -306,7 +305,7 @@ class AppRootTest {
         fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
         fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
         fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         runBlocking { s.gate.refreshMe() }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
@@ -327,12 +326,12 @@ class AppRootTest {
         openCard()
         assertEquals("trainer", lastCardRole())
         assertEquals(cardModels(s).toString(), 1, cardModels(s, "trainer").size)
-        runBlocking { s.prefs.setActingRole(ActingRole.consultant) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.consultant) }
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
         rule.waitUntil(5_000) { cardModels(s, "trainer").isEmpty() }
         openCard()
         assertEquals("consultant", lastCardRole())
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
         rule.waitUntil(5_000) { cardModels(s, "consultant").isEmpty() }
         openCard()
@@ -346,7 +345,7 @@ class AppRootTest {
         rule.onNodeWithTag("tab-settings").performClick()
         rule.waitUntil(5_000) { rule.onAllTags("sign-out") }
         assertEquals("a saved entry keeps its model", 1, cardModels(s, "trainer").size)
-        runBlocking { s.prefs.setActingRole(ActingRole.consultant) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.consultant) }
         rule.waitUntil(5_000) { cardModels(s, "trainer").isEmpty() }
         rule.onNodeWithTag("tab-branch").performClick()
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
@@ -359,7 +358,7 @@ class AppRootTest {
         fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
         fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
         fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         runBlocking { s.gate.refreshMe() }
         val tester = StateRestorationTester(rule)
         tester.setContent { AppRoot(s, deviceLanguage = "he") }
@@ -385,7 +384,7 @@ class AppRootTest {
         fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
         fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
         fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
-        runBlocking { s.prefs.setActingRole(ActingRole.vice_manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.vice_manager) }
         runBlocking { s.gate.refreshMe() }
         return s
     }
@@ -444,7 +443,7 @@ class AppRootTest {
         fake.on("GET", "/me", Answer.ok(me))
         fake.on("GET", BranchFixtures.PATH, dev.omni.pilot.branch.edit.BranchEditFixtures.answer(dev.omni.pilot.branch.edit.BranchEditFixtures.info()))
         fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
-        runBlocking { s.prefs.setActingRole(role) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", role) }
         runBlocking { s.gate.refreshMe() }
         return s
     }
