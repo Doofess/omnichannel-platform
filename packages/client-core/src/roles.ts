@@ -15,6 +15,39 @@ export function rolesAt(me: Me, branchId: string): ActingRole[] {
   return roles;
 }
 
+export type BranchOptionState = 'usable' | 'signed_out' | 'access_off';
+export interface BranchOption {
+  branchId: string;
+  nameHe: string | null;
+  nameEn: string | null;
+  roles: ActingRole[];
+  state: BranchOptionState;
+}
+
+const STATE_RANK: Record<BranchOptionState, number> = { usable: 0, signed_out: 1, access_off: 2 };
+
+/**
+ * The branches the chooser offers. Roles are `rolesAt`, minus the staff roles where the staff phone does not match
+ * (`staff_phone_ok === false`; absent reads as ok) and minus `member` when `staffOnly`. With roles left the row is
+ * `signed_out` or `usable`; with none left it is `access_off` when staff access is off, otherwise not listed. Order:
+ * usable, signed out, access off, each group in the order of `me.branches`.
+ */
+export function branchOptions(me: Me, opts: { staffOnly: boolean }): BranchOption[] {
+  const rows: BranchOption[] = [];
+  for (const b of me.branches) {
+    let roles = rolesAt(me, b.branch_id);
+    if (b.staff_phone_ok === false) roles = roles.filter((r) => r === 'member');
+    if (opts.staffOnly) roles = roles.filter((r) => r !== 'member');
+    let state: BranchOptionState;
+    if (roles.length > 0) state = b.signed_out === true ? 'signed_out' : 'usable';
+    else if (b.staff_access_off === true) state = 'access_off';
+    else continue;
+    rows.push({ branchId: b.branch_id, nameHe: b.branch_name_he ?? null, nameEn: b.branch_name_en ?? null, roles, state });
+  }
+  // Array.prototype.sort is stable, so each group keeps the order of me.branches.
+  return rows.sort((x, y) => STATE_RANK[x.state] - STATE_RANK[y.state]);
+}
+
 /** The highest held staff role (STAFF_ORDER), otherwise member. */
 export function defaultRole(roles: readonly ActingRole[]): ActingRole | null {
   return STAFF_ORDER.find((r) => roles.includes(r)) ?? (roles.includes('member') ? 'member' : null);
