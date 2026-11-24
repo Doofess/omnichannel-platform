@@ -793,6 +793,36 @@ export async function seedMedia(
   };
 }
 
+/**
+ * A staff photo on the staff member's card in `b` (D505): an attached `staff_photo` media row and the `staff_cards` row
+ * holding it, or the photo set on the card that exists. `hidden` also hides the photo (as the staff member, for the pair
+ * check). Inserted as the owner, so no guard or policy applies.
+ */
+export async function seedStaffCardPhoto(
+  b: Branch,
+  staffId: string,
+  opts: { hidden?: boolean } = {},
+): Promise<{ cardId: string; mediaId: string }> {
+  const media = await seedMedia(b, 'staff_photo');
+  const hiddenAt = opts.hidden ? new Date() : null;
+  const hiddenBy = opts.hidden ? staffId : null;
+  const [existing] = await owner`
+    select id from app.staff_cards where organization_id = ${b.orgId} and branch_id = ${b.branchId} and staff_id = ${staffId}`;
+  if (existing) {
+    await owner`
+      update app.staff_cards
+         set photo_media_id = ${media.id}, photo_hidden_at = ${hiddenAt}, photo_hidden_by_staff_id = ${hiddenBy}
+       where id = ${existing['id'] as string}`;
+    return { cardId: existing['id'] as string, mediaId: media.id };
+  }
+  const cardId = randomUUID();
+  await owner`
+    insert into app.staff_cards
+      (id, organization_id, branch_id, staff_id, photo_media_id, photo_hidden_at, photo_hidden_by_staff_id)
+    values (${cardId}, ${b.orgId}, ${b.branchId}, ${staffId}, ${media.id}, ${hiddenAt}, ${hiddenBy})`;
+  return { cardId, mediaId: media.id };
+}
+
 /** A branch_profiles row with both addresses, no coordinates and no media (inserted as the owner). */
 export async function seedBranchProfile(b: Branch): Promise<string> {
   const id = randomUUID();
