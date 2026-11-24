@@ -35,7 +35,7 @@ afterAll(async () => {
 });
 
 async function send(
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT',
   actor: Actor,
   role: string,
   path: string,
@@ -331,5 +331,93 @@ describe('staff details reach only staff.admin (D467)', () => {
       for (const key of HIDDEN) expect(teamText, `${name} team ${key}`).not.toContain(`"${key}"`);
       for (const value of [BIRTH, EMAIL, STREET, ADDRESS.city_he]) expect(teamText, `${name} team value`).not.toContain(value);
     }
+  });
+});
+
+describe('the database barrier keeps the staff.admin view (D506)', () => {
+  const addressOf = async (id: string): Promise<unknown> =>
+    (
+      await owner`select app.home_address_json(home_country, home_city_code, home_street, home_house_number) as j
+        from app.staff_members where id = ${id}`
+    )[0]!['j'];
+  const listRow = (res: Res, id: string): Json => res.body['data']['staff'].find((r: Json) => r['staff_id'] === id);
+  const SAME = { email: EMAIL, home_address: ADDRESS, birth_date: BIRTH };
+
+  it('the list row carries email, home_address and birth_date exactly as the database gives them', async () => {
+    const s = await person();
+    const list = await send('GET', w.manager, 'manager', 'staff');
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    const row = listRow(list, s.staffId);
+    expect(row['email']).toBe(EMAIL);
+    expect(row['birth_date']).toBe(BIRTH);
+    expect(JSON.stringify(row['home_address'])).toBe(JSON.stringify(await addressOf(s.staffId)));
+    expect(row['home_address']).toEqual(ADDRESS);
+  });
+
+  it("a vice manager's list carries them too", async () => {
+    const s = await person();
+    const vice = await seedStaffActor(w.b, 'vice_manager', { write: true });
+    const list = await send('GET', vice, 'vice_manager', 'staff');
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    expect(listRow(list, s.staffId)).toMatchObject(SAME);
+  });
+
+  it('the write answers carry them: names, details, access off and on, a role added', async () => {
+    const s = await person();
+    const names = await send('PATCH', w.manager, 'manager', `staff/${s.staffId}/names`, {
+      name_he: 'דנה לוי',
+      name_en: 'Dana Levi',
+      expected_version: await versionOf(s.staffId),
+    });
+    expect(names.status, JSON.stringify(names.body)).toBe(200);
+    expect(names.body['data']).toMatchObject(SAME);
+    const details = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'female', birth_date: BIRTH, expected_version: names.body['data']['version'] });
+    expect(details.status, JSON.stringify(details.body)).toBe(200);
+    expect(details.body['data']).toMatchObject(SAME);
+    const off = await send('PUT', w.manager, 'manager', `staff/${s.staffId}/access`, { access: 'off', expected_version: details.body['data']['version'] });
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+    expect(off.body['data']).toMatchObject({ access: 'off', ...SAME });
+    const on = await send('PUT', w.manager, 'manager', `staff/${s.staffId}/access`, { access: 'on', expected_version: off.body['data']['version'] });
+    expect(on.status, JSON.stringify(on.body)).toBe(200);
+    expect(on.body['data']).toMatchObject({ access: 'on', ...SAME });
+    const added = await send('POST', w.manager, 'manager', `staff/${s.staffId}/roles`, {
+      add: ['consultant'],
+      remove: [],
+      reason: 'test',
+      expected_version: on.body['data']['version'],
+    });
+    expect(added.status, JSON.stringify(added.body)).toBe(200);
+    expect(added.body['data']['roles']).toContain('consultant');
+    expect(added.body['data']).toMatchObject(SAME);
+  });
+
+  it('removing the last role here keeps them when no grant is left anywhere', async () => {
+    const s = await person();
+    const res = await send('POST', w.manager, 'manager', `staff/${s.staffId}/roles`, {
+      add: [],
+      remove: ['trainer'],
+      reason: 'test',
+      expected_version: await versionOf(s.staffId),
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ state: 'disabled', roles: [], ...SAME });
+  });
+
+  it('removing the last role here from a person who keeps a role in another branch answers without them (Finding 1)', async () => {
+    const s = await person();
+    await owner`insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b2.orgId}, ${b2.branchId}, ${s.staffId}, 'receptionist', true, true)`;
+    const res = await send('POST', w.manager, 'manager', `staff/${s.staffId}/roles`, {
+      add: [],
+      remove: ['trainer'],
+      reason: 'test',
+      expected_version: await versionOf(s.staffId),
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ roles: [], email: null, home_address: null, birth_date: null });
+    // the branch that holds the person's role still sees them with every value
+    const list = await send('GET', manager2, 'manager', 'staff', undefined, { branch: b2 });
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    expect(listRow(list, s.staffId)).toMatchObject(SAME);
   });
 });
