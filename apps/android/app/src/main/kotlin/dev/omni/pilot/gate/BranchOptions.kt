@@ -24,7 +24,6 @@ fun branchOptions(me: Me, staffOnly: Boolean): List<BranchOption> {
     val rows = mutableListOf<BranchOption>()
     for (b in me.branches) {
         var roles = rolesAt(me, b.branch_id)
-        if (b.staff_phone_ok == false) roles = roles.filter { it == ActingRole.member }
         if (staffOnly) roles = roles.filter { it != ActingRole.member }
         val state = when {
             roles.isNotEmpty() -> if (b.signed_out == true) BranchOptionState.SignedOut else BranchOptionState.Usable
@@ -36,3 +35,27 @@ fun branchOptions(me: Me, staffOnly: Boolean): List<BranchOption> {
     // sortedBy is stable, so each group keeps the order of me.branches.
     return rows.sortedBy { it.state.ordinal }
 }
+
+sealed interface BranchEntry {
+    data class Enter(val branchId: String) : BranchEntry
+    data class Choose(val preselect: String?) : BranchEntry
+    data object None : BranchEntry
+}
+
+/**
+ * Where a sign-in or cold start goes; the mirror of `branchEntry` in client-core, pinned by the shared
+ * `branch-entry-vectors.json`. Only usable rows count. None: [BranchEntry.None]. One: enter it. Two or more: enter the
+ * last-used branch when this is not a [fresh] sign-in and it is usable; otherwise choose, preselecting the last-used
+ * branch if usable, else [fallbackBranchId] if usable, else the first usable one.
+ */
+fun branchEntry(options: List<BranchOption>, lastBranchId: String?, fallbackBranchId: String, fresh: Boolean): BranchEntry {
+    val usable = options.filter { it.state == BranchOptionState.Usable }.map { it.branchId }
+    if (usable.isEmpty()) return BranchEntry.None
+    if (usable.size == 1) return BranchEntry.Enter(usable[0])
+    val last = lastBranchId?.takeIf { it in usable }
+    if (!fresh && last != null) return BranchEntry.Enter(last)
+    return BranchEntry.Choose(last ?: fallbackBranchId.takeIf { it in usable } ?: usable[0])
+}
+
+/** The Settings "Switch branch" row shows when two or more branches are listed, in any state. */
+fun showsSwitchRow(options: List<BranchOption>): Boolean = options.size >= 2

@@ -11,7 +11,8 @@ export function rolesAt(me: Me, branchId: string): ActingRole[] {
   const roles: ActingRole[] = [];
   // The admission enum is open: any value other than `admitted` is not admitted.
   if (branch.admission === 'admitted') roles.push('member');
-  for (const r of branch.staff_roles) if (KNOWN_STAFF.includes(r)) roles.push(r as ActingRole);
+  // A staff phone that does not match (`staff_phone_ok === false`; absent reads as ok) drops the staff roles, not `member`.
+  if (branch.staff_phone_ok !== false) for (const r of branch.staff_roles) if (KNOWN_STAFF.includes(r)) roles.push(r as ActingRole);
   return roles;
 }
 
@@ -36,7 +37,6 @@ export function branchOptions(me: Me, opts: { staffOnly: boolean }): BranchOptio
   const rows: BranchOption[] = [];
   for (const b of me.branches) {
     let roles = rolesAt(me, b.branch_id);
-    if (b.staff_phone_ok === false) roles = roles.filter((r) => r === 'member');
     if (opts.staffOnly) roles = roles.filter((r) => r !== 'member');
     let state: BranchOptionState;
     if (roles.length > 0) state = b.signed_out === true ? 'signed_out' : 'usable';
@@ -46,6 +46,30 @@ export function branchOptions(me: Me, opts: { staffOnly: boolean }): BranchOptio
   }
   // Array.prototype.sort is stable, so each group keeps the order of me.branches.
   return rows.sort((x, y) => STATE_RANK[x.state] - STATE_RANK[y.state]);
+}
+
+export type BranchEntry = { kind: 'enter'; branchId: string } | { kind: 'choose'; preselect: string | null } | { kind: 'none' };
+
+/**
+ * Where a sign-in or cold start goes, from the chooser's options. Only `usable` rows count. None: `none`. One: enter it.
+ * Two or more: enter the last-used branch when this is not a fresh sign-in and it is usable; otherwise choose, with the
+ * last-used branch preselected if usable, else the build's branch if usable, else the first usable one.
+ */
+export function branchEntry(
+  options: readonly BranchOption[],
+  s: { lastBranchId: string | null; fallbackBranchId: string; fresh: boolean },
+): BranchEntry {
+  const usable = options.filter((o) => o.state === 'usable').map((o) => o.branchId);
+  if (usable.length === 0) return { kind: 'none' };
+  if (usable.length === 1) return { kind: 'enter', branchId: usable[0]! };
+  const last = s.lastBranchId !== null && usable.includes(s.lastBranchId) ? s.lastBranchId : null;
+  if (!s.fresh && last !== null) return { kind: 'enter', branchId: last };
+  return { kind: 'choose', preselect: last ?? (usable.includes(s.fallbackBranchId) ? s.fallbackBranchId : usable[0]!) };
+}
+
+/** The Settings "Switch branch" row shows when two or more branches are listed, in any state. */
+export function showsSwitchRow(options: readonly BranchOption[]): boolean {
+  return options.length >= 2;
 }
 
 /** The highest held staff role (STAFF_ORDER), otherwise member. */

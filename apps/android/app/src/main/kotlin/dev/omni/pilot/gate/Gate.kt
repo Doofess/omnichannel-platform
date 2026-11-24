@@ -50,6 +50,8 @@ fun rolesAt(me: Me, branchId: String): List<ActingRole> {
     val roles = mutableListOf<ActingRole>()
     // The admission enum is open: any value other than `admitted` is not admitted.
     if (branch.admission == Admission.ADMITTED) roles += ActingRole.member
+    // A staff phone that does not match (`staff_phone_ok == false`; absent reads as ok) drops the staff roles, not `member`.
+    if (branch.staff_phone_ok == false) return roles
     for (r in branch.staff_roles) {
         val known = STAFF_ORDER.firstOrNull { it.wire == r.value }
         if (known != null) roles += known

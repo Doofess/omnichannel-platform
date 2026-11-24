@@ -92,6 +92,13 @@ class GateTest {
         assertEquals(listOf(ActingRole.member, ActingRole.trainer), rolesAt(m, branch))
     }
 
+    @Test fun `rolesAt drops staff roles where staff_phone_ok is false`() {
+        val admitted = MeBranch(branch_id = branch, admission = Admission("admitted"), staff_roles = listOf(StaffRole.TRAINER), staff_phone_ok = false)
+        assertEquals(listOf(ActingRole.member), rolesAt(me(branches = listOf(admitted)), branch))
+        val ok = admitted.copy(staff_phone_ok = true)
+        assertEquals(listOf(ActingRole.member, ActingRole.trainer), rolesAt(me(branches = listOf(ok)), branch))
+    }
+
     @Test fun `rolesAt keeps a vice manager and defaultRole prefers manager over vice manager`() {
         val m = me(branches = listOf(branchEntry(roles = listOf(StaffRole.VICE_MANAGER))))
         assertEquals(listOf(ActingRole.vice_manager), rolesAt(m, branch))
