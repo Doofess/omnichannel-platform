@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, focusManager } from '@tanstack/react-query';
 import { App } from '../../src/renderer/app/App';
 import { clearBranchQueries } from '../../src/renderer/app/sessionEnd';
 import { dana, installAuth, okResult } from './auth/fakeAuth';
@@ -424,6 +424,36 @@ describe('branch chooser', () => {
     await click(buttonByText(host, 'Continue'));
     await inApp();
     expect(branch.choose).toHaveBeenLastCalledWith('b2');
+  });
+
+  it('a branch that drops out of the account without an event shows the chooser and enters nothing by itself', async () => {
+    const two = [branchEntry('b1', 'Landmark'), branchEntry('b2', 'Herzliya')];
+    const { host, auth, branch, state, onChooser, inApp } = await chooserApp(two);
+    await onChooser();
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    expect(branch.choose.mock.calls.map((c) => c[0])).toEqual(['b1']);
+    // The roles at the branch in use were taken away; the account is read again when the window gets the focus back.
+    state.branches = [two[1]!];
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    try {
+      await vi.waitFor(async () => {
+        await flush(1);
+        if (host.querySelector('nav') !== null || row(host, 'b2') === null) throw new Error('not on the chooser yet');
+      });
+      await flush(5);
+      expect(host.querySelector('nav')).toBeNull();
+      expect(branch.choose.mock.calls.map((c) => c[0])).toEqual(['b1']);
+      expect(auth.signOut).not.toHaveBeenCalled();
+      await click(buttonByText(host, 'Continue'));
+      await inApp();
+      expect(branch.choose).toHaveBeenLastCalledWith('b2');
+    } finally {
+      focusManager.setFocused(undefined);
+    }
   });
 
   it('Switch branch opens the chooser with the current branch preselected; Continue keeps it', async () => {

@@ -461,8 +461,21 @@ function Root() {
     lastBranchId,
     asked,
   });
-  // One usable staff branch: enter it without asking, while the screen reads Loading.
-  const auto = route === 'loading' && !autoFailed ? automaticBranch({ me: routeMe, pilotBranchId: bridge.branch.pilotBranchId, lastBranchId }) : null;
+  // The branch in use is not usable in a fresh `me` and no branch-ended event said so (its roles were taken away, or the
+  // read came first): the same path as a branch that ended. The person is asked, also with one usable branch left.
+  const lost =
+    branchId !== null && routeMe !== undefined && !branchOptions(routeMe, { staffOnly: true }).some((o) => o.branchId === branchId && o.state === 'usable');
+  useEffect(() => {
+    if (!lost) return;
+    setBranchId(null);
+    setAsked(true);
+    clearBranchQueries(queryClient);
+  }, [lost, queryClient]);
+  // One usable staff branch and none chosen yet: enter it without asking, while the screen reads Loading.
+  const auto =
+    route === 'loading' && !autoFailed && branchId === null
+      ? automaticBranch({ me: routeMe, pilotBranchId: bridge.branch.pilotBranchId, lastBranchId })
+      : null;
   useEffect(() => {
     if (auto === null) return;
     let alive = true;
