@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 53834,
-      "sha256": "4107a1beb433afda0abe768308338cd4a2839fece9ceba50b3b1a2186ee947aa"
+      "bytes": 53994,
+      "sha256": "55e327a05d6faaf445e672eee559c1b6c070b11f1f6c7ac1362d8223f34350d4"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,8 +500,8 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 55130,
-      "sha256": "538522de2b978c86fcf85b184fa01f93e24e296a4c6e0e9b92b6c42ebf520c24"
+      "bytes": 56242,
+      "sha256": "64d6249ba54a0af3f8eeac9033861f624977485b8c6ad2f10bf73aa6b4ee7fb4"
     },
     {
       "path": "docs/DECISIONS.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 37098,
-      "sha256": "f571075ec9c71352c4772ab56292b072876098bf6a136f9eed8883aeba423758"
+      "bytes": 37394,
+      "sha256": "493c6f0227731fd9e7eddfb792e468dbc472b099bef2b1c6183bf80fa3f9a4a3"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 260928,
-      "sha256": "1cb71fc59a853b455605f31e2a63c6f4dae4a2293f37850be80500a735ae1036"
+      "bytes": 261120,
+      "sha256": "468ca564651d528d1fc684a29f0c45b2a092a190a4d776a93cb3a082889360da"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
