@@ -659,16 +659,27 @@ class DetailsFormModel(
         return fields.associateWith { missingKey(it) }
     }
 
-    /** Puts [photo] on the acting branch's staff card: the card is read, the file uploaded, then the card saved. Throws on any failure. */
+    /**
+     * Puts [photo] on a staff card: the card is read, the file uploaded, then the card saved. The server asks for the photo when the
+     * account acts as staff at any branch, so the branch is the app's own when the person is staff there, else the first other one
+     * (not signed out) where they are; the upload is reserved at that same branch. Throws on any failure.
+     */
     private suspend fun savePhotoToCard(photo: PreparedFile) {
-        val branch = me.branches.firstOrNull { it.branch_id == pilotBranchId } ?: throw IllegalStateException("no branch")
-        val role = STAFF_ORDER.firstOrNull { it in rolesAt(me, pilotBranchId) }
-        val staffId = branch.staff_id
-        if (role == null || staffId == null) throw IllegalStateException("no staff role")
-        val card = api.myCard(pilotBranchId, role)
-        val id = uploads.batch.ensure(role, listOf(photo)).single()
-        api.saveCard(pilotBranchId, staffId, role, CardBody(photo_media_id = id, expected_version = card.version), emptySet(), Mutation(newIdempotencyKey()))
+        val at = staffBranches().firstOrNull() ?: throw IllegalStateException("no staff role")
+        val card = api.myCard(at.branchId, at.role)
+        val id = uploads.batch.ensure(at.role, listOf(photo), at.branchId).single()
+        api.saveCard(at.branchId, at.staffId, at.role, CardBody(photo_media_id = id, expected_version = card.version), emptySet(), Mutation(newIdempotencyKey()))
     }
+
+    private class StaffAt(val branchId: String, val staffId: String, val role: ActingRole)
+
+    /** The branches where the person is staff with a role the app knows, not signed out of: the app's branch first, then the rest in the order `me` gives. */
+    private fun staffBranches(): List<StaffAt> =
+        me.branches.sortedByDescending { it.branch_id == pilotBranchId }.mapNotNull { b ->
+            val role = STAFF_ORDER.firstOrNull { it in rolesAt(me, b.branch_id) }
+            val staffId = b.staff_id
+            if (role == null || staffId == null || b.signed_out == true) null else StaffAt(b.branch_id, staffId, role)
+        }
 
     /** The photo, then the certificates. False when any of it failed (the details are already saved). */
     private suspend fun sendFiles(): Boolean {
