@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
-import { newUser, testApp, testEnv } from './support/harness.js';
+import { seedAuthSession } from '../../../tests/integration/db/support/fixtures.js';
+import { newUser, signToken, testApp, testEnv } from './support/harness.js';
 
 const { app, db } = testApp();
 afterAll(async () => {
@@ -71,6 +72,25 @@ async function row(id: string) {
 }
 
 describe('PUT /me/devices/:installation_id/push-token', () => {
+  it('registration records the session', async () => {
+    const u = await newUser();
+    const out = await registered(await register(u.token, randomUUID(), tokenText()));
+    const [r] = await owner`select session_id::text as s from app.device_push_tokens where id = ${out.device_id}::uuid`;
+    expect(r?.['s']).toBe(u.sessionId);
+  });
+
+  it('re-registration from a new session moves session_id', async () => {
+    const u = await newUser();
+    const installation = randomUUID();
+    const first = await registered(await register(u.token, installation, tokenText()));
+    const session2 = await seedAuthSession(u.userId);
+    const token2 = await signToken({ sub: u.userId, session_id: session2 });
+    const second = await registered(await register(token2, installation, tokenText()));
+    expect(second.device_id).toBe(first.device_id);
+    const [r] = await owner`select session_id::text as s from app.device_push_tokens where id = ${first.device_id}::uuid`;
+    expect(r?.['s']).toBe(session2);
+  });
+
   it('register -> 200 and the DB holds ciphertext, never the token text', async () => {
     const u = await newUser();
     const installation = randomUUID();
@@ -230,6 +250,16 @@ describe('GET /me/devices', () => {
     const body = JSON.parse(text) as { data: Record<string, unknown>[] };
     expect(body.data.map((d) => d['id'])).toEqual([mine.device_id]);
     expect(body.data[0]).toMatchObject({ state: 'active', platform: 'android', transport: 'expo', version: 1 });
+  });
+
+  it('GET /me/devices has no session_id', async () => {
+    const u = await newUser();
+    await registered(await register(u.token, randomUUID(), tokenText()));
+    const text = await (await call('GET', '/me/devices', u.token)).text();
+    expect(text).not.toMatch(/session/i);
+    const body = JSON.parse(text) as { data: Record<string, unknown>[] };
+    expect(body.data).toHaveLength(1);
+    expect(Object.keys(body.data[0]!)).not.toContain('session_id');
   });
 });
 

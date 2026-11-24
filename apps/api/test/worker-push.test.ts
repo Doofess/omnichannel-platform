@@ -3,7 +3,7 @@ import { render, type TemplateKey } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
-import { publishPeriod, seedAccount, seedBranchIn, seedMemberActor, seedPackage, seedPeriod, seedStaffActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
+import { publishPeriod, seedAccount, seedBranchIn, seedSession, seedMemberActor, seedPackage, seedPeriod, seedStaffActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { createDb } from '../src/db/client.js';
 import { ExpoPushTransport, type PushMessage, type PushReceipt, type PushTicket, type PushTransport } from '../src/notify/expo.js';
 import { encryptToken, fingerprintToken } from '../src/notify/token-crypto.js';
@@ -105,16 +105,16 @@ const go = (transport: PushTransport, runId = randomUUID()) => dispatchPush(wdb,
 
 async function device(
   accountId: string,
-  o: { permission?: string; state?: string; transport?: 'expo' | 'fcm' } = {},
+  o: { permission?: string; state?: string; transport?: 'expo' | 'fcm'; sessionId?: string } = {},
 ): Promise<{ id: string; token: string }> {
   const transport = o.transport ?? 'expo';
   const token = transport === 'fcm' ? `fcm-token-${randomUUID().replaceAll('-', '')}` : `ExponentPushToken[${randomUUID().replaceAll('-', '')}]`;
   const id = randomUUID();
   await owner`
     insert into app.device_push_tokens
-      (id, account_id, installation_id, platform, transport, token_ciphertext, token_fingerprint, permission_state, state)
+      (id, account_id, installation_id, platform, transport, token_ciphertext, token_fingerprint, permission_state, state, session_id)
     values (${id}, ${accountId}, ${randomUUID()}, 'android', ${transport}, ${encryptToken(KEY, token)}, ${fingerprintToken(KEY, token)},
-            ${o.permission ?? 'granted'}, ${o.state ?? 'active'})`;
+            ${o.permission ?? 'granted'}, ${o.state ?? 'active'}, ${o.sessionId ?? null})`;
   devices.push(id);
   return { id, token };
 }
@@ -640,7 +640,7 @@ describe('push dispatch', () => {
     await owner`
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${other.orgId}, ${other.branchId}, ${rec.staffId}, 'receptionist', true, false)`;
-    const d = await device(rec.accountId);
+    const d = await device(rec.accountId, { sessionId: rec.sessionId });
     const args = { consultant_name: staffName(w.consultant), period_start: T('2027-01-03T00:00:00Z').toString() };
     const target = { kind: 'period' as const, id: w.perC1 };
     const notice = () => inbox({ staff: rec.staffId, key: 'slots_published_consultant', args, target, category: 'availability' });
@@ -696,6 +696,131 @@ describe('push dispatch', () => {
     expect(await go(t)).toMatchObject({ planned: 1, accepted: 1 });
     expect(t.sent.map((s) => s.to)).toEqual([d.token]);
     expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'accepted' });
+  });
+
+  // S03 part 2: push per device session (#186)
+  it('a token without a session is not pushed at a marked branch', async () => {
+    const { rec, notice, signOut } = await twoBranchReceptionist();
+    const bare = await device(rec.accountId); // registered before the session column existed
+    await signOut(w.b.branchId);
+    // a fresh code on the account's own session does not open the branch for the token that has no session
+    await owner`update app.session_access set code_proved_at = clock_timestamp() where id = ${rec.sessionId}::uuid`;
+    const nid = await notice();
+    const t = new FakeTransport();
+    const out = await go(t);
+    // the token on rec's session is signed in again and gets the notice; the sessionless one gets nothing
+    expect(out).toMatchObject({ planned: 1, accepted: 1 });
+    expect(t.sent.map((s) => s.to)).not.toContain(bare.token);
+    expect((await attemptsOf(nid)).map((a) => a['device'])).not.toContain(bare.id);
+  });
+
+  it('a sessionless token alone at a marked branch gets nothing, even if another session has a newer code', async () => {
+    const { rec, d, notice, signOut } = await twoBranchReceptionist();
+    await owner`update app.device_push_tokens set session_id = null where id = ${d.id}::uuid`;
+    await signOut(w.b.branchId);
+    await owner`update app.session_access set code_proved_at = clock_timestamp() where id = ${rec.sessionId}::uuid`;
+    const nid = await notice();
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ planned: 0, accepted: 0 });
+    expect(t.sent).toHaveLength(0);
+    expect(await attemptsOf(nid)).toHaveLength(0);
+  });
+
+  it('only the token whose own session is signed in gets the notice', async () => {
+    const { rec, d, notice, signOut } = await twoBranchReceptionist(); // d is on rec.sessionId
+    const session2 = await seedSession(rec.accountId);
+    const d2 = await device(rec.accountId, { sessionId: session2 });
+    await signOut(w.b.branchId);
+    await owner`update app.session_access set code_proved_at = clock_timestamp() where id = ${session2}::uuid`; // newer code on session 2
+    const nid = await notice();
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ planned: 1, accepted: 1 });
+    expect(t.sent.map((s) => s.to)).toEqual([d2.token]);
+    expect(t.sent.map((s) => s.to)).not.toContain(d.token);
+    expect((await attemptsOf(nid)).map((a) => a['device'])).toEqual([d2.id]);
+  });
+
+  it('a notice no token may get does not take a plan slot', async () => {
+    const { rec, notice, signOut } = await twoBranchReceptionist();
+    const session2 = await seedSession(rec.accountId);
+    await signOut(w.b.branchId);
+    await owner`update app.session_access set code_proved_at = clock_timestamp() where id = ${session2}::uuid`;
+    // rec's only token sits on the signed-out session, so the account is signed in (session 2) but this token is not
+    workerNow = P0.subtract({ hours: 1 });
+    const older = await notice();
+    workerNow = P0;
+    const other = (await seedStaffActor(w.b, 'receptionist', { write: true })) as Person;
+    const dOther = await device(other.accountId, { sessionId: other.sessionId });
+    const args = { consultant_name: staffName(w.consultant), period_start: T('2027-01-03T00:00:00Z').toString() };
+    const newer = await inbox({ staff: other.staffId, key: 'slots_published_consultant', args, target: { kind: 'period', id: w.perC1 }, category: 'availability' });
+    const t = new FakeTransport();
+    const out = await dispatchPush(wdb, t, clock, randomUUID(), KEY, { ...branchOpts(), limit: 1 });
+    expect(out).toMatchObject({ planned: 1, accepted: 1 });
+    expect(t.sent.map((s) => s.to)).toEqual([dOther.token]);
+    expect(await attemptsOf(older)).toHaveLength(0);
+    expect(await attemptsOf(newer)).toHaveLength(1);
+  });
+
+  describe('title prefix', () => {
+    const ARGS = () => ({ consultant_name: staffName(w.consultant), period_start: T('2027-01-03T00:00:00Z').toString() });
+    const names = async () => {
+      const [b] = await owner`select name_he, name_en from app.branches where id = ${w.b.branchId}::uuid`;
+      return { he: b!['name_he'] as string, en: b!['name_en'] as string | null };
+    };
+    let originalEn: string | null = null;
+    beforeAll(async () => {
+      const [b] = await owner`select name_en from app.branches where id = ${w.b.branchId}::uuid`;
+      originalEn = b!['name_en'] as string | null;
+    });
+    afterEach(async () => {
+      await owner`update app.branches set name_en = ${originalEn} where id = ${w.b.branchId}::uuid`;
+    });
+
+    it('one-branch staff: title unchanged, body and data unchanged', async () => {
+      const solo = (await seedStaffActor(w.b, 'receptionist', { write: true })) as Person;
+      await owner`update app.app_accounts set preferred_language = 'en', form_of_address = null where id = ${solo.accountId}::uuid`;
+      await device(solo.accountId, { sessionId: solo.sessionId });
+      const args = ARGS();
+      const nid = await inbox({ staff: solo.staffId, key: 'slots_published_consultant', args, target: { kind: 'period', id: w.perC1 }, category: 'availability' });
+      const t = new FakeTransport();
+      expect(await go(t)).toMatchObject({ accepted: 1 });
+      const want = render('slots_published_consultant', { ...args, period_start: T(args.period_start) } as never, { language: 'en', form: 'slash' });
+      expect(t.sent[0]!.title).toBe(want.title);
+      expect(t.sent[0]!.body).toBe(want.body);
+      expect(t.sent[0]!.data).toEqual({ notification_id: nid, target_kind: 'period', target_id: w.perC1, branch_id: w.b.branchId });
+    });
+
+    it('two-branch receptionist: "{name}: " in the recipient\'s language; the Hebrew name when there is no English one', async () => {
+      const { rec, notice } = await twoBranchReceptionist();
+      await owner`update app.branches set name_en = 'Prefix Branch EN' where id = ${w.b.branchId}::uuid`;
+      const n = await names();
+      expect(n.en).toBe('Prefix Branch EN');
+      const args = ARGS();
+
+      await owner`update app.app_accounts set preferred_language = 'en', form_of_address = null where id = ${rec.accountId}::uuid`;
+      const nid = await notice();
+      const t = new FakeTransport();
+      expect(await go(t)).toMatchObject({ accepted: 1 });
+      const wantEn = render('slots_published_consultant', { ...args, period_start: T(args.period_start) } as never, { language: 'en', form: 'slash' });
+      expect(t.sent[0]!.title).toBe(`Prefix Branch EN: ${wantEn.title}`);
+      expect(t.sent[0]!.body).toBe(wantEn.body);
+      expect(t.sent[0]!.data).toEqual({ notification_id: nid, target_kind: 'period', target_id: w.perC1, branch_id: w.b.branchId });
+
+      // Hebrew recipient: the Hebrew name
+      await owner`update app.app_accounts set preferred_language = 'he', form_of_address = 'masculine' where id = ${rec.accountId}::uuid`;
+      await notice();
+      expect(await go(t)).toMatchObject({ accepted: 1 });
+      const wantHe = render('slots_published_consultant', { ...args, period_start: T(args.period_start) } as never, { language: 'he', form: 'masculine' });
+      expect(t.sent[1]!.title).toBe(`${n.he}: ${wantHe.title}`);
+      expect(t.sent[1]!.body).toBe(wantHe.body);
+
+      // English recipient of a branch with no English name: the Hebrew name
+      await owner`update app.branches set name_en = null where id = ${w.b.branchId}::uuid`;
+      await owner`update app.app_accounts set preferred_language = 'en', form_of_address = null where id = ${rec.accountId}::uuid`;
+      await notice();
+      expect(await go(t)).toMatchObject({ accepted: 1 });
+      expect(t.sent[2]!.title).toBe(`${n.he}: ${wantEn.title}`);
+    });
   });
 
   it('provider lock reminder is suppressed once the period is published (period_locked)', async () => {
