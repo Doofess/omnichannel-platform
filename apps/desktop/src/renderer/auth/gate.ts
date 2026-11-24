@@ -11,7 +11,7 @@ export type DesktopRoute = 'sign-in' | 'loading' | 'pending' | 'staff-only' | 's
  *
  * Windows lists staff branches only. With none usable the person is `staff-only` (a role at the build's branch) or
  * `pending`. A chosen branch that is not usable (any more) counts as none chosen. With none chosen the chooser shows
- * when `asked` (the Settings row) or when every sign-in would choose (two or more usable branches, `fresh`); with one
+ * when `asked` (the Settings row, or the branch in use ended) or when every sign-in would choose (two or more usable branches, `fresh`); with one
  * usable branch the screen stays `loading` while the automatic choice runs.
  */
 export function desktopRoute(s: {

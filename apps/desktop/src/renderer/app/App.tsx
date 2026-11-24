@@ -273,7 +273,7 @@ type GateState = {
   /** The branch this session works in; null until one is chosen. */
   branchId: string | null;
   lastBranchId: string | null;
-  /** The Switch branch row was used: the chooser shows with the current branch preselected. */
+  /** The Switch branch row was used (the chooser shows with the current branch preselected), or the branch in use ended. */
   asked: boolean;
   onChosen: (branchId: string) => void;
   onSwitch: () => void;
@@ -342,8 +342,8 @@ function Gate({ g }: { g: GateState }) {
       if (!me || !g.accountId) break;
       const options = branchOptions(me, { staffOnly: true });
       const entry = branchEntry(options, { lastBranchId: g.lastBranchId, fallbackBranchId: bridge.branch.pilotBranchId, fresh: true });
-      // From Settings the current branch is preselected; after sign-in the last-used one, else the build's, else the first.
-      const preselect = g.asked ? g.branchId : entry.kind === 'choose' ? entry.preselect : null;
+      // From Settings the current branch is preselected; after sign-in or a branch that ended, the last-used one, else the build's, else the first usable.
+      const preselect = g.asked && g.branchId !== null ? g.branchId : entry.kind === 'choose' ? entry.preselect : null;
       screen = (
         <BranchChooser
           options={options}
@@ -440,7 +440,8 @@ function Root() {
     () =>
       bridge.branch.onEnded(() => {
         setBranchId(null);
-        setAsked(false);
+        // The person is asked even when one usable branch is left: they see why the branch ended and pick where to go on.
+        setAsked(true);
         clearBranchQueries(queryClient);
         setRefreshing(true);
         void queryClient.refetchQueries({ queryKey: ['me'] }).finally(() => setRefreshing(false));

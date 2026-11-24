@@ -401,6 +401,31 @@ describe('branch chooser', () => {
     expect((row(host, 'b2') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('branchEnded with one usable branch left shows the chooser and enters nothing by itself', async () => {
+    const two = [branchEntry('b1', 'Landmark'), branchEntry('b2', 'Herzliya')];
+    const { host, auth, branch, state, end, onChooser, inApp } = await chooserApp(two);
+    await onChooser();
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    expect(branch.choose.mock.calls.map((c) => c[0])).toEqual(['b1']);
+    // A manager signed the person out of the branch in use; one usable branch is left. The person is told and picks it.
+    state.branches = [branchEntry('b1', 'Landmark', { signed_out: true }), two[1]!];
+    await end('branch_signed_out');
+    await vi.waitFor(async () => {
+      await flush(1);
+      if (host.querySelector('nav') !== null || row(host, 'b2') === null) throw new Error('not on the chooser yet');
+    });
+    await flush(5);
+    expect(host.querySelector('nav')).toBeNull();
+    expect(branch.choose.mock.calls.map((c) => c[0])).toEqual(['b1']);
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(row(host, 'b1')?.textContent).toContain('You were signed out of this branch');
+    expect(row(host, 'b2')?.getAttribute('aria-pressed')).toBe('true');
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    expect(branch.choose).toHaveBeenLastCalledWith('b2');
+  });
+
   it('Switch branch opens the chooser with the current branch preselected; Continue keeps it', async () => {
     const { host, call, branch, onChooser, inApp } = await chooserApp([branchEntry('b1', 'Landmark'), branchEntry('b2', 'Herzliya')]);
     await onChooser();
