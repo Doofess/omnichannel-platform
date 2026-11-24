@@ -13,4 +13,6 @@ Not switched on, by usage (2026-11-04). The user level (claude-setup) enables on
 - dbhub: read the local database with `psql` or the pg-lsp hover;
 - chrome-devtools, hookify, mattpocock-skills.
 
+GitHub goes through the `gh` CLI only (user, 2026-11-24): issues, pull requests, reviews, checks and API calls (`gh api`). The official GitHub plugin and its MCP server (`github@claude-plugins-official`) stay off: `.claude/settings.json` sets it to `false` by name, and no GitHub server goes into `.mcp.json`. If GitHub MCP tools ever appear in a session, do not use them; say so and use `gh`.
+
 Switch a plugin on here only when this project will use it.
