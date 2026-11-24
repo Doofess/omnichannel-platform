@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { createApiClient, type ApiClientOptions } from '@omni/api-client';
-import { defaultRole, rolesAt, STAFF_ORDER } from '@omni/client-core/roles';
+import type { Me } from '@omni/api-contract';
+import { branchOptions, defaultRole, rolesAt, STAFF_ORDER } from '@omni/client-core/roles';
 import type {
+  BranchEndReason,
   BridgeResult,
   DeskState,
   DeskTicket,
@@ -62,6 +64,12 @@ export interface AuthDeps {
   /** Turns image bytes into a small data URL, or null when they are not an image. */
   photoToDataUrl?: (bytes: Uint8Array) => string | null;
   emitSessionEnded(reason: SessionEndReason): void;
+  /** The branch in use ended but the session stays: the person has another usable staff branch. */
+  emitBranchEnded(reason: BranchEndReason): void;
+  /** A branch was chosen for the session (after the tile was written). */
+  onBranchChosen?(branchId: string): void;
+  /** The branch in use was left because it ended; the session stays with no branch chosen. */
+  onBranchLeft?(): void;
   /** The session is fully signed in (WhatsApp code verified, or a quick sign-in finished). */
   onSignedIn?(): void;
   /** Any signed-in session ended or was replaced. */
@@ -90,6 +98,13 @@ export interface AuthService {
    * opens. A wrong PIN reports `attemptsLeft`; `DESKTOP_CODE_REQUIRED` and `PIN_NOT_SET` pass through untouched.
    */
   pinSignIn(accountId: string, pin: string): Promise<BridgeResult<null>>;
+  /**
+   * Chooses the branch this session works in. It must be a usable staff branch in `/me`; a refused choice keeps the
+   * session: 403 BRANCH_SIGNED_OUT, STAFF_ACCESS_OFF, or STAFF_GRANT_REQUIRED for a branch that is not listed.
+   */
+  chooseBranch(branchId: string): Promise<BridgeResult<null>>;
+  /** The branch the signed-in session works in; null until one is chosen. */
+  branch(): string | null;
   /** Sets the PIN of the signed-in person. The PIN is never kept here. */
   setPin(pin: string): Promise<BridgeResult<null>>;
   /** Changes the PIN with the current one. A wrong current PIN is a problem, never the end of the session. */
@@ -117,6 +132,14 @@ interface Session {
   idle: IdleMonitor;
   unsubscribe: () => void;
   ending: boolean;
+  /** The branch this session works in: null after every sign-in until one is chosen. */
+  branchId: string | null;
+  /** The tile's last-used branch, read when the tile is named; it names the "code required" mark before a choice. */
+  lastBranchId: string | null;
+  /** The `/me` read without the wrapper's checks, for the branch checks themselves. */
+  readMe: ApiClient['me'];
+  /** The branch check that is running; a second refusal during it joins it. */
+  resolving: Promise<void> | null;
 }
 
 /** Runs `fn` and resolves when it settles or when `ms` pass, whichever is first. Never rejects. */
@@ -155,11 +178,16 @@ export function createAuthService(deps: AuthDeps): AuthService {
   let current: Session | null = null;
   let teardowns: Promise<unknown> = Promise.resolve();
   /**
-   * People a manager signed out of this branch since this PC last proved them with a WhatsApp code. Memory only: the
-   * server decides (a PIN session still shows `signed_out`), so a restart costs one more PIN try that ends at once and
-   * sets the mark again. While set, the PIN is not sent: the PIN screen leads on to the code step.
+   * `${accountId}|${branchId}` of each branch a manager signed a person out of since this PC last proved them with a
+   * WhatsApp code. Memory only: the server decides (a PIN session still shows `signed_out`), so a restart costs one
+   * more PIN try that ends at once and sets the mark again. While the mark of the tile's branch is set, the PIN is not
+   * sent: the PIN screen leads on to the code step. A PIN never clears a mark; a code, reception or a quick code does.
    */
   const codeRequired = new Set<string>();
+  const markOf = (accountId: string, branchId: string) => `${accountId}|${branchId}`;
+  const clearMarks = (accountId: string) => {
+    for (const key of [...codeRequired]) if (key.startsWith(`${accountId}|`)) codeRequired.delete(key);
+  };
 
   const apiOptions = (overrides: Partial<ApiClientOptions>): ApiClientOptions => ({
     baseUrl: config.apiUrl,
@@ -174,7 +202,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
 
   // ---- session lifecycle ------------------------------------------------------------------------------------
 
-  function establish(supabase: SupabaseLike, session: SessionLike, phone: string | null = null): Session {
+  /** `proved`: a WhatsApp code, reception or a quick code was proved for this session (a PIN proves nothing new). */
+  function establish(supabase: SupabaseLike, session: SessionLike, phone: string | null, opts: { proved: boolean }): Session {
     const previous = current;
     const s = {
       supabase,
@@ -182,7 +211,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
       phone,
       accessToken: session.access_token,
       ending: false,
-    } as Session;
+      branchId: null,
+      lastBranchId: null,
+      resolving: null,
+    } as unknown as Session;
     s.api = createApiClient(
       apiOptions({
         getAccessToken: async () => {
@@ -191,22 +223,33 @@ export function createAuthService(deps: AuthDeps): AuthService {
         },
         onProblem: (p) => {
           if (p.status === 401 && p.code === 'SESSION_REVOKED') void endSession(s, 'revoked');
-          // D499: the person's access to the branch in use is off. Only the session ends; the PC's PIN and device stay.
-          if (p.status === 403 && p.code === 'STAFF_ACCESS_OFF') void endSession(s, 'access_off');
-          // S03: a manager signed this person out of the branch in use. Only the session ends; the device, the PIN and the tile stay.
-          if (p.status === 403 && p.code === 'BRANCH_SIGNED_OUT') void endSession(s, 'branch_signed_out');
+          // D499: access to a branch is off. S03: a manager signed this person out of a branch. The answer does not say
+          // which branch, so branchGone reads /me: the session ends only when no usable staff branch is left (the device,
+          // the PIN and the tile stay), and a late answer about a branch left before changes nothing.
+          if (p.status === 403 && p.code === 'STAFF_ACCESS_OFF') void branchGone(s, 'access_off');
+          if (p.status === 403 && p.code === 'BRANCH_SIGNED_OUT') void branchGone(s, 'branch_signed_out');
         },
       }),
     );
-    // A /me read that flags the branch in use as off ends the session the same way (sign-in, unlock and every refresh read it).
+    // A /me read that flags the branch in use as off ends it the same way (sign-in, unlock and every refresh read it).
     // Windows has no member side, so an off entry always means no way in here.
     const readMe = s.api.me;
+    s.readMe = readMe;
     s.api.me = async (...args) => {
       const m = await readMe(...args);
-      const here = m.branches.find((b) => b.branch_id === config.pilotBranchId);
-      // Access off wins over a sign-out of the branch (the server answers the same way).
-      if (here?.staff_access_off === true) void endSession(s, 'access_off');
-      else if (here?.signed_out === true) void endSession(s, 'branch_signed_out');
+      if (s.branchId !== null) {
+        const here = m.branches.find((b) => b.branch_id === s.branchId);
+        // Access off wins over a sign-out of the branch (the server answers the same way).
+        if (here?.staff_access_off === true) void branchGone(s, 'access_off');
+        else if (here?.signed_out === true) void branchGone(s, 'branch_signed_out');
+      } else {
+        // No branch chosen yet: the session ends only when no usable staff branch is left and a listed one is off or signed out.
+        const options = branchOptions(m, { staffOnly: true });
+        if (!options.some((o) => o.state === 'usable')) {
+          if (options.some((o) => o.state === 'access_off')) void endSession(s, 'access_off');
+          else if (options.some((o) => o.state === 'signed_out')) void endSession(s, 'branch_signed_out');
+        }
+      }
       return m;
     };
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
@@ -223,9 +266,9 @@ export function createAuthService(deps: AuthDeps): AuthService {
       onExpire: () => void endSession(s, 'idle'),
     });
     current = s;
-    // A new session comes from a code, reception or the PIN. The PIN is never tried while the mark is set, so here a code
-    // was proved: the mark goes. The replaced session below is already ending, so a late answer of it cannot set it again.
-    codeRequired.delete(s.accountId);
+    // A code, reception or a quick code was proved: the account's marks go. A PIN proves nothing new and leaves them. The
+    // replaced session below is already ending, so a late answer of it cannot set one again.
+    if (opts.proved) clearMarks(s.accountId);
     // A second sign-in replaces the first one: its server session is closed without telling the renderer.
     if (previous) {
       void teardown(previous, true);
@@ -261,9 +304,49 @@ export function createAuthService(deps: AuthDeps): AuthService {
     return work;
   }
 
+  /**
+   * A refusal or a `/me` flag says the branch in use is gone (`access_off` or `branch_signed_out`). The session's own
+   * branch is read again first: when it is usable there, this was a late answer about a branch left before and nothing
+   * changes. When another usable staff branch exists the session stays with no branch chosen and the renderer is told;
+   * otherwise, or when the read fails, the session ends.
+   */
+  function branchGone(s: Session, reason: BranchEndReason): Promise<void> {
+    if (s.ending) return Promise.resolve();
+    // Refusals of the re-read itself, and of other calls meanwhile, join the check that is running.
+    if (s.resolving) return s.resolving;
+    const run: Promise<void> = (async () => {
+      let me: Me;
+      try {
+        me = await s.readMe();
+      } catch {
+        if (!s.ending) void endSession(s, reason);
+        return;
+      }
+      if (s.ending) return;
+      const usable = branchOptions(me, { staffOnly: true })
+        .filter((o) => o.state === 'usable')
+        .map((o) => o.branchId);
+      if (s.branchId !== null && usable.includes(s.branchId)) return;
+      if (usable.length === 0) {
+        void endSession(s, reason);
+        return;
+      }
+      // With no branch chosen there is nothing to leave.
+      if (s.branchId === null) return;
+      s.branchId = null;
+      deps.onBranchLeft?.();
+      deps.emitBranchEnded(reason);
+    })().finally(() => {
+      if (s.resolving === run) s.resolving = null;
+    });
+    s.resolving = run;
+    return run;
+  }
+
   function endSession(s: Session, reason: SessionEndReason): Promise<void> {
     if (s.ending) return Promise.resolve();
-    if (reason === 'branch_signed_out') codeRequired.add(s.accountId);
+    // The branch the person was in, else the tile's last one, else the build's: the one this PC's PIN would open.
+    if (reason === 'branch_signed_out') codeRequired.add(markOf(s.accountId, s.branchId ?? s.lastBranchId ?? config.pilotBranchId));
     const work = teardown(s, reason !== 'revoked');
     deps.onSignedOut?.();
     deps.emitSessionEnded(reason);
@@ -306,10 +389,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
     displayName: string;
     photoDataUrl: string | null;
     complete: boolean;
-    /** The pilot branch's names: null with no role there, undefined when the read failed (the record keeps its own). */
+    /** The branch's names: null with no role there, undefined when the read failed (the record keeps its own). */
     branchNameHe?: string | null | undefined;
     branchNameEn?: string | null | undefined;
-    /** The staff roles at the pilot branch and the person's form of address; undefined when the read failed (D457). */
+    /** The staff roles at the branch and the person's form of address; undefined when the read failed (D457). */
     staffRoles?: string[] | undefined;
     formOfAddress?: RememberedUser['formOfAddress'] | undefined;
   };
@@ -326,13 +409,13 @@ export function createAuthService(deps: AuthDeps): AuthService {
   type BranchNames = { branchNameHe?: string | null; branchNameEn?: string | null };
 
   /**
-   * The pilot branch's Hebrew and English names from the public branch page; a blank name is null. A failed read, or
+   * The branch's Hebrew and English names from the public branch page; a blank name is null. A failed read, or
    * none within [BRANCH_CAP_MS], gives no names, so the record keeps its own. Never rejects.
    */
-  async function branchNamesOf(s: Session): Promise<BranchNames> {
+  async function branchNamesOf(s: Session, branchId: string): Promise<BranchNames> {
     const read = async (): Promise<BranchNames> => {
       try {
-        const branch = await s.api.publicBranch(config.pilotBranchId);
+        const branch = await s.api.publicBranch(branchId);
         const clean = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
         return { branchNameHe: clean(branch.name_he), branchNameEn: clean(branch.name_en) };
       } catch (error) {
@@ -351,7 +434,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
     }
   }
 
-  async function profileOf(s: Session): Promise<Profile> {
+  /** The tile's profile as it reads at `branchId`: the names and roles there, the person's name and photo. */
+  async function profileOf(s: Session, branchId: string): Promise<Profile> {
     let me: Awaited<ReturnType<Session['api']['me']>>;
     try {
       me = await s.api.me();
@@ -360,7 +444,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
       return { displayName: maskedPhone(s.phone), photoDataUrl: null, complete: false };
     }
     const fallback = { displayName: maskedPhone(s.phone ?? me.verified_phone_e164), photoDataUrl: null, complete: true };
-    const held = rolesAt(me, config.pilotBranchId);
+    const held = rolesAt(me, branchId);
     const role = defaultRole(held);
     const who = {
       staffRoles: STAFF_ORDER.filter((r) => held.includes(r)) as string[],
@@ -369,11 +453,11 @@ export function createAuthService(deps: AuthDeps): AuthService {
     if (!role) return { ...fallback, branchNameHe: null, branchNameEn: null, ...who };
     // Read beside the card and the photo: it adds no wait when the branch page answers first, but a branch page slower
     // than the card and photo holds the sign-in for up to BRANCH_CAP_MS.
-    const namesRead = branchNamesOf(s);
+    const namesRead = branchNamesOf(s, branchId);
     // The branch entry names the staff member even when the card cannot be read.
-    const branchName = me.branches.find((b) => b.branch_id === config.pilotBranchId)?.staff_display_name;
+    const branchName = me.branches.find((b) => b.branch_id === branchId)?.staff_display_name;
     try {
-      const card = await s.api.myCard(config.pilotBranchId, role);
+      const card = await s.api.myCard(branchId, role);
       let photoDataUrl: string | null = null;
       let complete = true;
       if (card.photo && !card.photo_hidden) {
@@ -449,7 +533,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
         logFailure('could not remember this PC', error);
       }
     }
-    const started = await startSession(tokens, phone);
+    // A code or a reception approval proves the person: the account's marks go.
+    const started = await startSession(tokens, phone, true);
     if ('ok' in started) return started;
     if (device) await renameTile(started, accountId, device);
     if (wanted && !wanted()) {
@@ -464,6 +549,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
   async function startSession(
     tokens: { access_token: string; refresh_token: string },
     phone: string | null,
+    proved: boolean,
   ): Promise<Session | BridgeResult<never>> {
     const supabase = deps.createSupabase(config.supabaseUrl, config.supabasePublishableKey, SUPABASE_CLIENT_OPTIONS);
     const abandon = () => void supabase.auth.stopAutoRefresh().catch(() => {});
@@ -481,7 +567,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
         abandon();
         return { ok: false, auth: 'no_session' };
       }
-      s = establish(supabase, data.session, phone);
+      s = establish(supabase, data.session, phone, { proved });
     } catch (error) {
       abandon();
       logFailure('sign-in could not start the session', error);
@@ -504,10 +590,12 @@ export function createAuthService(deps: AuthDeps): AuthService {
     mode: 'placeholder' | 'refresh' = 'placeholder',
   ): Promise<void> {
     try {
-      const profile = await profileOf(s);
+      // The tile names the branch the person last worked in; the session's own branch wins once one is chosen.
+      const kept = (await remembered.list()).find((u) => u.accountId === accountId);
+      s.lastBranchId = kept?.lastBranchId ?? null;
+      const profile = await profileOf(s, s.branchId ?? s.lastBranchId ?? config.pilotBranchId);
       if (mode === 'refresh' && !profile.complete) {
         // A partial read keeps the stored name and photo but still writes what it did read (undefined keeps the stored value).
-        const kept = (await remembered.list()).find((u) => u.accountId === accountId);
         if (!kept) return;
         await remembered.upsert(
           { accountId, ...stored(profile), displayName: kept.displayName, photoDataUrl: kept.photoDataUrl },
@@ -710,7 +798,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
           abandon();
           return { ok: false, auth: 'no_session' };
         }
-        const started = establish(supabase, data.session);
+        const started = establish(supabase, data.session, null, { proved: true });
         deps.onSignedIn?.();
         // Like the PIN sign-in: the tile follows the profile once the session is open (never fails the sign-in).
         await renameTile(started, accountId, { device_token: quick.device_token, expires_at: quick.device_expires_at }, 'refresh');
@@ -725,8 +813,11 @@ export function createAuthService(deps: AuthDeps): AuthService {
     async pinSignIn(accountId, pin) {
       const token = await remembered.token(accountId).catch(() => null);
       if (!token) return problemResult(401, 'DESKTOP_DEVICE_UNKNOWN');
-      // S03: signed out of the branch, so this PC needs a new WhatsApp code first; the PIN stays and is not sent.
-      if (codeRequired.has(accountId)) return problemResult(403, 'BRANCH_SIGNED_OUT');
+      // S03: signed out of the tile's branch (the last one worked in, else the build's), so this PC needs a new WhatsApp
+      // code first; the PIN stays and is not sent. A mark for another branch does not stop it.
+      const tileBranch = (await remembered.list().catch(() => [])).find((u) => u.accountId === accountId)?.lastBranchId;
+      const mark = markOf(accountId, tileBranch ?? config.pilotBranchId);
+      if (codeRequired.has(mark)) return problemResult(403, 'BRANCH_SIGNED_OUT');
       const r = await toBridgeResult(() => anonymous.desktopPinSession(token, pin));
       if (!r.ok) {
         await dropIfUnknown(accountId, r);
@@ -741,14 +832,46 @@ export function createAuthService(deps: AuthDeps): AuthService {
       } catch (error) {
         logFailure('could not store the rotated device token', error);
       }
-      const started = await startSession({ access_token: r.data.access_token, refresh_token: r.data.refresh_token }, null);
+      const started = await startSession({ access_token: r.data.access_token, refresh_token: r.data.refresh_token }, null, false);
       if ('ok' in started) return started;
       await renameTile(started, accountId, issued, 'refresh');
       // The profile read showed the sign-out and ended the session already (the end event is out): the PIN screen gets the
       // refusal, so it leads on to the code step instead of opening a session that is gone.
-      if (codeRequired.has(accountId)) return problemResult(403, 'BRANCH_SIGNED_OUT');
+      if (codeRequired.has(mark)) return problemResult(403, 'BRANCH_SIGNED_OUT');
       return { ok: true, data: null };
     },
+
+    async chooseBranch(branchId) {
+      const s = current;
+      if (!s) return unauthenticated();
+      const read = await toBridgeResult(() => s.api.me());
+      if (!read.ok) return read;
+      // The session was replaced or ended while /me was out: the choice belongs to nobody.
+      if (s.ending || current !== s) return unauthenticated();
+      const option = branchOptions(read.data, { staffOnly: true }).find((o) => o.branchId === branchId);
+      if (!option) return problemResult(403, 'STAFF_GRANT_REQUIRED');
+      if (option.state === 'signed_out') return problemResult(403, 'BRANCH_SIGNED_OUT');
+      if (option.state === 'access_off') return problemResult(403, 'STAFF_ACCESS_OFF');
+      s.branchId = branchId;
+      s.lastBranchId = branchId;
+      // The tile follows the branch: its last-used branch, that branch's names and the staff roles held there. Best effort.
+      try {
+        const names = await branchNamesOf(s, branchId);
+        await remembered.setBranch(s.accountId, {
+          lastBranchId: branchId,
+          ...names,
+          staffRoles: STAFF_ORDER.filter((r) => option.roles.includes(r)) as string[],
+        });
+      } catch (error) {
+        logFailure('could not remember the chosen branch', error);
+      }
+      if (s.ending || current !== s) return unauthenticated();
+      // Another choice or a branch end came in while the tile was written: that one decides.
+      if (s.branchId === branchId) deps.onBranchChosen?.(branchId);
+      return { ok: true, data: null };
+    },
+
+    branch: () => current?.branchId ?? null,
 
     async setPin(pin) {
       const s = current;

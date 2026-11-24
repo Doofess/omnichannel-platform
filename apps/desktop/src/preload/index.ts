@@ -1,16 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { CHANNELS, type DesktopBridge, type SessionEndReason, type TitleBarTheme, type UpdateStatus } from '../shared/bridge';
+import { CHANNELS, type BranchEndReason, type DesktopBridge, type SessionEndReason, type TitleBarTheme, type UpdateStatus } from '../shared/bridge';
 
 const VERSION_ARG = '--desktop-app-version=';
 const appVersion = process.argv.find((a) => a.startsWith(VERSION_ARG))?.slice(VERSION_ARG.length) ?? '0.0.0';
 
 const arg = (prefix: string): string => process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length) ?? '';
-const branch = { pilotBranchId: arg('--desktop-pilot-branch-id=') };
 
 const ACTIVITY_THROTTLE_MS = 5000;
 let lastActivityPing = 0;
 
 const REASONS: readonly string[] = ['signed_out', 'idle', 'revoked', 'access_off', 'branch_signed_out'] satisfies SessionEndReason[];
+const BRANCH_REASONS: readonly string[] = ['access_off', 'branch_signed_out'] satisfies BranchEndReason[];
 
 /** Subscribes to a main-to-renderer event. The IPC event object (and its `sender`) is never passed on. */
 function subscribe<T>(channel: string, accept: (payload: unknown) => payload is T, cb: (payload: T) => void): () => void {
@@ -30,7 +30,12 @@ const invoke = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(chann
 
 const bridge: DesktopBridge = {
   appVersion,
-  branch,
+  branch: {
+    pilotBranchId: arg('--desktop-pilot-branch-id='),
+    choose: (branchId) => invoke(CHANNELS.branchChoose, branchId),
+    onEnded: (cb) =>
+      subscribe(CHANNELS.branchEnded, (p): p is BranchEndReason => typeof p === 'string' && BRANCH_REASONS.includes(p), cb),
+  },
   window: {
     platform: 'win32',
     setTitleBarTheme: (theme: TitleBarTheme) => ipcRenderer.invoke(CHANNELS.windowSetTitleBarTheme, theme),

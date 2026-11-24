@@ -23,6 +23,8 @@ export const CHANNELS = Object.freeze({
   authSetPin: 'desktop:auth:setPin',
   authChangePin: 'desktop:auth:changePin',
   authSessionEnded: 'desktop:auth:sessionEnded',
+  branchChoose: 'desktop:branch:choose',
+  branchEnded: 'desktop:branch:ended',
   apiCall: 'desktop:api:call',
   settingsIdleMinutes: 'desktop:settings:idleMinutes',
   settingsSetIdleMinutes: 'desktop:settings:setIdleMinutes',
@@ -199,10 +201,19 @@ export type RememberedUser = {
   staffRoles: string[];
   /** The person's own form of address, which words their role on the tile (D457). */
   formOfAddress: 'masculine' | 'feminine' | 'prefer_not_to_say' | null;
+  /** The branch this person last worked in on this PC; null for an old record or one that never chose. */
+  lastBranchId: string | null;
 };
 
 /** `branch_signed_out`: a manager signed this person out of the branch; this PC keeps the tile, but the next sign-in needs a WhatsApp code. */
 export type SessionEndReason = 'signed_out' | 'idle' | 'revoked' | 'access_off' | 'branch_signed_out';
+
+/**
+ * Why the branch in use ended while the session stays open (the person has another usable staff branch): the renderer
+ * goes back to the branch chooser. `access_off`: staff access to it was switched off. `branch_signed_out`: a manager
+ * signed this session out of it.
+ */
+export type BranchEndReason = 'access_off' | 'branch_signed_out';
 
 /** A WhatsApp code challenge. `resendAfter` and `expiresAt` are ISO 8601 instants; `expiresAt` is set for the phone sign-in code (D498). */
 export type DesktopChallenge = { challengeId: string; resendAfter: string; expiresAt?: string };
@@ -262,7 +273,16 @@ export interface UpdateStatus {
 export interface DesktopBridge {
   appVersion: string;
   /** The build-time branch id. It is not a secret and is fixed for the life of the window. */
-  branch: { pilotBranchId: string };
+  branch: {
+    pilotBranchId: string;
+    /**
+     * Sets the branch this session works in; it must be a usable staff branch of the signed-in person. Refusals keep
+     * the session: 403 BRANCH_SIGNED_OUT, STAFF_ACCESS_OFF or STAFF_GRANT_REQUIRED.
+     */
+    choose(branchId: string): Promise<BridgeResult<null>>;
+    /** Fires when the branch in use ended but the session stays (see BranchEndReason). */
+    onEnded(cb: (reason: BranchEndReason) => void): () => void;
+  };
   window: {
     platform: 'win32';
     setTitleBarTheme(theme: TitleBarTheme): Promise<void>;

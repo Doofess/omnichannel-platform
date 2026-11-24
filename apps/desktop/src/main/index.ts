@@ -136,6 +136,10 @@ if (!app.requestSingleInstanceLock()) {
       createSupabase: (url, key, options) => createClient(url, key, options),
       photoToDataUrl: shrinkPhoto,
       emitSessionEnded: (reason) => send(CHANNELS.authSessionEnded, reason),
+      emitBranchEnded: (reason) => send(CHANNELS.branchEnded, reason),
+      // The poller follows the chosen branch: it starts at the choice and stops when the branch is left.
+      onBranchChosen: () => inbox?.branchChosen(),
+      onBranchLeft: () => inbox?.signedOut(),
       onSignedIn: () => {
         inbox?.signedIn();
         void updates?.check();
@@ -193,7 +197,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     inbox = createInboxService({
       getClient: () => service.client(),
-      branchId: config.pilotBranchId,
+      branchId: () => service.branch(),
       show: toaster,
       closeToasts: () => toaster.closeAll(),
     });
@@ -207,7 +211,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     upload = createMediaUpload({
       storageOrigin: new URL(config.supabaseUrl).origin,
-      branchId: config.pilotBranchId,
+      branchId: () => service.branch() ?? config.pilotBranchId,
       fetch: (...a) => globalThis.fetch(...a),
       getClient: () => service.client(),
       pickFile: async (kind) => {

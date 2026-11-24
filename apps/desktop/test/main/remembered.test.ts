@@ -227,3 +227,54 @@ describe('remembered store staff roles and form of address', () => {
     expect(await store.list()).toMatchObject([{ staffRoles: [], formOfAddress: null }]);
   });
 });
+
+describe('remembered store last branch', () => {
+  it('an entry without lastBranchId loads with null', async () => {
+    const store = open();
+    await store.upsert(user(1), 'token-1', inDays(30));
+    const file = join(dir, 'remembered.bin');
+    const raw = JSON.parse(await fakeCrypto.decrypt(readFileSync(file)));
+    for (const u of raw.users) delete u.lastBranchId;
+    writeFileSync(file, await fakeCrypto.encrypt(JSON.stringify(raw)));
+    expect(await open().list()).toMatchObject([{ accountId: 'acct-1', lastBranchId: null }]);
+    // A value of the wrong type reads as null too, and never costs the person their quick sign-in.
+    for (const u of raw.users) u.lastBranchId = 7;
+    writeFileSync(file, await fakeCrypto.encrypt(JSON.stringify(raw)));
+    expect(await open().list()).toMatchObject([{ accountId: 'acct-1', lastBranchId: null }]);
+    expect(await open().token('acct-1')).toBe('token-1');
+  });
+
+  it('setBranch writes the branch, names and roles and keeps token, expiry and order', async () => {
+    const store = open();
+    clock = NOW + 1000;
+    await store.upsert(user(1), 'token-1', inDays(30));
+    clock = NOW + 2000;
+    await store.upsert(user(2), 'token-2', inDays(10));
+    await store.setBranch('acct-1', { lastBranchId: 'branch-b', branchNameHe: 'ב', branchNameEn: 'B', staffRoles: ['manager', 'trainer'] });
+    const list = await store.list();
+    expect(list.map((u) => u.accountId)).toEqual(['acct-2', 'acct-1']);
+    expect(list[1]).toMatchObject({ lastBranchId: 'branch-b', branchNameHe: 'ב', branchNameEn: 'B', staffRoles: ['manager', 'trainer'], lastUsedAt: iso(NOW + 1000) });
+    expect(await store.token('acct-1')).toBe('token-1');
+    // The expiry did not move: 11 days on, acct-2 (10 days) is gone and acct-1 (30 days) stays.
+    clock = NOW + 11 * DAY;
+    expect((await store.list()).map((u) => u.accountId)).toEqual(['acct-1']);
+    // Without names or roles, only the branch changes.
+    await store.setBranch('acct-1', { lastBranchId: 'branch-c' });
+    expect(await store.list()).toMatchObject([{ lastBranchId: 'branch-c', branchNameHe: 'ב', branchNameEn: 'B', staffRoles: ['manager', 'trainer'] }]);
+    // An account that is not remembered gets nothing.
+    await store.setBranch('nobody', { lastBranchId: 'branch-x' });
+    expect((await store.list()).map((u) => u.accountId)).toEqual(['acct-1']);
+  });
+
+  it('upsert keeps lastBranchId when undefined', async () => {
+    const store = open();
+    await store.upsert(user(1), 'token-1', inDays(30));
+    await store.setBranch('acct-1', { lastBranchId: 'branch-b' });
+    await store.upsert(user(1), 'token-1b', inDays(30));
+    expect(await store.list()).toMatchObject([{ lastBranchId: 'branch-b' }]);
+    await store.upsert({ ...user(1), lastBranchId: null }, 'token-1c', inDays(30));
+    expect(await store.list()).toMatchObject([{ lastBranchId: null }]);
+    await store.upsert({ ...user(1), lastBranchId: 'branch-c' }, 'token-1d', inDays(30));
+    expect(await store.list()).toMatchObject([{ lastBranchId: 'branch-c' }]);
+  });
+});
