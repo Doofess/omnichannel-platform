@@ -33,11 +33,24 @@
 --     sales/history, tours/load, the rest of staff/admin). No policy and no view names the six. app_operator (member import)
 --     inherits the app_api column set through SET LOCAL ROLE and reads staff only through definer import functions.
 --
--- A new column on app.staff_members needs its own GRANT SELECT (column) ON app.staff_members TO app_api, or every staff read
--- as app_api fails with 42501. The privilege test reads every column of the table and expects exactly the six to be
--- unreadable, so a column added without a decision fails loudly.
+-- A column added to app.staff_members later is unreadable to app_api until it gets its own GRANT SELECT (column) ON
+-- app.staff_members TO app_api, so the statements that name it (and any whole-row read) fail with 42501. The privilege test
+-- reads every column of the table and expects exactly the six to be unreadable, so a column added without a decision fails
+-- loudly.
 --
--- Safe to run again: REVOKE and GRANT are idempotent and the function is CREATE OR REPLACE.
+--   3. app.audit_log keeps the birth date too: updateStaffDetails writes gender and birth_date, before and after, into the
+--      before_redacted and after_redacted JSON of a `staff.details` row, and the SELECT policy audit_log_select admits the
+--      whole manager family (app.actor_has_role('manager')), the fitness manager included, who holds no staff.admin (D467).
+--      The policy is replaced with the same condition plus one: a `staff.details` row is visible only when the acting role
+--      holds staff.admin. Rows of every other action, the organization and branch conditions, the manager-family condition and
+--      the INSERT policy are as before. The staff audit actions checked: staff.details (birth_date: covered); staff.create
+--      (state, roles, staff_number), staff.roles (roles), staff.names (the two names), staff.access_on and staff.access_off
+--      (access), staff.linked, account.sessions_revoked and the account recovery and desk actions (no personal detail): none
+--      holds the email, home address or birth date, so none is covered. app.set_my_details and app.set_my_contact write no
+--      audit row. A future action that stores one of the six needs to be added to the condition.
+--
+-- Safe to run again: REVOKE and GRANT are idempotent, the function is CREATE OR REPLACE and the policy is dropped and
+-- created again.
 
 -- 1. The column grant ------------------------------------------------------------------------------------------------------
 REVOKE SELECT ON app.staff_members FROM app_api;
@@ -62,3 +75,9 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION app.staff_admin_contacts() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.staff_admin_contacts() TO app_api;
+
+-- 3. The audit rows of a staff member's details ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS audit_log_select ON app.audit_log;
+CREATE POLICY audit_log_select ON app.audit_log FOR SELECT TO app_api
+  USING (organization_id = app.ctx_org() AND branch_id = app.ctx_branch() AND (SELECT app.actor_has_role('manager'))
+         AND (action <> 'staff.details' OR (SELECT app.actor_can('staff.admin'))));

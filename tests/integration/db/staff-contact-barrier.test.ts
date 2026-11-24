@@ -252,3 +252,86 @@ describe('own values', () => {
     expect((row?.['home_address'] as { street: string }).street).toBe('דיזנגוף');
   });
 });
+
+/**
+ * The audit rows of a staff member's details hold the birth date (updateStaffDetails writes gender and birth_date before and
+ * after). app.audit_log's SELECT policy admits the whole manager family, so without its own condition the fitness manager,
+ * who does not hold staff.admin (D467), would read the date there. staff.names holds no personal detail and stays readable.
+ */
+describe('the audit trail of staff details', () => {
+  const BIRTH = '1990-06-07';
+
+  // The statements of updateStaffDetails and its audit() helper, as app_api in the actor's context.
+  async function changeBirthDate(br: Branch, actor: Actor, staffId: string, birth: string): Promise<void> {
+    await asApi(ctxOf(br, actor), async (tx) => {
+      await tx`update app.staff_members set birth_date = ${birth}::date where id = ${staffId}`;
+      await tx`
+        insert into app.audit_log
+          (organization_id, branch_id, subject_kind, subject_id, action, actor_user_id, actor_staff_id, actor_role,
+           actor_session_id, before_redacted, after_redacted)
+        values (${br.orgId}, ${br.branchId}, 'staff', ${staffId}, 'staff.details', app.ctx_account(), ${actor.staffId!},
+                ${actor.role}, app.ctx_session(),
+                ${JSON.stringify({ gender: null, birth_date: '1991-02-03' })}::text::jsonb,
+                ${JSON.stringify({ gender: null, birth_date: birth })}::text::jsonb)`;
+    });
+  }
+
+  async function writeNames(br: Branch, actor: Actor, staffId: string): Promise<void> {
+    await asApi(ctxOf(br, actor), (tx) => tx`
+      insert into app.audit_log
+        (organization_id, branch_id, subject_kind, subject_id, action, actor_user_id, actor_staff_id, actor_role,
+         actor_session_id, before_redacted, after_redacted)
+      values (${br.orgId}, ${br.branchId}, 'staff', ${staffId}, 'staff.names', app.ctx_account(), ${actor.staffId!},
+              ${actor.role}, app.ctx_session(),
+              '{"name_he":null,"name_en":"Old"}'::jsonb, '{"name_he":null,"name_en":"New"}'::jsonb)`);
+  }
+
+  const readAudit = (br: Branch, actor: Actor, staffId: string, action: string) =>
+    asApi(ctxOf(br, actor), (tx) => tx`
+      select action, after_redacted->>'birth_date' as birth from app.audit_log
+       where subject_id = ${staffId} and action = ${action}`);
+
+  beforeAll(async () => {
+    await changeBirthDate(w.b, w.manager, w.trainer.staffId!, BIRTH);
+    await writeNames(w.b, w.manager, w.trainer.staffId!);
+    await changeBirthDate(w.other, w.otherManager, w.foreign.staffId!, '1993-04-06');
+    await writeNames(w.other, w.otherManager, w.foreign.staffId!);
+  });
+
+  it('a fitness manager, a trainer, a consultant, a receptionist and a member read no staff.details row', async () => {
+    for (const a of [w.fitness, w.trainer, w.consultant, w.receptionist, w.member]) {
+      expect(await readAudit(w.b, a, w.trainer.staffId!, 'staff.details')).toEqual([]);
+    }
+  });
+
+  it('the manager and a vice manager read the row with the birth date in it', async () => {
+    for (const a of [w.manager, w.vice]) {
+      expect(await readAudit(w.b, a, w.trainer.staffId!, 'staff.details')).toEqual([
+        { action: 'staff.details', birth: BIRTH },
+      ]);
+    }
+  });
+
+  it('a row of another action stays readable by the fitness manager', async () => {
+    expect(await readAudit(w.b, w.fitness, w.trainer.staffId!, 'staff.names')).toEqual([
+      { action: 'staff.names', birth: null },
+    ]);
+    expect(await readAudit(w.b, w.manager, w.trainer.staffId!, 'staff.names')).toHaveLength(1);
+    for (const a of [w.trainer, w.consultant, w.receptionist, w.member]) {
+      expect(await readAudit(w.b, a, w.trainer.staffId!, 'staff.names')).toEqual([]);
+    }
+  });
+
+  it('the organization and branch conditions are unchanged', async () => {
+    for (const action of ['staff.details', 'staff.names']) {
+      // Another organization's manager reads nothing of this branch, and its own rows are visible to it only.
+      expect(await readAudit(w.other, w.otherManager, w.trainer.staffId!, action)).toEqual([]);
+      expect(await readAudit(w.b, w.manager, w.foreign.staffId!, action)).toEqual([]);
+      expect(await readAudit(w.b2, w.manager2, w.trainer.staffId!, action)).toEqual([]);
+    }
+    expect(await readAudit(w.other, w.otherManager, w.foreign.staffId!, 'staff.details')).toEqual([
+      { action: 'staff.details', birth: '1993-04-06' },
+    ]);
+    expect(await readAudit(w.other, w.otherManager, w.foreign.staffId!, 'staff.names')).toHaveLength(1);
+  });
+});
