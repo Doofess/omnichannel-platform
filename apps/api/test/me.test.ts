@@ -231,7 +231,22 @@ describe('GET /me', () => {
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;
     const data = await me(await actorToken(s));
-    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }], staff_access_off: false, branch_name_he: expect.any(String), signed_out: false }]);
+    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }], staff_phone_ok: true, staff_access_off: false, branch_name_he: expect.any(String), signed_out: false }]);
+  });
+
+  it('a staff entry carries staff_phone_ok', async () => {
+    const b = await seedBranch();
+    const s = await seedStaffActor(b, 'trainer');
+    const token = await actorToken(s);
+    const entry = async () => ((await me(token))['branches'] as Record<string, unknown>[]).find((e) => e['branch_id'] === b.branchId)!;
+    expect((await entry())['staff_phone_ok']).toBe(true);
+    // the staff row's phone no longer matches the account's verified phone
+    await owner`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${s.staffId!}`;
+    expect((await entry())['staff_phone_ok']).toBe(false);
+    // a member-only entry has no staff_phone_ok
+    const m = await seedMemberActor(b);
+    const mine = ((await me(await actorToken(m)))['branches'] as Record<string, unknown>[])[0]!;
+    expect(mine).not.toHaveProperty('staff_phone_ok');
   });
 
   it('/me lists the signed-out branch with signed_out true and both names; signed_out is false without a marker', async () => {

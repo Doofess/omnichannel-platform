@@ -8,6 +8,7 @@ import {
   seedBranch,
   seedBranchIn,
   seedMember,
+  seedStaffActor,
   seedVerifiedActor,
   type Actor,
   type Branch,
@@ -260,5 +261,43 @@ describe('POST /me/admission-checks', () => {
     );
     expect(seen.map((r) => r.id)).toEqual([m.memberId]);
     expect(seen.map((r) => r.id)).not.toContain(other.memberId);
+  });
+
+  // S03 part 2: the lookup of a staff member's client cards runs after the admission answer is settled
+  async function meBranches(token: string): Promise<{ branch_id: string; admission?: string; member_id?: string }[]> {
+    const res = await app.request('/api/v1/me', { headers: { authorization: `Bearer ${token}` } });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { data: { branches: { branch_id: string; admission?: string; member_id?: string }[] } }).data.branches;
+  }
+
+  it("a staff member's client card in another branch is bound at the check", async () => {
+    const a = await seedBranch();
+    const b = await seedBranchIn(a.orgId);
+    const person = await seedStaffActor(a, 'trainer');
+    const token = await tokenFor(person);
+    const card = await listed(b, person.phone!);
+
+    const res = await check(token, { branch_id: a.branchId });
+    expect(res.status).toBe(200);
+    // the answer for the branch asked about keeps its shape: this phone is not a client of A
+    expect(((await res.json()) as Body).data).toEqual({ state: 'pending', branch_whatsapp_url: 'https://wa.me/972500000001' });
+
+    const branches = await meBranches(token);
+    const other = branches.find((e) => e.branch_id === b.branchId);
+    expect(other).toMatchObject({ admission: 'admitted', member_id: card.memberId });
+    expect(branches.find((e) => e.branch_id === a.branchId)?.member_id).toBeUndefined(); // the asked branch stays as it was
+  });
+
+  it('a member with no staff role: no other branch is bound', async () => {
+    const a = await seedBranch();
+    const b = await seedBranchIn(a.orgId);
+    const phone = randomPhone();
+    await listed(a, phone);
+    await listed(b, phone);
+    const u = await user(phone);
+    const res = await check(u.token, { branch_id: a.branchId });
+    expect(((await res.json()) as Body).data?.state).toBe('admitted');
+    const [n] = await owner`select count(*)::int as n from app.member_auth_bindings where account_id = ${u.accountId} and branch_id = ${b.branchId}`;
+    expect(n?.['n']).toBe(0);
   });
 });

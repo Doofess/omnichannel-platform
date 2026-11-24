@@ -1,0 +1,591 @@
+[
+  {
+    "name": "staff_phone_ok absent reads as ok",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [
+            "manager"
+          ],
+          "admission": "admitted",
+          "staff_id": "s1",
+          "branch_name_he": "א",
+          "branch_name_en": "A"
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [
+          "member",
+          "manager"
+        ],
+        "state": "usable"
+      }
+    ]
+  },
+  {
+    "name": "staff_phone_ok false drops the staff roles, the member part stays",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [
+            "trainer"
+          ],
+          "admission": "admitted",
+          "staff_id": "s1",
+          "staff_phone_ok": false
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [
+          "member"
+        ],
+        "state": "usable"
+      }
+    ]
+  },
+  {
+    "name": "staff_phone_ok false with staffOnly leaves nothing, so the row is not listed",
+    "staffOnly": true,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [
+            "trainer"
+          ],
+          "admission": "admitted",
+          "staff_id": "s1",
+          "staff_phone_ok": false
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": []
+  },
+  {
+    "name": "staff_phone_ok true keeps the staff roles",
+    "staffOnly": true,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [
+            "trainer"
+          ],
+          "staff_id": "s1",
+          "staff_phone_ok": true
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [
+          "trainer"
+        ],
+        "state": "usable"
+      }
+    ]
+  },
+  {
+    "name": "access off with an admitted member part is usable as member",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [],
+          "admission": "admitted",
+          "staff_access_off": true,
+          "staff_id": "s1"
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [
+          "member"
+        ],
+        "state": "usable"
+      }
+    ]
+  },
+  {
+    "name": "access off with an admitted member part is access_off when staffOnly",
+    "staffOnly": true,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [],
+          "admission": "admitted",
+          "staff_access_off": true,
+          "staff_id": "s1"
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [],
+        "state": "access_off"
+      }
+    ]
+  },
+  {
+    "name": "access off alone is access_off",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [],
+          "staff_access_off": true,
+          "staff_id": "s1"
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [],
+        "state": "access_off"
+      }
+    ]
+  },
+  {
+    "name": "a pending-only entry is not listed",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [],
+          "admission": "pending"
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": []
+  },
+  {
+    "name": "a revoked-only entry is not listed",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [],
+          "admission": "revoked"
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": []
+  },
+  {
+    "name": "a signed-out entry keeps its roles and is signed_out",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [
+            "receptionist"
+          ],
+          "admission": "admitted",
+          "staff_id": "s1",
+          "signed_out": true
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [
+          "member",
+          "receptionist"
+        ],
+        "state": "signed_out"
+      }
+    ]
+  },
+  {
+    "name": "signed_out false is usable",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [
+            "consultant"
+          ],
+          "staff_id": "s1",
+          "signed_out": false
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [
+          "consultant"
+        ],
+        "state": "usable"
+      }
+    ]
+  },
+  {
+    "name": "an inactive member is usable",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [],
+          "admission": "admitted",
+          "member_id": "m1",
+          "member_active": false
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [
+          "member"
+        ],
+        "state": "usable"
+      }
+    ]
+  },
+  {
+    "name": "staffOnly drops member-only rows",
+    "staffOnly": true,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [],
+          "admission": "admitted",
+          "member_id": "m1"
+        },
+        {
+          "branch_id": "b2",
+          "staff_roles": [
+            "trainer"
+          ],
+          "staff_id": "s1"
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b2",
+        "roles": [
+          "trainer"
+        ],
+        "state": "usable"
+      }
+    ]
+  },
+  {
+    "name": "staffOnly drops the member role from a mixed row",
+    "staffOnly": true,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [
+            "manager",
+            "trainer"
+          ],
+          "admission": "admitted",
+          "staff_id": "s1"
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [
+          "manager",
+          "trainer"
+        ],
+        "state": "usable"
+      }
+    ]
+  },
+  {
+    "name": "staff roles are listed in STAFF_ORDER-known order as sent, unknown ones dropped",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [
+            "trainer",
+            "bogus",
+            "manager"
+          ],
+          "staff_id": "s1"
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b1",
+        "roles": [
+          "trainer",
+          "manager"
+        ],
+        "state": "usable"
+      }
+    ]
+  },
+  {
+    "name": "mixed states are ordered usable, signed_out, access_off, each group in branch order",
+    "staffOnly": false,
+    "me": {
+      "account_id": "a1",
+      "account_version": 1,
+      "language": "he",
+      "profile_completion_required": false,
+      "verified_phone_e164": "+972500000001",
+      "branches": [
+        {
+          "branch_id": "b1",
+          "staff_roles": [],
+          "staff_access_off": true,
+          "staff_id": "s1"
+        },
+        {
+          "branch_id": "b2",
+          "staff_roles": [
+            "trainer"
+          ],
+          "staff_id": "s1",
+          "signed_out": true
+        },
+        {
+          "branch_id": "b3",
+          "staff_roles": [],
+          "admission": "admitted"
+        },
+        {
+          "branch_id": "b4",
+          "staff_roles": [],
+          "admission": "pending"
+        },
+        {
+          "branch_id": "b5",
+          "staff_roles": [],
+          "staff_access_off": true,
+          "staff_id": "s2"
+        },
+        {
+          "branch_id": "b6",
+          "staff_roles": [
+            "manager"
+          ],
+          "staff_id": "s3",
+          "signed_out": true
+        },
+        {
+          "branch_id": "b7",
+          "staff_roles": [
+            "receptionist"
+          ],
+          "staff_id": "s4"
+        }
+      ],
+      "capabilities": [],
+      "passkey_enrollment_available": false,
+      "pin_set": false,
+      "details": null
+    },
+    "expected": [
+      {
+        "branchId": "b3",
+        "roles": [
+          "member"
+        ],
+        "state": "usable"
+      },
+      {
+        "branchId": "b7",
+        "roles": [
+          "receptionist"
+        ],
+        "state": "usable"
+      },
+      {
+        "branchId": "b2",
+        "roles": [
+          "trainer"
+        ],
+        "state": "signed_out"
+      },
+      {
+        "branchId": "b6",
+        "roles": [
+          "manager"
+        ],
+        "state": "signed_out"
+      },
+      {
+        "branchId": "b1",
+        "roles": [],
+        "state": "access_off"
+      },
+      {
+        "branchId": "b5",
+        "roles": [],
+        "state": "access_off"
+      }
+    ]
+  }
+]

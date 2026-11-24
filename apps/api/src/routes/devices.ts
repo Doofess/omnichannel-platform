@@ -69,15 +69,16 @@ async function registerDevice(
       current === undefined
         ? await tx.execute<DeviceRow>(sql`
             insert into app.device_push_tokens
-              (account_id, installation_id, platform, transport, token_ciphertext, token_fingerprint, permission_state)
+              (account_id, installation_id, platform, transport, token_ciphertext, token_fingerprint, permission_state, session_id)
             values (app.ctx_account(), ${installation}::uuid, ${body.platform}, ${body.transport},
-                    decode(${hex(sealed)}, 'hex'), decode(${hex(fingerprint)}, 'hex'), ${body.permission_state})
+                    decode(${hex(sealed)}, 'hex'), decode(${hex(fingerprint)}, 'hex'), ${body.permission_state},
+                    app.ctx_session())
             returning id, state, version::int as version`)
         : await tx.execute<DeviceRow>(sql`
             update app.device_push_tokens
             set platform = ${body.platform}, token_ciphertext = decode(${hex(sealed)}, 'hex'),
                 token_fingerprint = decode(${hex(fingerprint)}, 'hex'), permission_state = ${body.permission_state},
-                last_seen_at = now()
+                session_id = app.ctx_session(), last_seen_at = now()
             where id = ${current.id}::uuid
             returning id, state, version::int as version`);
     const row = rows[0];

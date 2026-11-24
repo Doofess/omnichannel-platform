@@ -11012,6 +11012,9 @@
           "staff_access_off": {
             "type": "boolean"
           },
+          "staff_phone_ok": {
+            "type": "boolean"
+          },
           "branch_name_he": {
             "type": "string"
           },

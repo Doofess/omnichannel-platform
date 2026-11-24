@@ -63,6 +63,14 @@ export function admissionRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
       }
       if (admission === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
 
+      // S03 part 2: with the answer settled, find the staff member's client cards in the other branches of their
+      // organizations. A savepoint of its own, so a failure here cannot change or fail the answer; the count is not returned.
+      try {
+        await tx.transaction((sp) => sp.execute(sql`select app.admit_staff_client_branches()`));
+      } catch {
+        // the lookup is a convenience; the next sign-in's check tries again
+      }
+
       const wa = admission.branch_whatsapp_phone_e164;
       const data: Record<string, unknown> = { state: admission.state };
       if (admission.state === 'admitted' && admission.member_id !== undefined) {

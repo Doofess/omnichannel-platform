@@ -133,6 +133,19 @@ describe('account routes', () => {
     for (const role of s.data.branches[0]?.staff_roles ?? []) expect(STAFF_ROLES).toContain(role);
   });
 
+  it('MeBranch parses with and without staff_phone_ok', async () => {
+    const base = { branch_id: randomUUID(), staff_roles: ['trainer'], staff_id: randomUUID() };
+    expect(MeBranch.parse(base).staff_phone_ok).toBeUndefined();
+    expect(MeBranch.parse({ ...base, staff_phone_ok: true }).staff_phone_ok).toBe(true);
+    expect(MeBranch.parse({ ...base, staff_phone_ok: false }).staff_phone_ok).toBe(false);
+    expect(MeBranch.safeParse({ ...base, staff_phone_ok: 'yes' }).success).toBe(false);
+    // the live /me of a staff member carries it, and the strict schema accepts it
+    const b = await seedBranch();
+    const staff = await seedStaffActor(b, 'manager', { write: true });
+    const s = await parsed(await send('GET', '/me', await tokenFor(staff)), 200, Ok(MeStrict));
+    expect(s.data.branches[0]?.staff_phone_ok).toBe(true);
+  });
+
   it('PATCH /me/preferences', async () => {
     const u = await seedVerifiedActor();
     const token = await tokenFor(u);
