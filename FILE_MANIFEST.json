@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 56364,
-      "sha256": "e59d81dacb2208eaa877ba2fb8ad09189ab8dca1576b5c9a2292b6b116b377c5"
+      "bytes": 56817,
+      "sha256": "798e6c3addc18c63b53e370364639ab4b694bdf99c25b8ccfcbcf84f8a6ee522"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 98320,
-      "sha256": "0e495bff4248b01d4376d518ef5ed4dc6e331298ffec02ef85bdbfd8c207ef71"
+      "bytes": 104516,
+      "sha256": "6b1a0cd01480524d1be67500ea7dc1451fb02f95ea36ab89de8ee8df1413e69a"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -635,8 +635,8 @@
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
-      "bytes": 22178,
-      "sha256": "bd6949d168668d120a7dc47c5b8a26e148c082d0a2ad6def947a2d8200e553ab"
+      "bytes": 23202,
+      "sha256": "b71ac985e1b5dd5627976a583bfa5fd10abfd2a72493a72be0ce886d69351b4e"
     },
     {
       "path": "docs/pilot/BENCHMARKS.md",
@@ -685,8 +685,8 @@
     },
     {
       "path": "docs/pilot/SCREEN_JOURNEYS.md",
-      "bytes": 23991,
-      "sha256": "b100b2552fd24405daf36c9def86fed35dcb529c54b95601d22c002699c27af5"
+      "bytes": 25182,
+      "sha256": "bcf286ec0f4b2b222f8c67dc151276df72b3818d13d9f717d7df857e7cc22963"
     },
     {
       "path": "docs/pilot/SMS_AND_SIGNIN_RESEARCH.md",
