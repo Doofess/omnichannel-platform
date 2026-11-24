@@ -157,6 +157,25 @@ describe('card editor', () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it('a stored photo has no Remove; a picked one can be dropped back to the stored one', async () => {
+    const host = mount(card({ photo: ref('photo') }));
+    expect(host.querySelector('[data-testid="photo-remove"]')).toBeNull();
+    await chooseFor(host, 'Photo');
+    expect(host.querySelector('[data-testid="photo-remove"]')).not.toBeNull();
+    await click(host.querySelector('[data-testid="photo-remove"]'));
+    expect(host.querySelector('[data-testid="photo-preview"]')).toBeNull();
+    expect(host.querySelector('[data-testid="photo-remove"]')).toBeNull();
+    expect(saveButton(host).disabled).toBe(true);
+  });
+
+  it('a stored background can still be removed and sends background_media_id null', async () => {
+    const host = mount(card({ background: ref('bg') }));
+    await click(host.querySelector('[data-testid="background-remove"]'));
+    await click(saveButton(host));
+    await flush(6);
+    expect(calls('saveCard')[0]!.slice(1, 5)).toEqual(['b1', 'S1', { expected_version: 3, background_media_id: null }, 'trainer']);
+  });
+
   it('a failed upload keeps the chosen photo and sends no saveCard', async () => {
     media.upload.mockResolvedValueOnce({ ok: false, problem: { status: 502, code: 'UPLOAD_FAILED', fieldErrors: [] } });
     const host = mount(card());

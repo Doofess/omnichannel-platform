@@ -437,6 +437,76 @@ describe('staff details form', () => {
   });
 });
 
+describe('staff details form, photo required (D505)', () => {
+  const needsPhoto: MyDetails = { ...empty, missing: ['photo'] };
+  const order = () => call.mock.calls.map((c) => c[0]).filter((n) => ['myCard', 'saveCard', 'putMyDetails'].includes(n));
+  const chooseFile = (host: HTMLElement) => click(buttonByText(host.querySelector('[role="group"]') as HTMLElement, 'Choose file'));
+
+  it('stars the photo when missing lists it, with no Optional line under it', async () => {
+    const host = mount(needsPhoto);
+    await flush();
+    expect(host.querySelector('[data-testid="details-photo"] .field-required')).not.toBeNull();
+    expect(host.querySelector('[data-testid="details-photo"]')!.textContent).not.toContain('Optional');
+  });
+
+  it('photo in missing and none chosen: details.required at the photo and no call', async () => {
+    const host = mount(needsPhoto);
+    await flush();
+    await fillAll(host);
+    await click(save(host));
+    expect(byId(host, 'details-photo-error').textContent).toBe('This field is required.');
+    expect(calls('putMyDetails')).toHaveLength(0);
+    expect(calls('saveCard')).toHaveLength(0);
+    expect(media.upload).not.toHaveBeenCalled();
+  });
+
+  it('photo in missing: upload, saveCard, then putMyDetails, in that order', async () => {
+    const host = mount(needsPhoto);
+    await flush();
+    await fillAll(host);
+    await chooseFile(host);
+    await click(save(host));
+    await flush();
+    const seq = order();
+    expect(seq.indexOf('saveCard')).toBeGreaterThan(-1);
+    expect(seq.indexOf('saveCard')).toBeLessThan(seq.indexOf('putMyDetails'));
+    expect(media.upload).toHaveBeenCalledTimes(1);
+    expect(calls('saveCard')[0]!.slice(1, 4)).toEqual(['b1', 'S1', { photo_media_id: 'id-tok-photo', expected_version: 3 }]);
+    expect(calls('putMyDetails')).toHaveLength(1);
+    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['me'] });
+  });
+
+  it('a failed saveCard shows its failure and sends no putMyDetails', async () => {
+    const host = mount(needsPhoto, { saveCard: () => problem('FORBIDDEN', 403) });
+    await flush();
+    await fillAll(host);
+    await chooseFile(host);
+    await click(save(host));
+    await flush();
+    expect(host.textContent).toContain('You are not allowed to do this.');
+    expect(calls('putMyDetails')).toHaveLength(0);
+  });
+
+  it('a putMyDetails failure after the photo saved: the retry uploads once and calls saveCard once in all', async () => {
+    let n = 0;
+    const host = mount(needsPhoto, {
+      putMyDetails: (b: unknown) => (++n === 1 ? problem('INTERNAL_ERROR', 500) : { account_version: 8, details: { ...needsPhoto, ...(b as object) } }),
+    });
+    await flush();
+    await fillAll(host);
+    await chooseFile(host);
+    await click(save(host));
+    await flush();
+    expect(calls('putMyDetails')).toHaveLength(1);
+    await click(save(host));
+    await flush();
+    expect(media.upload).toHaveBeenCalledTimes(1);
+    expect(calls('saveCard')).toHaveLength(1);
+    expect(calls('putMyDetails')).toHaveLength(2);
+    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['me'] });
+  });
+});
+
 describe('staff details form required marks (D503)', () => {
   const MARKED = ['details-name-he', 'details-name-en', 'details-birth-date', 'details-email'];
 

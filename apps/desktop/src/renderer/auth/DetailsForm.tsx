@@ -14,10 +14,11 @@ import { NAME_MAX } from '@omni/api-contract';
 import { PROFILE_LIMITS } from '@omni/booking-domain/profile';
 import { formFor, t as translate, type StringKey } from '@omni/strings';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PreparedRef } from '../../shared/bridge';
 import { addressErrors, bodyOf, draftOf, withExactCity, type AddressDraft, type AddressErrors } from '../account/address';
 import { useLocalities } from '../account/useLocalities';
+import type { Failure } from '../app/failure';
 import { useBridge, useLocale } from '../app/Providers';
 import { CertificateEditor } from '../branch/CertificateEditor';
 import { useCardSave } from '../branch/useCardSave';
@@ -27,7 +28,7 @@ import { FileDrop } from '../ui/FileDrop';
 import { HomeAddressFields } from '../ui/HomeAddressFields';
 import { RequiredMark } from '../ui/RequiredMark';
 import { TextField } from '../ui/TextField';
-import { useUpload } from '../ui/useUpload';
+import { useMediaFailureText, useUpload } from '../ui/useUpload';
 import { AuthCard } from './AuthCard';
 import { isFailure, problemCode, useFailureText, useIdempotentCall, useSingleFlight } from './support';
 import './details.css';
@@ -39,7 +40,7 @@ const GENDER_KEY: Record<Gender, StringKey> = {
   prefer_not_to_say: 'gender.preferNotToSay',
 };
 
-type Errors = Partial<Record<'names' | 'name_he' | 'name_en' | 'gender' | 'birth_date' | 'email', StringKey>>;
+type Errors = Partial<Record<'names' | 'name_he' | 'name_en' | 'gender' | 'birth_date' | 'email' | 'photo', StringKey>>;
 type Phase = 'form' | 'photo-failed';
 
 /**
@@ -53,6 +54,7 @@ export function DetailsForm({ me }: { me: Me }) {
   const bridge = useBridge();
   const queryClient = useQueryClient();
   const failureText = useFailureText();
+  const mediaFailureText = useMediaFailureText();
   const call = useIdempotentCall();
   const { pending, run } = useSingleFlight();
 
@@ -73,6 +75,11 @@ export function DetailsForm({ me }: { me: Me }) {
   const [addressErrs, setAddressErrs] = useState<AddressErrors>({});
   const list = useLocalities();
   const [photo, setPhoto] = useState<PreparedRef | null>(null);
+  // The server lists `photo` in `missing` exactly while it would refuse the form for it (D505): the photo is then required
+  // and goes onto the card before the details.
+  const [photoRequired, setPhotoRequired] = useState(details?.missing.includes('photo') === true);
+  // What the current pick uploaded and whether the card holds it, so a retry neither uploads nor saves it again.
+  const sentPhoto = useRef<{ token: string; mediaId?: string; saved: boolean } | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>('form');
@@ -97,10 +104,12 @@ export function DetailsForm({ me }: { me: Me }) {
 
   const choosePhoto = (ref: PreparedRef) => {
     if (photo) void bridge.media.discard(photo.token);
+    sentPhoto.current = null;
     setPhoto(ref);
   };
   const dropPhoto = () => {
     if (photo) void bridge.media.discard(photo.token);
+    sentPhoto.current = null;
     setPhoto(null);
   };
 
@@ -125,6 +134,7 @@ export function DetailsForm({ me }: { me: Me }) {
       else if (birth.trim() === '') found.birth_date = 'details.required';
       else if (!isBirthDate(birth, today)) found.birth_date = 'details.birthDateInvalid';
     }
+    if (photoRequired && !photo) found.photo = 'details.required';
     if (email.trim() === '') found.email = 'details.required';
     else if (!isEmail(email)) found.email = 'details.emailInvalid';
     // Text typed in the city field and not picked is resolved when it names one city exactly; the address is optional (D507).
@@ -147,25 +157,32 @@ export function DetailsForm({ me }: { me: Me }) {
 
   const finish = () => void queryClient.invalidateQueries({ queryKey: ['me'] });
 
-  /** The photo goes to the person's own card, after the details are saved; a failure here never undoes them. */
-  async function savePhoto(): Promise<boolean> {
-    if (!photo || !role) return true;
+  /**
+   * The photo goes to the person's own card. Null when it is saved or there is nothing to save, otherwise the failure
+   * text. A pick that was uploaded or saved is not sent again.
+   */
+  async function savePhoto(): Promise<string | null> {
+    if (!photo || !role) return null;
+    if (sentPhoto.current?.saved) return null;
+    const sent = (sentPhoto.current ??= { token: photo.token, saved: false });
     try {
       const cardRead = await bridge.api.call('myCard', branchId, role);
-      if (isFailure(cardRead)) return false;
+      if (isFailure(cardRead)) return failureText(cardRead);
       const own = cardRead.data as StaffCard;
-      const mediaId = await upload(photo, 'staff_photo');
+      sent.mediaId ??= await upload(photo, 'staff_photo');
       const r = await bridge.api.call(
         'saveCard',
         branchId,
         own.staff_id,
-        { photo_media_id: mediaId, expected_version: own.version },
+        { photo_media_id: sent.mediaId, expected_version: own.version },
         role,
         { idempotencyKey: crypto.randomUUID() },
       );
-      return !isFailure(r);
-    } catch {
-      return false;
+      if (isFailure(r)) return failureText(r);
+      sent.saved = true;
+      return null;
+    } catch (e) {
+      return mediaFailureText(e as Failure);
     }
   }
 
@@ -173,6 +190,7 @@ export function DetailsForm({ me }: { me: Me }) {
   function adopt(fresh: Me['details']) {
     setDetails(fresh);
     const held = lockedIn(fresh);
+    setPhotoRequired((was) => was && fresh?.missing.includes('photo') === true);
     if (!fresh) return;
     if (held.includes('name_he')) setNameHe(fresh.name_he ?? '');
     if (held.includes('name_en')) setNameEn(fresh.name_en ?? '');
@@ -192,13 +210,18 @@ export function DetailsForm({ me }: { me: Me }) {
       setAddressErrs(checked.addressErrors);
       setAddress(checked.address);
       if (!checked.body) return;
+      if (photoRequired) {
+        const text = await savePhoto();
+        if (text !== null) return setFailure(text);
+        setPhotoRequired(false);
+      }
       let version = me.account_version;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const expected = version;
         const body: MyDetailsBody = { ...checked.body, expected_version: expected };
         const r = await call(`details:${JSON.stringify(body)}`, (key) => bridge.api.call('putMyDetails', body, { idempotencyKey: key }));
         if (!isFailure(r)) {
-          if (await savePhoto()) return finish();
+          if ((await savePhoto()) === null) return finish();
           return setPhase('photo-failed');
         }
         const code = problemCode(r);
@@ -259,12 +282,18 @@ export function DetailsForm({ me }: { me: Me }) {
             kind="photo"
             label={tf('cardEdit.photo')}
             disabled={pending}
+            required={photoRequired}
             current={
               photo?.thumbDataUrl ? <img className="dt-photo" data-testid="details-photo-preview" src={photo.thumbDataUrl} alt={tf('cardEdit.photo')} /> : null
             }
             onChosen={(c) => choosePhoto(c.file)}
           />
-          <p className="dt-help">{tf('details.optional')}</p>
+          {errors.photo ? (
+            <p className="field-error" data-testid="details-photo-error">
+              {tf(errors.photo)}
+            </p>
+          ) : null}
+          {photoRequired ? null : <p className="dt-help">{tf('details.optional')}</p>}
           {photo ? (
             <Button variant="quiet" disabled={pending} onClick={dropPhoto}>
               {tf('media.remove')}
