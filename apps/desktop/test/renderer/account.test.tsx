@@ -253,6 +253,28 @@ describe('settings page (D425, D426)', () => {
   });
 });
 
+describe('branch row', () => {
+  it('the Branch row shows the current branch and Switch branch when given', async () => {
+    install();
+    const onSwitch = vi.fn();
+    const host = mount('trainer', { branch: { name: 'Landmark TLV', onSwitch } });
+    await flush();
+    const row = host.querySelector('[data-testid="account-branch"]')!.parentElement!;
+    expect(row.className).toBe('account-group');
+    expect(row.textContent).toContain('Branch');
+    expect(row.textContent).toContain('Landmark TLV');
+    await click(host.querySelector('[data-testid="switch-branch"]'));
+    expect(onSwitch).toHaveBeenCalledTimes(1);
+  });
+
+  it('no row without it', async () => {
+    install();
+    const host = mount('trainer');
+    await flush();
+    expect(host.querySelector('[data-testid="switch-branch"]')).toBeNull();
+  });
+});
+
 describe('account page', () => {
   it('idle selector is read-only for a trainer', async () => {
     const { setIdleMinutes } = install();

@@ -74,7 +74,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   const [unread, setUnread] = useState(0);
   const branchId = bridge.branch.pilotBranchId;
   const roles = rolesAt(me, branchId);
-  const acting = useActingRole(roles, me.account_id);
+  const acting = useActingRole(roles, me.account_id, branchId, bridge.branch.pilotBranchId);
   const role = acting.role;
   // Without role_permissions (an older API) nobody may choose to return a workout.
   const actingPermissions = me.branches.find((b) => b.branch_id === branchId)?.role_permissions?.find((r) => r.role === role)?.permissions;

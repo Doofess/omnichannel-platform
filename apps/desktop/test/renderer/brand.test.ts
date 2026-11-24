@@ -52,8 +52,11 @@ describe('desktop brand', () => {
   it('a signed-in person with no role at the branch is gymbro, also on a PC that remembers golds (D459)', () => {
     window.localStorage.setItem(BRAND_KEY, 'golds');
     expect(brandOf({ me: { ...withRoles([]), branches: [] }, pilotBranchId: 'b1' })).toBe('gymbro');
-    expect(brandOf({ me: withRoles(['trainer']), pilotBranchId: 'b2' })).toBe('gymbro');
     expect(brandOf({ me: withRoles([], 'pending'), pilotBranchId: 'b1' })).toBe('gymbro');
+  });
+
+  it("staff of a non-build branch only gets Gold's", () => {
+    expect(brandOf({ me: withRoles(['trainer']), pilotBranchId: 'b2' })).toBe('golds');
   });
 
   it('with no me (signed out, or while me loads) the PC keeps its remembered look', () => {

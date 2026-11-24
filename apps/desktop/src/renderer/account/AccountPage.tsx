@@ -39,6 +39,8 @@ export interface AccountPageProps {
    * version conflict the page retries once with that Me's account_version.
    */
   onMeChanged: () => Promise<Me | null | void> | void;
+  /** The current branch's name and the switch to the chooser; without it the page shows no Branch row. */
+  branch?: { name: string | null; onSwitch: () => void };
 }
 
 const failureOfResult = (r: BridgeResult<unknown>): Failure => failureOf(r) ?? { kind: 'other' };
@@ -47,7 +49,7 @@ const failureOfResult = (r: BridgeResult<unknown>): Failure => failureOf(r) ?? {
 const THEME_ICONS: Record<ThemePreference, IconName> = { light: 'sun', dark: 'moon', system: 'desktop' };
 
 /** Name, acting role, phone, my details, role switch, PIN, idle time; then Display (appearance, language), the appointment colours and sign-out. */
-export function AccountPage({ me, branchId, displayName, acting, themePreference, onThemePreferenceChange, onMeChanged }: AccountPageProps) {
+export function AccountPage({ me, branchId, displayName, acting, themePreference, onThemePreferenceChange, onMeChanged, branch }: AccountPageProps) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
   const bridge = useBridge();
@@ -182,6 +184,16 @@ export function AccountPage({ me, branchId, displayName, acting, themePreference
           <bdi dir="ltr" className="account-phone">
             {formatPhone(phone)}
           </bdi>
+        </div>
+      ) : null}
+
+      {branch ? (
+        <div className="account-group">
+          <span className="account-label">{t('branch.title')}</span>
+          {branch.name ? <span data-testid="account-branch" dir="auto">{branch.name}</span> : null}
+          <Button data-testid="switch-branch" onClick={branch.onSwitch}>
+            {t('settings.switchBranch')}
+          </Button>
         </div>
       ) : null}
 
