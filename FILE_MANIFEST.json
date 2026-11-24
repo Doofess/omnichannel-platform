@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1032446,
-      "sha256": "96faaf3d0740e96548f0a3b4610d20b36d762b3c52e335744401a83f568a584c"
+      "bytes": 1034628,
+      "sha256": "615b01b17c693fcfd6410a4d05710d873e70d1833ea00a3ecdc709da4a02d2ef"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1490,8 +1490,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 40111,
-      "sha256": "b76fe9b6b9841fb4e14594a7f5fca0f45c566251e59fa4a67bd7fe58e16ebc6b"
+      "bytes": 40767,
+      "sha256": "1feafedbcb7f21fa7786f90beb78db4084e71df3212fd12cb976be705ac8c3aa"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",

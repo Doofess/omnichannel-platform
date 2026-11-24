@@ -72,6 +72,13 @@ export function MyDetails({
     setAddressErrs({});
     setErrors({});
   }
+  // The city's name is shown in the reader's language, so a language change starts the address draft again, as the phone app does.
+  const [seenLang, setSeenLang] = useState(lang);
+  if (seenLang !== lang) {
+    setSeenLang(lang);
+    setAddress(draftOf(details?.home_address, lang));
+    setAddressErrs({});
+  }
 
   if (!details) return null;
   const emailChanged = email.trim() !== (details.email ?? '');

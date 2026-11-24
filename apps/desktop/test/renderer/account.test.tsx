@@ -437,12 +437,15 @@ describe('account page', () => {
 
   describe('the drafts follow the stored details', () => {
     let setMe: (m: Me) => void = () => {};
+    let setLanguage: (l: 'he' | 'en') => void = () => {};
     /** The page with `me` held in state, so a test can change the stored details under the form like a re-read of `me` does. */
     function Harness({ first, changed }: { first: Me; changed?: () => Me | null }) {
       const [current, setCurrent] = useState(first);
+      const [language, setLang] = useState<'he' | 'en'>('en');
       setMe = setCurrent;
+      setLanguage = setLang;
       return (
-        <Providers me={{ language: 'en', form_of_address: 'feminine' }}>
+        <Providers me={{ language, form_of_address: 'feminine' }}>
           <AccountPage
             me={current}
             branchId="b1"
@@ -486,6 +489,17 @@ describe('account page', () => {
       await click(host.querySelector('[data-testid="account-details-save"]'));
       await flush();
       expect(field(host, 'account-city').value).toBe('Jerusalem');
+      expect(field(host, 'account-street').value).toBe('Dizengoff');
+    });
+
+    it('a picked city shows its name in the new language after the language changes', async () => {
+      install();
+      const host = render(<Harness first={me('trainer', { details })} />);
+      await flush();
+      expect(field(host, 'account-city').value).toBe(ADDRESS.city_en);
+      await act(async () => setLanguage('he'));
+      await flush();
+      expect(field(host, 'account-city').value).toBe(ADDRESS.city_he);
       expect(field(host, 'account-street').value).toBe('Dizengoff');
     });
 

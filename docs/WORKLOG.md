@@ -7642,3 +7642,32 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-address-fields`, commits `6dfaa001` to the handoff commit; the pull request number is in the next entry or on GitHub.
+
+## November 24, 2026 — Claude — PR #188, round 1 of the pre-merge review
+
+**Changed**
+- `apps/desktop/src/renderer/account/MyDetails.tsx`: a language change starts the address draft again, so a picked city shows its name in the new language, as the phone app does. `apps/desktop/test/renderer/account.test.tsx` has the test.
+- `packages/api-client/src/client.ts`: the comment of `observances` is back above it; the new `localities` line had been put between the two.
+
+**Decisions**
+- `/code-review high` of head `679ba98f`: six remarks, no bug. Fixed: the two above. Not changed, each for a reason read in the code:
+  - with two active staff rows holding different addresses, the API compares with the first row (`app.me_details`, `ORDER BY sm.id LIMIT 1`) and the write functions with every row, so an unchanged broken address is refused by the database: implementation note 4 under D507 records it, and no account has two such rows;
+  - `app.localities` has an integer key against the UUID rule of `.claude/rules/migrations.md`: the migration's header and implementation note 1 under D507 record the exception;
+  - Save pressed on a city retyped by hand that equals the stored one sends nothing: nothing needs saving; Windows writes the picked city back into the field and Save turns off, the phone app returns with the stored address intact;
+  - `failure ?? list.failure` in `DetailsForm.tsx` would hide the list's failure behind an empty `failure`: `failure` is only set from `useFailureText`, which never returns an empty text (`app/failure.ts`).
+
+**Not paired (D431)**
+- Nothing: the language change brings the Windows page in line with the phone app.
+
+**Verification**
+- Seen failing first: "a picked city shows its name in the new language after the language changes" (expected 'Tel Aviv - Yafo' to be the Hebrew name).
+- `pnpm typecheck` exit 0; `pnpm test:desktop`: 114 files, 1790 tests passed; `vitest run packages/api-client`: 91 passed. No phone, API or database code changed since the runs of the entry above.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review the new head, record, merge.
+
+**Commit or PR**
+- PR #188, branch `feat/staff-address-fields`.
