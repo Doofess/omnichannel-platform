@@ -267,6 +267,7 @@ describe('the names dialog on a staff row', () => {
     );
     await vi.waitFor(() => expect(host.querySelector('[data-staff="s2"]')).not.toBeNull());
     // The manager row outranks a vice manager: one names button only, on the trainer row.
+    await click(must(host.querySelector('[data-staff="s2"] [data-testid="staff-row-head"]'), 'head'));
     expect(host.querySelectorAll('[data-testid="staff-names"]')).toHaveLength(1);
     await click(id(host, 'staff-names'));
     await flush();
@@ -290,6 +291,7 @@ describe('the staff edit form (D467)', () => {
       </QueryClientProvider>,
     );
     await vi.waitFor(() => expect(host.querySelector('[data-staff="s2"]')).not.toBeNull());
+    await click(must(host.querySelector('[data-staff="s2"] [data-testid="staff-row-head"]'), 'head'));
     await click(id(host, 'staff-names'));
     await flush();
     return { host, call };

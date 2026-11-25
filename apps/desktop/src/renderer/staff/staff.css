@@ -29,21 +29,65 @@
   list-style: none;
 }
 .st-row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+/* The head is the whole row when closed: name lines on the start side, the round photo on the end side. */
+.st-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-m);
+  inline-size: 100%;
   padding: var(--space-s) var(--space-m);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--surface);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.st-head-button {
+  cursor: pointer;
+}
+.st-head-button:hover {
+  background: color-mix(in oklch, var(--text) 6%, transparent);
+}
+.st-head-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
 }
 .st-main {
   flex: 1;
   min-inline-size: 0;
 }
-.st-main p {
-  margin: 0;
+.st-main > span,
+.st-main > bdi {
+  display: block;
+}
+.st-photo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.st-photo img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+/* The open section: the row's controls, under a hairline, as word buttons and the access switch. */
+.st-open-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-s) var(--space-m);
+  border-block-start: 1px solid var(--border);
 }
 .st-name {
   font-weight: 600;
@@ -69,8 +113,9 @@
   display: flex;
   gap: var(--space-xs);
 }
-/* An inactive person (D499): the text is greyed, the switch keeps full strength so it can be turned back on; the tag is a grey pill. */
-.st-off .st-main {
+/* An inactive person (D499): the text and photo are greyed, the open section's switch keeps full strength so it can be turned back on; the tag is a grey pill. */
+.st-off .st-main,
+.st-off .st-photo {
   opacity: 0.6;
 }
 .st-off-tag {
@@ -123,7 +168,4 @@
 .st-name-row > .st-meta {
   flex: 1;
   min-inline-size: 0;
-}
-.st-name-row > .btn {
-  flex: none;
 }
