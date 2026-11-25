@@ -8018,3 +8018,33 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/role-icons`, PR #197.
+
+## November 25, 2026 — Claude — Staff start date in the chain (S04, D510)
+
+**Changed**
+- Database: `supabase/migrations/20261125000100_staff_started_on.sql` (`app.staff_members.started_on date` with `staff_members_started_on_check`; no column grant to `app_api`; `app.staff_admin_contacts()` dropped and created again with `started_on` as its fifth column, with its `REVOKE` and `GRANT EXECUTE`).
+- Contract: `packages/api-contract/src/details.ts` (`START_DATE_MIN`, `latestStartDate`, `isStartDate`), `src/staff.ts` (`started_on` last in `StaffRow`, `CreateStaffBody` and `UpdateStaffDetailsBody`), the generated `openapi.json` and Kotlin models, and the new `test/start-date.test.ts`.
+- API: `apps/api/src/staff/admin.ts` (`createStaff` takes today's date, validates, writes the date and its `staff.details` audit row, and fills in a blank date of a person who already is staff; `updateStaffDetails` writes it only when the body names it; `loadRows` reads it through the function), `routes/staff-admin.ts`.
+- Strings: `staff.startedOn`, `staff.startedOnMissing`, `staff.startedOnInvalid` in both catalogs and the generated Kotlin copy.
+- Windows: `ui/GenderBirthFields.tsx` (the birth date's input is now the shared `DateField`), `staff/StaffWindow.tsx`, `members/EditNamesDialog.tsx`, and their tests.
+- Phone: `ui/PersonDetails.kt` (`isStartDate`, the contract's rule), `ui/BirthDateField.kt` and `ui/BirthDatePicker.kt` (the range is a parameter), `staff/StaffWindowModel.kt`, `staff/StaffViews.kt`, `members/EditNamesModel.kt`, `members/EditNamesDialog.kt`, `members/GenderBirthFields.kt`, and their tests.
+- Docs: `DECISIONS.md` (D510 built, D466 revised by it, one implementation note), `DATABASE.md`, `API.md`, `PERMISSIONS.md`, `pilot/DATA_MODEL_AND_API.md`, `FRONTEND_PLAN.md`, `STATUS.md`, `pilot/MAP_BRAND_REQUESTS.md` (the user sent both brand requests today), the plan `docs/superpowers/plans/2026-11-25-staff-start-date.md`.
+
+**Decisions**
+- User decision D510 (2026-11-25, "Required when adding (Recommended)"). Everything else is Claude's ruling, listed as nine items in the implementation note "The staff start date (D510…)" of `DECISIONS.md`, to be confirmed by the user.
+- Outside this piece, by the user today: the Waze brand request form and the Google Partner Marketing Hub application (Google Maps only) were sent. Meta's business verification of the user's business is "in review" in Security Center (submitted 2026-11-07).
+
+**Verification**
+- Seen failing first: the database tests ("column \"started_on\" of relation \"staff_members\" does not exist", 17 tests), the API tests (13, for example "expected [ 'staff.create' ] to deeply equal [ 'staff.create', 'staff.details' ]"), the Windows tests (23, "field Start date: expected null not to be null") and the phone's (a compile failure on the new names). The contract's date test was written with its code; changing `START_DATE_MIN` to 1970 made 2 of its 12 tests fail, then it was restored.
+- `pnpm typecheck`: exit 0. `vitest --project db`: 95 files, 1871 passed. `pnpm test:api`: 117 files and 2218 tests passed, 2 files and 21 tests skipped (suites that skip by their own condition). `pnpm test`: 65 files, 1472 passed. `pnpm test:desktop`: 118 files, 1929 passed. `bash scripts/android-gate.sh`: exit 0, 2980 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- The migration was applied to the local database with `supabase migration up`, without a reset. Nothing was run in a live app; the field's look goes to the combined hand check.
+
+**Open questions**
+- For the user to confirm: the nine rulings of the implementation note, and the three new Hebrew strings (drafts, D319): "תאריך תחילת עבודה", "צריך למלא תאריך תחילת עבודה.", "התאריך צריך להיות בין 1980 לשנה מהיום.".
+- Staff added before this change have no date; a manager fills it in from the staff details window (later from the card's edit mode, D512).
+
+**Next action**
+- Whole-branch review, PR, pre-merge review, merge. Then the staff card (S05 to S07, D511 to D513).
+
+**Commit or PR**
+- Branch `feat/staff-start-date`.

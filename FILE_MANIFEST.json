@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 56817,
-      "sha256": "798e6c3addc18c63b53e370364639ab4b694bdf99c25b8ccfcbcf84f8a6ee522"
+      "bytes": 57354,
+      "sha256": "8ad8eb6b6b67864248ddb9cf8810af26a4aaa2204d31f3e463c346d02c757fce"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 59623,
-      "sha256": "f9dead9da54baf8940880e088f84830eb772e4d8656189e4445629b106c11876"
+      "bytes": 60132,
+      "sha256": "42f41eddafb307c44b636afcd4e72bbec1223b1eb4827d7836faf621086b6422"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 486985,
-      "sha256": "dfb378427a9c9fe565d0b489f0d8ddfd0b2bf75c6a013cf29a458394908f7415"
+      "bytes": 489108,
+      "sha256": "53afd7f2cae48862aac3040d128f3baa777414ac3bd4ea0dc2a21447c8be62e4"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 106157,
-      "sha256": "dea440fa440f9d91a36bda14de72ce7ad0a28f8fdc8ca2c11aff0e62c0edc9cc"
+      "bytes": 107033,
+      "sha256": "5e8b3d226dd88b55535d3af978a4bffc14fcfb1d524052581f9a6090daaaf081"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 37487,
-      "sha256": "aeaaea3496a6f6bea74bf5b1974cd50c431a67d238437a1da712fe4edc1b16bd"
+      "bytes": 37730,
+      "sha256": "e5295f96731568b73281cec2f624c27df7d8858241a73cf7905e9fdea3450c40"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 262425,
-      "sha256": "dd0d9d7d86ee0b06137f1aaf269e6793dbb6374c1eef8b648c7d27a7d7b64c17"
+      "bytes": 262602,
+      "sha256": "47423e12d2bf439962e78f6feb057058d5b3dd235d3c98c1647fe3b437d20b56"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 116519,
-      "sha256": "53c1522710f353483aaf79a2176fbd5f39b78d4e5c42229e5ca9c4007a684657"
+      "bytes": 117004,
+      "sha256": "d0880916e825d6b409a153fe0b5aff8bd3ca92dc143458e8077189febbdc227c"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1083910,
-      "sha256": "b4b5a12c33827599937d895575375cc5669a3d64ae5e308a53c0f3e709689953"
+      "bytes": 1088066,
+      "sha256": "8103d8b9e0f1fab9f6b67a9ec0a468906ea68cbc7de5ce7972e56469e97d7086"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3310,8 +3310,8 @@
     },
     {
       "path": "docs/pilot/MAP_BRAND_REQUESTS.md",
-      "bytes": 5645,
-      "sha256": "db4bf7d713bde85533ada97a5720b128ad22af58674aaf350d67ba6eb155b5ea"
+      "bytes": 5998,
+      "sha256": "d4f0d9b8d4cdbcdfc9dbf998c24f52bbe8d1edb6ffc4c69de3b6b04b0f111ab2"
     },
     {
       "path": "docs/superpowers/plans/2026-11-18-android-change-list-7.md",

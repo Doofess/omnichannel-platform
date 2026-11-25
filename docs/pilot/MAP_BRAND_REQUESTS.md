@@ -1,6 +1,6 @@
 # Map brand requests: Google Maps and Waze
 
-Status: drafts, written by Claude on 2026-11-18 for D460 (change-list item L20). The user sends them; nothing has been sent from this repository. Words in [brackets] are for the user to fill in. Once a brand answers, D416 step 6 of `docs/superpowers/plans/2026-11-11-android-change-list.md` switches its button to the round logo.
+Status: drafts, written by Claude on 2026-11-18 for D460 (change-list item L20). The user sends them; nothing has been sent from this repository. **Sent by the user on 2026-11-25:** the Waze brand request form (assets ticked: Logo and Brand visual assets; with a one-page PDF overview holding drawn mock-ups of the branch page and no Waze logo; Waze says it answers within 5 business days) and the Partner Marketing Hub application, for Google Maps only (the hub said about one day). No answer yet. Words in [brackets] are for the user to fill in. Once a brand answers, D416 step 6 of `docs/superpowers/plans/2026-11-11-android-change-list.md` switches its button to the round logo.
 
 ## What the brands' own pages say (read 2026-11-18)
 
