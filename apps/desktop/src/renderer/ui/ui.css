@@ -488,3 +488,14 @@ html:has(dialog:modal) {
   gap: var(--space-m);
   align-items: start;
 }
+
+/* A role word (S08): the icon takes the word's colour and the pair never wraps apart; a line of roles wraps between them. */
+.role-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.role-word > svg {
+  flex: none;
+}

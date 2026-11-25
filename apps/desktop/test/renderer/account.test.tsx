@@ -107,6 +107,16 @@ describe('settings page (D425, D426)', () => {
     expect(host.querySelector('[data-acting-role]')).toBeNull();
   });
 
+  it('the_acting_role_line_and_each_switcher_chip_show_the_role_icon', async () => {
+    install();
+    const host = mount('trainer', { acting: { role: 'receptionist', staffRoles: ['receptionist', 'trainer'], setRole: () => {} } });
+    await flush();
+    expect(host.querySelector('[data-testid="account-role"] [data-role-word] svg')).not.toBeNull();
+    const chips = [...host.querySelectorAll<HTMLElement>('[data-acting-role]')];
+    expect(chips).toHaveLength(2);
+    expect(chips.every((c) => c.querySelector('[data-role-word] svg') !== null)).toBe(true);
+  });
+
   it('the_phone_shows_in_the_national_form', async () => {
     install();
     const host = mount('trainer');

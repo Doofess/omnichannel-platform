@@ -48,6 +48,14 @@ function mount(over: { preselect?: string | null; options?: BranchOption[] } = {
 const row = (host: HTMLElement, id: string) => host.querySelector<HTMLElement>(`[data-testid="branch-row-${id}"]`);
 
 describe('branch chooser', () => {
+  it('the role line of a row shows the role icons and keeps the bullet separator', async () => {
+    const { host } = mount();
+    await flush(2);
+    const sub = row(host, 'b1')!.querySelector('.branch-row-sub')!;
+    expect(sub.querySelectorAll('[data-role-word] svg')).toHaveLength(2);
+    expect(sub.textContent).toBe(`${t('account.role.manager', en)} • ${t('account.role.trainer', en)}`);
+  });
+
   it('usable rows show name and roles joined; signed-out rows the BRANCH_SIGNED_OUT text and Send code; access-off rows disabled with the access-off text', async () => {
     const { host } = mount();
     await flush(2);

@@ -153,6 +153,11 @@ describe('sign-in', () => {
       expect(roleOf(host)?.getAttribute('dir')).toBe('auto');
     });
 
+    it('the role line shows the role icon before the word', async () => {
+      const { host } = await mount([staff]);
+      expect(roleOf(host)?.querySelector('[data-role-word] > svg')).not.toBeNull();
+    });
+
     it('the stored acting role wins while it is still held', async () => {
       window.localStorage.setItem('omni.actingRole.acc-dana', 'trainer');
       const { host } = await mount([staff]);

@@ -1,6 +1,7 @@
 import type { StringKey } from '@omni/strings';
 import { useLocale } from '../app/Providers';
 import { RequiredMark } from '../ui/RequiredMark';
+import { RoleWord } from '../ui/RoleWord';
 import '../appointments/appointments.css';
 import './staff.css';
 
@@ -45,7 +46,7 @@ export function RoleChips({
               {...(isLocked ? { title: t('staff.roleLocked') } : {})}
               onClick={() => onToggle(r)}
             >
-              {tAbout(null, `account.role.${r}` as StringKey)}
+              <RoleWord role={r}>{tAbout(null, `account.role.${r}` as StringKey)}</RoleWord>
             </button>
           );
         })}
