@@ -7903,3 +7903,31 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #196, branch `feat/branch-chooser-apps`.
+
+## November 25, 2026 — Claude — PR #196, round 2 of the pre-merge review
+
+**Changed**
+- `apps/desktop/src/main/notify.ts`: stopping the poller also forgets the branch it polled, so the same branch chosen again after it ended starts the poller again.
+- `apps/desktop/test/main/notify.test.ts`: one test for it.
+
+**Decisions**
+- None. Five findings of `/code-review high` on head `a21ed937`:
+  - Fixed: round 1's change left the poller stopped when a branch ended and the person later chose that same branch again (access turned off and on within one session): `onBranchLeft` stops the poller through `signedOut`, the polled branch stayed set, and `branchChosen` then saw "the same branch" and returned (`notify.ts`).
+  - Not changed: while the phone's chooser is up, the remembered card is written from the build branch (`onboarding/RememberedAccountKeeper.kt`, `branchOf`). Already in issue #195 and named as a known limit in `FRONTEND_PLAN.md`; it touches only a person with no role at the build branch, and the pilot's builds are made for its one branch.
+  - Not changed: `chooseBranch` writes the tile's last branch, branch names and roles but not its name or photo (`apps/desktop/src/main/auth.ts`). The next PIN or quick sign-in rewrites the tile from the last-used branch (`renameTile` in refresh mode). Issue #195 already held the photo; the name is added there.
+  - Not changed: a tap on a notice of a branch this phone cannot use opens here (`inbox/NotificationTap.kt`). Already in issue #195.
+  - Not changed: the phone's details form sends the member photo and the certificates to the build branch (`onboarding/DetailsFormModel.kt`, `sendFiles`). The finding says the gate now routes such a person to the form; on `main` the form also came before the branch check (`Gate.kt`, `profile_completion_required` first), so the order is unchanged. The staff card photo already goes to every branch where the person is staff (`staffBranches`). The build branch for the form is ruling 9 of the implementation note; a person not listed there loses the member photo or certificates picked in the form, and the form still finishes. Added to issue #195 for the time a second real branch exists.
+
+**Verification**
+- The new test failed first: `the same branch chosen again after it ended starts the poller again` ("expected to be called 2 times, but got 1 times").
+- `pnpm typecheck`: exit 0. `pnpm test:desktop`: 116 files, 1851 passed.
+- Not run again: the phone app's check (no file of its own changed since the run of 2951 tests), the domain, API and database suites.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review the new head, record, merge.
+
+**Commit or PR**
+- PR #196, branch `feat/branch-chooser-apps`.

@@ -204,6 +204,25 @@ describe('inbox service and the chosen branch', () => {
     t.inbox.signedOut();
   });
 
+  it('the same branch chosen again after it ended starts the poller again', async () => {
+    const t = setup('b1');
+    t.inbox.signedIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications).toHaveBeenCalledTimes(1);
+    // The branch ends (access off): the main process leaves it and stops the poller. Access comes back and the person picks it again.
+    t.choose(null);
+    t.inbox.signedOut();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(t.notifications).toHaveBeenCalledTimes(1);
+    t.setNow('2026-10-28T10:30:00.000Z');
+    t.choose('b1');
+    t.inbox.branchChosen();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications).toHaveBeenCalledTimes(2);
+    expect(t.notifications.mock.calls[1]?.[2]).toMatchObject({ since: '2026-10-28T10:30:00.000Z' });
+    t.inbox.signedOut();
+  });
+
   it('leaving the branch stops the poll and the count reads 0', async () => {
     const t = setup('b1');
     t.inbox.signedIn();

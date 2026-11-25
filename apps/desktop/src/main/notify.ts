@@ -207,6 +207,8 @@ export function createInboxService(deps: InboxServiceDeps): InboxService {
     },
     signedOut: () => {
       poller.stop();
+      // Also the path of a branch that ended: no branch is polled now, so the same branch chosen again starts the poller.
+      polledBranch = null;
       deps.closeToasts?.();
     },
     async unreadCount() {
