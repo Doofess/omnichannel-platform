@@ -30,6 +30,7 @@ class RoleNamesTest {
         "dev/omni/pilot/staff/StaffRules.kt" to "the grant rule and rank table port mayGrant and ROLE_RANK (role-ordering rules, not gates)",
         "dev/omni/pilot/account/SettingsScreen.kt" to "maps each role to its account.role.* label (display)",
         "dev/omni/pilot/gate/Gate.kt" to "STAFF_ORDER lists every role to pick the default acting role and fill the switcher (display order)",
+        "dev/omni/pilot/ui/RoleIcons.kt" to "maps each role to its icon (display)",
     )
 
     private fun sources(): List<Pair<String, String>> {

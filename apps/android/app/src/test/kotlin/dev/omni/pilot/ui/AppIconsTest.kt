@@ -18,9 +18,9 @@ class AppIconsTest {
         AppIcons.DownloadSimple, AppIcons.Moon, AppIcons.DeviceMobile, AppIcons.Desktop, AppIcons.GenderMale, AppIcons.GenderFemale,
     )
 
-    @Test fun `all 39 icons build on a 256 grid at 24 dp`() {
-        assertEquals(39, all.size)
-        assertEquals(39, all.map { it.name }.toSet().size)
+    @Test fun `all 47 icons build on a 256 grid at 24 dp`() {
+        assertEquals(47, all.size)
+        assertEquals(47, all.map { it.name }.toSet().size)
         for (i in all) {
             assertEquals(i.name, 256f, i.viewportWidth, 0f)
             assertEquals(i.name, 256f, i.viewportHeight, 0f)
