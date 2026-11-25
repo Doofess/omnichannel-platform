@@ -29,5 +29,7 @@ describe('tenureText (S05, D511)', () => {
     const he = say('he');
     expect(tenureText({ years: 1, months: 2 }, he)).toBe('ותק: שנה וחודשיים');
     expect(tenureText({ years: 2, months: 5 }, he)).toBe('ותק: שנתיים ו-5 חודשים');
+    expect(tenureText({ years: 1, months: 3 }, he)).toBe('ותק: שנה ו-3 חודשים');
+    expect(tenureText({ years: 4, months: 1 }, he)).toBe('ותק: 4 שנים וחודש');
   });
 });

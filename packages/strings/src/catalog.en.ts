@@ -870,7 +870,6 @@ export const en = {
   'staff.tenure.monthTwo': '2 months',
   'staff.tenure.months': '{n} months',
   'staff.tenure.both': '{years}, {months}',
-  'staff.tenure.bothCount': '{years}, {months}',
   'staff.roles': 'Roles',
   'staff.rolesRequired': 'Choose at least one role.',
   'staff.roleLocked': 'Only a more senior role can change this.',

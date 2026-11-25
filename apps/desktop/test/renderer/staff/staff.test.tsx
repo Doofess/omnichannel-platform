@@ -203,6 +203,30 @@ describe('list', () => {
     expect(host.querySelectorAll('[data-testid="staff-row-open"]')).toHaveLength(1);
   });
 
+  it('a person who left the list while open comes back closed', async () => {
+    const { host, call } = mount(
+      'manager',
+      { setStaffAccess: () => row('s2', 12, 'Dana Coach', ['trainer'], { version: 4 }), createStaff: () => row('s2', 12, 'Dana Coach', ['trainer'], { version: 5 }) },
+      [ROWS(), [ROWS()[0]!, ROWS()[2]!], ROWS()],
+    );
+    await ready(host);
+    await openRow(host, 's2');
+    await click(tag(rowOf(host, 's2'), 'staff-access'));
+    await vi.waitFor(() => expect(dialog(host)).toBeTruthy());
+    await press(dialog(host), 'Turn off');
+    await vi.waitFor(() => expect(host.querySelector('[data-staff="s2"]')).toBeNull());
+    // Added again from the Add window: no row was opened in between.
+    const w = await openAdd(host);
+    await typeText(field(w, 'Phone'), '050-123 4567');
+    await typeText(field(w, 'Start date'), '2024-03-05');
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
+    await vi.waitFor(() => expect(host.querySelector('[data-staff="s2"]')).not.toBeNull());
+    expect(host.querySelector('[data-testid="staff-row-open"]')).toBeNull();
+  });
+
   it('a staff row shows an icon for each of its roles and keeps the invited note after them', async () => {
     const { host } = mount('manager');
     await ready(host);

@@ -73,11 +73,10 @@
 | `staff.tenure.monthTwo` | `חודשיים` | `2 months` |
 | `staff.tenure.months` | `{n} חודשים` | `{n} months` |
 | `staff.tenure.both` | `{years} ו{months}` | `{years}, {months}` |
-| `staff.tenure.bothCount` | `{years} ו-{months}` | `{years}, {months}` |
 
-`both` joins when the months part is a word (one or two months); `bothCount` when it starts with a number (three or more).
+`both` joins the two parts. The strings layer puts a hyphen between a one-letter Hebrew prefix and a value that starts with a number, so three months or more read "ו-3 חודשים" with no second key (a `bothCount` key was planned and dropped during execution).
 
-- [ ] **Step 1:** Add the ten keys to both catalogs.
+- [ ] **Step 1:** Add the nine keys to both catalogs.
 - [ ] **Step 2:** Run `npx -y pnpm@12.4.1 strings:kotlin`, then the strings package's tests. Expected: pass; `Generated.kt` holds the ten `STAFF_TENURE_*` constants.
 
 ### Task 2: Contract and server
@@ -139,14 +138,14 @@
 
 **Interfaces:**
 - Consumes: `tenure`, `StaffRow.photo`, `StaffRow.photo_hidden`, the Task 1 keys, `todayLocal()` (`packages/client-core/src/time.ts`), `RemoteImage` and `Avatar` as `branch/TeamList.tsx:43` uses them.
-- Produces: `export function tenureText(parts: { years: number; months: number } | null, t: (key: StringKey, args?: Record<string, string | number>) => string): string | null` — null for null; `{0,0}` → `staff.tenure.lessThanMonth`; years part `yearOne` / `yearTwo` / `years{n}`; months part `monthOne` / `monthTwo` / `months{n}`; both parts joined by `both` (months 1 or 2) or `bothCount` (months 3 or more); the result wrapped in `staff.tenure.label`.
+- Produces: `export function tenureText(parts: { years: number; months: number } | null, t: (key: StringKey, args?: Record<string, string | number>) => string): string | null` — null for null; `{0,0}` → `staff.tenure.lessThanMonth`; years part `yearOne` / `yearTwo` / `years{n}`; months part `monthOne` / `monthTwo` / `months{n}`; both parts joined by `both`; the result wrapped in `staff.tenure.label`.
 
 Behaviour:
 - The row's head is one `<button>` (`data-testid="staff-row-head"`, `aria-expanded`, `aria-controls`) holding the name line with the off tag, the role line with tenure as `RoleLine`'s `trailing`, the "not signed in yet" line and the phone, and at the end side the photo: `RemoteImage media={s.photo ?? null} variant="small" keep={s.photo_hidden !== true}` with `Avatar name size={40}` as fallback and `onExpired` reloading the list. A row with no control for this viewer has a plain head (no button).
 - The open section (`data-testid="staff-row-open"`) holds what the row has today: "Edit details" and "Change roles" as word buttons with the same test ids (`staff-names`, `staff-roles`), and the access switch (`staff-access`) with its label. Their handlers and conditions do not change.
 - One row open at a time (`openId` state on the page); the head toggles it. After a reload, an `openId` that is no longer in the list is cleared.
 
-- [ ] **Step 1: Write the failing tests.** `tenure.test.ts`: `{0,0}`, `{0,1}`, `{0,2}`, `{0,5}`, `{1,0}`, `{2,0}`, `{3,0}`, `{1,1}`, `{2,5}`, `{11,5}`, null, in English (and one Hebrew case for `both` and `bothCount`). `staff.test.tsx`: a closed row shows no `staff-names`, `staff-roles` or `staff-access`; clicking the head opens them and sets `aria-expanded`; opening a second row closes the first; a row without controls has no head button; the role line ends with the tenure for a start date and has none without a date or with a future one (fix the clock); a row with `photo` renders the image and one with `photo: null` the initials; `photo_hidden: true` passes `keep` false; an open row that leaves the list after a reload leaves no open section. Existing tests open the row first (one helper).
+- [ ] **Step 1: Write the failing tests.** `tenure.test.ts`: `{0,0}`, `{0,1}`, `{0,2}`, `{0,5}`, `{1,0}`, `{2,0}`, `{3,0}`, `{1,1}`, `{2,5}`, `{11,5}`, null, in English (and Hebrew cases for the join before a word and before a number). `staff.test.tsx`: a closed row shows no `staff-names`, `staff-roles` or `staff-access`; clicking the head opens them and sets `aria-expanded`; opening a second row closes the first; a row without controls has no head button; the role line ends with the tenure for a start date and has none without a date or with a future one (fix the clock); a row with `photo` renders the image and one with `photo: null` the initials; `photo_hidden: true` passes `keep` false; an open row that leaves the list after a reload leaves no open section. Existing tests open the row first (one helper).
 - [ ] **Step 2:** Run `npx -y pnpm@12.4.1 test:desktop`. Expected: the new tests FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** `npx -y pnpm@12.4.1 test:desktop` and `typecheck`. Expected: pass.

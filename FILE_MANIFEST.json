@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 48127,
-      "sha256": "44cfcb5df401e022349cfd3dfb04232024d2cfa7c18101de8352d69e34bdc460"
+      "bytes": 48078,
+      "sha256": "3e42176c708f624d3958198bd0030e0bff25b4e3e0ab0296c67118f5f31f65a3"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 68345,
-      "sha256": "b72196ec19604b799fb53ba8dec4affeb70bedd59fb9f71bd19968f7c629ae4b"
+      "bytes": 68294,
+      "sha256": "b0f31eaa51a9025d4d027faf5419f5b73b5eda729640507f69d484af913ee338"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3445,8 +3445,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-25-staff-row-photo-tenure.md",
-      "bytes": 18126,
-      "sha256": "7d061ad18f027df7565eeffe0761313b963afa41e8dcdb7b17d56cdc118d9ef1"
+      "bytes": 18160,
+      "sha256": "99e9e6b9d7e4e51eec3f303bb65ab40c24486cc2e4f2ce81edf10a6059e02844"
     }
   ]
 }

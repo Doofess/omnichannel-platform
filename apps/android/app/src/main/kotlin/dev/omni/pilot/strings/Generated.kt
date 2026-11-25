@@ -852,7 +852,6 @@ object K {
     const val STAFF_TENURE_MONTH_TWO = "staff.tenure.monthTwo"
     const val STAFF_TENURE_MONTHS = "staff.tenure.months"
     const val STAFF_TENURE_BOTH = "staff.tenure.both"
-    const val STAFF_TENURE_BOTH_COUNT = "staff.tenure.bothCount"
     const val STAFF_ROLES = "staff.roles"
     const val STAFF_ROLES_REQUIRED = "staff.rolesRequired"
     const val STAFF_ROLE_LOCKED = "staff.roleLocked"
@@ -1832,7 +1831,6 @@ internal object CatalogEn {
         "staff.tenure.monthTwo" to "2 months",
         "staff.tenure.months" to "{n} months",
         "staff.tenure.both" to "{years}, {months}",
-        "staff.tenure.bothCount" to "{years}, {months}",
         "staff.roles" to "Roles",
         "staff.rolesRequired" to "Choose at least one role.",
         "staff.roleLocked" to "Only a more senior role can change this.",
@@ -1867,10 +1865,10 @@ internal object CatalogEn {
         "purchases.packages" to "Packages",
         "purchases.workouts" to "Workouts",
         "purchases.amount" to "Amount (₪)",
+        "purchases.freeCounts" to "Free workouts: personal {personal} · couples {couples}",
     )
 
     private fun part11(): Map<String, String> = mapOf(
-        "purchases.freeCounts" to "Free workouts: personal {personal} · couples {couples}",
         "purchases.empty" to "No purchases yet.",
         "purchases.freeItem" to "Free workout, {kind}",
         "purchases.soldBy" to "Sold by {name}",
@@ -2818,7 +2816,6 @@ internal object CatalogHe {
         "staff.tenure.monthTwo" to HeEntry.Plain("חודשיים"),
         "staff.tenure.months" to HeEntry.Plain("{n} חודשים"),
         "staff.tenure.both" to HeEntry.Plain("{years} ו{months}"),
-        "staff.tenure.bothCount" to HeEntry.Plain("{years} ו-{months}"),
         "staff.roles" to HeEntry.Plain("תפקידים"),
         "staff.rolesRequired" to HeEntry.Plain("צריך לבחור לפחות תפקיד אחד."),
         "staff.roleLocked" to HeEntry.Plain("רק תפקיד בכיר יותר יכול לשנות את זה."),
@@ -2853,10 +2850,10 @@ internal object CatalogHe {
         "purchases.packages" to HeEntry.Plain("חבילות"),
         "purchases.workouts" to HeEntry.Plain("אימונים"),
         "purchases.amount" to HeEntry.Plain("סכום (₪)"),
+        "purchases.freeCounts" to HeEntry.Plain("אימוני מתנה: אישי {personal} · זוגי {couples}"),
     )
 
     private fun part11(): Map<String, HeEntry> = mapOf(
-        "purchases.freeCounts" to HeEntry.Plain("אימוני מתנה: אישי {personal} · זוגי {couples}"),
         "purchases.empty" to HeEntry.Plain("אין רכישות עדיין."),
         "purchases.freeItem" to HeEntry.Plain("אימון מתנה, {kind}"),
         "purchases.soldBy" to HeEntry.Plain("נמכר על ידי {name}"),

@@ -1044,7 +1044,6 @@ export const he: Record<StringKey, HeEntry> = {
   'staff.tenure.monthTwo': 'חודשיים',
   'staff.tenure.months': '{n} חודשים',
   'staff.tenure.both': '{years} ו{months}',
-  'staff.tenure.bothCount': '{years} ו-{months}',
   'staff.roles': 'תפקידים',
   'staff.rolesRequired': 'צריך לבחור לפחות תפקיד אחד.',
   'staff.roleLocked': 'רק תפקיד בכיר יותר יכול לשנות את זה.',
