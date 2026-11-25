@@ -7867,3 +7867,39 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/branch-chooser-apps`, commits `969172c2` to the handoff commit; the pull request number is on GitHub.
+
+## November 25, 2026 — Claude — PR #196, round 1 of the pre-merge review
+
+**Changed**
+- `apps/android/.../shell/Prefs.kt` and `AppGraph.kt`: the old phone-wide role key is removed at sign-out (`clearLegacyActingRole`); the per-account, per-branch roles and the last-used branch stay.
+- `apps/android/.../gate/GateViewModel.kt`: `choose()` stores the branch as last-used only on the path that opens it.
+- `apps/android/.../shell/Tabs.kt` (a dropped space), `ui/theme/Brand.kt` (the comment of `brandFor`).
+- `apps/desktop/src/main/notify.ts`: `branchChosen` restarts the notice poller only for another branch, and that change closes the toasts of the branch left.
+- Tests: `PrefsTest`, `GateViewModelTest`, `apps/desktop/test/main/notify.test.ts`.
+- Docs: one clause in `FRONTEND_PLAN.md` and in the implementation note of `DECISIONS.md` (the old role key also goes at sign-out).
+
+**Decisions**
+- None. Eight findings of `/code-review high` on head `e234d68a`:
+  - Fixed: the old phone-wide role key was read by the next account at the build branch, because nothing cleared it at sign-out any more (`Prefs.kt`). It goes at sign-out again and still serves the person signed in when the app updates.
+  - Fixed: `GateViewModel.choose()` stored a branch as last-used before knowing it was usable.
+  - Fixed: the Windows poller restarted from "now" when the same branch was chosen again, so a notice that came in since the last read was never announced, and a switch left the earlier branch's toasts up (`notify.ts`). Two items of issue #195 are closed by this round: the toasts and the old role key.
+  - Fixed: a dropped space in `Tabs.kt`; the comment of `brandFor` now says that a branch with access off counts as listed.
+  - Not changed: a pending tap for another usable branch can call `gate.choose()` again at each account read (`Tabs.kt`). `choose` only sets Home at that branch, which is the same state; the tabs built for that branch then take the tap once. When the branch is not usable in the account just read, the next read makes `tapBranchAction` answer "here" and the tap is used.
+  - Not changed: the upload's branch falls back to the build branch while none is chosen (`apps/desktop/src/main/index.ts`). No screen with an upload shows before a branch is chosen (the details form now comes after the chooser), and the other callers are dialogs inside a branch's screens (`BranchInfoDialog`, `CardEditorDialog`), so only a call in flight when the branch ends reaches it; the reservation is sent with the person's own acting role for the server to check at that branch (`media-upload.ts`), and it yields a media id that only a later save uses.
+  - Not changed: Gold's look also for an account whose only listed branch has access off (`Brand.kt`, `brand.ts`). That is ruling 4 of the implementation note, now worded to say so: a listed branch counts, also one whose access is off (the roles there are kept and come back with the access), and with no other branch the session ends at once in that state.
+  - Not changed: with no usable staff branch the Windows gate shows "staff only" or the pending screen (`auth/gate.ts`). A person whose every listed staff branch is off or signed out does not stay on that screen: with no branch chosen, the main process ends the session at the account read, with the access-off or signed-out reason (`apps/desktop/src/main/auth.ts`, the wrapper around `me`), so the route stays only for an account that is a client or not listed.
+
+**Verification**
+- Failing first: `choosing the same branch again keeps the poller going from where it was, and its toasts` ("expected '2026-10-28T10:30:00.000Z' not to be '2026-10-28T10:30:00.000Z'"), `a switch to another branch closes the toasts of the branch left` ("called 1 times, but got 0 times"), `the old role key goes at sign-out and the per-branch roles stay` (expected null, got `trainer`), `choosing a branch that is not usable does not store it as the last branch` (expected no writes, got `[a1:b3]`).
+- `bash scripts/android-gate.sh`: exit 0; 2951 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- `pnpm typecheck`: exit 0. `pnpm test:desktop`: 116 files, 1850 passed.
+- Not run again: the domain, API and database suites (no file of theirs changed). The `AppGraph` wiring of the sign-out hook has no test.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Review the new head, record, merge.
+
+**Commit or PR**
+- PR #196, branch `feat/branch-chooser-apps`.
