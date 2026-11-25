@@ -131,7 +131,8 @@ internal fun StaffPanelHead(
 /**
  * What the viewer may do from edit mode besides typing (S06, D512): each opens today's window and takes effect when confirmed
  * there, not by Save. A null callback leaves the control out (no permission, the own row, a person ranked above the viewer).
- * [accessError] is the errorRef of a refused access write, shown inside the card next to the switch.
+ * [accessError] is the errorRef of a refused access write, shown inside the card next to the switch; it is set only on the card of
+ * the person the refusal is about.
  */
 internal class EditControls(
     val onRoles: (() -> Unit)?,

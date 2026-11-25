@@ -131,8 +131,11 @@ data class EditNamesState(
  * clears it, and a cleared field is sent as an explicit null. Nothing changed closes the window without a call.
  *
  * [subject] reads the page's or the list's current copy of the person (null: it is gone and the window closes), so after a
- * `VERSION_CONFLICT` [onConflict] reloads it (true: fresh data arrived), the input stays, and the next press sends the reloaded
- * version under a new key. [onDone] runs after a good write (the staff list reads again; the member page is told through
+ * `VERSION_CONFLICT` [onConflict] reloads it (true: fresh data arrived), the typed input stays, and the next press sends the
+ * reloaded version under a new key. Each field remembers the value it opened with: when the person is read again, [follow] moves
+ * every field whose input still holds that value to the newly stored one (the input shows it; a field nobody typed is never sent
+ * back over someone else's change), and a typed field keeps its text. [prepare] runs it first, and the staff screen runs it on
+ * every list read. [onDone] runs after a good write (the staff list reads again; the member page is told through
  * [MemberChanges]). [clock] is epoch milliseconds, read in Asia/Jerusalem for "the birth date is not in the future".
  */
 class EditNamesModel(
@@ -146,7 +149,7 @@ class EditNamesModel(
     private val clock: () -> Long = System::currentTimeMillis,
     private val contact: Boolean = false,
     private val localities: () -> List<Locality>? = { null },
-    lang: Lang = Lang.he,
+    private val lang: Lang = Lang.he,
     private val savedNote: String? = null,
     private val onRefused: suspend () -> Unit = {},
 ) {
@@ -154,20 +157,35 @@ class EditNamesModel(
     private val id: String = first?.id.orEmpty()
     private val isMember: Boolean = first is NamesSubject.Member
 
-    /** The start date the window opened with: what the field's text is measured against, whatever a reload brings. */
-    private val openedStartedOn: String? = first?.startedOn
+    /**
+     * What each field of the form held when the window opened or when [follow] last moved it: the input's own text for every field
+     * but the start date, whose [startedOn] is the ISO date its text is measured against (a reload does not change what the field
+     * is measured against until [follow] has moved the field too).
+     */
+    private data class Opened(
+        val nameHe: String, val nameEn: String, val gender: String?, val birthDate: String, val startedOnText: String, val startedOn: String?,
+        val email: String, val address: AddressDraft,
+    )
 
+    private fun openedOf(p: NamesSubject?) = Opened(
+        nameHe = p?.nameHe.orEmpty(), nameEn = p?.nameEn.orEmpty(), gender = p?.gender?.takeIf { it in PersonDetails.GENDERS },
+        birthDate = birthDateFromIso(p?.birthDate), startedOnText = birthDateFromIso(p?.startedOn), startedOn = p?.startedOn,
+        email = if (contact) p?.email.orEmpty() else "", address = if (contact) p?.homeAddress.toDraft(lang) else AddressDraft.Empty,
+    )
+
+    private val followLock = Any()
+
+    @Volatile private var opened: Opened = openedOf(first)
     /** A staff subject has a start date field (S04, D510); a member has none. */
     val isStaff: Boolean get() = !isMember
 
     private val _state = MutableStateFlow(
-        EditNamesState(
-            nameHe = first?.nameHe.orEmpty(), nameEn = first?.nameEn.orEmpty(),
-            gender = first?.gender?.takeIf { it in PersonDetails.GENDERS },
-            birthDate = birthDateFromIso(first?.birthDate), startedOn = birthDateFromIso(first?.startedOn),
-            email = if (contact) first?.email.orEmpty() else "",
-            address = if (contact) first?.homeAddress.toDraft(lang) else AddressDraft.Empty,
-        ),
+        opened.let {
+            EditNamesState(
+                nameHe = it.nameHe, nameEn = it.nameEn, gender = it.gender, birthDate = it.birthDate, startedOn = it.startedOnText,
+                email = it.email, address = it.address,
+            )
+        },
     )
     val state: StateFlow<EditNamesState> = _state.asStateFlow()
 
@@ -254,6 +272,34 @@ class EditNamesModel(
     /** Checks the input and starts the write on the app scope, so it is announced even if the window has gone. */
     fun submit() = write.submit()
 
+    /**
+     * The person was read again: every field whose input still holds what it opened with moves to the newly stored value (so the
+     * input shows it and an untouched field is never sent back over someone else's change), and the stored values become the ones
+     * the fields opened with. A field the viewer typed keeps the typed text. Safe to call again and again; [prepare] calls it first,
+     * and the staff screen calls it whenever the list is read again. A person who is gone changes nothing.
+     */
+    fun follow() {
+        follow(subject() ?: return)
+    }
+
+    private fun follow(current: NamesSubject) = synchronized(followLock) {
+        val was = opened
+        val now = openedOf(current)
+        if (now == was) return@synchronized
+        _state.update { s ->
+            s.copy(
+                nameHe = if (s.nameHe == was.nameHe) now.nameHe else s.nameHe,
+                nameEn = if (s.nameEn == was.nameEn) now.nameEn else s.nameEn,
+                gender = if (s.gender == was.gender) now.gender else s.gender,
+                birthDate = if (s.birthDate == was.birthDate) now.birthDate else s.birthDate,
+                startedOn = if (s.startedOn == was.startedOnText) now.startedOnText else s.startedOn,
+                email = if (s.email == was.email) now.email else s.email,
+                address = if (s.address == was.address) now.address else s.address,
+            )
+        }
+        opened = now
+    }
+
     /** As [submit], but waits for the outcome. True once it is written (or nothing needed writing). */
     suspend fun confirm(): Boolean = write.confirm()
 
@@ -284,8 +330,9 @@ class EditNamesModel(
 
     /**
      * What the typed input holds against [current], the copy the page or list read last. Both [isDirty] and [prepare] read it, so
-     * "something changed" means the same to Save's enabled state and to the write. The start date is measured against the date the
-     * form opened with, not the reloaded subject: after a `VERSION_CONFLICT` the field still holds the opening text.
+     * "something changed" means the same to Save's enabled state and to the write. After [follow] every field that was not typed
+     * holds the stored value, so a difference is the viewer's own. The start date is measured against the date the form opened
+     * with (or [follow] last moved it to), not the reloaded subject.
      */
     private inner class Measure(val current: NamesSubject, val s: EditNamesState) {
         val namesChanged = s.nameHe.trim() != current.nameHe.orEmpty().trim() || s.nameEn.trim() != current.nameEn.orEmpty().trim()
@@ -297,6 +344,7 @@ class EditNamesModel(
         // The start date (staff only): untouched is left out of the write; a date that was set cannot be emptied; the apps never send null.
         val startedTyped = s.startedOn.trim()
         val startedIso = if (startedTyped.isEmpty()) null else birthDateToIso(startedTyped)
+        private val openedStartedOn = opened.startedOn
         val startedChanged = !isMember && (if (startedTyped.isEmpty()) openedStartedOn != null else startedIso == null || startedIso != openedStartedOn)
 
         val genderChanged = s.gender != current.gender?.takeIf { it in PersonDetails.GENDERS }
@@ -316,6 +364,8 @@ class EditNamesModel(
     private fun prepare(): Edit? {
         if (finished.get()) return null
         val current = subject() ?: return null
+        // Untouched fields take the values stored now, so nothing the viewer did not type is sent back over someone else's change.
+        follow(current)
         val s = _state.value
         val m = Measure(current, s)
 

@@ -1540,4 +1540,131 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { !has("s9", "staff-row-open") }
         rule.runOnUiThread { assertFalse("nothing holds Back once the card is closed", owner!!.onBackPressedDispatcher.hasEnabledCallbacks()) }
     }
+
+    // ---- review fixes: the list read again under a draft, the discard question and the access refusal ----
+
+    private fun avi(version: Int, address: String = addressJson()) = StaffFixtures.row(
+        "s2", 12, "Avi Cohen", listOf("trainer"), version = version, nameHe = "אבי כהן", nameEn = "Avi Cohen", gender = "male", birthDate = "1990-05-17",
+        startedOn = "2024-08-25", email = "avi@example.test", address = address, access = "on",
+    )
+
+    @Test fun `an address someone else changed is followed when nothing was typed, Save stays disabled, and a typed email goes without the address`() {
+        fake.on("PATCH", detailsUrl, saveAnswer(7))
+        val model = editor(ActingRole.manager, editList, StaffFixtures.list(ownRow, avi(6, addressJson(street = "ויצמן")), bossRow))
+        enterEdit("s2")
+        reloadList(model)
+        rule.waitUntil(5_000) { model.state.value.rows.firstOrNull { it.staff_id == "s2" }?.version == 6 }
+        rule.waitForIdle()
+        assertEquals("the input shows the new street", "ויצמן", text("staff-address-street"))
+        save().assertIsNotEnabled()
+        put("staff-email", "new@example.test")
+        save().assertIsEnabled().performClick()
+        waitForWrite(detailsUrl)
+        val body = bodyOf(sent(detailsUrl).single())
+        assertEquals("new@example.test", body["email"]!!.jsonPrimitive.content)
+        assertFalse("the old street is not sent back: " + body.keys, "home_address" in body)
+        assertEquals(6, body["expected_version"]!!.jsonPrimitive.content.toInt())
+    }
+
+    @Test fun `the discard question closes when the person leaves the list while it is open, and the next Back is not swallowed`() {
+        val model = editor(ActingRole.manager, editList, StaffFixtures.list(ownRow, bossRow), editList)
+        enterEdit("s2")
+        put("edit-names-en", "Avi C")
+        panelHead("s2").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-discard") }
+        reloadList(model)
+        rule.waitUntil(5_000) { !exists("staff-row-s2") }
+        rule.waitForIdle()
+        assertFalse("the question went with edit mode", exists("staff-discard"))
+        rule.runOnUiThread { assertFalse("nothing holds Back", owner!!.onBackPressedDispatcher.hasEnabledCallbacks()) }
+    }
+
+    @Test fun `a save that succeeds while the discard question is open closes the question and leaves the card open in the read view`() {
+        fake.on("PATCH", detailsUrl, saveAnswer(6))
+        val gate = fake.hold("PATCH", detailsUrl)
+        editor(ActingRole.manager, editList, reloaded(6, gender = "female"))
+        enterEdit("s2")
+        tap("edit-details-gender-female")
+        save().performClick()
+        rule.waitUntil(5_000) { gate.isReached }
+        back()
+        rule.waitUntil(5_000) { exists("staff-discard") }
+        gate.release()
+        rule.waitUntil(5_000) { !editing("s2") }
+        rule.waitForIdle()
+        assertFalse("the question went with edit mode", exists("staff-discard"))
+        assertTrue("the card stays open", has("s2", "staff-row-open"))
+    }
+
+    @Test fun `a row that left the list before Discard was answered is not left open, and Back is not held for it`() {
+        val model = editor(ActingRole.manager, editList, StaffFixtures.list(ownRow, editRow))
+        enterEdit("s2")
+        put("edit-names-en", "Avi C")
+        rule.onNodeWithTag("staff-list").performScrollToNode(hasTestTag("staff-row-s9"))
+        head("s9").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-discard") }
+        reloadList(model)
+        rule.waitUntil(5_000) { model.state.value.rows.none { it.staff_id == "s9" } }
+        rule.waitForIdle()
+        assertTrue("edit mode of the other card goes on, so does the question", exists("staff-discard"))
+        tap("staff-discard-confirm")
+        rule.waitUntil(5_000) { !editing("s2") }
+        rule.waitForIdle()
+        rule.runOnUiThread { assertFalse("nothing holds Back for a row that is not there", owner!!.onBackPressedDispatcher.hasEnabledCallbacks()) }
+    }
+
+    private val galRow = StaffFixtures.row(
+        "s4", 14, "Gal Bar", listOf("trainer"), version = 2, nameHe = "גל בר", nameEn = "Gal Bar", email = "gal@example.test", address = addressJson(), access = "on",
+    )
+    private val threeList = StaffFixtures.list(ownRow, editRow, galRow, bossRow)
+
+    private fun refuseAccessOffOnAvi() {
+        fake.on("GET", futureUrl, Answer.ok("""{"count":0}"""))
+        fake.on("PUT", accessUrl, Answer.problem(409, "VERSION_CONFLICT"))
+    }
+
+    /** The banner above the list sits at the top, out of the window while a tall card is scrolled to: look from the top. */
+    private fun bannerAboveList(): Boolean {
+        rule.onNodeWithTag("staff-list").performScrollToNode(hasTestTag("staff-add"))
+        rule.waitForIdle()
+        return exists("staff-access-error")
+    }
+
+    private fun turnAccessOffOnAvi() {
+        inEdit("s2", "staff-access-switch").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("staff-access-dialog") }
+        tap("staff-access-turn-off")
+    }
+
+    @Test fun `a refusal shown inside the card is gone when edit mode ends, not left above the list`() {
+        refuseAccessOffOnAvi()
+        editor(ActingRole.manager, threeList)
+        turnAccessOffOnAvi()
+        rule.waitUntil(5_000) { has("s2", "staff-access-error") }
+        cancel().performClick()
+        rule.waitUntil(5_000) { !editing("s2") }
+        rule.waitForIdle()
+        assertFalse("the refusal is not above the list", bannerAboveList())
+    }
+
+    @Test fun `a refusal on one person does not show in another person's card in edit mode, nor above the list afterwards`() {
+        refuseAccessOffOnAvi()
+        val gate = fake.hold("PUT", accessUrl)
+        val model = editor(ActingRole.manager, threeList)
+        turnAccessOffOnAvi()
+        rule.waitUntil(5_000) { gate.isReached }
+        // The write is out; the viewer moves on to another person's card and its edit mode, then the refusal arrives.
+        enterEdit("s4")
+        assertTrue(editing("s4"))
+        gate.release()
+        rule.waitUntil(5_000) { model.state.value.accessError != null }
+        rule.waitForIdle()
+        assertFalse("not in the other person's card", has("s4", "staff-access-error"))
+        assertFalse("not above the list while a card is in edit mode", bannerAboveList())
+        rule.onNode(hasTestTag("staff-cancel") and hasAnyAncestor(hasTestTag("staff-row-s4"))).performScrollTo().performClick()
+        rule.waitUntil(5_000) { !editing("s4") }
+        rule.waitForIdle()
+        assertFalse("not above the list afterwards", bannerAboveList())
+        assertTrue("the state forgot it", model.state.value.accessError == null)
+    }
 }

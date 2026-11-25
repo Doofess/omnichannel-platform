@@ -126,12 +126,22 @@ class StaffWindows {
      */
     internal var editing by mutableStateOf<Editing?>(null)
 
-    /** The question "throw away the changes?" and what to do once it is answered Discard; null when none is open. */
+    /**
+     * The question "throw away the changes?" and what to do once it is answered Discard; null when none is open. It belongs to
+     * the edit mode that asked it: whatever ends that edit mode other than the question's own answer ([endEdit]) closes it.
+     */
     internal var discard by mutableStateOf<(() -> Unit)?>(null)
+
+    /** Ends edit mode because its person left the list, the right to edit went or the save worked; the question about it, if open, goes too. */
+    internal fun endEdit() {
+        editing = null
+        discard = null
+    }
 
     /**
      * Leaves edit mode and then runs [then] (Cancel, Back, the heading, another row's head). With nothing changed it acts at once; with
-     * a changed draft it asks first, and Keep returns to the draft while Discard drops it and runs [then].
+     * a changed draft it asks first, and Keep returns to the draft while Discard drops it and runs [then]. [then] must not read state
+     * that can move while the question is open (which row is open): the caller decides its target when the press happens.
      */
     internal fun leaveEdit(then: () -> Unit) {
         val e = editing
@@ -187,7 +197,7 @@ fun LazyListScope.staffItems(
             OmniButton(str(K.COMMON_RETRY), onClick = retry, modifier = Modifier.testTag("staff-retry"))
         }
     }
-    // With a card in edit mode the refusal shows inside it, next to the switch.
+    // With a card in edit mode the refusal shows inside that person's card, next to the switch; the screen clears it when an edit mode starts or ends.
     s.accessError?.takeIf { windows.editing == null }?.let { ref ->
         item(key = "access-error", contentType = "banner") {
             Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("staff-access-error"))
@@ -224,7 +234,7 @@ fun LazyListScope.staffItems(
                     onRoles = if (!own && model.mayChange(row)) ({ windows.opened = Opened(StaffMode.Roles, row) }) else null,
                     onAccess = if (mayAccess) onAccess else null,
                     accessBusy = s.savingId == row.staff_id || windows.accessLoading,
-                    accessError = if (mayAccess) s.accessError else null,
+                    accessError = if (mayAccess && s.accessErrorId == row.staff_id) s.accessError else null,
                     onRecover = if (!own && model.mayRecover(row)) ({ windows.account = AccountWindow.Recover(model.recoveryWindow(row)) }) else null,
                     onRevoke = if (!own && model.mayRevokeSessions(row)) ({ windows.account = AccountWindow.Revoke(model.revokeWindow(row)) }) else null,
                 ),
@@ -235,7 +245,11 @@ fun LazyListScope.staffItems(
             row, own = own,
             today = today,
             open = open,
-            onToggle = { windows.leaveEdit { windows.expandedId = if (windows.expandedId == row.staff_id) null else row.staff_id } },
+            onToggle = {
+                // The target is decided now, at the press; the question may be answered after the list moved.
+                val target = if (windows.expandedId == row.staff_id) null else row.staff_id
+                windows.leaveEdit { windows.expandedId = target }
+            },
             onPhotoExpired = onPhotoExpired,
             edit = edit,
             canEdit = model.mayEditNames(row),

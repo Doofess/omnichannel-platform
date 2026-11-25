@@ -33,7 +33,8 @@ import kotlinx.coroutines.flow.update
 
 /**
  * The live [rows], as the server sends them (off staff last), from the last good read. [error] is an errorRef; the rows shown stay.
- * [savingId] is the row whose access write is in flight; [accessError] is the errorRef of the last refused one (D499).
+ * [savingId] is the row whose access write is in flight; [accessError] is the errorRef of the last refused one (D499) and
+ * [accessErrorId] the staff id it is about, so a card shows it only for its own person.
  */
 data class StaffListState(
     val rows: List<StaffRow> = emptyList(),
@@ -41,6 +42,7 @@ data class StaffListState(
     val error: String? = null,
     val savingId: String? = null,
     val accessError: String? = null,
+    val accessErrorId: String? = null,
 )
 
 /** The code of the answer that asks to confirm moving a client's number to staff (D500). */
@@ -176,15 +178,16 @@ class StaffListModel(
 
     /**
      * Turns [row]'s access off or on with the row's version (D499). The switch is disabled while it runs ([StaffListState.savingId]);
-     * a success reads the list again (the order changes). A refusal sets [StaffListState.accessError]; `VERSION_CONFLICT` also
-     * reads the list again, so the winner's row shows.
+     * a success reads the list again (the order changes). A refusal sets [StaffListState.accessError] and
+     * [StaffListState.accessErrorId] (this row); `VERSION_CONFLICT` also reads the list again, so the winner's row shows. The
+     * screen clears the refusal whenever an edit mode starts or ends.
      *
      * Turning access on for a person whose number is a live client of the branch again is answered
      * `CLIENT_MOVE_CONFIRMATION_REQUIRED` (D500): nothing is written, no error is set, and the client is returned so the screen can
      * ask. The yes calls this again with [moveClient] true. Null in every other case.
      */
     suspend fun setAccess(row: StaffRow, on: Boolean, moveClient: Boolean = false): ClientToMove? {
-        _state.update { it.copy(savingId = row.staff_id, accessError = null) }
+        _state.update { it.copy(savingId = row.staff_id, accessError = null, accessErrorId = null) }
         try {
             api.setStaffAccess(
                 acting.branchId, row.staff_id, acting.role,
@@ -197,7 +200,7 @@ class StaffListModel(
         } catch (e: Exception) {
             val ask = (e as? ApiProblem)?.takeIf { it.code == CLIENT_MOVE }?.client
             if (ask != null) return ask
-            _state.update { it.copy(accessError = errorRef(e)) }
+            _state.update { it.copy(accessError = errorRef(e), accessErrorId = row.staff_id) }
             if ((e as? ApiProblem)?.code == "VERSION_CONFLICT") {
                 try { reload() } catch (c: CancellationException) { throw c } catch (_: Exception) { /* the rows stay */ }
             }
@@ -207,8 +210,8 @@ class StaffListModel(
         return null
     }
 
-    /** Clears the access error once it has been read. */
-    fun clearAccessError() = _state.update { it.copy(accessError = null) }
+    /** Clears the access error and whom it was about, once it has been read. */
+    fun clearAccessError() = _state.update { it.copy(accessError = null, accessErrorId = null) }
 
     /**
      * "Sign out of all devices" on [row]: needs `staff.sessions_revoke`, the rank rule of [mayChange], and never the actor's own

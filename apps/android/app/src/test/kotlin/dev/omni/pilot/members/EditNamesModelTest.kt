@@ -436,4 +436,84 @@ class EditNamesModelTest {
         assertEquals(K.STAFF_DETAILS_SAVED, Feedback.message.value)
         assertEquals(1, refused)
     }
+
+    // ---- the person read again while the form is open: untouched fields follow the stored values, typed ones stay ----
+
+    private var live = contactRow()
+
+    private fun liveRow(
+        version: Int = 2, nameHe: String = "נועה", nameEn: String = "Noa", gender: String? = null, birthDate: String? = null,
+        email: String = "noa@example.test", address: String = dev.omni.pilot.testing.addressJson(),
+    ) = dev.omni.pilot.api.OmniJson.json.decodeFromString(
+        dev.omni.pilot.api.model.StaffRow.serializer(),
+        StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = version, nameHe = nameHe, nameEn = nameEn, gender = gender, birthDate = birthDate, email = email, address = address),
+    )
+
+    /** Another person's card whose subject is [live]: the test changes [live] to say that the list read the person again. */
+    private fun liveModel(): EditNamesModel {
+        live = contactRow()
+        fake.on("PATCH", sp, Answer.ok(StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 9)))
+        fake.on("PATCH", "/branches/b1/staff/s1/names", Answer.ok(StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 8)))
+        return EditNamesModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(),
+            { NamesSubject.Staff(live) }, { true }, newKey = { "key-${keys++}" }, clock = { today }, contact = true,
+        )
+    }
+
+    private val staffNames = "/branches/b1/staff/s1/names"
+
+    @Test fun `a home address someone else changed is followed when nothing was typed, so the form is not dirty and a typed email goes alone`() = runBlocking {
+        val m = liveModel()
+        live = liveRow(version = 4, address = dev.omni.pilot.testing.addressJson(street = "ויצמן"))
+        m.follow()
+        assertFalse("nothing typed: nothing to save", m.isDirty())
+        assertEquals("the input shows the new street", "ויצמן", m.state.value.address.street)
+        m.setEmail("new@example.test")
+        assertTrue(m.confirm())
+        val d = staffDetails()
+        assertEquals("new@example.test", d["email"]!!.jsonPrimitive.content)
+        assertFalse("the old street is not sent back: " + d.keys, "home_address" in d)
+        assertEquals("4", d["expected_version"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `an English name someone else changed is sent as the new one beside the Hebrew name the viewer typed`() = runBlocking {
+        val m = liveModel()
+        live = liveRow(version = 4, nameEn = "Noah")
+        m.setNameHe("נועה כהן")
+        assertTrue(m.confirm())
+        val b = Json.parseToJsonElement(fake.requestsTo("PATCH", staffNames)[0].body).jsonObject
+        assertEquals("נועה כהן", b["name_he"]!!.jsonPrimitive.content)
+        assertEquals("the English name is the stored one", "Noah", b["name_en"]!!.jsonPrimitive.content)
+        assertEquals("4", b["expected_version"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `a gender someone else set is sent as it is stored beside the email the viewer typed`() = runBlocking {
+        val m = liveModel()
+        live = liveRow(version = 4, gender = "female")
+        m.setEmail("new@example.test")
+        assertTrue(m.confirm())
+        assertEquals("female", staffDetails()["gender"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `a birth date someone else set is sent as it is stored beside the email the viewer typed`() = runBlocking {
+        val m = liveModel()
+        live = liveRow(version = 4, birthDate = "1990-01-31")
+        m.setEmail("new@example.test")
+        assertTrue(m.confirm())
+        assertEquals("1990-01-31", staffDetails()["birth_date"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `a field the viewer typed keeps the typed text when the person is read again, and is sent`() = runBlocking {
+        val m = liveModel()
+        m.setEmail("mine@example.test")
+        m.setNameEn("Noa K")
+        live = liveRow(version = 4, email = "other@example.test", nameEn = "Noah")
+        m.follow()
+        m.follow()
+        assertEquals("mine@example.test", m.state.value.email)
+        assertEquals("Noa K", m.state.value.nameEn)
+        assertTrue(m.confirm())
+        assertEquals("mine@example.test", staffDetails()["email"]!!.jsonPrimitive.content)
+        assertEquals("Noa K", Json.parseToJsonElement(fake.requestsTo("PATCH", staffNames)[0].body).jsonObject["name_en"]!!.jsonPrimitive.content)
+    }
 }
