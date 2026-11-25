@@ -60,17 +60,58 @@ export function GenderBirthFields({
           ))}
         </div>
       </div>
-      <TextField
+      <DateField
         label={t('details.birthDate')}
-        data-testid={`${testIdPrefix}-birth-date`}
-        type="date"
+        testId={`${testIdPrefix}-birth-date`}
         max={todayLocal().toString()}
         value={birth}
         disabled={disabled}
-        onChange={(e) => onBirth(e.target.value, e.target.validity.badInput)}
-        onBlur={(e) => onBirth(e.target.value, e.target.validity.badInput)}
-        {...(birthError ? { error: t(birthError) } : {})}
+        onChange={onBirth}
+        error={birthError}
       />
     </>
+  );
+}
+
+/**
+ * The date input of the birth date, with its own label, range and error text, so the staff start date uses the same field
+ * (D510). `incomplete` is the browser's badInput: a half-typed date reads '' but is not an empty field.
+ */
+export function DateField({
+  label,
+  testId,
+  min,
+  max,
+  value,
+  onChange,
+  error,
+  required,
+  disabled,
+}: {
+  label: string;
+  testId: string;
+  min?: string | undefined;
+  max: string;
+  value: string;
+  onChange: (v: string, incomplete: boolean) => void;
+  error?: StringKey | null | undefined;
+  required?: boolean | undefined;
+  disabled?: boolean | undefined;
+}) {
+  const { t } = useLocale();
+  return (
+    <TextField
+      label={label}
+      data-testid={testId}
+      type="date"
+      {...(min ? { min } : {})}
+      max={max}
+      value={value}
+      {...(required ? { required } : {})}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value, e.target.validity.badInput)}
+      onBlur={(e) => onChange(e.target.value, e.target.validity.badInput)}
+      {...(error ? { error: t(error) } : {})}
+    />
   );
 }

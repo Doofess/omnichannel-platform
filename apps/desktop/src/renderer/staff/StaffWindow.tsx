@@ -1,7 +1,7 @@
 import type { StringKey } from '@omni/strings';
-import { checkNames, formatPhone, shownName, type NameCheck } from '@omni/client-core';
+import { checkNames, formatPhone, shownName, todayLocal, type NameCheck } from '@omni/client-core';
 import { useRef, useState } from 'react';
-import type { CreateStaffBody, StaffRolesBody, StaffRow } from '@omni/api-contract';
+import { START_DATE_MIN, isStartDate, latestStartDate, type CreateStaffBody, type StaffRolesBody, type StaffRow } from '@omni/api-contract';
 import { grantableRoles, roleDiff, sortRoles } from '@omni/client-core/staff';
 import { normalizePhone } from '../auth/support';
 import { answerMayBeLost, useFailureText, type Failure } from '../app/failure';
@@ -10,6 +10,7 @@ import { useSubmit } from '../app/useSubmit';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { DateField } from '../ui/GenderBirthFields';
 import { NameFields } from '../ui/NameFields';
 import { TextArea } from '../ui/TextArea';
 import { TextField } from '../ui/TextField';
@@ -56,10 +57,14 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const [nameEn, setNameEn] = useState('');
   const [phone, setPhone] = useState('');
   const [reason, setReason] = useState('');
+  const [startedOn, setStartedOn] = useState('');
+  // A half-typed date reads '' but is not an empty field: it is invalid, not missing.
+  const [startPartial, setStartPartial] = useState(false);
   const [cur, setCur] = useState<StaffRow | null>(row ?? null);
   const [selected, setSelected] = useState<string[]>(() => (mode === 'roles' ? sortRoles(row?.roles ?? []) : []));
   const [nameShown, setNameShown] = useState<NameCheck | null>(null);
   const [phoneError, setPhoneError] = useState(false);
+  const [startError, setStartError] = useState<StringKey | null>(null);
   const [rolesError, setRolesError] = useState(false);
   const [reasonError, setReasonError] = useState(false);
   const [dead, setDead] = useState(false);
@@ -119,10 +124,14 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
       const badName = names.heError !== null || names.enError !== null;
       const badPhone = e164 === null;
       const badRoles = selected.length === 0;
+      // D510: the start date is required; it is checked with the shared rule in Asia/Jerusalem.
+      const start = startedOn.trim();
+      const startBad: StringKey | null = startPartial ? 'staff.startedOnInvalid' : start === '' ? 'staff.startedOnMissing' : isStartDate(start, todayLocal().toString()) ? null : 'staff.startedOnInvalid';
+      setStartError(startBad);
       setNameShown({ ...names, missing: false });
       setPhoneError(badPhone);
       setRolesError(badRoles);
-      if (badName || badPhone || badRoles) return;
+      if (badName || badPhone || startBad !== null || badRoles) return;
     } else {
       setReasonError(!trimmedReason);
       if (!trimmedReason) reasonRef.current?.focus();
@@ -145,6 +154,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
             ...(names.name_he !== null ? { name_he: names.name_he } : {}),
             ...(names.name_en !== null ? { name_en: names.name_en } : {}),
             phone_e164: e164!,
+            started_on: startedOn.trim(),
             roles: sortRoles(selected) as CreateStaffBody['roles'],
             ...(moveClient ? { move_client: true } : {}),
           }
@@ -259,6 +269,16 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
                     setPhoneError(false);
                   }}
                   {...(phoneError ? { error: failureText(PHONE_BAD) } : {})}
+                />
+                <DateField
+                  label={t('staff.startedOn')}
+                  testId="staff-started-on"
+                  required
+                  min={START_DATE_MIN}
+                  max={latestStartDate(todayLocal().toString())}
+                  value={startedOn}
+                  onChange={(v, incomplete) => (setStartedOn(v), setStartPartial(incomplete), setStartError(null))}
+                  error={startError}
                 />
               </>
             ) : (

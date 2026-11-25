@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
+import type { StringKey } from '@omni/strings';
 import { checkNames, todayLocal, type NameCheck } from '@omni/client-core';
 import { isBirthDate, type Gender } from '@omni/client-core/details';
-import type { Member, StaffRow } from '@omni/api-contract';
+import { START_DATE_MIN, isStartDate, latestStartDate, type Member, type StaffRow } from '@omni/api-contract';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
-import { GenderBirthFields } from '../ui/GenderBirthFields';
+import { DateField, GenderBirthFields } from '../ui/GenderBirthFields';
 import { NameFields } from '../ui/NameFields';
 import { updateStaffDetails, updateStaffNames } from '../staff/api';
 import { updateMemberDetails, updateMemberNames, type ActingRole } from './api';
@@ -37,7 +38,7 @@ const storedGender = (g: string | null | undefined): Gender | null => (g && GEND
 
 type Body = {
   names: { name_he: string | null; name_en: string | null } | null;
-  details: { gender: Gender | null; birth_date: string | null } | null;
+  details: { gender: Gender | null; birth_date: string | null; started_on?: string } | null;
   version: number;
 };
 
@@ -58,6 +59,11 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
   const [nameEn, setNameEn] = useState(person.name_en ?? '');
   const [gender, setGender] = useState<Gender | null>(storedGender(person.gender));
   const [birth, setBirth] = useState(person.birth_date ?? '');
+  // Staff only (D510). A row from an older server has no started_on: read as none.
+  const storedStart = subject.kind === 'staff' ? (subject.row.started_on ?? null) : null;
+  const [started, setStarted] = useState(storedStart ?? '');
+  const [startedPartial, setStartedPartial] = useState(false);
+  const [startedError, setStartedError] = useState<StringKey | null>(null);
   const [shown, setShown] = useState<NameCheck | null>(null);
   const [birthBad, setBirthBad] = useState(false);
   // A half-typed date reads '' but is not a cleared field: it is refused, never sent as null.
@@ -110,14 +116,25 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
     const bad = birthPartial || (birthChanged && birthValue !== null && !isBirthDate(birthValue, todayLocal().toString()));
     setBirthBad(bad);
     if ((namesChanged && !check.ok) || bad) return;
-    const detailsChanged = gender !== storedGender(person.gender) || birthChanged;
+    // The start date: untouched sends no key; a changed one sends the new date; a date that was set cannot be emptied (the
+    // apps never send null). A staff member with no date can keep saving other changes while it stays empty.
+    let startedSend: string | null = null;
+    if (subject.kind === 'staff') {
+      const v = started.trim();
+      const changed = v !== (storedStart ?? '');
+      const err: StringKey | null = startedPartial ? 'staff.startedOnInvalid' : !changed ? null : v === '' ? 'staff.startedOnMissing' : isStartDate(v, todayLocal().toString()) ? null : 'staff.startedOnInvalid';
+      setStartedError(err);
+      if (err) return;
+      if (changed) startedSend = v;
+    }
+    const detailsChanged = gender !== storedGender(person.gender) || birthChanged || startedSend !== null;
     if (!namesChanged && !detailsChanged) {
       onClose();
       return;
     }
     const r = await submit({
       names: namesChanged ? { name_he: check.name_he, name_en: check.name_en } : null,
-      details: detailsChanged ? { gender, birth_date: birthValue } : null,
+      details: detailsChanged ? { gender, birth_date: birthValue, ...(startedSend !== null ? { started_on: startedSend } : {}) } : null,
       version: versionOf(subject),
     });
     if (r?.ok) {
@@ -166,6 +183,17 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
           onBirth={(v, incomplete) => (setBirth(v), setBirthPartial(incomplete), setBirthBad(false))}
           birthError={birthBad || birthPartial ? 'details.birthDateInvalid' : null}
         />
+        {subject.kind === 'staff' ? (
+          <DateField
+            label={t('staff.startedOn')}
+            testId="edit-details-started-on"
+            min={START_DATE_MIN}
+            max={latestStartDate(todayLocal().toString())}
+            value={started}
+            onChange={(v, incomplete) => (setStarted(v), setStartedPartial(incomplete), setStartedError(null))}
+            error={startedError ?? (startedPartial ? 'staff.startedOnInvalid' : null)}
+          />
+        ) : null}
       </div>
     </Dialog>
   );
