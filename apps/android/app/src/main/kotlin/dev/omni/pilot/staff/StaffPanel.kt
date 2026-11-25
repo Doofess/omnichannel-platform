@@ -139,14 +139,17 @@ internal class EditControls(
     val onAccess: ((Boolean) -> Unit)?,
     val accessBusy: Boolean,
     val accessError: String?,
-    val onRecover: (() -> Unit)?,
     val onRevoke: (() -> Unit)?,
 )
 
-/** The card in edit mode: the form (held by the screen), whether the email and the address are part of it, the cities and the controls. */
+/**
+ * The card in edit mode: the form (held by the screen), whether the email and the address are part of it, whether the phone is an input
+ * ([phone]: the viewer may change this person's number, S07), the cities and the controls.
+ */
 internal class EditUi(
     val form: EditNamesModel,
     val contact: Boolean,
+    val phone: Boolean,
     val localities: List<Locality>?,
     val controls: EditControls,
     val onCancel: () -> Unit,
@@ -163,7 +166,9 @@ private val NO_STATE = MutableStateFlow(EditNamesState())
  * Tags: `staff-field-access`, `-roles`, `-phone`, `-name-he`, `-name-en`, `-gender`, `-birth`, `-started`, `-address`, `-email`,
  * `-branches`; in edit mode `edit-names-he`, `edit-names-en`, `names-missing`, `edit-details-gender-<value>`,
  * `edit-details-birth-date`, `details-started-on`, `staff-address` (and its parts), `staff-email`, `staff-roles`,
- * `staff-access-switch`, `staff-access-error`, `staff-revoke-sessions`, `staff-recover`.
+ * `staff-access-switch`, `staff-access-error`, `staff-revoke-sessions`; and, for a viewer who may change the number, `staff-phone` (the
+ * input, left to right, in place of the phone text). `staff-unverified` is the tag by the phone of a number not verified yet. A row whose
+ * details are hidden from the viewer (D516) draws no birth date, home address or email field.
  */
 @Composable
 internal fun StaffFields(row: StaffRow, edit: EditUi? = null) {
@@ -213,10 +218,20 @@ internal fun StaffFields(row: StaffRow, edit: EditUi? = null) {
                     controls?.onRoles?.let { EditButton(str(K.STAFF_CHANGE_ROLES), onClick = it, modifier = Modifier.testTag("staff-roles")) }
                 }
             }
-            Field("staff-field-phone", str(K.STAFF_PHONE)) {
-                Selectable(editing) { Value(row.phone_e164?.let { isolate(formatPhone(it)) }, empty) }
-                controls?.onRecover?.let { OmniButton(str(K.RECOVERY_ACTION), onClick = it, variant = ButtonVariant.Secondary, modifier = Modifier.fillMaxWidth().testTag("staff-recover")) }
+            val phoneInput = edit?.phone == true
+            Field("staff-field-phone", if (phoneInput) null else str(K.STAFF_PHONE)) {
+                if (phoneInput) {
+                    OmniTextField(
+                        value = s.phone, onValueChange = edit!!.form::setPhone, label = str(K.STAFF_PHONE), modifier = Modifier.testTag("staff-phone"),
+                        keyboard = KeyboardType.Phone, ltr = true, error = s.phoneError?.let { resolveError(it, ctx) }, enabled = !s.busy,
+                    )
+                } else {
+                    Selectable(editing) { Value(row.phone_e164?.let { isolate(formatPhone(it)) }, empty) }
+                }
+                if (row.phone_verified == false) UnverifiedTag()
             }
+            // D516: a person ranked above the viewer comes without email, home address and birth date; those fields are not drawn at all.
+            val hidden = row.details_hidden == true
             if (edit != null) {
                 val form = edit.form
                 Field("staff-field-name-he", null) {
@@ -227,7 +242,7 @@ internal fun StaffFields(row: StaffRow, edit: EditUi? = null) {
                     if (s.missing) NamesMissingLine()
                 }
                 Field("staff-field-gender", null) { GenderField("edit-details", s.gender, form::setGender, enabled = !s.busy) }
-                Field("staff-field-birth", null) {
+                if (!hidden) Field("staff-field-birth", null) {
                     BirthDateField(
                         value = s.birthDate, onValueChange = form::setBirthDate, label = str(K.DETAILS_BIRTH_DATE),
                         modifier = Modifier.testTag("edit-details-birth-date"), error = s.birthError?.let { str(it) }, enabled = !s.busy,
@@ -236,7 +251,9 @@ internal fun StaffFields(row: StaffRow, edit: EditUi? = null) {
                 Field("staff-field-started", null) {
                     StartedOnField(s.startedOn, form::setStartedOn, Modifier.testTag("details-started-on"), s.startedError?.let { str(it) }, enabled = !s.busy)
                 }
-                if (edit.contact) {
+                if (hidden) {
+                    // Nothing: the three fields of a hidden row are left out.
+                } else if (edit.contact) {
                     Field("staff-field-address", null) {
                         HomeAddressFields(
                             draft = s.address, localities = edit.localities, onChange = form::setAddress,
@@ -257,10 +274,10 @@ internal fun StaffFields(row: StaffRow, edit: EditUi? = null) {
                 Field("staff-field-name-he", str(K.NAMES_HE)) { Value(row.name_he, empty) }
                 Field("staff-field-name-en", str(K.NAMES_EN)) { Value(row.name_en, empty) }
                 Field("staff-field-gender", str(K.DETAILS_GENDER)) { Value(gender, empty) }
-                Field("staff-field-birth", str(K.DETAILS_BIRTH_DATE)) { Value(birth, empty) }
+                if (!hidden) Field("staff-field-birth", str(K.DETAILS_BIRTH_DATE)) { Value(birth, empty) }
                 Field("staff-field-started", str(K.STAFF_STARTED_ON)) { Value(started, empty) }
-                Field("staff-field-address", str(K.DETAILS_HOME_ADDRESS)) { Value(addressLine(row.home_address, lang), empty) }
-                Field("staff-field-email", str(K.DETAILS_EMAIL)) { Value(row.email?.takeIf { it.isNotBlank() }?.let { isolate(it) }, empty) }
+                if (!hidden) Field("staff-field-address", str(K.DETAILS_HOME_ADDRESS)) { Value(addressLine(row.home_address, lang), empty) }
+                if (!hidden) Field("staff-field-email", str(K.DETAILS_EMAIL)) { Value(row.email?.takeIf { it.isNotBlank() }?.let { isolate(it) }, empty) }
             }
             Field("staff-field-branches", str(K.STAFF_BRANCHES)) { Selectable(editing) { Value(branches, empty) } }
         }
@@ -285,6 +302,19 @@ internal fun StaffEditFoot(row: StaffRow, edit: EditUi) {
             OmniButton(str(K.CARD_EDIT_SAVE), onClick = edit.form::submit, busy = s.busy, enabled = dirty && !s.busy, modifier = Modifier.weight(1f).testTag("staff-save"))
         }
     }
+}
+
+/**
+ * The "not verified" tag (D513c): the person was added and never signed in, or the number was changed and not verified since. The same
+ * small round tag as `staff-access-tag`, in the text colour on the border colour (never yellow text on white). Tag: `staff-unverified`.
+ */
+@Composable
+internal fun UnverifiedTag() {
+    val c = LocalOmniColors.current
+    Text(
+        str(K.STAFF_UNVERIFIED), color = c.text, fontSize = 12.sp,
+        modifier = Modifier.background(c.border, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp).testTag("staff-unverified"),
+    )
 }
 
 /** The switch of the access field (D499): the whole row is the touch target and turns access off or on. Tag: `staff-access-switch`. */

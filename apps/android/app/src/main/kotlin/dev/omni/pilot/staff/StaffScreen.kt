@@ -72,6 +72,9 @@ fun StaffScreen(
     BackHandler(enabled = windows.expandedId != null) { windows.expandedId = null }
     // Composed after the collapse handler, so it wins: Back leaves edit mode first, the next Back collapses the card.
     BackHandler(enabled = windows.editing != null) { windows.leaveEdit {} }
+    // Composed last, so it wins: while the ID-check question of a changed number is open, Back closes the question and nothing else.
+    val asking = windows.editing?.form?.state?.collectAsState()?.value?.askId == true
+    BackHandler(enabled = asking) { windows.editing?.form?.dismissQuestion() }
     LazyScreen(title = str(K.STAFF_TITLE), icon = AppIcons.UserCircleGear, modifier = modifier.testTag("staff"), spacing = 12.dp, listTag = "staff-list") {
         staffItems(
             model, s, windows, ctx,

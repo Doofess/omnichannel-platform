@@ -437,6 +437,18 @@ class EditNamesModelTest {
         assertEquals(1, refused)
     }
 
+    @Test fun `the member subject has no phone and sends no recovery`() = runBlocking {
+        fake.on("PATCH", path, saved())
+        val m = model()
+        m.setNameEn("Dana K")
+        assertTrue(m.confirm())
+        assertEquals(1, fake.requestsTo("PATCH", path).size)
+        assertEquals(0, fake.requestsTo("POST", "/branches/b1/recoveries").size)
+        assertEquals("", m.state.value.phone)
+        assertFalse(m.phoneEditable)
+        assertFalse(m.state.value.askId)
+    }
+
     // ---- the person read again while the form is open: untouched fields follow the stored values, typed ones stay ----
 
     private var live = contactRow()
