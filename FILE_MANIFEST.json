@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 48078,
-      "sha256": "3e42176c708f624d3958198bd0030e0bff25b4e3e0ab0296c67118f5f31f65a3"
+      "bytes": 48351,
+      "sha256": "a7248c9020a20c3678de1253c77229f76e3522865d4b40cbd9532fc9d245890e"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 68294,
-      "sha256": "b0f31eaa51a9025d4d027faf5419f5b73b5eda729640507f69d484af913ee338"
+      "bytes": 68613,
+      "sha256": "2453a39359ef90ad477c8de399f6f053d7cb286ef0f78627c8a293cf07047fa8"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3451,7 +3451,7 @@
     {
       "path": "docs/superpowers/plans/2026-11-25-staff-card-edit-mode.md",
       "bytes": 31068,
-      "sha256": "72bbb5563c184da7eb8263fb2c744079d213b2da27d7baf849dfd8572f897576"
+      "sha256": "22a808f1d655891e3e6c722f786347933e911c5b68b5b717ffbc4be7f8eb59be"
     }
   ]
 }

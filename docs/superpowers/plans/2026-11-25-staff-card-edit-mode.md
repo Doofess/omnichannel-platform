@@ -90,7 +90,7 @@ Each line has its test in the task that owns the code (Tasks 3, 5 and 7).
 - Produces, notice: template key `staff_contact_changed`, no arguments, target `{ kind: 'staff', id: <staff_id> }`, category `account`.
 - Notice text (drafts for the user's check; every Hebrew gender form is the same text):
   - title: `פרטי הקשר שלך עודכנו` / `Your contact details were updated`
-  - body: `האימייל או כתובת המגורים שלך עודכנו על ידי מנהל. אפשר לראות אותם בהגדרות.` / `A manager updated your email or home address. You can see them in Settings.`
+  - body: `האימייל או כתובת המגורים שלך עודכנו על ידי מנהל. ניתן לראות אותם בהגדרות.` / `A manager updated your email or home address. You can see them in Settings.`
   Follow the shape of an existing template that has no names (see `couple_linked` and the `tour_*` templates in `messages.ts`); if templates have a single text and no title, use the body alone.
 
 **Rules:**

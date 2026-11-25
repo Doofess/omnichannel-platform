@@ -862,6 +862,7 @@ object K {
     const val STAFF_REMOVED = "staff.removed"
     const val STAFF_ACCESS_LABEL = "staff.access.label"
     const val STAFF_ACCESS_OFF_TAG = "staff.access.offTag"
+    const val STAFF_ACCESS_ON_VALUE = "staff.access.onValue"
     const val STAFF_ACCESS_CONFIRM_TITLE = "staff.access.confirmTitle"
     const val STAFF_ACCESS_CONFIRM_BODY = "staff.access.confirmBody"
     const val STAFF_ACCESS_CONFIRM_FUTURE = "staff.access.confirmFuture"
@@ -870,6 +871,12 @@ object K {
     const val STAFF_CLIENT_MOVE_BODY = "staff.clientMove.body"
     const val STAFF_CLIENT_MOVE_BODY_ONE = "staff.clientMove.bodyOne"
     const val STAFF_CLIENT_MOVE_CONFIRM = "staff.clientMove.confirm"
+    const val STAFF_BRANCHES = "staff.branches"
+    const val STAFF_EMPTY_VALUE = "staff.emptyValue"
+    const val STAFF_DISCARD_TITLE = "staff.discard.title"
+    const val STAFF_DISCARD_KEEP = "staff.discard.keep"
+    const val STAFF_DISCARD_CONFIRM = "staff.discard.confirm"
+    const val STAFF_DETAILS_SAVED = "staff.detailsSaved"
     const val SESSIONS_REVOKE = "sessions.revoke"
     const val SESSIONS_REVOKE_CONFIRM = "sessions.revokeConfirm"
     const val SESSIONS_REVOKED = "sessions.revoked"
@@ -1841,6 +1848,7 @@ internal object CatalogEn {
         "staff.removed" to "Roles removed: {roles}",
         "staff.access.label" to "Access to this branch",
         "staff.access.offTag" to "Inactive",
+        "staff.access.onValue" to "Active",
         "staff.access.confirmTitle" to "Turn off {name}'s access?",
         "staff.access.confirmBody" to "This account can't sign in to this branch and is signed out of this branch on every device. Roles are kept and come back when access is turned on.",
         "staff.access.confirmFuture" to "Future appointments that stay booked: {count}",
@@ -1849,6 +1857,12 @@ internal object CatalogEn {
         "staff.clientMove.body" to "This number belongs to a client of this branch. Their client card is hidden and their membership ends. {count} workouts are frozen and the package expiry pauses.",
         "staff.clientMove.bodyOne" to "This number belongs to a client of this branch. Their client card is hidden and their membership ends. 1 workout is frozen and the package expiry pauses.",
         "staff.clientMove.confirm" to "Move to staff",
+        "staff.branches" to "Branches",
+        "staff.emptyValue" to "—",
+        "staff.discard.title" to "Discard the changes?",
+        "staff.discard.keep" to "Keep editing",
+        "staff.discard.confirm" to "Discard changes",
+        "staff.detailsSaved" to "Details saved",
         "sessions.revoke" to "Sign out of this branch on all devices",
         "sessions.revokeConfirm" to "Sign {name} out of this branch on all devices? They can sign in again with a WhatsApp code or at reception.",
         "sessions.revoked" to "{name} was signed out of this branch on all devices.",
@@ -1859,6 +1873,9 @@ internal object CatalogEn {
         "recovery.idChecked" to "I checked their ID in person",
         "recovery.done" to "The number was changed. {name} signs in next time with the new number.",
         "feedback.staffAdded" to "Staff member added",
+    )
+
+    private fun part11(): Map<String, String> = mapOf(
         "feedback.staffRolesChanged" to "Roles updated",
         "purchases.title" to "Purchases",
         "purchases.open" to "Purchase history",
@@ -1866,9 +1883,6 @@ internal object CatalogEn {
         "purchases.workouts" to "Workouts",
         "purchases.amount" to "Amount (₪)",
         "purchases.freeCounts" to "Free workouts: personal {personal} · couples {couples}",
-    )
-
-    private fun part11(): Map<String, String> = mapOf(
         "purchases.empty" to "No purchases yet.",
         "purchases.freeItem" to "Free workout, {kind}",
         "purchases.soldBy" to "Sold by {name}",
@@ -2826,6 +2840,7 @@ internal object CatalogHe {
         "staff.removed" to HeEntry.Plain("תפקידים שהוסרו: {roles}"),
         "staff.access.label" to HeEntry.Plain("גישה לסניף"),
         "staff.access.offTag" to HeEntry.Plain("לא פעיל"),
+        "staff.access.onValue" to HeEntry.Plain("פעיל"),
         "staff.access.confirmTitle" to HeEntry.Plain("להשבית את הגישה של {name}?"),
         "staff.access.confirmBody" to HeEntry.Plain("לא ניתן יהיה להתחבר לסניף הזה עם החשבון הזה. החשבון ינותק מהסניף הזה בכל המכשירים. התפקידים נשמרים וחוזרים כשהגישה מוחזרת."),
         "staff.access.confirmFuture" to HeEntry.Plain("תורים עתידיים שנשארים במערכת: {count}"),
@@ -2834,6 +2849,12 @@ internal object CatalogHe {
         "staff.clientMove.body" to HeEntry.Plain("המספר שייך למתאמן של הסניף. כרטיס המתאמן יוסתר והמנוי יבוטל. {count} אימונים יוקפאו ותוקף החבילות ייעצר."),
         "staff.clientMove.bodyOne" to HeEntry.Plain("המספר שייך למתאמן של הסניף. כרטיס המתאמן יוסתר והמנוי יבוטל. אימון אחד יוקפא ותוקף החבילות ייעצר."),
         "staff.clientMove.confirm" to HeEntry.Plain("העברה לצוות"),
+        "staff.branches" to HeEntry.Plain("סניפים"),
+        "staff.emptyValue" to HeEntry.Plain("—"),
+        "staff.discard.title" to HeEntry.Plain("לבטל את השינויים?"),
+        "staff.discard.keep" to HeEntry.Plain("המשך עריכה"),
+        "staff.discard.confirm" to HeEntry.Plain("ביטול השינויים"),
+        "staff.detailsSaved" to HeEntry.Plain("הפרטים נשמרו"),
         "sessions.revoke" to HeEntry.Plain("ניתוק מהסניף בכל המכשירים"),
         "sessions.revokeConfirm" to HeEntry.Plain("לנתק את {name} מהסניף הזה בכל המכשירים? ניתן להיכנס שוב עם קוד בוואטסאפ או בקבלה."),
         "sessions.revoked" to HeEntry.Plain("החיבור של {name} לסניף נותק בכל המכשירים."),
@@ -2844,6 +2865,9 @@ internal object CatalogHe {
         "recovery.idChecked" to HeEntry.Plain("בדקתי תעודה מזהה במקום"),
         "recovery.done" to HeEntry.Plain("המספר הוחלף. הכניסה הבאה של {name} תהיה עם המספר החדש."),
         "feedback.staffAdded" to HeEntry.Plain("איש הצוות נוסף"),
+    )
+
+    private fun part11(): Map<String, HeEntry> = mapOf(
         "feedback.staffRolesChanged" to HeEntry.Plain("התפקידים עודכנו"),
         "purchases.title" to HeEntry.Plain("רכישות"),
         "purchases.open" to HeEntry.Plain("היסטוריית רכישות"),
@@ -2851,9 +2875,6 @@ internal object CatalogHe {
         "purchases.workouts" to HeEntry.Plain("אימונים"),
         "purchases.amount" to HeEntry.Plain("סכום (₪)"),
         "purchases.freeCounts" to HeEntry.Plain("אימוני מתנה: אישי {personal} · זוגי {couples}"),
-    )
-
-    private fun part11(): Map<String, HeEntry> = mapOf(
         "purchases.empty" to HeEntry.Plain("אין רכישות עדיין."),
         "purchases.freeItem" to HeEntry.Plain("אימון מתנה, {kind}"),
         "purchases.soldBy" to HeEntry.Plain("נמכר על ידי {name}"),
