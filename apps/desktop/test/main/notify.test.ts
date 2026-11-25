@@ -110,14 +110,16 @@ describe('inbox service and the chosen branch', () => {
     const notifications = vi.fn(async (_b: string, _r: string, _q?: unknown) => ({ data: [item(1)], page: { has_more: false } }));
     const client = { me: vi.fn(async () => me), notifications };
     const shown: Toast[] = [];
+    const closeToasts = vi.fn();
     const inbox = createInboxService({
       getClient: () => client as never,
       branchId: () => branch,
       show: (t) => shown.push(t),
+      closeToasts,
       intervalMs: 1000,
       now: () => now,
     });
-    return { inbox, notifications, client, shown, choose: (b: string | null) => void (branch = b), setNow: (iso: string) => void (now = new Date(iso)) };
+    return { inbox, notifications, client, shown, closeToasts, choose: (b: string | null) => void (branch = b), setNow: (iso: string) => void (now = new Date(iso)) };
   }
 
   it('nothing is polled before a branch is chosen', async () => {
@@ -173,6 +175,32 @@ describe('inbox service and the chosen branch', () => {
     t.inbox.branchChosen();
     await vi.advanceTimersByTimeAsync(1000);
     expect(t.notifications.mock.calls.at(-1)?.[0]).toBe('b2');
+    t.inbox.signedOut();
+  });
+
+  it('choosing the same branch again keeps the poller going from where it was, and its toasts', async () => {
+    const t = setup('b1');
+    t.inbox.signedIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications).toHaveBeenCalledTimes(1);
+    // Continue on the same branch in the chooser opened from Settings: what came in since the last read is still announced.
+    t.setNow('2026-10-28T10:30:00.000Z');
+    t.inbox.branchChosen();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications).toHaveBeenCalledTimes(2);
+    expect((t.notifications.mock.calls[1]?.[2] as { since?: string }).since).not.toBe('2026-10-28T10:30:00.000Z');
+    expect(t.closeToasts).not.toHaveBeenCalled();
+    t.inbox.signedOut();
+  });
+
+  it('a switch to another branch closes the toasts of the branch left', async () => {
+    const t = setup('b1');
+    t.inbox.signedIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.closeToasts).not.toHaveBeenCalled();
+    t.choose('b2');
+    t.inbox.branchChosen();
+    expect(t.closeToasts).toHaveBeenCalledTimes(1);
     t.inbox.signedOut();
   });
 

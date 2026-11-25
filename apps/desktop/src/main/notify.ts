@@ -198,7 +198,13 @@ export function createInboxService(deps: InboxServiceDeps): InboxService {
 
   return {
     signedIn: start,
-    branchChosen: start,
+    // The same branch chosen again (Continue in the chooser opened from Settings) keeps the poller where it was, so what
+    // came in since its last read is still announced. Another branch closes the toasts of the branch left and starts from now.
+    branchChosen: () => {
+      if (deps.branchId() === polledBranch) return;
+      deps.closeToasts?.();
+      start();
+    },
     signedOut: () => {
       poller.stop();
       deps.closeToasts?.();
