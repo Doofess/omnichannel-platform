@@ -56,6 +56,14 @@ class Prefs(private val dataStore: DataStore<Preferences>, private val buildBran
         }
     }
 
+    /**
+     * Removes the old phone-wide role key (the one before per-branch keys) at sign-out, so the next account at the build branch
+     * does not start with the role of the one before. The per-account, per-branch roles and the last branches stay.
+     */
+    suspend fun clearLegacyActingRole() {
+        dataStore.edit { it.remove(legacyRoleKey) }
+    }
+
     /** The branch [accountId] last worked in on this phone, or null before one was chosen. It survives a sign-out. */
     fun lastBranch(accountId: String): Flow<String?> = dataStore.data.map { p -> p[lastBranchKey(accountId)] }
 

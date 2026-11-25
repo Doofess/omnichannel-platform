@@ -658,7 +658,7 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                 )
             }
             // Detail and move belong to the Appointments tab.
-            composable(APPOINTMENT,arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+            composable(APPOINTMENT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
                 if (role != null && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }

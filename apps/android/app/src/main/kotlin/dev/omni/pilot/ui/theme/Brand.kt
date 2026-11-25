@@ -8,8 +8,9 @@ import dev.omni.pilot.gate.branchOptions
 enum class Brand { gymbro, golds }
 
 /**
- * `golds` when the account holds a role at any listed branch (D452, D459: also the chooser itself, and a branch the person
- * is signed out of); otherwise `gymbro`. [pilotBranchId] is no longer needed for the decision and stays for the callers.
+ * `golds` when the account is listed at any branch (D452, D459), including the chooser itself, a branch the person is
+ * signed out of and one whose access is off (the roles there are kept and come back with the access); otherwise `gymbro`.
+ * [pilotBranchId] is no longer needed for the decision and stays for the callers.
  */
 @Suppress("UNUSED_PARAMETER")
 fun brandFor(me: Me?, pilotBranchId: String): Brand =

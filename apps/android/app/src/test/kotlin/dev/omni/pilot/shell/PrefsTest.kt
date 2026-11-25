@@ -77,4 +77,21 @@ class PrefsTest {
         assertNull(prefs.actingRole("a1", "b1").first())
         assertEquals(ActingRole.manager, prefs.actingRole("a1", "b2").first())
     }
+
+    @Test fun `the old role key goes at sign-out and the per-branch roles stay`() = runBlocking {
+        val old = stringPreferencesKey("acting-role")
+        store.edit { it[old] = ActingRole.trainer.wire }
+        prefs.setLastBranch("a1", "b2")
+        // A per-branch role written by the person who signs out: the first write already drops the old key, so write the old one back
+        // as an update from before the per-branch keys would leave it.
+        prefs.setActingRole("a1", "b2", ActingRole.manager)
+        store.edit { it[old] = ActingRole.trainer.wire }
+        assertEquals(ActingRole.trainer, prefs.actingRole("a2", "b1").first())
+        prefs.clearLegacyActingRole()
+        assertNull(store.data.first()[old])
+        // The next account at the build branch starts with no role; the first account keeps its own.
+        assertNull(prefs.actingRole("a2", "b1").first())
+        assertEquals(ActingRole.manager, prefs.actingRole("a1", "b2").first())
+        assertEquals("b2", prefs.lastBranch("a1").first())
+    }
 }

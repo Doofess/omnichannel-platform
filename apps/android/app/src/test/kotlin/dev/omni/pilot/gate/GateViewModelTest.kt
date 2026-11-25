@@ -285,6 +285,22 @@ class GateViewModelTest {
         assertEquals(2, e.fake.requestsTo("GET", "/me").size)
     }
 
+    @Test fun `choosing a branch that is not usable does not store it as the last branch`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"), branchJson("b2"), branchJson("b3", signedOut = true))))
+        assertEquals(GateRoute.Chooser, e.gate.awaitSettled().route)
+        runBlocking { e.gate.choose("b3") }
+        // b3 is still signed out in the re-read: nothing stored, the chooser stays.
+        assertEquals(GateRoute.Chooser, e.gate.state.value.route)
+        assertEquals(emptyList<String>(), e.memory.writes)
+        assertNull(runBlocking { e.memory.lastBranch("a1") })
+        // Usable in the re-read: it opens, and is stored then.
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"), branchJson("b2"), branchJson("b3"))))
+        runBlocking { e.gate.choose("b3") }
+        assertEquals("b3", e.gate.state.value.branchId)
+        assertEquals(listOf("a1:b3"), e.memory.writes)
+    }
+
     @Test fun `Home writes the last branch when it differs from the stored one`() {
         val e = env(SessionStatus.Authenticated("u1"))
         e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"))))

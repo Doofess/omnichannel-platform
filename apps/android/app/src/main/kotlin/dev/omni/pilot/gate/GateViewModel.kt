@@ -106,8 +106,9 @@ class GateViewModel(
     suspend fun choose(branchId: String) {
         val opened = readLock.withLock {
             val me = _state.value.me ?: return@withLock true
-            rememberBranch(me.account_id, branchId)
             if (branchId in usableIn(me)) {
+                // Stored only on the path that opens it: a branch that is not usable is stored by [decide] if the re-read opens it.
+                rememberBranch(me.account_id, branchId)
                 target = null
                 _state.value = GateState(GateRoute.Home, me, loading = false, branchId = branchId)
                 true

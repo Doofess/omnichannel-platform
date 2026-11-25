@@ -145,6 +145,8 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             clearPicturesOnSessionEnd(repo.sessionEnded, images, scope)
             // The kept Members list (D470) goes the same ways: sign-out, and a session the kit ends by itself.
             repo.addOnSignedOut { memberLists.clear() }
+            // The phone-wide role of before the per-branch keys belongs to the person who signs out, not to the next account.
+            repo.addOnSignedOut { prefs.clearLegacyActingRole() }
             clearMemberListsOnSessionEnd(repo.sessionEnded, memberLists, scope)
             // So does the remembered account (D455): a revoked lost phone must not show who used it. A sign-out keeps it.
             forgetRememberedOnSessionEnd(repo.sessionEnded, remembered, scope)
