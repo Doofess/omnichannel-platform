@@ -24,7 +24,7 @@ import dev.omni.pilot.ui.glass.OmniDialog
  * The details window (L16, D467; a centred pop-up like the client-number window): the Hebrew and the English name, gender and
  * birth date, then Confirm. No email and no home address.
  * [onDone] closes it after the write; [onDismiss] closes it without.
- * Tags: `edit-names-dialog`, `edit-names-error`, `edit-names-he`, `edit-names-en`, `names-missing`, `edit-details-gender-<value>`, `edit-details-birth-date`, `edit-names-confirm`.
+ * Tags: `edit-names-dialog`, `edit-names-error`, `edit-names-he`, `edit-names-en`, `names-missing`, `edit-details-gender-<value>`, `edit-details-birth-date`, `details-started-on` (staff only), `edit-names-confirm`.
  */
 @Composable
 fun EditNamesDialog(model: EditNamesModel, onDone: () -> Unit, onDismiss: () -> Unit) {
@@ -45,6 +45,7 @@ fun EditNamesDialog(model: EditNamesModel, onDone: () -> Unit, onDismiss: () -> 
             GenderBirthFields(
                 prefix = "edit-details", gender = s.gender, birthDate = s.birthDate, birthError = s.birthError,
                 onGender = model::setGender, onBirthDate = model::setBirthDate, enabled = !s.busy,
+                startedOn = if (model.isStaff) s.startedOn else null, startedError = s.startedError, onStartedOn = model::setStartedOn,
             )
             OmniButton(str(K.STAFF_CONFIRM), onClick = model::submit, busy = s.busy, modifier = Modifier.testTag("edit-names-confirm"))
         }

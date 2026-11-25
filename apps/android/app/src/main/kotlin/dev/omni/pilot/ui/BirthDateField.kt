@@ -120,6 +120,9 @@ fun birthDateFromIso(iso: String?): String {
  * screen. The text field holds only the digits and a [VisualTransformation] draws the slashes, so a digit deleted in the middle
  * leaves the cursor where it was. [value] and [onValueChange] carry the shaped text (see [shapeBirthDate], [birthDateFromIso] for a
  * stored date); the model turns it into ISO with [birthDateToIso]. The placeholder shows in the empty, focused field.
+ *
+ * The start date field in the chain is this same field with another range: [minYear] is the first year the picker offers, [latest]
+ * maps today to the last day it offers (the default: today), [pickerTitle] is the picker's title and [pickTag] the picker button's tag.
  */
 @Composable
 fun BirthDateField(
@@ -130,15 +133,19 @@ fun BirthDateField(
     error: String? = null,
     enabled: Boolean = true,
     required: Boolean = false,
+    minYear: Int = BIRTH_MIN_YEAR,
+    latest: (LocalDate) -> LocalDate = { it },
+    pickerTitle: String = str(K.DETAILS_BIRTH_DATE),
+    pickTag: String = "birth-date-pick",
 ) {
     val c = LocalOmniColors.current
     val focus = LocalFocusManager.current
     var picking by rememberSaveable { mutableStateOf(false) }
-    val today = JerusalemTime.today()
+    val today = latest(JerusalemTime.today())
     val choose = str(K.COMMON_CHOOSE_DATE)
     if (picking) {
         BirthDatePickerDialog(
-            start = pickerStart(value, today), today = today,
+            start = pickerStart(value, today, minYear), today = today, minYear = minYear, title = pickerTitle,
             // The same text typing the eight digits would produce, so the models see no new kind of edit.
             onChoose = { date ->
                 picking = false
@@ -161,7 +168,7 @@ fun BirthDateField(
         inputFilter = ::filterBirthDateInput,
         transformation = BirthDateTransformation,
         trailing = {
-            IconButton(onClick = { focus.clearFocus(); picking = true }, enabled = enabled, modifier = Modifier.testTag("birth-date-pick")) {
+            IconButton(onClick = { focus.clearFocus(); picking = true }, enabled = enabled, modifier = Modifier.testTag(pickTag)) {
                 Icon(AppIcons.CalendarBlank, contentDescription = choose, tint = if (enabled) c.text else c.muted)
             }
         },

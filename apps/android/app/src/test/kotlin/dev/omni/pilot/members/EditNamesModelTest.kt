@@ -244,4 +244,76 @@ class EditNamesModelTest {
         assertEquals("Noa", b["name_en"]!!.jsonPrimitive.content)
         assertEquals(1, done)
     }
+
+    // ---- the start date of a staff subject (S04, D510); today is 2026-06-15 ----
+
+    private val sp = "/branches/b1/staff/s1/details"
+
+    private fun staffRow(startedOn: String?, version: Int = 2) = dev.omni.pilot.api.OmniJson.json.decodeFromString(
+        dev.omni.pilot.api.model.StaffRow.serializer(),
+        StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = version, nameHe = "נועה", nameEn = "Noa", startedOn = startedOn),
+    )
+
+    private fun staffModel(startedOn: String?): EditNamesModel {
+        val row = staffRow(startedOn)
+        fake.on("PATCH", sp, Answer.ok(StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 3)))
+        return EditNamesModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(),
+            { NamesSubject.Staff(row) }, { true }, newKey = { "key-${keys++}" }, clock = { today },
+        )
+    }
+
+    private fun staffDetails(): JsonObject = Json.parseToJsonElement(fake.requestsTo("PATCH", sp)[0].body).jsonObject
+
+    @Test fun `a staff subject starts from the stored start date and a member has none`() {
+        assertEquals("15/01/2020", staffModel("2020-01-15").state.value.startedOn)
+        assertEquals("", staffModel(null).state.value.startedOn)
+        assertTrue(staffModel(null).isStaff)
+        assertFalse(model().isStaff)
+    }
+
+    @Test fun `an untouched start date is not in the details write at all`() = runBlocking {
+        val m = staffModel("2020-01-15")
+        m.setGender("female")
+        assertTrue(m.confirm())
+        assertEquals(setOf("gender", "birth_date", "expected_version"), staffDetails().keys)
+    }
+
+    @Test fun `a changed start date is sent as the new date`() = runBlocking {
+        val m = staffModel("2020-01-15")
+        m.setStartedOn("02/03/2021")
+        assertTrue(m.confirm())
+        assertEquals("2021-03-02", staffDetails()["started_on"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `a staff member with no date saves another change while the field stays empty`() = runBlocking {
+        val m = staffModel(null)
+        m.setGender("female")
+        assertTrue(m.confirm())
+        assertEquals(1, fake.requestsTo("PATCH", sp).size)
+        assertFalse("started_on" in staffDetails())
+    }
+
+    @Test fun `emptying a date that was set is refused and sends nothing`() = runBlocking {
+        val m = staffModel("2020-01-15")
+        m.setStartedOn("")
+        assertFalse(m.confirm())
+        assertEquals(K.STAFF_STARTED_ON_MISSING, m.state.value.startedError)
+        assertEquals(0, fake.requestsTo("PATCH", sp).size)
+    }
+
+    @Test fun `a bad start date is refused and sends nothing, the edges are exact`() = runBlocking {
+        for (typed in listOf("31/12/1979", "16/06/2027", "29/02/2025", "31/04/2026")) {
+            val m = staffModel(null)
+            m.setStartedOn(typed)
+            assertFalse(typed, m.confirm())
+            assertEquals(typed, K.STAFF_STARTED_ON_INVALID, m.state.value.startedError)
+        }
+        assertEquals(0, fake.requestsTo("PATCH", sp).size)
+        for (typed in listOf("01/01/1980", "15/06/2027")) {
+            val m = staffModel(null)
+            m.setStartedOn(typed)
+            assertTrue(typed, m.confirm())
+        }
+    }
 }

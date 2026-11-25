@@ -10,6 +10,9 @@ object PersonDetails {
     val GENDERS: List<String> = listOf("male", "female", "other", "prefer_not_to_say")
 
     const val BIRTH_DATE_MIN = "1900-01-01"
+
+    /** The first day a start date in the chain may have (D510), as in the contract. */
+    const val START_DATE_MIN = "1980-01-01"
     const val EMAIL_MAX = 254
     const val STREET_MIN = 2
     const val STREET_MAX = 200
@@ -44,6 +47,21 @@ object PersonDetails {
     fun isBirthDate(s: String, today: String): Boolean {
         if (parseDate(s) == null) return false
         return s >= BIRTH_DATE_MIN && s <= today
+    }
+
+    /** The same day one year later; 29 February gives 28 February. `today` is a real `YYYY-MM-DD` date. */
+    fun latestStartDate(today: String): String {
+        val t = requireNotNull(parseDate(today)) { "latestStartDate needs a YYYY-MM-DD date" }
+        val y = t.y + 1
+        val leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+        val d = if (t.m == 2 && t.d == 29 && !leap) 28 else t.d
+        return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", y, t.m, d)
+    }
+
+    /** A real calendar date from 1980-01-01 to one year after `today`, inclusive (D510). */
+    fun isStartDate(s: String, today: String): Boolean {
+        if (parseDate(s) == null) return false
+        return s >= START_DATE_MIN && s <= latestStartDate(today)
     }
 
     fun isEmail(s: String): Boolean {

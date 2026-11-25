@@ -43,4 +43,14 @@ class BirthDatePickerTest {
         assertEquals(LocalDate.of(2026, 11, 23), pickerMove(2026, 11, 30, today))
         assertEquals(LocalDate.of(1990, 5, 17), pickerMove(1990, 5, 17, today))
     }
+
+    @Test fun `a start date picker takes its first year and its last day as parameters`() {
+        val latest = LocalDate.of(2027, 11, 25)
+        assertEquals(LocalDate.of(1980, 1, 1), pickerMove(1950, 1, 1, latest, minYear = 1980))
+        assertEquals(LocalDate.of(2027, 11, 25), pickerMove(2030, 12, 31, latest, minYear = 1980))
+        assertEquals(1..11, pickerMonths(2027, latest))
+        assertEquals(LocalDate.of(1985, 3, 4), pickerStart("04/03/1985", latest, minYear = 1980))
+        assertEquals(BIRTH_PICKER_START, pickerStart("04/03/1970", latest, minYear = 1980))
+        assertEquals(LocalDate.of(1970, 3, 4), pickerStart("04/03/1970", latest))
+    }
 }

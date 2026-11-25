@@ -12,6 +12,7 @@ import dev.omni.pilot.api.model.StaffRolesBody
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.onboarding.normalizePhone
 import dev.omni.pilot.strings.K
@@ -19,8 +20,11 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.NAME_MAX
+import dev.omni.pilot.ui.PersonDetails
+import dev.omni.pilot.ui.birthDateToIso
 import dev.omni.pilot.ui.checkNames
 import dev.omni.pilot.ui.shownName
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +46,8 @@ data class StaffWindowState(
     val nameHe: String = "",
     val nameEn: String = "",
     val phone: String = "",
+    val startedOn: String = "",
+    val startedOnError: String? = null,
     val selected: List<String> = emptyList(),
     val reason: String = "",
     val heError: String? = null,
@@ -97,6 +103,7 @@ class StaffWindowModel(
     row: () -> StaffRow?,
     private val onStale: suspend () -> List<StaffRow>,
     newKey: () -> String = ::newIdempotencyKey,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val id: String?
     private val _state: MutableStateFlow<StaffWindowState>
@@ -175,6 +182,21 @@ class StaffWindowModel(
 
     fun setPhone(text: String) = edit { it.copy(phone = text, phoneError = false) }
 
+    /** The typed `DD/MM/YYYY` start date (Add only). */
+    fun setStartedOn(typed: String) = edit { it.copy(startedOn = typed, startedOnError = null) }
+
+    /**
+     * The start date as ISO, or the `staff.startedOn*` key that says what is wrong: empty is [K.STAFF_STARTED_ON_MISSING], a date
+     * that does not exist or is outside 1980-01-01 to one year after today (Asia/Jerusalem) is [K.STAFF_STARTED_ON_INVALID].
+     */
+    private fun checkStartedOn(typed: String): Pair<String?, String?> {
+        val t = typed.trim()
+        if (t.isEmpty()) return null to K.STAFF_STARTED_ON_MISSING
+        val iso = birthDateToIso(t)
+        val today = Instant.ofEpochMilli(clock()).atZone(JerusalemTime.ZONE).toLocalDate().toString()
+        return if (iso == null || !PersonDetails.isStartDate(iso, today)) null to K.STAFF_STARTED_ON_INVALID else iso to null
+    }
+
     fun setReason(text: String) = edit {
         val next = text.take(REASON_MAX)
         it.copy(reason = next, reasonError = if (next.isNotBlank()) false else it.reasonError)
@@ -193,9 +215,12 @@ class StaffWindowModel(
             val names = checkNames(s.nameHe, s.nameEn)
             val badPhone = normalizePhone(s.phone.trim()) == null
             val badRoles = s.selected.isEmpty()
+            val started = checkStartedOn(s.startedOn)
             val namesOk = names.heError == null && names.enError == null
-            _state.update { it.copy(heError = names.heError, enError = names.enError, namesMissing = false, phoneError = badPhone, rolesError = badRoles) }
-            if (!namesOk || badPhone || badRoles) return
+            _state.update {
+                it.copy(heError = names.heError, enError = names.enError, namesMissing = false, phoneError = badPhone, rolesError = badRoles, startedOnError = started.second)
+            }
+            if (!namesOk || badPhone || badRoles || started.second != null) return
         } else {
             val badReason = s.reason.isBlank()
             _state.update { it.copy(reasonError = badReason) }
@@ -238,11 +263,12 @@ class StaffWindowModel(
                 val phone = normalizePhone(s.phone.trim()) ?: return null
                 val names = checkNames(s.nameHe, s.nameEn)
                 if (names.heError != null || names.enError != null || s.selected.isEmpty()) return null
+                val startedOn = checkStartedOn(s.startedOn).first ?: return null
                 StaffWrite.Add(
                     CreateStaffBody(
                         phone_e164 = phone,
                         roles = sortRoles(s.selected).map { StaffRoleInput.valueOf(it) }, name_he = names.nameHe, name_en = names.nameEn,
-                        move_client = if (s.moveClient) true else null,
+                        move_client = if (s.moveClient) true else null, started_on = startedOn,
                     ),
                 )
             }
