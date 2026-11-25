@@ -2,13 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type postgres from 'postgres';
 import { applyApiContext, connect, owner } from '../../../tests/integration/db/support/db.js';
-import { nextClientNumber, randomPhone, seedAuthSession, seedAuthUser, seedBranchIn, seedStaffActor, seedVerifiedActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
+import { nextClientNumber, randomPhone, seedAuthSession, seedAuthUser, seedBranchIn, seedMedia, seedStaffActor, seedVerifiedActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
+import { pngBytes } from '../../../tests/integration/db/support/image-bytes.js';
+import { withActor, type ActorContext } from '../src/db/client.js';
+import { readStaffPhotos } from '../src/staff/photos.js';
 import { seedBookingWorld, type BookingWorld } from './support/booking.js';
 import { signToken, testApp, tokenFor } from './support/harness.js';
 
 // Plan 30, Task 7 (D137, D297, D298, D306, D307): staff administration over HTTP, against the real database.
 
-const { app, db } = testApp({ now: () => new Date('2027-01-04T10:00:00Z') });
+const { app, db, store } = testApp({ now: () => new Date('2027-01-04T10:00:00Z') });
 let w: BookingWorld;
 let b2: Branch;
 let manager2: Actor;
@@ -133,7 +136,7 @@ describe('GET /staff', () => {
     expect(numbers).toEqual([...numbers].sort((x, y) => x - y));
     for (const s of staff) {
       // name_he and name_en (L16) are present when the person has that name, so a row carries one or both
-      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['access', 'birth_date', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'roles', 'staff_id', 'staff_number', 'started_on', 'state', 'version']);
+      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['access', 'birth_date', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'photo', 'roles', 'staff_id', 'staff_number', 'started_on', 'state', 'version']);
     }
   });
 
@@ -157,6 +160,111 @@ describe('GET /staff', () => {
     expect(here.find((s) => s['staff_id'] === id)?.['roles']).toEqual(['trainer']);
     const there = (await send('GET', manager2, 'manager', 'staff', undefined, { branch: b2 })).body['data']['staff'] as Json[];
     expect(there.find((s) => s['staff_id'] === id)?.['roles']).toEqual(['receptionist']);
+  });
+});
+
+/** A staff card in `branch` with a stored photo (the bytes are in the memory store, so it signs); the hidden marks are set as a manager would. */
+async function seedCardPhoto(
+  branch: Branch,
+  staffId: string,
+  opts: { photoHidden?: boolean; cardHidden?: boolean; noPhoto?: boolean } = {},
+): Promise<{ mediaId: string | null; objectPath: string | null }> {
+  let media: { id: string; objectPath: string } | null = null;
+  if (opts.noPhoto !== true) {
+    media = await seedMedia(branch, 'staff_photo', { state: 'attached' });
+    store.put(media.objectPath, pngBytes(), 'image/png');
+  }
+  const by = branch === w.b ? w.manager.staffId! : manager2.staffId!;
+  await owner`
+    insert into app.staff_cards
+      (organization_id, branch_id, staff_id, photo_media_id, hidden_at, hidden_by_staff_id, photo_hidden_at, photo_hidden_by_staff_id)
+    values (${branch.orgId}, ${branch.branchId}, ${staffId}, ${media?.id ?? null},
+            ${opts.cardHidden === true ? new Date() : null}, ${opts.cardHidden === true ? by : null},
+            ${opts.photoHidden === true ? new Date() : null}, ${opts.photoHidden === true ? by : null})`;
+  return { mediaId: media?.id ?? null, objectPath: media?.objectPath ?? null };
+}
+
+const listRow = async (actor: Actor, role: string, id: string): Promise<Json | undefined> => {
+  const res = await send('GET', actor, role, 'staff');
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return (res.body['data']['staff'] as Json[]).find((s) => s['staff_id'] === id);
+};
+
+describe('the photo on the staff list (D511)', () => {
+  it('the list carries the signed photo of the card in this branch', async () => {
+    const person = await invitedTrainer();
+    const other = await invitedTrainer(); // no card at all
+    const photo = await seedCardPhoto(w.b, person['staff_id']);
+    const row = await listRow(w.manager, 'manager', person['staff_id']);
+    expect(row?.['photo']).toMatchObject({ media_id: photo.mediaId });
+    expect(row?.['photo'].url).toContain(photo.objectPath);
+    expect(row?.['photo_hidden']).toBe(false);
+    const bare = await listRow(w.manager, 'manager', other['staff_id']);
+    expect(bare).toHaveProperty('photo', null);
+    expect(bare).not.toHaveProperty('photo_hidden');
+  });
+
+  it('a card photo in another branch does not show here', async () => {
+    const person = await invitedTrainer();
+    const there = await seedCardPhoto(b2, person['staff_id']);
+    const row = await listRow(w.manager, 'manager', person['staff_id']);
+    expect(row).toHaveProperty('photo', null);
+    expect(JSON.stringify(row)).not.toContain(there.mediaId!);
+  });
+
+  it('a hidden picture, and a hidden card, reach a card manager with photo_hidden true', async () => {
+    const pictureHidden = await invitedTrainer();
+    const cardHidden = await invitedTrainer();
+    const p = await seedCardPhoto(w.b, pictureHidden['staff_id'], { photoHidden: true });
+    const c = await seedCardPhoto(w.b, cardHidden['staff_id'], { cardHidden: true });
+    for (const [actor, role] of [[w.manager, 'manager'], [vice, 'vice_manager']] as const) {
+      const a = await listRow(actor, role, pictureHidden['staff_id']);
+      expect(a?.['photo'], role).toMatchObject({ media_id: p.mediaId });
+      expect(a?.['photo_hidden'], role).toBe(true);
+      const b = await listRow(actor, role, cardHidden['staff_id']);
+      expect(b?.['photo'], role).toMatchObject({ media_id: c.mediaId });
+      expect(b?.['photo_hidden'], role).toBe(true);
+    }
+  });
+
+  it('a reader who does not manage cards gets no hidden picture and no photo_hidden key', async () => {
+    // Every role with staff.admin also holds cards.manage, so the list route cannot serve such a reader; read the
+    // photos as a trainer would see them (the same function the route uses).
+    const shown = await invitedTrainer();
+    const pictureHidden = await invitedTrainer();
+    const cardHidden = await invitedTrainer();
+    const s = await seedCardPhoto(w.b, shown['staff_id']);
+    await seedCardPhoto(w.b, pictureHidden['staff_id'], { photoHidden: true });
+    await seedCardPhoto(w.b, cardHidden['staff_id'], { cardHidden: true });
+    const trainer = w.trainerA;
+    const ctx: ActorContext = {
+      accountId: trainer.accountId,
+      sessionId: trainer.sessionId,
+      role: 'trainer',
+      orgId: w.b.orgId,
+      branchId: w.b.branchId,
+    };
+    const photos = await withActor(db, ctx, (tx) => readStaffPhotos(tx, ctx));
+    expect(photos.get(shown['staff_id'])?.photo?.id).toBe(s.mediaId);
+    expect(photos.get(shown['staff_id'])).not.toHaveProperty('photo_hidden');
+    for (const id of [pictureHidden['staff_id'], cardHidden['staff_id']]) {
+      expect(photos.get(id)?.photo, id).toBeNull();
+      expect(photos.get(id), id).not.toHaveProperty('photo_hidden');
+    }
+    // the person themselves is privileged: their own hidden picture reaches them, marked
+    const own = await seedCardPhoto(w.b, trainer.staffId!, { photoHidden: true });
+    const again = await withActor(db, ctx, (tx) => readStaffPhotos(tx, ctx));
+    expect(again.get(trainer.staffId!)?.photo?.id).toBe(own.mediaId);
+    expect(again.get(trainer.staffId!)?.photo_hidden).toBe(true);
+  });
+
+  it('the answer of a write carries no photo key', async () => {
+    const person = await invitedTrainer();
+    await seedCardPhoto(w.b, person['staff_id']);
+    const res = await rolesCall(w.manager, 'manager', person['staff_id'], { add: ['consultant'], remove: [], expected_version: person['version'] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).not.toHaveProperty('photo');
+    expect(res.body['data']).not.toHaveProperty('photo_hidden');
   });
 });
 

@@ -4,6 +4,7 @@ import { PersonName } from './members.js';
 import { PHONE_E164 } from './requests.js';
 import { Gender } from './details.js';
 import { HomeAddress } from './localities.js';
+import { MediaRef } from './profiles.js';
 
 // Staff administration (plan 30, Task 7; D137, D297, D298). Request schemas are strict, responses tolerant (envelope.ts).
 
@@ -57,6 +58,19 @@ export const StaffRow = z.object({
    * Kotlin constructor keeps its order; optional so that an older server still parses.
    */
   started_on: z.string().nullable().optional(),
+  /**
+   * S05, D511: the photo on the person's staff card in the branch of the path (a person in two branches may show a
+   * different one in each), as a signed read link; null when there is none, or when it is hidden from this reader. Only
+   * this list answer carries it: the answers of writes leave the key out, and the apps reload the list after a write.
+   * Last so that the generated Kotlin constructor keeps its order; optional so that an older server still parses.
+   */
+  photo: MediaRef.nullable().optional(),
+  /**
+   * S05, D511: whether the card or its picture is hidden. Sent only to a reader who manages cards (`cards.manage`) and to
+   * the person themselves, who then also get the hidden picture; absent for every other reader, and for a person with no
+   * card in this branch.
+   */
+  photo_hidden: z.boolean().optional(),
 });
 export type StaffRow = z.output<typeof StaffRow>;
 

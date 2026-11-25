@@ -55,6 +55,22 @@ export function isStartDate(s: string, today: string): boolean {
   return s >= START_DATE_MIN && s <= latestStartDate(today);
 }
 
+/**
+ * Whole years and months from a start date to `today` (S05, D511), rounded down: a month is complete on the same day of
+ * the next month, and a start on the 31st is not complete before the day exists in a shorter month (31 January to 28
+ * February is 0 months; to 1 March it is 1). `null` when there is no start date, it is not a real date, or it lies after
+ * `today`. Throws on a bad `today`, like `latestStartDate`.
+ */
+export function tenure(startedOn: string | null | undefined, today: string): { years: number; months: number } | null {
+  const t = parseDate(today);
+  if (t === null) throw new Error('tenure needs a YYYY-MM-DD date');
+  if (startedOn === null || startedOn === undefined) return null;
+  const s = parseDate(startedOn);
+  if (s === null || startedOn > today) return null;
+  const total = (t.y - s.y) * 12 + (t.m - s.m) - (t.d < s.d ? 1 : 0);
+  return { years: Math.floor(total / 12), months: total % 12 };
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function isEmail(s: string): boolean {

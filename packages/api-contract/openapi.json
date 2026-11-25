@@ -13560,6 +13560,55 @@
               "string",
               "null"
             ]
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "media_id": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "expires_at": {
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "application/pdf"
+                    ],
+                    "x-open-enum": true
+                  },
+                  "byte_size": {
+                    "type": "integer"
+                  },
+                  "small_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "media_id",
+                  "url",
+                  "expires_at",
+                  "content_type",
+                  "byte_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo_hidden": {
+            "type": "boolean"
           }
         },
         "required": [
