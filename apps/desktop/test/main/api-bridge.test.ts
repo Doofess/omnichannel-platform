@@ -19,6 +19,10 @@ describe('api bridge', () => {
     expect(ALLOWED_METHODS as readonly string[]).toContain('revokeStaffSessions');
   });
 
+  it('the number change of the staff card (S07) is allowlisted', () => {
+    expect(ALLOWED_METHODS as readonly string[]).toContain('recoverAccount');
+  });
+
   it('unknown method is refused', async () => {
     const me = vi.fn();
     const bridge = createApiBridge(() => ({ me, secretAdminThing: vi.fn() }));

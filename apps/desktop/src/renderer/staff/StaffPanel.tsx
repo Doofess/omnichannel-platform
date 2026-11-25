@@ -35,6 +35,10 @@ const GENDER_KEY: Record<string, StringKey> = {
 export type PanelEdit = {
   form: ReturnType<typeof usePersonForm>;
   contact: boolean;
+  /** The phone is an input (accounts.recover, not the viewer's own row). */
+  canPhone: boolean;
+  /** The phone's own error as text: a number that is not one, or the refusal of the number call. */
+  phoneError: string | null;
   /** The failure of the last save, as text. */
   failure: string | null;
   rolesControl: ReactNode;
@@ -86,12 +90,25 @@ export function StaffPanel({
     ) : (
       empty
     );
+  // D513c: one marker for a person who never signed in and for a changed number not verified yet.
+  const unverified = row.phone_verified === false ? (
+    <span className="st-unverified" data-testid="staff-unverified">
+      {t('staff.unverified')}
+    </span>
+  ) : null;
   const genderKey = row.gender ? GENDER_KEY[row.gender] : undefined;
   const branches = (row.branches ?? []).map((b) => (lang === 'en' ? (b.name_en ?? b.name_he) : b.name_he)).join(', ');
   const read: [string, string, ReactNode][] = [
     ['access', t('staff.access.label'), row.access === 'off' ? t('staff.access.offTag') : t('staff.access.onValue')],
     ['roles', t('staff.roles'), <RoleLine key="roles" roles={sortRoles(row.roles)} word={word} />],
-    ['phone', t('staff.phone'), ltr(row.phone_e164 ? formatPhone(row.phone_e164) : null)],
+    [
+      'phone',
+      t('staff.phone'),
+      <span key="phone" className="st-phone-line">
+        {ltr(row.phone_e164 ? formatPhone(row.phone_e164) : null)}
+        {unverified}
+      </span>,
+    ],
     ['name-he', t('names.he'), text(row.name_he)],
     ['name-en', t('names.en'), text(row.name_en)],
     ['gender', t('details.gender'), genderKey ? t(genderKey) : empty],
@@ -128,6 +145,23 @@ export function StaffPanel({
           <>
             <dl className="st-field-read">{readField('roles')}</dl>
             <div className="st-field-extra">{edit.rolesControl}</div>
+          </>
+        ) : null;
+      case 'phone':
+        return edit.canPhone ? (
+          <>
+            <TextField
+              label={t('staff.phone')}
+              data-testid="staff-phone"
+              type="tel"
+              dir="ltr"
+              autoComplete="off"
+              inputMode="tel"
+              value={f.phone}
+              onChange={(e) => f.onPhone(e.target.value)}
+              {...(edit.phoneError ? { error: edit.phoneError } : {})}
+            />
+            {unverified}
           </>
         ) : null;
       case 'name-he':
@@ -202,7 +236,8 @@ export function StaffPanel({
         return null;
     }
   };
-  const keys = read.map((f) => f[0]);
+  // D516: the server leaves out the email, home address and birth date of a person who outranks the viewer; draw no field for them.
+  const keys = read.map((f) => f[0]).filter((k) => !(row.details_hidden === true && (k === 'email' || k === 'address' || k === 'birth')));
   return (
     <div className="st-panel" id={id} data-testid="staff-row-open">
       <div className="st-panel-top">
@@ -225,7 +260,6 @@ export function StaffPanel({
             </span>
             <span className="st-meta">
               <RoleLine roles={sortRoles(row.roles)} word={word} trailing={tenureLine} />
-              {row.state === 'invited' ? <span className="st-invited"> · {t('staff.invited')}</span> : null}
             </span>
           </span>
         </button>

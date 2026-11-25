@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react';
 import type { StringKey } from '@omni/strings';
-import { checkNames, todayLocal, type NameCheck } from '@omni/client-core';
+import { checkNames, formatPhone, todayLocal, type NameCheck } from '@omni/client-core';
 import { isBirthDate, isEmail, type Gender } from '@omni/client-core/details';
 import { isStartDate, type Locality, type Member, type StaffRow } from '@omni/api-contract';
 import { addressErrors, bodyOf, draftOf, sameAddress, withExactCity, type AddressDraft, type AddressErrors } from '../account/address';
 import { useLocalities } from '../account/useLocalities';
+import { normalizePhone } from '../auth/support';
+import { failureOf, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
-import { updateStaffDetails, updateStaffNames } from '../staff/api';
+import { recoverAccount, updateStaffDetails, updateStaffNames } from '../staff/api';
+import type { BridgeResult } from '../../shared/bridge';
 import { updateMemberDetails, updateMemberNames, type ActingRole } from './api';
 import { useConflictBlock } from './useConflictBlock';
 
@@ -17,16 +20,21 @@ export type NamesSubject = { kind: 'member'; member: Member } | { kind: 'staff';
 const idOf = (s: NamesSubject) => (s.kind === 'member' ? s.member.id : s.row.staff_id);
 const versionOf = (s: NamesSubject | null) => (s === null ? -1 : s.kind === 'member' ? s.member.version : s.row.version);
 const personOf = (s: NamesSubject | null): Partial<StaffRow & Member> => (s === null ? {} : s.kind === 'member' ? s.member : s.row) as Partial<StaffRow & Member>;
-type Values = { nameHe: string; nameEn: string; gender: Gender | null; birth: string; started: string; email: string; address: AddressDraft };
+type Values = { nameHe: string; nameEn: string; gender: Gender | null; birth: string; started: string; email: string; address: AddressDraft; phone: string };
+/** The phone as the field shows it: the stored number in local form; a member has none. */
+const phoneText = (s: NamesSubject | null) => (s?.kind === 'staff' && s.row.phone_e164 ? formatPhone(s.row.phone_e164) : '');
+const PHONE_BAD: Failure = { kind: 'problem', code: 'PHONE_INVALID', problem: { status: 400, code: 'PHONE_INVALID', fieldErrors: [] } };
 const sameDraft = (a: AddressDraft, b: AddressDraft) => a.cityCode === b.cityCode && a.cityText === b.cityText && a.street === b.street && a.houseNumber === b.houseNumber;
 const sameValues = (a: Values, b: Values) =>
-  a.nameHe === b.nameHe && a.nameEn === b.nameEn && a.gender === b.gender && a.birth === b.birth && a.started === b.started && a.email === b.email && sameDraft(a.address, b.address);
+  a.nameHe === b.nameHe && a.nameEn === b.nameEn && a.gender === b.gender && a.birth === b.birth && a.started === b.started && a.email === b.email && a.phone === b.phone && sameDraft(a.address, b.address);
 const GENDER_VALUES: readonly string[] = ['male', 'female', 'other', 'prefer_not_to_say'];
 const storedGender = (g: string | null | undefined): Gender | null => (g && GENDER_VALUES.includes(g) ? (g as Gender) : null);
 
 type Body = {
   names: { name_he: string | null; name_en: string | null } | null;
   details: { gender: Gender | null; birth_date: string | null; started_on?: string; email?: string; home_address?: ReturnType<typeof bodyOf> } | null;
+  /** The number change (S07, D513): sent last, through the recoveries route. `idChecked` is the answer to the question on Save. */
+  phone: { e164: string; idChecked: boolean } | null;
   version: number;
 };
 
@@ -37,12 +45,14 @@ export type PersonFormOptions = {
   subject: NamesSubject | null;
   /** A staff person other than the viewer: the email and the home address are part of the form (D512d). */
   contact?: boolean;
+  /** A staff person other than the viewer, and the viewer may change numbers (accounts.recover): the phone is part of the form (S07, D513). */
+  canPhone?: boolean;
   /** A VERSION_CONFLICT: read the person again so the next press sends the new version; the input stays. */
   onConflict: () => void;
   /** Any other refusal: the page reads the person again, so a step that was saved is not sent twice. */
   onRefused?: () => void;
-  /** The write went through. */
-  onDone: () => void;
+  /** The write went through; `phone` says the number was changed too. */
+  onDone: (done?: { phone: boolean }) => void;
   /** Nothing differs from the stored values. */
   onNothing?: () => void;
 };
@@ -58,7 +68,7 @@ export type PersonFormOptions = {
  * viewer did not touch (its draft still equals the value it opened with) takes the newly stored value, and a typed field keeps
  * its text, so Save never sends back an old value over someone else's change. `restart` starts a fresh draft.
  */
-export function usePersonForm({ branchId, role, subject, contact = false, onConflict, onRefused, onDone, onNothing }: PersonFormOptions) {
+export function usePersonForm({ branchId, role, subject, contact = false, canPhone = false, onConflict, onRefused, onDone, onNothing }: PersonFormOptions) {
   const { lang } = useLocale();
   const person = personOf(subject);
   const staff = subject?.kind === 'staff';
@@ -72,6 +82,7 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
       started: s?.kind === 'staff' ? (s.row.started_on ?? '') : '',
       email: p.email ?? '',
       address: draftOf(p.home_address, lang),
+      phone: phoneText(s),
     };
   };
   const [first] = useState(() => initial(subject));
@@ -94,6 +105,12 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
   const [emailError, setEmailError] = useState<StringKey | null>(null);
   const [address, setAddressValue] = useState<AddressDraft>(first.address);
   const [addressErrs, setAddressErrs] = useState<AddressErrors>({});
+  // The phone (S07): typed text, the error of a number that is not one, the refusal of the number call, and the question on Save.
+  const phoneOn = canPhone && subject?.kind === 'staff';
+  const [phone, setPhoneValue] = useState(first.phone);
+  const [phoneBad, setPhoneBad] = useState(false);
+  const [phoneFailure, setPhoneFailure] = useState<Failure | null>(null);
+  const [ask, setAsk] = useState<{ phoneOnly: boolean } | null>(null);
   const list = useLocalities(contact && subject !== null);
   const finished = useRef(false);
   const { blocked, markConflict } = useConflictBlock(versionOf(subject));
@@ -112,6 +129,7 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
     if (started === opened.started && !startedPartial) setStarted(now.started);
     if (email === opened.email) setEmailValue(now.email);
     if (sameDraft(address, opened.address)) setAddressValue(now.address);
+    if (phone === opened.phone) setPhoneValue(now.phone);
     setOpened(now);
   }
 
@@ -126,6 +144,7 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
       }
     };
     let version = body.version;
+    let last: BridgeResult<unknown> | null = null;
     if (body.names) {
       const r =
         subject!.kind === 'member'
@@ -136,16 +155,36 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
         return r;
       }
       version = (r.data as { version: number }).version ?? version;
-      if (!body.details) return r;
+      last = r;
     }
-    const details = body.details!;
-    const key = { idempotencyKey: `${m.idempotencyKey}:details` };
-    const r =
-      subject!.kind === 'member'
-        ? await updateMemberDetails(branchId, idOf(subject!), { ...details, expected_version: version } as never, role, key)
-        : await updateStaffDetails(branchId, idOf(subject!), { ...details, expected_version: version } as never, role, key);
-    if (!r.ok) refuse(r);
-    return r;
+    if (body.details) {
+      const key = { idempotencyKey: `${m.idempotencyKey}:details` };
+      const r =
+        subject!.kind === 'member'
+          ? await updateMemberDetails(branchId, idOf(subject!), { ...body.details, expected_version: version } as never, role, key)
+          : await updateStaffDetails(branchId, idOf(subject!), { ...body.details, expected_version: version } as never, role, key);
+      if (!r.ok) {
+        refuse(r);
+        return r;
+      }
+      last = r;
+    }
+    if (body.phone) {
+      // Last: it signs the person out, and it is the call most likely to be refused. Names and details already sent stay saved.
+      const r = await recoverAccount(
+        branchId,
+        { member_id: null, staff_id: idOf(subject!), new_phone_e164: body.phone.e164, id_checked: body.phone.idChecked, reason: 'staff_card' },
+        role,
+        { idempotencyKey: `${m.idempotencyKey}:phone` },
+      );
+      if (!r.ok) {
+        if ('problem' in r && r.problem.code === 'ID_CHECK_REQUIRED' && !body.phone.idChecked) setAsk({ phoneOnly: true });
+        else setPhoneFailure(failureOf(r));
+        onRefused?.();
+      }
+      return r;
+    }
+    return last!;
   });
 
   const storedNames = { he: person.name_he ?? null, en: person.name_en ?? null };
@@ -156,14 +195,32 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
   const emailChanged = contact && email.trim() !== (person.email ?? '');
   const addressChanged = contact && !sameAddress(address, person.home_address);
   const genderChanged = gender !== storedGender(person.gender);
+  // The same number typed with spaces, dashes or as 05X is not a change; text that is not a number differs when it is not the shown text.
+  const phoneNumber = normalizePhone(phone.trim());
+  const phoneChanged = phoneOn && (phoneNumber === null ? phone.trim() !== phoneText(subject) : phoneNumber !== (person.phone_e164 ?? null));
   /** Something typed differs from the stored values: the discard question, and Save's enabled state. */
-  const dirty = namesChanged || genderChanged || birthChanged || birthPartial || startChanged || startedPartial || emailChanged || addressChanged;
+  const dirty = namesChanged || genderChanged || birthChanged || birthPartial || startChanged || startedPartial || emailChanged || addressChanged || phoneChanged;
 
-  const confirm = async () => {
+  /**
+   * Save. `answered` is the tick of the question window; `phoneOnly` sends only the number again (names and details were sent by
+   * the press that the server's ID_CHECK_REQUIRED answered), so they are neither checked nor sent twice.
+   */
+  const confirm = async ({ answered = false, phoneOnly = false }: { answered?: boolean; phoneOnly?: boolean } = {}) => {
     if (subject === null || finished.current) return;
     // The read the conflict asked for has not supplied a newer version: read again instead of sending the old one.
     if (blocked) {
       onConflict();
+      return;
+    }
+    setPhoneFailure(null);
+    if (phoneOnly) {
+      if (phoneNumber === null) return;
+      const r = await submit({ names: null, details: null, phone: { e164: phoneNumber, idChecked: true }, version: versionOf(subject) });
+      if (r !== undefined) setAsk(null);
+      if (r?.ok) {
+        finished.current = true;
+        onDone({ phone: true });
+      }
       return;
     }
     const check = checkNames({ he: nameHe, en: nameEn }, storedNames);
@@ -194,11 +251,21 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
       setAddressErrs(addressFound);
       setAddressValue(resolved);
     }
-    if ((namesChanged && !check.ok) || bad || startErr || emailErr || Object.keys(addressFound).length > 0) return;
+    // A number that is not one is refused like the Add staff window refuses it; nothing is sent.
+    const phoneErr = phoneChanged && phoneNumber === null;
+    setPhoneBad(phoneErr);
+    if ((namesChanged && !check.ok) || bad || startErr || emailErr || phoneErr || Object.keys(addressFound).length > 0) return;
+    const phoneSend = phoneChanged ? phoneNumber : null;
     const resolvedChanged = contact && !sameAddress(resolved, person.home_address);
     const detailsChanged = genderChanged || birthChanged || startedSend !== null || emailChanged || resolvedChanged;
-    if (!namesChanged && !detailsChanged) {
+    if (!namesChanged && !detailsChanged && phoneSend === null) {
       onNothing?.();
+      return;
+    }
+    // A number of a person who signed in is changed only after the question (the tick); the server decides who has an account, and
+    // a row that says it never signed in goes without one (an ID_CHECK_REQUIRED answer then opens the question too).
+    if (phoneSend !== null && !answered && subject.kind === 'staff' && subject.row.state !== 'invited') {
+      setAsk({ phoneOnly: false });
       return;
     }
     const r = await submit({
@@ -212,11 +279,13 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
             ...(resolvedChanged ? { home_address: bodyOf(resolved) } : {}),
           }
         : null,
+      phone: phoneSend !== null ? { e164: phoneSend, idChecked: answered } : null,
       version: versionOf(subject),
     });
+    if (answered && r !== undefined) setAsk(null);
     if (r?.ok) {
       finished.current = true;
-      onDone();
+      onDone({ phone: phoneSend !== null });
     }
   };
 
@@ -231,6 +300,10 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
     setOpened(v);
     setEmailValue(v.email);
     setAddressValue(v.address);
+    setPhoneValue(v.phone);
+    setPhoneBad(false);
+    setPhoneFailure(null);
+    setAsk(null);
     setStartedPartial(false);
     setStartedError(null);
     setShown(null);
@@ -262,12 +335,20 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
     address,
     onAddress: (a: AddressDraft) => (setAddressValue(a), setAddressErrs({})),
     addressErrs,
+    phone,
+    onPhone: (v: string) => (setPhoneValue(v), setPhoneBad(false), setPhoneFailure(null)),
+    /** The phone's own error: a number that is not one, or the refusal of the number call (shown by the field, not in the card's banner). */
+    phoneError: (phoneBad ? PHONE_BAD : phoneFailure) as Failure | null,
+    /** The question on Save is open; the tick answers it, Cancel drops it. */
+    question: ask !== null,
+    answerQuestion: () => confirm({ answered: true, phoneOnly: ask?.phoneOnly === true }),
+    cancelQuestion: () => (setAsk(null), reset()),
     localities: list.localities as Locality[] | null,
     dirty,
     confirm,
     restart,
     pending,
-    failure,
+    failure: ask !== null || phoneBad || phoneFailure !== null ? null : failure,
     reset,
   };
 }

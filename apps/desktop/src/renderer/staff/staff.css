@@ -122,6 +122,25 @@
   font-weight: 400;
   vertical-align: baseline;
 }
+/* The phone and its "Not verified" tag (D513c): the tag is a small grey pill beside the number, on the row and in the card. Plain
+   text colour on the surface, never yellow text (D143). */
+.st-phone-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs);
+}
+.st-unverified {
+  display: inline-block;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8em;
+  font-weight: 400;
+  white-space: nowrap;
+}
 .st-actions .switch {
   inline-size: auto;
   min-inline-size: 14rem;
