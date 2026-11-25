@@ -4,7 +4,7 @@ import dev.omni.pilot.testing.assertNotStarred
 import dev.omni.pilot.testing.assertStarred
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -35,6 +35,9 @@ import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.tenure
+import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,7 +58,18 @@ class StaffScreenTest {
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun shown(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
-    private fun inRow(id: String, tag: String) = rule.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag("staff-row-$id")))
+    private fun has(id: String, tag: String) =
+        rule.onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("staff-row-$id"))).fetchSemanticsNodes().isNotEmpty()
+    /** Opens the row (a tap on its head) unless it is open; a row with no control for this viewer has no head to tap and stays closed. */
+    private fun openRow(id: String) {
+        if (!has(id, "staff-row-open") && has(id, "staff-row-head")) rule.onNode(hasTestTag("staff-row-head") and hasAnyAncestor(hasTestTag("staff-row-$id"))).performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+    /** A control of the row: the row is opened first (its controls show only in the open section). */
+    private fun inRow(id: String, tag: String): androidx.compose.ui.test.SemanticsNodeInteraction {
+        openRow(id)
+        return rule.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag("staff-row-$id")))
+    }
     private fun type(tag: String, text: String) = rule.onNodeWithTag(tag).performScrollTo().performTextInput(text)
     private fun replacePhone(tag: String, text: String) = rule.onNodeWithTag(tag).performScrollTo().performTextReplacement(text)
     private fun tap(tag: String) = rule.onNodeWithTag(tag).performScrollTo().performClick()
@@ -96,9 +110,9 @@ class StaffScreenTest {
         // Review Focus 3: a vice manager has no Change roles on a row holding manager; and, holding no staff.access, no access switch anywhere (D499).
         assertTrue(exists("staff-row-s9"))
         assertFalse(rule.onAllNodes(hasTestTag("staff-roles") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
+        openRow("s2")
         assertFalse(exists("staff-access-switch"))
-        inRow("s1", "staff-roles").assertExists().assertContentDescriptionEquals(hebrew(K.STAFF_CHANGE_ROLES))
-        assertFalse(inRow("s1", "staff-roles").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text))
+        inRow("s1", "staff-roles").assertExists().assertTextContains(hebrew(K.STAFF_CHANGE_ROLES))
     }
 
     @Test fun `a long list composes only the rows near the window until scrolled to`() {
@@ -116,8 +130,9 @@ class StaffScreenTest {
         show(ActingRole.manager)
         rule.waitUntil(5_000) { exists("staff-row-s9") }
         inRow("s9", "staff-roles").assertExists()
-        assertFalse(rule.onAllNodes(hasTestTag("staff-access-switch") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
-        assertFalse(rule.onAllNodes(hasTestTag("staff-access-switch") and hasAnyAncestor(hasTestTag("staff-row-s1"))).fetchSemanticsNodes().isNotEmpty())
+        assertFalse(has("s9", "staff-access-switch"))
+        openRow("s1")
+        assertFalse(has("s1", "staff-access-switch"))
         inRow("s2", "staff-access-switch").assertExists()
         assertTrue(within("staff-row-s2", hebrew(K.STAFF_ACCESS_LABEL)))
         assertFalse("no Remove from branch any more", exists("staff-remove"))
@@ -318,8 +333,10 @@ class StaffScreenTest {
         return model
     }
 
-    private fun inRowExists(id: String, tag: String) =
-        rule.onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("staff-row-$id"))).fetchSemanticsNodes().isNotEmpty()
+    private fun inRowExists(id: String, tag: String): Boolean {
+        openRow(id)
+        return has(id, tag)
+    }
 
     @Test fun `the account buttons show on a row the actor outranks and hide on the own row and on a higher row`() {
         fake.on("GET", STAFF, list)
@@ -351,7 +368,7 @@ class StaffScreenTest {
         fake.on("POST", "$STAFF/s2/sessions/revoke", Answer.ok("""{"revoked_sessions":1,"revoked_devices":1}"""))
         showWith(ActingRole.manager, *accountPerms)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
-        rule.onNode(hasTestTag("staff-revoke-sessions") and hasAnyAncestor(hasTestTag("staff-row-s2"))).performScrollTo().performClick()
+        inRow("s2", "staff-revoke-sessions").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("revoke-dialog") }
         assertTrue(shown(hebrew(K.SESSIONS_REVOKE_CONFIRM, "name" to "Avi Cohen")))
         type("revoke-reason", "Left the company")
@@ -366,7 +383,7 @@ class StaffScreenTest {
         fake.on("POST", "/branches/b1/recoveries", Answer.ok("""{"recovery_id":"r1","state":"completed","revoked_sessions":0,"revoked_devices":0}"""))
         showWith(ActingRole.manager, *accountPerms)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
-        rule.onNode(hasTestTag("staff-recover") and hasAnyAncestor(hasTestTag("staff-row-s2"))).performScrollTo().performClick()
+        inRow("s2", "staff-recover").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("recovery-dialog") }
         replacePhone("recovery-phone", "0509700002")
         tap("recovery-id-checked")
@@ -387,7 +404,7 @@ class StaffScreenTest {
         showWith(ActingRole.manager, *accountPerms)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
         val reload = fake.hold("GET", STAFF)
-        rule.onNode(hasTestTag("staff-recover") and hasAnyAncestor(hasTestTag("staff-row-s2"))).performScrollTo().performClick()
+        inRow("s2", "staff-recover").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("recovery-dialog") }
         replacePhone("recovery-phone", "0509700002")
         tap("recovery-id-checked")
@@ -416,9 +433,8 @@ class StaffScreenTest {
         show(ActingRole.vice_manager)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
         assertTrue(inRow("s2", "staff-names").fetchSemanticsNode() != null)
-        inRow("s2", "staff-names").assertContentDescriptionEquals(hebrew(K.DETAILS_EDIT))
-        assertFalse(inRow("s2", "staff-names").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text))
-        assertFalse(rule.onAllNodes(hasTestTag("staff-names") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
+        inRow("s2", "staff-names").assertTextContains(hebrew(K.DETAILS_EDIT))
+        assertFalse(has("s9", "staff-names"))
         inRow("s2", "staff-names").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("edit-names-dialog") }
         type("edit-names-en", "Avi")
@@ -576,5 +592,142 @@ class StaffScreenTest {
         rule.onNodeWithTag("staff-roles-label", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("staff-reason", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("staff-person", useUnmergedTree = true).assertNotStarred()
+    }
+
+    // ---- the row: closed by default, opened by a tap on its head (S05, D511) ----
+
+    private val controls = listOf("staff-names", "staff-roles", "staff-access-switch", "staff-recover", "staff-revoke-sessions")
+    private val allPerms = arrayOf("staff.admin", "staff.access", "staff.sessions_revoke", "accounts.recover", "members.edit_names")
+    private fun head(id: String) = rule.onNode(hasTestTag("staff-row-head") and hasAnyAncestor(hasTestTag("staff-row-$id")))
+
+    @Test fun `a closed row shows none of the five controls and a tap opens them`() {
+        fake.on("GET", STAFF, list)
+        showWith(ActingRole.manager, *allPerms)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        for (t in controls) assertFalse("closed: $t", has("s2", t))
+        assertFalse(has("s2", "staff-row-open"))
+        head("s2").performScrollTo().performClick()
+        rule.waitUntil(5_000) { has("s2", "staff-row-open") }
+        for (t in controls) assertTrue("open: $t", has("s2", t))
+        head("s2").performScrollTo().performClick()
+        rule.waitUntil(5_000) { !has("s2", "staff-row-open") }
+        for (t in controls) assertFalse("closed again: $t", has("s2", t))
+    }
+
+    @Test fun `the head says whether the row is open through expand and collapse`() {
+        fake.on("GET", STAFF, list)
+        showWith(ActingRole.manager, *allPerms)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        val closed = head("s2").fetchSemanticsNode().config
+        assertTrue(closed.contains(androidx.compose.ui.semantics.SemanticsActions.Expand))
+        assertFalse(closed.contains(androidx.compose.ui.semantics.SemanticsActions.Collapse))
+        openRow("s2")
+        val open = head("s2").fetchSemanticsNode().config
+        assertTrue(open.contains(androidx.compose.ui.semantics.SemanticsActions.Collapse))
+        assertFalse(open.contains(androidx.compose.ui.semantics.SemanticsActions.Expand))
+    }
+
+    @Test fun `opening a second row closes the first`() {
+        fake.on("GET", STAFF, list)
+        showWith(ActingRole.manager, *allPerms)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        openRow("s2")
+        assertTrue(has("s2", "staff-row-open"))
+        openRow("s9")
+        rule.waitUntil(5_000) { has("s9", "staff-row-open") }
+        assertFalse(has("s2", "staff-row-open"))
+        assertFalse(has("s2", "staff-roles"))
+    }
+
+    @Test fun `a row with no control for this viewer has no head to tap and does not open`() {
+        fake.on("GET", STAFF, list)
+        show(ActingRole.vice_manager)
+        rule.waitUntil(5_000) { exists("staff-row-s9") }
+        // A vice manager holds no staff.access, and the row holding manager has no role or name change for them.
+        assertFalse(has("s9", "staff-row-head"))
+        rule.onNodeWithTag("staff-row-s9").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertFalse(has("s9", "staff-row-open"))
+    }
+
+    @Test fun `the role line ends with the tenure for a start date and has none without a date or with a future one`() {
+        fake.on(
+            "GET", STAFF,
+            StaffFixtures.list(
+                StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), startedOn = "2024-08-25"),
+                StaffFixtures.row("s3", 13, "Gal Bar", listOf("trainer")),
+                StaffFixtures.row("s4", 14, "Ori Lev", listOf("trainer"), startedOn = "2026-12-01"),
+            ),
+        )
+        val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))
+        rule.setOmni { StaffScreen(model, appScope(), true, {}, today = "2026-11-25") }
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        val want = tenureText(tenure("2024-08-25", "2026-11-25")) { k, a -> hebrew(k, *a.toList().toTypedArray()) }!!
+        assertTrue(want, within("staff-row-s2", want))
+        val prefix = hebrew(K.STAFF_TENURE_LABEL, "tenure" to "").trim()
+        assertFalse("no tenure without a date", within("staff-row-s3", prefix))
+        assertFalse("no tenure for a future date", within("staff-row-s4", prefix))
+    }
+
+    private fun serving(seen: MutableList<String>) = okhttp3.OkHttpClient.Builder().addInterceptor(okhttp3.Interceptor { chain ->
+        seen.add(chain.request().url.toString())
+        okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(403).message("m")
+            .body(ByteArray(0).toResponseBody(null)).build()
+    }).build()
+
+    @Test fun `a row with a picture asks for it, one without and one with a non-image type show initials and ask for nothing`() {
+        fake.on(
+            "GET", STAFF,
+            StaffFixtures.list(
+                StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), photo = "p2"),
+                StaffFixtures.row("s3", 13, "Gal Bar", listOf("trainer")),
+                StaffFixtures.row("s4", 14, "Ori Lev", listOf("trainer"), photo = "p4", photoType = "application/pdf"),
+            ),
+        )
+        val seen = java.util.Collections.synchronizedList(ArrayList<String>())
+        val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))
+        rule.setOmni {
+            androidx.compose.runtime.CompositionLocalProvider(dev.omni.pilot.media.LocalRemoteImages provides dev.omni.pilot.media.RemoteImages(serving(seen))) {
+                StaffScreen(model, appScope(), true, {})
+            }
+        }
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        rule.waitUntil(5_000) { seen.isNotEmpty() }
+        rule.waitForIdle()
+        assertEquals(listOf("https://img.test/p2/small"), seen.toList())
+        assertTrue("initials of the row without a picture", within("staff-row-s3", "GB"))
+        assertTrue("initials of the row with a non-image type", within("staff-row-s4", "OL"))
+    }
+
+    @Test fun `Back closes the open row`() {
+        fake.on("GET", STAFF, list)
+        val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))
+        var owner: androidx.activity.OnBackPressedDispatcherOwner? = null
+        rule.setOmni {
+            owner = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
+            StaffScreen(model, appScope(), true, {})
+        }
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        openRow("s2")
+        assertTrue(has("s2", "staff-row-open"))
+        rule.runOnUiThread { owner!!.onBackPressedDispatcher.onBackPressed() }
+        rule.waitUntil(5_000) { !has("s2", "staff-row-open") }
+    }
+
+    @Test fun `an open row whose person leaves the list closes, no other row opens, and the person returns closed`() {
+        fake.on("GET", STAFF, list, StaffFixtures.list(StaffFixtures.row("s1", 3, "Dana Own", listOf("vice_manager")), StaffFixtures.row("s9", 15, "Boss Man", listOf("manager", "trainer"))), list)
+        val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))
+        rule.setOmni { StaffScreen(model, appScope(), true, {}) }
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        openRow("s2")
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { model.load() }
+        rule.waitUntil(5_000) { !exists("staff-row-s2") }
+        assertFalse(has("s9", "staff-row-open"))
+        assertFalse(has("s1", "staff-row-open"))
+        rule.waitForIdle()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { model.load() }
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        rule.waitForIdle()
+        assertFalse("back in the list, still closed", has("s2", "staff-row-open"))
     }
 }

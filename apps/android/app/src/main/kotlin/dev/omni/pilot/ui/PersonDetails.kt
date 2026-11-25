@@ -29,9 +29,9 @@ object PersonDetails {
     private val HOUSE_NUMBER_RE = Regex("^[$HOUSE_NUMBER_CHARS]{1,$HOUSE_NUMBER_MAX}$")
     private val NOT_HOUSE_NUMBER_CHAR = Regex("[^$HOUSE_NUMBER_CHARS]")
 
-    private data class Ymd(val y: Int, val m: Int, val d: Int)
+    internal data class Ymd(val y: Int, val m: Int, val d: Int)
 
-    private fun parseDate(s: String): Ymd? {
+    internal fun parseDate(s: String): Ymd? {
         val match = DATE_RE.matchEntire(s) ?: return null
         val (ys, ms, ds) = match.destructured
         val y = ys.toInt()
@@ -171,4 +171,21 @@ object PersonDetails {
         add("couples", couples)
         return out
     }
+}
+
+/** Whole years and months from a start date to today (S05, D511). */
+data class Tenure(val years: Int, val months: Int)
+
+/**
+ * Whole years and months from [startedOn] to [today], rounded down: a month is complete on the same day of the next month,
+ * and a start on the 31st is not complete before the day exists in a shorter month. Null when there is no start date, it is
+ * not a real date, or it lies after [today]. The same rule as `tenure` in `packages/api-contract/src/details.ts`.
+ */
+fun tenure(startedOn: String?, today: String): Tenure? {
+    val t = requireNotNull(PersonDetails.parseDate(today)) { "tenure needs a YYYY-MM-DD date" }
+    if (startedOn == null) return null
+    val s = PersonDetails.parseDate(startedOn) ?: return null
+    if (startedOn > today) return null
+    val total = (t.y - s.y) * 12 + (t.m - s.m) - (if (t.d < s.d) 1 else 0)
+    return Tenure(total / 12, total % 12)
 }

@@ -22,13 +22,15 @@ object StaffFixtures {
     }
 
     /** One staff row as the server sends it. */
-    fun row(id: String, number: Int, name: String, roles: List<String>, state: String = "active", phone: String? = "+972501234567", version: Int = 1, nameHe: String? = null, nameEn: String? = null, gender: String? = null, birthDate: String? = null, access: String? = null, startedOn: String? = null): String =
+    fun row(id: String, number: Int, name: String, roles: List<String>, state: String = "active", phone: String? = "+972501234567", version: Int = 1, nameHe: String? = null, nameEn: String? = null, gender: String? = null, birthDate: String? = null, access: String? = null, startedOn: String? = null, photo: String? = null, photoType: String = "image/png", photoHidden: Boolean? = null): String =
         """{"staff_id":"$id","staff_number":$number,"display_name":"$name","phone_e164":${if (phone == null) "null" else "\"$phone\""},"state":"$state",""" +
             """"roles":[${roles.joinToString(",") { "\"$it\"" }}],"version":$version""" +
             (if (nameHe != null) ""","name_he":"$nameHe"""" else "") + (if (nameEn != null) ""","name_en":"$nameEn"""" else "") +
             (if (gender != null) ""","gender":"$gender"""" else "") + (if (birthDate != null) ""","birth_date":"$birthDate"""" else "") +
             (if (access != null) ""","access":"$access"""" else "") +
-            (if (startedOn != null) ""","started_on":"$startedOn"""" else "") + "}"
+            (if (startedOn != null) ""","started_on":"$startedOn"""" else "") +
+            (if (photo != null) ""","photo":{"media_id":"m-$id","url":"https://img.test/$photo/full","small_url":"https://img.test/$photo/small","expires_at":"2026-11-25T12:00:00Z","content_type":"$photoType","byte_size":10}""" else "") +
+            (if (photoHidden != null) ""","photo_hidden":$photoHidden""" else "") + "}"
 
     fun list(vararg rows: String): Answer = Answer.ok("""{"staff":[${rows.joinToString(",")}]}""")
 }
