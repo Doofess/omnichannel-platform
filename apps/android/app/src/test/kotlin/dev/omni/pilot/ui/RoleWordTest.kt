@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -86,6 +87,28 @@ class RoleWordTest {
             )
         }
         val texts = rule.onNodeWithTag("line").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)!!.map { it.text }
-        assertTrue(texts.toString(), "Trainer" in texts && "Consultant" in texts)
+        assertEquals(listOf("Trainer", "·", "Consultant"), texts)
+    }
+
+    @Test fun `a role line puts the same space before and after the separator`() {
+        val roles = listOf("trainer" to "Trainer", "consultant" to "Consultant")
+        rule.setOmni(Lang.en) { Box(Modifier.width(400.dp)) { RoleLine(roles, Color.Black, MaterialTheme.typography.bodyLarge) } }
+        val before = bounds("role-separator-trainer").left - bounds("role-word-trainer").right
+        val after = bounds("role-icon-consultant").left - bounds("role-separator-trainer").right
+        assertTrue("a space before the separator, $before", before > 2f)
+        assertTrue("the gaps are equal: before $before, after $after", kotlin.math.abs(before - after) <= 1.5f)
+    }
+
+    @Test fun `an unmerged role line is read as part of a merging parent`() {
+        rule.setOmni(Lang.en) {
+            Box(Modifier.semantics(mergeDescendants = true) {}.testTag("parent")) {
+                RoleLine(
+                    listOf("trainer" to "Trainer", "consultant" to "Consultant"), Color.Black, MaterialTheme.typography.bodyLarge,
+                    merge = false,
+                )
+            }
+        }
+        val texts = rule.onNodeWithTag("parent").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)!!.map { it.text }
+        assertEquals(listOf("Trainer", "·", "Consultant"), texts)
     }
 }

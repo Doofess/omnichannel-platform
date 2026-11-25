@@ -128,7 +128,7 @@ private fun TeamRow(member: TeamMember, onOpen: (String) -> Unit, onExpired: () 
             )
             Column(Modifier.weight(1f)) {
                 Text(member.display_name, color = c.text, fontWeight = FontWeight.SemiBold)
-                if (roles.isNotEmpty()) RoleLine(roles, c.muted, MaterialTheme.typography.bodyMedium, Modifier.testTag("team-roles-${member.staff_id}"))
+                if (roles.isNotEmpty()) RoleLine(roles, c.muted, MaterialTheme.typography.bodyMedium, Modifier.testTag("team-roles-${member.staff_id}"), merge = false)
             }
         }
     }

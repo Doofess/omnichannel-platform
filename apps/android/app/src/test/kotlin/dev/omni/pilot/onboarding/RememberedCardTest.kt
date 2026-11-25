@@ -146,4 +146,11 @@ class RememberedCardTest {
         rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("Gold Branch")
         rule.onNodeWithTag("role-word-manager", useUnmergedTree = true).assertTextEquals("Branch manager")
     }
+
+    @Test fun `the tappable card reads the branch, the bullet and the role word inside its own stop`() {
+        show(RememberedAccount("a1", "+972509700001", "Dana", null, gold, ActingRole.manager, FormOfAddress.feminine), Lang.he)
+        val texts = rule.onNodeWithTag("remembered-card").fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)!!.map { it.text }
+        assertEquals(listOf("D", "Dana", "סניף גולד", "•", "מנהלת סניף", "050-970-0001"), texts)
+    }
 }

@@ -94,4 +94,11 @@ class TeamListTest {
         rule.onNodeWithTag("team-row-s1").performClick()
         assertEquals("s1", opened)
     }
+
+    @Test fun `a tappable row reads the name, then each role word with its separator, as one stop`() {
+        show(TeamState.Ready(listOf(member("s1", "אבי", "trainer", "consultant"))))
+        val node = rule.onNodeWithTag("team-row-s1").fetchSemanticsNode()
+        val texts = node.config.getOrNull(SemanticsProperties.Text)!!.map { it.text }
+        assertEquals(listOf("א", "אבי", hebrew("team.role.trainer"), "·", hebrew("team.role.consultant")), texts)
+    }
 }

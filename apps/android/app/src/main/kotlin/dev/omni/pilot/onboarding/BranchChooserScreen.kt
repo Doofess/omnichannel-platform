@@ -91,7 +91,7 @@ private fun UsableRow(option: BranchOption, onChoose: (String) -> Unit) {
     OmniCard(onClick = { onChoose(option.branchId) }, modifier = Modifier.fillMaxWidth().testTag("chooser-row-${option.branchId}")) {
         RowText(option, c.text) {
             val roles = option.roles.map { it.wire to str(roleKey(it)) }
-            if (roles.isNotEmpty()) RoleLine(roles, c.muted, MaterialTheme.typography.bodyMedium, separator = " • ")
+            if (roles.isNotEmpty()) RoleLine(roles, c.muted, MaterialTheme.typography.bodyMedium, separator = " • ", merge = false)
         }
     }
 }

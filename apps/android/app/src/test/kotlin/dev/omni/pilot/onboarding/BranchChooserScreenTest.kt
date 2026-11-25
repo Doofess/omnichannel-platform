@@ -1,5 +1,6 @@
 package dev.omni.pilot.onboarding
 
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -145,5 +146,12 @@ class BranchChooserScreenTest {
     @Test fun `no notice by default`() {
         show()
         assertTrue(!exists("chooser-notice"))
+    }
+
+    @Test fun `a usable row reads the branch name, then each role with the bullet, as one stop`() {
+        show()
+        val texts = rule.onNodeWithTag("chooser-row-b1").fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)!!.map { it.text }
+        assertEquals(listOf("סניף א", hebrew(K.ACCOUNT_ROLE_MANAGER), "•", hebrew(K.ACCOUNT_ROLE_MEMBER)), texts)
     }
 }

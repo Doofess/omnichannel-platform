@@ -4,17 +4,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -48,7 +53,13 @@ fun RoleWord(role: String, word: String, color: Color, style: TextStyle, modifie
 
 /**
  * A person's roles ([roles]: wire name to word) as [RoleWord]s with [separator] after each but the last. The separator
- * stays with the word before it and the line wraps between roles. One accessibility node that reads the words.
+ * stays with the word before it and the line wraps between roles, so a wrapped line never starts with one. The space on
+ * each side of the separator is one word space of [style], measured, so the two gaps are equal and the line reads like
+ * the old " · " text. The separator is the word after trimming (tag `role-separator-<role>`, of the role it follows).
+ *
+ * With [merge] (the default) the line is one accessibility node that reads the words. Pass `merge = false` inside a
+ * tappable or selectable parent: a parent cannot merge a child that merges itself, so the words would become a separate
+ * swipe stop; unmerged, they are read as part of the parent.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -58,16 +69,29 @@ fun RoleLine(
     style: TextStyle,
     modifier: Modifier = Modifier,
     separator: String = " · ",
+    merge: Boolean = true,
 ) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val space = remember(style, density, measurer) {
+        // A space measured between two letters, so trailing-space handling cannot make it zero.
+        with(density) { (measurer.measure("a a", style).size.width - measurer.measure("aa", style).size.width).toDp() }
+    }
+    val mark = separator.trim()
     FlowRow(
-        modifier.semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        if (merge) modifier.semantics(mergeDescendants = true) {} else modifier,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         roles.forEachIndexed { i, (role, word) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoleWord(role, word, color, style, iconSize = 20.dp)
-                if (i < roles.lastIndex) Text(separator.trimEnd(), color = color, style = style)
+                if (i < roles.lastIndex) {
+                    Spacer(Modifier.width(space))
+                    if (mark.isNotEmpty()) {
+                        Text(mark, color = color, style = style, modifier = Modifier.testTag("role-separator-$role"))
+                        Spacer(Modifier.width(space))
+                    }
+                }
             }
         }
     }
