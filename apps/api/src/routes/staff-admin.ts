@@ -58,7 +58,9 @@ export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
     checkRawNames(raw, { allowNone: true }); // NAME_INVALID: a name in the wrong script; no name at all is allowed (D466, L16)
     const body = parseBody(raw, CreateStaffBody);
     assertMayGrantAll(actor, body.roles);
-    return runIdempotent(c, 'staff.create', body, async (tx, operationId) => createStaff(tx, actor, body, operationId));
+    return runIdempotent(c, 'staff.create', body, async (tx, operationId) =>
+      createStaff(tx, actor, body, operationId, localDateOf(nowOf(deps), PILOT_TIME_ZONE)),
+    );
   });
 
   routes.post('/branches/:branch_id/staff/:id/roles', async (c) => {

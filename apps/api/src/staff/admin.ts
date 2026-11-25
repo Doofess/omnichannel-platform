@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   isBirthDate,
+  isStartDate,
   type CreateStaffBody,
   type HomeAddress,
   type SetStaffAccessBody,
@@ -55,6 +56,7 @@ type RowSet = {
   version: number;
   gender: string | null;
   birth_date: string | null;
+  started_on: string | null;
   email: string | null;
   home_address: HomeAddress | null;
   role: string | null;
@@ -69,7 +71,7 @@ type RowSet = {
 async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
   const rows = await tx.execute<RowSet>(sql`
     select sm.id::text as staff_id, sm.staff_number, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.name_he, sm.name_en, sm.phone_e164, sm.state, sm.version::int as version,
-           sm.gender, sc.birth_date::text as birth_date, sc.email, sc.home_address, g.role,
+           sm.gender, sc.birth_date::text as birth_date, sc.started_on::text as started_on, sc.email, sc.home_address, g.role,
            not app.staff_access_on(sm.id, app.ctx_branch()) as access_off
     from app.staff_members sm
     left join app.staff_admin_contacts() sc on sc.staff_id = sm.id
@@ -94,6 +96,7 @@ async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
         version: r.version,
         gender: r.gender,
         birth_date: r.birth_date,
+        started_on: r.started_on,
         email: r.email,
         home_address: r.home_address,
         access: r.access_off ? 'off' : 'on',
@@ -274,6 +277,39 @@ async function linkVerifiedAccount(tx: Tx, phone: string): Promise<void> {
 }
 
 /**
+ * D510: the date typed when adding always wins (user decision, 2026-11-25), also for a person who already is staff here
+ * or in another branch, and for one who left and is added again. A call without a date, or with the date already held,
+ * writes nothing. app_api cannot read the column (no SELECT grant, so no WHERE or COALESCE on it either), so the stored
+ * value is asked of app.staff_admin_contacts(), which returns the person once they hold a live grant here. The staff row
+ * is locked by the caller, so the read and the write cannot interleave with another. The change is written to a
+ * `staff.details` audit row (staff.admin readers only) with the date before and after.
+ */
+async function setStartDate(
+  tx: Tx,
+  actor: ActorContext,
+  who: Who,
+  staffId: string,
+  startedOn: string | undefined,
+  operationId: string,
+): Promise<void> {
+  if (startedOn === undefined) return;
+  const [held] = await tx.execute<{ started_on: string | null }>(sql`
+    select sc.started_on::text as started_on from app.staff_admin_contacts() sc where sc.staff_id = ${staffId}::uuid`);
+  if (held === undefined || held.started_on === startedOn) return;
+  await tx.execute(sql`
+    update app.staff_members set started_on = ${startedOn}::date
+    where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
+  await audit(tx, actor, who, {
+    staffId,
+    action: 'staff.details',
+    before: { started_on: held.started_on },
+    after: { started_on: startedOn },
+    reason: null,
+    operationId,
+  });
+}
+
+/**
  * Invites a person, or, when the organization already has a staff member with that phone, adds the requested grants to
  * them in this branch and returns them as they are (their name and form of address stay). The caller has checked
  * staff.admin and mayGrant for every role. Status 201 for a new person, 200 for an existing one.
@@ -283,9 +319,12 @@ export async function createStaff(
   actor: ActorContext,
   body: CreateStaffBody,
   operationId: string,
+  today: Temporal.PlainDate,
 ): Promise<{ status: 200 | 201; data: StaffRow }> {
   const who = await whoIs(tx, actor, 'staff.admin');
   const roles = unique(body.roles);
+  // D510: a start date outside 1980-01-01 to one year after today (Asia/Jerusalem) is refused before anything is written.
+  if (body.started_on !== undefined && !isStartDate(body.started_on, today.toString())) throw new DomainError('DETAILS_INVALID');
 
   // The per-phone advisory lock comes first, before any staff row is locked: a concurrent phone attach takes it, then the
   // staff rows, and a create that locked the row first would wait for that lock the other way round (deadlock). With it
@@ -300,7 +339,10 @@ export async function createStaff(
     await assertReach(tx, existing.id, false);
     const live = await liveRolesHere(tx, existing.id);
     const missing = roles.filter((r) => !live.includes(r));
-    if (missing.length === 0 && existing.state !== 'disabled') return { status: 200, data: await loadRow(tx, existing.id) };
+    if (missing.length === 0 && existing.state !== 'disabled') {
+      await setStartDate(tx, actor, who, existing.id, body.started_on, operationId);
+      return { status: 200, data: await loadRow(tx, existing.id) };
+    }
     const before = snapshot(await loadRow(tx, existing.id));
     // D500: the first live grant here, with access on, brings the phone into this branch's staff pool.
     if (live.length === 0 && missing.length > 0 && (await accessOnHere(tx, existing.id))) {
@@ -311,6 +353,7 @@ export async function createStaff(
     await insertGrants(tx, who, existing.id, missing);
     await bumpAndRevive(tx, existing.id);
     await linkVerifiedAccount(tx, body.phone_e164);
+    await setStartDate(tx, actor, who, existing.id, body.started_on, operationId);
     const data = await loadRow(tx, existing.id);
     await audit(tx, actor, who, {
       staffId: existing.id,
@@ -332,9 +375,9 @@ export async function createStaff(
   try {
     await tx.transaction(async (sp) => {
       await sp.execute(sql`
-        insert into app.staff_members (id, organization_id, display_name, name_he, name_en, state, phone_e164)
+        insert into app.staff_members (id, organization_id, display_name, name_he, name_en, state, phone_e164, started_on)
         values (${id}::uuid, ${who.org}::uuid, ${names.name_he ?? names.name_en}, ${names.name_he}, ${names.name_en},
-                'invited', ${body.phone_e164})`);
+                'invited', ${body.phone_e164}, ${body.started_on ?? null}::date)`);
     });
   } catch (err) {
     if (pgSqlState(err) === '23505' && pgConstraint(err) === STAFF_PHONE_KEY) throw new DomainError('STAFF_PHONE_TAKEN');
@@ -352,6 +395,17 @@ export async function createStaff(
     reason: null,
     operationId,
   });
+  // The date goes into its own `staff.details` row: the `staff.create` row above is readable by the fitness manager.
+  if (body.started_on !== undefined) {
+    await audit(tx, actor, who, {
+      staffId: id,
+      action: 'staff.details',
+      before: { started_on: null },
+      after: { started_on: body.started_on },
+      reason: null,
+      operationId,
+    });
+  }
   return { status: 201, data };
 }
 
@@ -442,9 +496,10 @@ export async function updateStaffNames(
 }
 
 /**
- * Changes a staff member's gender and birth date (D467): staff.admin, within the actor's reach and rank, the version of the
+ * Changes a staff member's gender, birth date and start date (D467, D510): staff.admin, within the actor's reach and rank, the version of the
  * staff row. A birth date outside 1900-01-01 to today (Asia/Jerusalem) is DETAILS_INVALID. A gender sets the account's form
- * of address through the database trigger. There is no email or home address here: only the staff member changes them (the
+ * of address through the database trigger. `started_on` absent leaves the start date alone, null clears it, a string must be
+ * a real date from 1980-01-01 to one year after today, else DETAILS_INVALID; it enters the audit images only when named. There is no email or home address here: only the staff member changes them (the
  * strict body refuses the keys, and the database guards the columns). Setting what is stored changes nothing and writes no
  * audit row; a change writes `staff.details` with gender and birth date before and after. A person outside this branch is
  * NOT_FOUND.
@@ -464,20 +519,27 @@ export async function updateStaffDetails(
 
   if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
   if (body.birth_date !== null && !isBirthDate(body.birth_date, today.toString())) throw new DomainError('DETAILS_INVALID');
+  const startNamed = body.started_on !== undefined;
+  if (typeof body.started_on === 'string' && !isStartDate(body.started_on, today.toString())) throw new DomainError('DETAILS_INVALID');
 
-  const [stored] = await tx.execute<{ gender: string | null; birth_date: string | null }>(sql`
-    select sm.gender, sc.birth_date::text as birth_date from app.staff_members sm
+  const [stored] = await tx.execute<{ gender: string | null; birth_date: string | null; started_on: string | null }>(sql`
+    select sm.gender, sc.birth_date::text as birth_date, sc.started_on::text as started_on from app.staff_members sm
     left join app.staff_admin_contacts() sc on sc.staff_id = sm.id
     where sm.organization_id = ${who.org}::uuid and sm.id = ${staffId}::uuid`);
-  const before = { gender: stored?.gender ?? null, birth_date: stored?.birth_date ?? null };
-  const after = { gender: body.gender, birth_date: body.birth_date };
-  if (before.gender === after.gender && before.birth_date === after.birth_date) return loadRow(tx, staffId);
+  const startBefore = stored?.started_on ?? null;
+  const startAfter = body.started_on ?? null;
+  const startChanged = startNamed && startBefore !== startAfter;
+  // The start date is in the images only when the body names it, so an edit of the gender alone records what it always did.
+  const before = { gender: stored?.gender ?? null, birth_date: stored?.birth_date ?? null, ...(startNamed ? { started_on: startBefore } : {}) };
+  const after = { gender: body.gender, birth_date: body.birth_date, ...(startNamed ? { started_on: startAfter } : {}) };
+  if (before.gender === after.gender && before.birth_date === after.birth_date && !startChanged) return loadRow(tx, staffId);
 
   // Only the columns that changed are written: a birth-date-only edit then fires no gender trigger, so it cannot move
   // the account's form of address.
   const set = [
     ...(before.gender === after.gender ? [] : [sql`gender = ${after.gender}`]),
     ...(before.birth_date === after.birth_date ? [] : [sql`birth_date = ${after.birth_date}::date`]),
+    ...(startChanged ? [sql`started_on = ${startAfter}::date`] : []),
   ];
   await tx.execute(sql`
     update app.staff_members set ${sql.join(set, sql`, `)}

@@ -1120,7 +1120,7 @@ export const ROUTES: Route[] = [
     method: 'PATCH',
     path: '/branches/{branch_id}/staff/{id}/details',
     operationId: 'updateStaffDetails',
-    summary: "Change a staff member's gender and birth date (staff.admin)",
+    summary: "Change a staff member's gender, birth date and start date (staff.admin)",
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     body: UpdateStaffDetailsBody,

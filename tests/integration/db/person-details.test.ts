@@ -179,6 +179,18 @@ describe('column checks', () => {
     await owner`update app.staff_members set birth_date = '1900-01-01' where id = ${staff.staffId!}`;
   });
 
+  it('started_on before 1980-01-01 is refused; 1980-01-01 and NULL are accepted', async () => {
+    const b = await seedBranch();
+    const staff = await seedStaffActor(b, 'trainer');
+    await expectSqlState(
+      owner`update app.staff_members set started_on = '1979-12-31' where id = ${staff.staffId!}`,
+      '23514',
+      'staff_members_started_on_check',
+    );
+    await owner`update app.staff_members set started_on = '1980-01-01' where id = ${staff.staffId!}`;
+    await owner`update app.staff_members set started_on = null where id = ${staff.staffId!}`;
+  });
+
   it('email over 254 or without @ is refused', async () => {
     const b = await seedBranch();
     const { customerId } = await seedMember(b);

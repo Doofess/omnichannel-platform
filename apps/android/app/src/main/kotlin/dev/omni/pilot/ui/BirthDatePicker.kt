@@ -58,11 +58,14 @@ const val BIRTH_MIN_YEAR = 1900
 /** Where the picker opens when the field holds no usable date. */
 val BIRTH_PICKER_START: LocalDate = LocalDate.of(2000, 1, 1)
 
-/** The date the picker opens on: the field's own when it is a real date from 1900-01-01 to [today], else [BIRTH_PICKER_START]. */
-fun pickerStart(fieldValue: String, today: LocalDate): LocalDate {
-    val iso = birthDateToIso(fieldValue) ?: return BIRTH_PICKER_START
+/**
+ * The date the picker opens on: the field's own when it is a real date from 1 January of [minYear] to [today] (the last day offered;
+ * for a start date, one year after today), else [fallback] (the birth date: [BIRTH_PICKER_START]; the start date: today).
+ */
+fun pickerStart(fieldValue: String, today: LocalDate, minYear: Int = BIRTH_MIN_YEAR, fallback: LocalDate = BIRTH_PICKER_START): LocalDate {
+    val iso = birthDateToIso(fieldValue) ?: return fallback
     val date = LocalDate.parse(iso)
-    return if (date < LocalDate.of(BIRTH_MIN_YEAR, 1, 1) || date > today) BIRTH_PICKER_START else date
+    return if (date < LocalDate.of(minYear, 1, 1) || date > today) fallback else date
 }
 
 /** The months the wheel offers in [year]: all twelve, or up to [today]'s month in the current year. */
@@ -78,8 +81,8 @@ fun pickerDays(year: Int, month: Int, today: LocalDate): IntRange {
  * The nearest date the wheels offer for the three numbers: a year outside 1900 to [today]'s year moves to the nearest, a month out of
  * range to the last one offered, then a day out of range to the last one offered (29 February 2024 with the year moved to 2023 is 28 February).
  */
-fun pickerMove(year: Int, month: Int, day: Int, today: LocalDate): LocalDate {
-    val y = year.coerceIn(BIRTH_MIN_YEAR, today.year)
+fun pickerMove(year: Int, month: Int, day: Int, today: LocalDate, minYear: Int = BIRTH_MIN_YEAR): LocalDate {
+    val y = year.coerceIn(minYear, today.year)
     val m = month.coerceIn(1, pickerMonths(y, today).last)
     val d = day.coerceIn(1, pickerDays(y, m, today).last)
     return LocalDate.of(y, m, d)
@@ -94,7 +97,14 @@ private val ROW_HEIGHT = 44.dp
  * Back close the window only.
  */
 @Composable
-fun BirthDatePickerDialog(start: LocalDate, today: LocalDate, onChoose: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+fun BirthDatePickerDialog(
+    start: LocalDate,
+    today: LocalDate,
+    onChoose: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+    minYear: Int = BIRTH_MIN_YEAR,
+    title: String = str(K.DETAILS_BIRTH_DATE),
+) {
     val c = LocalOmniColors.current
     var year by remember { mutableIntStateOf(start.year) }
     var month by remember { mutableIntStateOf(start.monthValue) }
@@ -102,7 +112,7 @@ fun BirthDatePickerDialog(start: LocalDate, today: LocalDate, onChoose: (LocalDa
     val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     val rowHeight = ROW_HEIGHT * fontScale
     fun move(y: Int, m: Int, d: Int) {
-        val moved = pickerMove(y, m, d, today)
+        val moved = pickerMove(y, m, d, today, minYear)
         year = moved.year
         month = moved.monthValue
         day = moved.dayOfMonth
@@ -115,7 +125,7 @@ fun BirthDatePickerDialog(start: LocalDate, today: LocalDate, onChoose: (LocalDa
     LaunchedEffect(choosing, dayMoving, monthMoving, yearMoving) {
         if (choosing && !dayMoving && !monthMoving && !yearMoving) onChoose(LocalDate.of(year, month, day))
     }
-    OmniDialog(title = str(K.DETAILS_BIRTH_DATE), onDismiss = onDismiss, testTag = "birth-picker") {
+    OmniDialog(title = title, onDismiss = onDismiss, testTag = "birth-picker") {
         // The two hairlines run across all three wheels, around the centred row.
         Row(
             Modifier.fillMaxWidth().padding(vertical = 8.dp).drawBehind {
@@ -136,8 +146,8 @@ fun BirthDatePickerDialog(start: LocalDate, today: LocalDate, onChoose: (LocalDa
                 onSelect = { move(year, it + 1, day) }, onMoving = { monthMoving = it }, label = { str("calendar.month.${it + 1}") }, modifier = Modifier.weight(1.6f),
             )
             Wheel(
-                tag = "birth-wheel-year", count = today.year - BIRTH_MIN_YEAR + 1, selected = year - BIRTH_MIN_YEAR, rowHeight = rowHeight,
-                onSelect = { move(it + BIRTH_MIN_YEAR, month, day) }, onMoving = { yearMoving = it }, label = { isolate((it + BIRTH_MIN_YEAR).toString()) }, modifier = Modifier.weight(1.2f),
+                tag = "birth-wheel-year", count = today.year - minYear + 1, selected = year - minYear, rowHeight = rowHeight,
+                onSelect = { move(it + minYear, month, day) }, onMoving = { yearMoving = it }, label = { isolate((it + minYear).toString()) }, modifier = Modifier.weight(1.2f),
             )
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

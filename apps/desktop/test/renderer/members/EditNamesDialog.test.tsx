@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Member, StaffRow } from '@omni/api-contract';
 import { staffPowers } from '@omni/client-core/staff';
 import { Providers } from '../../../src/renderer/app/Providers';
+import { EditNamesDialog } from '../../../src/renderer/members/EditNamesDialog';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { StaffPage } from '../../../src/renderer/staff/StaffPage';
 import { en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
@@ -319,6 +322,134 @@ describe('the staff edit form (D467)', () => {
     await flush();
     expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ name_he: 'דנה', name_en: 'Dana', expected_version: 5 });
     expect(calls(call, 'updateStaffDetails')[0]![3]).toEqual({ gender: 'male', birth_date: null, expected_version: 6 });
+  });
+
+  const startField = (host: HTMLElement) => dlg(host).querySelector<HTMLInputElement>('[data-testid="edit-details-started-on"]');
+  const detailsBody = (call: ReturnType<typeof vi.fn>) => calls(call, 'updateStaffDetails')[0]![3] as Record<string, unknown>;
+
+  it('shows the start date of the row, under the birth date', async () => {
+    const { host } = await open({}, { started_on: '2023-05-01', birth_date: '1990-02-03' });
+    expect(startField(host)!.value).toBe('2023-05-01');
+    const all = [...dlg(host).querySelectorAll('input')];
+    expect(all.indexOf(startField(host)!)).toBeGreaterThan(all.indexOf(id(dlg(host), 'edit-details-birth-date') as HTMLInputElement));
+    expect(dlg(host).textContent).toContain('Start date');
+  });
+
+  it('a member subject has no start date field', async () => {
+    const { host } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>);
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    expect(startField(host)).toBeNull();
+    expect(dlg(host).textContent).not.toContain('Start date');
+  });
+
+  it('a changed start date is sent as started_on', async () => {
+    const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { started_on: '2023-05-01' });
+    await typeInto(startField(host)!, '2024-01-02');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(detailsBody(call)).toEqual({ gender: null, birth_date: null, expected_version: 5, started_on: '2024-01-02' });
+  });
+
+  it('an untouched start date sends no started_on key', async () => {
+    const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { started_on: '2023-05-01' });
+    await click(id(dlg(host), 'edit-details-gender-female'));
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(detailsBody(call)).not.toHaveProperty('started_on');
+  });
+
+  it('a row from an older server (no started_on) saves another change with no started_on key', async () => {
+    const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { started_on: null });
+    expect(startField(host)!.value).toBe('');
+    await click(id(dlg(host), 'edit-details-gender-female'));
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(detailsBody(call)).toEqual({ gender: 'female', birth_date: null, expected_version: 5 });
+  });
+
+  it('emptying a start date that was set shows the missing message and sends nothing', async () => {
+    const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { started_on: '2023-05-01' });
+    await typeInto(startField(host)!, '');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(dlg(host).textContent).toContain('Fill in the start date.');
+    expect(calls(call, 'updateStaffDetails')).toHaveLength(0);
+  });
+
+  it.each(['1979-12-31', '2999-01-01'])('a start date of %s shows the invalid message and sends nothing', async (bad) => {
+    const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { started_on: '2023-05-01' });
+    await typeInto(startField(host)!, bad);
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(dlg(host).textContent).toContain('The date must be between 1980 and one year from today.');
+    expect(calls(call, 'updateStaffDetails')).toHaveLength(0);
+  });
+
+  describe('after the row reloads (a VERSION_CONFLICT read)', () => {
+    // The dialog stays open and the page passes the fresh row: rerender the same dialog with a new row and a higher version.
+    const mountDialog = (first: StaffRow) => {
+      const call = installApi({ updateStaffDetails: () => srow({ version: 8 }) });
+      const host = document.createElement('div');
+      document.body.append(host);
+      const root = createRoot(host);
+      const ui = (row: StaffRow) => (
+        <QueryClientProvider client={client}>
+          <Providers me={en}>
+            <EditNamesDialog branchId="b1" role="vice_manager" subject={{ kind: 'staff', row }} onConflict={() => {}} onDone={() => {}} onClose={() => {}} />
+          </Providers>
+        </QueryClientProvider>
+      );
+      const client = new QueryClient();
+      act(() => root.render(ui(first)));
+      return {
+        host,
+        call,
+        reload: (row: StaffRow) => act(() => root.render(ui(row))),
+        done: () => {
+          act(() => root.unmount());
+          host.remove();
+        },
+      };
+    };
+
+    it('after the row reloads with another start date, an untouched start date is not sent', async () => {
+      const m = mountDialog(srow({ started_on: '2015-06-07' }));
+      await flush();
+      m.reload(srow({ started_on: '2016-01-01', version: 6 }));
+      await flush();
+      await click(id(dlg(m.host), 'edit-details-gender-female'));
+      await click(id(dlg(m.host), 'edit-names-confirm'));
+      await flush();
+      expect(detailsBody(m.call)).not.toHaveProperty('started_on');
+      m.done();
+    });
+
+    it('after the row reloads with a start date, an untouched empty field is not an error', async () => {
+      const m = mountDialog(srow({ started_on: null }));
+      await flush();
+      m.reload(srow({ started_on: '2016-01-01', version: 6 }));
+      await flush();
+      await click(id(dlg(m.host), 'edit-details-gender-female'));
+      await click(id(dlg(m.host), 'edit-names-confirm'));
+      await flush();
+      expect(dlg(m.host).textContent).not.toContain('Fill in the start date.');
+      expect(detailsBody(m.call)).not.toHaveProperty('started_on');
+      m.done();
+    });
+
+    it('a start date the manager changed is still sent after the row reloads', async () => {
+      const m = mountDialog(srow({ started_on: '2015-06-07' }));
+      await flush();
+      await typeInto(startField(m.host), '2014-01-02');
+      m.reload(srow({ started_on: '2016-01-01', version: 6 }));
+      await flush();
+      await click(id(dlg(m.host), 'edit-names-confirm'));
+      await flush();
+      expect(detailsBody(m.call)).toMatchObject({ started_on: '2014-01-02', expected_version: 6 });
+      m.done();
+    });
   });
 
   it('the staff edit form has no email or home address field', async () => {

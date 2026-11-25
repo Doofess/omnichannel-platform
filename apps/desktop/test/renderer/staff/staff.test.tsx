@@ -167,9 +167,10 @@ async function openAdd(host: HTMLElement) {
   await click(tag(host, 'staff-add'));
   return dialog(host);
 }
-async function fillAdd(w: HTMLElement, phone = '050-123 4567') {
+async function fillAdd(w: HTMLElement, phone = '050-123 4567', started: string | null = '2024-03-05') {
   await typeText(field(w, 'Full name in English'), '  New Person ');
   await typeText(field(w, 'Phone'), phone);
+  if (started !== null) await typeText(field(w, 'Start date'), started);
 }
 
 describe('add', () => {
@@ -224,7 +225,7 @@ describe('add', () => {
     expect(calls(call, 'createStaff')[0]!.slice(0, 3)).toEqual([
       'createStaff',
       'b1',
-      { name_en: 'New Person', phone_e164: '+972501234567', roles: ['consultant', 'trainer'] },
+      { name_en: 'New Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['consultant', 'trainer'] },
     ]);
     await vi.waitFor(() => expect(host.textContent).toContain('Staff member added'));
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
@@ -235,12 +236,54 @@ describe('add', () => {
     await ready(host);
     const w = await openAdd(host);
     await typeText(field(w, 'Phone'), '050-123 4567');
+    await typeText(field(w, 'Start date'), '2024-03-05');
     await click(chip(w, 'trainer'));
     await press(w, 'Continue');
     expect(w.querySelector('[data-testid="names-missing"]')).toBeNull();
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
-    expect(calls(call, 'createStaff')[0]![2]).toEqual({ phone_e164: '+972501234567', roles: ['trainer'] });
+    expect(calls(call, 'createStaff')[0]![2]).toEqual({ phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['trainer'] });
+  });
+
+  it('shows the start date between the phone and the roles, starred like the phone', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const w = await openAdd(host);
+    expectStarred(field(w, 'Start date'));
+    const all = [...w.querySelectorAll('input, [data-role]')];
+    const at = (el: Element) => all.indexOf(el);
+    expect(at(field(w, 'Phone'))).toBeLessThan(at(field(w, 'Start date')));
+    expect(at(field(w, 'Start date'))).toBeLessThan(at(chip(w, 'trainer')));
+  });
+
+  it('an empty start date is refused with its message and nothing is sent', async () => {
+    const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w, '050-123 4567', null);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    expect(w.textContent).toContain('Fill in the start date.');
+    expect(buttonByText(w, 'Confirm')).toBeNull();
+    expect(calls(call, 'createStaff')).toHaveLength(0);
+  });
+
+  it.each(['1979-12-31', '2999-01-01'])('a start date of %s is refused as invalid and nothing is sent', async (bad) => {
+    const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w, '050-123 4567', bad);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    expect(w.textContent).toContain('The date must be between 1980 and one year from today.');
+    expect(calls(call, 'createStaff')).toHaveLength(0);
+  });
+
+  it('the change-roles window has no start date field', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const w = await openRoles(host, 's2');
+    expect(w.textContent).not.toContain('Start date');
   });
 
   it('the add form has no names hint (names are optional)', async () => {
@@ -255,6 +298,7 @@ describe('add', () => {
     await ready(host);
     const w = await openAdd(host);
     await typeText(field(w, 'Phone'), '050-123 4567');
+    await typeText(field(w, 'Start date'), '2024-03-05');
     await click(chip(w, 'trainer'));
     await press(w, 'Continue');
     expect(w.textContent).toContain('No name yet (');
@@ -270,7 +314,7 @@ describe('add', () => {
     await press(w, 'Continue');
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
-    expect(calls(call, 'createStaff')[0]![2]).toEqual({ name_he: 'אדם חדש', name_en: 'New Person', phone_e164: '+972501234567', roles: ['trainer'] });
+    expect(calls(call, 'createStaff')[0]![2]).toEqual({ name_he: 'אדם חדש', name_en: 'New Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['trainer'] });
   });
 
   it('has no form-of-address choice and sends no form_of_address (D464)', async () => {
@@ -539,7 +583,7 @@ describe('moving a client to staff (D500)', () => {
     expect(calls(call, 'createStaff')[0]![2]).not.toHaveProperty('move_client');
     await press(m, 'Move to staff');
     await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(2));
-    expect(calls(call, 'createStaff')[1]![2]).toEqual({ name_en: 'New Person', phone_e164: '+972501234567', roles: ['trainer'], move_client: true });
+    expect(calls(call, 'createStaff')[1]![2]).toEqual({ name_en: 'New Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['trainer'], move_client: true });
     expect(idemKey(calls(call, 'createStaff')[1]!)).not.toBe(idemKey(calls(call, 'createStaff')[0]!));
     await vi.waitFor(() => expect(host.textContent).toContain('Staff member added'));
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
@@ -566,7 +610,7 @@ describe('moving a client to staff (D500)', () => {
     await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
     await press(dialog(host), 'Move to staff');
     await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(3));
-    expect(calls(call, 'createStaff')[2]![2]).toEqual({ name_en: 'New Person', phone_e164: '+972501234567', roles: ['trainer'], move_client: true });
+    expect(calls(call, 'createStaff')[2]![2]).toEqual({ name_en: 'New Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['trainer'], move_client: true });
     expect(idemKey(calls(call, 'createStaff')[2]!)).toBe(idemKey(calls(call, 'createStaff')[1]!));
     await vi.waitFor(() => expect(host.textContent).toContain('Staff member added'));
   });

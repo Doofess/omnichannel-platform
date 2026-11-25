@@ -45,6 +45,7 @@ import dev.omni.pilot.api.model.StaffRowAccess
 import dev.omni.pilot.api.model.StaffRowState
 import dev.omni.pilot.members.ChoiceChip
 import dev.omni.pilot.members.EditNamesDialog
+import dev.omni.pilot.members.StartedOnField
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
@@ -336,7 +337,7 @@ internal fun ClientMoveDialog(client: ClientToMove, onMove: () -> Unit, onDismis
  * The centred window that adds a staff member or changes their roles (D332-D334, D278): the
  * form, then the confirmation, then the send. [onDone] closes it after the write; [onDismiss] closes it without. The role chips
  * come from the model (what the actor may grant, locked ones disabled).
- * Tags: `staff-dialog`, `staff-error`, `staff-name-he`, `staff-name-en`, `names-missing`, `staff-names`, `staff-phone`, `staff-chip-<role>`, `staff-roles-error`,
+ * Tags: `staff-dialog`, `staff-error`, `staff-name-he`, `staff-name-en`, `names-missing`, `staff-names`, `staff-phone`, `staff-started-on` (Add), `staff-chip-<role>`, `staff-roles-error`,
  * `staff-reason`, `staff-cancel`, `staff-next`, `staff-summary`, `staff-back`, `staff-confirm`.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -367,6 +368,7 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
                         value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE), keyboard = KeyboardType.Phone, ltr = true,
                         error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("staff-phone"), required = true,
                     )
+                    StartedOnField(s.startedOn, model::setStartedOn, Modifier.testTag("staff-started-on"), s.startedOnError?.let { str(it) }, required = true)
                 } else {
                     s.row?.let { Text(it.display_name, color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("staff-person")) }
                 }

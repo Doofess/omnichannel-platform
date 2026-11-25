@@ -16,14 +16,16 @@ import {
  * staff.admin role administers.
  */
 
+// The six of D506 and, since D510, the start date: staff.admin only.
 const SIX = ['birth_date', 'email', 'home_city_code', 'home_country', 'home_house_number', 'home_street'];
+const SEVEN = [...SIX, 'started_on'].sort();
 const WORKER = ['account_id', 'display_name', 'form_of_address', 'id', 'name_en', 'name_he', 'organization_id', 'state'];
 
 const accountCtx = (actor: Actor): ApiContext => ({ orgId: '', branchId: '', actor: { ...actor, role: 'account' } });
 const ctxOf = (b: Branch, actor: Actor): ApiContext => ({ orgId: b.orgId, branchId: b.branchId, actor });
 
 const contacts = (br: Branch, a: Actor) =>
-  asApi(ctxOf(br, a), (tx) => tx`select staff_id::text as id, email, home_address, birth_date::text as birth_date from app.staff_admin_contacts()`);
+  asApi(ctxOf(br, a), (tx) => tx`select staff_id::text as id, email, home_address, birth_date::text as birth_date, started_on::text as started_on from app.staff_admin_contacts()`);
 const idsOf = (rows: readonly { [k: string]: unknown }[]) => rows.map((r) => String(r['id'])).sort();
 
 type Addr = { city: number | null; street: string | null; house: string | null };
@@ -58,10 +60,10 @@ type W = {
 };
 let w: W;
 
-async function store(staffId: string, email: string, birth: string): Promise<void> {
+async function store(staffId: string, email: string, birth: string, started = '2015-06-07'): Promise<void> {
   await owner`
     update app.staff_members
-       set email = ${email}, birth_date = ${birth}::date,
+       set email = ${email}, birth_date = ${birth}::date, started_on = ${started}::date,
            home_country = 'IL', home_city_code = 5000, home_street = 'הרצל', home_house_number = '1'
      where id = ${staffId}`;
 }
@@ -103,7 +105,7 @@ beforeAll(async () => {
 });
 
 describe('privileges', () => {
-  it('app_api reads every column but the six and keeps INSERT and UPDATE; app_worker is unchanged', async () => {
+  it('app_api reads every column but the seven and keeps INSERT and UPDATE; app_worker is unchanged', async () => {
     const unreadable = async (role: string, want: boolean) =>
       (
         await owner`
@@ -113,7 +115,7 @@ describe('privileges', () => {
       )
         .map((r) => String(r['name']))
         .sort();
-    expect(await unreadable('app_api', false)).toEqual(SIX);
+    expect(await unreadable('app_api', false)).toEqual(SEVEN);
     expect(await unreadable('app_worker', true)).toEqual(WORKER);
     const [t] = await owner`
       select has_table_privilege('app_api', 'app.staff_members', 'SELECT') as sel,
@@ -146,8 +148,8 @@ describe('direct reads are refused in every context', () => {
     ['account', () => accountCtx(w.manager)],
   ];
   for (const [name, ctx] of contexts) {
-    it(`${name}: each of the six columns, select *, the whole row and a WHERE on a column are 42501`, async () => {
-      for (const col of SIX) {
+    it(`${name}: each of the seven columns, select *, the whole row and a WHERE on a column are 42501`, async () => {
+      for (const col of SEVEN) {
         await expectSqlState(asApi(ctx(), (tx) => tx.unsafe(`select ${col} from app.staff_members limit 1`)), '42501');
       }
       await expectSqlState(asApi(ctx(), (tx) => tx`select * from app.staff_members`), '42501');
@@ -172,6 +174,40 @@ describe('direct reads are refused in every context', () => {
   });
 });
 
+describe('the start date (D510) is written only under staff.admin', () => {
+  // updateStaffDetails and createStaff write started_on directly (INSERT and UPDATE are table-level). What keeps a
+  // non-admin out is the row policies staff_members_insert and staff_members_update, which require staff.admin.
+  const setDate = (br: Branch, a: Actor, id: string, d: string) =>
+    asApi(ctxOf(br, a), (tx) => tx`update app.staff_members set started_on = ${d}::date where id = ${id} returning id::text as id`);
+
+  it('an UPDATE by a fitness manager, a trainer, a consultant, a receptionist or a member changes no row', async () => {
+    for (const a of [w.fitness, w.trainer, w.consultant, w.receptionist, w.member]) {
+      expect(await setDate(w.b, a, w.trainer.staffId!, '2020-01-01')).toEqual([]);
+    }
+    const [o] = await owner`select started_on::text as d from app.staff_members where id = ${w.trainer.staffId!}`;
+    expect(o?.['d']).toBe('2015-06-07');
+  });
+
+  it('an INSERT with a start date by a fitness manager is refused', async () => {
+    await expectSqlState(
+      asApi(ctxOf(w.b, w.fitness), (tx) => tx`
+        insert into app.staff_members (organization_id, display_name, name_en, state, phone_e164, started_on)
+        values (${w.b.orgId}, 'X', 'X', 'invited', '+972501110001', '2020-01-01'::date)`),
+      'P0001', // the permission check on the insert answers FORBIDDEN (a trigger), not the policy's 42501
+    );
+  });
+
+  it('a manager (staff.admin) writes it, and RETURNING the column is refused', async () => {
+    const rows = await setDate(w.b, w.manager, w.trainer.staffId!, '2016-02-03');
+    expect(rows).toHaveLength(1);
+    await expectSqlState(
+      asApi(ctxOf(w.b, w.manager), (tx) => tx`update app.staff_members set started_on = '2015-06-07'::date where id = ${w.trainer.staffId!} returning started_on`),
+      '42501',
+    );
+    await owner`update app.staff_members set started_on = '2015-06-07'::date where id = ${w.trainer.staffId!}`;
+  });
+});
+
 describe('app.staff_admin_contacts()', () => {
   it('a manager gets the people in reach: the branch staff, themself and a person with no grant left', async () => {
     const rows = await contacts(w.b, w.manager);
@@ -185,6 +221,7 @@ describe('app.staff_admin_contacts()', () => {
     const row = rows.find((r) => r['id'] === w.trainer.staffId);
     expect(row?.['email']).toBe('trainer@example.invalid');
     expect(row?.['birth_date']).toBe('1991-02-03');
+    expect(row?.['started_on']).toBe('2015-06-07');
     const [expected] = await owner`
       select app.home_address_json(home_country, home_city_code, home_street, home_house_number) as j
         from app.staff_members where id = ${w.trainer.staffId!}`;
@@ -192,7 +229,7 @@ describe('app.staff_admin_contacts()', () => {
     expect(row?.['home_address']).toEqual(expected?.['j']);
 
     const bare = rows.find((r) => r['id'] === w.vice.staffId);
-    expect(bare).toMatchObject({ email: null, home_address: null, birth_date: null });
+    expect(bare).toMatchObject({ email: null, home_address: null, birth_date: null, started_on: null });
   });
 
   it('a vice manager gets the same ids as the manager', async () => {

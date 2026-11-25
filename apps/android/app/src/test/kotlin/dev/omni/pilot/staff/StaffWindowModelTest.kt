@@ -53,6 +53,7 @@ class StaffWindowModelTest {
 
     private fun StaffWindowModel.fillAdd(roles: List<String> = listOf("trainer")) {
         setNameEn("  Noa Levi ")
+        setStartedOn("15/01/2020")
         setPhone("050-123 4567")
         for (x in roles) toggle(x)
         next()
@@ -109,6 +110,7 @@ class StaffWindowModelTest {
         m.setNameHe("  נועה לוי ")
         m.setNameEn("Noa Levi")
         m.setPhone("050-123 4567")
+        m.setStartedOn("15/01/2020")
         m.toggle("trainer")
         m.next()
         m.press()
@@ -131,11 +133,12 @@ class StaffWindowModelTest {
         fake.on("POST", STAFF, Answer.ok(StaffFixtures.row("s5", 20, "Noa Levi", listOf("trainer"))))
         val m = model(StaffMode.Add, row = null)
         m.setPhone("050-123 4567")
+        m.setStartedOn("15/01/2020")
         m.toggle("trainer")
         m.next()
         assertTrue(m.state.value.confirming)
         m.press()
-        assertEquals("""{"phone_e164":"+972501234567","roles":["trainer"]}""", fake.requestsTo("POST", STAFF).single().body)
+        assertEquals("""{"phone_e164":"+972501234567","roles":["trainer"],"started_on":"2020-01-15"}""", fake.requestsTo("POST", STAFF).single().body)
     }
 
     @Test fun `a typed bad name on the staff add form is refused`() = runBlocking {
@@ -406,5 +409,60 @@ class StaffWindowModelTest {
         // the refusal is about the number, so Confirm again could only repeat it: back to the form, like PHONE_IS_CLIENT
         assertFalse(m.state.value.confirming)
         assertFalse(m.state.value.dead)
+    }
+
+    // ---- the start date in the chain (S04, D510) ----
+
+    // 2026-11-25 12:00 in Asia/Jerusalem.
+    private val today = java.time.ZonedDateTime.of(2026, 11, 25, 12, 0, 0, 0, dev.omni.pilot.calendar.JerusalemTime.ZONE).toInstant().toEpochMilli()
+
+    private fun dated() = StaffWindowModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager), appScope(), StaffMode.Add, { null }, { stale++; list }, { "key-${keys++}" }, clock = { today })
+
+    private fun StaffWindowModel.fillWithDate(typed: String) {
+        setNameEn("Noa Levi")
+        setPhone("050-123 4567")
+        toggle("trainer")
+        setStartedOn(typed)
+        next()
+    }
+
+    @Test fun `add refuses an empty start date and sends nothing`() = runBlocking {
+        val m = dated()
+        m.fillWithDate("")
+        assertEquals(K.STAFF_STARTED_ON_MISSING, m.state.value.startedOnError)
+        assertFalse(m.state.value.confirming)
+        m.confirm()
+        assertEquals(0, fake.requests.size)
+    }
+
+    @Test fun `add refuses an impossible or out of range start date and sends nothing`() = runBlocking {
+        for (typed in listOf("31/12/1979", "26/11/2027", "29/02/2025", "31/04/2026", "15/01/20")) {
+            val m = dated()
+            m.fillWithDate(typed)
+            assertEquals(typed, K.STAFF_STARTED_ON_INVALID, m.state.value.startedOnError)
+            assertFalse(typed, m.state.value.confirming)
+            m.confirm()
+        }
+        assertEquals(0, fake.requests.size)
+    }
+
+    @Test fun `add accepts the first day, one year after today and a leap day`() = runBlocking {
+        for (typed in listOf("01/01/1980", "25/11/2027", "29/02/2024")) {
+            val m = dated()
+            m.fillWithDate(typed)
+            assertNull(typed, m.state.value.startedOnError)
+            assertTrue(typed, m.state.value.confirming)
+        }
+    }
+
+    @Test fun `add sends the start date as YYYY-MM-DD and typing clears its error`() = runBlocking {
+        fake.on("POST", STAFF, Answer.ok(StaffFixtures.row("s5", 20, "Noa Levi", listOf("trainer"))))
+        val m = dated()
+        m.fillWithDate("")
+        m.setStartedOn("15/01/2020")
+        assertNull(m.state.value.startedOnError)
+        m.next()
+        m.press()
+        assertEquals("2020-01-15", body(STAFF)["started_on"]!!.jsonPrimitive.content)
     }
 }

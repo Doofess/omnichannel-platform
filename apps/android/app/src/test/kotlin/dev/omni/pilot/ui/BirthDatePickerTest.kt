@@ -21,6 +21,14 @@ class BirthDatePickerTest {
         assertEquals(LocalDate.of(2000, 1, 1), BIRTH_PICKER_START)
     }
 
+    @Test fun `an empty start date field opens on today and an empty birth date field still on 1 January 2000`() {
+        val latest = LocalDate.of(2027, 11, 25)
+        assertEquals(today, pickerStart("", latest, minYear = 1980, fallback = today))
+        assertEquals(today, pickerStart("31/12/1979", latest, minYear = 1980, fallback = today))
+        assertEquals(LocalDate.of(1985, 3, 4), pickerStart("04/03/1985", latest, minYear = 1980, fallback = today))
+        assertEquals(LocalDate.of(2000, 1, 1), pickerStart("", today))
+    }
+
     @Test fun `February has 29 days in a leap year and 28 in another`() {
         assertEquals(1..29, pickerDays(2024, 2, today))
         assertEquals(1..28, pickerDays(2023, 2, today))
@@ -42,5 +50,15 @@ class BirthDatePickerTest {
         assertEquals(today, pickerMove(2026, 12, 31, today))
         assertEquals(LocalDate.of(2026, 11, 23), pickerMove(2026, 11, 30, today))
         assertEquals(LocalDate.of(1990, 5, 17), pickerMove(1990, 5, 17, today))
+    }
+
+    @Test fun `a start date picker takes its first year and its last day as parameters`() {
+        val latest = LocalDate.of(2027, 11, 25)
+        assertEquals(LocalDate.of(1980, 1, 1), pickerMove(1950, 1, 1, latest, minYear = 1980))
+        assertEquals(LocalDate.of(2027, 11, 25), pickerMove(2030, 12, 31, latest, minYear = 1980))
+        assertEquals(1..11, pickerMonths(2027, latest))
+        assertEquals(LocalDate.of(1985, 3, 4), pickerStart("04/03/1985", latest, minYear = 1980))
+        assertEquals(BIRTH_PICKER_START, pickerStart("04/03/1970", latest, minYear = 1980))
+        assertEquals(LocalDate.of(1970, 3, 4), pickerStart("04/03/1970", latest))
     }
 }

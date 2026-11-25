@@ -840,6 +840,9 @@ object K {
     const val STAFF_EMPTY = "staff.empty"
     const val STAFF_NAME = "staff.name"
     const val STAFF_PHONE = "staff.phone"
+    const val STAFF_STARTED_ON = "staff.startedOn"
+    const val STAFF_STARTED_ON_MISSING = "staff.startedOnMissing"
+    const val STAFF_STARTED_ON_INVALID = "staff.startedOnInvalid"
     const val STAFF_ROLES = "staff.roles"
     const val STAFF_ROLES_REQUIRED = "staff.rolesRequired"
     const val STAFF_ROLE_LOCKED = "staff.roleLocked"
@@ -1807,6 +1810,9 @@ internal object CatalogEn {
         "staff.empty" to "No staff in this branch yet.",
         "staff.name" to "Name",
         "staff.phone" to "Phone",
+        "staff.startedOn" to "Start date",
+        "staff.startedOnMissing" to "Fill in the start date.",
+        "staff.startedOnInvalid" to "The date must be between 1980 and one year from today.",
         "staff.roles" to "Roles",
         "staff.rolesRequired" to "Choose at least one role.",
         "staff.roleLocked" to "Only a more senior role can change this.",
@@ -1851,12 +1857,12 @@ internal object CatalogEn {
         "purchases.with" to "With {name}",
         "update.available" to "Update available",
         "update.confirmTitle" to "Update the app",
-        "update.confirmBody" to "Download version {version}, install it and restart the app? You'll be signed out.",
-        "update.confirm" to "Update and restart",
-        "update.downloading" to "Downloading the update… {percent}%",
     )
 
     private fun part11(): Map<String, String> = mapOf(
+        "update.confirmBody" to "Download version {version}, install it and restart the app? You'll be signed out.",
+        "update.confirm" to "Update and restart",
+        "update.downloading" to "Downloading the update… {percent}%",
         "update.installing" to "Installing the update…",
         "update.failed" to "The update could not be downloaded. Try again later.",
         "update.startTitle" to "Updating the app",
@@ -2780,6 +2786,9 @@ internal object CatalogHe {
         "staff.empty" to HeEntry.Plain("אין עדיין אנשי צוות בסניף."),
         "staff.name" to HeEntry.Plain("שם"),
         "staff.phone" to HeEntry.Plain("טלפון"),
+        "staff.startedOn" to HeEntry.Plain("תאריך תחילת עבודה"),
+        "staff.startedOnMissing" to HeEntry.Plain("צריך למלא תאריך תחילת עבודה."),
+        "staff.startedOnInvalid" to HeEntry.Plain("התאריך צריך להיות בין 1980 לשנה מהיום."),
         "staff.roles" to HeEntry.Plain("תפקידים"),
         "staff.rolesRequired" to HeEntry.Plain("צריך לבחור לפחות תפקיד אחד."),
         "staff.roleLocked" to HeEntry.Plain("רק תפקיד בכיר יותר יכול לשנות את זה."),
@@ -2824,12 +2833,12 @@ internal object CatalogHe {
         "purchases.with" to HeEntry.Plain("יחד עם {name}"),
         "update.available" to HeEntry.Plain("יש עדכון זמין"),
         "update.confirmTitle" to HeEntry.Plain("עדכון האפליקציה"),
-        "update.confirmBody" to HeEntry.Plain("להוריד את גרסה {version}, להתקין אותה ולהפעיל מחדש את האפליקציה? החשבון יתנתק."),
-        "update.confirm" to HeEntry.Plain("עדכון והפעלה מחדש"),
-        "update.downloading" to HeEntry.Plain("הורדת העדכון… {percent}%"),
     )
 
     private fun part11(): Map<String, HeEntry> = mapOf(
+        "update.confirmBody" to HeEntry.Plain("להוריד את גרסה {version}, להתקין אותה ולהפעיל מחדש את האפליקציה? החשבון יתנתק."),
+        "update.confirm" to HeEntry.Plain("עדכון והפעלה מחדש"),
+        "update.downloading" to HeEntry.Plain("הורדת העדכון… {percent}%"),
         "update.installing" to HeEntry.Plain("התקנת העדכון…"),
         "update.failed" to HeEntry.Plain("לא ניתן היה להוריד את העדכון. כדאי לנסות שוב מאוחר יותר."),
         "update.startTitle" to HeEntry.Plain("האפליקציה מתעדכנת"),

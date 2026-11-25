@@ -158,4 +158,25 @@ class PersonDetailsTest {
         assertEquals(20, PersonDetails.ageOn("2004-02-29", "2025-02-28"))
         assertEquals(21, PersonDetails.ageOn("2004-02-29", "2025-03-01"))
     }
+
+}
+
+class StartDateRulesTest {
+    private val today = "2026-11-25"
+
+    @Test fun `the first day is 1980-01-01`() = assertEquals("1980-01-01", PersonDetails.START_DATE_MIN)
+
+    @Test fun `isStartDate at the edges`() {
+        for ((s, want) in listOf(
+            "1979-12-31" to false, "1980-01-01" to true, "2026-11-25" to true, "2027-11-25" to true, "2027-11-26" to false,
+            "2026-02-30" to false, "2025-02-29" to false, "2026-04-31" to false, "not-a-date" to false, "2026-4-1" to false,
+            "2024-02-29" to true, "2023-02-29" to false,
+        )) assertEquals(s, want, PersonDetails.isStartDate(s, today))
+    }
+
+    @Test fun `latestStartDate is the same day a year later and 29 February gives 28 February`() {
+        assertEquals("2027-11-25", PersonDetails.latestStartDate("2026-11-25"))
+        assertEquals("2029-02-28", PersonDetails.latestStartDate("2028-02-29"))
+        assertEquals("2028-12-31", PersonDetails.latestStartDate("2027-12-31"))
+    }
 }

@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.BirthDateField
+import dev.omni.pilot.ui.PersonDetails
+import java.time.LocalDate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 private val GENDER_CHIPS = listOf(
@@ -25,7 +27,8 @@ private val GENDER_CHIPS = listOf(
 /**
  * Gender as four chips and a birth date field, shared by the register window and the details window (D464, D465; port of the
  * desktop `GenderBirthFields`). [onGender] gets the pressed value, and the model clears it when it is the chosen one.
- * Tags: `<prefix>-gender-<value>`, `<prefix>-birth-date`.
+ * A staff subject also gets the start date in the chain under the birth date ([startedOn] null: no such field; S04, D510), tagged
+ * `details-started-on`. Tags: `<prefix>-gender-<value>`, `<prefix>-birth-date`.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -37,6 +40,9 @@ fun GenderBirthFields(
     onGender: (String) -> Unit,
     onBirthDate: (String) -> Unit,
     enabled: Boolean = true,
+    startedOn: String? = null,
+    startedError: String? = null,
+    onStartedOn: (String) -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -49,5 +55,19 @@ fun GenderBirthFields(
             value = birthDate, onValueChange = onBirthDate, label = str(K.DETAILS_BIRTH_DATE),
             modifier = Modifier.testTag("$prefix-birth-date"), error = birthError?.let { str(it) }, enabled = enabled,
         )
+        if (startedOn != null) StartedOnField(startedOn, onStartedOn, Modifier.testTag("details-started-on"), startedError?.let { str(it) }, enabled)
     }
+}
+
+/**
+ * The start date in the chain (S04, D510): the birth date field with its own label and range, from 1980-01-01 to one year after
+ * today. [required] marks the star where the window needs the date (the Add window).
+ */
+@Composable
+fun StartedOnField(value: String, onValueChange: (String) -> Unit, modifier: Modifier, error: String?, enabled: Boolean = true, required: Boolean = false) {
+    BirthDateField(
+        value = value, onValueChange = onValueChange, label = str(K.STAFF_STARTED_ON), modifier = modifier, error = error, enabled = enabled, required = required,
+        minYear = PersonDetails.START_DATE_MIN.take(4).toInt(), latest = { LocalDate.parse(PersonDetails.latestStartDate(it.toString())) },
+        pickerTitle = str(K.STAFF_STARTED_ON), pickTag = "started-on-pick", opensOnToday = true,
+    )
 }

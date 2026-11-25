@@ -43,6 +43,9 @@ sealed interface NamesSubject {
     val birthDate: String?
     val version: Int
 
+    /** The start date in the chain (`YYYY-MM-DD`); only a staff row has one. */
+    val startedOn: String? get() = null
+
     data class Member(val member: dev.omni.pilot.api.model.Member) : NamesSubject {
         override val id get() = member.id
         override val displayName get() = member.display_name
@@ -61,6 +64,7 @@ sealed interface NamesSubject {
         override val gender get() = row.gender
         override val birthDate get() = row.birth_date
         override val version get() = row.version
+        override val startedOn get() = row.started_on
     }
 }
 
@@ -79,6 +83,8 @@ data class EditNamesState(
     val enError: String? = null,
     val missing: Boolean = false,
     val birthError: String? = null,
+    val startedOn: String = "",
+    val startedError: String? = null,
     val busy: Boolean = false,
     val error: String? = null,
 )
@@ -113,19 +119,28 @@ class EditNamesModel(
     private val id: String = first?.id.orEmpty()
     private val isMember: Boolean = first is NamesSubject.Member
 
+    /** The start date the window opened with: what the field's text is measured against, whatever a reload brings. */
+    private val openedStartedOn: String? = first?.startedOn
+
+    /** A staff subject has a start date field (S04, D510); a member has none. */
+    val isStaff: Boolean get() = !isMember
+
     private val _state = MutableStateFlow(
         EditNamesState(
             nameHe = first?.nameHe.orEmpty(), nameEn = first?.nameEn.orEmpty(),
             gender = first?.gender?.takeIf { it in PersonDetails.GENDERS },
-            birthDate = birthDateFromIso(first?.birthDate),
+            birthDate = birthDateFromIso(first?.birthDate), startedOn = birthDateFromIso(first?.startedOn),
         ),
     )
     val state: StateFlow<EditNamesState> = _state.asStateFlow()
 
     private val finished = AtomicBoolean(false)
 
+    /** The details part: [startedOn] is null when the date did not change, and then the body has no `started_on` key at all. */
+    private data class Details(val gender: String?, val birth: String?, val startedOn: String?)
+
     /** What one confirm sends: the names part and the details part, each null when it did not change (both null: nothing to send). */
-    private class Edit(val names: Pair<String?, String?>?, val details: Pair<String?, String?>?, val version: Int) {
+    private class Edit(val names: Pair<String?, String?>?, val details: Details?, val version: Int) {
         val empty: Boolean get() = names == null && details == null
     }
 
@@ -165,13 +180,13 @@ class EditNamesModel(
             // The names are saved even if the details call fails: the page reads them now.
             if (isMember) MemberChanges.changed(id)
         }
-        edit.details?.let { (gender, birth) ->
+        edit.details?.let { (gender, birth, startedOn) ->
             val g = gender?.let { w -> Gender.entries.first { it.name == w } }
             val detailsKey = Mutation("$key:details")
             if (isMember) {
                 api.updateMemberDetails(acting.branchId, acting.role, id, UpdateMemberDetailsBody(g, birth, version), detailsKey)
             } else {
-                api.updateStaffDetails(acting.branchId, acting.role, id, UpdateStaffDetailsBody(g, birth, version), detailsKey)
+                api.updateStaffDetails(acting.branchId, acting.role, id, UpdateStaffDetailsBody(g, birth, version, startedOn), detailsKey)
             }
         }
     }
@@ -208,6 +223,8 @@ class EditNamesModel(
 
     fun setBirthDate(typed: String) = edit { it.copy(birthDate = typed, birthError = null) }
 
+    fun setStartedOn(typed: String) = edit { it.copy(startedOn = typed, startedError = null) }
+
     private fun today(): String = Instant.ofEpochMilli(clock()).atZone(JerusalemTime.ZONE).toLocalDate().toString()
 
     /** What to send, or null when something is wrong (the red lines show) or the write is done. */
@@ -226,22 +243,35 @@ class EditNamesModel(
         val birthChanged = if (typed.isEmpty()) current.birthDate != null else birthIso == null || birthIso != current.birthDate
         val birthBad = birthChanged && typed.isNotEmpty() && (birthIso == null || !PersonDetails.isBirthDate(birthIso, today()))
 
+        // The start date (staff only): untouched is left out of the write; a date that was set cannot be emptied; the apps never send null.
+        val startedTyped = s.startedOn.trim()
+        val startedIso = if (startedTyped.isEmpty()) null else birthDateToIso(startedTyped)
+        // Measured against the date the window opened with, not the reloaded subject: after a VERSION_CONFLICT the field still holds the opening text.
+        val startedChanged = !isMember && (if (startedTyped.isEmpty()) openedStartedOn != null else startedIso == null || startedIso != openedStartedOn)
+        val startedError = when {
+            !startedChanged -> null
+            startedTyped.isEmpty() -> K.STAFF_STARTED_ON_MISSING
+            startedIso == null || !PersonDetails.isStartDate(startedIso, today()) -> K.STAFF_STARTED_ON_INVALID
+            else -> null
+        }
+
         val namesBad = namesChanged && !names.ok
-        if (namesBad || birthBad) {
+        if (namesBad || birthBad || startedError != null) {
             _state.update {
                 it.copy(
                     heError = if (namesBad) names.heError else it.heError, enError = if (namesBad) names.enError else it.enError,
                     missing = namesBad && names.missing, birthError = if (birthBad) K.DETAILS_BIRTH_DATE_INVALID else null,
+                    startedError = startedError,
                 )
             }
             return null
         }
 
         val storedGender = current.gender?.takeIf { it in PersonDetails.GENDERS }
-        val detailsChanged = s.gender != storedGender || birthChanged
+        val detailsChanged = s.gender != storedGender || birthChanged || startedChanged
         return Edit(
             names = if (namesChanged) names.nameHe to names.nameEn else null,
-            details = if (detailsChanged) s.gender to birthIso else null,
+            details = if (detailsChanged) Details(s.gender, birthIso, if (startedChanged) startedIso else null) else null,
             version = current.version,
         )
     }

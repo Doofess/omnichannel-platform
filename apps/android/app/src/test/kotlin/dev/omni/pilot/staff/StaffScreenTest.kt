@@ -189,6 +189,7 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { exists("staff-dialog") }
         type("staff-name-en", "Noa Levi")
         type("staff-phone", "050-123 4567")
+        type("staff-started-on", "15012020")
         tap("staff-chip-trainer")
         tap("staff-next")
         rule.waitUntil(5_000) { exists("staff-summary") }
@@ -208,6 +209,7 @@ class StaffScreenTest {
         tap("staff-add")
         rule.waitUntil(5_000) { exists("staff-dialog") }
         type("staff-phone", "050-123 4567")
+        type("staff-started-on", "15012020")
         tap("staff-chip-trainer")
         tap("staff-next")
         rule.waitUntil(5_000) { exists("staff-summary") }
@@ -468,6 +470,7 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { exists("staff-dialog") }
         type("staff-name-en", "Noa Levi")
         type("staff-phone", "050-123 4567")
+        type("staff-started-on", "15012020")
         tap("staff-chip-trainer")
         tap("staff-next")
         rule.waitUntil(5_000) { exists("staff-summary") }

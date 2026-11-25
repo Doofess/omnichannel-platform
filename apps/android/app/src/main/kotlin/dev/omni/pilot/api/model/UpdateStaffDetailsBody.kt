@@ -8,4 +8,5 @@ data class UpdateStaffDetailsBody(
     val gender: Gender?,
     val birth_date: String?,
     val expected_version: Int,
+    val started_on: String? = null,
 )
