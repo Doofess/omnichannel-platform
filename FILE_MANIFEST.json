@@ -245,8 +245,8 @@
     },
     {
       "path": "apps/api/src/worker/handlers.ts",
-      "bytes": 43692,
-      "sha256": "cc81e5df8d903fd0c189e5e95407bf7091eafa449a873d9565a2762dd45e89d3"
+      "bytes": 46502,
+      "sha256": "af11372573d6533194050d5734199d5610f4b90ed3856e3d324ade66c8e9550c"
     },
     {
       "path": "apps/api/src/worker/main.ts",
@@ -865,8 +865,8 @@
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
-      "bytes": 39490,
-      "sha256": "ea95e0d5a0b6b28d2ce34c69b83b60c196ef32e8f73a22bafe23bdf832115a53"
+      "bytes": 48705,
+      "sha256": "1b29028a89aac8f997cf8c60f6c2cfadaf8722327051fb25efe213c2e0001b8b"
     },
     {
       "path": "packages/booking-domain/src/notice.ts",
@@ -940,8 +940,8 @@
     },
     {
       "path": "packages/booking-domain/test/messages.test.ts",
-      "bytes": 23933,
-      "sha256": "4b5a89b02e8e2246f330453bda414e37d84e04b0fd3a87018a8254ce7aca9c87"
+      "bytes": 28797,
+      "sha256": "0778a9d829cb0ebd94884c5097fbef7955bf462556d169aa6a43b99699859fcf"
     },
     {
       "path": "packages/booking-domain/test/notice.test.ts",
@@ -3450,8 +3450,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-25-staff-card-edit-mode.md",
-      "bytes": 31068,
-      "sha256": "22a808f1d655891e3e6c722f786347933e911c5b68b5b717ffbc4be7f8eb59be"
+      "bytes": 31388,
+      "sha256": "b6149a58f3be844a80cfbfa720ea628951a593173da82b356bf56b3b7a1109aa"
     }
   ]
 }

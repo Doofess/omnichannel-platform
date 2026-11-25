@@ -9,4 +9,6 @@ data class UpdateStaffDetailsBody(
     val birth_date: String?,
     val expected_version: Int,
     val started_on: String? = null,
+    val email: String? = null,
+    val home_address: HomeAddressInput? = null,
 )

@@ -42,6 +42,7 @@ const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
   tour_moved_for_you: { actor_name: 'Dana', from: T, to: T2 },
   tour_cancelled_for_you: { actor_name: 'Dana', starts_at: T },
   tour_taken_from_you: { actor_name: 'Dana', starts_at: T },
+  staff_contact_changed: {},
 };
 
 const EN: Locale = { language: 'en', form: 'slash' };
@@ -101,10 +102,29 @@ describe('tour_taken_from_you copy', () => {
   });
 });
 
+describe('staff_contact_changed copy (D512d)', () => {
+  it('says a manager updated the contact details, in all three Hebrew forms and in English, and names no value', () => {
+    for (const form of ['masculine', 'feminine', 'slash'] as const) {
+      const r = render('staff_contact_changed', {}, { language: 'he', form });
+      expect(r.title).toBe('פרטי הקשר שלך עודכנו');
+      expect(r.body).toBe('האימייל או כתובת המגורים שלך עודכנו על ידי מנהל. ניתן לראות אותם בהגדרות.');
+    }
+    expect(render('staff_contact_changed', {}, EN)).toEqual({
+      title: 'Your contact details were updated',
+      body: 'A manager updated your email or home address. You can see them in Settings.',
+    });
+  });
+
+  it('ignores any argument it is given, so a stored row can never render a value', () => {
+    const r = render('staff_contact_changed', { email: 'x@example.invalid', street: 'Herzl' } as never, EN);
+    expect(r.title + r.body).not.toMatch(/example|Herzl/);
+  });
+});
+
 describe('render', () => {
   it('covers_every_key', () => {
     expect([...TEMPLATE_KEYS].sort()).toEqual(Object.keys(ARGS).sort());
-    expect(TEMPLATE_KEYS).toHaveLength(35);
+    expect(TEMPLATE_KEYS).toHaveLength(36);
   });
 
   for (const key of Object.keys(ARGS) as TemplateKey[]) {
@@ -122,7 +142,8 @@ describe('render', () => {
         expect(r.title + r.body).not.toMatch(/undefined|\[object|\{[a-z_]+\}/);
       }
     });
-    it(`${key}_missing_args_throw`, () => {
+    // A template with no arguments has nothing to be missing.
+    it.skipIf(Object.keys(ARGS[key] as object).length === 0)(`${key}_missing_args_throw`, () => {
       expect(() => call(key, EN, {})).toThrow();
     });
   }

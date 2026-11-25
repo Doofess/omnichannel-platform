@@ -155,7 +155,7 @@ async function subjectNames(
 }
 
 type To = { memberId: string } | { staffId: string };
-type Target = { kind: 'appointment' | 'period' | 'standing_series' | 'member' | 'couple' | 'couple_request' | 'credit_request' | 'tour'; id: string };
+type Target = { kind: 'appointment' | 'period' | 'standing_series' | 'member' | 'couple' | 'couple_request' | 'credit_request' | 'tour' | 'staff'; id: string };
 
 /**
  * One inbox row (`on conflict do nothing`: a replayed event writes it once). `not_before` is the processing instant. No row
@@ -166,7 +166,7 @@ async function put<K extends TemplateKey>(
   to: To,
   key: K,
   args: PlainArgs<K>,
-  category: 'appointment' | 'credit' | 'availability' | 'standing' | 'assignment' | 'couple',
+  category: 'appointment' | 'credit' | 'availability' | 'standing' | 'assignment' | 'couple' | 'account',
   target: Target,
   opts: { grantOptional?: boolean } = {},
 ): Promise<void> {
@@ -810,6 +810,17 @@ const tourChanged: Handler = async (ctx) => {
   }
 };
 
+/**
+ * staff.contact_changed (D512d): a manager changed the person's email or home address. One notice for that person, with no
+ * arguments: neither the event (its payload is the staff id) nor the notice carries a value. Their record may have no live
+ * grant at this branch by now, so the recipient check is the credit-request one (`grantOptional`, D314); an inactive record or
+ * a revoked account gets nothing.
+ */
+const staffContactChanged: Handler = async (ctx) => {
+  const staffId = str(ctx.event.payload['staff_id'], 'staff_id');
+  await put(ctx, { staffId }, 'staff_contact_changed', {}, 'account', { kind: 'staff', id: staffId }, { grantOptional: true });
+};
+
 export const HANDLERS: Handlers = {
   'appointment.created': created,
   'appointment.moved': changed,
@@ -831,4 +842,5 @@ export const HANDLERS: Handlers = {
   'tour.created': tourChanged,
   'tour.moved': tourChanged,
   'tour.cancelled': tourChanged,
+  'staff.contact_changed': staffContactChanged,
 };

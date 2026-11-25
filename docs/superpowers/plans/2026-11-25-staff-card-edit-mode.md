@@ -80,11 +80,11 @@ Each line has its test in the task that owns the code (Tasks 3, 5 and 7).
 **Files:**
 - Create: `supabase/migrations/20261125000200_staff_contact_by_manager.sql`
 - Modify: `packages/api-contract/src/staff.ts` (`UpdateStaffDetailsBody`), `apps/api/src/staff/admin.ts` (`updateStaffDetails`), `apps/api/src/worker/handlers.ts`, `packages/booking-domain/src/messages.ts`
-- Test: `tests/integration/db/` (a new file beside the D506 barrier test), `apps/api/test/staff-admin.test.ts`, the worker's handler test file, `packages/booking-domain/test/messages.test.ts`
+- Test: `tests/integration/db/` (a new file beside the D506 barrier test), `apps/api/test/staff-details.test.ts`, the worker's handler test file, `packages/booking-domain/test/messages.test.ts`
 - Generated: OpenAPI manifest and Kotlin models (`openapi:generate`, `openapi:kotlin`)
 
 **Interfaces:**
-- Produces, contract: `UpdateStaffDetailsBody` gains `email: z.string().nullable().optional()` and `home_address: HomeAddressInput.nullable().optional()` (both after `started_on`; an absent key means "leave it"; `null` clears). The body stays strict.
+- Produces, contract: `UpdateStaffDetailsBody` gains `email: z.string().nullable().optional()` and `home_address: HomeAddressInput.nullable().optional()` (both after `started_on`; an absent key means "leave it"; a `null` address clears it; a `null` or blank email for a person who has one is `DETAILS_INCOMPLETE`, as in `PATCH /me/details`: staff need an email). The body stays strict.
 - Produces, database: `app.set_staff_contact(p_staff uuid, p_email text, p_home_city_code integer, p_home_street text, p_home_house_number text, p_set_email boolean, p_set_address boolean) RETURNS void`, `SECURITY DEFINER`, `EXECUTE` for `app_api` only.
 - Produces, outbox: aggregate kind `staff`, event kind `staff.contact_changed`, payload `{ staff_id }` and nothing else, dedup key `staff:<staff_id>:contact:<row version after the write>`.
 - Produces, notice: template key `staff_contact_changed`, no arguments, target `{ kind: 'staff', id: <staff_id> }`, category `account`.
@@ -107,10 +107,10 @@ Each line has its test in the task that owns the code (Tasks 3, 5 and 7).
 - [ ] **Step 3:** Write the migration. Run `npx supabase db reset >/dev/null 2>&1`, then the file. Expected: PASS.
 - [ ] **Step 4: API tests first** in `apps/api/test/staff-admin.test.ts`:
   - a vice manager sets `email` and `home_address`: 200, the row answers both, `version` advanced, one `staff.details` audit row whose `before`/`after` hold exactly the changed keys, one `staff.contact_changed` outbox row whose payload is `{ staff_id }`;
-  - `home_address: null` clears the address; `email: null` clears the email;
+  - `home_address: null` clears the address; `email: null` for a person with a stored email is 400 `DETAILS_INCOMPLETE` and writes nothing; for a person with none it changes nothing;
   - the same values again: 200, no new audit row, no new outbox row;
   - only `gender` changed: no outbox row;
-  - `email: 'not-an-email'`: 422 `DETAILS_INVALID`; a street without a city: `DETAILS_INCOMPLETE`; nothing written;
+  - `email: 'not-an-email'`: 400 `DETAILS_INVALID`; a street without a city: `DETAILS_INCOMPLETE`; nothing written;
   - the own row with `email`: 403 `FORBIDDEN`, and the own row without those keys still saves gender;
   - a person who outranks the actor: `ROLE_GRANT_FORBIDDEN`, no outbox row;
   - a stale `expected_version`: `VERSION_CONFLICT`, nothing written;
@@ -187,7 +187,7 @@ Each line has its test in the task that owns the code (Tasks 3, 5 and 7).
 - Cancel, Escape (when no dialog is open), the panel heading and another row's head: with a changed draft they open the discard question (`staff.discard.*`); "keep" returns to the draft, "discard" leaves edit mode (and then collapses or opens the other row, whichever was asked). With nothing changed they act at once.
 - A list re-read keeps edit mode and the draft (Review Focus 1). A person who now outranks the viewer or left the list: edit mode ends and the draft is dropped (Review Focus 4).
 
-- [ ] **Step 1: Tests first**, one behaviour each: Save disabled until a change; names then details with the chained version and the `:details` key; email and address in the details body only when changed; the own row has no email or address input and sends neither key; an invalid email shows `details.emailInvalid` and sends nothing; a street without a city shows the address error and sends nothing; success ends edit mode and shows the feedback; `VERSION_CONFLICT` keeps the draft and the next Save succeeds; names saved and details refused, then the next Save sends only details; the list re-read during edit mode keeps the draft; promotion above the viewer ends edit mode; Cancel with no change leaves at once; Cancel, Escape, the heading and another row with a change open the discard question and both answers do what they say; roles pencil, access switch and sign-out are absent in the read view and present in edit mode; the sign-out dialog calls `revokeStaffSessions` once and shows the feedback; the vice manager sees access as text in edit mode; the bridge allows `revokeStaffSessions`.
+- [ ] **Step 1: Tests first**, one behaviour each: Save disabled until a change; names then details with the chained version and the `:details` key; email and address in the details body only when changed; the own row has no email or address input and sends neither key; an invalid email shows `details.emailInvalid` and sends nothing; an emptied email that was stored shows `details.required` and sends nothing; a street without a city shows the address error and sends nothing; success ends edit mode and shows the feedback; `VERSION_CONFLICT` keeps the draft and the next Save succeeds; names saved and details refused, then the next Save sends only details; the list re-read during edit mode keeps the draft; promotion above the viewer ends edit mode; Cancel with no change leaves at once; Cancel, Escape, the heading and another row with a change open the discard question and both answers do what they say; roles pencil, access switch and sign-out are absent in the read view and present in edit mode; the sign-out dialog calls `revokeStaffSessions` once and shows the feedback; the vice manager sees access as text in edit mode; the bridge allows `revokeStaffSessions`.
 - [ ] **Step 2:** Run the staff tests. Expected: the new tests FAIL.
 - [ ] **Step 3:** Implement (load `frontend-design` first).
 - [ ] **Step 4:** Run the staff and members tests (PASS), then `npx -y pnpm@12.4.1 test:desktop` and `typecheck`. Expected: all pass, exit 0. Report; do not commit.

@@ -14297,6 +14297,22 @@
               "string",
               "null"
             ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "home_address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeAddressInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
