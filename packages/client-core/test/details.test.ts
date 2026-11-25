@@ -12,6 +12,7 @@ import {
   missingAddressFields,
   missingDetails,
   requiredAddressFields,
+  tenure,
   workoutLine,
 } from '../src/details.js';
 import type { AddressField, AddressValues } from '../src/details.js';
@@ -30,6 +31,7 @@ const V = JSON.parse(readFileSync(new URL('./details-vectors.json', import.meta.
   formForGender: Case<{ g: Parameters<typeof formForGender>[0] }, ReturnType<typeof formForGender>>[];
   missingDetails: Case<{ kind: Parameters<typeof missingDetails>[0]; d: Parameters<typeof missingDetails>[1] }, string[]>[];
   workoutLine: Case<{ credit: Parameters<typeof workoutLine>[0]; couples: Parameters<typeof workoutLine>[1] }, unknown[]>[];
+  tenure: Case<{ started: string | null; today: string }, { years: number; months: number } | null>[];
 };
 
 describe('shared details rules (vectors)', () => {
@@ -46,6 +48,7 @@ describe('shared details rules (vectors)', () => {
   it.each(V.formForGender)('formForGender $in', (c) => expect(formForGender(c.in.g)).toBe(c.out));
   it.each(V.missingDetails)('missingDetails $in.kind', (c) => expect(missingDetails(c.in.kind, c.in.d)).toEqual(c.out));
   it.each(V.workoutLine)('workoutLine $in', (c) => expect(workoutLine(c.in.credit, c.in.couples)).toEqual(c.out));
+  it.each(V.tenure)('tenure $in', (c) => expect(tenure(c.in.started, c.in.today)).toEqual(c.out));
 });
 
 describe('lockedDetails (D467: a reopened form only fills what is empty)', () => {

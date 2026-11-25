@@ -126,6 +126,13 @@ class PersonDetailsTest {
             )
             assertEquals(c.toString(), c.getValue("out").jsonArray.map { it.jsonPrimitive.content }, got)
         },
+        "tenure" to { c ->
+            val i = c.getValue("in").jsonObject
+            val got = tenure(i["started"].text(), i.getValue("today").jsonPrimitive.content)
+            val out = c.getValue("out")
+            val want = if (out is JsonNull) null else Tenure(out.jsonObject.getValue("years").jsonPrimitive.int, out.jsonObject.getValue("months").jsonPrimitive.int)
+            assertEquals(c.toString(), want, got)
+        },
         "workoutLine" to { c ->
             val i = c.getValue("in").jsonObject
             val got = PersonDetails.workoutLine(credit(i["credit"]), credit(i["couples"]))

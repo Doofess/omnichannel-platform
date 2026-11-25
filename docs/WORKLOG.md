@@ -8053,3 +8053,36 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-start-date`.
+
+## November 25, 2026 — Claude — Staff list row with photo and tenure (S05, D511)
+
+**Changed**
+- Strings: nine `staff.tenure.*` keys in both catalogs and the generated Kotlin copy; the parity test of `packages/strings` knows their three arguments.
+- Contract: `packages/api-contract/src/details.ts` (`tenure`), `src/staff.ts` (`photo` and `photo_hidden`, last in `StaffRow`), the generated `openapi.json` and Kotlin models (`StaffRowPhoto.kt`, `StaffRowPhotoContentType.kt`); `packages/client-core/src/details.ts` re-exports `tenure` and the start-date helpers; the `tenure` array in `packages/client-core/test/details-vectors.json` with its TypeScript and Kotlin runners.
+- API: new `apps/api/src/staff/photos.ts` (`readStaffPhotos` in the list's transaction, `withStaffPhotos` signing after it); `routes/staff-admin.ts`, the list route only. No migration.
+- Windows: `staff/StaffPage.tsx`, `staff/staff.css`, `ui/RoleWord.tsx` (`RoleLine` takes a trailing text), new `staff/tenure.ts`, and their tests.
+- Phone: `staff/StaffViews.kt`, `staff/StaffScreen.kt`, `ui/RoleIcons.kt` (`RoleLine` takes a trailing text), `ui/PersonDetails.kt` (`tenure`), new `staff/Tenure.kt`, and their tests.
+- Docs: `DECISIONS.md` (D511: the row is built; one implementation note of thirteen rulings), `API.md`, `pilot/DATA_MODEL_AND_API.md`, `FRONTEND_PLAN.md`, `STATUS.md`, the plan `docs/superpowers/plans/2026-11-25-staff-row-photo-tenure.md`.
+
+**Decisions**
+- User decisions D511 (2026-11-25): the access switch only in the opened card; the number change and the sign-out inside the opened card after the corner pencil. This piece builds the row; the pencil's edit mode is D512 and D513.
+- Everything else is Claude's ruling, listed as thirteen items in the implementation note "The staff list row (D511…)" of `DECISIONS.md`, to be confirmed by the user. The main one: until D512 the opened section shows the row's former controls without an edit mode, so the number change and the sign-out are one tap away, not behind a pencil yet.
+
+**Verification**
+- Seen failing first: the vectors ("tenure is not a function", 14 cases); the API tests of the photo (for example "expected undefined to match object { media_id }"); the Windows tests (45, on the missing `staff-row-head` and the missing `tenure` module); the strings parity test ("Missing string argument \"tenure\""). The phone's tests first failed to compile on the new names; their behaviour tests were then checked by breaking the code on purpose (see the mutation runs below).
+- `pnpm typecheck`: exit 0. `bash scripts/gate.sh`: exit 0, with db 95 files, 1871 passed. API 119 files, 2245 passed. domain and packages 65 files, 1486 passed. Windows 119 files, 1950 passed. `bash scripts/android-gate.sh`: exit 0, 2995 tests passed; `pnpm openapi:check`: current.
+- Whole-branch review (Opus), two fixes, each with a test seen failing first. (1) A picture whose fresh link also failed made the list read in a loop, and several pictures failing together read once each: on Windows the new test counted 157 list reads where 2 were expected; on the phone the new test timed out. Windows now reloads through `useExpiryReload` and the phone through `StaffListModel.onMediaExpired` (`ExpiryThrottle`), like the branch and team pages. (2) The row's head shared the class `st-head` with the page header on Windows and shifted the title and the Add button; the row's head is now `st-row-head` ("the row's head does not share the page header's class" failed first). After the fixes: Windows 119 files, 1952 passed; `bash scripts/android-gate.sh`: exit 0, 2996 tests passed.
+- Pre-merge review of PR #200 (first round, seven findings), five fixed. The phone kept a hidden open state for a row whose person was promoted above the viewer, so the first Back did nothing ("an open row whose person is promoted above the viewer closes, and is closed when they are back in reach" failed first, then passed); the expired-photo reload now starts from the screen's scope; an inactive person's photo is dimmed on the phone as on Windows (a look, no test); Windows sets `aria-controls` only while the open section exists ("the head names the open section only while the section exists" failed first); the unused `.st-name-row` wrapper and rules are removed. Not changed: the tenure as one unbreakable item (the role line wraps between items and the window is at least 1024 px wide), and "11 שנים" against "11 שנה" (both are used in Hebrew; the strings are drafts for the user, D319). After the fixes: Windows 119 files, 1953 passed, `pnpm typecheck` exit 0; `bash scripts/android-gate.sh`: exit 0, 2997 tests passed.
+- Left from the whole-branch review as minor, not changed: no test for the reorder when access is turned off (the open state is keyed by staff id); the phone's no-tenure test does not look for a stray separator; no API test with cards in two branches at once.
+- Mutation runs (the code broken on purpose, the tests run, the files restored). Phone, two gate runs: no tenure on the role line, every row made openable, no photo, Back not handled, the day-of-month rounding removed, the open section always shown, expand and collapse not switched, the open row not cleared when its person leaves, "2 months" as a number: each made a named test fail (5, 6 and 1 failing tests in the three runs). Windows: the clearing effect removed made "a person who left the list while open comes back closed" fail. The first run also showed that the planned second join key was dead (the strings layer adds the hyphen), and it was removed.
+- Nothing was run in a live app; the row's look goes to the combined hand check.
+
+**Open questions**
+- For the user to confirm: the thirteen rulings of the implementation note, and the nine Hebrew tenure strings (drafts, D319), among them whether eleven years and more read "11 שנים" (as now) or "11 שנה".
+- Windows has no number change and no sign-out of all devices yet (they arrive with D512 and D513); the phone's opened section has both. `photo_hidden` has no effect on the phone, which keeps no pictures on disk under that rule (D432 is a Windows rule).
+
+**Next action**
+- Whole-branch review, PR, pre-merge review, merge. Then the expanding card with edit mode (S06, D512).
+
+**Commit or PR**
+- Branch `feat/staff-row-photo-tenure`.

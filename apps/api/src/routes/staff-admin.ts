@@ -28,6 +28,7 @@ import {
   updateStaffDetails,
   updateStaffNames,
 } from '../staff/admin.js';
+import { readStaffPhotos, withStaffPhotos } from '../staff/photos.js';
 import { nowOf } from './booking-read.js';
 
 // Staff administration (plan 30, Task 7; D137, D297, D298, D499): the list, invite, role changes and the access switch of
@@ -45,8 +46,12 @@ export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.get('/branches/:branch_id/staff', async (c) => {
     const actor = c.get('actor');
     requirePermission(actor.role, 'staff.admin');
-    const staff = await withActor(deps.db, actor, (tx) => listStaff(tx, actor));
-    return ok(c, { staff });
+    // Rows and card photos in one transaction; the photos are signed after it (S05, D511).
+    const { rows, photos } = await withActor(deps.db, actor, async (tx) => ({
+      rows: await listStaff(tx, actor),
+      photos: await readStaffPhotos(tx, actor),
+    }));
+    return ok(c, { staff: await withStaffPhotos(deps.store, rows, photos, deps.now?.() ?? new Date()) });
   });
 
   routes.post('/branches/:branch_id/staff', async (c) => {

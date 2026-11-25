@@ -22,20 +22,33 @@ export function RoleWord({ role, children, size = 20, wrap = false }: { role: st
  * The roles as role words with the separator between them. The separator's mark stays with the word before it and
  * only the space after the mark may break, so a long line wraps between roles and no line starts with a separator.
  */
-export function RoleLine({ roles, word, separator = ' · ' }: { roles: readonly string[]; word: (role: string) => string; separator?: string }) {
+export function RoleLine({
+  roles,
+  word,
+  separator = ' · ',
+  trailing,
+}: {
+  roles: readonly string[];
+  word: (role: string) => string;
+  separator?: string;
+  /** Plain text after the last role, behind the same separator (the staff list's tenure, S05). */
+  trailing?: string | undefined;
+}) {
   const mark = separator.trimEnd();
   const gap = separator.slice(mark.length);
+  const more = trailing ? 1 : 0;
   return (
     <>
       {roles.map((r, i) => (
         <Fragment key={r}>
           <span className="role-item">
             <RoleWord role={r}>{word(r)}</RoleWord>
-            {i < roles.length - 1 ? mark : null}
+            {i < roles.length - 1 + more ? mark : null}
           </span>
-          {i < roles.length - 1 ? gap : null}
+          {i < roles.length - 1 + more ? gap : null}
         </Fragment>
       ))}
+      {trailing ? <span className="role-item">{trailing}</span> : null}
     </>
   );
 }

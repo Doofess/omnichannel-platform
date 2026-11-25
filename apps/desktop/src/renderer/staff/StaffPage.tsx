@@ -1,16 +1,19 @@
 import type { StringKey } from '@omni/strings';
-import { formatPhone } from '@omni/client-core';
-import { useState } from 'react';
+import { formatPhone, todayLocal } from '@omni/client-core';
+import { tenure } from '@omni/client-core/details';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { SetStaffAccessBody, StaffRow } from '@omni/api-contract';
 import { mayRemove, outranks, sortRoles } from '@omni/client-core/staff';
 import { failureOf, useFailureText } from '../app/failure';
 import { useSubmit } from '../app/useSubmit';
 import { useLocale } from '../app/Providers';
+import { useExpiryReload } from '../branch/useBranch';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
-import { EditButton } from '../ui/EditButton';
+import { Avatar } from '../ui/Avatar';
 import { useFeedback } from '../ui/FeedbackDialog';
+import { RemoteImage } from '../ui/RemoteImage';
 import { RoleLine } from '../ui/RoleWord';
 import { Spinner } from '../ui/Spinner';
 import { Switch } from '../ui/Switch';
@@ -19,6 +22,7 @@ import { AccessOffDialog } from './AccessOffDialog';
 import { ClientMoveDialog, clientToMove, type MoveClient } from './ClientMoveDialog';
 import { EditNamesDialog } from '../members/EditNamesDialog';
 import { StaffWindow, type StaffMode } from './StaffWindow';
+import { tenureText } from './tenure';
 import './staff.css';
 import { TitleIcon } from '../ui/TitleIcon';
 
@@ -50,6 +54,8 @@ export function StaffPage({
   const [moveFor, setMoveFor] = useState<{ row: StaffRow; client: MoveClient } | null>(null);
   // The row whose count is being read, so its switch cannot be pressed twice.
   const [loadingFor, setLoadingFor] = useState<string | null>(null);
+  // The one row whose section is open (S05, D511); a row with no control for this viewer never opens.
+  const [openId, setOpenId] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['staff', branchId, role],
     retry: false,
@@ -61,6 +67,15 @@ export function StaffPage({
   });
   const failure = q.isError ? (failureOf(q.error as unknown as BridgeResult<unknown>) ?? { kind: 'other' as const }) : null;
   const rows = q.data ?? [];
+  const openRowId = openId !== null && rows.some((r) => r.staff_id === openId && !outranks(r.roles, role)) ? openId : null;
+  // A person who left the list after a reload closes the section for good, so coming back later does not reopen it.
+  useEffect(() => {
+    if (q.data !== undefined && openId !== null && openRowId === null) setOpenId(null);
+  }, [q.data, openId, openRowId]);
+  const today = todayLocal().toString();
+  // A picture whose link ran out reads the list again for fresh links: once for all the pictures, and not again within the
+  // cooldown, so links that stay bad cannot make the page read in a loop.
+  const photoExpired = useExpiryReload(() => void q.refetch());
   // The row as the page last read it, so a press after a VERSION_CONFLICT sends the new version; a row that left the list closes the window.
   const namesRow = namesFor ? rows.find((r) => r.staff_id === namesFor) : undefined;
   const reload = async (): Promise<StaffRow[]> => (await q.refetch()).data ?? q.data ?? [];
@@ -132,45 +147,81 @@ export function StaffPage({
             const own = s.staff_id === ownStaffId;
             const editable = !outranks(s.roles, role);
             const isOff = s.access === 'off';
-            return (
-              <li key={s.staff_id} className={`st-row${isOff ? ' st-off' : ''}`} data-staff={s.staff_id}>
-                <div className="st-main">
-                  <div className="st-name-row">
-                    <p className="st-name">
-                      <span className="st-num">{t('staff.number', { number: s.staff_number })}</span> {s.display_name}
-                      {own ? <span className="st-you"> {t('staff.you')}</span> : null}
-                      {isOff ? (
-                        <span className="st-off-tag" data-testid="staff-off-tag">
-                          {t('staff.access.offTag')}
-                        </span>
-                      ) : null}
-                    </p>
-                    {editable ? <EditButton label={t('details.edit')} data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)} /> : null}
-                  </div>
-                  <div className="st-name-row">
-                    <p className="st-meta">
-                      <RoleLine roles={sortRoles(s.roles)} word={(r) => tAbout(null, `account.role.${r}` as StringKey)} />
-                      {s.state === 'invited' ? <span className="st-invited"> · {t('staff.invited')}</span> : null}
-                    </p>
-                    {editable ? <EditButton label={t('staff.changeRoles')} data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })} /> : null}
-                  </div>
+            const isOpen = openRowId === s.staff_id;
+            const openSectionId = `st-open-${s.staff_id}`;
+            const tenureLine = tenureText(tenure(s.started_on, today), t) ?? undefined;
+            const body = (
+              <>
+                <span className="st-main">
+                  <span className="st-name">
+                    <span className="st-num">{t('staff.number', { number: s.staff_number })}</span> {s.display_name}
+                    {own ? <span className="st-you"> {t('staff.you')}</span> : null}
+                    {isOff ? (
+                      <span className="st-off-tag" data-testid="staff-off-tag">
+                        {t('staff.access.offTag')}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="st-meta">
+                    <RoleLine roles={sortRoles(s.roles)} word={(r) => tAbout(null, `account.role.${r}` as StringKey)} trailing={tenureLine} />
+                    {s.state === 'invited' ? <span className="st-invited"> · {t('staff.invited')}</span> : null}
+                  </span>
                   {s.phone_e164 ? (
                     <bdi dir="ltr" className="st-phone">
                       {formatPhone(s.phone_e164)}
                     </bdi>
                   ) : null}
-                </div>
-                {mayAccess && editable && !own && mayRemove(s.roles, role) ? (
-                  <span className="st-actions">
-                    <Switch
-                      testId="staff-access"
-                      checked={!isOff}
-                      disabled={access.pending || loadingFor === s.staff_id}
-                      onChange={(next) => void onSwitch(s, next)}
-                    >
-                      {t('staff.access.label')}
-                    </Switch>
-                  </span>
+                </span>
+                {/* D432: kept on the PC unless the card or the picture is hidden. */}
+                <span className="st-photo">
+                  <RemoteImage
+                    media={s.photo ?? null}
+                    variant="small"
+                    keep={s.photo_hidden !== true}
+                    alt=""
+                    fallback={<Avatar name={s.display_name} size={40} />}
+                    onExpired={photoExpired}
+                  />
+                </span>
+              </>
+            );
+            return (
+              <li key={s.staff_id} className={`st-row${isOff ? ' st-off' : ''}${isOpen ? ' st-open' : ''}`} data-staff={s.staff_id}>
+                {editable ? (
+                  <button
+                    type="button"
+                    className="st-row-head st-row-head-button"
+                    data-testid="staff-row-head"
+                    aria-expanded={isOpen}
+                    aria-controls={isOpen ? openSectionId : undefined}
+                    onClick={() => setOpenId(isOpen ? null : s.staff_id)}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div className="st-row-head">{body}</div>
+                )}
+                {isOpen && editable ? (
+                  <div className="st-open-section" id={openSectionId} data-testid="staff-row-open">
+                    <Button variant="secondary" data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)}>
+                      {t('details.edit')}
+                    </Button>
+                    <Button variant="secondary" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
+                      {t('staff.changeRoles')}
+                    </Button>
+                    {mayAccess && !own && mayRemove(s.roles, role) ? (
+                      <span className="st-actions">
+                        <Switch
+                          testId="staff-access"
+                          checked={!isOff}
+                          disabled={access.pending || loadingFor === s.staff_id}
+                          onChange={(next) => void onSwitch(s, next)}
+                        >
+                          {t('staff.access.label')}
+                        </Switch>
+                      </span>
+                    ) : null}
+                  </div>
                 ) : null}
               </li>
             );

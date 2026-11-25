@@ -15,6 +15,7 @@ import dev.omni.pilot.api.setStaffAccess
 import dev.omni.pilot.api.staffFutureAppointments
 import dev.omni.pilot.api.staffList
 import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.media.ExpiryThrottle
 import dev.omni.pilot.members.EditNamesModel
 import dev.omni.pilot.members.NamesSubject
 import dev.omni.pilot.onboarding.errorRef
@@ -49,8 +50,10 @@ internal const val CLIENT_MOVE = "CLIENT_MOVE_CONFIRMATION_REQUIRED"
 class StaffListModel(
     private val api: ApiClient,
     private val acting: ActingContext,
+    clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _state = MutableStateFlow(StaffListState())
+    private val throttle = ExpiryThrottle(clock)
     val state: StateFlow<StaffListState> = _state.asStateFlow()
 
     /** The staff id of the actor at this branch, for the `staff.you` mark. */
@@ -72,6 +75,14 @@ class StaffListModel(
         } catch (_: Exception) {
             // The error is already in the state.
         }
+    }
+
+    /**
+     * A row's picture failed (its link probably ran out): read the list again for fresh links, at most once a minute, so several
+     * pictures failing together read once and links that stay bad cannot make the screen read in a loop.
+     */
+    suspend fun onMediaExpired() {
+        if (throttle.tryAcquire()) load()
     }
 
     /** Reads the list and returns it. Throws what the call throws, after keeping the rows and setting the error. */
@@ -168,6 +179,10 @@ class StaffListModel(
     fun mayRecover(row: StaffRow): Boolean = acting.staff.recoversAccounts && mayAct(row)
 
     private fun mayAct(row: StaffRow): Boolean = row.staff_id != acting.staffId && mayChange(row)
+
+    /** Whether [row] has any control for this viewer (S05): only such a row opens on the staff list. */
+    fun hasControl(row: StaffRow): Boolean =
+        mayEditNames(row) || mayChange(row) || mayAccess(row) || mayRecover(row) || mayRevokeSessions(row)
 
     /** The sign-out window over [row]. */
     fun revokeWindow(row: StaffRow): SessionsRevokeModel =

@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -29,8 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,6 +53,8 @@ import dev.omni.pilot.api.model.StaffRowState
 import dev.omni.pilot.members.ChoiceChip
 import dev.omni.pilot.members.EditNamesDialog
 import dev.omni.pilot.members.StartedOnField
+import dev.omni.pilot.branch.Avatar
+import dev.omni.pilot.media.RemoteImage
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
@@ -65,6 +74,8 @@ import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.RoleLine
+import dev.omni.pilot.ui.pressable
+import dev.omni.pilot.ui.tenure
 import dev.omni.pilot.ui.roleIcon
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
@@ -114,6 +125,9 @@ class StaffWindows {
 
     /** The row whose names window is open. */
     internal var namesFor by mutableStateOf<StaffRow?>(null)
+
+    /** The staff id of the row that is open (its controls shown), null when none is; one row at a time (S05). Held here so a row scrolling away keeps it. */
+    internal var expandedId by mutableStateOf<String?>(null)
 }
 
 @Composable
@@ -128,7 +142,15 @@ fun rememberStaffWindows(): StaffWindows = remember { StaffWindows() }
  * Tags: `staff-error`, `staff-retry`, `staff-access-error`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-names` (the names window, `edit-names-*`), `staff-roles`,
  * `staff-access-switch`, `staff-access-tag` (the list's own `staff-list` is the screen's).
  */
-fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: StaffWindows, ctx: StringContext, retry: () -> Unit) {
+fun LazyListScope.staffItems(
+    model: StaffListModel,
+    s: StaffListState,
+    windows: StaffWindows,
+    ctx: StringContext,
+    retry: () -> Unit,
+    today: String,
+    onPhotoExpired: () -> Unit,
+) {
     if (s.loaded && s.error == null) {
         item(key = "add", contentType = "button") {
             OmniButton(str(K.STAFF_ADD), onClick = { windows.opened = Opened(StaffMode.Add, null) }, modifier = Modifier.testTag("staff-add"), icon = AppIcons.Plus)
@@ -154,6 +176,10 @@ fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: 
         val uiScope = rememberCoroutineScope()
         StaffRowCard(
             row, own = row.staff_id == model.ownStaffId,
+            today = today,
+            open = windows.expandedId == row.staff_id,
+            onToggle = { windows.expandedId = if (windows.expandedId == row.staff_id) null else row.staff_id },
+            onPhotoExpired = onPhotoExpired,
             canAccess = model.mayAccess(row), accessBusy = s.savingId == row.staff_id || windows.accessLoading,
             onAccess = { on ->
                 if (on) {
@@ -223,6 +249,10 @@ fun StaffWindowsHost(model: StaffListModel, windows: StaffWindows, scope: Corout
 @Composable
 private fun StaffRowCard(
     row: StaffRow,
+    today: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+    onPhotoExpired: () -> Unit,
     own: Boolean,
     canAccess: Boolean,
     accessBusy: Boolean,
@@ -240,50 +270,89 @@ private fun StaffRowCard(
     val off = row.access == StaffRowAccess.OFF
     // An inactive person's row is greyed: the text takes the muted colour, the tag says why.
     val ink = if (off) c.muted else c.text
+    val ctx = LocalStrings.current
+    val tenureWords = remember(row.started_on, today, ctx) {
+        tenureText(tenure(row.started_on, today)) { key, args -> Strings.t(key, ctx, args) }
+    }
+    // A row opens only when it has a control for this viewer; the other rows are plain until the staff card (S06) gives every row one.
+    // The same five as `StaffListModel.hasControl`, which closes an open row that lost them.
+    val canOpen = canEditNames || canChange || canAccess || canRecover || canRevoke
+    val photo = row.photo?.takeIf { it.content_type.value.startsWith("image/") }
     OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("staff-row-${row.staff_id}")) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(str(K.STAFF_NUMBER, "number" to row.staff_number), color = ink, fontWeight = FontWeight.Bold)
-                Text(row.display_name + if (own) " " + str(K.STAFF_YOU) else "", color = ink, modifier = Modifier.weight(1f))
-                if (off) {
-                    Text(
-                        str(K.STAFF_ACCESS_OFF_TAG), color = c.text, fontSize = 12.sp,
-                        modifier = Modifier.background(c.border, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp).testTag("staff-access-tag"),
-                    )
+        Column(Modifier.fillMaxWidth()) {
+            // The head: the text column, then the round photo at the end side. With a control it is the one tap target that opens the row.
+            val head = if (canOpen) {
+                Modifier.fillMaxWidth().testTag("staff-row-head").pressable(onToggle).semantics {
+                    if (open) collapse { onToggle(); true } else expand { onToggle(); true }
                 }
-                if (canEditNames) EditButton(str(K.DETAILS_EDIT), onClick = onNames, modifier = Modifier.testTag("staff-names"))
+            } else {
+                Modifier.fillMaxWidth()
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoleLine(sortRoles(row.roles).map { it to roleLabel(it) }, ink, LocalTextStyle.current, Modifier.weight(1f))
-                if (canChange) EditButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, modifier = Modifier.testTag("staff-roles"))
-            }
-            if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED))
-            row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
-            if (canAccess) {
-                Row(
-                    Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-                        .toggleable(value = !off, enabled = !accessBusy, role = Role.Switch, onValueChange = onAccess)
-                        .testTag("staff-access-switch"),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(str(K.STAFF_ACCESS_LABEL), color = c.text, modifier = Modifier.weight(1f))
-                    Switch(
-                        checked = !off,
-                        onCheckedChange = null,
-                        enabled = !accessBusy,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = c.onAccent, checkedTrackColor = c.accent,
-                            uncheckedThumbColor = c.muted, uncheckedTrackColor = c.bg, uncheckedBorderColor = c.border,
-                        ),
-                    )
+            Row(head.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(str(K.STAFF_NUMBER, "number" to row.staff_number), color = ink, fontWeight = FontWeight.Bold)
+                        Text(row.display_name + if (own) " " + str(K.STAFF_YOU) else "", color = ink, modifier = Modifier.weight(1f))
+                        if (off) {
+                            Text(
+                                str(K.STAFF_ACCESS_OFF_TAG), color = c.text, fontSize = 12.sp,
+                                modifier = Modifier.background(c.border, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp).testTag("staff-access-tag"),
+                            )
+                        }
+                    }
+                    // The tenure follows the last role after the same separator; inside the tappable head the line is not merged on its own.
+                    RoleLine(sortRoles(row.roles).map { it to roleLabel(it) }, ink, LocalTextStyle.current, Modifier.fillMaxWidth(), merge = !canOpen, trailing = tenureWords)
+                    if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED))
+                    row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
                 }
+                // Decorative: the name beside it already says who this is.
+                RemoteImage(
+                    mediaId = photo?.media_id,
+                    url = photo?.url,
+                    smallUrl = photo?.small_url,
+                    contentDescription = null,
+                    // An inactive person's photo is dimmed with the text (D499), as on Windows.
+                    modifier = Modifier.size(48.dp).alpha(if (off) 0.6f else 1f).clip(CircleShape),
+                    targetPx = 144,
+                    fallback = { Avatar(row.display_name, 48.dp) },
+                    onExpired = onPhotoExpired,
+                )
             }
-            if (canRecover || canRevoke) {
-                // The account actions sit on their own line: their labels are long, and they are not role administration.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (canRecover) OmniButton(str(K.RECOVERY_ACTION), onClick = onRecover, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-recover"))
-                    if (canRevoke) OmniButton(str(K.SESSIONS_REVOKE), onClick = onRevoke, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("staff-revoke-sessions"))
+            if (canOpen && open) {
+                Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).testTag("staff-row-open"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (canEditNames || canChange) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (canEditNames) OmniButton(str(K.DETAILS_EDIT), onClick = onNames, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-names"))
+                            if (canChange) OmniButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-roles"))
+                        }
+                    }
+                    if (canAccess) {
+                        Row(
+                            Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                                .toggleable(value = !off, enabled = !accessBusy, role = Role.Switch, onValueChange = onAccess)
+                                .testTag("staff-access-switch"),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(str(K.STAFF_ACCESS_LABEL), color = c.text, modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = !off,
+                                onCheckedChange = null,
+                                enabled = !accessBusy,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = c.onAccent, checkedTrackColor = c.accent,
+                                    uncheckedThumbColor = c.muted, uncheckedTrackColor = c.bg, uncheckedBorderColor = c.border,
+                                ),
+                            )
+                        }
+                    }
+                    if (canRecover || canRevoke) {
+                        // The account actions sit on their own line: their labels are long, and they are not role administration.
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (canRecover) OmniButton(str(K.RECOVERY_ACTION), onClick = onRecover, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("staff-recover"))
+                            if (canRevoke) OmniButton(str(K.SESSIONS_REVOKE), onClick = onRevoke, variant = ButtonVariant.Quiet, modifier = Modifier.weight(1f).testTag("staff-revoke-sessions"))
+                        }
+                    }
                 }
             }
         }

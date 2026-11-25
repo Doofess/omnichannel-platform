@@ -138,5 +138,21 @@
       "out": [{ "kind": "personal", "state": "count", "n": 5 }, { "kind": "couples", "state": "renew", "n": 0 }]
     },
     { "in": { "credit": null, "couples": { "available": 2, "expired_unused": 0, "bought": true } }, "out": [{ "kind": "couples", "state": "count", "n": 2 }] }
+  ],
+  "tenure": [
+    { "in": { "started": "2024-08-25", "today": "2026-11-25" }, "out": { "years": 2, "months": 3 } },
+    { "in": { "started": "2015-06-07", "today": "2026-11-25" }, "out": { "years": 11, "months": 5 } },
+    { "in": { "started": "2026-11-25", "today": "2026-11-25" }, "out": { "years": 0, "months": 0 } },
+    { "in": { "started": "2026-10-26", "today": "2026-11-25" }, "out": { "years": 0, "months": 0 } },
+    { "in": { "started": "2026-10-25", "today": "2026-11-25" }, "out": { "years": 0, "months": 1 } },
+    { "in": { "started": "2025-11-25", "today": "2026-11-25" }, "out": { "years": 1, "months": 0 } },
+    { "in": { "started": "2025-11-26", "today": "2026-11-25" }, "out": { "years": 0, "months": 11 } },
+    { "in": { "started": "2026-01-31", "today": "2026-02-28" }, "out": { "years": 0, "months": 0 } },
+    { "in": { "started": "2026-01-31", "today": "2026-03-01" }, "out": { "years": 0, "months": 1 } },
+    { "in": { "started": "2024-02-29", "today": "2025-02-28" }, "out": { "years": 0, "months": 11 } },
+    { "in": { "started": "2024-02-29", "today": "2025-03-01" }, "out": { "years": 1, "months": 0 } },
+    { "in": { "started": "2026-11-26", "today": "2026-11-25" }, "out": null },
+    { "in": { "started": "2026-02-30", "today": "2026-11-25" }, "out": null },
+    { "in": { "started": null, "today": "2026-11-25" }, "out": null }
   ]
 }

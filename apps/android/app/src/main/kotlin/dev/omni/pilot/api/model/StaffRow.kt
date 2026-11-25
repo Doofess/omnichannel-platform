@@ -20,4 +20,6 @@ data class StaffRow(
     val home_address: HomeAddress? = null,
     val access: StaffRowAccess? = null,
     val started_on: String? = null,
+    val photo: StaffRowPhoto? = null,
+    val photo_hidden: Boolean? = null,
 )

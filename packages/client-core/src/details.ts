@@ -4,6 +4,7 @@ export {
   GENDERS,
   Gender,
   HOUSE_NUMBER_MAX,
+  START_DATE_MIN,
   STREET_MAX,
   STREET_MIN,
   ageOn,
@@ -12,11 +13,14 @@ export {
   isBirthDate,
   isEmail,
   isHouseNumber,
+  isStartDate,
   isStreet,
+  latestStartDate,
   lockedDetails,
   missingAddressFields,
   missingDetails,
   requiredAddressFields,
+  tenure,
   workoutLine,
 } from '@omni/api-contract';
 export type {

@@ -59,6 +59,9 @@ fun RoleWord(role: String, word: String, color: Color, style: TextStyle, modifie
  * the old " · " text. The separator is the trimmed [separator], drawn but not announced: it keeps its tag `role-separator-<role>` (of the role it follows)
  * and gives screen readers no text, so a listener hears the words only.
  *
+ * [trailing] (the staff list's tenure) is drawn after the last role with the same separator before it, as one more item of the
+ * line, so a wrapped line never starts with the separator and it is read with the words when the line is merged.
+ *
  * With [merge] (the default) the line is one accessibility node that reads the words. Pass `merge = false` inside a
  * tappable or selectable parent: a parent cannot merge a child that merges itself, so the words would become a separate
  * swipe stop; unmerged, they are read as part of the parent.
@@ -72,6 +75,7 @@ fun RoleLine(
     modifier: Modifier = Modifier,
     separator: String = " · ",
     merge: Boolean = true,
+    trailing: String? = null,
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -87,7 +91,7 @@ fun RoleLine(
         roles.forEachIndexed { i, (role, word) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoleWord(role, word, color, style, iconSize = 20.dp)
-                if (i < roles.lastIndex) {
+                if (i < roles.lastIndex || trailing != null) {
                     Spacer(Modifier.width(space))
                     if (mark.isNotEmpty()) {
                         Text(mark, color = color, style = style, modifier = Modifier.testTag("role-separator-$role").clearAndSetSemantics {})
@@ -95,6 +99,9 @@ fun RoleLine(
                     }
                 }
             }
+        }
+        if (trailing != null) {
+            Text(trailing, color = color, style = style, modifier = Modifier.testTag("role-trailing"))
         }
     }
 }
