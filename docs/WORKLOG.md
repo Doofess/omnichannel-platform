@@ -8086,3 +8086,41 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-row-photo-tenure`.
+
+## November 25, 2026 — Claude — Expanding staff card with edit mode (S06, D512)
+
+**Changed**
+- Strings: seven keys in both catalogs and the generated Kotlin copy: `staff.access.onValue`, `staff.branches`, `staff.emptyValue`, `staff.discard.title`, `staff.discard.keep`, `staff.discard.confirm`, `staff.detailsSaved`.
+- Database: `supabase/migrations/20261125000200_staff_contact_by_manager.sql` (`app.set_staff_contact`, the one way a manager changes another person's staff email and home address) and `20261125000300_staff_row_branches.sql` (the person's branches that the viewer manages); new tests `tests/integration/db/staff-contact-by-manager.test.ts` and `staff-row-branches.test.ts`.
+- Contract: `packages/api-contract/src/staff.ts` (`UpdateStaffDetailsBody.email` and `.home_address`; `StaffRow.branches` with the named component `StaffBranch`), `src/openapi/manifest.ts`, the generated `openapi.json` and three Kotlin models.
+- API: `apps/api/src/staff/admin.ts`, `routes/staff-admin.ts`, `worker/handlers.ts` and `packages/booking-domain/src/messages.ts` (the notice `staff_contact_changed`); tests `staff-details.test.ts`, `staff-admin.test.ts`, new `staff-contact-notices.test.ts`, `local-seed/notices.test.ts`.
+- Shared rules: `packages/client-core/src/staff.ts` (`StaffPowers.revokesStaffSessions`).
+- Windows: new `staff/StaffPanel.tsx`, `staff/SessionsRevokeDialog.tsx`, `staff/addressLine.ts` and `members/usePersonForm.ts` (the names window's form and save order, shared with the card); `staff/StaffPage.tsx`, `staff/staff.css`, `staff/api.ts`, `members/EditNamesDialog.tsx`, `ui/GenderBirthFields.tsx`, `app/App.tsx`, `shared/bridge.ts` (`revokeStaffSessions` allowed); tests, among them the new `test/renderer/staff/editMode.test.tsx`.
+- Phone: new `staff/StaffPanel.kt`; `staff/StaffViews.kt`, `staff/StaffScreen.kt`, `staff/StaffListModel.kt`, `members/EditNamesModel.kt`, `members/GenderBirthFields.kt`, `ui/NameFields.kt`, `api/Endpoints.kt`; tests `StaffScreenTest.kt`, `EditNamesModelTest.kt`, `StaffFixtures.kt` and the two inbox tests.
+- Docs: `DECISIONS.md` (D512: built; a revision note on D467 and on D513; one implementation note of 28 rulings), `API.md`, `pilot/DATA_MODEL_AND_API.md`, `PERMISSIONS.md`, `FRONTEND_PLAN.md`, `STATUS.md`, the plan `docs/superpowers/plans/2026-11-25-staff-card-edit-mode.md`.
+
+**Decisions**
+- User decisions D512 (2026-11-25, through AskUserQuestion): only the branch manager and above change "active or disabled", and the vice manager sees it read-only; the branches field lists only the branches the viewer manages; the default weekly availability is left out; managers change a staff member's email and home address, and the person gets an inbox notice.
+- Everything else is Claude's ruling, listed as 28 items in the implementation note "The expanding staff card (D512…)" of `DECISIONS.md`, to be confirmed by the user. The main ones: Save covers the typed fields only, while roles, access, the number change and the sign-out keep their own confirmed windows and open only from edit mode (1); a manager cannot clear a stored staff email (12); a branch shows in the person's field only when the viewer's grant there can read and write (15).
+
+**Verification**
+- Final runs on the branch after the last code commit (`803ace33`), following `npx supabase db reset`. `GATE_ANDROID=1 bash scripts/gate.sh`: exit 0, with `typecheck ok`; db 97 files, 1898 passed; API 120 files, 2270 passed; domain and packages 65 files, 1489 passed and 1 skipped; Windows 120 files, 1995 passed; hooks 241 tests, 0 failed; `android: 3049 tests passed`. `pnpm openapi:check`: "openapi.json is current."
+- Phone edit mode, mutation runs (the code broken on purpose, `StaffScreenTest` and `EditNamesModelTest` run, the file restored): 18 breaks, 16 made a named test fail. Among them: Save enabled without a change; the own row given the email and address inputs; the details call ignoring the version the names call answered; `home_address` always sent; a refusal not reading the list again; no discard question on a changed draft; Back not leaving edit mode; Save using the opening version; a refused access change not shown in the card; a good save not ending edit mode. The two that failed nothing are equivalent: the access switch on the own row (`mayAccess` already excludes the own row) and the person leaving the list (the second half of the same effect ends edit mode for a missing row).
+- Not seen failing first by me: the phone's edit-mode tests were written by a worker, and the five `EditNamesModelTest` tests for the email and the address were written after the code. The mutation runs above are their evidence.
+- Card read view on the phone (the commit before), mutation runs: 9 breaks, 7 caught; the two gaps (the access field's "inactive" value, the reload when the open photo's link has expired) got their tests in the edit-mode commit, and both breaks now fail a named test.
+- Nothing was run in a live app. The card's look in both apps and the real Electron Escape (jsdom does not fire the native dialog's Escape) go to the combined hand check.
+
+**Not paired (D431)**
+- The number change: the phone opens today's number-change window from edit mode; Windows has none until S07 (D513) makes the phone a field saved by Save in both apps.
+- Windows gained the sign-out of all devices in this piece, so the two apps now match there.
+
+**Open questions**
+- For the user to confirm: the 28 rulings of the implementation note, and the seven draft Hebrew strings (D319): "פעיל", "סניפים", "—", "לבטל את השינויים?", "המשך עריכה", "ביטול השינויים", "הפרטים נשמרו"; and the notice of a manager's change, titled "פרטי הקשר שלך עודכנו", with the body "האימייל או כתובת המגורים שלך עודכנו על ידי מנהל. ניתן לראות אותם בהגדרות."
+- `staff_contact_changed` is not in the local notice seed, so the local demo inbox does not show it.
+- On Windows the names window keeps a staff subject that no page opens any more (three direct tests use it); it can be removed later.
+
+**Next action**
+- Whole-branch review, PR, pre-merge review, merge. Then the staff phone change (S07, D513).
+
+**Commit or PR**
+- Branch `feat/staff-card-edit-mode`.
