@@ -3447,6 +3447,11 @@
       "path": "docs/superpowers/plans/2026-11-25-staff-row-photo-tenure.md",
       "bytes": 18404,
       "sha256": "6cc6e885c6476d9cffd52979810099a9b89b381a22dd4afb91ca50ce53932315"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-25-staff-card-edit-mode.md",
+      "bytes": 31068,
+      "sha256": "72bbb5563c184da7eb8263fb2c744079d213b2da27d7baf849dfd8572f897576"
     }
   ]
 }
