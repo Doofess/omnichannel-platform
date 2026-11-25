@@ -7,6 +7,7 @@ import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.branchJson
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.meJsonBranches
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -327,6 +328,73 @@ class GateViewModelTest {
         assertEquals(0, e.fake.requestsTo("POST", "/auth/signout").size)
         assertFalse(e.auth.branchSignedOut.value)
         assertFalse(e.auth.sessionEnded.value)
+    }
+
+    @Test fun `MEMBER_NOW_STAFF at the branch in use shows the fresh account and keeps the branch`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.memory.preload("a1", "b1")
+        e.fake.on("GET", "/me", twoUsable())
+        e.gate.awaitHome("b1")
+        assertEquals(0, e.gate.state.value.me!!.branches.first { it.branch_id == "b1" }.staff_roles.size)
+        // A manager added a staff grant at b1: the member calls are refused, and the fresh account lists it.
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", staff = listOf("trainer")), branchJson("b2"))))
+        assertTrue(runBlocking { e.gate.branchEnded("MEMBER_NOW_STAFF", e.auth.sessionStamp) })
+        val s = e.gate.state.value
+        assertEquals(GateRoute.Home, s.route)
+        assertEquals("b1", s.branchId)
+        assertEquals(1, s.me!!.branches.first { it.branch_id == "b1" }.staff_roles.size)
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+    }
+
+    @Test fun `access off at the branch in use for a person who is also a client there shows the fresh account`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.memory.preload("a1", "b1")
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", staff = listOf("trainer"), memberId = "m1"), branchJson("b2"))))
+        e.gate.awaitHome("b1")
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", accessOff = true, memberId = "m1"), branchJson("b2"))))
+        assertTrue(runBlocking { e.gate.branchEnded("STAFF_ACCESS_OFF", e.auth.sessionStamp) })
+        val s = e.gate.state.value
+        assertEquals(GateRoute.Home, s.route)
+        assertEquals("b1", s.branchId)
+        assertEquals(true, s.me!!.branches.first { it.branch_id == "b1" }.staff_access_off)
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+    }
+
+    @Test fun `a refusal answered during a chooser code sign-in still opens the target`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"), branchJson("b2"), branchJson("b3", signedOut = true))))
+        assertEquals(GateRoute.Chooser, e.gate.awaitSettled().route)
+        // The chooser's Send code sign-in: it marks the target inside holdRouting, and a refusal handler queued meanwhile waits on the lock.
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"), branchJson("b2"), branchJson("b3"))))
+        var refusal: kotlinx.coroutines.Deferred<Boolean>? = null
+        runBlocking {
+            e.gate.holdRouting {
+                e.gate.freshSignIn("b3")
+                refusal = e.scope.async { e.gate.branchEnded("BRANCH_SIGNED_OUT", e.auth.sessionStamp) }
+                delay(200)
+            }
+        }
+        assertTrue(runBlocking { withTimeout(5_000) { refusal!!.await() } })
+        val s = e.gate.awaitHome("b3")
+        assertEquals(GateRoute.Home, s.route)
+        // fresh and target are used up: a later refresh with several usable branches stays where it is.
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1"), branchJson("b2"), branchJson("b3"))))
+        runBlocking { e.gate.refreshMe() }
+        assertEquals(GateRoute.Home, e.gate.state.value.route)
+        assertEquals("b3", e.gate.state.value.branchId)
+    }
+
+    @Test fun `a refusal with nothing usable left publishes nothing and returns false`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.memory.preload("a1", "b1")
+        e.fake.on("GET", "/me", twoUsable())
+        e.gate.awaitHome("b1")
+        val before = e.gate.state.value
+        e.fake.on("GET", "/me", Answer.ok(meJsonBranches(branchJson("b1", signedOut = true), branchJson("b2", admission = null, accessOff = true))))
+        assertFalse(runBlocking { e.gate.branchEnded("BRANCH_SIGNED_OUT", e.auth.sessionStamp) })
+        assertEquals(before, e.gate.state.value)
+        assertEquals(SessionStatus.Authenticated("u1"), e.gateway.status.value)
+        assertEquals(0, e.fake.requestsTo("POST", "/auth/signout").size)
     }
 
     @Test fun `current branch signed out with another usable - Chooser, session kept`() {

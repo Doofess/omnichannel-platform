@@ -34,7 +34,7 @@ class AuthRepositoryTest {
     private lateinit var store: SessionStore
     private lateinit var scope: CoroutineScope
     private lateinit var repo: AuthRepository
-    private var signedOutCallbacks = 0
+    @Volatile private var signedOutCallbacks = 0
 
     @Before fun setUp() {
         server = MockWebServer()
@@ -291,7 +291,8 @@ class AuthRepositoryTest {
     /** The sign-out call of a branch sign-out runs on the IO dispatcher: a test that drove it through [AuthRepository.onProblem] waits for its end. */
     private fun waitForLocalSignOut(what: String) {
         val until = System.nanoTime() + 5_000_000_000L
-        while (!gateway.calls.contains("signOutLocal") && System.nanoTime() < until) Thread.sleep(10)
+        // The sign-out callbacks run right after the gateway call, so wait for them too (a slow machine read the count in between).
+        while ((!gateway.calls.contains("signOutLocal") || signedOutCallbacks == 0) && System.nanoTime() < until) Thread.sleep(10)
         assertTrue(what, gateway.calls.contains("signOutLocal"))
     }
 

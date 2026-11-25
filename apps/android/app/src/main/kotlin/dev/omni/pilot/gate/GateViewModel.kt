@@ -121,10 +121,10 @@ class GateViewModel(
 
     /**
      * The answer to a refusal about one branch (`STAFF_ACCESS_OFF`, `MEMBER_NOW_STAFF`, `BRANCH_SIGNED_OUT`), installed with
-     * [AuthRepository.setBranchEnded]: the account is read again. True keeps the session and nothing else runs: the branch in
-     * use is still usable (the refusal was about a branch left before, Review Focus 1), or another branch is and the person
-     * returns to the chooser (with no notice: no text is approved for it, plan ruling 1). False leaves the session to end the
-     * way the code always ended it.
+     * [AuthRepository.setBranchEnded]: the account is read again and shown like any read ([decide]). True keeps the session: the
+     * branch in use is still usable (the refusal was about a branch left before, Review Focus 1, or its roles changed), or another
+     * branch is and the person returns to the chooser (with no notice: no text is approved for it, plan ruling 1). False
+     * leaves the session to end the way the code always ended it, with nothing published.
      */
     @Suppress("UNUSED_PARAMETER")
     suspend fun branchEnded(code: String, stamp: Long): Boolean {
@@ -151,18 +151,18 @@ class GateViewModel(
         } ?: return@withLock false
         if (auth.session.value == SessionStatus.NotAuthenticated) return@withLock true
         if (auth.sessionStamp != readStamp) return@withLock true
+        // The same decision as any account read (Details first, the target, the chooser that stays, the branch in use ending), so the
+        // fresh account is shown and the pending read is answered. Nothing usable left (Pending, or the session ending) is the
+        // refusal's own business: publish nothing, answer nothing, and let the session end the way the code always ended it.
+        val outcome = decide(me)
+        if (outcome !is Outcome.Show || outcome.state.route == GateRoute.Pending || outcome.state.route == GateRoute.Retry) return@withLock false
+        _state.value = outcome.state
         answeredFrom = mine
-        val st = _state.value
-        val current = st.branchId.takeIf { st.route == GateRoute.Home }
-        val usable = usableIn(me)
-        when {
-            current != null && current in usable -> true
-            usable.any { it != current } -> {
-                _state.value = GateState(GateRoute.Chooser, me, loading = false, branchId = null)
-                true
-            }
-            else -> false
+        if (outcome.state.route != GateRoute.Details) {
+            fresh = false
+            target = null
         }
+        true
     }
 
     private fun usableIn(me: Me): List<String> =
