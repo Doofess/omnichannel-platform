@@ -87,7 +87,7 @@ class RoleWordTest {
             )
         }
         val texts = rule.onNodeWithTag("line").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)!!.map { it.text }
-        assertEquals(listOf("Trainer", "·", "Consultant"), texts)
+        assertEquals(listOf("Trainer", "Consultant"), texts)
     }
 
     @Test fun `a role line puts the same space before and after the separator`() {
@@ -109,6 +109,6 @@ class RoleWordTest {
             }
         }
         val texts = rule.onNodeWithTag("parent").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)!!.map { it.text }
-        assertEquals(listOf("Trainer", "·", "Consultant"), texts)
+        assertEquals(listOf("Trainer", "Consultant"), texts)
     }
 }

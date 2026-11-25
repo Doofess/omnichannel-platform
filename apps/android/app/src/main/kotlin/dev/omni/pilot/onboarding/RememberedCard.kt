@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -142,7 +143,7 @@ fun RememberedCard(
                         if (role != null) {
                             // The bullet stays with the role, so the line wraps before the bullet, never after it.
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (branchName != null) Text("•", color = c.muted, style = MaterialTheme.typography.bodyMedium)
+                                if (branchName != null) Text("•", color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("remembered-bullet").clearAndSetSemantics {})
                                 RoleWord(
                                     role.wire, Strings.tAbout(formFor(account.form?.name), roleKey(role), strings),
                                     c.muted, MaterialTheme.typography.bodyMedium,

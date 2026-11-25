@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -55,7 +56,8 @@ fun RoleWord(role: String, word: String, color: Color, style: TextStyle, modifie
  * A person's roles ([roles]: wire name to word) as [RoleWord]s with [separator] after each but the last. The separator
  * stays with the word before it and the line wraps between roles, so a wrapped line never starts with one. The space on
  * each side of the separator is one word space of [style], measured, so the two gaps are equal and the line reads like
- * the old " · " text. The separator is the word after trimming (tag `role-separator-<role>`, of the role it follows).
+ * the old " · " text. The separator is the trimmed [separator], drawn but not announced: it keeps its tag `role-separator-<role>` (of the role it follows)
+ * and gives screen readers no text, so a listener hears the words only.
  *
  * With [merge] (the default) the line is one accessibility node that reads the words. Pass `merge = false` inside a
  * tappable or selectable parent: a parent cannot merge a child that merges itself, so the words would become a separate
@@ -88,7 +90,7 @@ fun RoleLine(
                 if (i < roles.lastIndex) {
                     Spacer(Modifier.width(space))
                     if (mark.isNotEmpty()) {
-                        Text(mark, color = color, style = style, modifier = Modifier.testTag("role-separator-$role"))
+                        Text(mark, color = color, style = style, modifier = Modifier.testTag("role-separator-$role").clearAndSetSemantics {})
                         Spacer(Modifier.width(space))
                     }
                 }

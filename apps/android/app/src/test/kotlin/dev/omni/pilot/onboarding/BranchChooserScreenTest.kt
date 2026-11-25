@@ -148,10 +148,13 @@ class BranchChooserScreenTest {
         assertTrue(!exists("chooser-notice"))
     }
 
-    @Test fun `a usable row reads the branch name, then each role with the bullet, as one stop`() {
+    @Test fun `a usable row reads the branch name, then each role, as one stop, and not the bullet, which is still shown`() {
         show()
         val texts = rule.onNodeWithTag("chooser-row-b1").fetchSemanticsNode().config
             .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)!!.map { it.text }
-        assertEquals(listOf("סניף א", hebrew(K.ACCOUNT_ROLE_MANAGER), "•", hebrew(K.ACCOUNT_ROLE_MEMBER)), texts)
+        assertEquals(listOf("סניף א", hebrew(K.ACCOUNT_ROLE_MANAGER), hebrew(K.ACCOUNT_ROLE_MEMBER)), texts)
+        // The bullet is drawn (the chooser's own separator) though it is not read.
+        val bullet = rule.onNodeWithTag("role-separator-manager", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(bullet.boundsInRoot.width > 0f)
     }
 }
