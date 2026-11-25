@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Member, StaffRow } from '@omni/api-contract';
 import { staffPowers } from '@omni/client-core/staff';
 import { Providers } from '../../../src/renderer/app/Providers';
+import { EditNamesDialog } from '../../../src/renderer/members/EditNamesDialog';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { StaffPage } from '../../../src/renderer/staff/StaffPage';
 import { en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
@@ -382,6 +385,71 @@ describe('the staff edit form (D467)', () => {
     await flush();
     expect(dlg(host).textContent).toContain('The date must be between 1980 and one year from today.');
     expect(calls(call, 'updateStaffDetails')).toHaveLength(0);
+  });
+
+  describe('after the row reloads (a VERSION_CONFLICT read)', () => {
+    // The dialog stays open and the page passes the fresh row: rerender the same dialog with a new row and a higher version.
+    const mountDialog = (first: StaffRow) => {
+      const call = installApi({ updateStaffDetails: () => srow({ version: 8 }) });
+      const host = document.createElement('div');
+      document.body.append(host);
+      const root = createRoot(host);
+      const ui = (row: StaffRow) => (
+        <QueryClientProvider client={client}>
+          <Providers me={en}>
+            <EditNamesDialog branchId="b1" role="vice_manager" subject={{ kind: 'staff', row }} onConflict={() => {}} onDone={() => {}} onClose={() => {}} />
+          </Providers>
+        </QueryClientProvider>
+      );
+      const client = new QueryClient();
+      act(() => root.render(ui(first)));
+      return {
+        host,
+        call,
+        reload: (row: StaffRow) => act(() => root.render(ui(row))),
+        done: () => {
+          act(() => root.unmount());
+          host.remove();
+        },
+      };
+    };
+
+    it('after the row reloads with another start date, an untouched start date is not sent', async () => {
+      const m = mountDialog(srow({ started_on: '2015-06-07' }));
+      await flush();
+      m.reload(srow({ started_on: '2016-01-01', version: 6 }));
+      await flush();
+      await click(id(dlg(m.host), 'edit-details-gender-female'));
+      await click(id(dlg(m.host), 'edit-names-confirm'));
+      await flush();
+      expect(detailsBody(m.call)).not.toHaveProperty('started_on');
+      m.done();
+    });
+
+    it('after the row reloads with a start date, an untouched empty field is not an error', async () => {
+      const m = mountDialog(srow({ started_on: null }));
+      await flush();
+      m.reload(srow({ started_on: '2016-01-01', version: 6 }));
+      await flush();
+      await click(id(dlg(m.host), 'edit-details-gender-female'));
+      await click(id(dlg(m.host), 'edit-names-confirm'));
+      await flush();
+      expect(dlg(m.host).textContent).not.toContain('Fill in the start date.');
+      expect(detailsBody(m.call)).not.toHaveProperty('started_on');
+      m.done();
+    });
+
+    it('a start date the manager changed is still sent after the row reloads', async () => {
+      const m = mountDialog(srow({ started_on: '2015-06-07' }));
+      await flush();
+      await typeInto(startField(m.host), '2014-01-02');
+      m.reload(srow({ started_on: '2016-01-01', version: 6 }));
+      await flush();
+      await click(id(dlg(m.host), 'edit-names-confirm'));
+      await flush();
+      expect(detailsBody(m.call)).toMatchObject({ started_on: '2014-01-02', expected_version: 6 });
+      m.done();
+    });
   });
 
   it('the staff edit form has no email or home address field', async () => {

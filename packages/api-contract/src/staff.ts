@@ -89,8 +89,8 @@ export const CreateStaffBody = z.strictObject({
   /**
    * D510: the date the person started working in the chain, `YYYY-MM-DD`, from 1980-01-01 to one year after today in
    * Asia/Jerusalem, else DETAILS_INVALID (checked by hand). The apps' Add windows require it; the contract keeps it optional so
-   * that the operator's import and older callers keep working. A phone that already is staff never has a date that is set
-   * changed by this call; a blank one is filled in.
+   * that the operator's import and older callers keep working. A phone that already is staff takes the date sent here
+   * (user decision, 2026-11-25); a call without a date leaves the stored one.
    */
   started_on: z.string().optional(),
 });

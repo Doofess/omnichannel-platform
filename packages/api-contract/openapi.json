@@ -4618,7 +4618,7 @@
     "/branches/{branch_id}/staff/{id}/details": {
       "patch": {
         "operationId": "updateStaffDetails",
-        "summary": "Change a staff member's gender and birth date (staff.admin)",
+        "summary": "Change a staff member's gender, birth date and start date (staff.admin)",
         "security": [
           {
             "bearer": []

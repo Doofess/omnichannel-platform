@@ -277,12 +277,14 @@ async function linkVerifiedAccount(tx: Tx, phone: string): Promise<void> {
 }
 
 /**
- * D510 (ruling 2): fills in a start date that is blank and never changes one that is set. app_api cannot read the column
- * (no SELECT grant, so no WHERE or COALESCE on it either), so the stored value is asked of app.staff_admin_contacts(),
- * which returns the person once they hold a live grant here. The staff row is locked by the caller, so the read and the
- * write cannot interleave with another. The date is written to a `staff.details` audit row (staff.admin readers only).
+ * D510: the date typed when adding always wins (user decision, 2026-11-25), also for a person who already is staff here
+ * or in another branch, and for one who left and is added again. A call without a date, or with the date already held,
+ * writes nothing. app_api cannot read the column (no SELECT grant, so no WHERE or COALESCE on it either), so the stored
+ * value is asked of app.staff_admin_contacts(), which returns the person once they hold a live grant here. The staff row
+ * is locked by the caller, so the read and the write cannot interleave with another. The change is written to a
+ * `staff.details` audit row (staff.admin readers only) with the date before and after.
  */
-async function fillStartDate(
+async function setStartDate(
   tx: Tx,
   actor: ActorContext,
   who: Who,
@@ -293,14 +295,14 @@ async function fillStartDate(
   if (startedOn === undefined) return;
   const [held] = await tx.execute<{ started_on: string | null }>(sql`
     select sc.started_on::text as started_on from app.staff_admin_contacts() sc where sc.staff_id = ${staffId}::uuid`);
-  if (held === undefined || held.started_on !== null) return;
+  if (held === undefined || held.started_on === startedOn) return;
   await tx.execute(sql`
     update app.staff_members set started_on = ${startedOn}::date
     where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
   await audit(tx, actor, who, {
     staffId,
     action: 'staff.details',
-    before: { started_on: null },
+    before: { started_on: held.started_on },
     after: { started_on: startedOn },
     reason: null,
     operationId,
@@ -338,7 +340,7 @@ export async function createStaff(
     const live = await liveRolesHere(tx, existing.id);
     const missing = roles.filter((r) => !live.includes(r));
     if (missing.length === 0 && existing.state !== 'disabled') {
-      await fillStartDate(tx, actor, who, existing.id, body.started_on, operationId);
+      await setStartDate(tx, actor, who, existing.id, body.started_on, operationId);
       return { status: 200, data: await loadRow(tx, existing.id) };
     }
     const before = snapshot(await loadRow(tx, existing.id));
@@ -351,7 +353,7 @@ export async function createStaff(
     await insertGrants(tx, who, existing.id, missing);
     await bumpAndRevive(tx, existing.id);
     await linkVerifiedAccount(tx, body.phone_e164);
-    await fillStartDate(tx, actor, who, existing.id, body.started_on, operationId);
+    await setStartDate(tx, actor, who, existing.id, body.started_on, operationId);
     const data = await loadRow(tx, existing.id);
     await audit(tx, actor, who, {
       staffId: existing.id,

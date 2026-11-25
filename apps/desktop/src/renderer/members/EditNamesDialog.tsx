@@ -60,8 +60,10 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
   const [gender, setGender] = useState<Gender | null>(storedGender(person.gender));
   const [birth, setBirth] = useState(person.birth_date ?? '');
   // Staff only (D510). A row from an older server has no started_on: read as none.
-  const storedStart = subject.kind === 'staff' ? (subject.row.started_on ?? null) : null;
-  const [started, setStarted] = useState(storedStart ?? '');
+  // "Changed" is measured against the value the window opened with, not the reloaded row: after a VERSION_CONFLICT the row
+  // changes under the field, and an untouched field must still send nothing.
+  const [openedStart] = useState(() => (subject.kind === 'staff' ? (subject.row.started_on ?? null) : null));
+  const [started, setStarted] = useState(openedStart ?? '');
   const [startedPartial, setStartedPartial] = useState(false);
   const [startedError, setStartedError] = useState<StringKey | null>(null);
   const [shown, setShown] = useState<NameCheck | null>(null);
@@ -121,7 +123,7 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
     let startedSend: string | null = null;
     if (subject.kind === 'staff') {
       const v = started.trim();
-      const changed = v !== (storedStart ?? '');
+      const changed = v !== (openedStart ?? '');
       const err: StringKey | null = startedPartial ? 'staff.startedOnInvalid' : !changed ? null : v === '' ? 'staff.startedOnMissing' : isStartDate(v, todayLocal().toString()) ? null : 'staff.startedOnInvalid';
       setStartedError(err);
       if (err) return;

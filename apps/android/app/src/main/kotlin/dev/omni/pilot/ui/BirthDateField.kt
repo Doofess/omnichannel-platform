@@ -123,6 +123,7 @@ fun birthDateFromIso(iso: String?): String {
  *
  * The start date field in the chain is this same field with another range: [minYear] is the first year the picker offers, [latest]
  * maps today to the last day it offers (the default: today), [pickerTitle] is the picker's title and [pickTag] the picker button's tag.
+ * [opensOnToday] makes the picker open on today (Asia/Jerusalem) when the field holds no usable date, instead of 01/01/2000.
  */
 @Composable
 fun BirthDateField(
@@ -137,6 +138,7 @@ fun BirthDateField(
     latest: (LocalDate) -> LocalDate = { it },
     pickerTitle: String = str(K.DETAILS_BIRTH_DATE),
     pickTag: String = "birth-date-pick",
+    opensOnToday: Boolean = false,
 ) {
     val c = LocalOmniColors.current
     val focus = LocalFocusManager.current
@@ -145,7 +147,7 @@ fun BirthDateField(
     val choose = str(K.COMMON_CHOOSE_DATE)
     if (picking) {
         BirthDatePickerDialog(
-            start = pickerStart(value, today, minYear), today = today, minYear = minYear, title = pickerTitle,
+            start = pickerStart(value, today, minYear, if (opensOnToday) JerusalemTime.today() else BIRTH_PICKER_START), today = today, minYear = minYear, title = pickerTitle,
             // The same text typing the eight digits would produce, so the models see no new kind of edit.
             onChoose = { date ->
                 picking = false

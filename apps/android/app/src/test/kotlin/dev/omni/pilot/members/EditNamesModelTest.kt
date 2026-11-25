@@ -316,4 +316,45 @@ class EditNamesModelTest {
             assertTrue(typed, m.confirm())
         }
     }
+
+    // A staff model whose first write answers VERSION_CONFLICT, and whose reload makes the subject carry [reloadedStartedOn].
+    private fun conflictingStaffModel(openedWith: String?, reloadedStartedOn: String?): EditNamesModel {
+        var row = staffRow(openedWith)
+        fake.on(
+            "PATCH", sp, Answer.problem(409, "VERSION_CONFLICT"),
+            Answer.ok(StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 4)),
+        )
+        return EditNamesModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(),
+            { NamesSubject.Staff(row) }, { row = staffRow(reloadedStartedOn, version = 3); true }, newKey = { "key-${keys++}" }, clock = { today },
+        )
+    }
+
+    private fun staffDetails(i: Int): JsonObject = Json.parseToJsonElement(fake.requestsTo("PATCH", sp)[i].body).jsonObject
+
+    @Test fun `after the row reloads with another start date, an untouched start date is not sent`() = runBlocking {
+        val m = conflictingStaffModel("2015-06-07", "2016-01-01")
+        m.setGender("female")
+        assertFalse(m.confirm())
+        assertTrue(m.confirm())
+        assertEquals("3", staffDetails(1)["expected_version"]!!.jsonPrimitive.content)
+        assertFalse(staffDetails(1).keys.toString(), "started_on" in staffDetails(1))
+    }
+
+    @Test fun `after the row reloads with a start date, an untouched empty field is not an error`() = runBlocking {
+        val m = conflictingStaffModel(null, "2016-01-01")
+        m.setGender("female")
+        assertFalse(m.confirm())
+        assertTrue(m.confirm())
+        assertNull(m.state.value.startedError)
+        assertFalse(staffDetails(1).keys.toString(), "started_on" in staffDetails(1))
+    }
+
+    @Test fun `a start date the manager changed is still sent after the row reloads`() = runBlocking {
+        val m = conflictingStaffModel("2015-06-07", "2016-01-01")
+        m.setStartedOn("02/01/2014")
+        assertFalse(m.confirm())
+        assertTrue(m.confirm())
+        assertEquals("2014-01-02", staffDetails(1)["started_on"]!!.jsonPrimitive.content)
+    }
 }

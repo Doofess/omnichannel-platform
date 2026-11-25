@@ -119,6 +119,9 @@ class EditNamesModel(
     private val id: String = first?.id.orEmpty()
     private val isMember: Boolean = first is NamesSubject.Member
 
+    /** The start date the window opened with: what the field's text is measured against, whatever a reload brings. */
+    private val openedStartedOn: String? = first?.startedOn
+
     /** A staff subject has a start date field (S04, D510); a member has none. */
     val isStaff: Boolean get() = !isMember
 
@@ -243,7 +246,8 @@ class EditNamesModel(
         // The start date (staff only): untouched is left out of the write; a date that was set cannot be emptied; the apps never send null.
         val startedTyped = s.startedOn.trim()
         val startedIso = if (startedTyped.isEmpty()) null else birthDateToIso(startedTyped)
-        val startedChanged = !isMember && (if (startedTyped.isEmpty()) current.startedOn != null else startedIso == null || startedIso != current.startedOn)
+        // Measured against the date the window opened with, not the reloaded subject: after a VERSION_CONFLICT the field still holds the opening text.
+        val startedChanged = !isMember && (if (startedTyped.isEmpty()) openedStartedOn != null else startedIso == null || startedIso != openedStartedOn)
         val startedError = when {
             !startedChanged -> null
             startedTyped.isEmpty() -> K.STAFF_STARTED_ON_MISSING

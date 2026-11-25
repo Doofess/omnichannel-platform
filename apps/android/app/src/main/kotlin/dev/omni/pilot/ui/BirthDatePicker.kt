@@ -60,12 +60,12 @@ val BIRTH_PICKER_START: LocalDate = LocalDate.of(2000, 1, 1)
 
 /**
  * The date the picker opens on: the field's own when it is a real date from 1 January of [minYear] to [today] (the last day offered;
- * for a start date, one year after today), else [BIRTH_PICKER_START].
+ * for a start date, one year after today), else [fallback] (the birth date: [BIRTH_PICKER_START]; the start date: today).
  */
-fun pickerStart(fieldValue: String, today: LocalDate, minYear: Int = BIRTH_MIN_YEAR): LocalDate {
-    val iso = birthDateToIso(fieldValue) ?: return BIRTH_PICKER_START
+fun pickerStart(fieldValue: String, today: LocalDate, minYear: Int = BIRTH_MIN_YEAR, fallback: LocalDate = BIRTH_PICKER_START): LocalDate {
+    val iso = birthDateToIso(fieldValue) ?: return fallback
     val date = LocalDate.parse(iso)
-    return if (date < LocalDate.of(minYear, 1, 1) || date > today) BIRTH_PICKER_START else date
+    return if (date < LocalDate.of(minYear, 1, 1) || date > today) fallback else date
 }
 
 /** The months the wheel offers in [year]: all twelve, or up to [today]'s month in the current year. */

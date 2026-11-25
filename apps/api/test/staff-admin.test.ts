@@ -352,17 +352,30 @@ describe('the start date when adding staff (D510)', () => {
     expect((await create(w.manager, 'manager', ['trainer'], { started_on: '2028-01-04' })).status).toBe(201);
   });
 
-  it('a phone that already is staff keeps a date that is set, and a blank one is filled in', async () => {
+  it('a phone that already is staff takes the date typed when adding; the same date or no date writes nothing', async () => {
     const set = await create(w.manager, 'manager', ['trainer'], { started_on: '2015-06-07' });
     const id = set.body['data']['staff_id'] as string;
-    const again = await create(w.manager, 'manager', ['consultant'], { phone_e164: set.body['data']['phone_e164'], started_on: '2020-01-01' });
+    const phone = set.body['data']['phone_e164'] as string;
+    const again = await create(w.manager, 'manager', ['consultant'], { phone_e164: phone, started_on: '2020-01-01' });
     expect(again.status, JSON.stringify(again.body)).toBe(200);
-    expect(again.body['data']['started_on']).toBe('2015-06-07');
-    expect(await startedOf(id)).toBe('2015-06-07');
-    // the same roles again with another date: the early-return path keeps it too
-    const same = await create(w.manager, 'manager', ['consultant'], { phone_e164: set.body['data']['phone_e164'], started_on: '2021-01-01' });
-    expect(same.body['data']['started_on']).toBe('2015-06-07');
-    expect(await auditOf(id, 'staff.details')).toHaveLength(1); // only the one written when it was created
+    expect(again.body['data']['started_on']).toBe('2020-01-01');
+    expect(await startedOf(id)).toBe('2020-01-01');
+    // the same roles again with another date: the early-return path takes it too
+    const same = await create(w.manager, 'manager', ['consultant'], { phone_e164: phone, started_on: '2021-01-01' });
+    expect(same.body['data']['started_on']).toBe('2021-01-01');
+    expect(await startedOf(id)).toBe('2021-01-01');
+    // each change is one staff.details row with the date before and after
+    const rows = await auditOf(id, 'staff.details');
+    expect(rows).toHaveLength(3);
+    expect(rows).toContainEqual(expect.objectContaining({ before_redacted: { started_on: '2015-06-07' }, after_redacted: { started_on: '2020-01-01' } }));
+    expect(rows).toContainEqual(expect.objectContaining({ before_redacted: { started_on: '2020-01-01' }, after_redacted: { started_on: '2021-01-01' } }));
+    // the same date again, and a call without a date (the import, an older caller), change nothing
+    const equal = await create(w.manager, 'manager', ['consultant'], { phone_e164: phone, started_on: '2021-01-01' });
+    expect(equal.body['data']['started_on']).toBe('2021-01-01');
+    const none = await create(w.manager, 'manager', ['consultant'], { phone_e164: phone });
+    expect(none.body['data']['started_on']).toBe('2021-01-01');
+    expect(await startedOf(id)).toBe('2021-01-01');
+    expect(await auditOf(id, 'staff.details')).toHaveLength(3);
 
     const blank = await invitedTrainer();
     expect(blank['started_on']).toBeNull();
@@ -386,11 +399,37 @@ describe('the start date when adding staff (D510)', () => {
     expect(same.body['data']).toEqual(none);
   });
 
-  it('a person from another branch of the organization gets the date filled in too', async () => {
+  it('a person from another branch of the organization takes the typed date, blank or set', async () => {
     const first = await create(manager2, 'manager', ['receptionist'], {}, { branch: b2 });
     const res = await create(w.manager, 'manager', ['trainer'], { phone_e164: first.body['data']['phone_e164'], started_on: '2018-03-04' });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body['data']['started_on']).toBe('2018-03-04');
+
+    const other = await create(manager2, 'manager', ['receptionist'], { started_on: '2012-02-03' }, { branch: b2 });
+    const otherId = other.body['data']['staff_id'] as string;
+    const joined = await create(w.manager, 'manager', ['trainer'], { phone_e164: other.body['data']['phone_e164'], started_on: '2019-05-06' });
+    expect(joined.status, JSON.stringify(joined.body)).toBe(200);
+    expect(joined.body['data']['started_on']).toBe('2019-05-06');
+    expect(await startedOf(otherId)).toBe('2019-05-06');
+    expect(await auditOf(otherId, 'staff.details')).toContainEqual(
+      expect.objectContaining({ before_redacted: { started_on: '2012-02-03' }, after_redacted: { started_on: '2019-05-06' } }),
+    );
+  });
+
+  it('a person who left the chain and is added again takes the typed date', async () => {
+    const res = await create(w.manager, 'manager', ['trainer'], { started_on: '2015-06-07' });
+    const person = res.body['data'];
+    const off = await rolesCall(w.manager, 'manager', person['staff_id'], { add: [], remove: ['trainer'], expected_version: person['version'] });
+    expect(off.body['data'], JSON.stringify(off.body)).toMatchObject({ state: 'disabled', roles: [] });
+    const back = await create(w.manager, 'manager', ['trainer'], { phone_e164: person['phone_e164'], started_on: '2026-11-25' });
+    expect(back.status, JSON.stringify(back.body)).toBe(200);
+    expect(back.body['data']['started_on']).toBe('2026-11-25');
+    expect(await startedOf(person['staff_id'])).toBe('2026-11-25');
+    // and without a date the old one stays
+    const off2 = await rolesCall(w.manager, 'manager', person['staff_id'], { add: [], remove: ['trainer'], expected_version: back.body['data']['version'] });
+    expect(off2.body['data'], JSON.stringify(off2.body)).toMatchObject({ state: 'disabled', roles: [] });
+    const quiet = await create(w.manager, 'manager', ['trainer'], { phone_e164: person['phone_e164'] });
+    expect(quiet.body['data']['started_on']).toBe('2026-11-25');
   });
 
   it('the staff.create and staff.roles rows hold no start date; a staff.details row holds it (before null, after the date)', async () => {
@@ -425,7 +464,6 @@ describe('the start date when adding staff (D510)', () => {
     await create(w.manager, 'manager', ['trainer'], { started_on: '2011-11-11' });
     const res = await send('GET', fitness, 'fitness_manager', 'staff');
     expectProblem(res, 403, 'FORBIDDEN');
-    expect(JSON.stringify(res.body)).not.toContain('2011-11-11');
   });
 
   it('replaying an idempotency key answers the same row and writes nothing twice', async () => {

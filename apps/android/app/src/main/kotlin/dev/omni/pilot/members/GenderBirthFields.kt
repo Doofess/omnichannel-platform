@@ -68,6 +68,6 @@ fun StartedOnField(value: String, onValueChange: (String) -> Unit, modifier: Mod
     BirthDateField(
         value = value, onValueChange = onValueChange, label = str(K.STAFF_STARTED_ON), modifier = modifier, error = error, enabled = enabled, required = required,
         minYear = PersonDetails.START_DATE_MIN.take(4).toInt(), latest = { LocalDate.parse(PersonDetails.latestStartDate(it.toString())) },
-        pickerTitle = str(K.STAFF_STARTED_ON), pickTag = "started-on-pick",
+        pickerTitle = str(K.STAFF_STARTED_ON), pickTag = "started-on-pick", opensOnToday = true,
     )
 }
