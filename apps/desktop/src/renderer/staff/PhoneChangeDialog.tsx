@@ -23,7 +23,7 @@ export function PhoneChangeDialog({ name, pending, onConfirm, onClose }: { name:
           </label>
         </>
       }
-      confirmLabel={t('staff.confirm')}
+      confirmLabel={t('phone.changeNumber')}
       confirmDisabled={!checked}
       onConfirm={onConfirm}
       pending={pending}

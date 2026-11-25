@@ -564,7 +564,7 @@ describe('the phone in the staff card (S07, D513)', () => {
   const phoneInput = (panel: HTMLElement) => input(panel, 'staff-phone');
   const tick = (host: ParentNode) => click(must(dialog(host).querySelector<HTMLInputElement>('input[type="checkbox"]'), 'tick'));
   const asked = (host: ParentNode) => host.querySelector('dialog[aria-label]:not(.feedback)');
-  const confirmButton = (host: ParentNode) => must(buttonByText(dialog(host), 'Confirm'), 'Confirm');
+  const confirmButton = (host: ParentNode) => must(buttonByText(dialog(host), 'Change number'), 'Change number');
 
   it('the phone is an input in edit mode for a holder of accounts.recover, and text on the own row and without the permission', async () => {
     const { panel } = await phoneEditing();
