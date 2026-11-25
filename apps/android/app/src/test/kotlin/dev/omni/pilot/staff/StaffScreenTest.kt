@@ -82,7 +82,14 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { exists("staff-row-s2") }
         assertTrue(within("staff-row-s2", "#12"))
         assertTrue(within("staff-row-s2", "Avi Cohen"))
-        assertTrue(within("staff-row-s2", role("receptionist") + " · " + role("trainer")))
+        // The labels are words, each drawn with its icon, in staff order (the line is merged; its separator is a text of its own).
+        assertTrue(within("staff-row-s2", role("receptionist")))
+        assertTrue(within("staff-row-s2", role("trainer")))
+        assertTrue(rule.onAllNodes(hasTestTag("role-icon-receptionist") and hasAnyAncestor(hasTestTag("staff-row-s2")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodes(hasTestTag("role-icon-trainer") and hasAnyAncestor(hasTestTag("staff-row-s2")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        val receptionist = rule.onNode(hasTestTag("role-word-receptionist") and hasAnyAncestor(hasTestTag("staff-row-s2")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val trainer = rule.onNode(hasTestTag("role-word-trainer") and hasAnyAncestor(hasTestTag("staff-row-s2")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("receptionist before trainer in reading order (right to left)", receptionist.left > trainer.left || receptionist.top < trainer.top)
         assertTrue(within("staff-row-s2", hebrew(K.STAFF_INVITED)))
         assertTrue(within("staff-row-s1", hebrew(K.STAFF_YOU)))
         assertFalse(shown("Avi Cohen " + hebrew(K.STAFF_YOU)))
@@ -155,6 +162,10 @@ class StaffScreenTest {
         // The offered chips are exactly what a branch manager may grant.
         assertFalse(exists("staff-chip-manager"))
         assertTrue(exists("staff-chip-vice_manager") && exists("staff-chip-trainer"))
+        // Each role chip draws its icon before the word.
+        for (r in listOf("vice_manager", "trainer")) {
+            assertTrue(r, rule.onAllNodes(hasTestTag("staff-chip-$r-leading-icon"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        }
         tap("staff-next")
         rule.waitUntil(5_000) { shown(hebrew(K.STAFF_ROLES_REQUIRED)) }
         assertFalse(exists("staff-summary"))

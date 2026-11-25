@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
@@ -46,6 +47,8 @@ import dev.omni.pilot.ui.LegalLinks
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
+import dev.omni.pilot.ui.RoleLine
+import dev.omni.pilot.ui.roleIcon
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.formatPhone
@@ -61,7 +64,7 @@ data class SettingsBranch(val name: String?, val onSwitch: () -> Unit)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> ChipRow(label: String, options: List<Triple<String, String, T>>, selected: T?, icons: Map<String, ImageVector> = emptyMap(), onPick: (T) -> Unit) {
+private fun <T> ChipRow(label: String, options: List<Triple<String, String, T>>, selected: T?, icons: Map<String, ImageVector> = emptyMap(), iconSize: Dp = FilterChipDefaults.IconSize, onPick: (T) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MutedText(label)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -75,7 +78,7 @@ private fun <T> ChipRow(label: String, options: List<Triple<String, String, T>>,
                     leadingIcon = icons[tag]?.let { icon ->
                         {
                             // Decorative: the chip's text names the choice. Drawn in the label colour, so `onAccent` when selected.
-                            Icon(icon, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize).testTag("$tag-icon"))
+                            Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize).testTag("$tag-icon"))
                         }
                     },
                     colors = FilterChipDefaults.filterChipColors(
@@ -143,7 +146,7 @@ fun SettingsScreen(
                     Text(name, color = c.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("account-name"))
                 }
                 if (acting != null && roles.any { it.isStaff() }) {
-                    MutedText(str(roleKey(acting)), Modifier.testTag("account-role"))
+                    RoleLine(listOf(acting.wire to str(roleKey(acting))), c.muted, MaterialTheme.typography.bodyMedium, Modifier.testTag("account-role"))
                 }
                 me.verified_phone_e164?.let { phone ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -156,6 +159,9 @@ fun SettingsScreen(
                         str(K.ACCOUNT_ROLES_LABEL),
                         roles.map { Triple("role-${it.wire}", str(roleKey(it)), it) },
                         acting,
+                        // A role's icon before its word; the member has none. 20 dp in a chip that is 48 dp tall.
+                        icons = roles.mapNotNull { r -> roleIcon(r.wire)?.let { "role-${r.wire}" to it } }.toMap(),
+                        iconSize = 20.dp,
                     ) { scope.launch { vm.setRole(it) } }
                 }
             }

@@ -16,6 +16,8 @@ class AppIconsTest {
         AppIcons.Eye, AppIcons.IdentificationCard, AppIcons.Certificate, AppIcons.MapTrifold, AppIcons.Plus,
         AppIcons.PencilSimple, AppIcons.PhoneCall, AppIcons.Check, AppIcons.X, AppIcons.CaretLeft, AppIcons.CaretRight,
         AppIcons.DownloadSimple, AppIcons.Moon, AppIcons.DeviceMobile, AppIcons.Desktop, AppIcons.GenderMale, AppIcons.GenderFemale,
+        AppIcons.Barbell, AppIcons.ClipboardText, AppIcons.Waiter, AppIcons.Briefcase, AppIcons.ShieldCheck, AppIcons.Medal,
+        AppIcons.GlobeHemisphereEast, AppIcons.Crown,
     )
 
     @Test fun `all 47 icons build on a 256 grid at 24 dp`() {
