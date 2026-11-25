@@ -7992,3 +7992,29 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/role-icons`.
+
+## November 25, 2026 — Claude — Role icons: round 1 of the pre-merge review (PR #197)
+
+**Changed**
+- Windows: `ui/RoleWord.tsx` and `ui/ui.css` (`.role-item`: a role and the separator after it are one unbreakable element; only the space after the separator may break), `test/renderer/ui/roleWord.test.tsx`.
+- Phone: `ui/RoleIcons.kt` (the separator is drawn but gives a screen reader no text), `onboarding/RememberedCard.kt` (the same for the bullet between branch and role; new tag `remembered-bullet`), and the tests `RoleWordTest`, `TeamListTest`, `BranchChooserScreenTest`, `RememberedCardTest`.
+- Docs: `DECISIONS.md` (the implementation note's items 9, 11 and 12).
+
+**Decisions**
+- None by the user. Round 1 of `/code-review high` on head `8bcaa648` left five remarks, all small. Fixed: on Windows a wrapped line of roles could start with the separator (as the plain text could on `main`; the phone already prevented it); on the phone a screen reader got the separator as a text of its own.
+- Not changed, Claude's rulings: the Windows tile's two-line limit no longer counts the role's lines (no role word has more than two words, and the nine longest measure two lines); the phone's remembered card grows for a long role at a large font instead of cutting it; a selected phone chip shows its tick and the role icon.
+
+**Verification**
+- Seen failing first: on Windows "the separator stays with the word before it, so a wrapped line never starts with one" ("expected [] to deeply equal [ 'trainer •', … ]") and "a role and the separator after it do not wrap apart". On the phone five tests whose exact lists still held the separator, for example the team-list row: expected `[א, אבי, אימונים, ייעוץ]` but was `[א, אבי, אימונים, ·, ייעוץ]`.
+- Measured in headless Edge, 69 box widths from 110 to 520 px, right-to-left and left-to-right: the separator left its word at 5 widths with the old markup and at none with the new.
+- `pnpm typecheck`: exit 0. `pnpm test:desktop`: 118 files, 1916 passed. `bash scripts/android-gate.sh`: exit 0, 2966 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- Not run: the API and database suites (no server file changed; the local database stack is down). Nothing was run in a live app or with TalkBack on a device.
+
+**Open questions**
+- For the user to confirm: the implementation note's rulings (twelve).
+
+**Next action**
+- Review the new head, merge. Then S04 (D510).
+
+**Commit or PR**
+- Branch `feat/role-icons`, PR #197.

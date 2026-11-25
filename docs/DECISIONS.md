@@ -869,5 +869,7 @@ Consequences (Claude analysis, not user decisions): D118 + D119 put real member 
   6. Not checked by a test: the icon's colour on the phone (a tint cannot be read in a test); it goes to the combined hand check. How the icon and word sit on the line in the Windows app was measured in a headless browser, not in the app.
   7. In the Windows remembered tile (88 px wide) the role word may take a second line, as it did before the icons; the icon stays at the start of the first line, and the gap between icon and word is 2 px there (4 px elsewhere) so that the longest one-line word fits.
   8. On the phone, a role line inside a row that is tapped as a whole (the team list, the branch chooser) is read by a screen reader as part of that row, as before the icons; elsewhere the role line is one stop of its own.
-  9. On the phone the separator between roles has one word space on each side, measured from the line's text style; a screen reader gets the mark alone ("·" or "•").
+  9. On the phone the separator between roles has one word space on each side, measured from the line's text style. The separator (and the bullet between branch and role on the remembered card) is drawn but not read by a screen reader: a listener hears the words only.
   10. A selected role chip on the phone shows its tick and the role icon; on Windows a chip never had a tick and shows the role icon.
+  11. In both apps the separator stays with the role before it, so a wrapped line of roles never starts with a separator.
+  12. Left as they are after the pre-merge review: the Windows tile no longer cuts a role at two lines (no role word has more than two words); the phone's remembered card grows when a role word needs a second line at a large font, and shows it whole.
