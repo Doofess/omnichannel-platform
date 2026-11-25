@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 57437,
-      "sha256": "122f61b8e68be416fe1531d2703b2892b2b676f650e7646e38abc81d8421884e"
+      "bytes": 57940,
+      "sha256": "5771791513d2659ad445268c22714470c9c25b1a00203c2fca64f89b46c2ff7c"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 490694,
-      "sha256": "a0ba73c7e96be9c43bf44d2205377681abe3322cfd02935ee0f77b8106a90020"
+      "bytes": 493630,
+      "sha256": "ded581936bfc2963067a36633cf13d89887b2d6aadf4ff93ce391389609d0575"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 107315,
-      "sha256": "1674564c2e74d40d0ac6540153ff3bc6f33cf61e7cf4b4c95beb63245a4b97b3"
+      "bytes": 108289,
+      "sha256": "98170438c8ac1979ed470582630aa12532b1f13f2a3bb34e6feff8e230aceffd"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 262602,
-      "sha256": "47423e12d2bf439962e78f6feb057058d5b3dd235d3c98c1647fe3b437d20b56"
+      "bytes": 262770,
+      "sha256": "5b406b3afd8fa34c2d0f9aad1e0429b1b2ee6180896b80ce5dd5ded12a99b8a0"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 117113,
-      "sha256": "4f71a0995837ded84889e7a1830ea22cfe964331b1f506cdefc83082012446e6"
+      "bytes": 117626,
+      "sha256": "004ef1de68310f9447a59bbe5552932f9b5ba98e576fc27ac9fbc47d0ed5910d"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1089980,
-      "sha256": "377541f42956ffd54697e43adac0210422883c52aa8b48d182e914ae62e245d3"
+      "bytes": 1094113,
+      "sha256": "82d8a0d78e1b146cdaa2a376e2f208ebda873c14b904c07257cd22c8f84a52b2"
     },
     {
       "path": "FILE_MANIFEST.json",
