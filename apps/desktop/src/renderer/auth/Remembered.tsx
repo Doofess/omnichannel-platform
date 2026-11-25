@@ -6,6 +6,7 @@ import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
+import { RoleWord } from '../ui/RoleWord';
 
 /** The branch name in the screen's language; a missing one falls back to the other, none gives null (D456). */
 function branchLine(u: RememberedUser, lang: 'he' | 'en'): string | null {
@@ -75,7 +76,7 @@ export function Remembered({
                 ) : null}
                 {role ? (
                   <span className="remembered-role" data-testid="remembered-role" dir="auto">
-                    {tAbout(u.formOfAddress, `account.role.${role}` as const)}
+                    <RoleWord role={role} wrap>{tAbout(u.formOfAddress, `account.role.${role}` as const)}</RoleWord>
                   </span>
                 ) : null}
               </button>

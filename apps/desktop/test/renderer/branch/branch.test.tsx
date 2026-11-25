@@ -124,6 +124,27 @@ describe('branch section', () => {
     expect(rows.every((r) => r.querySelector('img') === null)).toBe(true);
   });
 
+  it('a staff card shows the role icons before the trainer and consultant words (S08, D514)', async () => {
+    const { host } = mount('receptionist', { handlers: { card: (_b, id) => card(String(id), { roles: ['trainer', 'consultant', 'manager'] }) } });
+    await flush();
+    await click(row(host, 'S1'));
+    await flush();
+    const line = host.querySelector('[data-testid="staff-card"] .sc-roles')!;
+    expect(line.textContent).toBe('Training · Consulting');
+    const words = [...line.querySelectorAll<HTMLElement>('[data-role-word]')];
+    expect(words.map((w) => w.dataset.roleWord)).toEqual(['trainer', 'consultant']);
+    expect(words.every((w) => w.querySelector('svg') !== null)).toBe(true);
+  });
+
+  it('a staff card with neither role shows no role line', async () => {
+    const { host } = mount('receptionist', { handlers: { card: (_b, id) => card(String(id), { roles: ['manager', 'receptionist'] }) } });
+    await flush();
+    await click(row(host, 'S1'));
+    await flush();
+    expect(host.querySelector('[data-testid="staff-card"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="staff-card"] .sc-roles')).toBeNull();
+  });
+
   it('shows the branch name, address, phones as text with Copy and no tel link', async () => {
     const { host } = mount('receptionist');
     await flush();

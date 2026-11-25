@@ -10,7 +10,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -93,8 +92,9 @@ class RememberedCardTest {
                 )
             }
         }
-        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true)
-            .assertTextEquals("Gold's Gym Landmark TLV Sarona • Branch manager")
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("Gold's Gym Landmark TLV Sarona")
+        rule.onNodeWithTag("role-word-manager", useUnmergedTree = true).assertTextEquals("Branch manager")
+        assertEquals(1, rule.onAllNodesWithTag("role-icon-manager", useUnmergedTree = true).fetchSemanticsNodes().size)
         val results = mutableListOf<TextLayoutResult>()
         rule.runOnUiThread {
             val node = rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).fetchSemanticsNode()
@@ -102,38 +102,54 @@ class RememberedCardTest {
         }
         val layout = results.single()
         assertEquals(2, layout.lineCount)
-        assertTrue("the role is not cut off", !layout.hasVisualOverflow)
+        assertTrue("the branch is not cut off", !layout.hasVisualOverflow)
+        assertTrue("the role is shown whole, inside the 360 dp box", bounds("role-word-manager").width > 0f)
     }
     private val gold = BranchName("סניף גולד", "Gold Branch")
 
     @Test fun `a feminine staff member shows the branch, a bullet and her role in the feminine`() {
         show(RememberedAccount("a1", "+972509700001", "Dana", null, gold, ActingRole.manager, FormOfAddress.feminine), Lang.he)
-        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד • מנהלת סניף")
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד")
+        rule.onNodeWithTag("role-word-manager", useUnmergedTree = true).assertTextEquals("מנהלת סניף")
+        assertTrue(rule.onAllNodesWithTag("remembered-bullet", useUnmergedTree = true).fetchSemanticsNodes().size == 1)
+        assertTrue(rule.onAllNodesWithTag("role-icon-manager", useUnmergedTree = true).fetchSemanticsNodes().size == 1)
     }
 
     @Test fun `the role follows the remembered person's form, not the reader's`() {
         show(RememberedAccount("a1", "+972509700001", "Dana", null, gold, ActingRole.consultant, FormOfAddress.masculine), Lang.he)
-        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד • יועץ")
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד")
+        rule.onNodeWithTag("role-word-consultant", useUnmergedTree = true).assertTextEquals("יועץ")
     }
 
     @Test fun `an unknown form shows the slash form`() {
         show(RememberedAccount("a1", "+972509700001", "Dana", null, gold, ActingRole.consultant, null), Lang.he)
-        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד • יועץ/ת")
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד")
+        rule.onNodeWithTag("role-word-consultant", useUnmergedTree = true).assertTextEquals("יועץ/ת")
     }
 
     @Test fun `a member shows the branch only, with no bullet anywhere`() {
         show(RememberedAccount("a1", "+972509700001", "Eli", null, gold, null, FormOfAddress.masculine), Lang.he)
         rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("סניף גולד")
-        assertEquals(0, rule.onAllNodes(hasText("•", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithTag("remembered-bullet", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test fun `a role without a branch shows the role alone, with no bullet`() {
         show(RememberedAccount("a1", "+972509700001", "Dana", null, null, ActingRole.manager, FormOfAddress.feminine), Lang.he)
-        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("מנהלת סניף")
+        assertEquals(0, rule.onAllNodesWithTag("remembered-branch", useUnmergedTree = true).fetchSemanticsNodes().size)
+        rule.onNodeWithTag("role-word-manager", useUnmergedTree = true).assertTextEquals("מנהלת סניף")
+        assertEquals(0, rule.onAllNodesWithTag("remembered-bullet", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test fun `the English screen shows the English branch and role`() {
         show(RememberedAccount("a1", "+972509700001", "Dana", null, gold, ActingRole.manager, FormOfAddress.feminine), Lang.en)
-        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("Gold Branch • Branch manager")
+        rule.onNodeWithTag("remembered-branch", useUnmergedTree = true).assertTextEquals("Gold Branch")
+        rule.onNodeWithTag("role-word-manager", useUnmergedTree = true).assertTextEquals("Branch manager")
+    }
+
+    @Test fun `the tappable card reads the branch and the role word inside its own stop, not the bullet`() {
+        show(RememberedAccount("a1", "+972509700001", "Dana", null, gold, ActingRole.manager, FormOfAddress.feminine), Lang.he)
+        val texts = rule.onNodeWithTag("remembered-card").fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)!!.map { it.text }
+        assertEquals(listOf("D", "Dana", "סניף גולד", "מנהלת סניף", "050-970-0001"), texts)
     }
 }

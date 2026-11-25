@@ -26,6 +26,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
+import dev.omni.pilot.ui.RoleLine
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
@@ -89,8 +90,8 @@ private fun UsableRow(option: BranchOption, onChoose: (String) -> Unit) {
     val c = LocalOmniColors.current
     OmniCard(onClick = { onChoose(option.branchId) }, modifier = Modifier.fillMaxWidth().testTag("chooser-row-${option.branchId}")) {
         RowText(option, c.text) {
-            val roles = option.roles.map { str(roleKey(it)) }
-            if (roles.isNotEmpty()) MutedText(roles.joinToString(" • "))
+            val roles = option.roles.map { it.wire to str(roleKey(it)) }
+            if (roles.isNotEmpty()) RoleLine(roles, c.muted, MaterialTheme.typography.bodyMedium, separator = " • ", merge = false)
         }
     }
 }

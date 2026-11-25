@@ -40,6 +40,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
+import dev.omni.pilot.ui.RoleLine
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.text.Collator
 import java.util.Locale
@@ -47,11 +48,11 @@ import java.util.Locale
 /** The role words shown for a trainer or consultant. Any other role is dropped, and no role name is compared to decide behaviour. */
 private val ROLE_WORDS = mapOf("trainer" to K.TEAM_ROLE_TRAINER, "consultant" to K.TEAM_ROLE_CONSULTANT)
 
-/** `team.role.*` words for [roles] joined with ` · `, in the neutral form (they describe another person, D152); empty when none apply. */
+/** The (wire name, `team.role.*` word) pairs for [roles], in the neutral form (they describe another person, D152); empty when none apply. */
 @Composable
-internal fun roleWords(roles: List<String>): String {
+internal fun roleWords(roles: List<String>): List<Pair<String, String>> {
     val ctx = LocalStrings.current.copy(form = Form.slash)
-    return roles.mapNotNull { ROLE_WORDS[it] }.joinToString(" · ") { Strings.t(it, ctx, emptyMap()) }
+    return roles.mapNotNull { r -> ROLE_WORDS[r]?.let { r to Strings.t(it, ctx, emptyMap()) } }
 }
 
 /** A round placeholder with the first letters of up to two words of [name]. */
@@ -127,7 +128,7 @@ private fun TeamRow(member: TeamMember, onOpen: (String) -> Unit, onExpired: () 
             )
             Column(Modifier.weight(1f)) {
                 Text(member.display_name, color = c.text, fontWeight = FontWeight.SemiBold)
-                if (roles.isNotEmpty()) MutedText(roles, Modifier.testTag("team-roles-${member.staff_id}"))
+                if (roles.isNotEmpty()) RoleLine(roles, c.muted, MaterialTheme.typography.bodyMedium, Modifier.testTag("team-roles-${member.staff_id}"), merge = false)
             }
         }
     }

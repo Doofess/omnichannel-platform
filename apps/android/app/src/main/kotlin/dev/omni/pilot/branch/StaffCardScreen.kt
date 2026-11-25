@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +60,7 @@ import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.WhatsAppButton
 import dev.omni.pilot.ui.OmniCard
+import dev.omni.pilot.ui.RoleLine
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.formatPhone
@@ -221,7 +223,7 @@ private fun CardBody(
                     Text(card.display_name, style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.weight(1f).testTag("card-name"))
                     if (onEdit != null) EditButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"))
                 }
-                if (roles.isNotEmpty()) Text(roles, color = c.muted, modifier = Modifier.testTag("card-roles"))
+                if (roles.isNotEmpty()) RoleLine(roles, c.muted, LocalTextStyle.current, Modifier.testTag("card-roles"))
                 if (card.hidden == true) HiddenBadge()
                 if (card.photo_hidden == true) HiddenBadge()
             }

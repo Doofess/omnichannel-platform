@@ -1,5 +1,6 @@
 package dev.omni.pilot.onboarding
 
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -71,7 +72,11 @@ class BranchChooserScreenTest {
         rule.onNodeWithText(hebrew(K.BRANCH_CHOOSE_TITLE)).assertIsDisplayed()
         // A usable row: the name and the roles, joined with a bullet.
         rule.onNodeWithText("סניף א").assertIsDisplayed()
-        rule.onNodeWithText(hebrew(K.ACCOUNT_ROLE_MANAGER) + " • " + hebrew(K.ACCOUNT_ROLE_MEMBER)).assertIsDisplayed()
+        // Each role is its word (the manager with its icon, the member without), the bullet between them.
+        rule.onNodeWithText(hebrew(K.ACCOUNT_ROLE_MANAGER)).assertIsDisplayed()
+        rule.onNodeWithText(hebrew(K.ACCOUNT_ROLE_MEMBER)).assertIsDisplayed()
+        assertTrue(rule.onAllNodesWithTag("role-icon-manager", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithTag("role-icon-member", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         rule.onNodeWithTag("chooser-row-b1").performClick()
         assertEquals(listOf("b1"), chosen)
         // A signed-out row: the BRANCH_SIGNED_OUT text and the Send code button; the row itself is not a tap target.
@@ -141,5 +146,15 @@ class BranchChooserScreenTest {
     @Test fun `no notice by default`() {
         show()
         assertTrue(!exists("chooser-notice"))
+    }
+
+    @Test fun `a usable row reads the branch name, then each role, as one stop, and not the bullet, which is still shown`() {
+        show()
+        val texts = rule.onNodeWithTag("chooser-row-b1").fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)!!.map { it.text }
+        assertEquals(listOf("סניף א", hebrew(K.ACCOUNT_ROLE_MANAGER), hebrew(K.ACCOUNT_ROLE_MEMBER)), texts)
+        // The bullet is drawn (the chooser's own separator) though it is not read.
+        val bullet = rule.onNodeWithTag("role-separator-manager", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(bullet.boundsInRoot.width > 0f)
     }
 }

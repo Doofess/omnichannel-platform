@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useLocale } from '../app/Providers';
 import { Avatar } from '../ui/Avatar';
 import { RemoteImage } from '../ui/RemoteImage';
+import { RoleLine } from '../ui/RoleWord';
 
 /** The team, one row per member, sorted by name in the app language (the phone's `TeamList`). */
 export function TeamList({
@@ -21,11 +22,8 @@ export function TeamList({
     const collator = new Intl.Collator(lang);
     return members.slice().sort((a, b) => collator.compare(a.display_name, b.display_name));
   }, [members, lang]);
-  const roleWords = (m: TeamMember) =>
-    m.roles
-      .filter((r) => r === 'trainer' || r === 'consultant')
-      .map((r) => t(r === 'trainer' ? 'team.role.trainer' : 'team.role.consultant'))
-      .join(' · ');
+  const teamRoles = (m: TeamMember) => m.roles.filter((r) => r === 'trainer' || r === 'consultant');
+  const roleWord = (r: string) => t(r === 'trainer' ? 'team.role.trainer' : 'team.role.consultant');
   return (
     <div className="tl">
       <h2 className="br-subtitle">{t('team.title')}</h2>
@@ -45,7 +43,7 @@ export function TeamList({
                 <RemoteImage media={m.photo} variant="small" keep={m.hidden !== true && m.photo_hidden !== true} alt="" fallback={<Avatar name={m.display_name} size={44} />} onExpired={onImageExpired} />
               </span>
               <span className="tl-name">{m.display_name}</span>
-              <span className="tl-role">{roleWords(m)}</span>
+              <span className="tl-role"><RoleLine roles={teamRoles(m)} word={roleWord} /></span>
             </button>
           </li>
         ))}

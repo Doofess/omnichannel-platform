@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +35,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +54,7 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.pressable
+import dev.omni.pilot.ui.RoleWord
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 /** The name the card and its dialog use: the remembered name, or the number in its reading form when there is none. */
@@ -63,8 +67,9 @@ internal fun RememberedAccount.shownName(): String = name?.takeIf { it.isNotBlan
  * [forgetEnabled] false does the same for the x. The name ends in an ellipsis after one line, the branch line after two
  * (so a long branch name cannot push the role out of view), the number always reads left to right (D439), and the x
  * keeps its 48 dp target inside the card at any font size.
- * Tags: `remembered-card` (the tap area), `remembered-name`, `remembered-branch` (the branch in the screen's language, then for staff a bullet and their role in their own form of address, D456, D457), `remembered-phone`, `remembered-forget`.
+ * Tags: `remembered-card` (the tap area), `remembered-name`, `remembered-branch` (the branch in the screen's language), then for staff a bullet and their role word with its icon (`role-word-<role>`, in their own form of address, D456, D457), `remembered-phone`, `remembered-forget`.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RememberedCard(
     account: RememberedAccount,
@@ -121,19 +126,31 @@ fun RememberedCard(
                 val strings = LocalStrings.current
                 // The branch, then a bullet and the role the person last worked as in their own form of address (D457); a member
                 // has no role, so no bullet; an unread branch leaves the role alone.
-                val branchLine = listOfNotNull(
-                    account.branch?.shownIn(strings.lang),
-                    account.role?.let { Strings.tAbout(formFor(account.form?.name), roleKey(it), strings) },
-                ).joinToString(" • ").takeIf { it.isNotEmpty() }
-                if (branchLine != null) {
-                    Text(
-                        branchLine,
-                        modifier = Modifier.testTag("remembered-branch"),
-                        color = c.muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                val branchName = account.branch?.shownIn(strings.lang)
+                val role = account.role
+                if (branchName != null || role != null) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (branchName != null) {
+                            Text(
+                                branchName,
+                                modifier = Modifier.testTag("remembered-branch"),
+                                color = c.muted,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (role != null) {
+                            // The bullet stays with the role, so the line wraps before the bullet, never after it.
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (branchName != null) Text("•", color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("remembered-bullet").clearAndSetSemantics {})
+                                RoleWord(
+                                    role.wire, Strings.tAbout(formFor(account.form?.name), roleKey(role), strings),
+                                    c.muted, MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                    }
                 }
                 // The number is its own left-to-right island; the column still places it at the start of the screen's direction.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {

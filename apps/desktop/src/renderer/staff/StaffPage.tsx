@@ -11,6 +11,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { EditButton } from '../ui/EditButton';
 import { useFeedback } from '../ui/FeedbackDialog';
+import { RoleLine } from '../ui/RoleWord';
 import { Spinner } from '../ui/Spinner';
 import { Switch } from '../ui/Switch';
 import { setStaffAccess, staffFutureAppointments, staffList, type ActingRole, type BridgeResult } from './api';
@@ -148,9 +149,7 @@ export function StaffPage({
                   </div>
                   <div className="st-name-row">
                     <p className="st-meta">
-                      {sortRoles(s.roles)
-                        .map((r) => tAbout(null, `account.role.${r}` as StringKey))
-                        .join(' · ')}
+                      <RoleLine roles={sortRoles(s.roles)} word={(r) => tAbout(null, `account.role.${r}` as StringKey)} />
                       {s.state === 'invited' ? <span className="st-invited"> · {t('staff.invited')}</span> : null}
                     </p>
                     {editable ? <EditButton label={t('staff.changeRoles')} data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })} /> : null}

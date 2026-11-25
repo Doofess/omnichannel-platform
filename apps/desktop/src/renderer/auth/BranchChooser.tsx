@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { errorMessage } from '@omni/strings';
+import { errorMessage, type StringKey } from '@omni/strings';
 import type { BranchOption } from '@omni/client-core/roles';
 import type { BridgeResult } from '../../shared/bridge';
 import { useBridge, useLocale } from '../app/Providers';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { RoleLine } from '../ui/RoleWord';
 import { AuthCard } from './AuthCard';
 import { CodeEntry } from './CodeEntry';
 import { isFailure, problemCode } from './support';
@@ -67,7 +68,6 @@ export function BranchChooser({
   };
 
   const nameOf = (o: BranchOption): string => (lang === 'he' ? (o.nameHe ?? o.nameEn) : (o.nameEn ?? o.nameHe)) ?? t('branch.title');
-  const rolesOf = (o: BranchOption): string => o.roles.map((r) => t(`account.role.${r}` as const)).join(' • ');
 
   if (codeFor !== null) {
     const id = codeFor;
@@ -108,7 +108,7 @@ export function BranchChooser({
                   <span className="branch-row-name" dir="auto">
                     {nameOf(o)}
                   </span>
-                  <span className="branch-row-sub">{rolesOf(o)}</span>
+                  <span className="branch-row-sub"><RoleLine roles={o.roles} word={(r) => t(`account.role.${r}` as StringKey)} separator=" • " /></span>
                 </Button>
               );
             }

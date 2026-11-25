@@ -206,6 +206,9 @@ class SettingsScreenTest {
     @Test fun `the role chips show for an account with several roles and a tap stores the choice`() {
         show(listOf("trainer"))
         rule.onNodeWithTag("role-member").assertExists()
+        // The switcher's chips draw a role's icon; the member chip has none.
+        assertTrue(rule.onAllNodesWithTag("role-trainer-icon", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithTag("role-member-icon", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         rule.onNodeWithTag("role-trainer").performScrollTo().performClick()
         rule.waitUntil(5_000) { runBlocking { prefs.actingRole("a1", "b1").first() } == ActingRole.trainer }
     }
@@ -214,6 +217,8 @@ class SettingsScreenTest {
         show(listOf("manager"), admission = null, name = "Dana Levi")
         rule.onNodeWithTag("account-name").assertTextEquals("Dana Levi")
         roleLine().assertTextEquals(hebrew(K.ACCOUNT_ROLE_MANAGER))
+        // The line draws the manager's icon beside the word.
+        assertTrue(rule.onAllNodesWithTag("role-icon-manager", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue(!has("role-manager") && !has("role-member"))
     }
 

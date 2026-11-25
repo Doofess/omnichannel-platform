@@ -6,6 +6,7 @@ import { useLocale } from '../app/Providers';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { EditButton } from '../ui/EditButton';
+import { RoleLine } from '../ui/RoleWord';
 import { WhatsAppLink } from '../ui/WhatsAppButton';
 import { RemoteImage } from '../ui/RemoteImage';
 import { CopyButton } from './CopyButton';
@@ -122,10 +123,7 @@ export function StaffCard({
 }) {
   const { t } = useLocale();
   const privileged = viewer !== 'other';
-  const roles = card.roles
-    .filter((r) => r === 'trainer' || r === 'consultant')
-    .map((r) => t(r === 'trainer' ? 'team.role.trainer' : 'team.role.consultant'))
-    .join(' · ');
+  const roles = card.roles.filter((r) => r === 'trainer' || r === 'consultant');
   return (
     <article className="sc" data-testid="staff-card">
       <header className="sc-head">
@@ -147,7 +145,11 @@ export function StaffCard({
           <RemoteImage media={card.photo} variant="small" keep={card.hidden !== true && card.photo_hidden !== true} alt={card.display_name} fallback={<Avatar name={card.display_name} size={96} />} onExpired={onImageExpired} />
         </span>
         <h2 className="sc-name">{card.display_name}</h2>
-        {roles ? <p className="sc-roles">{roles}</p> : null}
+        {roles.length > 0 ? (
+          <p className="sc-roles">
+            <RoleLine roles={roles} word={(r) => t(r === 'trainer' ? 'team.role.trainer' : 'team.role.consultant')} />
+          </p>
+        ) : null}
         {privileged && card.hidden ? <HiddenBadge /> : null}
         {privileged && card.photo_hidden ? <HiddenBadge /> : null}
       </div>

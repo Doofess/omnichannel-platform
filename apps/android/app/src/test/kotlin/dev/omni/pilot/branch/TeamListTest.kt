@@ -63,8 +63,13 @@ class TeamListTest {
 
     @Test fun `a two-role row shows both role words joined, an unknown role shows none`() {
         show(TeamState.Ready(listOf(member("s1", "אבי", "trainer", "consultant"), member("s2", "דנה", "receptionist"))))
-        assertTrue(shown(hebrew("team.role.trainer") + " · " + hebrew("team.role.consultant")))
-        assertEquals("אימונים · ייעוץ", hebrew("team.role.trainer") + " · " + hebrew("team.role.consultant"))
+        assertTrue(shown(hebrew("team.role.trainer")))
+        assertTrue(shown(hebrew("team.role.consultant")))
+        assertEquals("אימונים", hebrew("team.role.trainer"))
+        assertEquals("ייעוץ", hebrew("team.role.consultant"))
+        // Each word has its icon; the receptionist is still dropped, with no icon and no line.
+        assertTrue(exists("role-icon-trainer") && exists("role-icon-consultant"))
+        assertFalse(exists("role-icon-receptionist"))
         assertFalse(exists("team-roles-s2"))
         assertTrue(exists("team-roles-s1"))
     }
@@ -88,5 +93,12 @@ class TeamListTest {
         show(TeamState.Ready(listOf(member("s1", "אבי", "trainer"))), onOpen = { opened = it })
         rule.onNodeWithTag("team-row-s1").performClick()
         assertEquals("s1", opened)
+    }
+
+    @Test fun `a tappable row reads the name, then each role word, as one stop, and not the separator`() {
+        show(TeamState.Ready(listOf(member("s1", "אבי", "trainer", "consultant"))))
+        val node = rule.onNodeWithTag("team-row-s1").fetchSemanticsNode()
+        val texts = node.config.getOrNull(SemanticsProperties.Text)!!.map { it.text }
+        assertEquals(listOf("א", "אבי", hebrew("team.role.trainer"), hebrew("team.role.consultant")), texts)
     }
 }

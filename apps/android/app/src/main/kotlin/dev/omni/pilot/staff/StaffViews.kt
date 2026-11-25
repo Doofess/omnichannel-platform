@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -62,6 +63,8 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.RequiredLabel
+import dev.omni.pilot.ui.RoleLine
+import dev.omni.pilot.ui.roleIcon
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
@@ -250,7 +253,7 @@ private fun StaffRowCard(
                 if (canEditNames) EditButton(str(K.DETAILS_EDIT), onClick = onNames, modifier = Modifier.testTag("staff-names"))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(rolesText(row.roles), color = ink, modifier = Modifier.weight(1f))
+                RoleLine(sortRoles(row.roles).map { it to roleLabel(it) }, ink, LocalTextStyle.current, Modifier.weight(1f))
                 if (canChange) EditButton(str(K.STAFF_CHANGE_ROLES), onClick = onChange, modifier = Modifier.testTag("staff-roles"))
             }
             if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED))
@@ -372,7 +375,7 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (r in model.shownRoles()) {
                         // A locked chip shows its role and cannot be switched; the model ignores a tap on it.
-                        ChoiceChip(roleLabel(r), r in s.selected, "staff-chip-$r") { model.toggle(r) }
+                        ChoiceChip(roleLabel(r), r in s.selected, "staff-chip-$r", icon = roleIcon(r)) { model.toggle(r) }
                     }
                 }
                 if (locked.isNotEmpty()) MutedText(str(K.STAFF_ROLE_LOCKED))

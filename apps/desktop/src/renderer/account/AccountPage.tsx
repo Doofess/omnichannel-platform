@@ -17,6 +17,7 @@ import { ChangePin } from './ChangePin';
 import { MyDetails } from './MyDetails';
 import { saveThemePreference } from './themePreference';
 import './account.css';
+import { RoleWord } from '../ui/RoleWord';
 import { TitleIcon } from '../ui/TitleIcon';
 
 type Lang = 'he' | 'en';
@@ -175,7 +176,7 @@ export function AccountPage({ me, branchId, displayName, acting, themePreference
       ) : null}
       {acting.role ? (
         <p className="account-role" data-testid="account-role">
-          {t(`account.role.${acting.role}`)}
+          <RoleWord role={acting.role}>{t(`account.role.${acting.role}`)}</RoleWord>
         </p>
       ) : null}
       {phone ? (
@@ -207,7 +208,7 @@ export function AccountPage({ me, branchId, displayName, acting, themePreference
           <div className="account-chips">
             {acting.staffRoles.map((r) => (
               <button key={r} type="button" className="account-chip" data-acting-role={r} aria-pressed={acting.role === r} onClick={() => acting.setRole(r)}>
-                {t(`account.role.${r}`)}
+                <RoleWord role={r}>{t(`account.role.${r}`)}</RoleWord>
               </button>
             ))}
           </div>

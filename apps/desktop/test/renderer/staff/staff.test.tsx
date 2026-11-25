@@ -101,6 +101,15 @@ describe('list', () => {
     expect(host.querySelector('[data-testid="staff-remove"]')).toBeNull();
   });
 
+  it('a staff row shows an icon for each of its roles and keeps the invited note after them', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const words = rowOf(host, 's2').querySelectorAll('.st-meta [data-role-word]');
+    expect(words).toHaveLength(2);
+    expect([...words].every((w) => w.querySelector('svg') !== null)).toBe(true);
+    expect(rowOf(host, 's3').querySelector('.st-meta')!.lastElementChild!.className).toBe('st-invited');
+  });
+
   it('shows no access switch without the staff.access permission', async () => {
     const { host } = mount('manager', {}, [ROWS()], en, false);
     await ready(host);
