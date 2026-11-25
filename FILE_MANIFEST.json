@@ -850,8 +850,8 @@
     },
     {
       "path": "packages/booking-domain/src/errors.ts",
-      "bytes": 3745,
-      "sha256": "29d90eb27b8cbc51334e42f6ba615dbcb0db59da69024b9399cc550befde4098"
+      "bytes": 3897,
+      "sha256": "3b8fdaf438ede508a00c1c427c117599022987a714fee6a305cc0bd5fc20cc48"
     },
     {
       "path": "packages/booking-domain/src/funding.ts",
@@ -930,8 +930,8 @@
     },
     {
       "path": "packages/booking-domain/test/errors.test.ts",
-      "bytes": 2502,
-      "sha256": "61f88b1efce70fcacc9963445988c7321a267677e66a75e375a508cd2f0f4f4a"
+      "bytes": 2767,
+      "sha256": "f24d3897955698130407a37002b113e61ebd4415fc57d6331c501d00079de027"
     },
     {
       "path": "packages/booking-domain/test/funding.test.ts",
@@ -1530,8 +1530,8 @@
     },
     {
       "path": "packages/api-contract/src/requests.ts",
-      "bytes": 5042,
-      "sha256": "38c109e55aa15d7731de6e2b2ddd8833d963edc0012bcda11d2a28c75fcee6ce"
+      "bytes": 7071,
+      "sha256": "13f7f8ce9e306f6bffbf662ccb11d46f82078e35d711c33ac3fed31715f0c6fe"
     },
     {
       "path": "packages/api-contract/src/responses.ts",
@@ -1575,8 +1575,8 @@
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 27013,
-      "sha256": "d81110394042949f1218010684219b6662d6d9ca4ce747fc4d9bc874a266122c"
+      "bytes": 27739,
+      "sha256": "fc55c651009c121ed7fca16af9adc7a39df5ba101ce291f8f96b8fdc55fccb31"
     },
     {
       "path": "packages/strings/src/index.ts",

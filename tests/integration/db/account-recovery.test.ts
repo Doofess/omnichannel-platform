@@ -23,10 +23,17 @@ import {
 
 const ctxOf = (b: Branch, actor: Actor): ApiContext => ({ orgId: b.orgId, branchId: b.branchId, actor });
 
-const recover = (b: Branch, actor: Actor, who: { member?: string; staff?: string }, phone: string, reason = 'lost phone') =>
+const recover = (
+  b: Branch,
+  actor: Actor,
+  who: { member?: string; staff?: string },
+  phone: string,
+  reason = 'lost phone',
+  idChecked = true,
+) =>
   asApi(ctxOf(b, actor), async (tx) => {
     const [r] = await tx`
-      select app.account_recover(${who.member ?? null}::uuid, ${who.staff ?? null}::uuid, ${phone}, ${reason}) as r`;
+      select app.account_recover(${who.member ?? null}::uuid, ${who.staff ?? null}::uuid, ${phone}, ${reason}, ${idChecked}::boolean) as r`;
     return r!['r'] as { recovery_id: string; state: string; revoked_sessions: number; revoked_devices: number };
   });
 
@@ -343,6 +350,73 @@ describe('account_recover', () => {
     expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({ state: 'completed', old_account_id: null, new_account_id: null });
     // Nobody waits for the number: a lookup finds nothing.
     expect(await lookup(newPhone)).toHaveLength(0);
+  });
+});
+
+// D513, S07: the ID tick is a parameter. It may be false only for a staff subject when no account is involved.
+describe('account_recover and the ID tick (S07, D513)', () => {
+  it('a staff member with no account moves to the new number without the ID tick', async () => {
+    const { b, manager } = await world();
+    const staffId = await staffRow(b, randomPhone());
+    const newPhone = randomPhone();
+    const r = await recover(b, manager, { staff: staffId }, newPhone, 'staff_card', false);
+    expect(r).toMatchObject({ state: 'completed', revoked_sessions: 0, revoked_devices: 0 });
+    expect(await staffPhone(staffId)).toBe(newPhone);
+    expect((await recoveryRows(r.recovery_id))[0]).toMatchObject({
+      staff_id: staffId,
+      old_account_id: null,
+      state: 'completed',
+      id_check_attested: false,
+    });
+  });
+
+  it('without the ID tick a staff member who has an account is refused and nothing moves', async () => {
+    const { b, manager } = await world();
+    const trainer = await seedStaffActor(b, 'trainer');
+    await addPin(trainer.accountId);
+    const before = await snapshot(b.orgId);
+    const accountBefore = await accountRow(trainer.accountId);
+    await expectRule(recover(b, manager, { staff: trainer.staffId! }, randomPhone(), 'staff_card', false), 'ID_CHECK_REQUIRED');
+    expect(await staffPhone(trainer.staffId!)).toBe(trainer.phone);
+    expect(await snapshot(b.orgId)).toEqual(before);
+    expect(await accountRow(trainer.accountId)).toEqual(accountBefore);
+    expect((await owner`select state from app.session_access where id = ${trainer.sessionId}`)[0]!['state']).toBe('valid');
+    expect((await owner`select count(*)::int as n from app.desktop_pins where account_id = ${trainer.accountId}`)[0]!['n']).toBe(1);
+  });
+
+  it('without the ID tick a member is always refused', async () => {
+    const { b, manager } = await world();
+    const bound = await boundMember(b);
+    const unbound = await seedMember(b);
+    await registerPhone(b, unbound.memberId);
+    const before = await snapshot(b.orgId);
+    await expectRule(recover(b, manager, { member: bound.memberId }, randomPhone(), 'lost phone', false), 'ID_CHECK_REQUIRED');
+    await expectRule(recover(b, manager, { member: unbound.memberId }, randomPhone(), 'lost phone', false), 'ID_CHECK_REQUIRED');
+    expect(await snapshot(b.orgId)).toEqual(before);
+    expect((await accountRow(bound.accountId)).verified_phone_e164).toBe(bound.oldPhone);
+    // With the tick the member with no account still moves.
+    const r = await recover(b, manager, { member: unbound.memberId }, randomPhone());
+    expect(r.state).toBe('completed');
+  });
+
+  it('a staff member with no account whose number is a member record with an account needs the tick', async () => {
+    const { b, manager } = await world();
+    const phone = randomPhone();
+    const accountId = await seedAccount();
+    await owner`
+      update app.app_accounts set verified_phone_e164 = ${phone}, phone_verified_at = now(), phone_proof_revision = 1 where id = ${accountId}`;
+    const memberId = await memberRow(b, phone, accountId);
+    const staffId = await staffRow(b, randomPhone());
+    // D473 keeps the two kinds apart; the replica role skips the guard to build the shared number.
+    await owner.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.staff_members set phone_e164 = ${phone} where id = ${staffId}`;
+    });
+    const before = await snapshot(b.orgId);
+    await expectRule(recover(b, manager, { staff: staffId }, randomPhone(), 'staff_card', false), 'ID_CHECK_REQUIRED');
+    expect(await snapshot(b.orgId)).toEqual(before);
+    expect(await memberPhone(memberId)).toBe(phone);
+    expect((await accountRow(accountId)).verified_phone_e164).toBe(phone);
   });
 });
 

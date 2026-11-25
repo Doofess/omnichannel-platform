@@ -3002,6 +3002,7 @@ internal object ErrorsEn {
         "DESK_REQUEST_CLOSED" to "This request is no longer open.",
         "IDENTITY_BINDING_CONFLICT" to "This account is already linked to a different identity. Please contact reception.",
         "RECOVERY_IN_PROGRESS" to "Account recovery is already in progress.",
+        "ID_CHECK_REQUIRED" to "Confirm the ID check before changing the number.",
         "ACCOUNT_DISABLED" to "This account is turned off. Contact reception.",
         "DESK_SIGN_IN_REQUIRED" to "This account has not been used for a long time. Sign in at reception to use a new device.",
         "DESK_REFERENCE_MISMATCH" to "The request reference does not match. Check the reference on the screen.",
@@ -3026,10 +3027,10 @@ internal object ErrorsEn {
         "CONSULTANT_REQUIRED" to "A regular consultant must be chosen before fitness counselling is booked.",
         "CONSULTANT_CONFIRMATION_REQUIRED" to "This is not the member's regular consultant. The choice needs to be confirmed.",
         "COUPLE_REQUEST_OPEN" to "A link request is already open.",
-        "COUPLE_REQUEST_CLOSED" to "The request is no longer open.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "COUPLE_REQUEST_CLOSED" to "The request is no longer open.",
         "COUPLE_REQUEST_ANSWERED" to "A reply to this request has already been sent.",
         "REQUEST_CLOSED" to "The request is no longer open.",
         "MEDIA_NOT_UPLOADED" to "The file has not finished uploading. Wait for the upload to finish and try again.",
@@ -3139,6 +3140,7 @@ internal object ErrorsHe {
         "DESK_REQUEST_CLOSED" to HeEntry.Plain("הבקשה הזאת כבר לא פתוחה."),
         "IDENTITY_BINDING_CONFLICT" to HeEntry.Forms("החשבון הזה כבר מקושר לזהות אחרת. פנה לקבלה.", "החשבון הזה כבר מקושר לזהות אחרת. פני לקבלה.", "החשבון הזה כבר מקושר לזהות אחרת. פנה/י לקבלה."),
         "RECOVERY_IN_PROGRESS" to HeEntry.Plain("שחזור החשבון כבר בתהליך."),
+        "ID_CHECK_REQUIRED" to HeEntry.Plain("יש לאשר בדיקת תעודה מזהה לפני שינוי המספר."),
         "ACCOUNT_DISABLED" to HeEntry.Forms("החשבון הזה לא פעיל. פנה לקבלה.", "החשבון הזה לא פעיל. פני לקבלה.", "החשבון הזה לא פעיל. פנה/י לקבלה."),
         "DESK_SIGN_IN_REQUIRED" to HeEntry.Plain("החשבון לא היה בשימוש זמן רב. צריך אישור בקבלה כדי להיכנס במכשיר חדש."),
         "DESK_REFERENCE_MISMATCH" to HeEntry.Forms("מזהה הבקשה לא תואם. בדוק את המזהה שעל המסך.", "מזהה הבקשה לא תואם. בדקי את המזהה שעל המסך.", "מזהה הבקשה לא תואם. בדוק/י את המזהה שעל המסך."),
@@ -3163,10 +3165,10 @@ internal object ErrorsHe {
         "CONSULTANT_REQUIRED" to HeEntry.Plain("צריך לבחור יועץ קבוע לפני קביעת ייעוץ כושר."),
         "CONSULTANT_CONFIRMATION_REQUIRED" to HeEntry.Plain("זה לא היועץ הקבוע. צריך לאשר את הבחירה."),
         "COUPLE_REQUEST_OPEN" to HeEntry.Plain("כבר יש בקשת קישור פתוחה."),
-        "COUPLE_REQUEST_CLOSED" to HeEntry.Plain("הבקשה כבר לא פתוחה."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "COUPLE_REQUEST_CLOSED" to HeEntry.Plain("הבקשה כבר לא פתוחה."),
         "COUPLE_REQUEST_ANSWERED" to HeEntry.Plain("כבר נשלחה תשובה לבקשה הזו."),
         "REQUEST_CLOSED" to HeEntry.Plain("הבקשה כבר לא פתוחה."),
         "MEDIA_NOT_UPLOADED" to HeEntry.Plain("הקובץ עדיין לא הועלה. כדאי להמתין לסיום ההעלאה ולנסות שוב."),

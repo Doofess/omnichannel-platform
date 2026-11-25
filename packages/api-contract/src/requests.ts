@@ -127,11 +127,14 @@ export const RecoveryBody = z
     member_id: ID.nullable(),
     staff_id: ID.nullable(),
     new_phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
-    id_checked: z.literal(true),
+    id_checked: z.boolean(),
     reason: z.string().trim().min(1).max(200),
   })
   .refine((b) => (b.member_id === null) !== (b.staff_id === null), {
     message: 'Name exactly one of member_id and staff_id.',
+  })
+  .refine((b) => b.member_id === null || b.id_checked, {
+    message: 'A member needs id_checked true.',
   });
 export type RecoveryBody = z.output<typeof RecoveryBody>;
 

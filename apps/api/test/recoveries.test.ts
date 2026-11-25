@@ -100,6 +100,56 @@ describe('POST /branches/:branch_id/recoveries', () => {
     expect(bad.body['code']).toBe('PHONE_INVALID');
   });
 
+  it('a staff number change without the tick is 409 ID_CHECK_REQUIRED when the person has signed in, and 201 when they never have', async () => {
+    const b = await seedBranch();
+    const manager = await seedStaffActor(b, 'manager', { write: true });
+    const signedIn = await seedStaffActor(b, 'trainer');
+    const refused = await recover(b, manager, 'manager', full({ staff_id: signedIn.staffId, id_checked: false }));
+    expect(refused.status, JSON.stringify(refused.body)).toBe(409);
+    expect(refused.body['code']).toBe('ID_CHECK_REQUIRED');
+    expect((await owner`select phone_e164 from app.staff_members where id = ${signedIn.staffId!}`)[0]!['phone_e164']).toBe(signedIn.phone);
+    expect((await owner`select state from app.session_access where id = ${signedIn.sessionId}`)[0]!['state']).toBe('valid');
+
+    const never = randomUUID();
+    await owner`insert into app.staff_members (id, organization_id, display_name, state, phone_e164) values (${never}, ${b.orgId}, ${'staff-' + never}, 'invited', ${randomPhone()})`;
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${never}, 'trainer', true, false)`;
+    const newPhone = randomPhone();
+    const ok = await recover(b, manager, 'manager', full({ staff_id: never, new_phone_e164: newPhone, id_checked: false }));
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    expect(ok.body['data']).toMatchObject({ state: 'completed', revoked_sessions: 0, revoked_devices: 0 });
+    expect((await owner`select phone_e164 from app.staff_members where id = ${never}`)[0]!['phone_e164']).toBe(newPhone);
+
+    // A member always needs the tick; the body is refused before the database.
+    const member = await seedMemberActor(b);
+    const memberRes = await recover(b, manager, 'manager', full({ member_id: member.memberId, id_checked: false }));
+    expect(memberRes.status).toBe(400);
+    expect(memberRes.body['code']).toBe('INVALID_REQUEST');
+  });
+
+  it("after a number change the staff member's session is refused", async () => {
+    const b = await seedBranch();
+    const manager = await seedStaffActor(b, 'manager', { write: true });
+    const trainer = await seedStaffActor(b, 'trainer');
+    const token = await tokenFor(trainer);
+    expect((await app.request('/api/v1/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(200);
+    const res = await recover(b, manager, 'manager', full({ staff_id: trainer.staffId }));
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect((await app.request('/api/v1/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+  });
+
+  it("after a number change the member's session is refused", async () => {
+    const b = await seedBranch();
+    const manager = await seedStaffActor(b, 'manager', { write: true });
+    const member = await seedMemberActor(b);
+    const token = await tokenFor(member);
+    expect((await app.request('/api/v1/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(200);
+    const res = await recover(b, manager, 'manager', full({ member_id: member.memberId }));
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect((await app.request('/api/v1/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+  });
+
   it('a fitness manager is STAFF_GRANT_REQUIRED (accounts.recover is not theirs)', async () => {
     const b = await seedBranch();
     const fitness = await seedStaffActor(b, 'fitness_manager', { write: true });
