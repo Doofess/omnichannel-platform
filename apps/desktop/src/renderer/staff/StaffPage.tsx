@@ -153,16 +153,14 @@ export function StaffPage({
             const body = (
               <>
                 <span className="st-main">
-                  <span className="st-name-row">
-                    <span className="st-name">
-                      <span className="st-num">{t('staff.number', { number: s.staff_number })}</span> {s.display_name}
-                      {own ? <span className="st-you"> {t('staff.you')}</span> : null}
-                      {isOff ? (
-                        <span className="st-off-tag" data-testid="staff-off-tag">
-                          {t('staff.access.offTag')}
-                        </span>
-                      ) : null}
-                    </span>
+                  <span className="st-name">
+                    <span className="st-num">{t('staff.number', { number: s.staff_number })}</span> {s.display_name}
+                    {own ? <span className="st-you"> {t('staff.you')}</span> : null}
+                    {isOff ? (
+                      <span className="st-off-tag" data-testid="staff-off-tag">
+                        {t('staff.access.offTag')}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="st-meta">
                     <RoleLine roles={sortRoles(s.roles)} word={(r) => tAbout(null, `account.role.${r}` as StringKey)} trailing={tenureLine} />
@@ -195,7 +193,7 @@ export function StaffPage({
                     className="st-row-head st-row-head-button"
                     data-testid="staff-row-head"
                     aria-expanded={isOpen}
-                    aria-controls={openSectionId}
+                    aria-controls={isOpen ? openSectionId : undefined}
                     onClick={() => setOpenId(isOpen ? null : s.staff_id)}
                   >
                     {body}

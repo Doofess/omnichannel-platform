@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -141,7 +142,15 @@ fun rememberStaffWindows(): StaffWindows = remember { StaffWindows() }
  * Tags: `staff-error`, `staff-retry`, `staff-access-error`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-names` (the names window, `edit-names-*`), `staff-roles`,
  * `staff-access-switch`, `staff-access-tag` (the list's own `staff-list` is the screen's).
  */
-fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: StaffWindows, ctx: StringContext, retry: () -> Unit, today: String) {
+fun LazyListScope.staffItems(
+    model: StaffListModel,
+    s: StaffListState,
+    windows: StaffWindows,
+    ctx: StringContext,
+    retry: () -> Unit,
+    today: String,
+    onPhotoExpired: () -> Unit,
+) {
     if (s.loaded && s.error == null) {
         item(key = "add", contentType = "button") {
             OmniButton(str(K.STAFF_ADD), onClick = { windows.opened = Opened(StaffMode.Add, null) }, modifier = Modifier.testTag("staff-add"), icon = AppIcons.Plus)
@@ -170,7 +179,7 @@ fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: 
             today = today,
             open = windows.expandedId == row.staff_id,
             onToggle = { windows.expandedId = if (windows.expandedId == row.staff_id) null else row.staff_id },
-            onPhotoExpired = { uiScope.launch { model.onMediaExpired() } },
+            onPhotoExpired = onPhotoExpired,
             canAccess = model.mayAccess(row), accessBusy = s.savingId == row.staff_id || windows.accessLoading,
             onAccess = { on ->
                 if (on) {
@@ -266,6 +275,7 @@ private fun StaffRowCard(
         tenureText(tenure(row.started_on, today)) { key, args -> Strings.t(key, ctx, args) }
     }
     // A row opens only when it has a control for this viewer; the other rows are plain until the staff card (S06) gives every row one.
+    // The same five as `StaffListModel.hasControl`, which closes an open row that lost them.
     val canOpen = canEditNames || canChange || canAccess || canRecover || canRevoke
     val photo = row.photo?.takeIf { it.content_type.value.startsWith("image/") }
     OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("staff-row-${row.staff_id}")) {
@@ -301,7 +311,8 @@ private fun StaffRowCard(
                     url = photo?.url,
                     smallUrl = photo?.small_url,
                     contentDescription = null,
-                    modifier = Modifier.size(48.dp).clip(CircleShape),
+                    // An inactive person's photo is dimmed with the text (D499), as on Windows.
+                    modifier = Modifier.size(48.dp).alpha(if (off) 0.6f else 1f).clip(CircleShape),
                     targetPx = 144,
                     fallback = { Avatar(row.display_name, 48.dp) },
                     onExpired = onPhotoExpired,

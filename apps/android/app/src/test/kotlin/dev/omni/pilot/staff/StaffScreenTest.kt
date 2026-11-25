@@ -726,6 +726,29 @@ class StaffScreenTest {
         assertTrue("initials stay when the picture cannot be read", within("staff-row-s2", "AC"))
     }
 
+    @Test fun `an open row whose person is promoted above the viewer closes, and is closed when they are back in reach`() {
+        val promoted = StaffFixtures.list(
+            StaffFixtures.row("s1", 3, "Dana Own", listOf("vice_manager")),
+            StaffFixtures.row("s2", 12, "Avi Cohen", listOf("area_manager")),
+            StaffFixtures.row("s9", 15, "Boss Man", listOf("manager", "trainer")),
+        )
+        fake.on("GET", STAFF, list, promoted, list)
+        val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))
+        rule.setOmni { StaffScreen(model, appScope(), true, {}) }
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        openRow("s2")
+        assertTrue(has("s2", "staff-row-open"))
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { model.load() }
+        // No control is left for a manager on an area manager's row, so the row has no head and no open section.
+        rule.waitUntil(5_000) { !has("s2", "staff-row-head") }
+        rule.waitForIdle()
+        assertFalse(has("s2", "staff-row-open"))
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { model.load() }
+        rule.waitUntil(5_000) { has("s2", "staff-row-head") }
+        rule.waitForIdle()
+        assertFalse("in reach again, still closed", has("s2", "staff-row-open"))
+    }
+
     @Test fun `Back closes the open row`() {
         fake.on("GET", STAFF, list)
         val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))

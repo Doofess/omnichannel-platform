@@ -892,7 +892,7 @@ Consequences (Claude analysis, not user decisions): D118 + D119 put real member 
   5. Tenure counts whole years and months from the start date to today in Asia/Jerusalem, rounded down (a start on the 31st completes a month only when that day exists or has passed). Under one month it reads "less than a month". A missing date or a date after today shows nothing.
   6. Tenure follows the last role on the same line, after the same separator.
   7. A row opens only when it has a control for this viewer; the other rows are not tappable until D512 gives every row a card.
-  8. One row is open at a time, and a person who leaves the list closes it. On the phone, Back closes the open row before it leaves the screen.
+  8. One row is open at a time, and a person who leaves the list, or who has no control left for the viewer, closes it. On the phone, Back closes the open row before it leaves the screen.
   9. In the open section the two pencils are word buttons with the words the pencils already carried for screen readers ("Edit details", "Change roles"); no new words.
   10. Photo size: 48 dp on the phone, 40 px on Windows; without a picture, the initials.
   11. The "not signed in yet" line stays on the row; D513 replaces it with the "unverified" marker.

@@ -210,6 +210,17 @@ describe('list', () => {
     expect(rowOf(host, 's1').querySelector('.avatar')!.textContent).toBe('MB');
   });
 
+  it('the head names the open section only while the section exists', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const head = () => tag(rowOf(host, 's2'), 'staff-row-head');
+    expect(head().hasAttribute('aria-controls')).toBe(false);
+    await openRow(host, 's2');
+    const id = head().getAttribute('aria-controls');
+    expect(id).not.toBeNull();
+    expect(host.querySelector(`#${CSS.escape(id!)}`)).toBe(tag(rowOf(host, 's2'), 'staff-row-open'));
+  });
+
   it("the row's head does not share the page header's class", async () => {
     const { host } = mount('manager');
     await ready(host);
