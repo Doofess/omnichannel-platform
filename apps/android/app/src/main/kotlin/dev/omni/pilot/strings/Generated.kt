@@ -843,6 +843,16 @@ object K {
     const val STAFF_STARTED_ON = "staff.startedOn"
     const val STAFF_STARTED_ON_MISSING = "staff.startedOnMissing"
     const val STAFF_STARTED_ON_INVALID = "staff.startedOnInvalid"
+    const val STAFF_TENURE_LABEL = "staff.tenure.label"
+    const val STAFF_TENURE_LESS_THAN_MONTH = "staff.tenure.lessThanMonth"
+    const val STAFF_TENURE_YEAR_ONE = "staff.tenure.yearOne"
+    const val STAFF_TENURE_YEAR_TWO = "staff.tenure.yearTwo"
+    const val STAFF_TENURE_YEARS = "staff.tenure.years"
+    const val STAFF_TENURE_MONTH_ONE = "staff.tenure.monthOne"
+    const val STAFF_TENURE_MONTH_TWO = "staff.tenure.monthTwo"
+    const val STAFF_TENURE_MONTHS = "staff.tenure.months"
+    const val STAFF_TENURE_BOTH = "staff.tenure.both"
+    const val STAFF_TENURE_BOTH_COUNT = "staff.tenure.bothCount"
     const val STAFF_ROLES = "staff.roles"
     const val STAFF_ROLES_REQUIRED = "staff.rolesRequired"
     const val STAFF_ROLE_LOCKED = "staff.roleLocked"
@@ -1813,6 +1823,16 @@ internal object CatalogEn {
         "staff.startedOn" to "Start date",
         "staff.startedOnMissing" to "Fill in the start date.",
         "staff.startedOnInvalid" to "The date must be between 1980 and one year from today.",
+        "staff.tenure.label" to "Tenure: {tenure}",
+        "staff.tenure.lessThanMonth" to "less than a month",
+        "staff.tenure.yearOne" to "1 year",
+        "staff.tenure.yearTwo" to "2 years",
+        "staff.tenure.years" to "{n} years",
+        "staff.tenure.monthOne" to "1 month",
+        "staff.tenure.monthTwo" to "2 months",
+        "staff.tenure.months" to "{n} months",
+        "staff.tenure.both" to "{years}, {months}",
+        "staff.tenure.bothCount" to "{years}, {months}",
         "staff.roles" to "Roles",
         "staff.rolesRequired" to "Choose at least one role.",
         "staff.roleLocked" to "Only a more senior role can change this.",
@@ -1847,6 +1867,9 @@ internal object CatalogEn {
         "purchases.packages" to "Packages",
         "purchases.workouts" to "Workouts",
         "purchases.amount" to "Amount (₪)",
+    )
+
+    private fun part11(): Map<String, String> = mapOf(
         "purchases.freeCounts" to "Free workouts: personal {personal} · couples {couples}",
         "purchases.empty" to "No purchases yet.",
         "purchases.freeItem" to "Free workout, {kind}",
@@ -1857,9 +1880,6 @@ internal object CatalogEn {
         "purchases.with" to "With {name}",
         "update.available" to "Update available",
         "update.confirmTitle" to "Update the app",
-    )
-
-    private fun part11(): Map<String, String> = mapOf(
         "update.confirmBody" to "Download version {version}, install it and restart the app? You'll be signed out.",
         "update.confirm" to "Update and restart",
         "update.downloading" to "Downloading the update… {percent}%",
@@ -2789,6 +2809,16 @@ internal object CatalogHe {
         "staff.startedOn" to HeEntry.Plain("תאריך תחילת עבודה"),
         "staff.startedOnMissing" to HeEntry.Plain("צריך למלא תאריך תחילת עבודה."),
         "staff.startedOnInvalid" to HeEntry.Plain("התאריך צריך להיות בין 1980 לשנה מהיום."),
+        "staff.tenure.label" to HeEntry.Plain("ותק: {tenure}"),
+        "staff.tenure.lessThanMonth" to HeEntry.Plain("פחות מחודש"),
+        "staff.tenure.yearOne" to HeEntry.Plain("שנה"),
+        "staff.tenure.yearTwo" to HeEntry.Plain("שנתיים"),
+        "staff.tenure.years" to HeEntry.Plain("{n} שנים"),
+        "staff.tenure.monthOne" to HeEntry.Plain("חודש"),
+        "staff.tenure.monthTwo" to HeEntry.Plain("חודשיים"),
+        "staff.tenure.months" to HeEntry.Plain("{n} חודשים"),
+        "staff.tenure.both" to HeEntry.Plain("{years} ו{months}"),
+        "staff.tenure.bothCount" to HeEntry.Plain("{years} ו-{months}"),
         "staff.roles" to HeEntry.Plain("תפקידים"),
         "staff.rolesRequired" to HeEntry.Plain("צריך לבחור לפחות תפקיד אחד."),
         "staff.roleLocked" to HeEntry.Plain("רק תפקיד בכיר יותר יכול לשנות את זה."),
@@ -2823,6 +2853,9 @@ internal object CatalogHe {
         "purchases.packages" to HeEntry.Plain("חבילות"),
         "purchases.workouts" to HeEntry.Plain("אימונים"),
         "purchases.amount" to HeEntry.Plain("סכום (₪)"),
+    )
+
+    private fun part11(): Map<String, HeEntry> = mapOf(
         "purchases.freeCounts" to HeEntry.Plain("אימוני מתנה: אישי {personal} · זוגי {couples}"),
         "purchases.empty" to HeEntry.Plain("אין רכישות עדיין."),
         "purchases.freeItem" to HeEntry.Plain("אימון מתנה, {kind}"),
@@ -2833,9 +2866,6 @@ internal object CatalogHe {
         "purchases.with" to HeEntry.Plain("יחד עם {name}"),
         "update.available" to HeEntry.Plain("יש עדכון זמין"),
         "update.confirmTitle" to HeEntry.Plain("עדכון האפליקציה"),
-    )
-
-    private fun part11(): Map<String, HeEntry> = mapOf(
         "update.confirmBody" to HeEntry.Plain("להוריד את גרסה {version}, להתקין אותה ולהפעיל מחדש את האפליקציה? החשבון יתנתק."),
         "update.confirm" to HeEntry.Plain("עדכון והפעלה מחדש"),
         "update.downloading" to HeEntry.Plain("הורדת העדכון… {percent}%"),
