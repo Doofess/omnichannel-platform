@@ -7964,3 +7964,31 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/role-icons`.
+
+## November 25, 2026 — Claude — Role icons: fixes after the whole-branch review
+
+**Changed**
+- Windows: `ui/ui.css` (`.role-word` takes its baseline from the word; `.role-word-wrap`), `ui/RoleWord.tsx` (`wrap`), `auth/Remembered.tsx` (the tile passes `wrap`), `branch/StaffCard.tsx` (role icons, missed in the first pass), `vitest.config.ts` (a test may read `ui.css` as text).
+- Phone: `ui/RoleIcons.kt` (`RoleLine` takes `merge`; equal measured spaces around the separator), `branch/TeamList.kt` and `onboarding/BranchChooserScreen.kt` (`merge = false`).
+- Tests: `roleWord.test.tsx`, `signin.test.tsx`, `branch.test.tsx`; `RoleWordTest`, `TeamListTest`, `BranchChooserScreenTest`, `RememberedCardTest`.
+- Docs: `DECISIONS.md` (D445 "Revised by D514"; the implementation note's items 6 to 10), `FRONTEND_PLAN.md` (the role icons bullet).
+
+**Decisions**
+- None by the user. The review (one fresh Opus reviewer, whole branch) found no Critical, three Important and four Minor remarks. Fixed: the Windows remembered tile cut off nine role words (the icon and word could not wrap in 88 px); on the phone a screen reader no longer read the roles as part of the team-list row and the branch-chooser row; the Windows staff card had no icons while the phone's had (D431). Two remarks graded Minor were fixed as well because every staff row showed them: Windows role words sat 4 px above their line, and the phone's separator had less space after it than before it. The D445 row now carries "Revised by D514", which the plan asked for.
+- Left as they are, Claude's rulings (the implementation note, items 7 to 10, and the plan's ledger): the tile's 2 px gap, the phone chip's tick beside the icon, the separator read alone by a screen reader, one very long word at the largest font size.
+- Correction to the entry above: its "Changed" list names the phone's staff card only; the Windows staff card is paired by this entry. Nothing else is left unpaired.
+
+**Verification**
+- Seen failing first: on Windows "the role word wraps inside the narrow tile" and "a role word wraps only when asked to" ("expected false to be true"), the three tests that read `ui.css` ("to match /align-items:\s*baseline/"), and "a staff card shows the role icons" ("expected [] to deeply equal [ 'trainer', 'consultant' ]"). On the phone "a tappable row reads the name, then each role word with its separator, as one stop" (the row read only the initial and the name), "a usable row reads the branch name, then each role with the bullet, as one stop" (only the branch name), and "a role line puts the same space before and after the separator".
+- Measured in headless Chromium with the app's own style sheets, right-to-left and left-to-right: the nine words fit the tile (88 of 88 px, two lines at most, the icon on the first line); a staff line is 20.25 px tall again (24.38 before) and the words sit level with the separators (4.13 px off before).
+- `pnpm typecheck`: exit 0. `pnpm test:desktop`: 118 files, 1914 passed. `bash scripts/android-gate.sh`: exit 0, 2966 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- Not run: the API and database suites (no server file changed; the local database stack is down). Nothing was run in a live app or with TalkBack on a device.
+
+**Open questions**
+- For the user to confirm: the implementation note's rulings (ten).
+
+**Next action**
+- Pull request, review, merge. Then S04 (D510).
+
+**Commit or PR**
+- Branch `feat/role-icons`.
