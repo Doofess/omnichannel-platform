@@ -180,10 +180,6 @@ class StaffListModel(
 
     private fun mayAct(row: StaffRow): Boolean = row.staff_id != acting.staffId && mayChange(row)
 
-    /** Whether [row] has any control for this viewer (S05): only such a row opens on the staff list. */
-    fun hasControl(row: StaffRow): Boolean =
-        mayEditNames(row) || mayChange(row) || mayAccess(row) || mayRecover(row) || mayRevokeSessions(row)
-
     /** The sign-out window over [row]. */
     fun revokeWindow(row: StaffRow): SessionsRevokeModel =
         SessionsRevokeModel(api, acting, AccountSubject.Staff(row.staff_id, row.display_name), onDone = {})

@@ -42,11 +42,11 @@ fun StaffScreen(
     val uiScope = rememberCoroutineScope()
     val windows = rememberStaffWindows()
     LaunchedEffect(model, ctx.lang) { model.load() }
-    // The open row follows its person by staff id: a person who left the list, or who has no control left for this viewer (a
-    // promotion above the viewer), closes it, and no other row takes its place. Back is then not held for a row that shows nothing.
+    // The open row follows its person by staff id: a person who left the list closes it, and no other row takes its place. Back is
+    // then not held for a row that shows nothing. A person promoted above the viewer stays open (read-only, no pencil).
     LaunchedEffect(s.rows, s.loaded) {
         val id = windows.expandedId
-        if (id != null && s.loaded && s.rows.none { it.staff_id == id && model.hasControl(it) }) windows.expandedId = null
+        if (id != null && s.loaded && s.rows.none { it.staff_id == id }) windows.expandedId = null
     }
     BackHandler(enabled = windows.expandedId != null) { windows.expandedId = null }
     LazyScreen(title = str(K.STAFF_TITLE), icon = AppIcons.UserCircleGear, modifier = modifier.testTag("staff"), spacing = 12.dp, listTag = "staff-list") {
