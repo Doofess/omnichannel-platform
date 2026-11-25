@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { connect, owner } from '../../../tests/integration/db/support/db.js';
+import type postgres from 'postgres';
+import { applyApiContext, connect, owner } from '../../../tests/integration/db/support/db.js';
 import { nextClientNumber, randomPhone, seedAuthSession, seedAuthUser, seedBranchIn, seedStaffActor, seedVerifiedActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { seedBookingWorld, type BookingWorld } from './support/booking.js';
 import { signToken, testApp, tokenFor } from './support/harness.js';
@@ -132,7 +133,7 @@ describe('GET /staff', () => {
     expect(numbers).toEqual([...numbers].sort((x, y) => x - y));
     for (const s of staff) {
       // name_he and name_en (L16) are present when the person has that name, so a row carries one or both
-      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['access', 'birth_date', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'roles', 'staff_id', 'staff_number', 'state', 'version']);
+      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['access', 'birth_date', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'roles', 'staff_id', 'staff_number', 'started_on', 'state', 'version']);
     }
   });
 
@@ -315,6 +316,146 @@ describe('POST /staff', () => {
     expect(await liveRoles(area.staffId!)).toEqual([]);
   });
 });
+
+describe('the start date when adding staff (D510)', () => {
+  const startedOf = async (id: string) =>
+    (await owner`select started_on::text as d from app.staff_members where id = ${id}`)[0]!['d'] as string | null;
+  const auditOf = async (id: string, action: string) =>
+    owner`select before_redacted, after_redacted from app.audit_log where subject_id = ${id} and action = ${action}`;
+
+  it('adding staff with started_on stores it and the answer carries it', async () => {
+    const res = await create(w.manager, 'manager', ['trainer'], { started_on: '2015-06-07' });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']['started_on']).toBe('2015-06-07');
+    expect(await startedOf(res.body['data']['staff_id'])).toBe('2015-06-07');
+  });
+
+  it('adding staff without started_on still works and the row carries null', async () => {
+    const res = await create(w.manager, 'manager', ['trainer']);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']['started_on']).toBeNull();
+    expect(await startedOf(res.body['data']['staff_id'])).toBeNull();
+  });
+
+  it('a date before 1980, more than a year ahead, or not a real date is DETAILS_INVALID and writes nothing (today is 2027-01-04)', async () => {
+    for (const bad of ['1979-12-31', '2028-01-05', '2026-02-30']) {
+      const phone = randomPhone();
+      expectProblem(await create(w.manager, 'manager', ['trainer'], { phone_e164: phone, started_on: bad }), 400, 'DETAILS_INVALID');
+      expect(await staffCount(phone), bad).toBe(0);
+    }
+    // an existing person is not touched either
+    const person = await invitedTrainer();
+    expectProblem(await create(w.manager, 'manager', ['consultant'], { phone_e164: person['phone_e164'], started_on: '1979-12-31' }), 400, 'DETAILS_INVALID');
+    expect(await liveRoles(person['staff_id'])).toEqual(['trainer']);
+    // the edges are accepted
+    expect((await create(w.manager, 'manager', ['trainer'], { started_on: '1980-01-01' })).status).toBe(201);
+    expect((await create(w.manager, 'manager', ['trainer'], { started_on: '2028-01-04' })).status).toBe(201);
+  });
+
+  it('a phone that already is staff keeps a date that is set, and a blank one is filled in', async () => {
+    const set = await create(w.manager, 'manager', ['trainer'], { started_on: '2015-06-07' });
+    const id = set.body['data']['staff_id'] as string;
+    const again = await create(w.manager, 'manager', ['consultant'], { phone_e164: set.body['data']['phone_e164'], started_on: '2020-01-01' });
+    expect(again.status, JSON.stringify(again.body)).toBe(200);
+    expect(again.body['data']['started_on']).toBe('2015-06-07');
+    expect(await startedOf(id)).toBe('2015-06-07');
+    // the same roles again with another date: the early-return path keeps it too
+    const same = await create(w.manager, 'manager', ['consultant'], { phone_e164: set.body['data']['phone_e164'], started_on: '2021-01-01' });
+    expect(same.body['data']['started_on']).toBe('2015-06-07');
+    expect(await auditOf(id, 'staff.details')).toHaveLength(1); // only the one written when it was created
+
+    const blank = await invitedTrainer();
+    expect(blank['started_on']).toBeNull();
+    const filled = await create(w.manager, 'manager', ['consultant'], { phone_e164: blank['phone_e164'], started_on: '2019-09-09' });
+    expect(filled.status, JSON.stringify(filled.body)).toBe(200);
+    expect(filled.body['data']['started_on']).toBe('2019-09-09');
+    expect(await startedOf(blank['staff_id'])).toBe('2019-09-09');
+    expect((await auditRows(blank['staff_id'])).map((r) => r['action']).sort()).toEqual(['staff.create', 'staff.details', 'staff.roles']);
+  });
+
+  it('a phone that already holds the roles here has a blank date filled in (the early-return path)', async () => {
+    const blank = await invitedTrainer();
+    const filled = await create(w.manager, 'manager', ['trainer'], { phone_e164: blank['phone_e164'], started_on: '2019-09-09' });
+    expect(filled.status, JSON.stringify(filled.body)).toBe(200);
+    expect(filled.body['data']['started_on']).toBe('2019-09-09');
+    expect(await startedOf(blank['staff_id'])).toBe('2019-09-09');
+    expect((await auditRows(blank['staff_id'])).map((r) => r['action']).sort()).toEqual(['staff.create', 'staff.details']);
+    // nothing sent: nothing filled, nothing written
+    const none = await invitedTrainer();
+    const same = await create(w.manager, 'manager', ['trainer'], { phone_e164: none['phone_e164'] });
+    expect(same.body['data']).toEqual(none);
+  });
+
+  it('a person from another branch of the organization gets the date filled in too', async () => {
+    const first = await create(manager2, 'manager', ['receptionist'], {}, { branch: b2 });
+    const res = await create(w.manager, 'manager', ['trainer'], { phone_e164: first.body['data']['phone_e164'], started_on: '2018-03-04' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['started_on']).toBe('2018-03-04');
+  });
+
+  it('the staff.create and staff.roles rows hold no start date; a staff.details row holds it (before null, after the date)', async () => {
+    const res = await create(w.manager, 'manager', ['trainer'], { started_on: '2015-06-07' });
+    const id = res.body['data']['staff_id'] as string;
+    const rows = await auditRows(id);
+    expect(rows.map((r) => r['action']).sort()).toEqual(['staff.create', 'staff.details']);
+    expect(rows.find((r) => r['action'] === 'staff.details')!['operation_id']).toBe(rows.find((r) => r['action'] === 'staff.create')!['operation_id']);
+    for (const r of await auditOf(id, 'staff.create')) {
+      expect(JSON.stringify([r['before_redacted'], r['after_redacted']])).not.toContain('started_on');
+      expect(JSON.stringify([r['before_redacted'], r['after_redacted']])).not.toContain('2015-06-07');
+    }
+    const [details] = await auditOf(id, 'staff.details');
+    expect(details).toMatchObject({ before_redacted: { started_on: null }, after_redacted: { started_on: '2015-06-07' } });
+    // an add of roles to an existing person writes a staff.roles row without the date
+    const more = await create(w.manager, 'manager', ['consultant'], { phone_e164: res.body['data']['phone_e164'], started_on: '2020-01-01' });
+    expect(more.status).toBe(200);
+    const roleRows = await auditOf(id, 'staff.roles');
+    expect(roleRows).toHaveLength(1);
+    for (const r of roleRows) expect(JSON.stringify(r)).not.toContain('started_on');
+  });
+
+  it('a fitness manager reads the audit rows of the branch with no start date in them', async () => {
+    const res = await create(w.manager, 'manager', ['trainer'], { started_on: '2011-11-11' });
+    const id = res.body['data']['staff_id'] as string;
+    const seen = await asFitnessReadsAudit(id);
+    expect(seen.map((r) => r['action'])).toEqual(['staff.create']);
+    expect(JSON.stringify(seen)).not.toContain('2011-11-11');
+  });
+
+  it('a fitness manager, who holds no staff.admin, cannot list staff, so no row of theirs carries a start date', async () => {
+    await create(w.manager, 'manager', ['trainer'], { started_on: '2011-11-11' });
+    const res = await send('GET', fitness, 'fitness_manager', 'staff');
+    expectProblem(res, 403, 'FORBIDDEN');
+    expect(JSON.stringify(res.body)).not.toContain('2011-11-11');
+  });
+
+  it('replaying an idempotency key answers the same row and writes nothing twice', async () => {
+    const key = randomUUID();
+    const phone = randomPhone();
+    const first = await create(w.manager, 'manager', ['trainer'], { phone_e164: phone, started_on: '2015-06-07' }, { key });
+    const second = await create(w.manager, 'manager', ['trainer'], { phone_e164: phone, started_on: '2015-06-07' }, { key });
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(second.body['data']).toEqual(first.body['data']);
+    expect(second.body['data']['started_on']).toBe('2015-06-07');
+    expect(await staffCount(phone)).toBe(1);
+    expect((await auditRows(first.body['data']['staff_id'])).map((r) => r['action']).sort()).toEqual(['staff.create', 'staff.details']);
+  });
+});
+
+/** The staff audit rows of a subject as the fitness manager's database role sees them (the SELECT policy of audit_log). */
+async function asFitnessReadsAudit(subjectId: string): Promise<Json[]> {
+  const c = connect();
+  try {
+    await c`begin`;
+    await c`set local role app_api`;
+    await applyApiContext(c as unknown as postgres.TransactionSql, { orgId: w.b.orgId, branchId: w.b.branchId, actor: fitness });
+    const rows = await c`select action, before_redacted, after_redacted from app.audit_log where subject_id = ${subjectId} order by created_at, id`;
+    await c`rollback`;
+    return rows.map((r) => ({ ...r }));
+  } finally {
+    await c.end({ timeout: 5 });
+  }
+}
 
 describe('POST /staff/{id}/roles', () => {
   it('adds and removes roles in one call, bumps the version once, revokes without deleting', async () => {

@@ -19,4 +19,5 @@ data class StaffRow(
     val email: String? = null,
     val home_address: HomeAddress? = null,
     val access: StaffRowAccess? = null,
+    val started_on: String? = null,
 )

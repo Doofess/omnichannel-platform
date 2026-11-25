@@ -36,6 +36,25 @@ export function isBirthDate(s: string, today: string): boolean {
   return s >= BIRTH_DATE_MIN && s <= today;
 }
 
+/** The earliest start date in the chain a staff member can have (D510). */
+export const START_DATE_MIN = '1980-01-01';
+
+/** The same day one year later; 29 February gives 28 February. `today` is a real `YYYY-MM-DD` date. */
+export function latestStartDate(today: string): string {
+  const t = parseDate(today);
+  if (t === null) throw new Error('latestStartDate needs a YYYY-MM-DD date');
+  const y = t.y + 1;
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const d = t.m === 2 && t.d === 29 && !leap ? 28 : t.d;
+  return `${String(y).padStart(4, '0')}-${String(t.m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** A real calendar date from 1980-01-01 to one year after `today`, inclusive (D510 allows a future start; the limit catches a mistyped year). */
+export function isStartDate(s: string, today: string): boolean {
+  if (parseDate(s) === null) return false;
+  return s >= START_DATE_MIN && s <= latestStartDate(today);
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function isEmail(s: string): boolean {

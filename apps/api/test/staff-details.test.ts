@@ -175,6 +175,95 @@ describe('PATCH staff/:id/details', () => {
   });
 });
 
+describe('the start date in a details write (D510)', () => {
+  const startedOf = async (id: string) =>
+    (await owner`select started_on::text as d from app.staff_members where id = ${id}`)[0]!['d'] as string | null;
+  const base = async (id: string) => ({ gender: 'female', birth_date: BIRTH, expected_version: await versionOf(id) });
+
+  it('a write with started_on sets it, changes it, and null clears it; the answer and the audit rows carry it', async () => {
+    const s = await person();
+    expect(await startedOf(s.staffId)).toBeNull();
+    const set = await patchDetails(w.manager, 'manager', s.staffId, { ...(await base(s.staffId)), started_on: '2015-06-07' });
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    expect(set.body['data']['started_on']).toBe('2015-06-07');
+    expect(await startedOf(s.staffId)).toBe('2015-06-07');
+    const changed = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'female', birth_date: BIRTH, started_on: '2020-01-01', expected_version: set.body['data']['version'] });
+    expect(changed.body['data']['started_on']).toBe('2020-01-01');
+    const cleared = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'female', birth_date: BIRTH, started_on: null, expected_version: changed.body['data']['version'] });
+    expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
+    expect(await startedOf(s.staffId)).toBeNull();
+    expect(cleared.body['data']['started_on'] ?? null).toBeNull();
+    const rows = await detailsAudit(s.staffId);
+    expect(rows).toHaveLength(3);
+    const images = rows.map((r) => [r['before_redacted']['started_on'], r['after_redacted']['started_on']]);
+    expect(images).toContainEqual([null, '2015-06-07']);
+    expect(images).toContainEqual(['2015-06-07', '2020-01-01']);
+    expect(images).toContainEqual(['2020-01-01', null]);
+  });
+
+  it('a write without started_on leaves it alone and keeps it out of the audit images', async () => {
+    const s = await person();
+    await owner`update app.staff_members set started_on = '2015-06-07' where id = ${s.staffId}`;
+    const res = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: BIRTH, expected_version: await versionOf(s.staffId) });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['started_on']).toBe('2015-06-07');
+    expect(await startedOf(s.staffId)).toBe('2015-06-07');
+    const [row] = await detailsAudit(s.staffId);
+    expect(row!['before_redacted']).not.toHaveProperty('started_on');
+    expect(row!['after_redacted']).not.toHaveProperty('started_on');
+  });
+
+  it('the same date again changes nothing and writes no audit row', async () => {
+    const s = await person();
+    await owner`update app.staff_members set started_on = '2015-06-07' where id = ${s.staffId}`;
+    const version = await versionOf(s.staffId);
+    const res = await patchDetails(w.manager, 'manager', s.staffId, { ...(await base(s.staffId)), started_on: '2015-06-07' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await versionOf(s.staffId)).toBe(version);
+    expect(await detailsAudit(s.staffId)).toHaveLength(0);
+  });
+
+  it('an invalid started_on is 400 DETAILS_INVALID and writes nothing (today is 2027-01-04)', async () => {
+    const s = await person();
+    for (const bad of ['1979-12-31', '2028-01-05', '2027-02-30', 'soon', '2020-1-1']) {
+      expectProblem(
+        await patchDetails(w.manager, 'manager', s.staffId, { ...(await base(s.staffId)), started_on: bad }),
+        400,
+        'DETAILS_INVALID',
+      );
+    }
+    expect(await startedOf(s.staffId)).toBeNull();
+    expect(await detailsAudit(s.staffId)).toHaveLength(0);
+    // the edges are accepted: the first day, and one year after today
+    for (const ok of ['1980-01-01', '2028-01-04']) {
+      const res = await patchDetails(w.manager, 'manager', s.staffId, { ...(await base(s.staffId)), started_on: ok });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(await startedOf(s.staffId)).toBe(ok);
+    }
+  });
+
+  it("a start-date-only edit writes only that column: the gender, the birth date and the account's form of address stay", async () => {
+    const s = await person();
+    await owner`update app.app_accounts set form_of_address = 'masculine' where id = ${s.accountId}`; // the record says female
+    const version = await versionOf(s.staffId);
+    const res = await patchDetails(w.manager, 'manager', s.staffId, { ...(await base(s.staffId)), started_on: '2015-06-07' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await versionOf(s.staffId)).toBeGreaterThan(version);
+    expect(await stored(s.staffId)).toMatchObject({ gender: 'female', birth_date: BIRTH, email: EMAIL, ...STORED_ADDRESS });
+    expect((await owner`select form_of_address from app.app_accounts where id = ${s.accountId}`)[0]!['form_of_address']).toBe('masculine');
+  });
+
+  it('a fitness manager cannot write it (403) and the date stays', async () => {
+    const s = await person();
+    expectProblem(
+      await patchDetails(fitness, 'fitness_manager', s.staffId, { ...(await base(s.staffId)), started_on: '2015-06-07' }),
+      403,
+      'FORBIDDEN',
+    );
+    expect(await startedOf(s.staffId)).toBeNull();
+  });
+});
+
 describe('lock order and the columns a details edit writes (issue #164)', () => {
   const formOf = async (accountId: string) =>
     (await owner`select form_of_address from app.app_accounts where id = ${accountId}`)[0]!['form_of_address'];

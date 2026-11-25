@@ -11,4 +11,5 @@ data class CreateStaffBody(
     val name_he: String? = null,
     val name_en: String? = null,
     val move_client: Boolean? = null,
+    val started_on: String? = null,
 )

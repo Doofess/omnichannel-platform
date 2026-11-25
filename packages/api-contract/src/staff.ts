@@ -51,6 +51,12 @@ export const StaffRow = z.object({
    * so that an older server still parses, and read as `on` when absent.
    */
   access: z.union([z.enum(STAFF_ACCESS), z.string()]).optional(),
+  /**
+   * D510: the date (`YYYY-MM-DD`) the person started working in the chain, kept once for the organization. Like the details
+   * above, only this list (staff.admin) carries it; null while a manager has not filled it in. Last so that the generated
+   * Kotlin constructor keeps its order; optional so that an older server still parses.
+   */
+  started_on: z.string().nullable().optional(),
 });
 export type StaffRow = z.output<typeof StaffRow>;
 
@@ -80,6 +86,13 @@ export const CreateStaffBody = z.strictObject({
    * partner is 409 CLIENT_LINKED_TO_PARTNER with or without it; the couple link is removed first.
    */
   move_client: z.boolean().optional(),
+  /**
+   * D510: the date the person started working in the chain, `YYYY-MM-DD`, from 1980-01-01 to one year after today in
+   * Asia/Jerusalem, else DETAILS_INVALID (checked by hand). The apps' Add windows require it; the contract keeps it optional so
+   * that the operator's import and older callers keep working. A phone that already is staff never has a date that is set
+   * changed by this call; a blank one is filled in.
+   */
+  started_on: z.string().optional(),
 });
 export type CreateStaffBody = z.output<typeof CreateStaffBody>;
 
@@ -127,6 +140,11 @@ export const UpdateStaffDetailsBody = z.strictObject({
   gender: Gender.nullable(),
   birth_date: z.string().nullable(),
   expected_version: z.number().int().min(1),
+  /**
+   * D510: absent leaves the start date alone, null clears it, a string sets it (a real date from 1980-01-01 to one year
+   * after today in Asia/Jerusalem, else DETAILS_INVALID). Last so that the generated Kotlin constructor keeps its order.
+   */
+  started_on: z.string().nullable().optional(),
 });
 export type UpdateStaffDetailsBody = z.output<typeof UpdateStaffDetailsBody>;
 
