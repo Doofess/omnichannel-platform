@@ -34,7 +34,7 @@ class AuthRepositoryTest {
     private lateinit var store: SessionStore
     private lateinit var scope: CoroutineScope
     private lateinit var repo: AuthRepository
-    private var signedOutCallbacks = 0
+    @Volatile private var signedOutCallbacks = 0
 
     @Before fun setUp() {
         server = MockWebServer()
@@ -291,7 +291,8 @@ class AuthRepositoryTest {
     /** The sign-out call of a branch sign-out runs on the IO dispatcher: a test that drove it through [AuthRepository.onProblem] waits for its end. */
     private fun waitForLocalSignOut(what: String) {
         val until = System.nanoTime() + 5_000_000_000L
-        while (!gateway.calls.contains("signOutLocal") && System.nanoTime() < until) Thread.sleep(10)
+        // The sign-out callbacks run right after the gateway call, so wait for them too (a slow machine read the count in between).
+        while ((!gateway.calls.contains("signOutLocal") || signedOutCallbacks == 0) && System.nanoTime() < until) Thread.sleep(10)
         assertTrue(what, gateway.calls.contains("signOutLocal"))
     }
 
@@ -396,6 +397,64 @@ class AuthRepositoryTest {
         } catch (p: dev.omni.pilot.api.ApiProblem) {
             assertEquals(7L, p.sessionStamp)
         }
+    }
+
+    @Test fun `a branch-ended handler returning true keeps the session for STAFF_ACCESS_OFF, MEMBER_NOW_STAFF and BRANCH_SIGNED_OUT`() {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        val seen = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>()
+        repo.setBranchEnded { code, stamp ->
+            seen += code to stamp
+            true
+        }
+        val codes = listOf("STAFF_ACCESS_OFF", "MEMBER_NOW_STAFF", "BRANCH_SIGNED_OUT")
+        for (code in codes) repo.onProblem(dev.omni.pilot.api.ApiProblem(403, code, sessionStamp = 5L))
+        Thread.sleep(200)
+        assertEquals(codes.map { it to 5L }, seen.toList())
+        assertEquals(SessionStatus.Authenticated("u1"), gateway.status.value)
+        assertFalse(repo.sessionEnded.value)
+        assertFalse(repo.branchSignedOut.value)
+        assertTrue(gateway.calls.isEmpty())
+        assertEquals(0, signedOutCallbacks)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun `false ends it as before`() {
+        val seen = java.util.concurrent.CopyOnWriteArrayList<String>()
+        repo.setBranchEnded { code, _ ->
+            seen += code
+            false
+        }
+        // The access-off and now-staff ends: the session ends with their reasons.
+        for ((code, reason) in listOf("STAFF_ACCESS_OFF" to SessionEndReason.AccessOff, "MEMBER_NOW_STAFF" to SessionEndReason.NowStaff)) {
+            gateway.calls.clear()
+            gateway.status.value = SessionStatus.Authenticated("u1")
+            repo.consumeSessionEnded()
+            repo.onProblem(dev.omni.pilot.api.ApiProblem(403, code))
+            waitForLocalSignOut("$code never ended the session")
+            assertTrue(repo.sessionEnded.value)
+            assertEquals(reason, repo.endReason.value)
+            assertEquals(SessionStatus.NotAuthenticated, gateway.status.value)
+        }
+        // The manager's sign-out of the branch: the person's own sign-out path, with its flag.
+        gateway.calls.clear()
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.consumeSessionEnded()
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"signed_out":true},"request_id":"r"}""").build())
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(403, "BRANCH_SIGNED_OUT"))
+        waitForLocalSignOut("BRANCH_SIGNED_OUT never ended the session")
+        assertTrue(repo.branchSignedOut.value)
+        assertFalse(repo.sessionEnded.value)
+        assertEquals(listOf("STAFF_ACCESS_OFF", "MEMBER_NOW_STAFF", "BRANCH_SIGNED_OUT"), seen.toList())
+    }
+
+    @Test fun `adoptVerified runs the session-adopted callbacks`() = runBlocking {
+        val order = mutableListOf<String>()
+        repo.addOnSessionAdopted { order += "first:${gateway.calls}" }
+        repo.addOnSessionAdopted { throw IllegalStateException("one failing hook must not stop the next") }
+        repo.addOnSessionAdopted { order += "last" }
+        repo.adoptVerified(SessionTokens(access_token = "acc", refresh_token = "ref", expires_in = 3600))
+        // They run at the end of adoptVerified: after the gateway imported the session.
+        assertEquals(listOf("first:[import:acc:ref]", "last"), order)
     }
 
     @Test fun `MEMBER_NOW_STAFF ends the session with the now-staff reason and the notice is consumed back to revoked`() {

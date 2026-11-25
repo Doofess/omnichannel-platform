@@ -31,6 +31,7 @@ function services() {
     pinSignIn: vi.fn(async () => ok),
     setPin: vi.fn(async () => ok),
     changePin: vi.fn(async () => ok),
+    chooseBranch: vi.fn(async () => ok),
     stay: vi.fn(),
     touch: vi.fn(),
   };
@@ -74,7 +75,7 @@ describe('bridge ipc', () => {
   it('registers a handler for every channel except the window and event ones', () => {
     const registered = [...handlers.keys()].sort();
     const expected = Object.values(CHANNELS)
-      .filter((c) => !c.startsWith('desktop:window:') && c !== CHANNELS.authSessionEnded && c !== CHANNELS.idleWarning && c !== CHANNELS.inboxOpen && c !== CHANNELS.updateChanged)
+      .filter((c) => !c.startsWith('desktop:window:') && c !== CHANNELS.authSessionEnded && c !== CHANNELS.idleWarning && c !== CHANNELS.inboxOpen && c !== CHANNELS.updateChanged && c !== CHANNELS.branchEnded)
       .sort();
     expect(registered).toEqual(expected);
   });
@@ -313,5 +314,21 @@ describe('bridge ipc', () => {
 
   it('answers the unread count from the inbox service', async () => {
     expect(await invoke(CHANNELS.inboxUnreadCount, trusted)).toEqual({ ok: true, data: 3 });
+  });
+
+  it('branch.choose reaches auth.chooseBranch', async () => {
+    expect(await invoke(CHANNELS.branchChoose, trusted, 'branch-b')).toEqual(ok);
+    expect(s.auth.chooseBranch).toHaveBeenCalledWith('branch-b');
+    for (const bad of [undefined, 5, '', 'x'.repeat(5000), { id: 'b' }]) {
+      expect(await invoke(CHANNELS.branchChoose, trusted, bad)).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_REQUEST' } });
+    }
+    expect(s.auth.chooseBranch).toHaveBeenCalledTimes(1);
+  });
+
+  it('branchEnded is forwarded to the window', () => {
+    // main sends it to the window (index.ts, like sessionEnded); nobody can invoke it, so it has no handler here.
+    expect(CHANNELS.branchEnded).toBe('desktop:branch:ended');
+    expect(handlers.has(CHANNELS.branchEnded)).toBe(false);
+    expect(handlers.has(CHANNELS.branchChoose)).toBe(true);
   });
 });

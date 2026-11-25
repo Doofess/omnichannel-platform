@@ -91,11 +91,146 @@ describe('inbox poller', () => {
 describe('inbox service', () => {
   it('signing out dismisses the toasts of the signed-out user', () => {
     const closeToasts = vi.fn();
-    const inbox = createInboxService({ getClient: () => null, branchId: 'b1', show: () => {}, closeToasts });
+    const inbox = createInboxService({ getClient: () => null, branchId: () => 'b1', show: () => {}, closeToasts });
     inbox.signedIn();
     expect(closeToasts).not.toHaveBeenCalled();
     inbox.signedOut();
     expect(closeToasts).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('inbox service and the chosen branch', () => {
+  const me = { language: 'en', branches: [
+    { branch_id: 'b1', admission: 'admitted', staff_roles: ['trainer'] },
+    { branch_id: 'b2', admission: 'admitted', staff_roles: ['manager'] },
+  ] };
+  function setup(initial: string | null) {
+    let branch = initial;
+    let now = new Date('2026-10-28T10:00:00.000Z');
+    const notifications = vi.fn(async (_b: string, _r: string, _q?: unknown) => ({ data: [item(1)], page: { has_more: false } }));
+    const client = { me: vi.fn(async () => me), notifications };
+    const shown: Toast[] = [];
+    const closeToasts = vi.fn();
+    const inbox = createInboxService({
+      getClient: () => client as never,
+      branchId: () => branch,
+      show: (t) => shown.push(t),
+      closeToasts,
+      intervalMs: 1000,
+      now: () => now,
+    });
+    return { inbox, notifications, client, shown, closeToasts, choose: (b: string | null) => void (branch = b), setNow: (iso: string) => void (now = new Date(iso)) };
+  }
+
+  it('nothing is polled before a branch is chosen', async () => {
+    const t = setup(null);
+    t.inbox.signedIn();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(t.notifications).not.toHaveBeenCalled();
+    expect(t.client.me).not.toHaveBeenCalled();
+    expect(t.shown).toEqual([]);
+    expect(await t.inbox.unreadCount()).toEqual({ ok: true, data: 0 });
+    expect(t.notifications).not.toHaveBeenCalled();
+    t.inbox.signedOut();
+  });
+
+  it('polls only the chosen branch', async () => {
+    const t = setup('b1');
+    t.inbox.signedIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications.mock.calls.map((c) => [c[0], c[1]])).toEqual([['b1', 'trainer']]);
+    expect(await t.inbox.unreadCount()).toEqual({ ok: true, data: 1 });
+    expect(t.notifications.mock.calls.at(-1)?.[0]).toBe('b1');
+    t.choose('b2');
+    t.inbox.branchChosen();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications.mock.calls.at(-1)?.slice(0, 2)).toEqual(['b2', 'manager']);
+    expect(t.notifications.mock.calls.every((c) => c[0] === 'b1' || c[0] === 'b2')).toBe(true);
+    t.inbox.signedOut();
+  });
+
+  it('branchChosen restarts the poller from now: earlier items of the new branch are not toasted', async () => {
+    const t = setup(null);
+    t.inbox.signedIn();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(t.notifications).not.toHaveBeenCalled();
+    t.setNow('2026-10-28T10:30:00.000Z');
+    t.choose('b2');
+    t.inbox.branchChosen();
+    await vi.advanceTimersByTimeAsync(1000);
+    // The first read asks only for what is newer than the moment of the choice.
+    expect(t.notifications.mock.calls[0]?.[2]).toMatchObject({ since: '2026-10-28T10:30:00.000Z' });
+    t.inbox.signedOut();
+  });
+
+  it('a branch chosen but not yet announced is not polled before branchChosen restarts the poller', async () => {
+    const t = setup('b1');
+    t.inbox.signedIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications).toHaveBeenCalledTimes(1);
+    // The choice is made (the tile is still being written): ticks in between must not read b2 from the old cursor.
+    t.choose('b2');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(t.notifications.mock.calls.some((c) => c[0] === 'b2')).toBe(false);
+    t.inbox.branchChosen();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications.mock.calls.at(-1)?.[0]).toBe('b2');
+    t.inbox.signedOut();
+  });
+
+  it('choosing the same branch again keeps the poller going from where it was, and its toasts', async () => {
+    const t = setup('b1');
+    t.inbox.signedIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications).toHaveBeenCalledTimes(1);
+    // Continue on the same branch in the chooser opened from Settings: what came in since the last read is still announced.
+    t.setNow('2026-10-28T10:30:00.000Z');
+    t.inbox.branchChosen();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications).toHaveBeenCalledTimes(2);
+    expect((t.notifications.mock.calls[1]?.[2] as { since?: string }).since).not.toBe('2026-10-28T10:30:00.000Z');
+    expect(t.closeToasts).not.toHaveBeenCalled();
+    t.inbox.signedOut();
+  });
+
+  it('a switch to another branch closes the toasts of the branch left', async () => {
+    const t = setup('b1');
+    t.inbox.signedIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.closeToasts).not.toHaveBeenCalled();
+    t.choose('b2');
+    t.inbox.branchChosen();
+    expect(t.closeToasts).toHaveBeenCalledTimes(1);
+    t.inbox.signedOut();
+  });
+
+  it('the same branch chosen again after it ended starts the poller again', async () => {
+    const t = setup('b1');
+    t.inbox.signedIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications).toHaveBeenCalledTimes(1);
+    // The branch ends (access off): the main process leaves it and stops the poller. Access comes back and the person picks it again.
+    t.choose(null);
+    t.inbox.signedOut();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(t.notifications).toHaveBeenCalledTimes(1);
+    t.setNow('2026-10-28T10:30:00.000Z');
+    t.choose('b1');
+    t.inbox.branchChosen();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.notifications).toHaveBeenCalledTimes(2);
+    expect(t.notifications.mock.calls[1]?.[2]).toMatchObject({ since: '2026-10-28T10:30:00.000Z' });
+    t.inbox.signedOut();
+  });
+
+  it('leaving the branch stops the poll and the count reads 0', async () => {
+    const t = setup('b1');
+    t.inbox.signedIn();
+    t.choose(null);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(t.notifications).not.toHaveBeenCalled();
+    expect(await t.inbox.unreadCount()).toEqual({ ok: true, data: 0 });
+    t.inbox.signedOut();
   });
 });
 

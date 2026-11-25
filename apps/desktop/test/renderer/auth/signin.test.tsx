@@ -159,6 +159,13 @@ describe('sign-in', () => {
       expect(roleOf(host)?.textContent).toBe('Trainer');
     });
 
+    it('a tile shows the role last used at its last-used branch', async () => {
+      window.localStorage.setItem('omni.actingRole.acc-dana.b1', 'manager');
+      window.localStorage.setItem('omni.actingRole.acc-dana.b2', 'trainer');
+      const { host } = await mount([{ ...staff, lastBranchId: 'b2' }]);
+      expect(roleOf(host)?.textContent).toBe('Trainer');
+    });
+
     it('a stored role no longer held gives the highest', async () => {
       window.localStorage.setItem('omni.actingRole.acc-dana', 'consultant');
       const { host } = await mount([staff]);

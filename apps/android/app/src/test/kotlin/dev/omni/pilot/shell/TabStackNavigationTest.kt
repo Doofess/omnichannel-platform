@@ -113,7 +113,7 @@ class TabStackNavigationTest {
             api = fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
             pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = e.scope, clock = { 0L },
         )
-        runBlocking { s.prefs.setActingRole(acting) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", acting) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-appointments") }
         return s
@@ -600,7 +600,7 @@ class TabStackNavigationTest {
     @Test fun `a new acting role returns to Home from an appointment opened there`() {
         val s = staff("manager", "trainer", acting = ActingRole.trainer)
         openNextFromHome()
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         rule.waitUntil(5_000) { exists("home") }
         assertTrue(!exists("appointment-detail"))
     }
@@ -611,7 +611,7 @@ class TabStackNavigationTest {
         openNextFromHome()
         tab("settings")
         rule.waitUntil(5_000) { exists("sign-out") }
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         rule.waitForIdle()
         tab("home")
         rule.waitUntil(5_000) { exists("home") }
@@ -635,7 +635,7 @@ class TabStackNavigationTest {
         openNoticeAppointment()
         tab("settings")
         rule.waitUntil(5_000) { exists("sign-out") }
-        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitForIdle()
         tab("inbox")
         rule.waitUntil(5_000) { exists("inbox-list") }

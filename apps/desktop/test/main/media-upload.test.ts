@@ -61,12 +61,13 @@ function setup(over: {
       })),
   );
   let signedIn = over.signedIn ?? true;
+  let branchNow = BRANCH;
   const read = vi.fn(async () => over.file ?? bytesOf(JPEG, 100));
   const stat = vi.fn(async () => over.fileSize ?? (over.file ?? bytesOf(JPEG, 100)).byteLength);
   const pickFile = vi.fn(async () => (over.picked === undefined ? 'C:\\pics\\a.jpg' : over.picked));
   const media = createMediaUpload({
     storageOrigin: ORIGIN,
-    branchId: BRANCH,
+    branchId: () => branchNow,
     fetch: fetch as unknown as typeof globalThis.fetch,
     getClient: () => (signedIn ? ({ reserveUpload } as never) : null),
     pickFile,
@@ -88,6 +89,7 @@ function setup(over: {
       media.clear();
     },
     signIn: () => void (signedIn = true),
+    setBranch: (id: string) => void (branchNow = id),
   };
 }
 
@@ -240,6 +242,18 @@ describe('media upload: the dialog', () => {
 });
 
 describe('media upload: uploading', () => {
+  it('reserves at the chosen branch', async () => {
+    const OTHER = '00000000-0000-4000-8000-000000000002';
+    const s = setup({ size: () => 4321 });
+    const c = await chosen(s.media.fromBytes('photo', bytesOf(PNG, 9000)));
+    expect((await s.media.upload(c.file.token, 'staff_photo', 'trainer')).ok).toBe(true);
+    expect(s.reserveUpload.mock.calls[0]?.[0]).toBe(BRANCH);
+    // The branch is read at each upload, so a switch takes effect at once.
+    s.setBranch(OTHER);
+    expect((await s.media.upload(c.file.token, 'staff_photo', 'trainer')).ok).toBe(true);
+    expect(s.reserveUpload.mock.calls[1]?.[0]).toBe(OTHER);
+  });
+
   it('upload PUTs the prepared bytes to upload_url with the sniffed content-type', async () => {
     const s = setup({ size: () => 4321 });
     const c = await chosen(s.media.fromBytes('photo', bytesOf(PNG, 9000)));

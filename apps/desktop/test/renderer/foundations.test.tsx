@@ -182,7 +182,7 @@ describe('useActingRole', () => {
   function mountRole(roles: Parameters<typeof useActingRole>[0]) {
     const box: { current: Acting | null } = { current: null };
     function Harness() {
-      box.current = useActingRole(roles, 'acc1');
+      box.current = useActingRole(roles, 'acc1', 'b1', 'b1');
       return null;
     }
     render(<Harness />);
@@ -198,7 +198,7 @@ describe('useActingRole', () => {
     expect(first.current.role).toBe('trainer');
     cleanup();
     expect(mountRole(roles).current.role).toBe('trainer');
-    expect(localStorage.getItem('omni.actingRole.acc1')).toBe('trainer');
+    expect(localStorage.getItem('omni.actingRole.acc1.b1')).toBe('trainer');
   });
 
   it('a stored role no longer held falls back to the default', () => {

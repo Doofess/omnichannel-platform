@@ -44,7 +44,8 @@ export interface ImageCodec {
 export interface MediaUploadDeps {
   /** `new URL(config.supabaseUrl).origin`: the only origin an upload may go to. */
   storageOrigin: string;
-  branchId: string;
+  /** The branch the signed-in session works in, read at each upload. */
+  branchId(): string;
   fetch: typeof fetch;
   /** The signed-in session's API client, or null. `reserveUpload` is called on it directly; it is not a bridge method. */
   getClient(): ApiClientLike | null;
@@ -231,7 +232,7 @@ export function createMediaUpload(deps: MediaUploadDeps): MediaUpload {
       const body: Record<string, unknown> = { purpose, content_type: entry.contentType, byte_size: entry.bytes.byteLength };
       if (entry.small !== null) body.small = { content_type: 'image/jpeg', byte_size: entry.small.byteLength };
       // Fresh on every call: a retry never reuses an upload URL.
-      const reserved = await toBridgeResult(() => reserve.call(client, deps.branchId, body, role));
+      const reserved = await toBridgeResult(() => reserve.call(client, deps.branchId(), body, role));
       if (began !== epoch) return unauthenticated();
       if (!reserved.ok) return reserved;
       const data = (reserved.data ?? {}) as { media_id?: unknown; upload_url?: unknown; small?: { upload_url?: unknown } | null };

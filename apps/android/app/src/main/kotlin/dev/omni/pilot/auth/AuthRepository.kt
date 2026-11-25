@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+private val BRANCH_ENDED_CODES = setOf("STAFF_ACCESS_OFF", "MEMBER_NOW_STAFF", "BRANCH_SIGNED_OUT")
+
 /** Sign-in state, taking the session the server minted, and sign-out, over an [AuthGateway]. */
 class AuthRepository(
     private val gateway: AuthGateway,
@@ -71,6 +73,9 @@ class AuthRepository(
     private val endingLocally = AtomicBoolean(false)
 
     private val signedOutCallbacks = CopyOnWriteArrayList<suspend () -> Unit>()
+    private val sessionAdoptedCallbacks = CopyOnWriteArrayList<suspend () -> Unit>()
+
+    @Volatile private var branchEnded: (suspend (code: String, stamp: Long) -> Boolean)? = null
 
     init {
         scope.launch {
@@ -96,9 +101,24 @@ class AuthRepository(
         }
     }
 
-    /** Called after every local sign-out (clear the acting role, forget the push registration). */
+    /** Called after every local sign-out (forget the push registration, drop the kept lists and pictures). */
     fun addOnSignedOut(callback: suspend () -> Unit) {
         signedOutCallbacks += callback
+    }
+
+    /** Called at the end of every [adoptVerified]: a new session began, including one for the account already signed in. */
+    fun addOnSessionAdopted(callback: suspend () -> Unit) {
+        sessionAdoptedCallbacks += callback
+    }
+
+    /**
+     * Installs the gate's answer to an end that concerns one branch: `STAFF_ACCESS_OFF`, `MEMBER_NOW_STAFF` and
+     * `BRANCH_SIGNED_OUT` from [onProblem] go to [handler] first, with the [sessionStamp] of the request that met it. True means
+     * the session is kept and nothing else runs; false (or no handler, or a handler that failed) takes the path
+     * the code always took.
+     */
+    fun setBranchEnded(handler: suspend (code: String, stamp: Long) -> Boolean) {
+        branchEnded = handler
     }
 
     suspend fun accessToken(): String? = gateway.currentAccessToken()
@@ -109,6 +129,15 @@ class AuthRepository(
         // to requests that started before are about the session before.
         stamp.incrementAndGet()
         gateway.importSession(session.access_token, session.refresh_token, session.expires_in)
+        for (callback in sessionAdoptedCallbacks) {
+            try {
+                callback()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // One failing hook must not keep the others from running.
+            }
+        }
     }
 
     fun consumeSessionEnded() {
@@ -185,21 +214,36 @@ class AuthRepository(
 
     /** The ApiClient hook: an answer that says the session is over ends it locally (the server already knows). */
     fun onProblem(p: ApiProblem) {
+        if (!signsPersonOut(p.code) && !endsSession(p.code)) return
+        val handler = branchEnded.takeIf { p.code in BRANCH_ENDED_CODES }
+        scope.launch {
+            if (handler != null) {
+                val kept = try {
+                    handler(p.code, p.sessionStamp)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+                if (kept) return@launch
+            }
+            endFor(p)
+        }
+    }
+
+    private suspend fun endFor(p: ApiProblem) {
         if (signsPersonOut(p.code)) {
-            scope.launch { endForBranchSignedOut(p.sessionStamp) }
+            endForBranchSignedOut(p.sessionStamp)
             return
         }
-        if (!endsSession(p.code)) return
-        scope.launch {
-            endMutex.withLock {
-                // Read the gateway's own status inside the lock: `session` is a stateIn copy that lags it. A session
-                // still loading from storage has nothing to end, and its stored copy may be valid.
-                val status = gateway.sessionStatus.first()
-                if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return@withLock
-                _endReason.value = endReasonOf(p.code)
-                _sessionEnded.value = true
-                endLocally()
-            }
+        endMutex.withLock {
+            // Read the gateway's own status inside the lock: `session` is a stateIn copy that lags it. A session
+            // still loading from storage has nothing to end, and its stored copy may be valid.
+            val status = gateway.sessionStatus.first()
+            if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return@withLock
+            _endReason.value = endReasonOf(p.code)
+            _sessionEnded.value = true
+            endLocally()
         }
     }
 

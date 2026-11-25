@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, focusManager } from '@tanstack/react-query';
 import { App } from '../../src/renderer/app/App';
+import { clearBranchQueries } from '../../src/renderer/app/sessionEnd';
 import { dana, installAuth, okResult } from './auth/fakeAuth';
 import { appt, installApi } from './calendar/fakeApi';
 import { rolePermissions } from './powers';
@@ -289,5 +291,186 @@ describe('PIN gate', () => {
     await inApp();
     expect(host.textContent).not.toContain('Choose a PIN');
     expect(auth.setPin).not.toHaveBeenCalled();
+  });
+});
+
+describe('branch chooser', () => {
+  const branchEntry = (id: string, nameEn: string, over: Record<string, unknown> = {}) => ({
+    branch_id: id,
+    branch_name_en: nameEn,
+    branch_name_he: null,
+    admission: 'admitted',
+    staff_roles: ['trainer'],
+    staff_id: `s-${id}`,
+    ...over,
+  });
+  const row = (host: HTMLElement, id: string) => host.querySelector<HTMLElement>(`[data-testid="branch-row-${id}"]`);
+  const calendarBranches = (call: { mock: { calls: unknown[][] } }) => call.mock.calls.filter(([m]) => m === 'calendar').map(([, b]) => b);
+
+  /** Signs dana in on a PC where `me` lists several branches; ends on the chooser. */
+  async function chooserApp(initial: Record<string, unknown>[], remembered = [dana]) {
+    const state = { branches: initial };
+    const call = installApi({
+      me: () => ({ ...staffMe, branches: state.branches }),
+      calendar: () => [],
+      providers: () => [],
+      observances: () => ({ observances: [] }),
+      myCard: () => ({ card: { staff_id: 's1' } }),
+      notifications: () => ({ data: [], page: { has_more: false, next_cursor: null } }),
+    });
+    const { auth, branch } = installAuth({}, remembered);
+    let ended: ((reason: string) => void) | null = null;
+    branch.onEnded.mockImplementation((cb: (reason: string) => void) => {
+      ended = cb;
+      return () => {};
+    });
+    const w = (window as unknown as { desktop: Record<string, unknown> }).desktop;
+    w.inbox = { unreadCount: vi.fn().mockResolvedValue(okResult(0)), onOpen: vi.fn(() => () => {}) };
+    w.settings = { idleMinutes: vi.fn().mockResolvedValue(okResult(15)), setIdleMinutes: vi.fn() };
+    const host = render(<App />);
+    await flush(5);
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    await pasteInto(host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')[0]!, '123456');
+    const wait = (what: string, ok: () => boolean) =>
+      vi.waitFor(async () => {
+        await flush(1);
+        if (!ok()) throw new Error(`not on ${what} yet`);
+      });
+    return {
+      host,
+      call,
+      auth,
+      branch,
+      state,
+      end: (reason: string) => act(async () => ended?.(reason)),
+      onChooser: () => wait('the chooser', () => row(host, initial[0]!.branch_id as string) !== null && host.querySelector('nav') === null),
+      inApp: () => wait('the app', () => host.querySelector('nav') !== null),
+    };
+  }
+  const navTo = async (host: HTMLElement, label: string) =>
+    click([...host.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.includes(label)));
+
+  it('switching branch removes every query but me and remounts the sections', async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(['me', 'acc'], 1);
+    qc.setQueryData(['calendar', 'b1'], 2);
+    qc.setQueryData(['members', 'b1', 'x'], 3);
+    clearBranchQueries(qc);
+    expect(qc.getQueryCache().getAll().map((q) => q.queryKey)).toEqual([['me', 'acc']]);
+
+    const { host, call, branch, onChooser, inApp } = await chooserApp([branchEntry('b1', 'Landmark'), branchEntry('b2', 'Herzliya')], [{ ...dana, lastBranchId: 'b2' }]);
+    await onChooser();
+    // The last-used branch is preselected.
+    expect(row(host, 'b2')?.getAttribute('aria-pressed')).toBe('true');
+    await click(row(host, 'b1'));
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    expect(branch.choose).toHaveBeenLastCalledWith('b1');
+    await vi.waitFor(() => expect(calendarBranches(call)).toContain('b1'));
+    expect(calendarBranches(call)).not.toContain('b2');
+
+    await navTo(host, 'Settings');
+    expect(host.querySelector('[data-testid="account-branch"]')?.textContent).toBe('Landmark');
+    await click(host.querySelector('[data-testid="switch-branch"]'));
+    await onChooser();
+    await click(row(host, 'b2'));
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    expect(branch.choose).toHaveBeenLastCalledWith('b2');
+    // The sections start again on the calendar, of the new branch only.
+    expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Calendar');
+    await vi.waitFor(() => expect(calendarBranches(call).at(-1)).toBe('b2'));
+    expect(host.querySelector('[data-testid="account-branch"]')).toBeNull();
+  });
+
+  it('branchEnded returns to the chooser and keeps the session', async () => {
+    const three = [branchEntry('b1', 'Landmark'), branchEntry('b2', 'Herzliya'), branchEntry('b3', 'Haifa')];
+    const { host, auth, state, end, onChooser, inApp } = await chooserApp(three);
+    await onChooser();
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    // A manager signed the person out of the branch in use; two usable ones are left.
+    state.branches = [branchEntry('b1', 'Landmark', { signed_out: true }), three[1]!, three[2]!];
+    await end('branch_signed_out');
+    await vi.waitFor(async () => {
+      await flush(1);
+      if (host.querySelector('nav') !== null || row(host, 'b2') === null) throw new Error('not on the chooser yet');
+    });
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(row(host, 'b1')?.textContent).toContain('You were signed out of this branch');
+    expect((row(host, 'b2') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('branchEnded with one usable branch left shows the chooser and enters nothing by itself', async () => {
+    const two = [branchEntry('b1', 'Landmark'), branchEntry('b2', 'Herzliya')];
+    const { host, auth, branch, state, end, onChooser, inApp } = await chooserApp(two);
+    await onChooser();
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    expect(branch.choose.mock.calls.map((c) => c[0])).toEqual(['b1']);
+    // A manager signed the person out of the branch in use; one usable branch is left. The person is told and picks it.
+    state.branches = [branchEntry('b1', 'Landmark', { signed_out: true }), two[1]!];
+    await end('branch_signed_out');
+    await vi.waitFor(async () => {
+      await flush(1);
+      if (host.querySelector('nav') !== null || row(host, 'b2') === null) throw new Error('not on the chooser yet');
+    });
+    await flush(5);
+    expect(host.querySelector('nav')).toBeNull();
+    expect(branch.choose.mock.calls.map((c) => c[0])).toEqual(['b1']);
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(row(host, 'b1')?.textContent).toContain('You were signed out of this branch');
+    expect(row(host, 'b2')?.getAttribute('aria-pressed')).toBe('true');
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    expect(branch.choose).toHaveBeenLastCalledWith('b2');
+  });
+
+  it('a branch that drops out of the account without an event shows the chooser and enters nothing by itself', async () => {
+    const two = [branchEntry('b1', 'Landmark'), branchEntry('b2', 'Herzliya')];
+    const { host, auth, branch, state, onChooser, inApp } = await chooserApp(two);
+    await onChooser();
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    expect(branch.choose.mock.calls.map((c) => c[0])).toEqual(['b1']);
+    // The roles at the branch in use were taken away; the account is read again when the window gets the focus back.
+    state.branches = [two[1]!];
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    try {
+      await vi.waitFor(async () => {
+        await flush(1);
+        if (host.querySelector('nav') !== null || row(host, 'b2') === null) throw new Error('not on the chooser yet');
+      });
+      await flush(5);
+      expect(host.querySelector('nav')).toBeNull();
+      expect(branch.choose.mock.calls.map((c) => c[0])).toEqual(['b1']);
+      expect(auth.signOut).not.toHaveBeenCalled();
+      await click(buttonByText(host, 'Continue'));
+      await inApp();
+      expect(branch.choose).toHaveBeenLastCalledWith('b2');
+    } finally {
+      focusManager.setFocused(undefined);
+    }
+  });
+
+  it('Switch branch opens the chooser with the current branch preselected; Continue keeps it', async () => {
+    const { host, call, branch, onChooser, inApp } = await chooserApp([branchEntry('b1', 'Landmark'), branchEntry('b2', 'Herzliya')]);
+    await onChooser();
+    await click(row(host, 'b2'));
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    await navTo(host, 'Settings');
+    await click(host.querySelector('[data-testid="switch-branch"]'));
+    await onChooser();
+    expect(row(host, 'b2')?.getAttribute('aria-pressed')).toBe('true');
+    expect(row(host, 'b1')?.getAttribute('aria-pressed')).toBe('false');
+    await click(buttonByText(host, 'Continue'));
+    await inApp();
+    expect(branch.choose.mock.calls.map((c) => c[0])).toEqual(['b2', 'b2']);
+    await vi.waitFor(() => expect(calendarBranches(call).at(-1)).toBe('b2'));
+    expect(calendarBranches(call)).not.toContain('b1');
   });
 });

@@ -153,6 +153,10 @@ describe('holdsManagerFamily', () => {
   it('is false for trainer and receptionist only', () => {
     expect(holdsManagerFamily(meWith(['trainer'], ['receptionist']))).toBe(false);
   });
+  it('holdsManagerFamily ignores a branch whose staff phone does not match', () => {
+    const me = { branches: [{ branch_id: 'b0', staff_roles: ['manager'], staff_phone_ok: false }] } as unknown as Me;
+    expect(holdsManagerFamily(me)).toBe(false);
+  });
 });
 
 describe('mayHandoff and mayStandSeries', () => {

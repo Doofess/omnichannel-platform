@@ -91,7 +91,7 @@ export function mayStandSeries(
 
 /** Whether any branch of the account lists a manager-family role (the PC-wide idle sign-out setting, ruling 1). */
 export function holdsManagerFamily(me: Me): boolean {
-  return me.branches.some((b) => b.staff_roles.some((r) => isManagerFamily(r)));
+  return me.branches.some((b) => b.staff_phone_ok !== false && b.staff_roles.some((r) => isManagerFamily(r)));
 }
 
 const KNOWN: readonly string[] = STAFF_ROLES;

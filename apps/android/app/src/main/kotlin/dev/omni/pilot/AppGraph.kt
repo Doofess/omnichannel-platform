@@ -33,6 +33,7 @@ import dev.omni.pilot.push.NotificationPermission
 import dev.omni.pilot.push.PushRegistrar
 import dev.omni.pilot.shell.AppServices
 import dev.omni.pilot.shell.Prefs
+import dev.omni.pilot.shell.actingRoleOf
 import dev.omni.pilot.upload.MediaPrep
 import dev.omni.pilot.upload.storageClient
 import dev.omni.pilot.upload.sweepMediaTemp
@@ -132,17 +133,20 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             installationId = installationId,
             scope = scope,
         ).also { repo ->
-            // The next account must not inherit the acting role.
-            repo.addOnSignedOut { prefs.clearActingRole() }
+            // The acting role is kept per account and branch, so the next account cannot inherit it and nothing is cleared.
             // A tap meant for the account that just left must not open for the next one; the registration is forgotten.
             repo.addOnSignedOut { pendingTap.value = null }
             repo.addOnSignedOut { push.onSignedOut() }
+            // A new code proof inside a signed-in session leaves the auth status as it was: register the token again.
+            repo.addOnSessionAdopted { push.newSession() }
             // Pictures of the account that just left must not show for the next one.
             repo.addOnSignedOut { images.clear() }
             // A session the auth kit ends by itself never runs the hooks above, but it raises this flag.
             clearPicturesOnSessionEnd(repo.sessionEnded, images, scope)
             // The kept Members list (D470) goes the same ways: sign-out, and a session the kit ends by itself.
             repo.addOnSignedOut { memberLists.clear() }
+            // The phone-wide role of before the per-branch keys belongs to the person who signs out, not to the next account.
+            repo.addOnSignedOut { prefs.clearLegacyActingRole() }
             clearMemberListsOnSessionEnd(repo.sessionEnded, memberLists, scope)
             // So does the remembered account (D455): a revoked lost phone must not show who used it. A sign-out keeps it.
             forgetRememberedOnSessionEnd(repo.sessionEnded, remembered, scope)
@@ -150,7 +154,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
     }
 
     val prefs: Prefs by lazy {
-        Prefs(PreferenceDataStoreFactory.create(scope = scope) { app.preferencesDataStoreFile("omni_prefs") })
+        Prefs(PreferenceDataStoreFactory.create(scope = scope) { app.preferencesDataStoreFile("omni_prefs") }, BuildInfo.pilotBranchId)
     }
 
     val push: PushRegistrar by lazy {
@@ -168,17 +172,17 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
 
     /** The gate's first use starts the keeper that keeps [remembered] current from `/me`; no screen starts it. */
     val gate: GateViewModel by lazy {
-        GateViewModel(authRepository, api, BuildInfo.pilotBranchId, scope).also { g ->
+        GateViewModel(authRepository, api, BuildInfo.pilotBranchId, prefs.branchMemory, scope).also { g ->
             RememberedAccountKeeper(
                 gate = g.state,
                 store = remembered,
                 photos = ApiRememberedPhotoSource(api, storage),
                 branches = ApiRememberedBranchSource(api),
-                storedRole = { prefs.actingRole.first() },
-                pilotBranchId = BuildInfo.pilotBranchId,
+                storedRole = { accountId, branchId -> prefs.actingRole(accountId, branchId).first() },
+                branchOf = { it.branchId ?: BuildInfo.pilotBranchId },
                 scope = scope,
                 sessionEnded = { authRepository.sessionEnded.value },
-                roleChanges = prefs.actingRole,
+                roleChanges = prefs.actingRoleOf(g.state, BuildInfo.pilotBranchId),
             ).start()
         }
     }

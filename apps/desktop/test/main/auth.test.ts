@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiBridge } from '../../src/main/api-bridge';
 import { createAuthService, type AuthService, type SupabaseLike } from '../../src/main/auth';
 import { createRememberedStore, type RememberedStore } from '../../src/main/remembered';
-import type { SessionEndReason } from '../../src/shared/bridge';
+import type { BranchEndReason, SessionEndReason } from '../../src/shared/bridge';
 
 const BRANCH = '00000000-0000-4000-8000-000000000001';
 const API = 'http://api.test';
@@ -182,11 +182,18 @@ afterEach(() => {
 
 function harness(
   routes: Record<string, Handler>,
-  opts: { idleMinutes?: number; onSignedIn?: () => void; onSignedOut?: () => void } = {},
+  opts: {
+    idleMinutes?: number;
+    onSignedIn?: () => void;
+    onSignedOut?: () => void;
+    onBranchChosen?: (branchId: string) => void;
+    onBranchLeft?: () => void;
+  } = {},
 ) {
   const net = fakeNetwork(routes);
   const supa = fakeSupabase();
   const ended: SessionEndReason[] = [];
+  const branchEnded: BranchEndReason[] = [];
   const warnings: number[] = [];
   const auth: AuthService = createAuthService({
     config: { apiUrl: API, supabaseUrl: 'http://supa.test', supabasePublishableKey: 'pub', pilotBranchId: BRANCH },
@@ -195,14 +202,17 @@ function harness(
     fetch: net.fetchFn,
     photoToDataUrl: () => 'data:image/jpeg;base64,PHOTO',
     emitSessionEnded: (r) => ended.push(r),
+    emitBranchEnded: (r) => branchEnded.push(r),
     emitIdleWarning: (s) => warnings.push(s),
     idleMinutes: () => opts.idleMinutes ?? 15,
     power: new EventEmitter(),
     ...(opts.onSignedIn ? { onSignedIn: opts.onSignedIn } : {}),
     ...(opts.onSignedOut ? { onSignedOut: opts.onSignedOut } : {}),
+    ...(opts.onBranchChosen ? { onBranchChosen: opts.onBranchChosen } : {}),
+    ...(opts.onBranchLeft ? { onBranchLeft: opts.onBranchLeft } : {}),
   });
   const api = createApiBridge(() => auth.client());
-  return { auth, api, net, supa, ended, warnings };
+  return { auth, api, net, supa, ended, branchEnded, warnings };
 }
 
 const baseRoutes = (): Record<string, Handler> => ({
@@ -1392,7 +1402,7 @@ describe('PIN sign-in, set and change', () => {
       const [tile] = await remembered.list();
       expect(tile).toMatchObject({ accountId: ACCOUNT, displayName: 'Dana Levi', photoDataUrl: 'data:image/jpeg;base64,PHOTO' });
       // The bookkeeping flag of a profile read never reaches the stored record.
-      expect(Object.keys(tile ?? {}).sort()).toEqual(['accountId', 'branchNameEn', 'branchNameHe', 'displayName', 'formOfAddress', 'lastUsedAt', 'photoDataUrl', 'staffRoles']);
+      expect(Object.keys(tile ?? {}).sort()).toEqual(['accountId', 'branchNameEn', 'branchNameHe', 'displayName', 'formOfAddress', 'lastBranchId', 'lastUsedAt', 'photoDataUrl', 'staffRoles']);
       expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
     });
   });
@@ -1663,5 +1673,275 @@ describe('BRANCH_SIGNED_OUT (S03)', () => {
     expect(h.auth.client()).not.toBeNull();
     await h.auth.signOut();
     expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+  });
+});
+
+describe("the session's chosen branch", () => {
+  const BRANCH_B = '00000000-0000-4000-8000-000000000002';
+  const PIN_SESSIONS = 'POST /auth/desktop/pin-sessions';
+  type Entry = Record<string, unknown>;
+  const usable = (id: string, role: string): Entry => ({ branch_id: id, admission: 'admitted', staff_roles: [role] });
+  const signedOutAt = (id: string, role: string): Entry => ({ ...usable(id, role), signed_out: true });
+  const accessOff = (id: string): Entry => ({ branch_id: id, admission: 'admitted', staff_roles: [], staff_access_off: true });
+  const meOf = (a: Entry, b: Entry) => ({ ...me(), branches: [a, b] });
+  const both = () => meOf(usable(BRANCH, 'trainer'), usable(BRANCH_B, 'manager'));
+
+  /** A /me whose answer the test changes, and a way to make the next read a refusal. */
+  function twoBranches() {
+    const state = { me: both() as unknown, deny: null as string | null };
+    const routes = baseRoutes();
+    routes['GET /me'] = () => {
+      if (state.deny !== null) {
+        const code = state.deny;
+        state.deny = null;
+        return problem(403, code);
+      }
+      return ok(200, state.me);
+    };
+    routes[`GET /public/branches/${BRANCH}`] = () => ok(200, { branch: { ...branchBody('א', 'A'), branch_id: BRANCH } });
+    routes[`GET /public/branches/${BRANCH_B}`] = () => ok(200, { branch: { ...branchBody('ב', 'B'), branch_id: BRANCH_B } });
+    return { routes, state };
+  }
+  const tile = async () => (await remembered.list())[0];
+
+  /** Signs in by quick code, chooses `first`, then ends the session with a BRANCH_SIGNED_OUT that leaves no usable branch. */
+  async function endedAt(first: string) {
+    const t = twoBranches();
+    const h = harness(t.routes);
+    await signedIn(h);
+    expect(await h.auth.chooseBranch(first)).toEqual({ ok: true, data: null });
+    t.state.me = meOf(signedOutAt(BRANCH, 'trainer'), signedOutAt(BRANCH_B, 'manager'));
+    t.state.deny = 'BRANCH_SIGNED_OUT';
+    await h.api.call('me', []);
+    await vi.waitFor(() => expect(h.ended).toEqual(['branch_signed_out']));
+    // The server forgets the sign-out once a code is proved: from here /me lists both branches as usable again.
+    t.state.me = both();
+    return { ...t, h };
+  }
+
+  it("chooseBranch sets the session branch and writes lastBranchId and that branch's names and roles to the tile", async () => {
+    const t = twoBranches();
+    const chosen: string[] = [];
+    const h = harness(t.routes, { onBranchChosen: (b) => chosen.push(b) });
+    await signedIn(h);
+    expect(h.auth.branch()).toBeNull();
+    expect(await h.auth.chooseBranch(BRANCH_B)).toEqual({ ok: true, data: null });
+    expect(h.auth.branch()).toBe(BRANCH_B);
+    expect(chosen).toEqual([BRANCH_B]);
+    expect(await tile()).toMatchObject({ lastBranchId: BRANCH_B, branchNameHe: 'ב', branchNameEn: 'B', staffRoles: ['manager'] });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    expect(h.ended).toEqual([]);
+    expect(h.branchEnded).toEqual([]);
+  });
+
+  it('chooseBranch refuses a signed-out branch with BRANCH_SIGNED_OUT and keeps the session', async () => {
+    const t = twoBranches();
+    const chosen: string[] = [];
+    const h = harness(t.routes, { onBranchChosen: (b) => chosen.push(b) });
+    await signedIn(h);
+    t.state.me = meOf(usable(BRANCH, 'trainer'), signedOutAt(BRANCH_B, 'manager'));
+    expect(await h.auth.chooseBranch(BRANCH_B)).toMatchObject({ ok: false, problem: { status: 403, code: 'BRANCH_SIGNED_OUT' } });
+    expect(h.auth.client()).not.toBeNull();
+    expect(h.auth.branch()).toBeNull();
+    expect(h.ended).toEqual([]);
+    expect(chosen).toEqual([]);
+    expect((await tile())?.lastBranchId).toBeNull();
+    // The usable branch is still open to it.
+    expect(await h.auth.chooseBranch(BRANCH)).toEqual({ ok: true, data: null });
+  });
+
+  it('chooseBranch refuses an access-off branch and an unlisted one, and keeps the session and the branch in use', async () => {
+    const t = twoBranches();
+    const h = harness(t.routes);
+    await signedIn(h);
+    expect(await h.auth.chooseBranch(BRANCH)).toEqual({ ok: true, data: null });
+    t.state.me = meOf(usable(BRANCH, 'trainer'), accessOff(BRANCH_B));
+    expect(await h.auth.chooseBranch(BRANCH_B)).toMatchObject({ ok: false, problem: { status: 403, code: 'STAFF_ACCESS_OFF' } });
+    expect(await h.auth.chooseBranch('00000000-0000-4000-8000-0000000000ff')).toMatchObject({
+      ok: false,
+      problem: { status: 403, code: 'STAFF_GRANT_REQUIRED' },
+    });
+    // A member-only listing is not a staff branch on Windows.
+    t.state.me = meOf(usable(BRANCH, 'trainer'), { branch_id: BRANCH_B, admission: 'admitted', staff_roles: [] });
+    expect(await h.auth.chooseBranch(BRANCH_B)).toMatchObject({ ok: false, problem: { status: 403, code: 'STAFF_GRANT_REQUIRED' } });
+    expect(h.auth.branch()).toBe(BRANCH);
+    expect(h.auth.client()).not.toBeNull();
+    expect(h.ended).toEqual([]);
+  });
+
+  it('chooseBranch with nobody signed in is UNAUTHENTICATED', async () => {
+    const h = harness(twoBranches().routes);
+    expect(await h.auth.chooseBranch(BRANCH)).toMatchObject({ ok: false, problem: { status: 401, code: 'UNAUTHENTICATED' } });
+  });
+
+  it('a new sign-in starts with no branch chosen', async () => {
+    const t = twoBranches();
+    const h = harness(t.routes);
+    await signedIn(h);
+    await h.auth.chooseBranch(BRANCH_B);
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    expect(h.auth.branch()).toBeNull();
+  });
+
+  it('STAFF_ACCESS_OFF with another usable staff branch emits branchEnded and keeps the session', async () => {
+    const t = twoBranches();
+    const left: number[] = [];
+    const h = harness(t.routes, { onBranchLeft: () => left.push(1) });
+    await signedIn(h);
+    expect(await h.auth.chooseBranch(BRANCH)).toEqual({ ok: true, data: null });
+    t.state.me = meOf(accessOff(BRANCH), usable(BRANCH_B, 'manager'));
+    t.state.deny = 'STAFF_ACCESS_OFF';
+    expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { status: 403, code: 'STAFF_ACCESS_OFF' } });
+    await vi.waitFor(() => expect(h.branchEnded).toEqual(['access_off']));
+    expect(h.ended).toEqual([]);
+    expect(h.auth.client()).not.toBeNull();
+    expect(h.auth.branch()).toBeNull();
+    expect(left).toEqual([1]);
+    // The session is the same one: nothing was signed out on the server.
+    expect(h.net.count('POST /auth/signout')).toBe(0);
+    // And the other branch can be chosen on it.
+    expect(await h.auth.chooseBranch(BRANCH_B)).toEqual({ ok: true, data: null });
+    expect(h.auth.branch()).toBe(BRANCH_B);
+  });
+
+  it('a me read that shows the branch in use signed out, with another usable staff branch, emits branchEnded and keeps the session', async () => {
+    const t = twoBranches();
+    const h = harness(t.routes);
+    await signedIn(h);
+    await h.auth.chooseBranch(BRANCH);
+    t.state.me = meOf(signedOutAt(BRANCH, 'trainer'), usable(BRANCH_B, 'manager'));
+    expect((await h.api.call('me', [])).ok).toBe(true);
+    await vi.waitFor(() => expect(h.branchEnded).toEqual(['branch_signed_out']));
+    expect(h.ended).toEqual([]);
+    expect(h.auth.branch()).toBeNull();
+    expect(h.auth.client()).not.toBeNull();
+  });
+
+  it('BRANCH_SIGNED_OUT at the last usable branch ends the session and marks that branch only', async () => {
+    const { h } = await endedAt(BRANCH_B);
+    expect(h.branchEnded).toEqual([]);
+    expect(h.auth.client()).toBeNull();
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    // The tile's last branch is B: its PIN is not sent.
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { status: 403, code: 'BRANCH_SIGNED_OUT' } });
+    expect(h.net.count(PIN_SESSIONS)).toBe(0);
+    // Branch A carries no mark.
+    await remembered.setBranch(ACCOUNT, { lastBranchId: BRANCH });
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+    expect(h.net.count(PIN_SESSIONS)).toBe(1);
+  });
+
+  it('an access-off read that leaves no usable branch ends the session as today', async () => {
+    const t = twoBranches();
+    const h = harness(t.routes);
+    await signedIn(h);
+    await h.auth.chooseBranch(BRANCH);
+    t.state.me = meOf(accessOff(BRANCH), accessOff(BRANCH_B));
+    expect((await h.api.call('me', [])).ok).toBe(true);
+    await vi.waitFor(() => expect(h.ended).toEqual(['access_off']));
+    expect(h.branchEnded).toEqual([]);
+    expect(h.auth.client()).toBeNull();
+  });
+
+  it('a refused re-read during the check ends the session as today', async () => {
+    const t = twoBranches();
+    const h = harness(t.routes);
+    await signedIn(h);
+    await h.auth.chooseBranch(BRANCH);
+    // Both the call and the re-read are refused.
+    t.routes['GET /me'] = () => problem(403, 'STAFF_ACCESS_OFF');
+    await h.api.call('me', []);
+    await vi.waitFor(() => expect(h.ended).toEqual(['access_off']));
+    expect(h.branchEnded).toEqual([]);
+  });
+
+  it('a late BRANCH_SIGNED_OUT about the branch left before keeps the chosen branch', async () => {
+    const t = twoBranches();
+    const left: number[] = [];
+    const h = harness(t.routes, { onBranchLeft: () => left.push(1) });
+    await signedIn(h);
+    await h.auth.chooseBranch(BRANCH);
+    await h.auth.chooseBranch(BRANCH_B);
+    // A request made for A answers late; /me now says A is signed out and B is fine.
+    t.state.me = meOf(signedOutAt(BRANCH, 'trainer'), usable(BRANCH_B, 'manager'));
+    t.state.deny = 'BRANCH_SIGNED_OUT';
+    expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { code: 'BRANCH_SIGNED_OUT' } });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(h.auth.branch()).toBe(BRANCH_B);
+    expect(h.ended).toEqual([]);
+    expect(h.branchEnded).toEqual([]);
+    expect(left).toEqual([]);
+    expect(h.auth.client()).not.toBeNull();
+    // The same for a late access-off answer.
+    t.state.me = meOf(accessOff(BRANCH), usable(BRANCH_B, 'manager'));
+    t.state.deny = 'STAFF_ACCESS_OFF';
+    await h.api.call('me', []);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(h.auth.branch()).toBe(BRANCH_B);
+    expect(h.ended).toEqual([]);
+    expect(h.branchEnded).toEqual([]);
+  });
+
+  it("a mark for branch A does not stop the PIN when the tile's last branch is B", async () => {
+    const { h } = await endedAt(BRANCH);
+    await remembered.setBranch(ACCOUNT, { lastBranchId: BRANCH_B });
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+    expect(h.net.count(PIN_SESSIONS)).toBe(1);
+    expect(h.auth.client()).not.toBeNull();
+  });
+
+  it("a mark for the tile's last branch stops the PIN with BRANCH_SIGNED_OUT", async () => {
+    const { h } = await endedAt(BRANCH);
+    expect((await tile())?.lastBranchId).toBe(BRANCH);
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { status: 403, code: 'BRANCH_SIGNED_OUT' } });
+    expect(h.net.count(PIN_SESSIONS)).toBe(0);
+  });
+
+  it('a PIN sign-in keeps the marks; a code or quick-code sign-in clears the account\'s marks', async () => {
+    for (const how of ['quick', 'code'] as const) {
+      const { h } = await endedAt(BRANCH_B);
+      // The PIN gets in on branch A and leaves B's mark alone.
+      await remembered.setBranch(ACCOUNT, { lastBranchId: BRANCH });
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      await h.auth.signOut();
+      await remembered.setBranch(ACCOUNT, { lastBranchId: BRANCH_B });
+      const pins = h.net.count(PIN_SESSIONS);
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toMatchObject({ ok: false, problem: { code: 'BRANCH_SIGNED_OUT' } });
+      expect(h.net.count(PIN_SESSIONS)).toBe(pins);
+      // A proved code clears it.
+      if (how === 'quick') expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+      else {
+        expect((await h.auth.signInStart(PHONE, 'he')).ok).toBe(true);
+        expect(await h.auth.signInVerify(CHALLENGE, '123456')).toMatchObject({ ok: true });
+      }
+      await h.auth.signOut();
+      expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+      expect(h.net.count(PIN_SESSIONS)).toBe(pins + 1);
+      await h.auth.signOut();
+    }
+  });
+
+  it('the tile after a PIN sign-in names the last-used branch', async () => {
+    const t = twoBranches();
+    const h = harness(t.routes);
+    await seedRemembered();
+    await remembered.setBranch(ACCOUNT, { lastBranchId: BRANCH_B });
+    expect(await h.auth.pinSignIn(ACCOUNT, PIN)).toEqual({ ok: true, data: null });
+    expect(await tile()).toMatchObject({ lastBranchId: BRANCH_B, branchNameHe: 'ב', branchNameEn: 'B', staffRoles: ['manager'] });
+    // Nothing is chosen yet: the PIN sign-in only names the tile.
+    expect(h.auth.branch()).toBeNull();
+  });
+
+  it("a one-branch person keeps today's outcome with no branch chosen", async () => {
+    // Access off at the only branch: the session ends as access_off, not as a branch end.
+    const routes = baseRoutes();
+    let reads = 0;
+    const off = () => ({ ...me(), branches: [accessOff(BRANCH)] });
+    routes['GET /me'] = () => ok(200, ++reads === 1 ? me() : off());
+    const h = harness(routes);
+    await signedIn(h);
+    expect((await h.api.call('me', [])).ok).toBe(true);
+    await vi.waitFor(() => expect(h.ended).toEqual(['access_off']));
+    expect(h.branchEnded).toEqual([]);
   });
 });

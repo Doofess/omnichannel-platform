@@ -139,7 +139,8 @@ type Api = {
 
 export interface InboxServiceDeps {
   getClient(): ApiClientLike | null;
-  branchId: string;
+  /** The branch the signed-in session works in; null until one is chosen. */
+  branchId(): string | null;
   /** Receives the toasts with the signed-in user's language; main builds it from createToaster and the window. */
   show(toast: Toast, lang: Lang): void;
   /** Dismisses the toasts already shown; called on every sign-out. */
@@ -151,8 +152,10 @@ export interface InboxServiceDeps {
 export interface InboxService {
   /** The session is fully signed in (the WhatsApp code is verified): start polling. */
   signedIn(): void;
-  /** Any end of the session: stop polling. */
+  /** Any end of the session, or leaving the branch in use: stop polling. */
   signedOut(): void;
+  /** A branch was chosen: polling restarts from now, so earlier items of that branch are never toasted. */
+  branchChosen(): void;
   /** Unread items for the signed-in staff member, capped at 100. */
   unreadCount(): Promise<BridgeResult<number>>;
 }
@@ -163,39 +166,60 @@ export function createInboxService(deps: InboxServiceDeps): InboxService {
   let lang: Lang = 'en';
   const api = (): Api | null => deps.getClient() as unknown as Api | null;
   /** The role whose inbox the desktop watches: the staff member's first staff role at the pilot branch. */
-  const context = async (client: Api): Promise<{ role: ActingRole; me: Me } | null> => {
+  const context = async (client: Api, branchId: string): Promise<{ role: ActingRole; me: Me } | null> => {
     const me = await client.me();
     lang = me.language;
-    const role = defaultRole(rolesAt(me, deps.branchId));
+    const role = defaultRole(rolesAt(me, branchId));
     return role ? { role, me } : null;
   };
 
+  // The branch the running poller was started for. A tick that finds another branch chosen polls nothing until
+  // `branchChosen` restarts the poller from that moment, so earlier items of the new branch are never toasted.
+  let polledBranch: string | null = null;
   const poller = createInboxPoller({
     intervalMs: deps.intervalMs ?? POLL_INTERVAL_MS,
     show: (toast) => deps.show(toast, lang),
     list: async (since) => {
       const client = api();
-      if (!client) return [];
-      const ctx = await context(client);
+      // No branch chosen: nothing is polled.
+      const branchId = deps.branchId();
+      if (!client || branchId === null || branchId !== polledBranch) return [];
+      const ctx = await context(client, branchId);
       if (!ctx) return [];
-      const page = await client.notifications(deps.branchId, ctx.role, { unread_only: 'true', since, limit: '50' });
+      const page = await client.notifications(branchId, ctx.role, { unread_only: 'true', since, limit: '50' });
       return page.data;
     },
   });
 
+  const start = () => {
+    polledBranch = deps.branchId();
+    poller.start((deps.now?.() ?? new Date()).toISOString());
+  };
+
   return {
-    signedIn: () => poller.start((deps.now?.() ?? new Date()).toISOString()),
+    signedIn: start,
+    // The same branch chosen again (Continue in the chooser opened from Settings) keeps the poller where it was, so what
+    // came in since its last read is still announced. Another branch closes the toasts of the branch left and starts from now.
+    branchChosen: () => {
+      if (deps.branchId() === polledBranch) return;
+      deps.closeToasts?.();
+      start();
+    },
     signedOut: () => {
       poller.stop();
+      // Also the path of a branch that ended: no branch is polled now, so the same branch chosen again starts the poller.
+      polledBranch = null;
       deps.closeToasts?.();
     },
     async unreadCount() {
       const client = api();
       if (!client) return problemResult(401, 'UNAUTHENTICATED');
+      const branchId = deps.branchId();
       return toBridgeResult(async () => {
-        const ctx = await context(client);
+        if (branchId === null) return 0;
+        const ctx = await context(client, branchId);
         if (!ctx) return 0;
-        const page = await client.notifications(deps.branchId, ctx.role, {
+        const page = await client.notifications(branchId, ctx.role, {
           unread_only: 'true',
           limit: String(UNREAD_CAP),
         });

@@ -20,6 +20,8 @@ export type RememberedProfile = Pick<RememberedUser, 'accountId' | 'displayName'
   /** Same rule: `undefined` keeps the stored value (D457). */
   staffRoles?: string[] | undefined;
   formOfAddress?: RememberedUser['formOfAddress'] | undefined;
+  /** The branch last worked in; `undefined` keeps the stored value. */
+  lastBranchId?: string | null | undefined;
 };
 
 type Entry = RememberedUser & { deviceToken: string; expiresAt: string };
@@ -33,6 +35,14 @@ export interface RememberedStore {
   token(accountId: string): Promise<string | null>;
   /** After a quick sign-in: the rotated token, its new expiry, and the user moves to the front. */
   replaceToken(accountId: string, deviceToken: string, expiresAt: string): Promise<void>;
+  /**
+   * After a branch is chosen: the branch last worked in and, when given, that branch's names and the staff roles held
+   * there. The token, the expiry and the list order stay. An account that is not remembered is left alone.
+   */
+  setBranch(
+    accountId: string,
+    b: { lastBranchId: string; branchNameHe?: string | null; branchNameEn?: string | null; staffRoles?: string[] },
+  ): Promise<void>;
   remove(accountId: string): Promise<void>;
   /** A random UUID made once per PC. */
   installId(): Promise<string>;
@@ -63,6 +73,7 @@ function parseEntry(raw: unknown): Entry | null {
     branchNameEn,
     staffRoles: parseRoles(e.staffRoles),
     formOfAddress: parseForm(e.formOfAddress),
+    lastBranchId: isString(e.lastBranchId) ? e.lastBranchId : null,
     lastUsedAt: e.lastUsedAt,
     deviceToken: e.deviceToken,
     expiresAt: e.expiresAt,
@@ -154,6 +165,7 @@ export function createRememberedStore(
           branchNameEn: user.branchNameEn === undefined ? (old?.branchNameEn ?? null) : user.branchNameEn,
           staffRoles: user.staffRoles === undefined ? (old?.staffRoles ?? []) : user.staffRoles,
           formOfAddress: user.formOfAddress === undefined ? (old?.formOfAddress ?? null) : user.formOfAddress,
+          lastBranchId: user.lastBranchId === undefined ? (old?.lastBranchId ?? null) : user.lastBranchId,
           lastUsedAt: new Date(now()).toISOString(),
           deviceToken,
           expiresAt,
@@ -175,6 +187,26 @@ export function createRememberedStore(
         const existing = contents.users.find((u) => u.accountId === accountId);
         if (!existing) return;
         contents.users = front(contents.users, { ...existing, deviceToken, expiresAt, lastUsedAt: new Date(now()).toISOString() });
+        await write(contents);
+      }),
+
+    setBranch: (accountId, b) =>
+      serial(async () => {
+        const { contents } = await load();
+        const existing = contents.users.find((u) => u.accountId === accountId);
+        if (!existing) return;
+        // In place: the token, the expiry, the last-used time and the order stay as they are.
+        contents.users = contents.users.map((u) =>
+          u.accountId === accountId
+            ? {
+                ...u,
+                lastBranchId: b.lastBranchId,
+                branchNameHe: b.branchNameHe === undefined ? u.branchNameHe : b.branchNameHe,
+                branchNameEn: b.branchNameEn === undefined ? u.branchNameEn : b.branchNameEn,
+                staffRoles: b.staffRoles === undefined ? u.staffRoles : b.staffRoles,
+              }
+            : u,
+        );
         await write(contents);
       }),
 

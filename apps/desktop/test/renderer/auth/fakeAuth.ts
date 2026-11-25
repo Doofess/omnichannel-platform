@@ -11,7 +11,7 @@ export const problem = (
   problem: { status, code, fieldErrors: [], ...extra },
 });
 
-export const dana: RememberedUser = { accountId: 'acc-dana', displayName: 'Dana Levi', photoDataUrl: null, lastUsedAt: '2026-10-27T08:00:00Z', branchNameHe: null, branchNameEn: null, staffRoles: [], formOfAddress: null };
+export const dana: RememberedUser = { accountId: 'acc-dana', displayName: 'Dana Levi', photoDataUrl: null, lastUsedAt: '2026-10-27T08:00:00Z', branchNameHe: null, branchNameEn: null, staffRoles: [], formOfAddress: null, lastBranchId: null };
 
 const later = () => new Date(Date.now() + 60_000).toISOString();
 
@@ -58,12 +58,18 @@ export function installAuth(over: Record<string, unknown> = {}, remembered: Reme
       Object.entries(over).map(([k, v]) => [k, typeof v === 'function' && !vi.isMockFunction(v) ? vi.fn(v as never) : v]),
     ),
   };
+  // The chosen branch of the session; a test reads `branch.choose` calls and fires `branch.onEnded` listeners.
+  const branch = {
+    pilotBranchId: 'b1',
+    choose: vi.fn().mockResolvedValue(okResult(null)),
+    onEnded: vi.fn((_cb: (reason: string) => void) => () => {}),
+  };
   const idle = { onWarning: vi.fn(() => () => {}), stay: vi.fn().mockResolvedValue(okResult(null)) };
   const w = window as unknown as { desktop?: Record<string, unknown> };
   w.desktop = {
     ...(w.desktop ?? {}),
     appVersion: '0.0.0',
-    branch: { pilotBranchId: 'b1' },
+    branch,
     // A test that installed its own api keeps it; otherwise no link until a test gives one (see branchLink): the sign-in screens then show no WhatsApp button.
     api: w.desktop?.api ?? { call: vi.fn().mockResolvedValue(okResult({ whatsapp_url: null })) },
     window: { platform: 'win32', setTitleBarTheme: vi.fn().mockResolvedValue(undefined) },
@@ -72,5 +78,5 @@ export function installAuth(over: Record<string, unknown> = {}, remembered: Reme
     update: offUpdate(),
     activity: vi.fn(),
   };
-  return { auth, idle };
+  return { auth, idle, branch };
 }

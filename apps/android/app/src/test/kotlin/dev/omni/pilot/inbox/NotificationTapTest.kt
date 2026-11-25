@@ -213,4 +213,53 @@ class NotificationTapTest {
         assertTrue(routes.indexOf("POST $read1") in 0 until routes.indexOf("GET /branches/b1/credit-requests/r1"))
         assertEquals(0, fake.requestsTo("GET", "/branches/b1/me/notifications/n1").size)
     }
+
+    // ---- Task 7: a tap for another branch ----
+
+    private fun option(id: String, state: dev.omni.pilot.gate.BranchOptionState) =
+        dev.omni.pilot.gate.BranchOption(id, null, null, listOf(dev.omni.pilot.api.ActingRole.member), state)
+
+    private val tapOptions = listOf(
+        option("b1", dev.omni.pilot.gate.BranchOptionState.Usable),
+        option("b2", dev.omni.pilot.gate.BranchOptionState.Usable),
+        option("b3", dev.omni.pilot.gate.BranchOptionState.SignedOut),
+        option("b4", dev.omni.pilot.gate.BranchOptionState.AccessOff),
+    )
+
+    @Test fun `a tap for another usable branch switches first`() {
+        assertEquals(TapBranch.SwitchTo("b2"), tapBranchAction(NotificationTap("n1", "b2", "appointment", "a1"), "b1", tapOptions))
+        // Once the shell is on that branch the same tap opens here.
+        assertEquals(TapBranch.Here, tapBranchAction(NotificationTap("n1", "b2", "appointment", "a1"), "b2", tapOptions))
+    }
+
+    @Test fun `a tap without a branch opens here`() {
+        assertEquals(TapBranch.Here, tapBranchAction(NotificationTap("n1", null), "b1", tapOptions))
+        assertEquals(TapBranch.Here, tapBranchAction(NotificationTap("n1", "b1", "appointment", "a1"), "b1", tapOptions))
+        // A branch that is not listed at all opens here too.
+        assertEquals(TapBranch.Here, tapBranchAction(NotificationTap("n1", "elsewhere", "appointment", "a1"), "b1", tapOptions))
+    }
+
+    @Test fun `a tap for a signed-out branch opens here and is consumed once`() {
+        val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
+        e.memory.preload("a1", "b1")
+        e.fake.on("GET", "/me", Answer.ok(dev.omni.pilot.testing.meJsonBranches(dev.omni.pilot.testing.branchJson("b1"), dev.omni.pilot.testing.branchJson("b3", signedOut = true))))
+        e.fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        e.fake.on("POST", read1, Answer.ok("""{"id":"n1","read_at":"2026-10-29T10:05:00Z"}"""))
+        e.fake.on("GET", DetailFixtures.PATH, Answer.ok(DetailFixtures.appt(actions = """["cancel"]""")))
+        val s = AppServices(
+            api = e.fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
+            pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = e.scope, clock = { 0L },
+        )
+        assertEquals(TapBranch.Here, tapBranchAction(NotificationTap("n1", "b3", "appointment", "a1"), "b1", tapOptions))
+        s.pendingTap.value = NotificationTap("n1", "b3", "appointment", "a1")
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("appt-title") }
+        // Used once, here: no switch, no loop, one read.
+        assertEquals(null, s.pendingTap.value)
+        assertEquals("b1", s.gate.state.value.branchId)
+        // A switch would have written the other branch as the last used; the stored b1 stays untouched.
+        assertEquals(emptyList<String>(), e.memory.writes)
+        assertEquals(1, e.fake.requestsTo("POST", read1).size)
+        assertTrue(e.fake.routes.none { "/branches/b3/" in it })
+    }
 }

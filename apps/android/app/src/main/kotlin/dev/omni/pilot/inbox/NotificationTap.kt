@@ -1,6 +1,8 @@
 package dev.omni.pilot.inbox
 
 import android.content.Intent
+import dev.omni.pilot.gate.BranchOption
+import dev.omni.pilot.gate.BranchOptionState
 import dev.omni.pilot.push.EXTRA_BRANCH_ID
 import dev.omni.pilot.push.EXTRA_NOTIFICATION_ID
 import dev.omni.pilot.push.EXTRA_TARGET_ID
@@ -66,4 +68,21 @@ suspend fun routeTap(
         // Still unread on the server; the inbox list shows it as unread until it is opened there.
     }
     if (appointment != null) openAppointment(appointment) else if (tour != null) openTour(tour) else openRequest(request!!)
+}
+
+/** Where a tap opens: in the branch the shell is on, or after a switch to the branch the push named. */
+sealed interface TapBranch {
+    data object Here : TapBranch
+    data class SwitchTo(val branchId: String) : TapBranch
+}
+
+/**
+ * [TapBranch.SwitchTo] only when the push names another branch that this phone can use now. A branch that is signed out, greyed,
+ * not listed or the one already on show opens here (a signed-out one opens nothing of its own: no switch loop).
+ */
+fun tapBranchAction(tap: NotificationTap, currentBranchId: String, options: List<BranchOption>): TapBranch {
+    val named = tap.branchId ?: return TapBranch.Here
+    if (named == currentBranchId) return TapBranch.Here
+    val usable = options.any { it.branchId == named && it.state == BranchOptionState.Usable }
+    return if (usable) TapBranch.SwitchTo(named) else TapBranch.Here
 }

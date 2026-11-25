@@ -10,7 +10,9 @@ import org.junit.Before
 import org.junit.Assert.assertNull
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import dev.omni.pilot.testing.systemBack
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -94,19 +96,20 @@ class SettingsScreenTest {
         photo: Boolean = false,
         noteHost: Boolean = false,
         localities: Answer = Answer.ok(LOCALITIES_JSON),
+        branch: SettingsBranch? = null,
     ) {
         env.fake.on("GET", "/me", Answer.ok(meJson(admission = admission, staff = staff, staffName = name, memberName = memberName, details = details, staffId = staffId, memberId = memberId)))
         env.fake.on("GET", "/me/colours", colours)
         env.fake.on("GET", "/localities", localities)
         runBlocking { env.gate.state.first { !it.loading } }
         val me = env.gate.state.value.me!!
-        val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
+        val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.branchId, env.scope)
         val coloursVm = AppointmentColoursViewModel(env.fake.api, env.scope)
         val roles = rolesAt(me, env.branchId)
         val photoVm = if (photo) MyPhotoModel(env.fake.api, env.branchId, memberId, myPhotoUploads(), env.scope) else null
         rule.setOmni(lang) {
             CompositionLocalProvider(LocalExternalLinks provides ExternalLinks { url -> opened += url; linkResult }) {
-                val screen = @androidx.compose.runtime.Composable { SettingsScreen(vm, coloursVm, me, roles, env.branchId, photo = photoVm, onOpenCard = { cards += it }) }
+                val screen = @androidx.compose.runtime.Composable { SettingsScreen(vm, coloursVm, me, roles, env.branchId, photo = photoVm, onOpenCard = { cards += it }, branch = branch) }
                 // The tabs' scaffold draws the saved note over the screen; a test that looks for it brings the same host.
                 if (noteHost) androidx.compose.material3.Scaffold(snackbarHost = { dev.omni.pilot.ui.FeedbackHost() }) { pad ->
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(pad)) { screen() }
@@ -204,7 +207,7 @@ class SettingsScreenTest {
         show(listOf("trainer"))
         rule.onNodeWithTag("role-member").assertExists()
         rule.onNodeWithTag("role-trainer").performScrollTo().performClick()
-        rule.waitUntil(5_000) { runBlocking { prefs.actingRole.first() } == ActingRole.trainer }
+        rule.waitUntil(5_000) { runBlocking { prefs.actingRole("a1", "b1").first() } == ActingRole.trainer }
     }
 
     @Test fun `a manager with one role and a display name sees the name and the role and no role buttons`() {
@@ -218,7 +221,7 @@ class SettingsScreenTest {
         show(listOf("trainer", "consultant"), admission = null)
         roleLine().assertTextEquals(hebrew(K.ACCOUNT_ROLE_CONSULTANT))
         rule.onNodeWithTag("role-trainer").performScrollTo().performClick()
-        rule.waitUntil(5_000) { runBlocking { prefs.actingRole.first() } == ActingRole.trainer }
+        rule.waitUntil(5_000) { runBlocking { prefs.actingRole("a1", "b1").first() } == ActingRole.trainer }
         rule.waitForIdle()
         roleLine().assertTextEquals(hebrew(K.ACCOUNT_ROLE_TRAINER))
     }
@@ -226,7 +229,7 @@ class SettingsScreenTest {
     @Test fun `a trainer acting as the member sees the member role on the line`() {
         show(listOf("trainer"))
         rule.onNodeWithTag("role-member").performScrollTo().performClick()
-        rule.waitUntil(5_000) { runBlocking { prefs.actingRole.first() } == ActingRole.member }
+        rule.waitUntil(5_000) { runBlocking { prefs.actingRole("a1", "b1").first() } == ActingRole.member }
         rule.waitForIdle()
         roleLine().assertTextEquals(hebrew(K.ACCOUNT_ROLE_MEMBER))
     }
@@ -475,5 +478,70 @@ class SettingsScreenTest {
         rule.onNodeWithTag("sign-out").performScrollTo().performClick()
         rule.waitUntil(5_000) { env.gateway.calls.contains("signOutLocal") }
         assertEquals(SessionStatus.NotAuthenticated, env.gateway.status.value)
+    }
+
+    // ---- Task 7: the Branch row ----
+
+    @Test fun `the Branch row shows with two listed branches and opens the chooser`() {
+        var opened = 0
+        show(emptyList(), branch = SettingsBranch("סניף א", onSwitch = { opened++ }))
+        rule.onNodeWithTag("settings-switch-branch").assertTextEquals(hebrew(K.SETTINGS_SWITCH_BRANCH))
+        rule.onAllNodesWithText(hebrew(K.BRANCH_TITLE)).assertCountEquals(1)
+        rule.onAllNodesWithText("סניף א").assertCountEquals(1)
+        rule.onNodeWithTag("settings-switch-branch").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun `no row with one`() {
+        show(emptyList())
+        assertTrue(rule.onAllNodesWithTag("settings-switch-branch").fetchSemanticsNodes().isEmpty())
+    }
+
+    private fun appServices(me: String): dev.omni.pilot.shell.AppServices {
+        env.fake.on("GET", "/me", Answer.ok(me))
+        env.memory.preload("a1", "b1")
+        return dev.omni.pilot.shell.AppServices(
+            api = env.fake.api, auth = env.auth, gate = env.gate, prefs = prefs,
+            pilotBranchId = env.branchId, installationId = dev.omni.pilot.testing.testInstallationId,
+            deskTickets = dev.omni.pilot.testing.testDeskTickets(), scope = env.scope, clock = { 0L },
+        )
+    }
+
+    @Test fun `the Branch row in the app opens the chooser over the branches, Back and the current row keep the branch`() {
+        val two = dev.omni.pilot.testing.meJsonBranches(dev.omni.pilot.testing.branchJson("b1"), dev.omni.pilot.testing.branchJson("b2"))
+        val s = appServices(two)
+        rule.setContent { dev.omni.pilot.shell.AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { has("tab-settings") }
+        rule.onNodeWithTag("tab-settings").performClick()
+        rule.waitUntil(5_000) { has("settings-switch-branch") }
+        rule.onNodeWithTag("settings-switch-branch").performClick()
+        rule.waitUntil(5_000) { has("chooser-row-b2") }
+        assertTrue(has("chooser-row-b1"))
+        // The Settings chooser has no Sign out (Settings already has one).
+        assertTrue(!has("chooser-sign-out"))
+        // Back keeps the branch.
+        rule.systemBack()
+        rule.waitUntil(5_000) { has("settings-switch-branch") && !has("chooser-row-b2") }
+        assertEquals("b1", s.gate.state.value.branchId)
+        // Choosing the current branch closes the chooser and changes nothing.
+        rule.onNodeWithTag("settings-switch-branch").performClick()
+        rule.waitUntil(5_000) { has("chooser-row-b1") }
+        rule.onNodeWithTag("chooser-row-b1").performClick()
+        rule.waitUntil(5_000) { has("settings-switch-branch") && !has("chooser-row-b1") }
+        assertEquals("b1", s.gate.state.value.branchId)
+        // Choosing another branch switches to it.
+        rule.onNodeWithTag("settings-switch-branch").performClick()
+        rule.waitUntil(5_000) { has("chooser-row-b2") }
+        rule.onNodeWithTag("chooser-row-b2").performClick()
+        rule.waitUntil(5_000) { s.gate.state.value.branchId == "b2" && has("tab-home") && !has("chooser-row-b2") }
+    }
+
+    @Test fun `the app shows no Branch row with one listed branch`() {
+        val s = appServices(dev.omni.pilot.testing.meJsonBranches(dev.omni.pilot.testing.branchJson("b1")))
+        rule.setContent { dev.omni.pilot.shell.AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { has("tab-settings") }
+        rule.onNodeWithTag("tab-settings").performClick()
+        rule.waitUntil(5_000) { has("sign-out") }
+        assertTrue(!has("settings-switch-branch"))
     }
 }

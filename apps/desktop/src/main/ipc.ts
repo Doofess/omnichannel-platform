@@ -76,6 +76,8 @@ export function registerBridgeIpc({ auth, api, settings, inbox, media, tiles, up
   handle(CHANNELS.authSetPin, (p) => (pin(p) ? auth.setPin(p) : invalidRequest()));
   handle(CHANNELS.authChangePin, (current, p) => (pin(current) && pin(p) ? auth.changePin(current, p) : invalidRequest()));
 
+  handle(CHANNELS.branchChoose, (branchId) => (text(branchId) ? auth.chooseBranch(branchId) : invalidRequest()));
+
   handle(CHANNELS.apiCall, (method, args) => api.call(method, args));
 
   handle(CHANNELS.settingsIdleMinutes, (): BridgeResult<number> => ({ ok: true, data: settings.idleMinutes() }));

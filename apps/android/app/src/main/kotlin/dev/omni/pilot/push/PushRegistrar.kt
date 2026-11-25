@@ -26,7 +26,8 @@ import kotlinx.coroutines.launch
 /**
  * Keeps this installation's push registration on the server current: once signed in, the token and the notification
  * permission state are sent whenever either differs from what was last registered. A token that rotates while signed
- * out is held and sent after sign-in. A failed registration never affects anything else in the app.
+ * out is held and sent after sign-in. A failed registration never affects anything else in the app. Every new session
+ * (a sign-out, or a new code proof inside a signed-in session) starts from nothing registered and a new idempotent call.
  */
 class PushRegistrar(
     private val api: ApiClient,
@@ -36,7 +37,7 @@ class PushRegistrar(
     private val permission: () -> PermissionState,
     private val scope: CoroutineScope,
     private val backoffMs: List<Long> = listOf(5_000, 30_000, 120_000),
-    private val calls: IdempotentCall = IdempotentCall(),
+    private val newCall: () -> IdempotentCall = ::IdempotentCall,
 ) {
     private data class Registered(val token: String, val permission: PermissionState, val version: Int)
 
@@ -46,6 +47,10 @@ class PushRegistrar(
     /** A token the server refused for good (bound elsewhere, or invalid); tried again only once the token changes. */
     private var refused: String? = null
     private var generation = 0
+
+    // Replaced with every new session. A sync takes the one it starts with (under [lock], with its generation) and keeps it,
+    // so an answer from the session before can neither reuse nor disturb the key of the next one.
+    private var calls: IdempotentCall = newCall()
 
     private val token = MutableStateFlow<String?>(null)
     private val recheck = MutableStateFlow(0)
@@ -83,20 +88,32 @@ class PushRegistrar(
     /** Forgets the registration (the next account registers afresh, without an expected version); keeps the token. */
     fun onSignedOut() = forget()
 
+    /**
+     * A new session began (a code proof, even for the account already signed in, which leaves the auth status unchanged):
+     * forgets the registration and registers the token again under a new key.
+     */
+    fun newSession() {
+        forget()
+        recheck.value++
+    }
+
     private fun forget() = synchronized(lock) {
         registered = null
         refused = null
         generation++
+        calls = newCall()
     }
 
     private suspend fun sync(token: String) {
         val perm = permission()
         val last: Registered?
         val gen: Int
+        val call: IdempotentCall
         synchronized(lock) {
             if (refused == token) return
             last = registered
             gen = generation
+            call = calls
         }
         if (last != null && last.token == token && last.permission == perm) return
 
@@ -108,7 +125,7 @@ class PushRegistrar(
             try {
                 val id = installationId()
                 val body = RegisterDeviceBody(Platform.android, Transport.fcm, token, perm, version)
-                val answer = calls.run("$token:$perm:$version") { key -> api.registerDevice(id, body, Mutation(key)) }
+                val answer = call.run("$token:$perm:$version") { key -> api.registerDevice(id, body, Mutation(key)) }
                 synchronized(lock) { if (generation == gen) registered = Registered(token, perm, answer.version) }
                 return
             } catch (e: CancellationException) {

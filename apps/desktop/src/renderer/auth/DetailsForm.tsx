@@ -49,7 +49,7 @@ type Phase = 'form' | 'photo-failed';
  * shows the fields the server lists in `me.details.locked` read-only and sends them back as received (D467). The copy
  * follows the chosen gender, the slash form until one is picked.
  */
-export function DetailsForm({ me }: { me: Me }) {
+export function DetailsForm({ me, branchId }: { me: Me; branchId: string }) {
   const { lang } = useLocale();
   const bridge = useBridge();
   const queryClient = useQueryClient();
@@ -84,7 +84,6 @@ export function DetailsForm({ me }: { me: Me }) {
   const [failure, setFailure] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>('form');
 
-  const branchId = bridge.branch.pilotBranchId;
   const role: ActingRole | null = defaultRole(rolesAt(me, branchId));
   const { upload } = useUpload(role ?? 'trainer');
 

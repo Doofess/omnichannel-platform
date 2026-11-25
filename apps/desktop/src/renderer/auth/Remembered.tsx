@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { RememberedUser } from '../../shared/bridge';
 import { storedActingRole } from '../app/actingRole';
-import { useLocale } from '../app/Providers';
+import { useBridge, useLocale } from '../app/Providers';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -29,6 +29,7 @@ export function Remembered({
   onForget: (user: RememberedUser) => Promise<void>;
 }) {
   const { t, tAbout, lang } = useLocale();
+  const pilot = useBridge().branch.pilotBranchId;
   const [asking, setAsking] = useState<RememberedUser | null>(null);
   const [removing, setRemoving] = useState(false);
 
@@ -50,7 +51,7 @@ export function Remembered({
       <div className="remembered-row">
         {users.map((u) => {
           const branch = branchLine(u, lang);
-          const role = storedActingRole(u.accountId, u.staffRoles);
+          const role = storedActingRole(u.accountId, u.lastBranchId ?? pilot, u.staffRoles, pilot);
           return (
             <div key={u.accountId} className="remembered-item">
               <button

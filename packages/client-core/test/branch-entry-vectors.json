@@ -1,0 +1,74 @@
+[
+  {
+    "name": "none usable",
+    "options": [{ "branchId": "b1", "state": "signed_out" }, { "branchId": "b2", "state": "access_off" }],
+    "lastBranchId": "b1",
+    "fallbackBranchId": "b1",
+    "fresh": false,
+    "expected": { "kind": "none" }
+  },
+  {
+    "name": "one usable plus one signed out",
+    "options": [{ "branchId": "b1", "state": "usable" }, { "branchId": "b2", "state": "signed_out" }],
+    "lastBranchId": "b2",
+    "fallbackBranchId": "b2",
+    "fresh": true,
+    "expected": { "kind": "enter", "branchId": "b1" }
+  },
+  {
+    "name": "one usable plus one greyed",
+    "options": [{ "branchId": "b1", "state": "access_off" }, { "branchId": "b2", "state": "usable" }],
+    "lastBranchId": null,
+    "fallbackBranchId": "b1",
+    "fresh": false,
+    "expected": { "kind": "enter", "branchId": "b2" }
+  },
+  {
+    "name": "two usable after a fresh sign-in",
+    "options": [{ "branchId": "b1", "state": "usable" }, { "branchId": "b2", "state": "usable" }],
+    "lastBranchId": "b2",
+    "fallbackBranchId": "b1",
+    "fresh": true,
+    "expected": { "kind": "choose", "preselect": "b2" }
+  },
+  {
+    "name": "two usable at a cold start with a usable last branch",
+    "options": [{ "branchId": "b1", "state": "usable" }, { "branchId": "b2", "state": "usable" }],
+    "lastBranchId": "b2",
+    "fallbackBranchId": "b1",
+    "fresh": false,
+    "expected": { "kind": "enter", "branchId": "b2" }
+  },
+  {
+    "name": "last branch not listed",
+    "options": [{ "branchId": "b1", "state": "usable" }, { "branchId": "b2", "state": "usable" }],
+    "lastBranchId": "b9",
+    "fallbackBranchId": "b2",
+    "fresh": false,
+    "expected": { "kind": "choose", "preselect": "b2" }
+  },
+  {
+    "name": "last branch signed out",
+    "options": [{ "branchId": "b1", "state": "usable" }, { "branchId": "b2", "state": "signed_out" }, { "branchId": "b3", "state": "usable" }],
+    "lastBranchId": "b2",
+    "fallbackBranchId": "b3",
+    "fresh": false,
+    "expected": { "kind": "choose", "preselect": "b3" }
+  },
+  {
+    "name": "no last branch, build branch usable",
+    "options": [{ "branchId": "b1", "state": "usable" }, { "branchId": "b2", "state": "usable" }],
+    "lastBranchId": null,
+    "fallbackBranchId": "b2",
+    "fresh": false,
+    "expected": { "kind": "choose", "preselect": "b2" }
+  },
+  {
+    "name": "no last branch and build branch not usable: first usable preselected",
+    "options": [{ "branchId": "b0", "state": "signed_out" }, { "branchId": "b1", "state": "usable" }, { "branchId": "b2", "state": "usable" }],
+    "lastBranchId": null,
+    "fallbackBranchId": "b0",
+    "fresh": false,
+    "expected": { "kind": "choose", "preselect": "b1" }
+  }
+]
