@@ -699,6 +699,33 @@ class StaffScreenTest {
         assertTrue("initials of the row with a non-image type", within("staff-row-s4", "OL"))
     }
 
+    @Test fun `pictures that keep failing read the list once more, not once each and not in a loop`() {
+        // Every read answers new links, as the server signs them, so the image layer cannot tell a repeat by the address.
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        fake.on("GET", STAFF) { _ ->
+            val n = reads.incrementAndGet()
+            StaffFixtures.list(
+                StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), photo = "a$n"),
+                StaffFixtures.row("s3", 13, "Gal Bar", listOf("trainer"), photo = "b$n"),
+            )
+        }
+        val seen = java.util.Collections.synchronizedList(ArrayList<String>())
+        val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))
+        rule.setOmni {
+            androidx.compose.runtime.CompositionLocalProvider(dev.omni.pilot.media.LocalRemoteImages provides dev.omni.pilot.media.RemoteImages(serving(seen))) {
+                StaffScreen(model, appScope(), true, {})
+            }
+        }
+        rule.waitUntil(5_000) { reads.get() >= 2 }
+        rule.waitUntil(5_000) { seen.contains("https://img.test/b2/small") }
+        repeat(6) {
+            Thread.sleep(100)
+            rule.waitForIdle()
+        }
+        assertEquals(2, reads.get())
+        assertTrue("initials stay when the picture cannot be read", within("staff-row-s2", "AC"))
+    }
+
     @Test fun `Back closes the open row`() {
         fake.on("GET", STAFF, list)
         val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))

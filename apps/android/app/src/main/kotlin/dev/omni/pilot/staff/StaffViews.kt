@@ -170,7 +170,7 @@ fun LazyListScope.staffItems(model: StaffListModel, s: StaffListState, windows: 
             today = today,
             open = windows.expandedId == row.staff_id,
             onToggle = { windows.expandedId = if (windows.expandedId == row.staff_id) null else row.staff_id },
-            onPhotoExpired = { uiScope.launch { model.load() } },
+            onPhotoExpired = { uiScope.launch { model.onMediaExpired() } },
             canAccess = model.mayAccess(row), accessBusy = s.savingId == row.staff_id || windows.accessLoading,
             onAccess = { on ->
                 if (on) {

@@ -188,6 +188,36 @@ describe('list', () => {
     expect(rowOf(host, 's3').querySelector('.avatar')!.textContent).toBe('NI');
   });
 
+  it('pictures whose links stay bad read the list again once, not once each and not in a loop', async () => {
+    clearImageCache();
+    const image = vi.fn(async () => ({ ok: false, problem: { status: 410, code: 'MEDIA_EXPIRED', fieldErrors: [] } }));
+    (window as unknown as { desktop: unknown }).desktop = { media: { image } };
+    let n = 0;
+    // Every read signs new links, as the server does, so the image layer cannot tell a repeat by the address.
+    const fresh = () => {
+      n += 1;
+      const ref = (id: string) => ({ media_id: `${id}-${n}`, url: `https://s/${id}-${n}`, expires_at: '2026-11-25T12:15:00.000Z', content_type: 'image/jpeg', byte_size: 10 });
+      return { staff: [row('s1', 1, 'Mia Boss', ['manager'], { photo: ref('p1') }), row('s2', 12, 'Dana Coach', ['trainer'], { photo: ref('p2') })] };
+    };
+    const { host, call } = mount('manager', { staffList: fresh });
+    await ready(host);
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+    await vi.waitFor(() => expect(image).toHaveBeenCalledWith('https://s/p2-2', true));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+    });
+    expect(calls(call, 'staffList')).toHaveLength(2);
+    expect(rowOf(host, 's1').querySelector('.avatar')!.textContent).toBe('MB');
+  });
+
+  it("the row's head does not share the page header's class", async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    expect(host.querySelectorAll('.st-head')).toHaveLength(1);
+    expect(host.querySelector('.st-row .st-head')).toBeNull();
+    expect(tag(rowOf(host, 's2'), 'staff-row-head').classList.contains('st-row-head')).toBe(true);
+  });
+
   it('an open row that leaves the list after a reload leaves no open section, and another row opens on its own', async () => {
     const { host } = mount('manager', { setStaffAccess: () => row('s2', 12, 'Dana Coach', ['trainer'], { version: 4 }) }, [ROWS(), [ROWS()[0]!, ROWS()[2]!]]);
     await ready(host);

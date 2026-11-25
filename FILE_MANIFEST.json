@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 108289,
-      "sha256": "98170438c8ac1979ed470582630aa12532b1f13f2a3bb34e6feff8e230aceffd"
+      "bytes": 108469,
+      "sha256": "6057ff993bd1b36d5adfff8718bab024bf1bdeaadc893e0da35e31a0fff0fc9e"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1094113,
-      "sha256": "82d8a0d78e1b146cdaa2a376e2f208ebda873c14b904c07257cd22c8f84a52b2"
+      "bytes": 1095331,
+      "sha256": "9b9d98e11f97a7a38fbd756e194c083d2da8b163953ad3e6d53942e9c3c98224"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3445,8 +3445,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-25-staff-row-photo-tenure.md",
-      "bytes": 18160,
-      "sha256": "99e9e6b9d7e4e51eec3f303bb65ab40c24486cc2e4f2ce81edf10a6059e02844"
+      "bytes": 18404,
+      "sha256": "6cc6e885c6476d9cffd52979810099a9b89b381a22dd4afb91ca50ce53932315"
     }
   ]
 }

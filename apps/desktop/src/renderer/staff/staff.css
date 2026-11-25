@@ -33,8 +33,9 @@
   border-radius: var(--radius-s);
   background: var(--surface);
 }
-/* The head is the whole row when closed: name lines on the start side, the round photo on the end side. */
-.st-head {
+/* The row's head is the whole row when closed: name lines on the start side, the round photo on the end side. Its own class:
+   `.st-head` is the page header. */
+.st-row-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -48,13 +49,13 @@
   font: inherit;
   text-align: start;
 }
-.st-head-button {
+.st-row-head-button {
   cursor: pointer;
 }
-.st-head-button:hover {
+.st-row-head-button:hover {
   background: color-mix(in oklch, var(--text) 6%, transparent);
 }
-.st-head-button:focus-visible {
+.st-row-head-button:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: -2px;
 }

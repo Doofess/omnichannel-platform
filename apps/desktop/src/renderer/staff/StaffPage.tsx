@@ -8,6 +8,7 @@ import { mayRemove, outranks, sortRoles } from '@omni/client-core/staff';
 import { failureOf, useFailureText } from '../app/failure';
 import { useSubmit } from '../app/useSubmit';
 import { useLocale } from '../app/Providers';
+import { useExpiryReload } from '../branch/useBranch';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Avatar } from '../ui/Avatar';
@@ -72,6 +73,9 @@ export function StaffPage({
     if (q.data !== undefined && openId !== null && openRowId === null) setOpenId(null);
   }, [q.data, openId, openRowId]);
   const today = todayLocal().toString();
+  // A picture whose link ran out reads the list again for fresh links: once for all the pictures, and not again within the
+  // cooldown, so links that stay bad cannot make the page read in a loop.
+  const photoExpired = useExpiryReload(() => void q.refetch());
   // The row as the page last read it, so a press after a VERSION_CONFLICT sends the new version; a row that left the list closes the window.
   const namesRow = namesFor ? rows.find((r) => r.staff_id === namesFor) : undefined;
   const reload = async (): Promise<StaffRow[]> => (await q.refetch()).data ?? q.data ?? [];
@@ -178,7 +182,7 @@ export function StaffPage({
                     keep={s.photo_hidden !== true}
                     alt=""
                     fallback={<Avatar name={s.display_name} size={40} />}
-                    onExpired={() => void q.refetch()}
+                    onExpired={photoExpired}
                   />
                 </span>
               </>
@@ -188,7 +192,7 @@ export function StaffPage({
                 {editable ? (
                   <button
                     type="button"
-                    className="st-head st-head-button"
+                    className="st-row-head st-row-head-button"
                     data-testid="staff-row-head"
                     aria-expanded={isOpen}
                     aria-controls={openSectionId}
@@ -197,7 +201,7 @@ export function StaffPage({
                     {body}
                   </button>
                 ) : (
-                  <div className="st-head">{body}</div>
+                  <div className="st-row-head">{body}</div>
                 )}
                 {isOpen && editable ? (
                   <div className="st-open-section" id={openSectionId} data-testid="staff-row-open">
