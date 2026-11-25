@@ -357,4 +357,83 @@ class EditNamesModelTest {
         assertTrue(m.confirm())
         assertEquals("2014-01-02", staffDetails(1)["started_on"]!!.jsonPrimitive.content)
     }
+
+    // The staff card's edit mode: another person's card carries the email and the home address (S06, D512).
+    private fun contactRow(version: Int = 2) = dev.omni.pilot.api.OmniJson.json.decodeFromString(
+        dev.omni.pilot.api.model.StaffRow.serializer(),
+        StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = version, nameHe = "נועה", nameEn = "Noa", email = "noa@example.test", address = dev.omni.pilot.testing.addressJson()),
+    )
+
+    private var refused = 0
+
+    private fun contactModel(contact: Boolean = true, note: String? = K.STAFF_DETAILS_SAVED, vararg answers: Answer): EditNamesModel {
+        val row = contactRow()
+        fake.on("PATCH", sp, *(if (answers.isEmpty()) arrayOf(Answer.ok(StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 3))) else answers))
+        fake.on("PATCH", "/branches/b1/staff/s1/names", Answer.ok(StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 3)))
+        return EditNamesModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(),
+            { NamesSubject.Staff(row) }, { true }, newKey = { "key-${keys++}" }, clock = { today },
+            contact = contact, savedNote = note, onRefused = { refused++ },
+        )
+    }
+
+    @Test fun `the form starts clean and an email or address change makes it dirty only on another person's card`() {
+        val m = contactModel()
+        assertFalse(m.isDirty())
+        m.setEmail("other@example.test")
+        assertTrue(m.isDirty())
+        m.setEmail("noa@example.test")
+        assertFalse(m.isDirty())
+        m.setAddress(m.state.value.address.copy(street = "Elsewhere"))
+        assertTrue(m.isDirty())
+        val own = contactModel(contact = false)
+        own.setEmail("other@example.test")
+        assertFalse("the own card has no email input", own.isDirty())
+    }
+
+    @Test fun `an unchanged email and address are not in the details write, a changed email is`() = runBlocking {
+        val m = contactModel()
+        m.setGender("female")
+        assertTrue(m.confirm())
+        assertEquals(setOf("gender", "birth_date", "expected_version"), staffDetails().keys)
+        val n = contactModel()
+        n.setEmail("new@example.test")
+        assertTrue(n.confirm())
+        assertTrue(staffDetails(1).keys.contains("email"))
+        assertFalse(staffDetails(1).keys.contains("home_address"))
+    }
+
+    @Test fun `a cleared address is sent as an explicit null`() = runBlocking {
+        val m = contactModel()
+        m.setAddress(dev.omni.pilot.ui.AddressDraft.Empty)
+        assertTrue(m.confirm())
+        assertEquals(JsonNull, staffDetails()["home_address"])
+    }
+
+    @Test fun `an emptied email and a bad email are refused and send nothing`() = runBlocking {
+        val m = contactModel()
+        m.setEmail("")
+        assertFalse(m.confirm())
+        assertEquals(K.DETAILS_REQUIRED, m.state.value.emailError)
+        m.setEmail("nope")
+        assertFalse(m.confirm())
+        assertEquals(K.DETAILS_EMAIL_INVALID, m.state.value.emailError)
+        assertEquals(0, fake.requestsTo("PATCH", sp).size)
+    }
+
+    @Test fun `a refusal runs onRefused and a version conflict does not, the saved note is the staff one`() = runBlocking {
+        val m = contactModel(answers = arrayOf(Answer.problem(409, "VERSION_CONFLICT")))
+        m.setGender("female")
+        assertFalse(m.confirm())
+        assertEquals(0, refused)
+        val r = contactModel(answers = arrayOf(Answer.problem(422, "DETAILS_INCOMPLETE")))
+        r.setGender("female")
+        assertFalse(r.confirm())
+        assertEquals(1, refused)
+        val ok = contactModel()
+        ok.setGender("female")
+        assertTrue(ok.confirm())
+        assertEquals(K.STAFF_DETAILS_SAVED, Feedback.message.value)
+        assertEquals(1, refused)
+    }
 }

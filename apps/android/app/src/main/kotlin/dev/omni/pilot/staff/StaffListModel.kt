@@ -13,12 +13,16 @@ import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.setStaffAccess
 import dev.omni.pilot.api.staffFutureAppointments
+import dev.omni.pilot.api.localities
+import dev.omni.pilot.api.model.Locality
 import dev.omni.pilot.api.staffList
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.media.ExpiryThrottle
 import dev.omni.pilot.members.EditNamesModel
 import dev.omni.pilot.members.NamesSubject
 import dev.omni.pilot.onboarding.errorRef
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -106,14 +110,51 @@ class StaffListModel(
     /** The names window on [row] (L16): `staff.admin` and the rank rule of [mayChange]. */
     fun mayEditNames(row: StaffRow): Boolean = acting.staff.staffAdmin && mayChange(row)
 
-    /** The names window over [row]; a success reads the list again so the new name shows. */
-    fun namesWindow(row: StaffRow, scope: CoroutineScope): EditNamesModel {
+    private val _localities = MutableStateFlow<List<Locality>?>(null)
+
+    /** The government's list of localities for the address fields of the edit mode; null while it loads or when loading failed. */
+    val localities: StateFlow<List<Locality>?> = _localities.asStateFlow()
+
+    /** Reads the localities once, when an edit mode opens. A failed read leaves the address fields usable (the address can still be cleared). */
+    suspend fun loadLocalities() {
+        if (_localities.value != null) return
+        try {
+            _localities.value = api.localities().localities
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The address fields stay usable without the list.
+        }
+    }
+
+    /** Reads the list again for the typed input's sake; a failure is already in the state, and the rows stay. */
+    private suspend fun reloadQuietly(): Boolean = try {
+        reload()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * The form of [row]'s edit mode (S06, D512): the names window's form and save, over the copy of the person this list read last
+     * (so a press sends that version). Another person's card also holds the email and the home address. A success reads the list
+     * again so the new values show; any refusal does too, so a names step that was saved is not sent twice; a `VERSION_CONFLICT`
+     * reads it through the form's own reload.
+     */
+    fun editForm(row: StaffRow, scope: CoroutineScope, lang: Lang): EditNamesModel {
         val id = row.staff_id
         return EditNamesModel(
             api, acting, scope,
             subject = { _state.value.rows.firstOrNull { it.staff_id == id }?.let { NamesSubject.Staff(it) } ?: if (!_state.value.loaded) NamesSubject.Staff(row) else null },
-            onConflict = { try { reload(); true } catch (e: CancellationException) { throw e } catch (_: Exception) { false } },
+            onConflict = ::reloadQuietly,
             onDone = { reload() },
+            contact = id != acting.staffId,
+            localities = { _localities.value },
+            lang = lang,
+            savedNote = K.STAFF_DETAILS_SAVED,
+            onRefused = { reloadQuietly() },
         )
     }
 

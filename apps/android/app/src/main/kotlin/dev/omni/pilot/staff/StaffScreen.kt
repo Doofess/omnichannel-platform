@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -46,9 +47,24 @@ fun StaffScreen(
     // then not held for a row that shows nothing. A person promoted above the viewer stays open (read-only, no pencil).
     LaunchedEffect(s.rows, s.loaded) {
         val id = windows.expandedId
-        if (id != null && s.loaded && s.rows.none { it.staff_id == id }) windows.expandedId = null
+        if (id != null && s.loaded && s.rows.none { it.staff_id == id }) {
+            windows.expandedId = null
+            windows.editing = null
+        }
+        // Edit mode follows its person too: a person who left the list ends it, and so does losing the right to edit (the card stays open, read-only).
+        windows.editing?.let { e ->
+            val row = s.rows.firstOrNull { it.staff_id == e.id }
+            if (s.loaded && (row == null || !model.mayEditNames(row))) windows.editing = null
+        }
+    }
+    // A good save ends edit mode; the card stays open.
+    windows.editing?.let { e ->
+        val saved by e.form.done.collectAsState()
+        LaunchedEffect(e, saved) { if (saved && windows.editing === e) windows.editing = null }
     }
     BackHandler(enabled = windows.expandedId != null) { windows.expandedId = null }
+    // Composed after the collapse handler, so it wins: Back leaves edit mode first, the next Back collapses the card.
+    BackHandler(enabled = windows.editing != null) { windows.leaveEdit {} }
     LazyScreen(title = str(K.STAFF_TITLE), icon = AppIcons.UserCircleGear, modifier = modifier.testTag("staff"), spacing = 12.dp, listTag = "staff-list") {
         staffItems(
             model, s, windows, ctx,
@@ -56,6 +72,7 @@ fun StaffScreen(
             today = today,
             // From the screen's scope: a row that scrolls away must not cancel the read after it took the once-a-minute turn.
             onPhotoExpired = { uiScope.launch { model.onMediaExpired() } },
+            scope = scope,
         )
     }
     StaffWindowsHost(model, windows, scope)

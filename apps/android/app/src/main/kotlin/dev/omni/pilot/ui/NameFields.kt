@@ -46,15 +46,33 @@ fun NameFields(
         NameRule.OneOf -> nameHe.isBlank()
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OmniTextField(
-            value = nameHe, onValueChange = onHe, label = str(K.NAMES_HE), maxLength = maxLength,
-            error = heError?.let { str(it) }, modifier = Modifier.testTag("$prefix-he"), enabled = heEnabled, required = heRequired,
-        )
-        OmniTextField(
-            value = nameEn, onValueChange = onEn, label = str(K.NAMES_EN), maxLength = maxLength, ltr = true,
-            error = enError?.let { str(it) }, modifier = Modifier.testTag("$prefix-en"), enabled = enEnabled, required = enRequired,
-        )
-        if (missing) Text(str(K.NAMES_ONE_REQUIRED), color = LocalOmniColors.current.danger, modifier = Modifier.testTag("names-missing"))
+        NameHeField(prefix, nameHe, onHe, heError, maxLength, heEnabled, heRequired)
+        NameEnField(prefix, nameEn, onEn, enError, maxLength, enEnabled, enRequired)
+        if (missing) NamesMissingLine()
         if (hint) MutedText(str(K.NAMES_HINT))
     }
+}
+
+/** The Hebrew name field alone (tag `<prefix>-he`), for a form that places the two names apart; [NameFields] draws it too. */
+@Composable
+fun NameHeField(prefix: String, value: String, onChange: (String) -> Unit, error: String?, maxLength: Int = NAME_MAX, enabled: Boolean = true, required: Boolean = false) {
+    OmniTextField(
+        value = value, onValueChange = onChange, label = str(K.NAMES_HE), maxLength = maxLength,
+        error = error?.let { str(it) }, modifier = Modifier.testTag("$prefix-he"), enabled = enabled, required = required,
+    )
+}
+
+/** The English name field alone (always left to right, tag `<prefix>-en`). */
+@Composable
+fun NameEnField(prefix: String, value: String, onChange: (String) -> Unit, error: String?, maxLength: Int = NAME_MAX, enabled: Boolean = true, required: Boolean = false) {
+    OmniTextField(
+        value = value, onValueChange = onChange, label = str(K.NAMES_EN), maxLength = maxLength, ltr = true,
+        error = error?.let { str(it) }, modifier = Modifier.testTag("$prefix-en"), enabled = enabled, required = required,
+    )
+}
+
+/** The "fill in at least one of the two" line shown after a refused save (tag `names-missing`). */
+@Composable
+fun NamesMissingLine() {
+    Text(str(K.NAMES_ONE_REQUIRED), color = LocalOmniColors.current.danger, modifier = Modifier.testTag("names-missing"))
 }
