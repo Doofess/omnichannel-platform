@@ -8133,3 +8133,27 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/staff-card-edit-mode`.
+
+## November 25, 2026 — Claude — Staff card: merge of PR #201 and decision D516
+
+**Changed**
+- Docs only: `DECISIONS.md` (new row D516; a revision note on D467), `STATUS.md` (one line).
+
+**Decisions**
+- User decision D516 (2026-11-25, through AskUserQuestion, "Hide them (Recommended)"): a manager no longer sees the email, home address and birth date of a staff member who outranks them, and the server leaves them out too. Recorded, not built.
+- Claude's reading, to confirm: "outranks" is the server's rule (`app.staff_outranks_actor`); names, roles, phone, access, gender, start date and branches of such a person stay visible; the viewer's own row is never hidden from them.
+
+**Verification**
+- PR #201 (the expanding staff card, S06, D512) merged into `main` as `2d455a6b` by the admin's bypass of the ruleset, because the CI `check` cannot start (Actions are blocked by billing; standing instruction of 2026-11-23). Before the merge, on its head `27498644`, after `npx supabase db reset`: `GATE_ANDROID=1 bash scripts/gate.sh` exit 0, with `typecheck ok`; db 97 files, 1898 passed; API 120 files, 2270 passed; domain and packages 65 files, 1489 passed and 1 skipped; Windows 120 files, 2003 passed; hooks 241 tests, 0 failed; `android: 3060 tests passed`; `pnpm openapi:check`: "openapi.json is current." The results are a comment on the PR.
+- Pre-merge review of PR #201 (`/code-review high`, one round on `27498644`): seven findings, one important and six nits, each checked against the code, none changed; the reasons are in the review's comment on the PR. The important one became the question of D516: the card shows a higher-ranked person's private details, which D467 allowed.
+- Nothing in this entry changes code; nothing was run in a live app.
+
+**Open questions**
+- For the user to confirm: the reading of D516 above; the 31 rulings of the implementation note "The expanding staff card (D512…)"; the Hebrew drafts listed in the S06 entry.
+- Issue #202 lists the minors the two reviews of the staff card left.
+
+**Next action**
+- The staff phone change (S07, D513), with D516 in the same piece: the server leaves the three details out for a person who outranks the viewer, and both apps draw the card without them.
+
+**Commit or PR**
+- Branch `docs/d516-rank-privacy`.
