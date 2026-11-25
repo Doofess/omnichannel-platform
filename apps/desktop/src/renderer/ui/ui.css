@@ -502,6 +502,10 @@ html:has(dialog:modal) {
   flex: none;
   align-self: center;
 }
+/* A role in a line of roles, with the separator after it: the two stay together and the line breaks after the separator. */
+.role-item {
+  white-space: nowrap;
+}
 /* In a narrow box (the remembered tile) the word may take a second line; the icon stays at the start of the first. */
 .role-word-wrap {
   white-space: normal;

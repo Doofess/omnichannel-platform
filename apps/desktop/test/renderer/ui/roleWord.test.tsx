@@ -96,6 +96,16 @@ describe('role word and role line (S08, D514)', () => {
     expect(el.classList.contains('role-word-wrap')).toBe(true);
   });
 
+  it('the separator stays with the word before it, so a wrapped line never starts with one', () => {
+    const host = render(<RoleLine roles={['trainer', 'consultant', 'receptionist']} word={(r) => r} separator=" • " />);
+    const items = [...host.querySelectorAll<HTMLElement>('.role-item')];
+    expect(items.map((i) => i.textContent)).toEqual(['trainer •', 'consultant •', 'receptionist']);
+    expect(items.every((i) => i.querySelector('[data-role-word]') !== null)).toBe(true);
+    // The only place the line may break is the plain space after each separator.
+    expect(items.slice(0, 2).map((i) => i.nextSibling?.textContent)).toEqual([' ', ' ']);
+    expect(host.textContent).toBe('trainer • consultant • receptionist');
+  });
+
   it('the line of roles never wraps its words', () => {
     const host = render(<RoleLine roles={['trainer', 'consultant']} word={(r) => r} />);
     expect([...host.querySelectorAll('[data-role-word]')].every((w) => !w.classList.contains('role-word-wrap'))).toBe(true);
@@ -118,6 +128,10 @@ describe('role word style rules (S08)', () => {
 
   it('the icon is centred on the line', () => {
     expect(rule('.role-word > svg')).toMatch(/align-self:\s*center/);
+  });
+
+  it('a role and the separator after it do not wrap apart', () => {
+    expect(rule('.role-item')).toMatch(/white-space:\s*nowrap/);
   });
 
   it('a wrapping role word lets its text break inside the available width', () => {
