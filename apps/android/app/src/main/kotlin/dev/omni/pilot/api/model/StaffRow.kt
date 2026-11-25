@@ -22,4 +22,5 @@ data class StaffRow(
     val started_on: String? = null,
     val photo: StaffRowPhoto? = null,
     val photo_hidden: Boolean? = null,
+    val branches: List<StaffBranch>? = null,
 )

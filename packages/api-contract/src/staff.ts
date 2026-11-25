@@ -17,6 +17,14 @@ export const STAFF_STATES = ['invited', 'active', 'disabled'] as const;
 /** D499: a staff member's access to one branch. */
 export const STAFF_ACCESS = ['on', 'off'] as const;
 
+/** S06, D512b: one branch in `StaffRow.branches`, with its Hebrew name and its English name when it has one. */
+export const StaffBranch = z.object({
+  id: z.string(),
+  name_he: z.string(),
+  name_en: z.string().nullable(),
+});
+export type StaffBranch = z.output<typeof StaffBranch>;
+
 /**
  * One staff member as the branch administrator sees them. `roles` holds the live roles in the branch of the path, not in
  * the other branches. `state` belongs to the organization: `disabled` only when no live grant remains anywhere (D307).
@@ -71,6 +79,14 @@ export const StaffRow = z.object({
    * card in this branch.
    */
   photo_hidden: z.boolean().optional(),
+  /**
+   * S06, D512b: the branches where the person holds a live grant, limited to the branches the viewer manages (a live grant
+   * of a role with `staff.admin` there, and the viewer's own access on, D408): a branch manager never learns of another
+   * branch. The branch of the path comes first, then the others by Hebrew name; empty when the person holds no live grant.
+   * Every answer that carries a row has it. Last so that the generated Kotlin constructor keeps its order; optional so that an
+   * older server still parses.
+   */
+  branches: z.array(StaffBranch).optional(),
 });
 export type StaffRow = z.output<typeof StaffRow>;
 

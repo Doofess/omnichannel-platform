@@ -7,6 +7,7 @@ import {
   type CreateStaffBody,
   type HomeAddress,
   type SetStaffAccessBody,
+  type StaffBranch,
   type StaffRolesBody,
   type StaffRow,
   type UpdateStaffDetailsBody,
@@ -108,8 +109,23 @@ async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
     }
     if (r.role !== null) row.roles.push(r.role);
   }
+  // D512b, D408: the branches the viewer manages where the person works, the branch of the path first, then by Hebrew name.
+  const branchRows = await tx.execute<{ staff_id: string; branch_id: string; name_he: string; name_en: string | null }>(sql`
+    select b.staff_id::text as staff_id, b.branch_id::text as branch_id, b.name_he, b.name_en
+    from app.staff_branches_for_actor() b
+    ${staffId === null ? sql`` : sql`where b.staff_id = ${staffId}::uuid`}
+    order by b.branch_id <> app.ctx_branch(), b.name_he, b.branch_id`);
+  const branchesOf = new Map<string, StaffBranch[]>();
+  for (const b of branchRows) {
+    const list = branchesOf.get(b.staff_id) ?? [];
+    list.push({ id: b.branch_id, name_he: b.name_he, name_en: b.name_en });
+    branchesOf.set(b.staff_id, list);
+  }
   const result = [...out.values()];
-  for (const row of result) row.roles.sort(byRank);
+  for (const row of result) {
+    row.roles.sort(byRank);
+    row.branches = branchesOf.get(row.staff_id) ?? [];
+  }
   return result;
 }
 

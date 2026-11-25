@@ -136,7 +136,7 @@ describe('GET /staff', () => {
     expect(numbers).toEqual([...numbers].sort((x, y) => x - y));
     for (const s of staff) {
       // name_he and name_en (L16) are present when the person has that name, so a row carries one or both
-      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['access', 'birth_date', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'photo', 'roles', 'staff_id', 'staff_number', 'started_on', 'state', 'version']);
+      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['access', 'birth_date', 'branches', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'photo', 'roles', 'staff_id', 'staff_number', 'started_on', 'state', 'version']);
     }
   });
 
@@ -265,6 +265,83 @@ describe('the photo on the staff list (D511)', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body['data']).not.toHaveProperty('photo');
     expect(res.body['data']).not.toHaveProperty('photo_hidden');
+  });
+});
+
+describe('the branches on the staff row (D512b, D408)', () => {
+  type Entry = { id: string; name_he: string; name_en: string | null };
+  const ids = (row: Json | undefined) => (row?.['branches'] as Entry[]).map((e) => e.id);
+  let b3: Branch;
+  let dual: Actor;
+  let person: string;
+
+  beforeAll(async () => {
+    // b3 is named so that it sorts before the other branches, which proves "the branch of the path first".
+    b3 = await seedBranchIn(w.b.orgId);
+    await owner`update app.branches set name_he = 'אאא-סניף', name_en = 'First branch' where id = ${b3.branchId}`;
+    // The person works in b2 (trainer) and in the world's branch (receptionist), and in b3 (trainer).
+    const created = await create(manager2, 'manager', ['trainer'], {}, { branch: b2 });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    person = created.body['data']['staff_id'] as string;
+    const joined = await create(w.manager, 'manager', ['receptionist'], { phone_e164: created.body['data']['phone_e164'] });
+    expect(joined.status, JSON.stringify(joined.body)).toBe(200);
+    await owner`insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+                values (${b3.orgId}, ${b3.branchId}, ${person}, 'trainer', true, true)`;
+    // A manager of the world's branch, b2 and b3.
+    dual = await seedStaffActor(w.b, 'manager', { write: true });
+    for (const br of [b2, b3]) {
+      await owner`insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+                  values (${br.orgId}, ${br.branchId}, ${dual.staffId!}, 'manager', true, true)`;
+    }
+  }, 60_000);
+
+  it('a manager of one branch sees that branch only, with its names, for a person who works in three', async () => {
+    const row = await listRow(w.manager, 'manager', person);
+    expect(row?.['branches']).toEqual([expect.objectContaining({ id: w.b.branchId, name_he: expect.any(String) })]);
+    const own = (await send('GET', manager2, 'manager', 'staff', undefined, { branch: b2 })).body['data']['staff'] as Json[];
+    expect(ids(own.find((s) => s['staff_id'] === person))).toEqual([b2.branchId]);
+  });
+
+  it('a manager of all three sees all three, the branch of the path first and then by Hebrew name', async () => {
+    const here = await listRow(dual, 'manager', person);
+    expect(ids(here)).toEqual([w.b.branchId, b3.branchId, b2.branchId]);
+    expect(here?.['branches'][1]).toEqual({ id: b3.branchId, name_he: 'אאא-סניף', name_en: 'First branch' });
+    expect(here?.['branches'][2]).toMatchObject({ id: b2.branchId, name_en: null });
+    const fromB2 = (await send('GET', dual, 'manager', 'staff', undefined, { branch: b2 })).body['data']['staff'] as Json[];
+    expect(ids(fromB2.find((s) => s['staff_id'] === person))).toEqual([b2.branchId, b3.branchId, w.b.branchId]);
+  });
+
+  it('every row carries a list: a person with one grant has one entry, and the viewer sees their own branch', async () => {
+    const res = await send('GET', w.manager, 'manager', 'staff');
+    for (const s of res.body['data']['staff'] as Json[]) {
+      expect(Array.isArray(s['branches'])).toBe(true);
+      expect(ids(s)).toContain(w.b.branchId);
+    }
+  });
+
+  it('the answers of writes carry the list too, limited the same way', async () => {
+    const res = await rolesCall(w.manager, 'manager', person, { add: ['consultant'], remove: [], expected_version: (await listRow(w.manager, 'manager', person))?.['version'] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((res.body['data']['branches'] as Entry[]).map((e) => e.id)).toEqual([w.b.branchId]);
+  });
+
+  it('a branch where the viewer manages through a read-only grant, or where their access is off, is left out', async () => {
+    const m = await seedStaffActor(w.b, 'manager', { write: true });
+    await owner`insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+                values (${b2.orgId}, ${b2.branchId}, ${m.staffId!}, 'manager', true, false)`;
+    expect(ids(await listRow(m, 'manager', person))).toEqual([w.b.branchId]);
+    await owner`update app.staff_role_grants set can_write = true where staff_id = ${m.staffId!} and branch_id = ${b2.branchId}`;
+    expect(ids(await listRow(m, 'manager', person))).toEqual([w.b.branchId, b2.branchId]);
+    await owner`insert into app.staff_branch_access_off (organization_id, branch_id, staff_id) values (${b2.orgId}, ${b2.branchId}, ${m.staffId!})`;
+    expect(ids(await listRow(m, 'manager', person))).toEqual([w.b.branchId]);
+  });
+
+  it('a person left with no live grant anywhere has an empty list', async () => {
+    const gone = await invitedTrainer();
+    const res = await rolesCall(w.manager, 'manager', gone['staff_id'], { add: [], remove: ['trainer'], expected_version: gone['version'] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['roles']).toEqual([]);
+    expect(res.body['data']['branches']).toEqual([]);
   });
 });
 
