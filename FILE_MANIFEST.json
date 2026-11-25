@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 505760,
-      "sha256": "85f0e637b796df42c7d88e42c99bd5ad2739d89e483cf12baf90696cda648252"
+      "bytes": 506577,
+      "sha256": "e5d78808e9852aba4c12be9fd376693266067e630185bdccda1dcf2d07d95d1e"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 118672,
-      "sha256": "fa9f2c5f3d6afe896afda6da712f101c9976f7344b7a6fa1543affe12f3c1149"
+      "bytes": 119068,
+      "sha256": "05558980a724d7b82a3d376fcec8ee0fb19b1e9931f09bfea201ce31bed04f2e"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -3452,6 +3452,11 @@
       "path": "docs/superpowers/plans/2026-11-25-staff-card-edit-mode.md",
       "bytes": 31388,
       "sha256": "b6149a58f3be844a80cfbfa720ea628951a593173da82b356bf56b3b7a1109aa"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-25-staff-phone-change.md",
+      "bytes": 20647,
+      "sha256": "74e5bf1ab6a341d853fcf39858dc7794d5aa66cad55569f765252fe7ed5f5ae6"
     }
   ]
 }
