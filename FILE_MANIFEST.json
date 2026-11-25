@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 484464,
-      "sha256": "ac24f804ca614559e78654036a867edde0f2d47fa5e1a2d1631d72bea581b310"
+      "bytes": 485546,
+      "sha256": "8b2de887c3a0d431b1a60ed447e175cb4f5e8fe6df7ec6e6dbc74e8eef49ac2f"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 104926,
-      "sha256": "a70db1640cee46d70ae85656a5756a66c4a3dfc3c6adc7f9761008e516edfb97"
+      "bytes": 105923,
+      "sha256": "cbcd1722761ae50651cb117bbf562b799a488d1291516a7236cc24ea7753c3ec"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 116091,
-      "sha256": "c7faaedd866c9f9700623365fd21ed40f2734a76c4e701c79d2cf1f2af34972b"
+      "bytes": 116519,
+      "sha256": "53c1522710f353483aaf79a2176fbd5f39b78d4e5c42229e5ca9c4007a684657"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1073125,
-      "sha256": "5304db1f16b868d74df596823e027cac3a2b8b46d5b10f45dc6548055daea559"
+      "bytes": 1077917,
+      "sha256": "d8f51190cf3d7eb6daadcf2b97c8d9160e408add0af18ddce662b66cae287444"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3210,8 +3210,8 @@
     },
     {
       "path": "docs/THIRD_PARTY_NOTICES.md",
-      "bytes": 2448,
-      "sha256": "63518d21613fc47237a1ef052aa2e5eedb928e618894abb946d8d89be40f970b"
+      "bytes": 2759,
+      "sha256": "1a3d3000fed8a9e8238ab8c2c29627019355cfdf2f2bc978eb5ff5eac37f1414"
     },
     {
       "path": "docs/superpowers/plans/2026-11-17-phosphor-icons.md",

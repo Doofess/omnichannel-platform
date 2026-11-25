@@ -7931,3 +7931,36 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - PR #196, branch `feat/branch-chooser-apps`.
+
+## November 25, 2026 — Claude — Role icons (S08, D514); the user's answers for S04 to S08; PR #196 merged
+
+**Changed**
+- `apps/android/.../ui/AppIcons.kt` and `apps/desktop/src/renderer/ui/icons.ts`: eight new shapes (47 in each): barbell, clipboard-text, waiter, briefcase, shield-check, medal, globe-hemisphere-east, crown. Seven are Phosphor duotone; `Waiter` is drawn for the app.
+- `apps/android/.../ui/RoleIcons.kt` (`roleIcon`, `RoleWord`, `RoleLine`) and `apps/desktop/src/renderer/ui/roleIcon.ts`, `ui/RoleWord.tsx`, `ui/ui.css` (`.role-word`).
+- Phone app: `staff/StaffViews.kt`, `members/ChoiceChip.kt` (optional leading icon), `account/SettingsScreen.kt`, `onboarding/RememberedCard.kt`, `branch/TeamList.kt`, `branch/StaffCardScreen.kt`, `onboarding/BranchChooserScreen.kt`.
+- Windows app: `staff/StaffPage.tsx`, `staff/RoleChips.tsx`, `account/AccountPage.tsx`, `auth/Remembered.tsx`, `branch/TeamList.tsx`, `auth/BranchChooser.tsx`.
+- Tests: `RoleIconsTest`, `RoleWordTest`, `AppIconsTest`, `RoleNamesTest` (one allowance: the role-to-icon table), and the screens' tests on the phone; `roleIcon.test.ts`, `roleWord.test.tsx`, `titleIcon.test.tsx` and four screen tests on Windows.
+- Docs: `DECISIONS.md` (rows D510 to D514 and one implementation note), `THIRD_PARTY_NOTICES.md` (46 Phosphor shapes and one of the app's own; the old count of 37 was stale), `FRONTEND_PLAN.md` (one bullet), `STATUS.md`, the plan `docs/superpowers/plans/2026-11-25-role-icons.md`.
+
+**Decisions**
+- User, 2026-11-25, through AskUserQuestion: the answers to items S04 to S08 of the slice-2 list, recorded in the user's words as D510 (start date required when adding), D511 (row without buttons; phone change and sign-out only in the card's edit mode), D512 (expanding card), D513 (no code at Save; a person whose number changes is signed out at once; one "unverified" marker) and D514 (role icons, chosen from two drawn sheets). D510 to D513 are not built yet.
+- Claude's rulings for D514 are the implementation note in `DECISIONS.md`; none is a product rule.
+- PR #196 (the branch chooser in both apps) was merged as `35a470e7` by the standing admin bypass. Round 3 of its pre-merge review (head `bdde755b`, six findings, none changed): the old phone-wide role key is removed by a role written at another branch, and stays when the server ends a session (the same on `main` before; only phones from an older build hold the key); the remembered card written from the build branch while the chooser is up, the upload's fallback to the build branch and the details form's files to the build branch (the same three as in rounds 1 and 2); an empty branch title on the phone's chooser (it cannot arrive: `app.branches.name_he` is required). All are in issue #195.
+- Owed from earlier pull requests, which could not be pushed after their last review: round 2 of PR #188 left five remarks, none changed, and opened issue #189; round 2 of PR #190 left six remarks, none changed, with one known limit (a reception-approved session of a person who is a member there and staff only at another branch cannot save the required photo until they sign in with a WhatsApp code or at their own branch).
+- Correction: the entry "PR #188, round 1" names `app/failure.ts` for the details form's failure text; the file is `auth/support.ts`.
+
+**Verification**
+- Seen failing first on Windows: `the_two_apps_list_the_same_icons` ("to have a length of 47 but got 39"), `roleIcon.test.ts` and `roleWord.test.tsx` (the modules did not exist), the staff row ("to have a length of 2 but got +0"), Settings, the remembered tile and the branch chooser ("expected null not to be null"). On the phone the first run failed to compile on `RoleWord` and `RoleLine`; the role-to-icon table's tests ran only after its code.
+- `pnpm typecheck`: exit 0. `pnpm test:desktop`: 118 files, 1906 passed. `bash scripts/android-gate.sh`: exit 0, 2961 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- Every path string was compared by script with the downloaded Phosphor files and the drawn icon's file: 16 of 16 in both apps. The drawn icon's filled paths were laid over the drawing the user picked and match.
+- Not run: the API and database suites (no server file changed; the local database stack is down since the PC restarted). Nothing was run in a live app.
+
+**Open questions**
+- For the user to confirm: the implementation note's rulings; the rulings of PR #196 (`DECISIONS.md`, the note "The branch chooser in both apps").
+- The look of the icons on a real screen (size in chips, how the icon sits on the line) waits for the combined hand check.
+
+**Next action**
+- Review, merge. Then S04 (D510), then the staff card (D511 to D513), one plan and pull request each.
+
+**Commit or PR**
+- Branch `feat/role-icons`.

@@ -2,7 +2,7 @@
 
 ## Phosphor Icons
 
-Every icon the Android app and the Windows app draw is a shape from Phosphor Icons, duotone weight (D445). Source: https://github.com/phosphor-icons/core, `assets/duotone/<name>-duotone.svg`. The 37 shapes are written out as path data in `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/AppIcons.kt` and `apps/desktop/src/renderer/ui/icons.ts`; neither app depends on an icon library. They show as page-title icons, in the bottom bar and the side menu, as the four time-of-day icons of the Home title, and on buttons and small marks (add, edit, call, tick, close, previous, next, update), and the Light, Dark and Device setting choices of Settings (sun, moon, and a phone or a monitor).
+Every icon the Android app and the Windows app draw is a shape from Phosphor Icons, duotone weight (D445), but one: the receptionist's role icon (`Waiter`, a person in a jacket with a bow tie) is drawn for the app in the same style, because Phosphor has no such shape (D514); it is the project's own work and carries no outside licence. Source: https://github.com/phosphor-icons/core, `assets/duotone/<name>-duotone.svg`. The 46 Phosphor shapes and the one drawn for the app are written out as path data in `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/AppIcons.kt` and `apps/desktop/src/renderer/ui/icons.ts`; neither app depends on an icon library. They show as page-title icons, in the bottom bar and the side menu, as the four time-of-day icons of the Home title, and on buttons and small marks (add, edit, call, tick, close, previous, next, update), and the Light, Dark and Device setting choices of Settings (sun, moon, and a phone or a monitor), and before each staff role's word (D514).
 
 The licence text, copied from the source:
 

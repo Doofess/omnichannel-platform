@@ -860,3 +860,10 @@ Consequences (Claude analysis, not user decisions): D118 + D119 put real member 
   8. A code that cannot be sent from the chooser shows the sign-in screen's existing error text on the chooser. On Windows, after a refused choice the main button reads Try again and repeats that choice.
   9. Each build keeps its build branch for reception sign-in, the admission check, the pending screen, the phone's details form, the first preselection and the old role key.
   10. Not paired with Windows, by design: the push re-registration and the tap switch, Back handling, the now-staff return, the place of the details form (before the chooser on the phone, after it on Windows) and the tile's photo at a switch.
+- An icon per staff role (D514, 2026-11-25, plan `docs/superpowers/plans/2026-11-25-role-icons.md`). Claude's rulings, to be confirmed by the user; none is a new product rule:
+  1. The branch chooser's role line gets the icons too (it was added after the list of places was written).
+  2. Role names inside a sentence of a confirmation or review window stay words: an icon inside a sentence breaks the line.
+  3. The icon is 20 dp or px in lines and in chips, takes its word's colour, is hidden from screen readers, and does not mirror in right-to-left.
+  4. The receptionist's icon is drawn for the app from the drawing the user picked (a head, closed shoulders, a bow tie and a shirt-front line), as two filled paths on the 256 grid like the Phosphor shapes.
+  5. On the phone's remembered card the branch and the role are now two texts on one wrapping line; the bullet stays with the role.
+  6. Not checked by a test: the icon's colour on the phone (a tint cannot be read in a test), and how the icon sits on the text line in the Windows app; both go to the combined hand check.
