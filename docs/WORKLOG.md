@@ -7826,3 +7826,44 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `feat/branch-chooser-server`, commits `617ed535` to the handoff commit; the pull request number is on GitHub.
+
+## November 25, 2026 — Claude — D509 / S03 part 2, second pull request: the branch chooser in both apps
+
+**Changed**
+- Shared rules: `packages/client-core/src/roles.ts` (`rolesAt` drops the staff roles of a staff record whose phone is not the verified one; new `branchEntry` and `showsSwitchRow`) with the Kotlin mirror under `apps/android/.../gate/`, pinned by `packages/client-core/test/branch-entry-vectors.json`.
+- Local seed (`apps/api/src/local-seed/`): a second branch; the manager is staff in both, the receptionist is a client there.
+- Windows main process (`apps/desktop/src/main/`): the session's chosen branch, `lastBranchId` on the remembered entry, the "code required" mark per person and branch, the notice poller's branch and a `branchEnded` event; the bridge gets `branch.choose` and `branch.onEnded`.
+- Windows renderer: the `choose-branch` gate route (`auth/gate.ts`), `auth/BranchChooser.tsx`, the root's branch state and `clearBranchQueries` (`app/App.tsx`, `app/sessionEnd.ts`), the acting role per branch, the Settings Branch row, and the details form uploading at the chosen branch.
+- Android: `shell/Prefs.kt` (role per account and branch, the last-used branch), `push/PushRegistrar.kt` (`newSession()`), `auth/AuthRepository.kt` (the branch-ended hook, the session-adopted callback), `gate/Gate.kt` and `gate/GateViewModel.kt` (`nextGate`, `choose`, `branchEnded`), `onboarding/BranchChooserScreen.kt` (new), `shell/AppRoot.kt` and `shell/Tabs.kt` (the Chooser route, the tabs rebuilt per branch, the Settings chooser page, the tap switch), `account/SettingsScreen.kt` (the Branch row), `inbox/NotificationTap.kt`, `ui/theme/Brand.kt`, `onboarding/RememberedAccountKeeper.kt`.
+- Docs: `FRONTEND_PLAN.md` (new section "Branch chooser (S03 part 2) — D509"), `pilot/AUTHENTICATION.md`, `pilot/SCREEN_JOURNEYS.md` (S-09 and the S-06 row), `API.md` (the D499 and D502 paragraphs), `DECISIONS.md` (revision sentences on D408, D452, D456, D457, D459, D499, D500 and D502; an implementation note), the plan.
+- No migration, no API or contract change, no new text or error code.
+
+**Decisions**
+- D509 (the user's answers of November 24, 2026) is the source. The revision sentences on the eight rows are the wording the plan carried; Claude's rulings are in the implementation note "The branch chooser in both apps" and wait for the user's confirmation.
+- The ruling that changed the plan: when the branch in use ends and another usable branch is left, both apps show the chooser and keep it until the person picks, also with exactly one usable branch left. The plan entered that branch automatically on Windows and left the Android chooser at the next account read. D509 (b) is read as governing a branch ending during work, D509 (d) as governing sign-in and a cold start.
+- Branch review (Opus, `1830dc98..c8a94af0`): no critical finding. One important finding, fixed in `d2d5b112`: after a branch refusal the Android gate read the account again but kept the old one on screen when the branch in use was still usable, so a member whose number moved to the staff pool there, or a staff member whose access was turned off there while also a client, stayed in screens whose every call was refused. One minor finding was graded up and fixed in `9ae01e78`: the Windows app entered the remaining branch by itself when the branch in use dropped out of the account without a branch-ended event. Ten minor findings are in issue #195.
+- Rulings on what the review set aside: a pending tap on a notice of another usable branch wins over a pick made on the chooser; the Windows tile's photo is not read again at a switch; two push registrations at an ordinary first sign-in stand (idempotent); the code proof inside a signed-in session leaves the earlier server session to expire by itself.
+
+**Not paired (D431)**
+- Android only, by design: the push re-registration after a new code proof and the switch on a notice tap (Windows has no push tokens and toasts only the chosen branch); Back handling; the return to the chooser for a number moved to the staff pool (Windows has no member side).
+- The details form comes before the chooser on the phone and after it on Windows.
+- Windows refreshes the remembered tile's names and roles at a switch but not its photo; the phone reads the card again per branch (issue #195).
+
+**Verification**
+- `bash scripts/android-gate.sh` on the final code (`d2d5b112`): exit 0; 2949 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+- `pnpm test:desktop` with the last Windows change (`9ae01e78`): 116 files, 1848 tests passed. `pnpm typecheck`: exit 0.
+- `bash "$TEMP/omni-meta/hc/ci-nodb.sh"` at `c8a94af0`: exit 0; typecheck exit 0, hooks ok, domain 64 files and 1460 tests passed, desktop 1847 passed. `pnpm test:api` at `c8a94af0`: 117 files passed and 2 skipped, 2202 tests passed and 21 skipped. `pnpm test:db` at `c8a94af0`, local stack, no reset: 95 files, 1867 passed. The two commits after `c8a94af0` change only the Windows renderer and the Android app.
+- Failing first: each task's tests were written and run before its code (Android as compile errors on the missing symbols). The fixes: `branchEnded with one usable branch left shows the chooser and enters nothing by itself` and `a branch that drops out of the account without an event shows the chooser and enters nothing by itself` (Windows) failed with "not on the chooser yet"; `the chooser stays through a refresh when one usable branch is left` (Android) failed with "expected Chooser, was Home"; `MEMBER_NOW_STAFF at the branch in use shows the fresh account and keeps the branch` failed with 0 staff roles where 1 was expected.
+- One Android test helper was made to wait for the sign-out callbacks (`AuthRepositoryTest.waitForLocalSignOut`): on a slow run it read the count between the gateway call and the callbacks.
+- Not done: no hand check and no look at the chooser in a running app, in either app (the user's rule: one combined hand check when the slice file is done); no full `scripts/gate.sh` with a database reset; CI `check` does not run (GitHub billing), so the merge uses the standing bypass after the recorded review.
+
+**Open questions**
+- For the user: the ten rulings in the implementation note, first of all the chooser showing when a branch ends with one usable branch left, and the missing text for a number moved to the staff pool when another branch is usable.
+- At the hand-check reseed: on a fresh database the manager's grant at the second branch appears only on the second seed run (issue #195).
+- Issue #195 holds the deferred minors; the stale-toast and unusable-branch-tap items are the ones a person can meet.
+
+**Next action**
+- Pull request, pre-merge review, merge. Then the slice-2 file from S04 on, and D508 at the end of the list.
+
+**Commit or PR**
+- Branch `feat/branch-chooser-apps`, commits `969172c2` to the handoff commit; the pull request number is on GitHub.
