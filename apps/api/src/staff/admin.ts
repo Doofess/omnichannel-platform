@@ -65,6 +65,8 @@ type RowSet = {
   home_address: HomeAddress | null;
   role: string | null;
   access_off: boolean;
+  phone_verified: boolean;
+  details_hidden: boolean;
 };
 
 /**
@@ -76,6 +78,7 @@ async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
   const rows = await tx.execute<RowSet>(sql`
     select sm.id::text as staff_id, sm.staff_number, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.name_he, sm.name_en, sm.phone_e164, sm.state, sm.version::int as version,
            sm.gender, sc.birth_date::text as birth_date, sc.started_on::text as started_on, sc.email, sc.home_address, g.role,
+           coalesce(sc.phone_verified, false) as phone_verified, coalesce(sc.details_hidden, false) as details_hidden,
            not app.staff_access_on(sm.id, app.ctx_branch()) as access_off
     from app.staff_members sm
     left join app.staff_admin_contacts() sc on sc.staff_id = sm.id
@@ -99,11 +102,13 @@ async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
         roles: [],
         version: r.version,
         gender: r.gender,
-        birth_date: r.birth_date,
         started_on: r.started_on,
-        email: r.email,
-        home_address: r.home_address,
+        // D516: a hidden person's row has no email, home_address or birth_date key at all, and carries details_hidden.
+        ...(r.details_hidden
+          ? { details_hidden: true as const }
+          : { birth_date: r.birth_date, email: r.email, home_address: r.home_address }),
         access: r.access_off ? 'off' : 'on',
+        phone_verified: r.phone_verified,
       };
       out.set(r.staff_id, row);
     }

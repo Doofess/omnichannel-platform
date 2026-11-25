@@ -136,8 +136,57 @@ describe('GET /staff', () => {
     expect(numbers).toEqual([...numbers].sort((x, y) => x - y));
     for (const s of staff) {
       // name_he and name_en (L16) are present when the person has that name, so a row carries one or both
-      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['access', 'birth_date', 'branches', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'photo', 'roles', 'staff_id', 'staff_number', 'started_on', 'state', 'version']);
+      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['access', 'birth_date', 'branches', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'phone_verified', 'photo', 'roles', 'staff_id', 'staff_number', 'started_on', 'state', 'version']);
     }
+  });
+
+  it('the list leaves the three keys out and sets details_hidden for a person who outranks the viewer here', async () => {
+    const stored = async (id: string) =>
+      owner`update app.staff_members set email = ${'p+' + id + '@example.invalid'}, birth_date = DATE '1980-02-03', started_on = DATE '2015-06-07',
+              home_country = 'IL', home_city_code = 5000, home_street = 'הרצל', home_house_number = '1' where id = ${id}`;
+    await stored(w.manager.staffId!);
+    await stored(w.trainerA.staffId!);
+    const list = (await send('GET', vice, 'vice_manager', 'staff')).body['data']['staff'] as Json[];
+    const hidden = list.find((s) => s['staff_id'] === w.manager.staffId);
+    expect(hidden).toBeDefined();
+    expect(hidden?.['details_hidden']).toBe(true);
+    for (const key of ['email', 'home_address', 'birth_date']) expect(hidden).not.toHaveProperty(key);
+    expect(typeof hidden?.['phone_verified']).toBe('boolean');
+    expect(hidden).toMatchObject({ started_on: '2015-06-07', roles: ['manager'], access: 'on' });
+    expect(hidden?.['phone_e164']).toBe((await staffRow(w.manager.staffId!)).phone_e164);
+    // a person the viewer outranks keeps the details
+    const shown = list.find((s) => s['staff_id'] === w.trainerA.staffId);
+    expect(shown?.['birth_date']).toBe('1980-02-03');
+    expect(shown?.['email']).toBe('p+' + w.trainerA.staffId + '@example.invalid');
+  });
+
+  it('a row that is not hidden has no details_hidden key', async () => {
+    // the branch manager sees the other staff and their own row in full
+    const list = (await send('GET', w.manager, 'manager', 'staff')).body['data']['staff'] as Json[];
+    for (const s of list) {
+      expect(s).not.toHaveProperty('details_hidden');
+      for (const key of ['email', 'home_address', 'birth_date', 'phone_verified']) expect(s).toHaveProperty(key);
+    }
+    expect(list.find((s) => s['staff_id'] === w.manager.staffId)?.['phone_verified']).toBe(true);
+    // the vice manager's own row is not hidden from them
+    const own = (await send('GET', vice, 'vice_manager', 'staff')).body['data']['staff'] as Json[];
+    const mine = own.find((s) => s['staff_id'] === vice.staffId);
+    expect(mine).not.toHaveProperty('details_hidden');
+    expect(mine).toHaveProperty('email');
+  });
+
+  it('the row read after a write follows the same rule', async () => {
+    const person = await invitedTrainer();
+    const id = person['staff_id'] as string;
+    await owner`update app.staff_members set email = 'after-write@example.invalid' where id = ${id}`;
+    // a vice manager adds a role to a person they outrank: the answer is the row, with the details and the flag of the list
+    const res = await rolesCall(vice, 'vice_manager', id, { add: ['receptionist'], remove: [], expected_version: (await staffRow(id)).version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const row = res.body['data'] as Json;
+    expect(row).not.toHaveProperty('details_hidden');
+    expect(row['email']).toBe('after-write@example.invalid');
+    expect(row['phone_verified']).toBe(false);
+    expect(row['roles']).toHaveLength(2);
   });
 
   it('a fitness manager, a trainer and a receptionist get 403', async () => {

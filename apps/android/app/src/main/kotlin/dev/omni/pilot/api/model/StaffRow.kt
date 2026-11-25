@@ -23,4 +23,6 @@ data class StaffRow(
     val photo: StaffRowPhoto? = null,
     val photo_hidden: Boolean? = null,
     val branches: List<StaffBranch>? = null,
+    val phone_verified: Boolean? = null,
+    val details_hidden: Boolean? = null,
 )

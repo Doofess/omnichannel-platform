@@ -13636,6 +13636,13 @@
             "items": {
               "$ref": "#/components/schemas/StaffBranch"
             }
+          },
+          "phone_verified": {
+            "type": "boolean"
+          },
+          "details_hidden": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
