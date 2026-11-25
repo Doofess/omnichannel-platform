@@ -92,11 +92,13 @@ export function StaffPage({
   const found = editId !== null ? rows.find((r) => r.staff_id === editId) : undefined;
   const editRow = found !== undefined && openRowId === editId && !outranks(found.roles, role) ? found : undefined;
   useEffect(() => {
-    if (q.data !== undefined && editId !== null && editRow === undefined) {
-      setEditId(null);
-      setDiscard(null);
-    }
+    if (q.data !== undefined && editId !== null && editRow === undefined) endEdit();
   }, [q.data, editId, editRow]);
+  /** Edit mode ends and the discard question closes with it: a save that went through while the question was open must not leave it over the read view. The question's own answer closes it itself. */
+  const endEdit = () => {
+    setEditId(null);
+    setDiscard(null);
+  };
   const ownEdit = editRow !== undefined && editRow.staff_id === ownStaffId;
   const form = usePersonForm({
     branchId,
@@ -106,17 +108,17 @@ export function StaffPage({
     onConflict: () => void q.refetch(),
     onRefused: () => void q.refetch(),
     onDone: () => {
-      setEditId(null);
+      endEdit();
       success(t('staff.detailsSaved'));
       void q.refetch();
     },
-    onNothing: () => setEditId(null),
+    onNothing: endEdit,
   });
   /** Leaves what the viewer asked for; with a changed draft the question comes first, and "discard" does the asked thing. */
   const leaveEdit = (then: () => void) => {
     if (editRow !== undefined && form.dirty) setDiscard({ then });
     else {
-      setEditId(null);
+      endEdit();
       then();
     }
   };

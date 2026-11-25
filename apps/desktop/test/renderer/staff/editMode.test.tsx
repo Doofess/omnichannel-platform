@@ -101,6 +101,19 @@ const save = (panel: HTMLElement) => tag(panel, 'staff-save') as HTMLButtonEleme
 const detailsBody = (call: ReturnType<typeof vi.fn>, n = 0) => calls(call, 'updateStaffDetails')[n]![3] as Record<string, unknown>;
 const typeEn = (panel: HTMLElement, v: string) => typeInto(input(panel, 'edit-names-en'), v);
 
+/** The list is read again the way a window focus does it (TanStack Query refetches a stale query on `visibilitychange`). */
+const readAgain = async (call: ReturnType<typeof vi.fn>, reads: number) => {
+  await act(async () => {
+    window.dispatchEvent(new Event('visibilitychange'));
+  });
+  await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(reads));
+  // The answer reaches the page a tick after the call.
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 20));
+  });
+};
+const ELSEWHERE = { country: 'IL', city_code: 5000, city_he: 'תל אביב', city_en: 'Tel Aviv', street: 'Allenby', house_number: '12' } as const;
+
 describe('the open card, edit mode (S06, D512)', () => {
   it('Save is disabled until a typed value differs from the row, and Cancel sits beside it', async () => {
     const { panel } = await editing();
@@ -456,5 +469,89 @@ describe('the open card, edit mode (S06, D512)', () => {
     await press(w, 'Sign out of this branch on all devices');
     await vi.waitFor(() => expect(calls(call, 'revokeStaffSessions')).toHaveLength(1));
     expect(dialog(host).textContent).not.toContain('was signed out');
+  });
+});
+
+describe('a list read again while editing: untouched fields follow the stored values (lost update)', () => {
+  it('someone else changed the address, nothing typed: Save stays disabled and the inputs show the new address', async () => {
+    const { panel, call } = await editing({}, [LIST(), LIST({ version: 4, home_address: ELSEWHERE })]);
+    await readAgain(call, 2);
+    await vi.waitFor(() => expect(input(panel(), 'staff-address-street').value).toBe('Allenby'));
+    expect(save(panel()).disabled).toBe(true);
+  });
+
+  it('after that read, typing only an email sends the email, not the old address, with the new version', async () => {
+    const { panel, call } = await editing({ updateStaffDetails: saved({ version: 5 }) }, [LIST(), LIST({ version: 4, home_address: ELSEWHERE })]);
+    await readAgain(call, 2);
+    await vi.waitFor(() => expect(input(panel(), 'staff-address-street').value).toBe('Allenby'));
+    await typeInto(input(panel(), 'staff-email'), 'new@example.test');
+    await click(save(panel()));
+    await vi.waitFor(() => expect(calls(call, 'updateStaffDetails')).toHaveLength(1));
+    expect(detailsBody(call)).toEqual({ gender: 'female', birth_date: '1990-03-07', expected_version: 4, email: 'new@example.test' });
+    expect(detailsBody(call)).not.toHaveProperty('home_address');
+  });
+
+  it('someone else changed the English name, the viewer typed the Hebrew one: the names body carries both, the English as stored now', async () => {
+    const { panel, call } = await editing({ updateStaffNames: saved({ version: 5 }) }, [LIST(), LIST({ version: 4, name_en: 'Dana Cohen' })]);
+    await readAgain(call, 2);
+    await vi.waitFor(() => expect(input(panel(), 'edit-names-en').value).toBe('Dana Cohen'));
+    await typeInto(input(panel(), 'edit-names-he'), 'דנה כהן');
+    await click(save(panel()));
+    await vi.waitFor(() => expect(calls(call, 'updateStaffNames')).toHaveLength(1));
+    expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ name_he: 'דנה כהן', name_en: 'Dana Cohen', expected_version: 4 });
+  });
+
+  it('someone else changed the gender, the viewer typed only an email: the details body carries the stored gender', async () => {
+    const { panel, call } = await editing({ updateStaffDetails: saved({ version: 5 }) }, [LIST(), LIST({ version: 4, gender: 'male' })]);
+    await readAgain(call, 2);
+    await vi.waitFor(() => expect(tag(panel(), 'edit-details-gender-male').getAttribute('aria-pressed')).toBe('true'));
+    await typeInto(input(panel(), 'staff-email'), 'new@example.test');
+    await click(save(panel()));
+    await vi.waitFor(() => expect(calls(call, 'updateStaffDetails')).toHaveLength(1));
+    expect(detailsBody(call)).toEqual({ gender: 'male', birth_date: '1990-03-07', expected_version: 4, email: 'new@example.test' });
+  });
+
+  it('someone else changed the birth date and the email, the viewer typed only a street: neither is sent back', async () => {
+    const { panel, call } = await editing(
+      { updateStaffDetails: saved({ version: 5 }) },
+      [LIST(), LIST({ version: 4, birth_date: '1991-04-08', email: 'else@example.test' })],
+    );
+    await readAgain(call, 2);
+    await vi.waitFor(() => expect(input(panel(), 'edit-details-birth-date').value).toBe('1991-04-08'));
+    expect(input(panel(), 'staff-email').value).toBe('else@example.test');
+    await typeInto(input(panel(), 'staff-address-street'), 'Ben Yehuda');
+    await click(save(panel()));
+    await vi.waitFor(() => expect(calls(call, 'updateStaffDetails')).toHaveLength(1));
+    expect(detailsBody(call)).toEqual({
+      gender: 'female',
+      birth_date: '1991-04-08',
+      expected_version: 4,
+      home_address: { city_code: 5000, street: 'Ben Yehuda', house_number: '12' },
+    });
+  });
+
+  it('a field the viewer typed keeps the typed text across the read and is sent', async () => {
+    const { panel, call } = await editing({ updateStaffNames: saved({ version: 5 }) }, [LIST(), LIST({ version: 4, name_en: 'Dana Cohen' })]);
+    await typeEn(panel(), 'Dana C');
+    await readAgain(call, 2);
+    expect(input(panel(), 'edit-names-en').value).toBe('Dana C');
+    await click(save(panel()));
+    await vi.waitFor(() => expect(calls(call, 'updateStaffNames')).toHaveLength(1));
+    expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ name_he: NAME_HE, name_en: 'Dana C', expected_version: 4 });
+  });
+});
+
+describe('the discard question and a save that succeeds', () => {
+  it('a save that succeeds while the question is open closes the question and leaves the card in the read view', async () => {
+    let release: (v: unknown) => void = () => {};
+    const { host, panel } = await editing({ updateStaffNames: () => new Promise((r) => (release = r)) });
+    await typeEn(panel(), 'Dana C');
+    await click(save(panel()));
+    await key('Escape');
+    expect(tag(host, 'staff-discard')).toBeTruthy();
+    await act(async () => release(EDITED({ version: 4 })));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="staff-discard"]')).toBeNull());
+    expect(panel().querySelector('[data-testid="staff-save"]')).toBeNull();
+    expect(panel().querySelector('[data-testid="staff-edit"]')).not.toBeNull();
   });
 });

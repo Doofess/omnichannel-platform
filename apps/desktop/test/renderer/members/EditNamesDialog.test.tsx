@@ -125,6 +125,25 @@ describe('the names dialog on the member page', () => {
     expect(sent[sent.length - 1]![3]).toMatchObject({ name_en: 'Danny', expected_member_version: 7 });
   });
 
+  it('after the member is read again with another English name, an untouched English name is not sent back as the old one', async () => {
+    let n = 0;
+    const { host, call, setLive } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>, {
+      updateMemberDetails: () => (n++ === 0 ? problem('VERSION_CONFLICT') : member({ id: 'M1', version: 8 })),
+    });
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    setLive({ name_en: 'Danny', version: 7 } as Partial<Member>);
+    await click(id(dlg(host), 'edit-details-gender-female'));
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect((id(dlg(host), 'edit-names-en') as HTMLInputElement).value).toBe('Danny');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(calls(call, 'updateMemberNames')).toHaveLength(0);
+    expect(calls(call, 'updateMemberDetails')[1]![3]).toEqual({ gender: 'female', birth_date: null, expected_version: 7 });
+  });
+
   it('shows NAME_INVALID in the dialog', async () => {
     const { host } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>, { updateMemberNames: () => problem('NAME_INVALID', 400) });
     await flush();

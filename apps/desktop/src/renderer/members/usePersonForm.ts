@@ -17,6 +17,10 @@ export type NamesSubject = { kind: 'member'; member: Member } | { kind: 'staff';
 const idOf = (s: NamesSubject) => (s.kind === 'member' ? s.member.id : s.row.staff_id);
 const versionOf = (s: NamesSubject | null) => (s === null ? -1 : s.kind === 'member' ? s.member.version : s.row.version);
 const personOf = (s: NamesSubject | null): Partial<StaffRow & Member> => (s === null ? {} : s.kind === 'member' ? s.member : s.row) as Partial<StaffRow & Member>;
+type Values = { nameHe: string; nameEn: string; gender: Gender | null; birth: string; started: string; email: string; address: AddressDraft };
+const sameDraft = (a: AddressDraft, b: AddressDraft) => a.cityCode === b.cityCode && a.cityText === b.cityText && a.street === b.street && a.houseNumber === b.houseNumber;
+const sameValues = (a: Values, b: Values) =>
+  a.nameHe === b.nameHe && a.nameEn === b.nameEn && a.gender === b.gender && a.birth === b.birth && a.started === b.started && a.email === b.email && sameDraft(a.address, b.address);
 const GENDER_VALUES: readonly string[] = ['male', 'female', 'other', 'prefer_not_to_say'];
 const storedGender = (g: string | null | undefined): Gender | null => (g && GENDER_VALUES.includes(g) ? (g as Gender) : null);
 
@@ -50,7 +54,9 @@ export type PersonFormOptions = {
  * unchanged name is not checked again, so a legacy name stays. One confirm sends the names first, when they changed, then
  * the details with the version the names call answered; a part that did not change is not sent. The second call has its own
  * key, derived from the first, so a lost answer retries both under the same keys. After a VERSION_CONFLICT the page reads
- * the person again, the input stays and the next press sends the new version.
+ * the person again, the input stays and the next press sends the new version. Whenever the person is read again, a field the
+ * viewer did not touch (its draft still equals the value it opened with) takes the newly stored value, and a typed field keeps
+ * its text, so Save never sends back an old value over someone else's change. `restart` starts a fresh draft.
  */
 export function usePersonForm({ branchId, role, subject, contact = false, onConflict, onRefused, onDone, onNothing }: PersonFormOptions) {
   const { lang } = useLocale();
@@ -69,14 +75,14 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
     };
   };
   const [first] = useState(() => initial(subject));
+  // The value each field opened with, or was last moved to (the stored values at that time). The draft is compared with it to
+  // tell a field the viewer typed from one they did not touch; "changed" below is measured against the person as last read.
+  const [opened, setOpened] = useState(first);
   const [nameHe, setNameHe] = useState(first.nameHe);
   const [nameEn, setNameEn] = useState(first.nameEn);
   const [gender, setGender] = useState<Gender | null>(first.gender);
   const [birth, setBirth] = useState(first.birth);
   // Staff only (D510). A row from an older server has no started_on: read as none.
-  // "Changed" is measured against the value the form opened with, not the reloaded row: after a VERSION_CONFLICT the row
-  // changes under the field, and an untouched field must still send nothing.
-  const [openedStart, setOpenedStart] = useState<string | null>(() => (first.started === '' ? null : first.started));
   const [started, setStarted] = useState(first.started);
   const [startedPartial, setStartedPartial] = useState(false);
   const [startedError, setStartedError] = useState<StringKey | null>(null);
@@ -91,6 +97,23 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
   const list = useLocalities(contact && subject !== null);
   const finished = useRef(false);
   const { blocked, markConflict } = useConflictBlock(versionOf(subject));
+
+  // The person was read again (a VERSION_CONFLICT, an expired photo, a confirmed window, a window focus): every field whose draft
+  // still equals the value it opened with moves to the newly stored value, so the input shows it and an untouched field never
+  // sends the old one back over someone else's change; a field the viewer typed keeps the typed text. The newly stored values
+  // become the opened values, and the comparisons below against the current person are then right. The start date follows the
+  // same rule. A half-typed date counts as typed. Adjusting state while rendering is React's way to derive state from a prop.
+  const now = subject === null ? null : initial(subject);
+  if (now !== null && !sameValues(opened, now)) {
+    if (nameHe === opened.nameHe) setNameHe(now.nameHe);
+    if (nameEn === opened.nameEn) setNameEn(now.nameEn);
+    if (gender === opened.gender) setGender(now.gender);
+    if (birth === opened.birth && !birthPartial) setBirth(now.birth);
+    if (started === opened.started && !startedPartial) setStarted(now.started);
+    if (email === opened.email) setEmailValue(now.email);
+    if (sameDraft(address, opened.address)) setAddressValue(now.address);
+    setOpened(now);
+  }
 
   const { submit, pending, failure, reset } = useSubmit<Body, unknown>(async (body, m) => {
     // The page reads the person again and the version moves on; a refusal that is not a conflict reads again too.
@@ -129,7 +152,7 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
   const namesChanged = nameHe.trim() !== (storedNames.he ?? '').trim() || nameEn.trim() !== (storedNames.en ?? '').trim();
   const birthValue = birth.trim() === '' ? null : birth.trim();
   const birthChanged = birthValue !== (person.birth_date ?? null);
-  const startChanged = staff && started.trim() !== (openedStart ?? '');
+  const startChanged = staff && started.trim() !== opened.started;
   const emailChanged = contact && email.trim() !== (person.email ?? '');
   const addressChanged = contact && !sameAddress(address, person.home_address);
   const genderChanged = gender !== storedGender(person.gender);
@@ -205,7 +228,7 @@ export function usePersonForm({ branchId, role, subject, contact = false, onConf
     setGender(v.gender);
     setBirth(v.birth);
     setStarted(v.started);
-    setOpenedStart(v.started === '' ? null : v.started);
+    setOpened(v);
     setEmailValue(v.email);
     setAddressValue(v.address);
     setStartedPartial(false);
