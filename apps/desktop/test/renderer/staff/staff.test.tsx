@@ -123,27 +123,27 @@ describe('list', () => {
     expect(head.tagName).toBe('BUTTON');
     expect(head.getAttribute('aria-expanded')).toBe('false');
     await click(head);
-    expect(head.getAttribute('aria-expanded')).toBe('true');
     const open = tag(rowOf(host, 's2'), 'staff-row-open');
     expect(open.id).not.toBe('');
-    expect(head.getAttribute('aria-controls')).toBe(open.id);
+    expect(tag(open, 'staff-panel-head').getAttribute('aria-expanded')).toBe('true');
     for (const id of ids) expect(open.querySelector(`[data-testid="${id}"]`)).not.toBeNull();
     expect(tag(open, 'staff-names').textContent).toBe('Edit details');
     expect(tag(open, 'staff-roles').textContent).toBe('Change roles');
     await openRow(host, 's3');
-    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-row-open"]')).toBeNull();
+    expect(tag(rowOf(host, 's2'), 'staff-row-head').getAttribute('aria-expanded')).toBe('false');
     expect(host.querySelectorAll('[data-testid="staff-row-open"]')).toHaveLength(1);
     expect(rowOf(host, 's3').querySelector('[data-testid="staff-row-open"]')).not.toBeNull();
-    await openRow(host, 's3');
+    await click(tag(rowOf(host, 's3'), 'staff-panel-head'));
     expect(host.querySelector('[data-testid="staff-row-open"]')).toBeNull();
   });
 
-  it('a row with no control for this viewer has no head button', async () => {
+  it('a row of a person who outranks the viewer still has a head button and opens', async () => {
     const { host } = mount('vice_manager');
     await ready(host);
-    expect(rowOf(host, 's1').querySelector('[data-testid="staff-row-head"]')).toBeNull();
-    expect(rowOf(host, 's1').textContent).toContain('Mia Boss');
-    expect(rowOf(host, 's2').querySelector('button[data-testid="staff-row-head"]')).not.toBeNull();
+    expect(rowOf(host, 's1').querySelector('button[data-testid="staff-row-head"]')).not.toBeNull();
+    await openRow(host, 's1');
+    expect(rowOf(host, 's1').querySelector('[data-testid="staff-row-open"]')).not.toBeNull();
   });
 
   it('the role line ends with the tenure for a start date, and has none without a date or with a future one', async () => {
@@ -210,15 +210,14 @@ describe('list', () => {
     expect(rowOf(host, 's1').querySelector('.avatar')!.textContent).toBe('MB');
   });
 
-  it('the head names the open section only while the section exists', async () => {
+  it('the closed head names no section; the open panel head names the body it shows', async () => {
     const { host } = mount('manager');
     await ready(host);
-    const head = () => tag(rowOf(host, 's2'), 'staff-row-head');
-    expect(head().hasAttribute('aria-controls')).toBe(false);
+    expect(tag(rowOf(host, 's2'), 'staff-row-head').hasAttribute('aria-controls')).toBe(false);
     await openRow(host, 's2');
-    const id = head().getAttribute('aria-controls');
+    const id = tag(rowOf(host, 's2'), 'staff-panel-head').getAttribute('aria-controls');
     expect(id).not.toBeNull();
-    expect(host.querySelector(`#${CSS.escape(id!)}`)).toBe(tag(rowOf(host, 's2'), 'staff-row-open'));
+    expect(tag(rowOf(host, 's2'), 'staff-row-open').querySelector(`#${CSS.escape(id!)}`)).not.toBeNull();
   });
 
   it("the row's head does not share the page header's class", async () => {
@@ -884,5 +883,169 @@ describe('moving a client to staff (D500)', () => {
     await vi.waitFor(() => expect(host.textContent).toContain('Remove the link before moving the number to staff.'));
     expect(host.textContent).not.toContain(moveTitle);
     expect(calls(call, 'setStaffAccess')).toHaveLength(1);
+  });
+});
+
+describe('the open card, read view (S06, D512)', () => {
+  const FIELDS = ['access', 'roles', 'phone', 'name-he', 'name-en', 'gender', 'birth', 'started', 'address', 'email', 'branches'];
+  const ref = (id: string) => ({ media_id: id, url: `https://s/${id}`, small_url: `https://s/${id}-small`, expires_at: '2026-11-25T12:15:00.000Z', content_type: 'image/jpeg', byte_size: 10 });
+  const FULL = (over: Partial<StaffRow> = {}): StaffRow =>
+    row('s2', 12, 'Dana Coach', ['trainer', 'receptionist'], {
+      name_he: 'דנה מאמנת',
+      name_en: 'Dana Coach',
+      gender: 'female',
+      birth_date: '1990-03-07',
+      started_on: '2024-06-25',
+      email: 'dana@example.test',
+      home_address: { country: 'IL', city_code: 5000, city_he: 'תל אביב', city_en: 'Tel Aviv', street: 'Dizengoff', house_number: '12' },
+      access: 'on',
+      branches: [
+        { id: 'b1', name_he: 'לנדמרק', name_en: 'Landmark' },
+        { id: 'b2', name_he: 'רמת גן', name_en: null },
+      ],
+      ...over,
+    });
+  const openCard = async (rows: StaffRow[], role = 'manager', me: Parameters<typeof wrap>[1] = en) => {
+    const m = mount(role, {}, [rows], me);
+    await ready(m.host);
+    await openRow(m.host, 's2');
+    return { ...m, panel: tag(rowOf(m.host, 's2'), 'staff-row-open') };
+  };
+  const value = (panel: HTMLElement, key: string) => must(tag(panel, `staff-field-${key}`).querySelector('dd'), `value ${key}`).textContent;
+
+  it('opening a row replaces its small head by the panel heading, and the heading closes the card', async () => {
+    const { host, panel } = await openCard([FULL()]);
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-row-head"]')).toBeNull();
+    const head = tag(panel, 'staff-panel-head');
+    expect(head.tagName).toBe('BUTTON');
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    expect(head.textContent).toContain('#12');
+    expect(head.textContent).toContain('Dana Coach');
+    expect(head.textContent).toContain('Receptionist · Trainer');
+    expect(head.textContent).not.toContain('050');
+    await click(head);
+    expect(host.querySelector('[data-testid="staff-row-open"]')).toBeNull();
+    expect(tag(rowOf(host, 's2'), 'staff-row-head').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('the eleven read-only fields appear in order with a label over each value', async () => {
+    const { panel } = await openCard([FULL()]);
+    expect([...panel.querySelectorAll('[data-testid^="staff-field-"]')].map((e) => e.getAttribute('data-testid'))).toEqual(FIELDS.map((k) => `staff-field-${k}`));
+    const label = (k: string) => tag(panel, `staff-field-${k}`).querySelector('dt')!.textContent;
+    expect(FIELDS.map(label)).toEqual([
+      'Access to this branch',
+      'Roles',
+      'Phone',
+      'Full name in Hebrew',
+      'Full name in English',
+      'Gender',
+      'Birth date',
+      'Start date',
+      'Home address',
+      'Email',
+      'Branches',
+    ]);
+    expect(value(panel, 'access')).toBe('Active');
+    expect(value(panel, 'roles')).toContain('Receptionist · Trainer');
+    expect(value(panel, 'phone')).toContain('050');
+    expect(value(panel, 'name-he')).toBe('דנה מאמנת');
+    expect(value(panel, 'name-en')).toBe('Dana Coach');
+    expect(value(panel, 'gender')).toBe('Female');
+    expect(value(panel, 'birth')).toContain('March');
+    expect(value(panel, 'birth')).toContain('1990');
+    expect(value(panel, 'started')).toContain('June');
+    expect(value(panel, 'address')).toBe('Dizengoff 12, Tel Aviv');
+    expect(value(panel, 'email')).toBe('dana@example.test');
+    expect(value(panel, 'branches')).toBe('Landmark, רמת גן');
+  });
+
+  it('an inactive person reads the inactive value, and every empty field shows a dash', async () => {
+    const { panel } = await openCard([row('s2', 12, 'Dana Coach', ['trainer'], { access: 'off', phone_e164: null })]);
+    expect(value(panel, 'access')).toBe('Inactive');
+    for (const k of ['phone', 'name-he', 'name-en', 'gender', 'birth', 'started', 'address', 'email', 'branches']) expect(value(panel, k), k).toBe('—');
+  });
+
+  it('Hebrew mode shows the Hebrew city and branch names, and the address line skips missing parts', async () => {
+    const he = { language: 'he', form_of_address: null };
+    const rows = [FULL({ home_address: { country: 'IL', city_code: 5000, city_he: 'תל אביב', city_en: 'Tel Aviv', street: null, house_number: null } })];
+    const { panel } = await openCard(rows, 'manager', he);
+    expect(value(panel, 'address')).toBe('תל אביב');
+    expect(value(panel, 'branches')).toBe('לנדמרק, רמת גן');
+  });
+
+  it('the phone and the email are plain text outside any button, left to right', async () => {
+    const { panel } = await openCard([FULL()]);
+    for (const k of ['phone', 'email']) {
+      const dd = must(tag(panel, `staff-field-${k}`).querySelector('dd'), k);
+      expect(dd.closest('button'), k).toBeNull();
+      expect(dd.querySelector('bdi[dir="ltr"]'), k).not.toBeNull();
+    }
+    expect(tag(panel, 'staff-panel-head').contains(tag(panel, 'staff-field-phone'))).toBe(false);
+  });
+
+  it('a person who outranks the viewer opens read-only: the fields show and there is no pencil', async () => {
+    const { host } = mount('vice_manager');
+    await ready(host);
+    await openRow(host, 's1');
+    const panel = tag(rowOf(host, 's1'), 'staff-row-open');
+    expect(tag(panel, 'staff-field-roles')).toBeTruthy();
+    expect(panel.querySelector('[data-testid="staff-edit"]')).toBeNull();
+  });
+
+  it("the pencil's name is Edit details; it sits beside the heading, not inside the heading button", async () => {
+    const { panel } = await openCard([FULL()]);
+    const pencil = tag(panel, 'staff-edit');
+    expect(pencil.getAttribute('aria-label')).toBe('Edit details');
+    expect(pencil.closest('button[data-testid="staff-panel-head"]')).toBeNull();
+    expect(tag(panel, 'staff-panel-head').contains(pencil)).toBe(false);
+  });
+
+  it('the interim controls stay under the fields', async () => {
+    const { panel } = await openCard([FULL()]);
+    const order = [...panel.querySelectorAll('[data-testid="staff-field-branches"], [data-testid="staff-names"], [data-testid="staff-roles"], [data-testid="staff-access"]')];
+    expect(order.map((e) => e.getAttribute('data-testid'))).toEqual(['staff-field-branches', 'staff-names', 'staff-roles', 'staff-access']);
+  });
+
+  it('the large photo asks for the full picture and keeps it; no picture shows the initials at 96 px', async () => {
+    clearImageCache();
+    const image = vi.fn(async () => ({ ok: true, data: 'data:image/jpeg;base64,AAA' }));
+    (window as unknown as { desktop: unknown }).desktop = { media: { image } };
+    const { host, panel } = await openCard([FULL({ photo: ref('p2') }), row('s3', 13, 'Noa Invited', ['consultant'], { photo: null })]);
+    await vi.waitFor(() => expect(tag(panel, 'staff-panel-photo').querySelector('img')).not.toBeNull());
+    expect(image).toHaveBeenCalledWith('https://s/p2', true);
+    await openRow(host, 's3');
+    const photo = tag(rowOf(host, 's3'), 'staff-panel-photo');
+    expect(photo.querySelector('img')).toBeNull();
+    expect(photo.querySelector('.avatar')!.textContent).toBe('NI');
+  });
+
+  it('a hidden picture is not kept on the PC', async () => {
+    clearImageCache();
+    const image = vi.fn(async () => ({ ok: true, data: 'data:image/jpeg;base64,AAA' }));
+    (window as unknown as { desktop: unknown }).desktop = { media: { image } };
+    const { panel } = await openCard([FULL({ photo: ref('p9'), photo_hidden: true })]);
+    await vi.waitFor(() => expect(tag(panel, 'staff-panel-photo').querySelector('img')).not.toBeNull());
+    expect(image).toHaveBeenCalledWith('https://s/p9', false);
+  });
+
+  it('a failing large-photo link reads the list once, not in a loop', async () => {
+    clearImageCache();
+    const image = vi.fn(async () => ({ ok: false, problem: { status: 410, code: 'MEDIA_EXPIRED', fieldErrors: [] } }));
+    (window as unknown as { desktop: unknown }).desktop = { media: { image } };
+    let n = 0;
+    const fresh = () => {
+      n += 1;
+      return { staff: [row('s1', 1, 'Mia Boss', ['manager']), FULL({ photo: ref(`p2-${n}`) })] };
+    };
+    const { host, call } = mount('manager', { staffList: fresh });
+    await ready(host);
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+    await openRow(host, 's2');
+    expect(tag(rowOf(host, 's2'), 'staff-panel-photo')).toBeTruthy();
+    await vi.waitFor(() => expect(image).toHaveBeenCalledWith('https://s/p2-2', true));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+    });
+    expect(calls(call, 'staffList')).toHaveLength(2);
   });
 });

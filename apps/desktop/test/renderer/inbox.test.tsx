@@ -88,4 +88,25 @@ describe('inbox page', () => {
     expect(host.querySelector('[data-detail="n9"]')).not.toBeNull();
     expect(call).toHaveBeenCalledWith('markNotificationRead', 'b1', 'manager', 'n9', { idempotencyKey: expect.any(String) });
   });
+
+  it('a staff contact notice (kind account, target staff) shows like any other and opens nothing', async () => {
+    const staffNote = { ...note('n7', null, '2026-10-28T10:00:00Z'), kind: 'account', target: { kind: 'staff', id: 's1' } };
+    install([staffNote]);
+    const open = vi.fn();
+    const openRequest = vi.fn();
+    const host = render(
+      <Providers me={{ language: 'en', form_of_address: null }}>
+        <InboxPage branchId="b1" role="manager" onOpenTarget={open} onOpenRequest={openRequest} />
+      </Providers>,
+    );
+    await flush();
+    expect(host.textContent).toContain('Title n7');
+    act(() => host.querySelector<HTMLElement>('[data-notification="n7"]')!.click());
+    await flush();
+    expect(host.querySelector('[data-detail="n7"]')).not.toBeNull();
+    expect(host.textContent).toContain('Body n7');
+    expect(host.querySelector('[data-detail="n7"] button')).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    expect(openRequest).not.toHaveBeenCalled();
+  });
 });

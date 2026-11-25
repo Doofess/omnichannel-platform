@@ -159,3 +159,82 @@
 .st-summary p {
   margin: 0;
 }
+
+/* The open card (S06, D512): the heading button holds the round photo at the top middle and the name lines under it; the
+   pencil sits at the end of the heading row (logical, so it flips with the language) and is not inside the button. */
+.st-panel-top {
+  position: relative;
+}
+.st-panel-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-s);
+  inline-size: 100%;
+  padding: var(--space-m);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.st-panel-head:hover {
+  background: color-mix(in oklch, var(--text) 6%, transparent);
+}
+.st-panel-head:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.st-panel-photo {
+  display: grid;
+  place-items: center;
+  inline-size: 96px;
+  block-size: 96px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  overflow: hidden;
+}
+.st-panel-photo img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.st-panel-who > span {
+  display: block;
+}
+.st-panel-pencil {
+  position: absolute;
+  inset-block-start: var(--space-s);
+  inset-inline-end: var(--space-s);
+}
+.st-off .st-panel-who,
+.st-off .st-panel-photo {
+  opacity: 0.6;
+}
+/* The fields: a muted label over plain text the mouse can select, two columns that fall to one in a narrow card. */
+.st-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--space-s) var(--space-l, var(--space-m));
+  margin: 0;
+  padding: var(--space-m);
+  border-block-start: 1px solid var(--border);
+}
+.st-field {
+  min-inline-size: 0;
+}
+.st-field-label {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.st-field-value {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+}
+.st-ltr {
+  unicode-bidi: isolate;
+}

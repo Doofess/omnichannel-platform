@@ -21,6 +21,7 @@ import { setStaffAccess, staffFutureAppointments, staffList, type ActingRole, ty
 import { AccessOffDialog } from './AccessOffDialog';
 import { ClientMoveDialog, clientToMove, type MoveClient } from './ClientMoveDialog';
 import { EditNamesDialog } from '../members/EditNamesDialog';
+import { StaffPanel } from './StaffPanel';
 import { StaffWindow, type StaffMode } from './StaffWindow';
 import { tenureText } from './tenure';
 import './staff.css';
@@ -54,7 +55,7 @@ export function StaffPage({
   const [moveFor, setMoveFor] = useState<{ row: StaffRow; client: MoveClient } | null>(null);
   // The row whose count is being read, so its switch cannot be pressed twice.
   const [loadingFor, setLoadingFor] = useState<string | null>(null);
-  // The one row whose section is open (S05, D511); a row with no control for this viewer never opens.
+  // The one row whose card is open (S06, D512); every row opens, one with no control for this viewer read-only.
   const [openId, setOpenId] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['staff', branchId, role],
@@ -67,8 +68,8 @@ export function StaffPage({
   });
   const failure = q.isError ? (failureOf(q.error as unknown as BridgeResult<unknown>) ?? { kind: 'other' as const }) : null;
   const rows = q.data ?? [];
-  const openRowId = openId !== null && rows.some((r) => r.staff_id === openId && !outranks(r.roles, role)) ? openId : null;
-  // A person who left the list after a reload closes the section for good, so coming back later does not reopen it.
+  const openRowId = openId !== null && rows.some((r) => r.staff_id === openId) ? openId : null;
+  // A person who left the list after a reload closes the card for good, so coming back later does not reopen it.
   useEffect(() => {
     if (q.data !== undefined && openId !== null && openRowId === null) setOpenId(null);
   }, [q.data, openId, openRowId]);
@@ -187,42 +188,52 @@ export function StaffPage({
             );
             return (
               <li key={s.staff_id} className={`st-row${isOff ? ' st-off' : ''}${isOpen ? ' st-open' : ''}`} data-staff={s.staff_id}>
-                {editable ? (
+                {isOpen ? (
+                  <StaffPanel
+                    row={s}
+                    own={own}
+                    canEdit={editable}
+                    today={today}
+                    id={openSectionId}
+                    onCollapse={() => setOpenId(null)}
+                    // Edit mode is the next piece (S06 Task 5); until then the interim controls below do the work.
+                    onEdit={() => {}}
+                    onPhotoExpired={photoExpired}
+                  >
+                    {editable ? (
+                      <div className="st-open-section">
+                        <Button variant="secondary" data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)}>
+                          {t('details.edit')}
+                        </Button>
+                        <Button variant="secondary" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
+                          {t('staff.changeRoles')}
+                        </Button>
+                        {mayAccess && !own && mayRemove(s.roles, role) ? (
+                          <span className="st-actions">
+                            <Switch
+                              testId="staff-access"
+                              checked={!isOff}
+                              disabled={access.pending || loadingFor === s.staff_id}
+                              onChange={(next) => void onSwitch(s, next)}
+                            >
+                              {t('staff.access.label')}
+                            </Switch>
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </StaffPanel>
+                ) : (
                   <button
                     type="button"
                     className="st-row-head st-row-head-button"
                     data-testid="staff-row-head"
-                    aria-expanded={isOpen}
-                    aria-controls={isOpen ? openSectionId : undefined}
-                    onClick={() => setOpenId(isOpen ? null : s.staff_id)}
+                    aria-expanded={false}
+                    onClick={() => setOpenId(s.staff_id)}
                   >
                     {body}
                   </button>
-                ) : (
-                  <div className="st-row-head">{body}</div>
                 )}
-                {isOpen && editable ? (
-                  <div className="st-open-section" id={openSectionId} data-testid="staff-row-open">
-                    <Button variant="secondary" data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)}>
-                      {t('details.edit')}
-                    </Button>
-                    <Button variant="secondary" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
-                      {t('staff.changeRoles')}
-                    </Button>
-                    {mayAccess && !own && mayRemove(s.roles, role) ? (
-                      <span className="st-actions">
-                        <Switch
-                          testId="staff-access"
-                          checked={!isOff}
-                          disabled={access.pending || loadingFor === s.staff_id}
-                          onChange={(next) => void onSwitch(s, next)}
-                        >
-                          {t('staff.access.label')}
-                        </Switch>
-                      </span>
-                    ) : null}
-                  </div>
-                ) : null}
               </li>
             );
           })}
