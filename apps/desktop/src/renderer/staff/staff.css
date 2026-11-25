@@ -81,15 +81,6 @@
   block-size: 100%;
   object-fit: cover;
 }
-/* The open section: the row's controls, under a hairline, as word buttons and the access switch. */
-.st-open-section {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-s);
-  padding: var(--space-s) var(--space-m);
-  border-block-start: 1px solid var(--border);
-}
 .st-name {
   font-weight: 600;
 }
@@ -237,4 +228,31 @@
 }
 .st-ltr {
   unicode-bidi: isolate;
+}
+
+/* Edit mode (S06): the inputs sit where the text was, in the same two columns. The guarded controls (roles pencil, access
+   switch, sign-out) take effect in their own windows, so they sit under their value, apart from Save. */
+.st-fields-edit {
+  align-items: start;
+}
+.st-field-read {
+  margin: 0;
+}
+.st-field-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+  margin-block-start: var(--space-xs);
+}
+.st-edit-foot {
+  display: grid;
+  gap: var(--space-s);
+  padding: var(--space-m);
+  border-block-start: 1px solid var(--border);
+}
+.st-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-s);
 }

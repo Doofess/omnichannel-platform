@@ -75,9 +75,15 @@ const idemKey = (c: unknown[]) => (c[c.length - 1] as { idempotencyKey: string }
 const ready = (host: ParentNode) => vi.waitFor(() => expect(host.querySelectorAll('[data-staff]').length).toBeGreaterThan(0));
 /** A row's controls sit in its open section (S05, D511): the head opens it, one row at a time. */
 const openRow = (host: ParentNode, id: string) => click(tag(rowOf(host, id), 'staff-row-head'));
+/** Edit mode (S06): the roles pencil, the access switch and the sign-out show there only, so a row with a pencil is opened and edited. */
+const editRow = async (host: ParentNode, id: string) => {
+  await openRow(host, id);
+  const pencil = rowOf(host, id).querySelector('[data-testid="staff-edit"]');
+  if (pencil) await click(pencil);
+};
 const readyOpen = async (host: HTMLElement, id = 's2') => {
   await ready(host);
-  await openRow(host, id);
+  await editRow(host, id);
 };
 const confirmOff = (w: ParentNode) => must(buttonByText(w, 'Confirm'), 'Confirm').disabled;
 
@@ -103,20 +109,21 @@ describe('list', () => {
     expect(rowOf(host, 's3').textContent).toContain('Not signed in yet');
     expect(host.querySelectorAll('[data-testid="staff-add"]')).toHaveLength(1);
     expect(host.querySelector('[data-testid="staff-remove"]')).toBeNull();
-    await openRow(host, 's1');
+    await editRow(host, 's1');
     expect(own.querySelector('[data-testid="staff-access"]')).toBeNull();
     expect(own.querySelector('.st-actions')).toBeNull();
-    expect(own.querySelector('[data-testid="staff-roles"]')).not.toBeNull();
-    await openRow(host, 's2');
+    // The own row has no roles pencil, access switch or sign-out in edit mode (S06).
+    expect(own.querySelector('[data-testid="staff-roles"]')).toBeNull();
+    await editRow(host, 's2');
     expect(tag(dana, 'staff-access')).not.toBeNull();
-    await openRow(host, 's3');
+    await editRow(host, 's3');
     expect(tag(rowOf(host, 's3'), 'staff-access')).not.toBeNull();
   });
 
   it('a closed row shows no controls; its head opens them and sets aria-expanded; a second row closes the first', async () => {
     const { host } = mount('manager');
     await ready(host);
-    const ids = ['staff-names', 'staff-roles', 'staff-access'];
+    const ids = ['staff-roles', 'staff-access'];
     for (const id of ids) expect(host.querySelector(`[data-testid="${id}"]`)).toBeNull();
     expect(host.querySelector('[data-testid="staff-row-open"]')).toBeNull();
     const head = tag(rowOf(host, 's2'), 'staff-row-head');
@@ -126,9 +133,11 @@ describe('list', () => {
     const open = tag(rowOf(host, 's2'), 'staff-row-open');
     expect(open.id).not.toBe('');
     expect(tag(open, 'staff-panel-head').getAttribute('aria-expanded')).toBe('true');
-    for (const id of ids) expect(open.querySelector(`[data-testid="${id}"]`)).not.toBeNull();
-    expect(tag(open, 'staff-names').textContent).toBe('Edit details');
-    expect(tag(open, 'staff-roles').textContent).toBe('Change roles');
+    // Read view: none of the three controls (S06); edit mode brings them (see the edit-mode tests).
+    for (const id of ids) expect(open.querySelector(`[data-testid="${id}"]`)).toBeNull();
+    await click(tag(open, 'staff-edit'));
+    expect(tag(open, 'staff-roles').getAttribute('aria-label')).toBe('Change roles');
+    expect(open.querySelector('[data-testid="staff-names"]')).toBeNull();
     await openRow(host, 's3');
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-row-open"]')).toBeNull();
     expect(tag(rowOf(host, 's2'), 'staff-row-head').getAttribute('aria-expanded')).toBe('false');
@@ -231,7 +240,7 @@ describe('list', () => {
   it('an open row that leaves the list after a reload leaves no open section, and another row opens on its own', async () => {
     const { host } = mount('manager', { setStaffAccess: () => row('s2', 12, 'Dana Coach', ['trainer'], { version: 4 }) }, [ROWS(), [ROWS()[0]!, ROWS()[2]!]]);
     await ready(host);
-    await openRow(host, 's2');
+    await editRow(host, 's2');
     expect(host.querySelector('[data-testid="staff-row-open"]')).not.toBeNull();
     await click(tag(rowOf(host, 's2'), 'staff-access'));
     await vi.waitFor(() => expect(dialog(host)).toBeTruthy());
@@ -250,7 +259,7 @@ describe('list', () => {
       [ROWS(), [ROWS()[0]!, ROWS()[2]!], ROWS()],
     );
     await ready(host);
-    await openRow(host, 's2');
+    await editRow(host, 's2');
     await click(tag(rowOf(host, 's2'), 'staff-access'));
     await vi.waitFor(() => expect(dialog(host)).toBeTruthy());
     await press(dialog(host), 'Turn off');
@@ -288,13 +297,13 @@ describe('list', () => {
     const { host } = mount('manager', {}, lists);
     await ready(host);
     const off = rowOf(host, 's2');
-    await openRow(host, 's2');
+    await editRow(host, 's2');
     expect(off.classList.contains('st-off')).toBe(true);
     expect(tag(off, 'staff-off-tag').textContent).toBe('Inactive');
     expect(tag(off, 'staff-access').getAttribute('role')).toBe('switch');
     expect(tag(off, 'staff-access').getAttribute('aria-checked')).toBe('false');
     const on = rowOf(host, 's3');
-    await openRow(host, 's3');
+    await editRow(host, 's3');
     expect(on.classList.contains('st-off')).toBe(false);
     expect(on.querySelector('[data-testid="staff-off-tag"]')).toBeNull();
     expect(tag(on, 'staff-access').getAttribute('aria-checked')).toBe('true');
@@ -307,7 +316,7 @@ describe('list', () => {
     expect(boss.querySelector('[data-testid="staff-roles"]')).toBeNull();
     expect(boss.querySelector('[data-testid="staff-access"]')).toBeNull();
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')).not.toBeNull();
-    expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')!.textContent).toBe('Change roles');
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')!.getAttribute('aria-label')).toBe('Change roles');
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-access"]')).not.toBeNull();
   });
 
@@ -318,7 +327,7 @@ describe('list', () => {
     const peer = rowOf(host, 's4');
     expect(peer.querySelector('[data-testid="staff-roles"]')).not.toBeNull();
     expect(peer.querySelector('[data-testid="staff-access"]')).toBeNull();
-    await openRow(host, 's2');
+    await editRow(host, 's2');
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-access"]')).not.toBeNull();
   });
 
@@ -544,7 +553,7 @@ describe('add', () => {
 });
 
 async function openRoles(host: HTMLElement, id: string) {
-  await openRow(host, id);
+  await editRow(host, id);
   await click(tag(rowOf(host, id), 'staff-roles'));
   return dialog(host);
 }
@@ -998,12 +1007,6 @@ describe('the open card, read view (S06, D512)', () => {
     expect(pencil.getAttribute('aria-label')).toBe('Edit details');
     expect(pencil.closest('button[data-testid="staff-panel-head"]')).toBeNull();
     expect(tag(panel, 'staff-panel-head').contains(pencil)).toBe(false);
-  });
-
-  it('the interim controls stay under the fields', async () => {
-    const { panel } = await openCard([FULL()]);
-    const order = [...panel.querySelectorAll('[data-testid="staff-field-branches"], [data-testid="staff-names"], [data-testid="staff-roles"], [data-testid="staff-access"]')];
-    expect(order.map((e) => e.getAttribute('data-testid'))).toEqual(['staff-field-branches', 'staff-names', 'staff-roles', 'staff-access']);
   });
 
   it('the large photo asks for the full picture and keeps it; no picture shows the initials at 96 px', async () => {

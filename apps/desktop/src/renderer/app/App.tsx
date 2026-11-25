@@ -212,7 +212,7 @@ function AppSections({
       />
     );
   else if (shown === 'sales' && role) page = <SalesPage branchId={branchId} role={role} powers={sales} />;
-  else if (shown === 'staff' && role) page = <StaffPage branchId={branchId} role={role} ownStaffId={ownStaffId} mayAccess={mayAccess} />;
+  else if (shown === 'staff' && role) page = <StaffPage branchId={branchId} role={role} ownStaffId={ownStaffId} mayAccess={mayAccess} maySignOut={staff.revokesStaffSessions} />;
   else if (shown === 'branch') page = <BranchPage branchId={branchId} role={role} staff={staff} />;
   else if (shown === 'inbox' && role) page = (
       <InboxPage

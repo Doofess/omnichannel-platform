@@ -31,6 +31,8 @@ export type StaffPowers = {
   managesAvailability: boolean;
   staffAdmin: boolean;
   grantBranchManager: boolean;
+  /** staff.sessions_revoke: signs a staff member out of the branch on all devices (D384). */
+  revokesStaffSessions: boolean;
   approvesImport: boolean;
   /** tours.read: sees the branch's tours (D380). */
   seesTours: boolean;
@@ -65,6 +67,7 @@ export function staffPowers(permissions: readonly string[] | undefined, role: st
     managesAvailability: has('availability.manage_any'),
     staffAdmin: has('staff.admin'),
     grantBranchManager: has('staff.grant_branch_manager'),
+    revokesStaffSessions: has('staff.sessions_revoke'),
     approvesImport: has('import.approve'),
     seesTours: has('tours.read'),
     booksOwnTours: has('tours.manage_own'),

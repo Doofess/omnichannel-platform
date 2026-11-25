@@ -137,6 +137,7 @@ export const ALLOWED_METHODS = [
   'updateStaffDetails',
   'setStaffAccess',
   'staffFutureAppointments',
+  'revokeStaffSessions',
   'purchases',
   'monthlyTotals',
   'linkCouple',
