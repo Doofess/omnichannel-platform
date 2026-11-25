@@ -11,6 +11,8 @@ import { useLocale } from '../app/Providers';
 import { useExpiryReload } from '../branch/useBranch';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { EditButton } from '../ui/EditButton';
 import { Avatar } from '../ui/Avatar';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { RemoteImage } from '../ui/RemoteImage';
@@ -20,7 +22,9 @@ import { Switch } from '../ui/Switch';
 import { setStaffAccess, staffFutureAppointments, staffList, type ActingRole, type BridgeResult } from './api';
 import { AccessOffDialog } from './AccessOffDialog';
 import { ClientMoveDialog, clientToMove, type MoveClient } from './ClientMoveDialog';
-import { EditNamesDialog } from '../members/EditNamesDialog';
+import { usePersonForm } from '../members/usePersonForm';
+import { SessionsRevokeDialog } from './SessionsRevokeDialog';
+import { StaffPanel } from './StaffPanel';
 import { StaffWindow, type StaffMode } from './StaffWindow';
 import { tenureText } from './tenure';
 import './staff.css';
@@ -37,24 +41,31 @@ export function StaffPage({
   role,
   ownStaffId,
   mayAccess = false,
+  maySignOut = false,
 }: {
   branchId: string;
   role: ActingRole;
   ownStaffId: string | undefined;
   mayAccess?: boolean;
+  /** staff.sessions_revoke: the sign-out of all devices shows in edit mode (S06). */
+  maySignOut?: boolean;
 }) {
   const { t, tAbout } = useLocale();
   const { success } = useFeedback();
   const failureText = useFailureText();
   const [acting, setActing] = useState<{ mode: StaffMode; row?: StaffRow } | null>(null);
-  const [namesFor, setNamesFor] = useState<string | null>(null);
+  // Edit mode of the open card (S06): the row being edited and the question before a changed draft is dropped. The draft itself
+  // lives in `form`, here and not in the panel, so a list read again keeps it.
+  const [editId, setEditId] = useState<string | null>(null);
+  const [discard, setDiscard] = useState<{ then: () => void } | null>(null);
+  const [revokeFor, setRevokeFor] = useState<StaffRow | null>(null);
   // Turning off asks first: the row and the count of future appointments (null when the count did not load).
   const [offFor, setOffFor] = useState<{ row: StaffRow; count: number | null } | null>(null);
   // D500: turning access on answered that the person's number is a live client of the branch; the move waits for a confirmation.
   const [moveFor, setMoveFor] = useState<{ row: StaffRow; client: MoveClient } | null>(null);
   // The row whose count is being read, so its switch cannot be pressed twice.
   const [loadingFor, setLoadingFor] = useState<string | null>(null);
-  // The one row whose section is open (S05, D511); a row with no control for this viewer never opens.
+  // The one row whose card is open (S06, D512); every row opens, one with no control for this viewer read-only.
   const [openId, setOpenId] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['staff', branchId, role],
@@ -67,8 +78,8 @@ export function StaffPage({
   });
   const failure = q.isError ? (failureOf(q.error as unknown as BridgeResult<unknown>) ?? { kind: 'other' as const }) : null;
   const rows = q.data ?? [];
-  const openRowId = openId !== null && rows.some((r) => r.staff_id === openId && !outranks(r.roles, role)) ? openId : null;
-  // A person who left the list after a reload closes the section for good, so coming back later does not reopen it.
+  const openRowId = openId !== null && rows.some((r) => r.staff_id === openId) ? openId : null;
+  // A person who left the list after a reload closes the card for good, so coming back later does not reopen it.
   useEffect(() => {
     if (q.data !== undefined && openId !== null && openRowId === null) setOpenId(null);
   }, [q.data, openId, openRowId]);
@@ -76,9 +87,53 @@ export function StaffPage({
   // A picture whose link ran out reads the list again for fresh links: once for all the pictures, and not again within the
   // cooldown, so links that stay bad cannot make the page read in a loop.
   const photoExpired = useExpiryReload(() => void q.refetch());
-  // The row as the page last read it, so a press after a VERSION_CONFLICT sends the new version; a row that left the list closes the window.
-  const namesRow = namesFor ? rows.find((r) => r.staff_id === namesFor) : undefined;
+  // The row in edit mode as the page last read it, so a press sends its version at that moment. Edit mode ends when the person
+  // left the list, the card was closed, or the person now outranks the viewer (the card then stays open, read-only).
+  const found = editId !== null ? rows.find((r) => r.staff_id === editId) : undefined;
+  const editRow = found !== undefined && openRowId === editId && !outranks(found.roles, role) ? found : undefined;
+  useEffect(() => {
+    if (q.data !== undefined && editId !== null && editRow === undefined) endEdit();
+  }, [q.data, editId, editRow]);
+  /** Edit mode ends and the discard question closes with it: a save that went through while the question was open must not leave it over the read view. The question's own answer closes it itself. */
+  const endEdit = () => {
+    setEditId(null);
+    setDiscard(null);
+  };
+  const ownEdit = editRow !== undefined && editRow.staff_id === ownStaffId;
+  const form = usePersonForm({
+    branchId,
+    role,
+    subject: editRow ? { kind: 'staff', row: editRow } : null,
+    contact: editRow !== undefined && !ownEdit,
+    onConflict: () => void q.refetch(),
+    onRefused: () => void q.refetch(),
+    onDone: () => {
+      endEdit();
+      success(t('staff.detailsSaved'));
+      void q.refetch();
+    },
+    onNothing: endEdit,
+  });
+  /** Leaves what the viewer asked for; with a changed draft the question comes first, and "discard" does the asked thing. */
+  const leaveEdit = (then: () => void) => {
+    if (editRow !== undefined && form.dirty) setDiscard({ then });
+    else {
+      endEdit();
+      then();
+    }
+  };
   const reload = async (): Promise<StaffRow[]> => (await q.refetch()).data ?? q.data ?? [];
+  const windowOpen = acting !== null || offFor !== null || moveFor !== null || revokeFor !== null || discard !== null;
+  // Escape leaves edit mode, but a window's own Escape only closes that window.
+  useEffect(() => {
+    if (editRow === undefined) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || windowOpen || document.querySelector('dialog[open]') !== null) return;
+      leaveEdit(() => {});
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
 
   // One write per press; a VERSION_CONFLICT reads the list again and closes the window, so the next press sends the new version.
   const access = useSubmit<{ row: StaffRow; body: SetStaffAccessBody }, StaffRow>(async ({ row, body }, m) => {
@@ -187,60 +242,95 @@ export function StaffPage({
             );
             return (
               <li key={s.staff_id} className={`st-row${isOff ? ' st-off' : ''}${isOpen ? ' st-open' : ''}`} data-staff={s.staff_id}>
-                {editable ? (
+                {isOpen ? (
+                  <StaffPanel
+                    row={s}
+                    own={own}
+                    canEdit={editable}
+                    today={today}
+                    id={openSectionId}
+                    onCollapse={() => leaveEdit(() => setOpenId(null))}
+                    onEdit={() => {
+                      form.restart({ kind: 'staff', row: s });
+                      setEditId(s.staff_id);
+                    }}
+                    onPhotoExpired={photoExpired}
+                    edit={
+                      editRow?.staff_id === s.staff_id
+                        ? {
+                            form,
+                            contact: !own,
+                            failure: form.failure ? failureText(form.failure) : null,
+                            // Each takes effect when confirmed in its own window; none on the viewer's own row.
+                            rolesControl: own ? null : <EditButton label={t('staff.changeRoles')} data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })} />,
+                            accessControl:
+                              mayAccess && !own && mayRemove(s.roles, role) ? (
+                                <span className="st-actions">
+                                  <Switch
+                                    testId="staff-access"
+                                    checked={!isOff}
+                                    disabled={access.pending || loadingFor === s.staff_id}
+                                    onChange={(next) => void onSwitch(s, next)}
+                                  >
+                                    {t('staff.access.label')}
+                                  </Switch>
+                                </span>
+                              ) : null,
+                            signOutControl:
+                              maySignOut && !own ? (
+                                <Button variant="secondary" data-testid="staff-revoke-sessions" onClick={() => setRevokeFor(s)}>
+                                  {t('sessions.revoke')}
+                                </Button>
+                              ) : null,
+                            onSave: () => void form.confirm(),
+                            onCancel: () => leaveEdit(() => {}),
+                          }
+                        : null
+                    }
+                  />
+                ) : (
                   <button
                     type="button"
                     className="st-row-head st-row-head-button"
                     data-testid="staff-row-head"
-                    aria-expanded={isOpen}
-                    aria-controls={isOpen ? openSectionId : undefined}
-                    onClick={() => setOpenId(isOpen ? null : s.staff_id)}
+                    aria-expanded={false}
+                    onClick={() => leaveEdit(() => setOpenId(s.staff_id))}
                   >
                     {body}
                   </button>
-                ) : (
-                  <div className="st-row-head">{body}</div>
                 )}
-                {isOpen && editable ? (
-                  <div className="st-open-section" id={openSectionId} data-testid="staff-row-open">
-                    <Button variant="secondary" data-testid="staff-names" onClick={() => setNamesFor(s.staff_id)}>
-                      {t('details.edit')}
-                    </Button>
-                    <Button variant="secondary" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
-                      {t('staff.changeRoles')}
-                    </Button>
-                    {mayAccess && !own && mayRemove(s.roles, role) ? (
-                      <span className="st-actions">
-                        <Switch
-                          testId="staff-access"
-                          checked={!isOff}
-                          disabled={access.pending || loadingFor === s.staff_id}
-                          onChange={(next) => void onSwitch(s, next)}
-                        >
-                          {t('staff.access.label')}
-                        </Switch>
-                      </span>
-                    ) : null}
-                  </div>
-                ) : null}
               </li>
             );
           })}
         </ul>
       ) : null}
-      {namesRow ? (
-        <EditNamesDialog
-          branchId={branchId}
-          role={role}
-          subject={{ kind: 'staff', row: namesRow }}
-          onConflict={() => void q.refetch()}
-          onClose={() => setNamesFor(null)}
-          onDone={() => {
-            setNamesFor(null);
-            success(t('feedback.names'));
-            void q.refetch();
-          }}
-        />
+      {discard ? (
+        <Dialog
+          open
+          title={t('staff.discard.title')}
+          onClose={() => setDiscard(null)}
+          showClose={false}
+          actions={
+            <>
+              <Button variant="quiet" data-testid="staff-discard-keep" onClick={() => setDiscard(null)}>
+                {t('staff.discard.keep')}
+              </Button>
+              <Button variant="danger" data-testid="staff-discard-confirm" onClick={() => {
+                const { then } = discard;
+                setDiscard(null);
+                setEditId(null);
+                then();
+              }}>
+                {t('staff.discard.confirm')}
+              </Button>
+            </>
+          }
+        >
+          <div data-testid="staff-discard" />
+        </Dialog>
+      ) : null}
+      {revokeFor ? (
+        <SessionsRevokeDialog branchId={branchId} role={role} staffId={revokeFor.staff_id} name={revokeFor.display_name} onClose={() => setRevokeFor(null)} />
       ) : null}
       {offFor ? (
         <AccessOffDialog

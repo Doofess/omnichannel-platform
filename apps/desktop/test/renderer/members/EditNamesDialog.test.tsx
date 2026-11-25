@@ -27,6 +27,8 @@ const problem = (code: string, status = 409) => ({ ok: false, problem: { status,
 const id = (host: ParentNode, tid: string) => host.querySelector<HTMLElement>(`[data-testid="${tid}"]`);
 const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.calls.filter((c) => c[0] === method);
 const dlg = (host: ParentNode) => must(host.querySelector<HTMLElement>('dialog[aria-label]:not(.feedback)'), 'dialog');
+/** The open staff card of Dana (the staff form lives there since S06). */
+const pan = (host: ParentNode) => must(host.querySelector<HTMLElement>('[data-staff="s2"] [data-testid="staff-row-open"]'), 'staff card');
 
 function mountMember(role: 'manager' | 'trainer', over: Partial<Member> = {}, handlers: Record<string, Handler> = {}, staff = powersOf(role), own = 'S9') {
   let live: Partial<Member> = {};
@@ -121,6 +123,25 @@ describe('the names dialog on the member page', () => {
     await flush();
     const sent = calls(call, 'updateMemberNames');
     expect(sent[sent.length - 1]![3]).toMatchObject({ name_en: 'Danny', expected_member_version: 7 });
+  });
+
+  it('after the member is read again with another English name, an untouched English name is not sent back as the old one', async () => {
+    let n = 0;
+    const { host, call, setLive } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>, {
+      updateMemberDetails: () => (n++ === 0 ? problem('VERSION_CONFLICT') : member({ id: 'M1', version: 8 })),
+    });
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    setLive({ name_en: 'Danny', version: 7 } as Partial<Member>);
+    await click(id(dlg(host), 'edit-details-gender-female'));
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect((id(dlg(host), 'edit-names-en') as HTMLInputElement).value).toBe('Danny');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(calls(call, 'updateMemberNames')).toHaveLength(0);
+    expect(calls(call, 'updateMemberDetails')[1]![3]).toEqual({ gender: 'female', birth_date: null, expected_version: 7 });
   });
 
   it('shows NAME_INVALID in the dialog', async () => {
@@ -266,13 +287,13 @@ describe('the names dialog on a staff row', () => {
       </QueryClientProvider>,
     );
     await vi.waitFor(() => expect(host.querySelector('[data-staff="s2"]')).not.toBeNull());
-    // The manager row outranks a vice manager: one names button only, on the trainer row.
+    // The manager row outranks a vice manager: one pencil only, on the trainer row (the form moved into the staff card, S06).
     await click(must(host.querySelector('[data-staff="s2"] [data-testid="staff-row-head"]'), 'head'));
-    expect(host.querySelectorAll('[data-testid="staff-names"]')).toHaveLength(1);
-    await click(id(host, 'staff-names'));
+    expect(host.querySelectorAll('[data-testid="staff-edit"]')).toHaveLength(1);
+    await click(id(host, 'staff-edit'));
     await flush();
-    await typeInto(id(dlg(host), 'edit-names-en'), 'Dana');
-    await click(id(dlg(host), 'edit-names-confirm'));
+    await typeInto(id(pan(host), 'edit-names-en'), 'Dana');
+    await click(id(pan(host), 'staff-save'));
     await flush();
     expect(calls(call, 'updateStaffNames')[0]!.slice(1, 4)).toEqual(['b1', 's2', { name_he: 'דנה', name_en: 'Dana', expected_version: 5 }]);
   });
@@ -292,16 +313,16 @@ describe('the staff edit form (D467)', () => {
     );
     await vi.waitFor(() => expect(host.querySelector('[data-staff="s2"]')).not.toBeNull());
     await click(must(host.querySelector('[data-staff="s2"] [data-testid="staff-row-head"]'), 'head'));
-    await click(id(host, 'staff-names'));
+    await click(id(host, 'staff-edit'));
     await flush();
     return { host, call };
   };
 
   it('staff edit sends gender and birth date to the details endpoint', async () => {
     const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) });
-    await click(id(dlg(host), 'edit-details-gender-female'));
-    await typeInto(id(dlg(host), 'edit-details-birth-date'), '1990-02-03');
-    await click(id(dlg(host), 'edit-names-confirm'));
+    await click(id(pan(host), 'edit-details-gender-female'));
+    await typeInto(id(pan(host), 'edit-details-birth-date'), '1990-02-03');
+    await click(id(pan(host), 'staff-save'));
     await flush();
     expect(calls(call, 'updateStaffNames')).toHaveLength(0);
     expect(calls(call, 'updateStaffDetails')[0]!.slice(1, 4)).toEqual(['b1', 's2', { gender: 'female', birth_date: '1990-02-03', expected_version: 5 }]);
@@ -309,32 +330,32 @@ describe('the staff edit form (D467)', () => {
 
   it('an incomplete birth date in the staff edit form shows the invalid message and sends nothing', async () => {
     const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { birth_date: '1990-02-03' });
-    await typeHalfDate(id(dlg(host), 'edit-details-birth-date'), '1990-02-03');
-    await click(id(dlg(host), 'edit-names-confirm'));
+    await typeHalfDate(id(pan(host), 'edit-details-birth-date'), '1990-02-03');
+    await click(id(pan(host), 'staff-save'));
     await flush();
-    expect(dlg(host).textContent).toContain('The birth date must be in the past.');
+    expect(pan(host).textContent).toContain('The birth date must be in the past.');
     expect(calls(call, 'updateStaffDetails')).toHaveLength(0);
   });
 
   it('names then details chain the staff row version', async () => {
     const { host, call } = await open({ updateStaffNames: () => srow({ version: 6 }), updateStaffDetails: () => srow({ version: 7 }) });
-    await typeInto(id(dlg(host), 'edit-names-en'), 'Dana');
-    await click(id(dlg(host), 'edit-details-gender-male'));
-    await click(id(dlg(host), 'edit-names-confirm'));
+    await typeInto(id(pan(host), 'edit-names-en'), 'Dana');
+    await click(id(pan(host), 'edit-details-gender-male'));
+    await click(id(pan(host), 'staff-save'));
     await flush();
     expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ name_he: 'דנה', name_en: 'Dana', expected_version: 5 });
     expect(calls(call, 'updateStaffDetails')[0]![3]).toEqual({ gender: 'male', birth_date: null, expected_version: 6 });
   });
 
-  const startField = (host: HTMLElement) => dlg(host).querySelector<HTMLInputElement>('[data-testid="edit-details-started-on"]');
+  const startField = (host: HTMLElement) => host.querySelector<HTMLInputElement>('[data-testid="edit-details-started-on"]');
   const detailsBody = (call: ReturnType<typeof vi.fn>) => calls(call, 'updateStaffDetails')[0]![3] as Record<string, unknown>;
 
   it('shows the start date of the row, under the birth date', async () => {
     const { host } = await open({}, { started_on: '2023-05-01', birth_date: '1990-02-03' });
     expect(startField(host)!.value).toBe('2023-05-01');
-    const all = [...dlg(host).querySelectorAll('input')];
-    expect(all.indexOf(startField(host)!)).toBeGreaterThan(all.indexOf(id(dlg(host), 'edit-details-birth-date') as HTMLInputElement));
-    expect(dlg(host).textContent).toContain('Start date');
+    const all = [...pan(host).querySelectorAll('input')];
+    expect(all.indexOf(startField(host)!)).toBeGreaterThan(all.indexOf(id(pan(host), 'edit-details-birth-date') as HTMLInputElement));
+    expect(pan(host).textContent).toContain('Start date');
   });
 
   it('a member subject has no start date field', async () => {
@@ -349,15 +370,15 @@ describe('the staff edit form (D467)', () => {
   it('a changed start date is sent as started_on', async () => {
     const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { started_on: '2023-05-01' });
     await typeInto(startField(host)!, '2024-01-02');
-    await click(id(dlg(host), 'edit-names-confirm'));
+    await click(id(pan(host), 'staff-save'));
     await flush();
     expect(detailsBody(call)).toEqual({ gender: null, birth_date: null, expected_version: 5, started_on: '2024-01-02' });
   });
 
   it('an untouched start date sends no started_on key', async () => {
     const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { started_on: '2023-05-01' });
-    await click(id(dlg(host), 'edit-details-gender-female'));
-    await click(id(dlg(host), 'edit-names-confirm'));
+    await click(id(pan(host), 'edit-details-gender-female'));
+    await click(id(pan(host), 'staff-save'));
     await flush();
     expect(detailsBody(call)).not.toHaveProperty('started_on');
   });
@@ -365,8 +386,8 @@ describe('the staff edit form (D467)', () => {
   it('a row from an older server (no started_on) saves another change with no started_on key', async () => {
     const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { started_on: null });
     expect(startField(host)!.value).toBe('');
-    await click(id(dlg(host), 'edit-details-gender-female'));
-    await click(id(dlg(host), 'edit-names-confirm'));
+    await click(id(pan(host), 'edit-details-gender-female'));
+    await click(id(pan(host), 'staff-save'));
     await flush();
     expect(detailsBody(call)).toEqual({ gender: 'female', birth_date: null, expected_version: 5 });
   });
@@ -374,18 +395,18 @@ describe('the staff edit form (D467)', () => {
   it('emptying a start date that was set shows the missing message and sends nothing', async () => {
     const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { started_on: '2023-05-01' });
     await typeInto(startField(host)!, '');
-    await click(id(dlg(host), 'edit-names-confirm'));
+    await click(id(pan(host), 'staff-save'));
     await flush();
-    expect(dlg(host).textContent).toContain('Fill in the start date.');
+    expect(pan(host).textContent).toContain('Fill in the start date.');
     expect(calls(call, 'updateStaffDetails')).toHaveLength(0);
   });
 
   it.each(['1979-12-31', '2999-01-01'])('a start date of %s shows the invalid message and sends nothing', async (bad) => {
     const { host, call } = await open({ updateStaffDetails: () => srow({ version: 6 }) }, { started_on: '2023-05-01' });
     await typeInto(startField(host)!, bad);
-    await click(id(dlg(host), 'edit-names-confirm'));
+    await click(id(pan(host), 'staff-save'));
     await flush();
-    expect(dlg(host).textContent).toContain('The date must be between 1980 and one year from today.');
+    expect(pan(host).textContent).toContain('The date must be between 1980 and one year from today.');
     expect(calls(call, 'updateStaffDetails')).toHaveLength(0);
   });
 
@@ -454,12 +475,4 @@ describe('the staff edit form (D467)', () => {
     });
   });
 
-  it('the staff edit form has no email or home address field', async () => {
-    const { host } = await open({}, { gender: 'female', birth_date: '1990-02-03', email: 'dana@example.com', home_address: { country: 'IL', city_code: 5000, city_he: 'תל אביב - יפו', city_en: 'Tel Aviv - Yafo', street: 'Dizengoff', house_number: '1' } });
-    const d = dlg(host);
-    expect(d.querySelector('input[type="email"], [data-testid*="email"], [data-testid*="address"]')).toBeNull();
-    expect(d.textContent).not.toContain('Email');
-    expect(d.textContent).not.toContain('Home address');
-    expect(d.textContent).not.toContain('dana@example.com');
-  });
 });

@@ -45,17 +45,24 @@ fun GenderBirthFields(
     onStartedOn: (String) -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(str(K.DETAILS_GENDER), style = MaterialTheme.typography.titleMedium, color = LocalOmniColors.current.text)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((value, key) in GENDER_CHIPS) ChoiceChip(str(key), gender == value, "$prefix-gender-$value", enabled) { onGender(value) }
-            }
-        }
+        GenderField(prefix, gender, onGender, enabled)
         BirthDateField(
             value = birthDate, onValueChange = onBirthDate, label = str(K.DETAILS_BIRTH_DATE),
             modifier = Modifier.testTag("$prefix-birth-date"), error = birthError?.let { str(it) }, enabled = enabled,
         )
         if (startedOn != null) StartedOnField(startedOn, onStartedOn, Modifier.testTag("details-started-on"), startedError?.let { str(it) }, enabled)
+    }
+}
+
+/** The gender heading over its four chips; the part of [GenderBirthFields] the staff card draws on its own. Tags: `<prefix>-gender-<value>`. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GenderField(prefix: String, gender: String?, onGender: (String) -> Unit, enabled: Boolean = true) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(str(K.DETAILS_GENDER), style = MaterialTheme.typography.titleMedium, color = LocalOmniColors.current.text)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((value, key) in GENDER_CHIPS) ChoiceChip(str(key), gender == value, "$prefix-gender-$value", enabled) { onGender(value) }
+        }
     }
 }
 

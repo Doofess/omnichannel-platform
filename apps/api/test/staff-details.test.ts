@@ -148,11 +148,11 @@ describe('PATCH staff/:id/details', () => {
     expect(await stored(s.staffId)).toMatchObject({ email: EMAIL, ...STORED_ADDRESS });
   });
 
-  it('a staff details PATCH with email or home_address is 400 INVALID_REQUEST', async () => {
+  it('a staff details PATCH with a key the body does not know is 400 INVALID_REQUEST', async () => {
     const s = await person();
     const base = { gender: 'male', birth_date: BIRTH, expected_version: await versionOf(s.staffId) };
-    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { ...base, email: 'other@example.invalid' }), 400, 'INVALID_REQUEST');
-    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { ...base, home_address: { city_code: 5000 } }), 400, 'INVALID_REQUEST');
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { ...base, phone_e164: '+972501234567' }), 400, 'INVALID_REQUEST');
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, { ...base, home_address: { city_code: 5000, zip: '1' } }), 400, 'INVALID_REQUEST');
     expect(await stored(s.staffId)).toMatchObject({ gender: 'female', email: EMAIL, ...STORED_ADDRESS });
   });
 
@@ -508,5 +508,179 @@ describe('the database barrier keeps the staff.admin view (D506)', () => {
     const list = await send('GET', manager2, 'manager', 'staff', undefined, { branch: b2 });
     expect(list.status, JSON.stringify(list.body)).toBe(200);
     expect(listRow(list, s.staffId)).toMatchObject(SAME);
+  });
+});
+
+describe('a manager changes the email and the home address (D512d)', () => {
+  const NEW_EMAIL = 'changed.by.manager@example.invalid';
+  const NEW_ADDRESS = { city_code: 5000, street: 'הרצל', house_number: '7' };
+  const body = async (id: string, extra: Record<string, unknown> = {}) => ({ gender: 'female', birth_date: BIRTH, expected_version: await versionOf(id), ...extra });
+  const contactEvents = (id: string) =>
+    owner`select aggregate_kind, event_kind, payload, dedup_key, aggregate_version::int as v, branch_id::text as branch
+      from app.outbox_events where aggregate_id = ${id}::uuid and event_kind = 'staff.contact_changed' order by occurred_at, id`;
+  let vice: Actor;
+  beforeAll(async () => {
+    vice = await seedStaffActor(w.b, 'vice_manager', { write: true });
+  });
+
+  it('a vice manager sets both: 200 with the row, the version moved, one audit row with exactly the changed keys, one outbox row of the staff id alone', async () => {
+    const s = await person();
+    const version = await versionOf(s.staffId);
+    const res = await patchDetails(vice, 'vice_manager', s.staffId, await body(s.staffId, { email: NEW_EMAIL, home_address: NEW_ADDRESS }));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ email: NEW_EMAIL, home_address: { country: 'IL', ...NEW_ADDRESS } });
+    expect(res.body['data']['version']).toBeGreaterThan(version);
+    expect(await stored(s.staffId)).toMatchObject({ email: NEW_EMAIL, home_country: 'IL', home_city_code: 5000, home_street: 'הרצל', home_house_number: '7' });
+
+    const rows = await detailsAudit(s.staffId);
+    expect(rows).toHaveLength(1);
+    expect(Object.keys(rows[0]!['before_redacted']).sort()).toEqual(['birth_date', 'email', 'gender', 'home_address']);
+    expect(Object.keys(rows[0]!['after_redacted']).sort()).toEqual(['birth_date', 'email', 'gender', 'home_address']);
+    expect(rows[0]).toMatchObject({ actor_role: 'vice_manager', staff: vice.staffId });
+    expect(rows[0]!['before_redacted']).toMatchObject({ email: EMAIL, home_address: ADDRESS });
+    expect(rows[0]!['after_redacted']).toMatchObject({ email: NEW_EMAIL, home_address: { country: 'IL', ...NEW_ADDRESS } });
+
+    const events = await contactEvents(s.staffId);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      aggregate_kind: 'staff',
+      event_kind: 'staff.contact_changed',
+      payload: { staff_id: s.staffId },
+      dedup_key: `staff:${s.staffId}:contact:${res.body['data']['version']}`,
+      v: res.body['data']['version'],
+      branch: w.b.branchId,
+    });
+    expect(Object.keys(events[0]!['payload'])).toEqual(['staff_id']);
+  });
+
+  it('only the email changed: the audit row names the email and not the address', async () => {
+    const s = await person();
+    const res = await patchDetails(w.manager, 'manager', s.staffId, await body(s.staffId, { email: NEW_EMAIL }));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await stored(s.staffId)).toMatchObject({ email: NEW_EMAIL, ...STORED_ADDRESS });
+    const [row] = await detailsAudit(s.staffId);
+    expect(Object.keys(row!['after_redacted']).sort()).toEqual(['birth_date', 'email', 'gender']);
+    expect(await contactEvents(s.staffId)).toHaveLength(1);
+  });
+
+  it('null clears the address', async () => {
+    const s = await person();
+    const a = await patchDetails(w.manager, 'manager', s.staffId, await body(s.staffId, { home_address: null }));
+    expect(a.status, JSON.stringify(a.body)).toBe(200);
+    expect(a.body['data']['home_address'] ?? null).toBeNull();
+    expect(await stored(s.staffId)).toMatchObject({ email: EMAIL, home_country: null, home_city_code: null, home_street: null, home_house_number: null });
+    expect(await contactEvents(s.staffId)).toHaveLength(1);
+  });
+
+  it('clearing a stored email is 400 DETAILS_INCOMPLETE and nothing is written (no audit row, no outbox row, the version stays)', async () => {
+    const s = await person();
+    const version = await versionOf(s.staffId);
+    for (const email of [null, '', '   ']) {
+      expectProblem(await patchDetails(w.manager, 'manager', s.staffId, await body(s.staffId, { email })), 400, 'DETAILS_INCOMPLETE');
+    }
+    // together with a change that would otherwise save, the whole request is refused
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, await body(s.staffId, { email: null, home_address: NEW_ADDRESS })), 400, 'DETAILS_INCOMPLETE');
+    expect(await versionOf(s.staffId)).toBe(version);
+    expect(await stored(s.staffId)).toMatchObject({ email: EMAIL, ...STORED_ADDRESS });
+    expect(await detailsAudit(s.staffId)).toHaveLength(0);
+    expect(await contactEvents(s.staffId)).toHaveLength(0);
+  });
+
+  it('a null email for a person with no stored email changes nothing and is 200', async () => {
+    const s = await person();
+    await owner`update app.staff_members set email = null where id = ${s.staffId}`;
+    const version = await versionOf(s.staffId);
+    const res = await patchDetails(w.manager, 'manager', s.staffId, await body(s.staffId, { email: null }));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await versionOf(s.staffId)).toBe(version);
+    expect(await detailsAudit(s.staffId)).toHaveLength(0);
+    expect(await contactEvents(s.staffId)).toHaveLength(0);
+  });
+
+  it('the same values again: 200, no new audit row, no new outbox row', async () => {
+    const s = await person();
+    const first = await patchDetails(w.manager, 'manager', s.staffId, await body(s.staffId, { email: NEW_EMAIL, home_address: NEW_ADDRESS }));
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    const again = await patchDetails(w.manager, 'manager', s.staffId, {
+      gender: 'female',
+      birth_date: BIRTH,
+      expected_version: first.body['data']['version'],
+      email: NEW_EMAIL,
+      home_address: NEW_ADDRESS,
+    });
+    expect(again.status, JSON.stringify(again.body)).toBe(200);
+    expect(await versionOf(s.staffId)).toBe(first.body['data']['version']);
+    expect(await detailsAudit(s.staffId)).toHaveLength(1);
+    expect(await contactEvents(s.staffId)).toHaveLength(1);
+  });
+
+  it('only the gender changed: no outbox row', async () => {
+    const s = await person();
+    const res = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'male', birth_date: BIRTH, expected_version: await versionOf(s.staffId) });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await contactEvents(s.staffId)).toHaveLength(0);
+  });
+
+  it('a bad email is 400 DETAILS_INVALID, a street without a city 400 DETAILS_INCOMPLETE, an unknown city 400 DETAILS_INVALID; nothing is written', async () => {
+    const s = await person();
+    const version = await versionOf(s.staffId);
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, await body(s.staffId, { email: 'not-an-email' })), 400, 'DETAILS_INVALID');
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, await body(s.staffId, { home_address: { street: 'הרצל' } })), 400, 'DETAILS_INCOMPLETE');
+    expectProblem(await patchDetails(w.manager, 'manager', s.staffId, await body(s.staffId, { home_address: { city_code: 999999999 } })), 400, 'DETAILS_INVALID');
+    expect(await versionOf(s.staffId)).toBe(version);
+    expect(await stored(s.staffId)).toMatchObject({ email: EMAIL, ...STORED_ADDRESS });
+    expect(await detailsAudit(s.staffId)).toHaveLength(0);
+    expect(await contactEvents(s.staffId)).toHaveLength(0);
+  });
+
+  it('the own row with email or home_address is 403 FORBIDDEN and writes nothing; without them it still saves the gender', async () => {
+    const me = await seedStaffActor(w.b, 'manager', { write: true });
+    await owner`update app.staff_members set gender = 'female', birth_date = ${BIRTH}::date, email = ${EMAIL} where id = ${me.staffId!}`;
+    const version = await versionOf(me.staffId!);
+    expectProblem(await patchDetails(me, 'manager', me.staffId!, { gender: 'male', birth_date: BIRTH, expected_version: version, email: NEW_EMAIL }), 403, 'FORBIDDEN');
+    expectProblem(await patchDetails(me, 'manager', me.staffId!, { gender: 'male', birth_date: BIRTH, expected_version: version, home_address: NEW_ADDRESS }), 403, 'FORBIDDEN');
+    expect(await versionOf(me.staffId!)).toBe(version);
+    expect((await stored(me.staffId!))['gender']).toBe('female');
+    const ok = await patchDetails(me, 'manager', me.staffId!, { gender: 'male', birth_date: BIRTH, expected_version: version });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((await stored(me.staffId!))['gender']).toBe('male');
+    expect(await contactEvents(me.staffId!)).toHaveLength(0);
+  });
+
+  it('a person who outranks the actor is 403 ROLE_GRANT_FORBIDDEN and no outbox row is written', async () => {
+    const senior = await seedStaffActor(w.b, 'manager', { write: true });
+    await owner`update app.staff_members set gender = 'female', birth_date = ${BIRTH}::date, email = ${EMAIL} where id = ${senior.staffId!}`;
+    const res = await patchDetails(vice, 'vice_manager', senior.staffId!, { gender: 'female', birth_date: BIRTH, expected_version: await versionOf(senior.staffId!), email: NEW_EMAIL });
+    expectProblem(res, 403, 'ROLE_GRANT_FORBIDDEN');
+    expect((await stored(senior.staffId!))['email']).toBe(EMAIL);
+    expect(await contactEvents(senior.staffId!)).toHaveLength(0);
+  });
+
+  it('a fitness manager is 403 FORBIDDEN with email present, and nothing is written', async () => {
+    const s = await person();
+    expectProblem(await patchDetails(fitness, 'fitness_manager', s.staffId, await body(s.staffId, { email: NEW_EMAIL })), 403, 'FORBIDDEN');
+    expect((await stored(s.staffId))['email']).toBe(EMAIL);
+    expect(await contactEvents(s.staffId)).toHaveLength(0);
+  });
+
+  it('a stale expected_version is 409 VERSION_CONFLICT and nothing is written', async () => {
+    const s = await person();
+    const res = await patchDetails(w.manager, 'manager', s.staffId, { gender: 'female', birth_date: BIRTH, expected_version: (await versionOf(s.staffId)) + 3, email: NEW_EMAIL });
+    expectProblem(res, 409, 'VERSION_CONFLICT');
+    expect((await stored(s.staffId))['email']).toBe(EMAIL);
+    expect(await detailsAudit(s.staffId)).toHaveLength(0);
+    expect(await contactEvents(s.staffId)).toHaveLength(0);
+  });
+
+  it('a replay with the same idempotency key answers the same row and writes no second outbox row', async () => {
+    const s = await person();
+    const key = randomUUID();
+    const payload = await body(s.staffId, { email: NEW_EMAIL, home_address: NEW_ADDRESS });
+    const first = await patchDetails(w.manager, 'manager', s.staffId, payload, { key });
+    const second = await patchDetails(w.manager, 'manager', s.staffId, payload, { key });
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(second.body['data']).toEqual(first.body['data']);
+    expect(await contactEvents(s.staffId)).toHaveLength(1);
+    expect(await detailsAudit(s.staffId)).toHaveLength(1);
   });
 });

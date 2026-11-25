@@ -13204,6 +13204,28 @@
         },
         "additionalProperties": false
       },
+      "StaffBranch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name_he": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name_he",
+          "name_en"
+        ]
+      },
       "StaffCard": {
         "type": "object",
         "properties": {
@@ -13609,6 +13631,12 @@
           },
           "photo_hidden": {
             "type": "boolean"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffBranch"
+            }
           }
         },
         "required": [
@@ -14296,6 +14324,22 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "home_address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeAddressInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },

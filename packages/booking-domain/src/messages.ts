@@ -125,6 +125,8 @@ type BaseTemplateArgs = {
   tour_cancelled_for_you: { actor_name: string; starts_at: Temporal.Instant };
   /** Previous-giver-facing: the tour was given to another receptionist. */
   tour_taken_from_you: { actor_name: string; starts_at: Temporal.Instant };
+  /** Staff-facing (D512d): a manager changed the reader's email or home address. No arguments: it never carries a value. */
+  staff_contact_changed: Record<never, never>;
 };
 
 /** The twelve argument keys that hold a person's name. */
@@ -199,6 +201,7 @@ export const TEMPLATE_KEYS = [
   'tour_moved_for_you',
   'tour_cancelled_for_you',
   'tour_taken_from_you',
+  'staff_contact_changed',
 ] as const satisfies readonly TemplateKey[];
 
 // --- formatting -----------------------------------------------------------------------------
@@ -883,6 +886,19 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
     en: (a) => ({
       title: 'Tour taken from you',
       body: `Your tour on ${dtEn(a.starts_at)} was given to another staff member. Changed by ${a.actor_name}.`,
+    }),
+  },
+
+  staff_contact_changed: {
+    args: {},
+    agreement: 'reader',
+    he: allForms(() => ({
+      title: 'פרטי הקשר שלך עודכנו',
+      body: 'האימייל או כתובת המגורים שלך עודכנו על ידי מנהל. ניתן לראות אותם בהגדרות.',
+    })),
+    en: () => ({
+      title: 'Your contact details were updated',
+      body: 'A manager updated your email or home address. You can see them in Settings.',
     }),
   },
 };

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { STAFF_ROLES } from '@omni/booking-domain';
 import { PersonName } from './members.js';
-import { PHONE_E164 } from './requests.js';
+import { HomeAddressInput, PHONE_E164 } from './requests.js';
 import { Gender } from './details.js';
 import { HomeAddress } from './localities.js';
 import { MediaRef } from './profiles.js';
@@ -16,6 +16,14 @@ export const STAFF_STATES = ['invited', 'active', 'disabled'] as const;
 
 /** D499: a staff member's access to one branch. */
 export const STAFF_ACCESS = ['on', 'off'] as const;
+
+/** S06, D512b: one branch in `StaffRow.branches`, with its Hebrew name and its English name when it has one. */
+export const StaffBranch = z.object({
+  id: z.string(),
+  name_he: z.string(),
+  name_en: z.string().nullable(),
+});
+export type StaffBranch = z.output<typeof StaffBranch>;
 
 /**
  * One staff member as the branch administrator sees them. `roles` holds the live roles in the branch of the path, not in
@@ -71,6 +79,14 @@ export const StaffRow = z.object({
    * card in this branch.
    */
   photo_hidden: z.boolean().optional(),
+  /**
+   * S06, D512b: the branches where the person holds a live grant, limited to the branches the viewer manages (a live grant
+   * of a role with `staff.admin` there, and the viewer's own access on, D408): a branch manager never learns of another
+   * branch. The branch of the path comes first, then the others by Hebrew name; empty when the person holds no live grant.
+   * Every answer that carries a row has it. Last so that the generated Kotlin constructor keeps its order; optional so that an
+   * older server still parses.
+   */
+  branches: z.array(StaffBranch).optional(),
 });
 export type StaffRow = z.output<typeof StaffRow>;
 
@@ -145,10 +161,13 @@ export const UpdateStaffNamesBody = z.strictObject({
 export type UpdateStaffNamesBody = z.output<typeof UpdateStaffNamesBody>;
 
 /**
- * Change a staff member's gender and birth date (D467): staff.admin, within the actor's reach and rank. Both fields are
- * sent; null clears one. There is no `email` or `home_address`: after the first sign-in form only the staff member changes
- * them (`PATCH /me/details`), so the strict body refuses the keys (INVALID_REQUEST). A birth date that is not a real date from
- * 1900-01-01 to today in Asia/Jerusalem is DETAILS_INVALID, checked by hand. `expected_version` is the staff row's `version`.
+ * Change a staff member's gender and birth date (D467), and (D512d) their email and home address: staff.admin, within the
+ * actor's reach and rank. Gender and birth date are sent; null clears one. `email` and `home_address` are optional: a key
+ * left out leaves the value alone. A null (or empty) address clears it; a null or blank email clears nothing (staff need an
+ * email: DETAILS_INCOMPLETE when one is stored, no change when none is). The person's own row refuses both
+ * keys (403 FORBIDDEN); they change their own in Settings (`PATCH /me/details`). A birth date that is not a real date from
+ * 1900-01-01 to today in Asia/Jerusalem, an email that is not an address and an unknown city are DETAILS_INVALID, a street
+ * without a city DETAILS_INCOMPLETE, all checked by hand. `expected_version` is the staff row's `version`.
  */
 export const UpdateStaffDetailsBody = z.strictObject({
   gender: Gender.nullable(),
@@ -159,6 +178,10 @@ export const UpdateStaffDetailsBody = z.strictObject({
    * after today in Asia/Jerusalem, else DETAILS_INVALID). Last so that the generated Kotlin constructor keeps its order.
    */
   started_on: z.string().nullable().optional(),
+  /** D512d: absent leaves the email alone; null or blank cannot clear a stored one (DETAILS_INCOMPLETE). Last two keys, so the generated Kotlin constructor keeps its order. */
+  email: z.string().nullable().optional(),
+  /** D512d: absent leaves the address alone, null clears it; the tree is city, then street, then house number (D507). */
+  home_address: HomeAddressInput.nullable().optional(),
 });
 export type UpdateStaffDetailsBody = z.output<typeof UpdateStaffDetailsBody>;
 

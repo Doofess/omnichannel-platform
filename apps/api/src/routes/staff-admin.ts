@@ -91,7 +91,8 @@ export function staffAdminRoutes(deps: AppDeps): Hono<AppEnv> {
     }));
   });
 
-  // D467: gender and birth date only; the email and home address are the staff member's own (the strict body refuses them).
+  // D467, D510, D512d: gender, birth date, start date, and a manager's change of another person's email and home address
+  // (the own row refuses those two, 403 FORBIDDEN).
   routes.patch('/branches/:branch_id/staff/:id/details', async (c) => {
     const actor = c.get('actor');
     const id = idParam(c);

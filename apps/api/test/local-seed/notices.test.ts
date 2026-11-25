@@ -26,8 +26,8 @@ afterAll(async () => {
 const NOW = Temporal.Now.instant();
 const today = NOW.toZonedDateTimeISO('Asia/Jerusalem').toPlainDate();
 const draw = (n: number): string[] => Array.from({ length: n }, () => randomPhone());
-/** Kinds with no producer any more (the couple request routes are gone), so the seed leaves them out. */
-const UNSEEDED = ['couple_link_request', 'couple_link_declined'];
+/** Kinds the seed leaves out: no producer any more (the couple request routes are gone), and the one a manager's edit of a person's contact details makes (D512d). */
+const UNSEEDED = ['couple_link_request', 'couple_link_declined', 'staff_contact_changed'];
 const INSTANTS = new Set(['starts_at', 'from', 'to', 'period_start', 'locks_at']);
 
 describe('pick', () => {

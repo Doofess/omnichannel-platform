@@ -13,12 +13,16 @@ import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.setStaffAccess
 import dev.omni.pilot.api.staffFutureAppointments
+import dev.omni.pilot.api.localities
+import dev.omni.pilot.api.model.Locality
 import dev.omni.pilot.api.staffList
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.media.ExpiryThrottle
 import dev.omni.pilot.members.EditNamesModel
 import dev.omni.pilot.members.NamesSubject
 import dev.omni.pilot.onboarding.errorRef
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +33,8 @@ import kotlinx.coroutines.flow.update
 
 /**
  * The live [rows], as the server sends them (off staff last), from the last good read. [error] is an errorRef; the rows shown stay.
- * [savingId] is the row whose access write is in flight; [accessError] is the errorRef of the last refused one (D499).
+ * [savingId] is the row whose access write is in flight; [accessError] is the errorRef of the last refused one (D499) and
+ * [accessErrorId] the staff id it is about, so a card shows it only for its own person.
  */
 data class StaffListState(
     val rows: List<StaffRow> = emptyList(),
@@ -37,6 +42,7 @@ data class StaffListState(
     val error: String? = null,
     val savingId: String? = null,
     val accessError: String? = null,
+    val accessErrorId: String? = null,
 )
 
 /** The code of the answer that asks to confirm moving a client's number to staff (D500). */
@@ -106,14 +112,51 @@ class StaffListModel(
     /** The names window on [row] (L16): `staff.admin` and the rank rule of [mayChange]. */
     fun mayEditNames(row: StaffRow): Boolean = acting.staff.staffAdmin && mayChange(row)
 
-    /** The names window over [row]; a success reads the list again so the new name shows. */
-    fun namesWindow(row: StaffRow, scope: CoroutineScope): EditNamesModel {
+    private val _localities = MutableStateFlow<List<Locality>?>(null)
+
+    /** The government's list of localities for the address fields of the edit mode; null while it loads or when loading failed. */
+    val localities: StateFlow<List<Locality>?> = _localities.asStateFlow()
+
+    /** Reads the localities once, when an edit mode opens. A failed read leaves the address fields usable (the address can still be cleared). */
+    suspend fun loadLocalities() {
+        if (_localities.value != null) return
+        try {
+            _localities.value = api.localities().localities
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The address fields stay usable without the list.
+        }
+    }
+
+    /** Reads the list again for the typed input's sake; a failure is already in the state, and the rows stay. */
+    private suspend fun reloadQuietly(): Boolean = try {
+        reload()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * The form of [row]'s edit mode (S06, D512): the names window's form and save, over the copy of the person this list read last
+     * (so a press sends that version). Another person's card also holds the email and the home address. A success reads the list
+     * again so the new values show; any refusal does too, so a names step that was saved is not sent twice; a `VERSION_CONFLICT`
+     * reads it through the form's own reload.
+     */
+    fun editForm(row: StaffRow, scope: CoroutineScope, lang: Lang): EditNamesModel {
         val id = row.staff_id
         return EditNamesModel(
             api, acting, scope,
             subject = { _state.value.rows.firstOrNull { it.staff_id == id }?.let { NamesSubject.Staff(it) } ?: if (!_state.value.loaded) NamesSubject.Staff(row) else null },
-            onConflict = { try { reload(); true } catch (e: CancellationException) { throw e } catch (_: Exception) { false } },
+            onConflict = ::reloadQuietly,
             onDone = { reload() },
+            contact = id != acting.staffId,
+            localities = { _localities.value },
+            lang = lang,
+            savedNote = K.STAFF_DETAILS_SAVED,
+            onRefused = { reloadQuietly() },
         )
     }
 
@@ -135,15 +178,16 @@ class StaffListModel(
 
     /**
      * Turns [row]'s access off or on with the row's version (D499). The switch is disabled while it runs ([StaffListState.savingId]);
-     * a success reads the list again (the order changes). A refusal sets [StaffListState.accessError]; `VERSION_CONFLICT` also
-     * reads the list again, so the winner's row shows.
+     * a success reads the list again (the order changes). A refusal sets [StaffListState.accessError] and
+     * [StaffListState.accessErrorId] (this row); `VERSION_CONFLICT` also reads the list again, so the winner's row shows. The
+     * screen clears the refusal whenever an edit mode starts or ends.
      *
      * Turning access on for a person whose number is a live client of the branch again is answered
      * `CLIENT_MOVE_CONFIRMATION_REQUIRED` (D500): nothing is written, no error is set, and the client is returned so the screen can
      * ask. The yes calls this again with [moveClient] true. Null in every other case.
      */
     suspend fun setAccess(row: StaffRow, on: Boolean, moveClient: Boolean = false): ClientToMove? {
-        _state.update { it.copy(savingId = row.staff_id, accessError = null) }
+        _state.update { it.copy(savingId = row.staff_id, accessError = null, accessErrorId = null) }
         try {
             api.setStaffAccess(
                 acting.branchId, row.staff_id, acting.role,
@@ -156,7 +200,7 @@ class StaffListModel(
         } catch (e: Exception) {
             val ask = (e as? ApiProblem)?.takeIf { it.code == CLIENT_MOVE }?.client
             if (ask != null) return ask
-            _state.update { it.copy(accessError = errorRef(e)) }
+            _state.update { it.copy(accessError = errorRef(e), accessErrorId = row.staff_id) }
             if ((e as? ApiProblem)?.code == "VERSION_CONFLICT") {
                 try { reload() } catch (c: CancellationException) { throw c } catch (_: Exception) { /* the rows stay */ }
             }
@@ -166,8 +210,8 @@ class StaffListModel(
         return null
     }
 
-    /** Clears the access error once it has been read. */
-    fun clearAccessError() = _state.update { it.copy(accessError = null) }
+    /** Clears the access error and whom it was about, once it has been read. */
+    fun clearAccessError() = _state.update { it.copy(accessError = null, accessErrorId = null) }
 
     /**
      * "Sign out of all devices" on [row]: needs `staff.sessions_revoke`, the rank rule of [mayChange], and never the actor's own
@@ -179,10 +223,6 @@ class StaffListModel(
     fun mayRecover(row: StaffRow): Boolean = acting.staff.recoversAccounts && mayAct(row)
 
     private fun mayAct(row: StaffRow): Boolean = row.staff_id != acting.staffId && mayChange(row)
-
-    /** Whether [row] has any control for this viewer (S05): only such a row opens on the staff list. */
-    fun hasControl(row: StaffRow): Boolean =
-        mayEditNames(row) || mayChange(row) || mayAccess(row) || mayRecover(row) || mayRevokeSessions(row)
 
     /** The sign-out window over [row]. */
     fun revokeWindow(row: StaffRow): SessionsRevokeModel =

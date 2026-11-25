@@ -54,6 +54,7 @@ describe('staffPowers', () => {
       grantBranchManager: 'staff.grant_branch_manager',
       approvesImport: 'import.approve',
       manageWorkouts: 'appointments.manage_workouts',
+      revokesStaffSessions: 'staff.sessions_revoke',
     };
     for (const role of STAFF_ROLES) {
       const p = staffPowers(perms(role), role) as Record<string, boolean>;

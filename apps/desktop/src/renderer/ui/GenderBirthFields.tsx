@@ -37,29 +37,9 @@ export function GenderBirthFields({
   disabled?: boolean | undefined;
 }) {
   const { t } = useLocale();
-  const labelId = useId();
   return (
     <>
-      <div className="st-choice" role="group" aria-labelledby={labelId}>
-        <p id={labelId} className="appt-lead">
-          {t('details.gender')}
-        </p>
-        <div className="chip-row">
-          {GENDERS.map((g) => (
-            <button
-              key={g}
-              type="button"
-              className="chip"
-              data-testid={`${testIdPrefix}-gender-${g}`}
-              aria-pressed={gender === g}
-              disabled={disabled}
-              onClick={() => onGender(gender === g ? null : g)}
-            >
-              {t(GENDER_KEY[g])}
-            </button>
-          ))}
-        </div>
-      </div>
+      <GenderChips testIdPrefix={testIdPrefix} gender={gender} onGender={onGender} disabled={disabled} />
       <DateField
         label={t('details.birthDate')}
         testId={`${testIdPrefix}-birth-date`}
@@ -70,6 +50,44 @@ export function GenderBirthFields({
         error={birthError}
       />
     </>
+  );
+}
+
+/** The gender chips (D464): pressing the chosen chip clears it. Test ids are `<prefix>-gender-<value>`. */
+export function GenderChips({
+  testIdPrefix,
+  gender,
+  onGender,
+  disabled,
+}: {
+  testIdPrefix: string;
+  gender: Gender | null;
+  onGender: (g: Gender | null) => void;
+  disabled?: boolean | undefined;
+}) {
+  const { t } = useLocale();
+  const labelId = useId();
+  return (
+    <div className="st-choice" role="group" aria-labelledby={labelId}>
+      <p id={labelId} className="appt-lead">
+        {t('details.gender')}
+      </p>
+      <div className="chip-row">
+        {GENDERS.map((g) => (
+          <button
+            key={g}
+            type="button"
+            className="chip"
+            data-testid={`${testIdPrefix}-gender-${g}`}
+            aria-pressed={gender === g}
+            disabled={disabled}
+            onClick={() => onGender(gender === g ? null : g)}
+          >
+            {t(GENDER_KEY[g])}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

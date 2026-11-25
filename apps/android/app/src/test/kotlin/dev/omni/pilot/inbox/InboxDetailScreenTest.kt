@@ -119,6 +119,21 @@ class InboxDetailScreenTest {
         assertTrue(!shown(hebrew(K.APPOINTMENTS_OPEN_FROM_INBOX)))
     }
 
+    @Test fun `an account notice about a staff person is shown like any other and opens nothing`() {
+        fake.on(
+            "GET", path,
+            Answer.ok(
+                """{"id":"n1","kind":"account","title":"Details changed","body":"A manager changed your details","target":{"kind":"staff","id":"s1"},""" +
+                    """"created_at":"2026-10-29T10:00:00Z","read_at":null}""",
+            ),
+        )
+        fake.on("POST", "$path/read", Answer.ok("""{"id":"n1","read_at":"2026-10-29T10:05:00Z"}"""))
+        rule.setOmni { InboxDetailScreen(InboxDetailViewModel(fake.api, "b1", ActingRole.trainer, "n1"), onOpenHome = {}, onOpenMember = {}) }
+        rule.waitUntil(5_000) { shown("Details changed") }
+        rule.onNodeWithText("A manager changed your details").assertExists()
+        for (t in listOf("inbox-open", "inbox-open-home", "inbox-open-member", "inbox-open-tour", "inbox-open-request")) assertTrue(t, !shownTag(t))
+    }
+
     private fun shownTag(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun `an old couple request notice shows no Home button for a member`() {

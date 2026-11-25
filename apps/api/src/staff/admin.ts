@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
   isBirthDate,
+  isEmail,
   isStartDate,
+  type AddressValues,
   type CreateStaffBody,
   type HomeAddress,
   type SetStaffAccessBody,
+  type StaffBranch,
   type StaffRolesBody,
   type StaffRow,
   type UpdateStaffDetailsBody,
@@ -17,6 +20,7 @@ import type { ActorContext, Tx } from '../db/client.js';
 import { ClientMoveConfirmationRequiredError, pgConstraint, pgSqlState } from '../http/problem.js';
 import { checkedNames } from '../members/names.js';
 import { whoIs, type Who } from '../members/status.js';
+import { addressFromBody, addressOfStored, assertAddressComplete, assertAddressValid } from './address.js';
 
 // Staff administration (plan 30, Task 7; D137, D297, D298, D307, D499). Everything here runs in the caller's transaction as
 // app_api. The API checks the permission and the granting rule first; the row policies and the two guard triggers on
@@ -105,8 +109,23 @@ async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
     }
     if (r.role !== null) row.roles.push(r.role);
   }
+  // D512b, D408: the branches the viewer manages where the person works, the branch of the path first, then by Hebrew name.
+  const branchRows = await tx.execute<{ staff_id: string; branch_id: string; name_he: string; name_en: string | null }>(sql`
+    select b.staff_id::text as staff_id, b.branch_id::text as branch_id, b.name_he, b.name_en
+    from app.staff_branches_for_actor() b
+    ${staffId === null ? sql`` : sql`where b.staff_id = ${staffId}::uuid`}
+    order by b.branch_id <> app.ctx_branch(), b.name_he, b.branch_id`);
+  const branchesOf = new Map<string, StaffBranch[]>();
+  for (const b of branchRows) {
+    const list = branchesOf.get(b.staff_id) ?? [];
+    list.push({ id: b.branch_id, name_he: b.name_he, name_en: b.name_en });
+    branchesOf.set(b.staff_id, list);
+  }
   const result = [...out.values()];
-  for (const row of result) row.roles.sort(byRank);
+  for (const row of result) {
+    row.roles.sort(byRank);
+    row.branches = branchesOf.get(row.staff_id) ?? [];
+  }
   return result;
 }
 
@@ -496,13 +515,23 @@ export async function updateStaffNames(
 }
 
 /**
- * Changes a staff member's gender, birth date and start date (D467, D510): staff.admin, within the actor's reach and rank, the version of the
- * staff row. A birth date outside 1900-01-01 to today (Asia/Jerusalem) is DETAILS_INVALID. A gender sets the account's form
- * of address through the database trigger. `started_on` absent leaves the start date alone, null clears it, a string must be
- * a real date from 1980-01-01 to one year after today, else DETAILS_INVALID; it enters the audit images only when named. There is no email or home address here: only the staff member changes them (the
- * strict body refuses the keys, and the database guards the columns). Setting what is stored changes nothing and writes no
- * audit row; a change writes `staff.details` with gender and birth date before and after. A person outside this branch is
- * NOT_FOUND.
+ * Changes a staff member's gender, birth date and start date (D467, D510) and, since D512d, their email and home address:
+ * staff.admin, within the actor's reach and rank, the version of the staff row. A birth date outside 1900-01-01 to today
+ * (Asia/Jerusalem) is DETAILS_INVALID. A gender sets the account's form of address through the database trigger. `started_on`
+ * absent leaves the start date alone, null clears it, a string must be a real date from 1980-01-01 to one year after today,
+ * else DETAILS_INVALID; it enters the audit images only when named.
+ *
+ * `email` and `home_address`: absent leaves the value. An address of null (or of blanks) clears it (D505). An email of null or
+ * blank clears nothing: staff need an email, so with one stored it is DETAILS_INCOMPLETE, and with none stored it is no
+ * change. The checks are those of `PATCH /me/details`: an email that is not an address or an unknown city is
+ * DETAILS_INVALID, a street without a city DETAILS_INCOMPLETE. The person's own row refuses either key with FORBIDDEN before
+ * anything is written: they change their own in Settings. The write goes through app.set_staff_contact (the database
+ * refuses app_api those columns, D506), only for a value that differs from the stored one. A change adds `email` and
+ * `home_address` to the audit images, only for the value that changed, and writes one `staff.contact_changed` outbox row whose
+ * payload is the staff id and nothing else, so the notice never carries the values.
+ *
+ * Setting what is stored changes nothing and writes no audit row; a change writes `staff.details`. A person outside this
+ * branch is NOT_FOUND.
  */
 export async function updateStaffDetails(
   tx: Tx,
@@ -513,6 +542,10 @@ export async function updateStaffDetails(
   today: Temporal.PlainDate,
 ): Promise<StaffRow> {
   const who = await whoIs(tx, actor, 'staff.admin');
+  const emailNamed = body.email !== undefined;
+  const addressNamed = body.home_address !== undefined;
+  // Before any lock or write: the person changes their own email and address in Settings, never through the manager's route.
+  if ((emailNamed || addressNamed) && staffId === who.staffId) throw new DomainError('FORBIDDEN');
   await lockStaffInOrder(tx, staffId);
   const current = await lockStaff(tx, staffId);
   await assertReach(tx, staffId, true);
@@ -522,31 +555,109 @@ export async function updateStaffDetails(
   const startNamed = body.started_on !== undefined;
   if (typeof body.started_on === 'string' && !isStartDate(body.started_on, today.toString())) throw new DomainError('DETAILS_INVALID');
 
-  const [stored] = await tx.execute<{ gender: string | null; birth_date: string | null; started_on: string | null }>(sql`
-    select sm.gender, sc.birth_date::text as birth_date, sc.started_on::text as started_on from app.staff_members sm
+  const [stored] = await tx.execute<{
+    gender: string | null;
+    birth_date: string | null;
+    started_on: string | null;
+    email: string | null;
+    home_address: HomeAddress | null;
+  }>(sql`
+    select sm.gender, sc.birth_date::text as birth_date, sc.started_on::text as started_on, sc.email, sc.home_address
+    from app.staff_members sm
     left join app.staff_admin_contacts() sc on sc.staff_id = sm.id
     where sm.organization_id = ${who.org}::uuid and sm.id = ${staffId}::uuid`);
+
+  // The checks of PATCH /me/details, before any write.
+  const emailAfter = trimmedOrNull(body.email);
+  if (emailNamed && emailAfter !== null && !isEmail(emailAfter)) throw new DomainError('DETAILS_INVALID');
+  // Staff need an email, so a stored one cannot be cleared (as in PATCH /me/details). With none stored, null is no change.
+  if (emailNamed && emailAfter === null && (stored?.email ?? null) !== null) throw new DomainError('DETAILS_INCOMPLETE');
+  const addressAfter = addressNamed ? addressFromBody(body.home_address) : null;
+  const addressBefore = addressOfStored(stored?.home_address ?? null);
+  if (addressNamed) {
+    assertAddressComplete(addressAfter, addressBefore);
+    await assertAddressValid(tx, addressAfter);
+  }
+  const emailChanged = emailNamed && emailAfter !== (stored?.email ?? null);
+  const addressChanged = addressNamed && !sameAddress(addressAfter, addressBefore);
+
   const startBefore = stored?.started_on ?? null;
   const startAfter = body.started_on ?? null;
   const startChanged = startNamed && startBefore !== startAfter;
   // The start date is in the images only when the body names it, so an edit of the gender alone records what it always did.
-  const before = { gender: stored?.gender ?? null, birth_date: stored?.birth_date ?? null, ...(startNamed ? { started_on: startBefore } : {}) };
-  const after = { gender: body.gender, birth_date: body.birth_date, ...(startNamed ? { started_on: startAfter } : {}) };
-  if (before.gender === after.gender && before.birth_date === after.birth_date && !startChanged) return loadRow(tx, staffId);
+  // The email and the address are in them only when they changed.
+  const before: Record<string, unknown> = {
+    gender: stored?.gender ?? null,
+    birth_date: stored?.birth_date ?? null,
+    ...(startNamed ? { started_on: startBefore } : {}),
+    ...(emailChanged ? { email: stored?.email ?? null } : {}),
+    ...(addressChanged ? { home_address: stored?.home_address ?? null } : {}),
+  };
+  const after: Record<string, unknown> = { gender: body.gender, birth_date: body.birth_date, ...(startNamed ? { started_on: startAfter } : {}) };
+  const genderChanged = before['gender'] !== after['gender'];
+  const birthChanged = before['birth_date'] !== after['birth_date'];
+  if (!genderChanged && !birthChanged && !startChanged && !emailChanged && !addressChanged) return loadRow(tx, staffId);
 
   // Only the columns that changed are written: a birth-date-only edit then fires no gender trigger, so it cannot move
   // the account's form of address.
   const set = [
-    ...(before.gender === after.gender ? [] : [sql`gender = ${after.gender}`]),
-    ...(before.birth_date === after.birth_date ? [] : [sql`birth_date = ${after.birth_date}::date`]),
+    ...(genderChanged ? [sql`gender = ${after['gender']}`] : []),
+    ...(birthChanged ? [sql`birth_date = ${after['birth_date']}::date`] : []),
     ...(startChanged ? [sql`started_on = ${startAfter}::date`] : []),
   ];
-  await tx.execute(sql`
-    update app.staff_members set ${sql.join(set, sql`, `)}
-    where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
+  if (set.length > 0) {
+    await tx.execute(sql`
+      update app.staff_members set ${sql.join(set, sql`, `)}
+      where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
+  }
+  // The database refuses app_api those columns (D506). The definer function checks the permission, the branch and the rank again.
+  if (emailChanged || addressChanged) {
+    await tx.execute(sql`
+      select app.set_staff_contact(${staffId}::uuid, ${emailAfter}::text, ${addressAfter?.city_code ?? null}::integer,
+                                   ${addressAfter?.street ?? null}::text, ${addressAfter?.house_number ?? null}::text,
+                                   ${emailChanged}::boolean, ${addressChanged}::boolean)`);
+  }
   const data = await loadRow(tx, staffId);
-  await audit(tx, actor, who, { staffId, action: 'staff.details', before, after, reason: null, operationId });
+  await audit(tx, actor, who, {
+    staffId,
+    action: 'staff.details',
+    before,
+    after: {
+      ...after,
+      ...(emailChanged ? { email: data.email ?? null } : {}),
+      ...(addressChanged ? { home_address: data.home_address ?? null } : {}),
+    },
+    reason: null,
+    operationId,
+  });
+  if (emailChanged || addressChanged) await emitContactChanged(tx, actor, staffId, data.version);
   return data;
+}
+
+/** Text left blank is no value. */
+const trimmedOrNull = (v: string | null | undefined): string | null => {
+  const t = (v ?? '').trim();
+  return t === '' ? null : t;
+};
+
+const sameAddress = (a: AddressValues | null, b: AddressValues | null): boolean =>
+  (a?.city_code ?? null) === (b?.city_code ?? null) &&
+  (a?.street ?? null) === (b?.street ?? null) &&
+  (a?.house_number ?? null) === (b?.house_number ?? null);
+
+/**
+ * D512d: the outbox row that makes the person's one inbox notice. The payload is the staff id and nothing else: no email,
+ * address or phone. No RETURNING (the outbox is not readable by the API role). The dedup key names the row version the write
+ * produced, so two changes make two notices.
+ */
+async function emitContactChanged(tx: Tx, actor: ActorContext, staffId: string, version: number): Promise<void> {
+  await tx.execute(sql`
+    insert into app.outbox_events
+      (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
+       payload, dedup_key, occurred_at, available_at)
+    values (${randomUUID()}::uuid, ${actor.orgId}::uuid, ${actor.branchId}::uuid, 'staff', ${staffId}::uuid, ${version}::bigint,
+            'staff.contact_changed', 1, ${JSON.stringify({ staff_id: staffId })}::text::jsonb,
+            ${`staff:${staffId}:contact:${version}`}, now(), now())`);
 }
 
 /**

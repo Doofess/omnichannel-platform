@@ -841,13 +841,17 @@ suspend fun ApiClient.updateStaffNames(branchId: String, role: ActingRole, staff
         mutation = m,
     )
 
-/** Changes a staff member's gender and birth date (`staff.admin`, D467); written like [updateMemberDetails]. */
-suspend fun ApiClient.updateStaffDetails(branchId: String, role: ActingRole, staffId: String, body: UpdateStaffDetailsBody, m: Mutation): StaffRow =
+/**
+ * Changes a staff member's gender and birth date, and (`started_on`, `email`, `home_address`) what the body carries (`staff.admin`,
+ * D467, D512d); written like [updateMemberDetails]. A key left null is absent, which means "leave as it is"; [clearAddress] sends
+ * `"home_address":null`, which clears the saved address. An email is never cleared.
+ */
+suspend fun ApiClient.updateStaffDetails(branchId: String, role: ActingRole, staffId: String, body: UpdateStaffDetailsBody, m: Mutation, clearAddress: Boolean = false): StaffRow =
     one(
         "PATCH",
         staffPath(branchId, staffId, "/details"),
         StaffRow.serializer(),
-        withNulls(body, UpdateStaffDetailsBody.serializer(), setOf("gender", "birth_date")),
+        withNulls(body, UpdateStaffDetailsBody.serializer(), setOfNotNull("gender", "birth_date", "home_address".takeIf { clearAddress })),
         JsonObject.serializer(),
         role = role,
         mutation = m,

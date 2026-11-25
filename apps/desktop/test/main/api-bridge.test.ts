@@ -15,6 +15,10 @@ describe('api bridge', () => {
     expect(await bridge.call('localities', [])).toEqual({ ok: true, data: { localities: [] } });
   });
 
+  it('the staff sign-out of all devices (S06) is allowlisted', () => {
+    expect(ALLOWED_METHODS as readonly string[]).toContain('revokeStaffSessions');
+  });
+
   it('unknown method is refused', async () => {
     const me = vi.fn();
     const bridge = createApiBridge(() => ({ me, secretAdminThing: vi.fn() }));
