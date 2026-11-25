@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 59787,
-      "sha256": "7e83e7f8371dc01c3b5cfec9649dfba0e9cefe43b4d700015830ce0ced2e1492"
+      "bytes": 59917,
+      "sha256": "9a1b7247dfd15a26e7808dd6d0d9ed7a9c4d3bb28e63f2543418e6631bb178dd"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 503222,
-      "sha256": "23bdeafe29acb484b5464abb49cd6e96acbf1b276fd596885382b1a74828378e"
+      "bytes": 505760,
+      "sha256": "85f0e637b796df42c7d88e42c99bd5ad2739d89e483cf12baf90696cda648252"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 39039,
-      "sha256": "febd2e05d21671e912bc3b32d6b63d400dcab61ac729d4f4066d5a4e37033e6f"
+      "bytes": 39750,
+      "sha256": "e26f05dd392d1ef071d2b545007ab165e71347e3bb501e1477d3006e32079c27"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 118340,
-      "sha256": "90e62dc0eb8ade4334d806190dde670dac8080cdc10633142ade732bcc29a7f7"
+      "bytes": 118672,
+      "sha256": "fa9f2c5f3d6afe896afda6da712f101c9976f7344b7a6fa1543affe12f3c1149"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1106700,
-      "sha256": "4d736378f6e2241702d7f1b6094e4bcafb188cc21ade6cb481d8b9a51291b6fb"
+      "bytes": 1112683,
+      "sha256": "a67d84d587645df798740188942618de3f364cacd4c8ba23b980aec63d8b8910"
     },
     {
       "path": "FILE_MANIFEST.json",
