@@ -6,6 +6,8 @@ import { RoleChips } from '../../../src/renderer/staff/RoleChips';
 import { TeamList } from '../../../src/renderer/branch/TeamList';
 import { RoleLine, RoleWord } from '../../../src/renderer/ui/RoleWord';
 import { cleanup, render } from '../helpers';
+// The shared stylesheet as text: jsdom cannot lay out, so the rules are read, not measured.
+import uiCss from '../../../src/renderer/ui/ui.css?raw';
 
 afterEach(cleanup);
 
@@ -82,5 +84,43 @@ describe('role word and role line (S08, D514)', () => {
     expect([...words].map((w) => (w as HTMLElement).dataset.roleWord)).toEqual(['trainer', 'consultant']);
     expect([...words].every((w) => w.querySelector('svg') !== null)).toBe(true);
     expect(host.querySelector('.tl-role')!.textContent).toBe('Training · Consulting');
+  });
+
+  it('a role word wraps only when asked to (the remembered tile)', () => {
+    const plain = render(<RoleWord role="manager">Manager</RoleWord>);
+    expect(plain.querySelector('[data-role-word]')!.classList.contains('role-word-wrap')).toBe(false);
+    cleanup();
+    const wrap = render(<RoleWord role="manager" wrap>Manager</RoleWord>);
+    const el = wrap.querySelector('[data-role-word]')!;
+    expect(el.classList.contains('role-word')).toBe(true);
+    expect(el.classList.contains('role-word-wrap')).toBe(true);
+  });
+
+  it('the line of roles never wraps its words', () => {
+    const host = render(<RoleLine roles={['trainer', 'consultant']} word={(r) => r} />);
+    expect([...host.querySelectorAll('[data-role-word]')].every((w) => !w.classList.contains('role-word-wrap'))).toBe(true);
+  });
+});
+
+describe('role word style rules (S08)', () => {
+  // The declarations of the one rule whose selector is exactly `selector`.
+  const rule = (selector: string) => {
+    const lines = uiCss.split(/\r?\n/);
+    const start = lines.findIndex((l) => l.trim() === `${selector} {`);
+    if (start < 0) return '';
+    const rest = lines.slice(start + 1);
+    return rest.slice(0, rest.findIndex((l) => l.trim() === '}')).join(' ');
+  };
+
+  it('the icon and word share a baseline, so the word sits level with the rest of its line', () => {
+    expect(rule('.role-word')).toMatch(/align-items:\s*baseline/);
+  });
+
+  it('the icon is centred on the line', () => {
+    expect(rule('.role-word > svg')).toMatch(/align-self:\s*center/);
+  });
+
+  it('a wrapping role word lets its text break inside the available width', () => {
+    expect(rule('.role-word-wrap')).toMatch(/white-space:\s*normal/);
   });
 });

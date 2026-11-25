@@ -4,11 +4,14 @@ import { Icon } from './Icon';
 import { roleIcon } from './roleIcon';
 import './ui.css';
 
-/** One element: the icon (when the role has one) and then the word; the two never break apart. */
-export function RoleWord({ role, children, size = 20 }: { role: string; children: ReactNode; size?: number }) {
+/**
+ * One element: the icon (when the role has one) and then the word; the two never break apart. `wrap` lets the word
+ * take a second line in a narrow box (the remembered tile); the icon stays beside the first line.
+ */
+export function RoleWord({ role, children, size = 20, wrap = false }: { role: string; children: ReactNode; size?: number; wrap?: boolean }) {
   const icon = roleIcon(role);
   return (
-    <span className="role-word" data-role-word={role}>
+    <span className={wrap ? 'role-word role-word-wrap' : 'role-word'} data-role-word={role}>
       {icon ? <Icon name={icon} size={size} /> : null}
       {children}
     </span>

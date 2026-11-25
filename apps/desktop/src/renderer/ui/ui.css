@@ -489,13 +489,24 @@ html:has(dialog:modal) {
   align-items: start;
 }
 
-/* A role word (S08): the icon takes the word's colour and the pair never wraps apart; a line of roles wraps between them. */
+/* A role word (S08): the icon takes the word's colour and the pair never wraps apart; a line of roles wraps between them.
+   The word's text, not the icon, gives the baseline, so the word sits level with the rest of its line; the icon is
+   centred on that line. */
 .role-word {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 4px;
   white-space: nowrap;
 }
 .role-word > svg {
   flex: none;
+  align-self: center;
+}
+/* In a narrow box (the remembered tile) the word may take a second line; the icon stays at the start of the first. */
+.role-word-wrap {
+  white-space: normal;
+  gap: 2px; /* the tile is 88 px wide: icon, gap and "Receptionist" (89 px at 4 px) must fit one line */
+}
+.role-word-wrap > svg {
+  align-self: flex-start;
 }

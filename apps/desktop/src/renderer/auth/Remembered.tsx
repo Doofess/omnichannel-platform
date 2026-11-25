@@ -76,7 +76,7 @@ export function Remembered({
                 ) : null}
                 {role ? (
                   <span className="remembered-role" data-testid="remembered-role" dir="auto">
-                    <RoleWord role={role}>{tAbout(u.formOfAddress, `account.role.${role}` as const)}</RoleWord>
+                    <RoleWord role={role} wrap>{tAbout(u.formOfAddress, `account.role.${role}` as const)}</RoleWord>
                   </span>
                 ) : null}
               </button>
