@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 478995,
-      "sha256": "dfc700ccec2903468db40c7070c228c22fc33b039bb3e16f06a38f08b45a1034"
+      "bytes": 484464,
+      "sha256": "ac24f804ca614559e78654036a867edde0f2d47fa5e1a2d1631d72bea581b310"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3432,6 +3432,11 @@
       "path": "docs/superpowers/plans/2026-11-24-branch-chooser-apps.md",
       "bytes": 45089,
       "sha256": "daa6bd39776c93452cf5875cd7a86cf1cea087736545d9b353cf4d83cace6f3a"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-25-role-icons.md",
+      "bytes": 16048,
+      "sha256": "f62d8a0e584214c1e2067a97caa662afbe1fbd8157d130defe7eefdf2b2dd7e3"
     }
   ]
 }
