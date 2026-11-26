@@ -356,3 +356,16 @@ describe('phone sign-in', () => {
     expect(host.querySelector('.auth-actions a')).toBeNull();
   });
 });
+
+describe('the sign-in phone field (S16)', () => {
+  it('starts empty with the example, and typed digits are sent as E.164', async () => {
+    const { host, auth } = await mount();
+    const field = host.querySelector<HTMLInputElement>('input[type="tel"]')!;
+    expect(field.value).toBe('');
+    expect(field.placeholder).toBe('050-123-4567');
+    await typeInto(field, '0501234567');
+    expect(field.value).toBe('050-123-4567');
+    await click(host.querySelector('.auth-actions .btn-primary'));
+    expect(auth.signInStart).toHaveBeenCalledWith('+972501234567', 'en');
+  });
+});

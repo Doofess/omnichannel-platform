@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { StringKey } from '@omni/strings';
-import { checkNames, formatPhone, todayLocal, type NameCheck } from '@omni/client-core';
+import { checkNames, phoneForEditing, todayLocal, type NameCheck } from '@omni/client-core';
 import { isBirthDate, isEmail, type Gender } from '@omni/client-core/details';
 import { isStartDate, type Locality, type Member, type StaffRow } from '@omni/api-contract';
 import { addressErrors, bodyOf, draftOf, sameAddress, withExactCity, type AddressDraft, type AddressErrors } from '../account/address';
@@ -22,7 +22,7 @@ const versionOf = (s: NamesSubject | null) => (s === null ? -1 : s.kind === 'mem
 const personOf = (s: NamesSubject | null): Partial<StaffRow & Member> => (s === null ? {} : s.kind === 'member' ? s.member : s.row) as Partial<StaffRow & Member>;
 type Values = { nameHe: string; nameEn: string; gender: Gender | null; birth: string; started: string; email: string; address: AddressDraft; phone: string };
 /** The phone as the field shows it: the stored number in local form; a member has none. */
-const phoneText = (s: NamesSubject | null) => (s?.kind === 'staff' && s.row.phone_e164 ? formatPhone(s.row.phone_e164) : '');
+const phoneText = (s: NamesSubject | null) => (s?.kind === 'staff' && s.row.phone_e164 ? phoneForEditing(s.row.phone_e164) : '');
 const PHONE_BAD: Failure = { kind: 'problem', code: 'PHONE_INVALID', problem: { status: 400, code: 'PHONE_INVALID', fieldErrors: [] } };
 const sameDraft = (a: AddressDraft, b: AddressDraft) => a.cityCode === b.cityCode && a.cityText === b.cityText && a.street === b.street && a.houseNumber === b.houseNumber;
 const sameValues = (a: Values, b: Values) =>

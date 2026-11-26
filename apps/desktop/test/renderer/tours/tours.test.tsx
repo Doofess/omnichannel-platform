@@ -280,6 +280,19 @@ describe('the New tour dialog', () => {
     expect(callsOf(call, 'bookTour')).toHaveLength(0);
   });
 
+  it('the guest phone stays as typed when it leaves the field, with its dashes (D527)', async () => {
+    serve();
+    const host = mount();
+    await settle();
+    await open(host);
+    const phone = field('input[type="tel"]');
+    await typeInto(phone, '0501234567');
+    await act(async () => {
+      phone.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+    expect(field('input[type="tel"]').value).toBe('050-123-4567');
+  });
+
   it('a manager picks the giver from tour-givers, busy ones marked', async () => {
     const call = serve({ handlers: { bookTour: () => tour() } });
     const host = mount('manager', 'M1');

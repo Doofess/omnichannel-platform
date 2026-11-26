@@ -835,7 +835,7 @@ describe('moving a client to staff (D500)', () => {
     const back = dialog(host);
     expect(back.textContent).not.toContain(moveTitle);
     expect(field(back, 'Full name in English').value).toBe('  New Person ');
-    expect(field(back, 'Phone').value).toBe('050-123 4567');
+    expect(field(back, 'Phone').value).toBe('050-123-4567');
     expect(chip(back, 'trainer').getAttribute('aria-pressed')).toBe('true');
     expect(calls(call, 'createStaff')).toHaveLength(1);
   });

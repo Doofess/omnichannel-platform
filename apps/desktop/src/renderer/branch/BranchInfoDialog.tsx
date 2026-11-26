@@ -1,4 +1,5 @@
 import type { BranchInfo, BranchInfoBody } from '@omni/api-contract';
+import { phoneForEditing } from '@omni/client-core';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
@@ -11,6 +12,7 @@ import { Dialog } from '../ui/Dialog';
 import { FileDrop } from '../ui/FileDrop';
 import { Icon } from '../ui/Icon';
 import { RemoteImage } from '../ui/RemoteImage';
+import { PhoneField } from '../ui/PhoneField';
 import { TextField } from '../ui/TextField';
 import { useMediaFailureText, useUpload } from '../ui/useUpload';
 import { saveBranchInfo, type ActingRole } from './api';
@@ -51,8 +53,8 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
   const [addressHe, setAddressHe] = useState(info.address_he);
   const [addressEn, setAddressEn] = useState(info.address_en);
   const [phones, setPhones] = useState<Record<PhoneName, string>>({
-    whatsapp: info.phones.whatsapp?.e164 ?? '',
-    service: info.phones.customer_service?.e164 ?? '',
+    whatsapp: phoneForEditing(info.phones.whatsapp?.e164 ?? ''),
+    service: phoneForEditing(info.phones.customer_service?.e164 ?? ''),
   });
   const [blurred, setBlurred] = useState<Record<PhoneName, boolean>>({ whatsapp: false, service: false });
   const [background, setBackground] = useState<Background>({ status: 'keep' });
@@ -141,15 +143,13 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
   };
 
   const phoneField = (name: PhoneName) => (
-    <TextField
+    <PhoneField
       key={name}
       label={t(PHONE_LABEL[name])}
       required={phoneRequired(name)}
-      type="tel"
-      dir="ltr"
       value={phones[name]}
-      onChange={(e) => {
-        setPhones((p) => ({ ...p, [name]: e.target.value }));
+      onValueChange={(held) => {
+        setPhones((p) => ({ ...p, [name]: held }));
         setBlurred((b) => ({ ...b, [name]: false }));
       }}
       onBlur={() => setBlurred((b) => ({ ...b, [name]: true }))}
