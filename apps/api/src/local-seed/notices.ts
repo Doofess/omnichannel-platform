@@ -432,7 +432,7 @@ export async function seedNotices(
   }
   const approvedAppt = reqs.find((r) => r.key === 'cr:nc:approved')?.appt;
   if (approved && approvedAppt) {
-    tAdd('approved', 'credit_request_approved', { member_name: memberName(approvedAppt.memberId), request_kind: 'no_charge_cancel', note: 'אושר' } satisfies TemplateArgs['credit_request_approved'], 'credit', { kind: 'credit_request', id: approved }, 1, '09:45', true);
+    tAdd('approved', 'credit_request_approved', { member_name: memberName(approvedAppt.memberId), request_kind: 'no_charge_cancel', note: 'Approved' } satisfies TemplateArgs['credit_request_approved'], 'credit', { kind: 'credit_request', id: approved }, 1, '09:45', true);
   }
 
   // consultant
