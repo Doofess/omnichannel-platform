@@ -171,6 +171,7 @@ describe('list', () => {
     expect(recent.querySelectorAll('button')).toHaveLength(0);
   });
 
+  // jsdom lays nothing out, so this checks the attribute only; a style that forced a direction on these lines would not fail it.
   it('the typed reason and decision note take their direction from their own text (S11, D519)', async () => {
     // Typed text stays as written: a Hebrew note in the English page lays out right to left, as a tour's cancel note does.
     const rejected = req({

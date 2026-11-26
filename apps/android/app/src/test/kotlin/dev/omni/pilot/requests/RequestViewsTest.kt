@@ -236,6 +236,15 @@ class RequestViewsTest {
         }
     }
 
+    // The direction comes from the first letter, not the first character: a number or a mark before it does not count,
+    // as with `dir="auto"` on Windows.
+    @Test fun `a Hebrew reason that starts with a number still reads right to left in the English app`() {
+        showCard(Lang.en, decided(reason = "2 אימונים נוספים", note = "(לא בתקופה זו)"))
+        for (tag in listOf("request-reason", "request-note")) {
+            assertEquals(tag, ResolvedTextDirection.Rtl, typedLine(tag).getParagraphDirection(0))
+        }
+    }
+
     @Test fun `an English reason and note in the Hebrew app read left to right from the left edge`() {
         showCard(Lang.he, decided(reason = "Renewal offer.", note = "Not this month."))
         for (tag in listOf("request-reason", "request-note")) {

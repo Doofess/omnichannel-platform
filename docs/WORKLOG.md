@@ -8336,3 +8336,13 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `worktree-s11-typed-text`; the commit that carries this text; the pull request is opened from this branch.
+
+**Follow-up to this entry: the pre-merge review of PR #208 (2026-11-26)**
+- Round 1 (head `88c23fe0`, four nits, nothing important). Changed in the commit that carries this text:
+  - The reviewer expected a Hebrew reason that starts with a number ("2 אימונים נוספים") to start at the left edge in the phone app and at the right in the Windows app. It does not: Compose goes by the first letter, as `dir="auto"` does (its documentation: "the first strong directional character"). A new phone test states it for a reason that starts with a number and a note that starts with a bracket; it passed without a code change. What does differ is a line with no letter at all, now ruling 9 of the note under D519 (nine rulings; this entry's "eight" is from before).
+  - The Windows test checks the `dir` attribute only, because jsdom lays nothing out; a comment on the test now says so. No end-to-end test was added for it.
+- Round 1, not changed:
+  - The phone tests take the card's inner width as the card's width less 24 dp. The reviewer proposes a tag on the inner column instead. The 12 dp padding is set in `RequestCard` itself, a few lines above the two typed lines (`RequestViews.kt`, the `Column` under `OmniCard`), `OmniCard` is a `Box` that adds no inset, the test's helper names the 12 dp, and a failure prints both widths. A tag on a layout column only for this was not added.
+  - The demo rows are inserted with "on conflict (id) do nothing", so a database seeded before this change keeps the old texts. The seed leaves every existing row alone on purpose, since a hand check may have decided a request with its own note; this entry's hand-check line already says that the rows change only after a reset and a new seed, and the local database was reset by this change's gate. A staging database seeded earlier keeps the old demo texts until it is seeded afresh.
+- Checks on this change before its commit: the Windows suite, 119 files, 2024 passed; `bash scripts/android-gate.sh`: `android: tests ok`, 3119 passed, drift, Kotlin models, strings and calendar vectors ok, exit 0. The type check and the database, API and domain suites were not run again: the change is one phone test, one comment in a Windows test and these docs.
+- The review of the head after this text is recorded in the pull request's comments; this entry cannot name that commit.
