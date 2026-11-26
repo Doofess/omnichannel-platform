@@ -77,6 +77,15 @@ class TourBlockTest {
         line().assertTextEquals("סיור")
     }
 
+    @Test fun `the first name ends at any white space, as in the Windows app`() {
+        // A tab and a no-break space, built from their codes so no invisible character sits in this file.
+        for (gap in listOf(Char(0x0009), Char(0x00A0))) {
+            assertEquals("גל", tour("גל${gap}כהן" to "+972501112222").guestFirstName())
+        }
+        assertEquals("גל", tour("  גל   כהן " to "+972501112222").guestFirstName())
+        assertEquals(null, tour("  " to "+972501112222").guestFirstName())
+    }
+
     @Test fun `the accessible name still says tour`() {
         val t = tour("גל כהן" to "+972501112222")
         showBlock(t, nameOnly = true)

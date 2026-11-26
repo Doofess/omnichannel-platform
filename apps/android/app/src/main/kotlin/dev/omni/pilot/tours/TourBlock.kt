@@ -46,8 +46,11 @@ internal fun tourSwatch(tour: Tour): Color {
 
 private val KNOWN_KEYS = COLOUR_CHOICES.map { it.value }.toSet()
 
-/** The guest's first name, or null once the details are erased. */
-internal fun Tour.guestFirstName(): String? = guest?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() }
+/**
+ * The guest's first name, or null once the details are erased or the name is blank. It ends at the first white space of
+ * any kind (a tab and a no-break space too), as in the Windows app, so both apps show the same word.
+ */
+internal fun Tour.guestFirstName(): String? = guest?.name?.trim()?.takeWhile { !it.isWhitespace() }?.takeIf { it.isNotEmpty() }
 
 /** "Tour, guest name, time range, giver" (an erased guest is left out), the accessible name of every tour block and row. */
 @Composable
