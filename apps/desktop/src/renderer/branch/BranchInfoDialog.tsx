@@ -1,5 +1,5 @@
 import type { BranchInfo, BranchInfoBody } from '@omni/api-contract';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
@@ -84,11 +84,19 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
     setUploadFailure(null);
     setBackground({ status: 'new', chosen, mediaId: null });
   };
-  const remove = () => {
+  // The trash disappears with the picture; focus goes to the drop area's Choose file button that replaces it, not to the page.
+  const refocus = useRef<HTMLElement | null>(null);
+  const remove = (e: MouseEvent<HTMLButtonElement>) => {
     if (background.status === 'new') release(background.chosen.file.token);
     setUploadFailure(null);
+    refocus.current = e.currentTarget.closest<HTMLElement>('.filedrop');
     setBackground({ status: 'removed' });
   };
+  useEffect(() => {
+    const drop = refocus.current;
+    refocus.current = null;
+    drop?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
+  }, [background]);
 
   const save = async () => {
     if (!valid || working.current) return;

@@ -567,6 +567,32 @@ describe('branch background controls (S28)', () => {
     expect((callsOf(call, 'saveBranchInfo')[0]![2] as Record<string, unknown>).background_media_id).toBeNull();
   });
 
+  it('after the trash, focus moves to Choose file in the drop area, not to the page', async () => {
+    // jsdom has no showModal, and it will not focus anything inside a dialog that is not open; only this case opens it.
+    const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+    const saved = (['showModal', 'close'] as const).map((k) => [k, Object.getOwnPropertyDescriptor(proto, k)] as const);
+    Object.assign(proto, {
+      showModal(this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+      },
+      close(this: HTMLDialogElement) {
+        this.removeAttribute('open');
+      },
+    });
+    try {
+      const { host } = await open(stored());
+      trash(host)!.focus();
+      expect(document.activeElement).toBe(trash(host));
+      await click(trash(host));
+      expect(document.activeElement).toBe(buttonByText(host, 'Choose file'));
+    } finally {
+      for (const [k, d] of saved) {
+        if (d) Object.defineProperty(proto, k, d);
+        else delete proto[k];
+      }
+    }
+  });
+
   it('the pencil opens the file window and the pick replaces the background', async () => {
     const { host, call, media } = await open(stored());
     await click(pencil(host));

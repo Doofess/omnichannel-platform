@@ -18,9 +18,6 @@
   justify-self: start;
   text-decoration: none;
 }
-.be-inline {
-  justify-self: start;
-}
 /* The background picture with its trash and pencil over a faint dark fade along the top edge (S28). Logical sides only:
    the trash sits at the start (right in Hebrew), the pencil at the end. White outline icons, no background; the fade keeps
    them readable on any photo. */
