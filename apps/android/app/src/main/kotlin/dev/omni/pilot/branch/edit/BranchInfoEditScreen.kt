@@ -30,6 +30,8 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.members.fieldTarget
+import dev.omni.pilot.members.rememberFieldTarget
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
@@ -117,8 +119,11 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
     val info = state.info ?: return
     val idle = !state.busy && !state.pick.preparing
     val draft = state.draft
+    val bannerAt = rememberFieldTarget()
+    // Save is pinned, so the error can be out of view (constraint 18).
+    LaunchedEffect(state.error) { if (state.error != null) bannerAt.reveal() }
     (state.error ?: state.pick.error)?.let {
-        Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("branch-edit-error"))
+        Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("branch-edit-error"))
     }
 
     OmniTextField(

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -353,5 +354,17 @@ class LocationEditScreenTest {
         rule.onNodeWithTag("fake-map").performTouchInput { down(center) }
         rule.assertPinnedShown("location-save")
         rule.onNodeWithTag("fake-map").performTouchInput { up() }
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a failed Save from below a tall map brings the error banner into view`() {
+        h.fake.on("PUT", LOCATION, Answer.problem(500, "INTERNAL"))
+        show(mapAvailable = true, mapHeight = 500)
+        rule.onNodeWithTag("fake-map").performClick()
+        rule.onNodeWithTag("location-check").performScrollTo()
+        rule.onNodeWithTag("location-save").performClick()
+        rule.waitUntil(5_000) { exists("location-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("location-error").assertIsDisplayed()
     }
 }

@@ -30,6 +30,8 @@ import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.members.fieldTarget
+import dev.omni.pilot.members.rememberFieldTarget
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
@@ -65,6 +67,11 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
     val photoSource = rememberPhotoSource(CERTIFICATE_SLOT, { _, uri -> model.certificatePicked(uri, pdf = false) }, model::noCamera)
     val pdfSource = rememberPdfSource { uri -> model.certificatePicked(uri, pdf = true) }
     val draft = state.certificateDraft
+    val bannerAt = rememberFieldTarget()
+    val reasonAt = rememberFieldTarget()
+    // Save is pinned, so what a press shows can be out of view (constraint 18).
+    LaunchedEffect(state.error) { if (state.error != null) bannerAt.reveal() }
+    LaunchedEffect(state.focusTick) { if (state.focusTick > 0 && state.reasonMissing) reasonAt.reveal(focusIt = true) }
     val prepared = draft?.prepared
     Box(Modifier.testTag("cert-add-screen")) {
         Screen(title = str(K.CERTIFICATE_ADD_TITLE), icon = AppIcons.Certificate,
@@ -82,7 +89,7 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
                 }
             } else null,
         ) {
-            state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("cert-add-error")) }
+            state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("cert-add-error")) }
 
             Text(str(K.CERTIFICATE_FROM_PHOTO), style = MaterialTheme.typography.titleMedium, color = c.text)
             PictureButtons(photoSource, enabled = idle, onRemove = null)
@@ -114,7 +121,7 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
                         value = state.draft.reason,
                         onValueChange = model::setReason,
                         label = str(K.CARD_EDIT_REASON),
-                        modifier = Modifier.testTag("cert-add-reason"),
+                        modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("cert-add-reason"),
                         required = true,
                         maxLength = REASON_MAX,
                         error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,

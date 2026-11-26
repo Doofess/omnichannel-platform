@@ -102,6 +102,7 @@ class SeriesFormFollowUpsTest {
         rule.waitUntil(5_000) { exists("series-no-profile") }
         assertFalse(exists("series-gone"))
         assertFalse(exists("series-save"))
+        assertFalse("no pinned bar without a form", exists("screen-pinned"))
         rule.onNodeWithTag("series-gone-back").assertDoesNotExist()
     }
 
@@ -111,6 +112,7 @@ class SeriesFormFollowUpsTest {
         rule.onNodeWithTag("series-gone").assertTextEquals(hebrew(K.STANDING_GONE))
         assertFalse(exists("slot-0"))
         assertFalse(exists("series-save"))
+        assertFalse("no pinned bar without a form", exists("screen-pinned"))
         rule.onNodeWithTag("series-gone-back").assertDoesNotExist()
     }
 }

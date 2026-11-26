@@ -83,6 +83,8 @@ data class CardEditState(
     /** An errorRef (an API error code or a catalog key). */
     val error: String? = null,
     val reasonMissing: Boolean = false,
+    /** Grows each time a press found the reason missing, so a second press brings the field into view again. */
+    val focusTick: Int = 0,
     val cropping: CropRequest? = null,
     val done: Boolean = false,
     /** The certificate being added; null when none is chosen. */
@@ -486,7 +488,7 @@ class CardEditModel(
         val manager = s.viewer == CardViewer.Manager
         val reason = d.reason.trim()
         if (manager && reason.isEmpty()) {
-            _state.update { it.copy(reasonMissing = true) }
+            _state.update { it.copy(reasonMissing = true, focusTick = it.focusTick + 1) }
             return null
         }
         val filled = d.links.filter { it.url.isNotBlank() }
@@ -586,7 +588,7 @@ class CardEditModel(
         val manager = s.viewer == CardViewer.Manager
         val reason = s.draft.reason.trim()
         if (manager && reason.isEmpty()) {
-            _state.update { it.copy(reasonMissing = true) }
+            _state.update { it.copy(reasonMissing = true, focusTick = it.focusTick + 1) }
             return
         }
         val op = build(card, reason.takeIf { manager }) ?: return

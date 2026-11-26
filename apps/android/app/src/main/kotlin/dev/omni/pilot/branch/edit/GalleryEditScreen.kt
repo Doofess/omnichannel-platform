@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import dev.omni.pilot.members.fieldTarget
+import dev.omni.pilot.members.rememberFieldTarget
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -116,8 +118,11 @@ private fun Editor(model: GalleryEditModel, state: GalleryEditState, reread: () 
     val c = LocalOmniColors.current
     val unlocked = !state.mediaLocked
     val idle = unlocked && !state.busy
+    val bannerAt = rememberFieldTarget()
+    // Save is pinned, so the error can be out of view (constraint 18).
+    LaunchedEffect(state.error) { if (state.error != null) bannerAt.reveal() }
     (state.error ?: state.pick.error)?.let {
-        Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("gallery-edit-error"))
+        Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("gallery-edit-error"))
     }
     state.items.forEachIndexed { i, item ->
         Row(

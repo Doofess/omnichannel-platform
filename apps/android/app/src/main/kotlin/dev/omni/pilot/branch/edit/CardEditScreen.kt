@@ -39,6 +39,8 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.members.fieldTarget
+import dev.omni.pilot.members.rememberFieldTarget
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
@@ -120,7 +122,12 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
 private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, onAddCertificate: () -> Unit) {
     val c = LocalOmniColors.current
     val idle = !state.working && !state.preparing
-    state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("card-edit-error")) }
+    val bannerAt = rememberFieldTarget()
+    val reasonAt = rememberFieldTarget()
+    // Save is pinned, so what a press shows can be out of view (constraint 18).
+    LaunchedEffect(state.error) { if (state.error != null) bannerAt.reveal() }
+    LaunchedEffect(state.focusTick) { if (state.focusTick > 0 && state.reasonMissing) reasonAt.reveal(focusIt = true) }
+    state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("card-edit-error")) }
 
     if (!state.mayUpload) {
         Banner(str(K.CARD_EDIT_MEDIA_NEEDS_ROLE), modifier = Modifier.testTag("card-edit-needs-role"))
@@ -204,7 +211,7 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
             value = state.draft.reason,
             onValueChange = model::setReason,
             label = str(K.CARD_EDIT_REASON),
-            modifier = Modifier.testTag("reason-input"),
+            modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("reason-input"),
             required = true,
             maxLength = REASON_MAX,
             error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,

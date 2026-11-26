@@ -90,6 +90,7 @@ class SeriesFormScreenTest {
         assertTrue(expected.contains("המתאמנת"))
         assertFalse(exists("slot-0"))
         assertFalse(exists("series-save"))
+        assertFalse("no pinned bar without a form", exists("screen-pinned"))
     }
 
     @Test fun `an edit shows the fixed type and the booked choice and ends with the summary`() {
@@ -105,6 +106,7 @@ class SeriesFormScreenTest {
         assertTrue(exists("series-booked-cancel"))
         rule.onNodeWithTag("series-save").performClick()
         rule.waitUntil(5_000) { exists("series-summary") }
+        assertFalse("no pinned bar without a form", exists("screen-pinned"))
         rule.onNodeWithTag("series-summary-line-0").assertTextContains(hebrew(K.STANDING_SUMMARY_BOOKED_ONE), substring = true)
         rule.onNodeWithTag("series-done").performScrollTo().performClick()
         assertEquals(1, done)

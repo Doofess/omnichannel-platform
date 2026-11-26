@@ -4,6 +4,9 @@ import dev.omni.pilot.testing.assertNotStarred
 import dev.omni.pilot.testing.assertStarred
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.OnBackPressedDispatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -206,5 +209,32 @@ class CardEditScreenTest {
     @Test fun `Save on the card editor is pinned and shown without scrolling`() {
         show(ActingRole.trainer)
         rule.assertPinnedShown("card-save")
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a failed Save from the bottom of a long form brings the error banner into view`() {
+        h.fake.on("PATCH", cardPath(), Answer.problem(500, "INTERNAL"))
+        show(ActingRole.vice_manager, cardJson(phoneVisible = false), "s9", "cards.manage")
+        rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
+        rule.onNodeWithTag("reason-input").performScrollTo().performTextInput("why")
+        rule.onNodeWithTag("card-save").performClick()
+        rule.waitUntil(5_000) { exists("card-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("card-edit-error").assertIsDisplayed()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `each Save with the reason missing scrolls to the reason field and focuses it`() {
+        show(ActingRole.vice_manager, cardJson(phoneVisible = false), "s9", "cards.manage")
+        rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
+        rule.onNodeWithTag("card-save").performClick()
+        rule.waitUntil(5_000) { shown(hebrew("common.reasonRequired")) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("reason-input").assertIsDisplayed().assertIsFocused()
+        rule.onNodeWithTag("card-edit-bio").performScrollTo()
+        rule.onNodeWithTag("reason-input").assertIsNotDisplayed()
+        rule.onNodeWithTag("card-save").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("reason-input").assertIsDisplayed().assertIsFocused()
     }
 }

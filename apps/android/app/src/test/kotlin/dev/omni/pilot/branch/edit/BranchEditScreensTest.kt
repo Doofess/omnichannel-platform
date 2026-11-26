@@ -6,6 +6,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -359,5 +360,29 @@ class BranchEditScreensTest {
     @Test fun `Save in the gallery page is pinned and shown without scrolling`() {
         showGallery(info(gallery = List(6) { "e$it" }))
         rule.assertPinnedShown("gallery-save")
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a failed Save from the end of the Edit branch form brings the error banner into view`() {
+        h.fake.on("PUT", INFO, Answer.problem(500, "INTERNAL"))
+        showInfo()
+        rule.onNodeWithTag("branch-edit-address-he").performScrollTo().performTextInput(" x")
+        rule.onNodeWithTag("branch-edit-open-location").performScrollTo()
+        rule.onNodeWithTag("branch-edit-save").performClick()
+        rule.waitUntil(5_000) { exists("branch-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("branch-edit-error").assertIsDisplayed()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a failed Save from the end of the gallery brings the error banner into view`() {
+        h.fake.on("PUT", GALLERY, Answer.problem(500, "INTERNAL"))
+        showGallery(info(gallery = List(6) { "e$it" }))
+        rule.onNodeWithTag("gallery-later-e4").performScrollTo().performClick()
+        rule.onNodeWithTag("gallery-item-e5").performScrollTo()
+        rule.onNodeWithTag("gallery-save").performClick()
+        rule.waitUntil(5_000) { exists("gallery-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("gallery-edit-error").assertIsDisplayed()
     }
 }

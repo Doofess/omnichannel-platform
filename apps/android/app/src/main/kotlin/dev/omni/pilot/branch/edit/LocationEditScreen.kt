@@ -39,6 +39,8 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.members.fieldTarget
+import dev.omni.pilot.members.rememberFieldTarget
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
@@ -123,8 +125,11 @@ private fun Form(
     onRemove: () -> Unit,
 ) {
     val pin = state.pin()
+    val bannerAt = rememberFieldTarget()
+    // Save is pinned, so the error can be out of view (constraint 18); the remove dialog shows its own.
+    LaunchedEffect(state.error) { if (state.error != null && showError) bannerAt.reveal() }
     if (showError) {
-        state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("location-error")) }
+        state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("location-error")) }
     }
     if (mapAvailable) {
         val latLng = remember(pin) { pin?.let { LatLng(it.lat, it.lng) } }
