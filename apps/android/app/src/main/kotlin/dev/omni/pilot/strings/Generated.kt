@@ -836,7 +836,6 @@ object K {
     const val STAFF_CHANGE_ROLES = "staff.changeRoles"
     const val STAFF_NUMBER = "staff.number"
     const val STAFF_YOU = "staff.you"
-    const val STAFF_INVITED = "staff.invited"
     const val STAFF_UNVERIFIED = "staff.unverified"
     const val STAFF_EMPTY = "staff.empty"
     const val STAFF_NAME = "staff.name"
@@ -1823,7 +1822,6 @@ internal object CatalogEn {
         "staff.changeRoles" to "Change roles",
         "staff.number" to "#{number}",
         "staff.you" to "(you)",
-        "staff.invited" to "Not signed in yet",
         "staff.unverified" to "Not verified",
         "staff.empty" to "No staff in this branch yet.",
         "staff.name" to "Name",
@@ -1874,10 +1872,10 @@ internal object CatalogEn {
         "recovery.newPhone" to "New phone number",
         "recovery.idChecked" to "I checked their ID in person",
         "recovery.done" to "The number was changed. {name} signs in next time with the new number.",
+        "feedback.staffAdded" to "Staff member added",
     )
 
     private fun part11(): Map<String, String> = mapOf(
-        "feedback.staffAdded" to "Staff member added",
         "feedback.staffRolesChanged" to "Roles updated",
         "purchases.title" to "Purchases",
         "purchases.open" to "Purchase history",
@@ -2816,7 +2814,6 @@ internal object CatalogHe {
         "staff.changeRoles" to HeEntry.Plain("שינוי תפקידים"),
         "staff.number" to HeEntry.Plain("#{number}"),
         "staff.you" to HeEntry.Forms("(אתה)", "(את)", "(את/ה)"),
-        "staff.invited" to HeEntry.Plain("טרם בוצעה כניסה ראשונה"),
         "staff.unverified" to HeEntry.Plain("לא מאומת"),
         "staff.empty" to HeEntry.Plain("אין עדיין אנשי צוות בסניף."),
         "staff.name" to HeEntry.Plain("שם"),
@@ -2867,10 +2864,10 @@ internal object CatalogHe {
         "recovery.newPhone" to HeEntry.Plain("מספר טלפון חדש"),
         "recovery.idChecked" to HeEntry.Plain("בדקתי תעודה מזהה במקום"),
         "recovery.done" to HeEntry.Plain("המספר הוחלף. הכניסה הבאה של {name} תהיה עם המספר החדש."),
+        "feedback.staffAdded" to HeEntry.Plain("איש הצוות נוסף"),
     )
 
     private fun part11(): Map<String, HeEntry> = mapOf(
-        "feedback.staffAdded" to HeEntry.Plain("איש הצוות נוסף"),
         "feedback.staffRolesChanged" to HeEntry.Plain("התפקידים עודכנו"),
         "purchases.title" to HeEntry.Plain("רכישות"),
         "purchases.open" to HeEntry.Plain("היסטוריית רכישות"),
@@ -3143,7 +3140,7 @@ internal object ErrorsHe {
         "DESK_REQUEST_CLOSED" to HeEntry.Plain("הבקשה הזאת כבר לא פתוחה."),
         "IDENTITY_BINDING_CONFLICT" to HeEntry.Forms("החשבון הזה כבר מקושר לזהות אחרת. פנה לקבלה.", "החשבון הזה כבר מקושר לזהות אחרת. פני לקבלה.", "החשבון הזה כבר מקושר לזהות אחרת. פנה/י לקבלה."),
         "RECOVERY_IN_PROGRESS" to HeEntry.Plain("שחזור החשבון כבר בתהליך."),
-        "ID_CHECK_REQUIRED" to HeEntry.Plain("יש לאשר בדיקת תעודה מזהה לפני שינוי המספר."),
+        "ID_CHECK_REQUIRED" to HeEntry.Plain("צריך לאשר בדיקת תעודה מזהה לפני שינוי המספר."),
         "ACCOUNT_DISABLED" to HeEntry.Forms("החשבון הזה לא פעיל. פנה לקבלה.", "החשבון הזה לא פעיל. פני לקבלה.", "החשבון הזה לא פעיל. פנה/י לקבלה."),
         "DESK_SIGN_IN_REQUIRED" to HeEntry.Plain("החשבון לא היה בשימוש זמן רב. צריך אישור בקבלה כדי להיכנס במכשיר חדש."),
         "DESK_REFERENCE_MISMATCH" to HeEntry.Forms("מזהה הבקשה לא תואם. בדוק את המזהה שעל המסך.", "מזהה הבקשה לא תואם. בדקי את המזהה שעל המסך.", "מזהה הבקשה לא תואם. בדוק/י את המזהה שעל המסך."),

@@ -145,7 +145,7 @@ class StaffScreenTest {
         assertTrue("receptionist before trainer in reading order (right to left)", receptionist.left > trainer.left || receptionist.top < trainer.top)
         // The "not signed in yet" line is replaced by the Not verified tag (D513c).
         assertTrue(within("staff-row-s2", hebrew(K.STAFF_UNVERIFIED)))
-        assertFalse(within("staff-row-s2", hebrew(K.STAFF_INVITED)))
+        assertFalse(within("staff-row-s2", "טרם בוצעה כניסה ראשונה"))
         assertTrue(within("staff-row-s1", hebrew(K.STAFF_YOU)))
         assertFalse(shown("Avi Cohen " + hebrew(K.STAFF_YOU)))
         // Review Focus 3: a vice manager has no Change roles on a row holding manager; and, holding no staff.access, no access switch anywhere (D499).
@@ -687,10 +687,10 @@ class StaffScreenTest {
         assertTrue(rule.onAllNodes(hasTestTag("staff-unverified") and hasAnyAncestor(hasTestTag("staff-row-s2")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue(within("staff-row-s2", hebrew(K.STAFF_UNVERIFIED)))
         assertFalse("a verified row has no tag", has("s1", "staff-unverified"))
-        assertFalse(shown(hebrew(K.STAFF_INVITED)))
+        assertFalse(shown("טרם בוצעה כניסה ראשונה"))
         openRow("s2")
         assertTrue(rule.onAllNodes(hasTestTag("staff-unverified") and hasAnyAncestor(hasTestTag("staff-field-phone"))).fetchSemanticsNodes().isNotEmpty())
-        assertFalse(shown(hebrew(K.STAFF_INVITED)))
+        assertFalse(shown("טרם בוצעה כניסה ראשונה"))
     }
 
     @Test fun `a row with details_hidden draws no email, address or birth date field`() {

@@ -854,7 +854,6 @@ export const en = {
   'staff.changeRoles': 'Change roles',
   'staff.number': '#{number}',
   'staff.you': '(you)',
-  'staff.invited': 'Not signed in yet',
   'staff.unverified': 'Not verified',
   'staff.empty': 'No staff in this branch yet.',
   'staff.name': 'Name',
