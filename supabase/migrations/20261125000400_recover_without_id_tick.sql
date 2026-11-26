@@ -1,20 +1,22 @@
 -- S07 (D513): the ID tick of a number change is optional for a staff member who has never signed in.
 -- app.account_recover gets a fifth parameter, p_id_checked. false is accepted only for a staff subject when no account is
--- involved (the staff row has none, and no member record that moves with it has one); otherwise ID_CHECK_REQUIRED is
--- raised before any write and nothing changes. A member always needs true.
+-- involved and no member record moves with the staff row; otherwise ID_CHECK_REQUIRED is raised before any write and
+-- nothing changes. A member's number always needs true, as the subject and as the other record of a staff subject.
 --
 -- The function body is copied whole from 20261108000300_recovery_both_records.sql (the latest definition) with three
 -- changes and nothing else:
 --   1. the fifth parameter p_id_checked boolean (the old four-argument function is dropped);
---   2. after the refusals of step 5 and before the first write, IF NOT COALESCE(p_id_checked, false) AND (p_member IS NOT
---      NULL OR v_account IS NOT NULL) THEN RAISE EXCEPTION 'ID_CHECK_REQUIRED';
+--   2. after the refusals of step 5 and before the first write, IF NOT COALESCE(p_id_checked, false) AND (v_mem IS NOT
+--      NULL OR v_account IS NOT NULL) THEN RAISE EXCEPTION 'ID_CHECK_REQUIRED' (v_mem is the member subject or the member
+--      record that moves with a staff subject);
 --   3. the request row stores id_check_attested = COALESCE(p_id_checked, false) instead of true.
--- Lock order and re-checks are unchanged. recovery_requests_attested becomes CHECK (id_check_attested OR old_account_id
--- IS NULL): a request with no account to sign out may go without the tick.
+-- Lock order and re-checks are unchanged. recovery_requests_attested becomes CHECK (id_check_attested OR (old_account_id
+-- IS NULL AND member_id IS NULL)): only a request that moves a staff row alone, with no account to sign out, may go
+-- without the tick.
 
 ALTER TABLE app.recovery_requests DROP CONSTRAINT recovery_requests_attested;
 ALTER TABLE app.recovery_requests
-  ADD CONSTRAINT recovery_requests_attested CHECK (id_check_attested OR old_account_id IS NULL);
+  ADD CONSTRAINT recovery_requests_attested CHECK (id_check_attested OR (old_account_id IS NULL AND member_id IS NULL));
 
 DROP FUNCTION app.account_recover(uuid, uuid, text, text);
 
@@ -234,8 +236,8 @@ BEGIN
   IF v_unfinished THEN
     RAISE EXCEPTION 'RECOVERY_IN_PROGRESS';
   END IF;
-  -- The ID tick (S07, D513): optional only for a staff subject when no account is involved.
-  IF NOT COALESCE(p_id_checked, false) AND (p_member IS NOT NULL OR v_account IS NOT NULL) THEN
+  -- The ID tick (S07, D513): optional only when a staff row moves alone and no account is involved.
+  IF NOT COALESCE(p_id_checked, false) AND (v_mem IS NOT NULL OR v_account IS NOT NULL) THEN
     RAISE EXCEPTION 'ID_CHECK_REQUIRED';
   END IF;
 

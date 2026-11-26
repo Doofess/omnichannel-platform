@@ -418,6 +418,34 @@ describe('account_recover and the ID tick (S07, D513)', () => {
     expect(await memberPhone(memberId)).toBe(phone);
     expect((await accountRow(accountId)).verified_phone_e164).toBe(phone);
   });
+
+  it('a staff member with no account whose number is a member record with no account needs the tick too', async () => {
+    // A member's number never moves without the tick, also when no account is signed out (the both-records case, kept apart by D473).
+    const { b, manager } = await world();
+    const phone = randomPhone();
+    const memberId = await memberRow(b, phone);
+    const staffId = await staffRow(b, randomPhone());
+    await owner.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.staff_members set phone_e164 = ${phone} where id = ${staffId}`;
+    });
+    const before = await snapshot(b.orgId);
+    await expectRule(recover(b, manager, { staff: staffId }, randomPhone(), 'staff_card', false), 'ID_CHECK_REQUIRED');
+    expect(await snapshot(b.orgId)).toEqual(before);
+    expect(await memberPhone(memberId)).toBe(phone);
+  });
+
+  it('a request row without the tick cannot name a member', async () => {
+    const { b, manager } = await world();
+    const memberId = await memberRow(b, randomPhone());
+    const insert = (attested: boolean) => owner`
+      insert into app.recovery_requests
+        (organization_id, branch_id, member_id, new_phone_e164, state, id_check_attested, reason, actor_user_id, actor_staff_id, actor_role, actor_session_id)
+      values (${b.orgId}, ${b.branchId}, ${memberId}, ${randomPhone()}, 'completed', ${attested}, 'x',
+              ${manager.accountId}, ${manager.staffId!}, 'manager', ${manager.sessionId})`;
+    await expect(insert(false)).rejects.toThrow(/recovery_requests_attested/);
+    await expect(insert(true)).resolves.toBeDefined();
+  });
 });
 
 /** Everything the number change may touch in an organization, as one comparable value. */

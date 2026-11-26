@@ -124,6 +124,23 @@ describe('app.staff_admin_contacts: details_hidden (D516)', () => {
     expect(r?.email).not.toBeNull();
   });
 
+  it('an area manager and a chain admin granted in this branch are hidden from the branch manager and the vice manager', async () => {
+    // Their grants carry this branch, so the plain rank comparison of D516 covers them here; the rule is not the edit rule.
+    const area = await seedStaffActor(w.b, 'area_manager', { write: true });
+    const chain = await seedStaffActor(w.b, 'chain_admin', { write: true });
+    for (const viewer of [w.manager, w.vice]) {
+      for (const person of [area, chain]) {
+        const r = await rowOf(w.b, viewer, person.staffId!);
+        expect(r?.details_hidden).toBe(true);
+        expect(r?.email).toBeNull();
+        expect(r?.birth_date).toBeNull();
+      }
+    }
+    // The area manager sees the branch manager's details, and not the chain admin's.
+    expect((await rowOf(w.b, area, w.manager.staffId!))?.details_hidden).toBe(false);
+    expect((await rowOf(w.b, area, chain.staffId!))?.details_hidden).toBe(true);
+  });
+
   it('a role held only in another branch hides nothing', async () => {
     const r = await rowOf(w.b, w.vice, w.everywhere.staffId!);
     expect(r?.details_hidden).toBe(false);

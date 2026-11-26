@@ -163,8 +163,8 @@ fun rememberStaffWindows(): StaffWindows = remember { StaffWindows() }
 /**
  * The staff list's items (D332-D334), for a [dev.omni.pilot.ui.LazyScreen]: Add, the error with Retry, the empty text, then one
  * item per row keyed by its staff id: `#{number}` and the name (with `staff.you` on the actor's own row), the role labels joined
- * with ` · `, `staff.invited` for a person not yet signed in and the phone. Change roles and the access switch (D499) sit on each
- * row the model allows (so do the account actions, `staff-recover` and `staff-revoke-sessions`); a row whose access is off is
+ * with ` · `, and the phone with the `staff.unverified` tag while the person's phone is not verified (D513c). Change roles and the access switch (D499) sit on each
+ * row the model allows (so does the account action `staff-revoke-sessions`; the number is changed in the card's edit mode, S07); a row whose access is off is
  * greyed and tagged. The caller loads the model and shows [StaffWindowsHost].
  * Tags: `staff-error`, `staff-retry`, `staff-access-error`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-names` (the names window, `edit-names-*`), `staff-roles`,
  * `staff-access-switch`, `staff-access-tag` (the list's own `staff-list` is the screen's).
