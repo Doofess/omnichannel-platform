@@ -171,6 +171,25 @@ describe('list', () => {
     expect(recent.querySelectorAll('button')).toHaveLength(0);
   });
 
+  it('the typed reason and decision note take their direction from their own text (S11, D519)', async () => {
+    // Typed text stays as written: a Hebrew note in the English page lays out right to left, as a tour's cancel note does.
+    const rejected = req({
+      id: 'd3',
+      state: 'rejected',
+      reason: 'חידוש מנוי',
+      decided_by: { staff_id: 'S3', display_name: 'Mia Boss' },
+      decided_at: ago(2),
+      decision_note: 'לא בתקופה זו',
+    });
+    const { host } = mountPage('manager', MANAGER, [rejected]);
+    await flush();
+    const c = card(host, 'd3');
+    expect(must(c.querySelector('.rq-reason'), 'reason').getAttribute('dir')).toBe('auto');
+    expect(must(c.querySelector('.rq-note'), 'note').getAttribute('dir')).toBe('auto');
+    expect(must(c.querySelector('.rq-reason'), 'reason').textContent).toBe('חידוש מנוי');
+    expect(must(c.querySelector('.rq-note'), 'note').textContent).toBe('לא בתקופה זו');
+  });
+
   it('an empty open list shows the empty text', async () => {
     const { host } = mountPage('manager', MANAGER, []);
     await flush();

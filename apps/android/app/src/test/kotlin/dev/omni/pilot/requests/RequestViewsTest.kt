@@ -1,17 +1,27 @@
 package dev.omni.pilot.requests
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.OmniJson
+import dev.omni.pilot.api.model.CreditRequest
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.requests.RequestFixtures.BASE
 import dev.omni.pilot.requests.RequestFixtures.json
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
@@ -189,5 +199,49 @@ class RequestViewsTest {
         screen()
         rule.waitUntil(5_000) { shown(hebrew(K.REQUESTS_STATE_APPROVED)) }
         rule.onNodeWithTag("request-back").assertDoesNotExist()
+    }
+
+    private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.first()
+    }
+
+    /** The typed line under [tag], after checking that it is as wide as the card's inside (the card pads 12 dp a side). */
+    private fun typedLine(tag: String): TextLayoutResult {
+        val card = rule.onNodeWithTag("request-card", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        return rule.onNodeWithTag(tag, useUnmergedTree = true).assertWidthIsEqualTo(card.right - card.left - 24.dp).textLayout()
+    }
+
+    private fun decided(reason: String, note: String): CreditRequest =
+        OmniJson.json.decodeFromString(
+            CreditRequest.serializer(),
+            json(id = "d3", state = "rejected", reason = reason, decidedBy = "Maya", note = note, decidedAt = "2026-11-02T08:00:00Z"),
+        )
+
+    private fun showCard(lang: Lang, request: CreditRequest) {
+        val none = RequestPowers(decideFree = false, decideNoCharge = false, requestFree = false, requestNoCharge = false, giveFree = false, cancelNoCharge = false)
+        rule.setOmni(lang) { RequestCard(request, ActingRole.manager, none, "s1", now, onAct = {}) }
+    }
+
+    // Typed text stays as written (S11, D519): its lines read in the direction of their own text, whatever the app's language,
+    // and start at that direction's edge of the card, as on Windows. Compose's Text takes the direction from the text unasked;
+    // the edge needs the line to be as wide as the card.
+    @Test fun `a Hebrew reason and note in the English app read right to left from the right edge`() {
+        showCard(Lang.en, decided(reason = "חידוש מנוי.", note = "לא בתקופה זו."))
+        for (tag in listOf("request-reason", "request-note")) {
+            val line = typedLine(tag)
+            assertEquals(tag, ResolvedTextDirection.Rtl, line.getParagraphDirection(0))
+            assertEquals(tag, line.size.width.toFloat(), line.getLineRight(0))
+        }
+    }
+
+    @Test fun `an English reason and note in the Hebrew app read left to right from the left edge`() {
+        showCard(Lang.he, decided(reason = "Renewal offer.", note = "Not this month."))
+        for (tag in listOf("request-reason", "request-note")) {
+            val line = typedLine(tag)
+            assertEquals(tag, ResolvedTextDirection.Ltr, line.getParagraphDirection(0))
+            assertEquals(tag, 0f, line.getLineLeft(0))
+        }
     }
 }

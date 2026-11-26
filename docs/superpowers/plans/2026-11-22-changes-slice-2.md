@@ -38,7 +38,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S08 | An icon per role in staff lists and menus | built (D514); the hand check waits for the end of the file |
 | S09 | Weekly grid: taller hours so tours are not thin lines | built (D517, plan `2026-11-26-taller-hours.md`): 144 dp an hour in Week and Day in both apps, no icon on tours; the hand check waits for the end of the file |
 | S10 | Sales: "from" and "to" date pickers on one row instead of previous/next month | built (D518, plan `2026-11-26-sales-date-range.md`): From and To date fields on one row in both apps, a calendar window in the phone app, a month cut by the range says its days; the hand check waits for the end of the file |
-| S11 | English mode: Hebrew left in elements that are not names | open |
+| S11 | English mode: Hebrew left in elements that are not names | built (D519): typed reasons and notes stay as written and take their own direction in both apps; the demo data is in both languages; the device-language parts (Android system windows, Windows date calendars) are decided at the hand check, which waits for the end of the file |
 | S12 | "Workout" becomes "Session" everywhere; "חינם" becomes "מתנה" (the #48 copy question) | open |
 | S13 | Title Case in every title | open (research: Material uses sentence case; ask) |
 | S14 | Manager home: shorter request cards, round ✓ / ✗ | open |

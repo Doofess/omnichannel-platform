@@ -208,6 +208,8 @@ export async function seedNotices(
   const reqId = new Map<string, string>();
 
   const reqAt = (r: Req, i: number): Instant => at(r.state === 'open' ? 1 + i : 1, '09:30');
+  // Reasons and notes are typed by staff and shown as written (S11, D519), so the demo has both languages: a Hebrew reason
+  // and an English one, an English note and a Hebrew one. A hand check then sees each in both app languages.
   const insertRequest = async (tx: postgres.Sql | postgres.TransactionSql, r: Req, member: string, apptId: string | null, created: string) => {
     const decided = r.state !== 'open';
     return tx`
@@ -216,9 +218,9 @@ export async function seedNotices(
          reason, state, decided_by_staff_id, decided_role, decision_note, decided_at, created_at, updated_at)
       values (${sid(r.key)}, ${orgId}, ${branchId}, ${r.kind}, ${member}, ${r.kind === 'free_workout' ? 'personal' : null},
               ${apptId}, ${sid(r.by.key)}, ${r.by.role},
-              ${r.kind === 'free_workout' ? 'חידוש מנוי - אימון חינם מוצע' : 'האימון בוטל בהתראה קצרה'},
+              ${r.kind === 'free_workout' ? 'חידוש מנוי - אימון מתנה מוצע' : 'Cancelled at short notice'},
               ${r.state}, ${decided ? deciderId : null}, ${decided ? ROLE.manager : null},
-              ${decided ? (r.state === 'approved' ? 'אושר' : 'לא בתקופה זו') : null},
+              ${decided ? (r.state === 'approved' ? 'Approved' : 'לא בתקופה זו') : null},
               ${decided ? created : null}::timestamptz, ${created}::timestamptz, ${created}::timestamptz)
       on conflict (id) do nothing`;
   };

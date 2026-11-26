@@ -138,10 +138,12 @@ fun RequestCard(
             request.appointment?.let { a ->
                 MutedText(str(K.REQUESTS_SESSION, "when" to "${dateText(JerusalemTime.localDate(a.starts_at))} ${isolate(JerusalemTime.formatTime(a.starts_at))}"))
             }
-            Text(request.reason, color = c.text)
+            // Typed text stays as written (S11, D519). Compose reads each line in the direction of its own text; the full
+            // width lets it also start at that direction's edge, so a Hebrew note in the English app sits on the right.
+            Text(request.reason, color = c.text, modifier = Modifier.fillMaxWidth().testTag("request-reason"))
             MutedText(str(K.REQUESTS_BY, "name" to request.requested_by.display_name))
             request.decided_by?.let { MutedText(str(K.REQUESTS_DECIDED_BY, "name" to it.display_name)) }
-            request.decision_note?.let { Text(it, color = c.text) }
+            request.decision_note?.let { Text(it, color = c.text, modifier = Modifier.fillMaxWidth().testTag("request-note")) }
             if (mine) MutedText(str(K.REQUESTS_MINE), Modifier.testTag("request-mine"))
             if (decide) {
                 OmniButton(str(K.REQUESTS_APPROVE), onClick = { onAct(DecideMode.Approve) }, modifier = Modifier.testTag("request-approve"))
