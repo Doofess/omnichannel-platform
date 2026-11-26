@@ -19,6 +19,7 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.calendar.GRID_HOUR_DP
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.appointments.staff.StaffFixtures.providerJson
 import dev.omni.pilot.appointments.staff.StaffFixtures.typeJson
@@ -222,7 +223,7 @@ class StaffCalendarToursTest {
             StaffCalendarScreen(rec, onOpen = {}, onBook = { _, _, _ -> }, onBookTour = { d, g -> booked += d to g })
         }
         rule.waitUntil(5_000) { exists("week-body-$day") }
-        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 72f * density)) }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * GRID_HOUR_DP * density)) }
         assertEquals(listOf(day to null), booked)
     }
 

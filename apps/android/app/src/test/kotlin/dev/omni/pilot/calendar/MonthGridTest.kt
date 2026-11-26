@@ -135,10 +135,10 @@ class MonthGridTest {
         rule.onNodeWithTag("month-more-2026-10-16", useUnmergedTree = true).assertDoesNotExist()
     }
 
-    @Test fun `a tour chip shows the diamond and its time`() {
+    @Test fun `a tour chip shows its time and no diamond`() {
         show(tours = listOf(tour("t9", "2026-10-14", 8)))
-        chipText("t9", "◆")
         chipText("t9", "11:00")
+        rule.onNode(hasTestTag("month-chip-t9") and hasAnyDescendant(hasText("◆", substring = true)), useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithTag("month-day-2026-10-14").assertContentDescriptionContains(hebrew(K.CALENDAR_COUNT_ONE), substring = true)
     }
 

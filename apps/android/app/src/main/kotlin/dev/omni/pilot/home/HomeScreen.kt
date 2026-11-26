@@ -115,7 +115,7 @@ fun HomeScreen(
                 state.loaded -> MutedText(str(K.APPOINTMENTS_EMPTY_UPCOMING), Modifier.testTag("home-empty"))
             }
         }
-        if (vm.booksTours) LinkCard("◆ " + str(K.TOURS_NEW), "home-new-tour", onNewTour)
+        if (vm.booksTours) LinkCard(str(K.TOURS_NEW), "home-new-tour", onNewTour)
         if (vm.seesMembers) LinkCard(str(K.MEMBERS_TITLE), "home-members", onMembers)
         if (requests != null && showsRequests) RequestsSection(requests, scope)
         if (vm.seesSales) LinkCard(str(K.SALES_TITLE), "home-sales", onSales)

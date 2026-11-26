@@ -60,15 +60,21 @@ internal fun tourDescription(tour: Tour): String {
 
 /**
  * One tour on a timeline, at its true height (ten minutes is a short block): a 16% violet tint with a solid bar on the
- * leading edge, a diamond and the word "Tour" so colour is never the only cue, then the guest's first name when it is
- * known. The line is clipped, not wrapped; the accessible name says everything. There is no dragging.
+ * leading edge, and one clipped line of text. There is no icon (D517): the colour tells a tour from an appointment, and the accessible
+ * name says "Tour" and everything else. With [nameOnly] (the week grid) the line is the guest's first name, or the word
+ * "Tour" once the details are erased or the name is blank; otherwise it is "Tour · first name". The line is clipped,
+ * never wrapped. There is no dragging.
  */
 @Composable
-fun TourBlock(tour: Tour, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TourBlock(tour: Tour, onClick: () -> Unit, modifier: Modifier = Modifier, nameOnly: Boolean = false) {
     val c = LocalOmniColors.current
     val swatch = tourSwatch(tour)
     val description = tourDescription(tour)
-    val line = listOfNotNull(str(K.TOURS_LABEL), tour.guestFirstName()).joinToString(" · ")
+    val line = if (nameOnly) {
+        tour.guestFirstName() ?: str(K.TOURS_LABEL)
+    } else {
+        listOfNotNull(str(K.TOURS_LABEL), tour.guestFirstName()).joinToString(" · ")
+    }
     Row(
         modifier.clip(RoundedCornerShape(4.dp)).background(swatch.copy(alpha = Palette.BLOCK_TINT))
             .clickable(role = Role.Button, onClick = onClick)
@@ -81,8 +87,8 @@ fun TourBlock(tour: Tour, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Spacer(Modifier.width(3.dp).fillMaxHeight().background(swatch))
         Text(
-            "◆ $line",
-            color = c.text, fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold,
+            line,
+            color = c.text, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Clip, softWrap = false,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         )
@@ -115,7 +121,7 @@ fun TourRow(tour: Tour, onClick: () -> Unit, modifier: Modifier = Modifier) {
                 color = c.text, fontWeight = FontWeight.Bold,
                 style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
             )
-            Text("◆ " + listOfNotNull(str(K.TOURS_LABEL), tour.guest?.name).joinToString(" · "), color = c.text)
+            Text(listOfNotNull(str(K.TOURS_LABEL), tour.guest?.name).joinToString(" · "), color = c.text)
             Text(tour.giver_name, color = c.muted)
             if (tour.outside_branch_hours == true) Text(str(K.APPOINTMENTS_OUTSIDE_HOURS), color = c.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }

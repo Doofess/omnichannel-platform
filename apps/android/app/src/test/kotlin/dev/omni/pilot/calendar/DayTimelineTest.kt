@@ -27,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+@Config(sdk = [35], qualifiers = "w400dp-h2600dp")
 class DayTimelineTest {
     @get:Rule val rule = createComposeRule()
 
@@ -41,8 +41,8 @@ class DayTimelineTest {
         }
         val track = rule.onNodeWithTag("day-track").getBoundsInRoot()
         val block = rule.onNodeWithTag("appt-block-a1").getBoundsInRoot()
-        assertEquals(192f, (block.top - track.top).value, 0.5f)
-        assertEquals(64f, (block.bottom - block.top).value, 0.5f)
+        assertEquals(432f, (block.top - track.top).value, 0.5f)
+        assertEquals(144f, (block.bottom - block.top).value, 0.5f)
     }
 
     @Test fun `two overlapping blocks sit side by side`() {

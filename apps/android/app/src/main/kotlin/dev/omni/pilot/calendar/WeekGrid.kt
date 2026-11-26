@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -70,13 +70,13 @@ private const val MIN_BLOCK = 32f
  * With [onSpot] a tap on an empty spot of a day column calls it with the day and the tapped hour (D420); a spot whose hour
  * has already ended does nothing, and a tap on a block still opens that block. Each column then also offers a screen
  * reader the action [spotLabel], which calls [onSpot] with the day and no time (today and later days only). Without
- * [onSpot] the columns do not react. An hour is 72 dp by default, so a one-hour block has room for two lines (D421).
+ * [onSpot] the columns do not react. An hour is [GRID_HOUR_DP] (144 dp) by default, so a ten-minute tour is a readable 24 dp block (D517). A tour block shows the guest's first name only; its colour tells it from an appointment.
  */
 @Composable
 fun WeekGrid(
     week: List<LocalDate>,
     appts: List<Appointment>,
-    pxPerHour: Float = 72f,
+    pxPerHour: Float = GRID_HOUR_DP,
     onDay: (LocalDate) -> Unit,
     onAppointment: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -117,13 +117,22 @@ fun WeekGrid(
     }
 
     Column(modifier.testTag("week-grid")) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.width(HOUR_COLUMN))
+        if (hiddenBefore > 0) {
+            Text(
+                str(K.APPOINTMENTS_HIDDEN_BEFORE, "n" to hiddenBefore),
+                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("week-hidden-before"),
+            )
+        }
+        // The heading is one table row of 0.5 dp bordered cells, the empty corner over the hour gutter and one cell over each day
+        // column, all as tall as the tallest, and it sits directly on the grid (S30, D517).
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Box(Modifier.width(HOUR_COLUMN).fillMaxHeight().border(0.5.dp, c.border).testTag("week-corner"))
             for (d in week) {
                 val isToday = d == today
                 val label = dayLabel(d) + if (isToday) ", " + str(K.APPOINTMENTS_TODAY) else ""
                 Column(
-                    Modifier.weight(1f).heightIn(min = 56.dp).clickable(role = Role.Button) { onDay(d) }
+                    Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp).border(0.5.dp, c.border)
+                        .clickable(role = Role.Button) { onDay(d) }
                         .semantics { contentDescription = label }.testTag("week-col-$d"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -144,22 +153,20 @@ fun WeekGrid(
                 }
             }
         }
-        if (hiddenBefore > 0) {
-            Text(
-                str(K.APPOINTMENTS_HIDDEN_BEFORE, "n" to hiddenBefore),
-                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("week-hidden-before"),
-            )
-        }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("week-scroll")) {
-            Row(Modifier.fillMaxWidth().height(total + 14.dp).padding(vertical = 7.dp)) {
-                Box(Modifier.width(HOUR_COLUMN).fillMaxHeight()) {
+            // No space above the columns, so their lines continue the heading's (S30). The 7 dp below leaves room for the last
+            // hour's label, which is centred on its line; the first hour's label sits under its line instead.
+            Row(Modifier.fillMaxWidth().height(total + 7.dp).padding(bottom = 7.dp)) {
+                Box(Modifier.width(HOUR_COLUMN).fillMaxHeight().testTag("week-hours")) {
                     for (h in START_HOUR..END_HOUR) {
                         Text(
                             "%02d".format(h),
                             color = c.muted,
                             fontSize = 11.sp,
                             style = TextStyle(textDirection = TextDirection.Ltr, textAlign = TextAlign.Center),
-                            modifier = Modifier.offset(y = ((h - START_HOUR) * pxPerHour).dp - 7.dp).width(HOUR_COLUMN - 4.dp),
+                            modifier = Modifier
+                                .offset(y = if (h == START_HOUR) 0.dp else ((h - START_HOUR) * pxPerHour).dp - 7.dp)
+                                .width(HOUR_COLUMN - 4.dp),
                         )
                     }
                 }
@@ -194,7 +201,7 @@ fun WeekGrid(
                             val tour = placed.item.tour
                             if (tour != null) {
                                 TourBlock(
-                                    tour, onClick = { onTour(tour.id) },
+                                    tour, onClick = { onTour(tour.id) }, nameOnly = true,
                                     modifier = Modifier.offset(x = w * placed.lane, y = placed.item.top.dp).width(w).height(placed.item.height.dp),
                                 )
                                 continue

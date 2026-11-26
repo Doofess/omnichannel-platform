@@ -113,8 +113,8 @@ private val CHIP_GAP = 2.dp
  * shorter one scrolls. A cell has 0.5 dp lines like the week grid and the `surface` fill when it is the selected day of
  * the month; its number sits at the top centre, ([MonthDayNumber]: the 1st reads with its short month name, today is on the accent). Below it one 16 dp chip per
  * appointment or tour of that Jerusalem day, in start order (ties by id): a tint of the item's colour with a bar on the
- * leading edge and its start time (a cancelled one on `surface` with a muted bar and a struck time; a tour with "◆" before
- * the time). When the chips do not all fit the last line reads "+N", N being the items left out plus the one line that
+ * leading edge and its start time (a cancelled one on `surface` with a muted bar and a struck time; a tour shows its time like any
+ * appointment, its violet bar tells it apart). When the chips do not all fit the last line reads "+N", N being the items left out plus the one line that
  * made room. The days of the neighbouring months keep a muted number, no chips and no tap. A day says its count to a
  * screen reader; a tap on a day calls [onDay]. Tags: `month-grid`, `month-week-<w>`, `month-day-<date>`, `month-today`,
  * `month-chip-<id>`, `month-more-<date>`.
@@ -235,7 +235,7 @@ private fun MonthChip(item: MonthItem, height: Dp) {
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(bar))
         Text(
-            if (tour != null) "◆ $time" else time,
+            time,
             color = c.text, fontSize = 11.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold,
             textDecoration = if (cancelled) TextDecoration.LineThrough else null,
             maxLines = 1, overflow = TextOverflow.Clip, softWrap = false,
