@@ -1,6 +1,7 @@
 package dev.omni.pilot.tours
 
 import dev.omni.pilot.appointments.staff.ToursFixtures
+import dev.omni.pilot.calendar.GRID_HOUR_DP
 import dev.omni.pilot.calendar.LayoutItem
 import dev.omni.pilot.calendar.layoutDay
 import dev.omni.pilot.calendar.lanesOf
@@ -42,6 +43,19 @@ class TourTimeTest {
         val laned = lanesOf(layout.items, minHeight = 28f)
         assertEquals(listOf(1, 1, 1), laned.map { it.lanes })
         assertEquals(listOf(0, 0, 0), laned.map { it.lane })
+    }
+
+    @Test fun `three back-to-back tours share one lane at the grid's hour height`() {
+        val tours = listOf(
+            tour("a", "2026-11-02T08:00:00Z", "2026-11-02T08:10:00Z"),
+            tour("b", "2026-11-02T08:10:00Z", "2026-11-02T08:20:00Z"),
+            tour("c", "2026-11-02T08:20:00Z", "2026-11-02T08:30:00Z"),
+        )
+        val items = layoutDay(LocalDate.of(2026, 11, 2), emptyList(), emptyList(), 6, 23, GRID_HOUR_DP, tours).items
+        assertEquals(listOf(1, 1, 1), lanesOf(items, minHeight = 28f).map { it.lanes })
+        for (i in items) assertEquals(24f, i.height, 0.01f)
+        assertEquals(24f, items[1].top - items[0].top, 0.01f)
+        assertEquals(24f, items[2].top - items[1].top, 0.01f)
     }
 
     @Test fun `overlapping tours of different givers share the width`() {

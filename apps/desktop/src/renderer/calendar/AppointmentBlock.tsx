@@ -79,11 +79,22 @@ export function AppointmentBlock({
 }
 
 /**
- * A tour on the time grid: a compact strip at its true height (ten minutes), one clipped line "Tour · first name", or
- * just "Tour" once the guest was erased. The full text is its tooltip and accessible name. It never drags (a tour
- * moves from its details), and it is not an empty slot, so a click opens it.
+ * A tour on the time grid: a compact strip at its true height (ten minutes), one clipped line. In the week grid
+ * (`nameOnly`) it is the first name alone; in the day view "Tour · first name". Either is just "Tour" once the guest
+ * was erased. The full text is its tooltip and accessible name. It never drags (a tour moves from its details), and
+ * it is not an empty slot, so a click opens it.
  */
-export function TourBlock({ laned, selected, onOpen }: { laned: Laned; selected: boolean; onOpen: (id: string) => void }) {
+export function TourBlock({
+  laned,
+  selected,
+  nameOnly = false,
+  onOpen,
+}: {
+  laned: Laned;
+  selected: boolean;
+  nameOnly?: boolean;
+  onOpen: (id: string) => void;
+}) {
   const { item, lane, lanes } = laned;
   const tour = item.tour!;
   const text = useTourText()(tour);
@@ -108,7 +119,7 @@ export function TourBlock({ laned, selected, onOpen }: { laned: Laned; selected:
       onClick={() => onOpen(tour.id)}
     >
       <span className="ab-name" dir="auto">
-        {text.short}
+        {nameOnly ? text.name : text.short}
       </span>
     </button>
   );

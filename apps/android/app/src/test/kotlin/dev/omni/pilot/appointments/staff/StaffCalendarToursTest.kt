@@ -19,6 +19,7 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.calendar.GRID_HOUR_DP
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.appointments.staff.StaffFixtures.providerJson
 import dev.omni.pilot.appointments.staff.StaffFixtures.typeJson
@@ -209,7 +210,8 @@ class StaffCalendarToursTest {
         assertEquals(listOf(monday to null), booked)
     }
 
-    @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+    // 2600 dp tall: the 17 hours of 144 dp fit, so the tapped spot is on screen whatever the opening scroll would be.
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h2600dp")
     fun `a tap on an empty week spot on My tours opens New tour for that day with no giver`() {
         program()
         val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
@@ -222,7 +224,7 @@ class StaffCalendarToursTest {
             StaffCalendarScreen(rec, onOpen = {}, onBook = { _, _, _ -> }, onBookTour = { d, g -> booked += d to g })
         }
         rule.waitUntil(5_000) { exists("week-body-$day") }
-        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 72f * density)) }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * GRID_HOUR_DP * density)) }
         assertEquals(listOf(day to null), booked)
     }
 

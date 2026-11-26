@@ -5,6 +5,9 @@ import dev.omni.pilot.api.model.FreeWindow
 import dev.omni.pilot.api.model.Tour
 import java.time.LocalDate
 
+/** One hour in the Day and Week grids, in dp: the same number as the Windows `PX_PER_HOUR` (D517). */
+const val GRID_HOUR_DP = 144f
+
 /** One block on the day timeline: an appointment or a free window, with its pixel position. */
 data class LayoutItem(
     val kind: Kind,

@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.calendar.GRID_HOUR_DP
 import dev.omni.pilot.calendar.JerusalemTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -148,26 +149,27 @@ class StaffCalendarScreenTest {
         assertEquals("s1", booked.single().provider)
     }
 
-    @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+    // 2600 dp tall: the 17 hours of 144 dp fit, so the tapped spot is on screen whatever the opening scroll would be.
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h2600dp")
     fun `a tap on an empty spot in a manager's week books that day, that hour and the provider`() {
         val booked = mutableListOf<Booked>()
         val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
         show(ActingRole.manager, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), booked, day = day, view = CalendarView.week)
         rule.waitUntil(5_000) { exists("week-body-$day") }
-        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 72f * density)) }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * GRID_HOUR_DP * density)) }
         val b = booked.single()
         assertEquals(day, b.day)
         assertEquals("s1", b.provider)
         assertEquals(day.atTime(10, 0).atZone(JerusalemTime.ZONE).toInstant(), Instant.parse(b.start))
     }
 
-    @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h2600dp")
     fun `a tap on an empty spot books nothing for a receptionist without consultant meetings`() {
         val booked = mutableListOf<Booked>()
         val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
         show(ActingRole.receptionist, listOf(providerJson("c1", "consultant")), listOf(typeJson("t1", "trainer_session")), booked, day = day, view = CalendarView.week)
         rule.waitUntil(5_000) { exists("week-body-$day") }
-        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * 72f * density)) }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, 4.5f * GRID_HOUR_DP * density)) }
         rule.waitForIdle()
         assertTrue(!exists("add-booking"))
         assertTrue(booked.isEmpty())

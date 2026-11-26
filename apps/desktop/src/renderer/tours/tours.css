@@ -19,9 +19,10 @@
   align-items: center;
   gap: var(--space-xs);
   padding-block: 0;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1;
   white-space: nowrap;
+  overflow: hidden;
 }
 .ab-tour .ab-name {
   min-inline-size: 0;

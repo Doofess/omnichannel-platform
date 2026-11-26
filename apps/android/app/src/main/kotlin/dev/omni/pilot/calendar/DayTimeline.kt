@@ -74,7 +74,7 @@ fun DayTimeline(
     day: LocalDate,
     appts: List<Appointment>,
     free: List<FreeWindow>,
-    pxPerHour: Float = 64f,
+    pxPerHour: Float = GRID_HOUR_DP,
     onAppointment: (String) -> Unit,
     onFree: ((FreeWindow) -> Unit)?,
     modifier: Modifier = Modifier,

@@ -29,7 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+@Config(sdk = [35], qualifiers = "w400dp-h2600dp")
 class WeekGridTest {
     @get:Rule val rule = createComposeRule()
 
@@ -57,14 +57,14 @@ class WeekGridTest {
     private fun instant(day: LocalDate, hour: Int) = day.atTime(hour, 0).atZone(JerusalemTime.ZONE).toInstant().toString()
 
     private fun tapAt(day: LocalDate, hours: Float) {
-        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, hours * 72f * density)) }
+        rule.onNodeWithTag("week-body-$day").performTouchInput { click(Offset(10f, hours * GRID_HOUR_DP * density)) }
     }
 
     private fun actions(day: LocalDate) = rule.onNodeWithTag("week-body-$day").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions)
 
-    @Test fun `a day column is 17 hours of 72 dp`() {
+    @Test fun `a day column is 17 hours of 144 dp`() {
         show(ahead)
-        assertEquals(17 * 72f, rule.onNodeWithTag("week-body-${ahead[3]}").getBoundsInRoot().let { it.bottom.value - it.top.value }, 1f)
+        assertEquals(17 * 144f, rule.onNodeWithTag("week-body-${ahead[3]}").getBoundsInRoot().let { it.bottom.value - it.top.value }, 1f)
     }
 
     @Test fun `a tap at 10-30 in a day column calls onSpot with 10-00`() {
@@ -110,5 +110,61 @@ class WeekGridTest {
     @Test fun `a past day offers no custom action`() {
         show(behind)
         assertNull(actions(behind[3]))
+    }
+
+    private fun showHebrew(week: List<LocalDate>, rows: List<dev.omni.pilot.api.model.Appointment> = emptyList(), onDay: (LocalDate) -> Unit = {}) {
+        rule.setOmni(Lang.he) {
+            Box(Modifier.fillMaxSize()) { WeekGrid(week, rows, onDay = onDay, onAppointment = {}, viewer = ActingRole.manager) }
+        }
+    }
+
+    private fun bounds(tag: String) = rule.onNodeWithTag(tag).getBoundsInRoot()
+
+    @Test fun `each heading cell sits over its day column`() {
+        showHebrew(ahead)
+        for (d in ahead) {
+            val head = bounds("week-col-$d")
+            val body = bounds("week-body-$d")
+            assertEquals("left of $d", body.left.value, head.left.value, 0.5f)
+            assertEquals("right of $d", body.right.value, head.right.value, 0.5f)
+        }
+    }
+
+    @Test fun `the corner cell covers the hour gutter and is as tall as the heading`() {
+        showHebrew(ahead)
+        val corner = bounds("week-corner")
+        val gutter = bounds("week-hours")
+        assertEquals(32f, corner.right.value - corner.left.value, 0.5f)
+        assertEquals(gutter.left.value, corner.left.value, 0.5f)
+        assertEquals(gutter.right.value, corner.right.value, 0.5f)
+        val heights = ahead.map { d -> bounds("week-col-$d").let { it.bottom.value - it.top.value } }
+        assertTrue("all heading cells are one height: $heights", heights.all { kotlin.math.abs(it - heights[0]) < 0.5f })
+        assertTrue("at least 56 dp: ${heights[0]}", heights[0] >= 56f - 0.5f)
+        assertEquals(heights[0], corner.bottom.value - corner.top.value, 0.5f)
+    }
+
+    @Test fun `the heading touches the grid`() {
+        showHebrew(ahead)
+        val viewport = bounds("week-scroll")
+        for (d in ahead) assertEquals("bottom of $d", viewport.top.value, bounds("week-col-$d").bottom.value, 0.5f)
+    }
+
+    @Test fun `each day column starts where its heading cell ends, with no strip between them`() {
+        showHebrew(ahead)
+        for (d in ahead) assertEquals("top of $d", bounds("week-col-$d").bottom.value, bounds("week-body-$d").top.value, 0.5f)
+        assertEquals(bounds("week-corner").bottom.value, bounds("week-hours").top.value, 0.5f)
+    }
+
+    @Test fun `the hidden-before line sits above the heading`() {
+        val early = appointment("e1", startsAt = instant(ahead[2], 4), endsAt = instant(ahead[2], 5))
+        showHebrew(ahead, listOf(early))
+        assertTrue(bounds("week-hidden-before").bottom.value <= bounds("week-col-${ahead[2]}").top.value + 0.5f)
+    }
+
+    @Test fun `a heading cell still opens its day`() {
+        val opened = mutableListOf<LocalDate>()
+        showHebrew(ahead, onDay = { opened += it })
+        rule.onNodeWithTag("week-col-${ahead[4]}").performClick()
+        assertEquals(listOf(ahead[4]), opened)
     }
 }

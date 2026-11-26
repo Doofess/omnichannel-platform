@@ -120,7 +120,7 @@ fun ProviderPicker(
                 border = BorderStroke(2.dp, if (on) c.text else c.border),
             ) {
                 Text(
-                    (if (on) "✓ " else "") + "◆ " + name,
+                    (if (on) "✓ " else "") + (if (e.key == MY_TOURS_KEY) name else str(K.TOURS_LABEL) + " · " + name),
                     color = if (on) c.onAccent else c.text,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
