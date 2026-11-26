@@ -8205,3 +8205,36 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 - Round 1 (head `b5536276`, four nits). Changed in `129b0f3d`: `app.account_recover` asks for the tick whenever a member record moves, also as the other record of a staff subject, and `recovery_requests_attested` is `CHECK (id_check_attested OR (old_account_id IS NULL AND member_id IS NULL))`. The case could not move a number before either: a new test saw the D473 guard refuse it with `PHONE_IS_CLIENT`. A test now pins that an area manager and a chain admin granted in the branch are hidden from the roles below them, and a stale comment in `StaffViews.kt` is corrected. Left as built: the tag on a row with no number (ruling 5), and the hiding rule, which by D516 is not the edit rule.
 - Round 2 (head `129b0f3d`, four nits). Changed in the commit that carries this text: the Hebrew draft of `ID_CHECK_REQUIRED` now reads "צריך לאשר בדיקת תעודה מזהה לפני שינוי המספר." (the string rules ask for "צריך" in neutral text; it replaces the wording quoted above in this entry), and the unused string `staff.invited` ("טרם בוצעה כניסה ראשונה" / "Not signed in yet") is removed from both catalogs and the generated Kotlin strings. Left as built, both the user's decisions: the hiding rule counts only roles in the acting branch (D516), and the staff card sends the fixed reason `staff_card` (D513e), so the record no longer says why a number moved.
 - The review of the head after this text, and the gate run on it, are recorded in the pull request's comments; this entry cannot name that commit.
+
+## November 26, 2026 — Claude — Taller hours in the Day and Week grids, no icon on tours, the week heading as cells (S09, S30, D517)
+
+**Changed**
+- Phone app: `calendar/DayLayout.kt` (the new `GRID_HOUR_DP`, 144), `calendar/WeekGrid.kt` and `calendar/DayTimeline.kt` (both default to it; the week heading is a row of bordered cells with the corner cell `week-corner`, the "hidden before" line sits above it, and the day columns start right under it), `tours/TourBlock.kt` (`nameOnly`, 12 sp, no diamond; `TourRow` without the diamond), `calendar/MonthGrid.kt`, `home/HomeScreen.kt`, `appointments/staff/ProviderPicker.kt` (no diamond).
+- Windows app: `calendar/TimeGrid.tsx` (`PX_PER_HOUR` 144; `nameOnly` for a grid of more than one day), `calendar/AppointmentBlock.tsx` (`TourBlock` takes `nameOnly`), `tours/format.ts` (`useTourText` also gives `name`), `tours/tours.css` (12 px, clipped).
+- Tests: `calendar/WeekGridTest.kt`, `calendar/DayTimelineTest.kt`, `calendar/MonthGridTest.kt`, `tours/TourTimeTest.kt`, the new `tours/TourBlockTest.kt`, `appointments/staff/StaffCalendarScreenTest.kt`, `appointments/staff/StaffCalendarToursTest.kt`; `apps/desktop/test/renderer/calendar/calendar.test.tsx`, `apps/desktop/test/renderer/tours/tours.test.tsx`.
+- Docs: the plan `docs/superpowers/plans/2026-11-26-taller-hours.md`; `DECISIONS.md` (row D517 and the implementation note "Taller hours and the week heading (S09, S30)"), `FRONTEND_PLAN.md`, `STATUS.md`, the state table of `docs/superpowers/plans/2026-11-22-changes-slice-2.md` (S03 to S09 and S30), `FILE_MANIFEST.json`.
+
+**Decisions**
+- User decisions, 2026-11-26, through AskUserQuestion, recorded in the D517 row with the user's words: one hour is 144 dp; the Day view gets the same hour; S30 is built with S09; a tour block in the Week grid shows the name only ("the thing that will tell users which is what are the colors"); "no icon associated with tours."
+- D517 revises D421 (72 dp in Week, 64 dp in Day) and D433 (72 px on Windows). It also replaces the earlier design note that colour is never the only cue for a tour.
+- Claude's rulings, to confirm: the ten points of the implementation note in `DECISIONS.md`. The ones with a visible effect: the Windows week grid shows the name only as well; a block with no guest name shows "סיור"; the Day view and lists keep the word; the staff picker's tour chips read "סיור · name"; the first hour's label in the phone app's week grid sits under its line instead of across it, so that the columns start right under the heading.
+- Paired (D431): the hour height and the week tour text are in both apps. Not paired: the diamond existed only in the phone app, and the Windows week heading already was a row of bordered cells, so S30 changed nothing there.
+
+**Verification**
+- On head `4ddffe15`, after `npx supabase db reset`: `GATE_ANDROID=1 bash scripts/gate.sh` gave `typecheck ok`; db 98 files, 1914 passed; API 120 files, 2277 passed; domain 65 files, 1489 passed and 1 skipped; Windows 120 files, 2019 passed; hooks 241, 0 failed; the phone app 3089 of 3090 passed, and the gate ended with exit 1.
+- The one failure was `CardEditModelTest`, `closing in the middle of a copy leaves nothing behind`: "timed out waiting for the pick to clean up" (a 15-second wait in the branch photo editor's test fixture, `EditFixtures.waitFor`). This change touches nothing under `branch/edit`. `bash scripts/android-gate.sh` run again on the same head: `android: tests ok`, 3090 passed, drift, Kotlin models, strings and calendar vectors ok, exit 0. Before the gate the phone app's unit suite had also passed alone (3090 tests, 0 failures). The cause of the timeout was not looked for.
+- Tests were written first and seen failing: the phone app's on the unresolved `GRID_HOUR_DP`, the unknown `nameOnly`, the missing `week-corner` node and the "hidden before" line below the heading; the Windows app's on 72 against 144, "Tour · Gal" against "Gal" and 12px against 24px. Two more were added while checking the workers' results and seen failing before their fixes: on Windows a guest name of spaces left the week block empty; in the phone app a 7 dp strip separated the heading from the day columns.
+- The phone app's two grid test classes now run in a 2600 dp tall window (was 1400): 17 hours of 144 dp no longer fit in 1400 dp, and their bounds checks need the grid unscrolled.
+- The pre-merge review, with the commit it reviewed, is recorded in its comment on the pull request; this entry cannot name it.
+- Nothing was run in a live app or an emulator, and nothing was deployed (slice 2 has one hand check when the whole file is done). No message was sent to any phone.
+
+**Open questions**
+- For the user to confirm: the ten rulings above. Still open from earlier entries: the sixteen rulings of the S07 note and its Hebrew draft, the readings of D516, the 31 rulings of the D512 note and the Hebrew drafts of S06.
+- For the hand check: about 4 to 4.5 hours fit on a phone screen now; whether the name alone on violet reads as a tour; the first hour's label under its line.
+- The research file `docs/research/SLICE_2_UX_RESEARCH.md` is still untracked in the main checkout.
+
+**Next action**
+- S10 (sales: "from" and "to" date pickers), then the rest of the slice file (AskUserQuestion per item), then the queued D508 and the queued split of first and last name in both languages, then one hand check of the whole file.
+
+**Commit or PR**
+- Branch `worktree-s09-taller-hours`; commits `5dd88edb`, `486a9748`, `4ddffe15` and the one that carries this text; the pull request is opened from this branch.
