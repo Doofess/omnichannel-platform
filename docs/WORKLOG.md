@@ -8245,3 +8245,39 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 - The review of the head after this text is recorded in the pull request's comments; this entry cannot name that commit.
 - Round 2 (head `76843bb3`, four nits). Changed in the commit that carries this text: the comment on `Tour.guestFirstName()` and its test's name said the phone app cuts the first name exactly as the Windows app does; they now name what both agree on (a space, a tab, a line break, a no-break space and the other Unicode spaces) and the two differences (Kotlin also stops at U+001C to U+001F, JavaScript also at U+FEFF). The three week tap tests of `StaffCalendarScreenTest` and `StaffCalendarToursTest` run in a 2600 dp tall window, so the tapped spot is on screen whatever the opening scroll would be. Not changed: the line where the heading meets the grid is not thicker than between two columns (the 06:00 hour line is drawn at y = 0 of the column, on its top border, since `Modifier.border` does not move the content, so the heading's bottom border and the column's top border make 1 dp, as two neighbouring columns do); colour as the only cue of a week tour block in the phone app (the user's decision, D517; a hatch as on Windows is offered to the user).
 - The review of the head after this text, and the phone app's gate run on it, are recorded in the pull request's comments; this entry cannot name that commit.
+
+## November 26, 2026 — Claude — Sales totals by a From date and a To date (S10, D518)
+
+**Changed**
+- Server: `packages/api-contract/src/sales.ts` (`MonthlyQuery`: each of `from` and `to` is a real calendar day `YYYY-MM-DD` or a month `YYYY-MM`), `apps/api/src/sales/history.ts` (the pair becomes a first and a last day; each month counts the sales between the later of its first day and the range's first day and the earlier of its last day and the range's last day, every value bound), `packages/api-contract/openapi.json` (regenerated), `docs/API.md`.
+- Shared rules: `packages/client-core/src/sales.ts` (`defaultDayRange`, `dayRangeProblem`, `fromBounds`, `toBounds`, `monthCoverage`, `formatCoverage`), and the same names in the phone app's `sales/SalesRules.kt`.
+- Windows app: `sales/MonthlyTotals.tsx` (two date inputs in `.sl-range`, the coverage text under a cut month's name), `sales/sales.css`; `sales/MonthStepper.tsx` deleted.
+- Phone app: the new `ui/DatePickerDialog.kt` (`OmniDatePickerDialog`, the app's first calendar window) and `ui/DateField.kt` (`DateField`); `sales/MonthlyModel.kt` (`setFrom`, `setTo`, `today`; the range is two `LocalDate`), `sales/MonthlyView.kt` (the two fields on one row, the days line on a cut month's card).
+- Strings: `sales.from` ("From" / "מתאריך"), `sales.to` ("To" / "עד תאריך"), `sales.rangeOrder` ("The start date is after the end date." / "תאריך ההתחלה מאוחר מתאריך הסיום."), and the regenerated Kotlin lookup. No new keys.
+- Tests: `apps/api/test/purchase-history.test.ts`, `packages/client-core/test/sales.test.ts`, `apps/desktop/test/renderer/sales/monthly.test.tsx` (`apps/desktop/test/renderer/ui/carets.test.tsx` deleted with the stepper); `sales/SalesRulesTest.kt`, `sales/MonthlyModelTest.kt`, `sales/SalesScreenTest.kt` and the new `ui/DatePickerDialogTest.kt`.
+- Docs: the plan `docs/superpowers/plans/2026-11-26-sales-date-range.md`; `DECISIONS.md` (row D518 and the implementation note "Sales totals by dates (S10)"), `FRONTEND_PLAN.md` (the Monthly totals line), `STATUS.md`, the state table of `docs/superpowers/plans/2026-11-22-changes-slice-2.md` (S10), `FILE_MANIFEST.json`.
+
+**Decisions**
+- User decisions, 2026-11-26, through AskUserQuestion, recorded in the D518 row: "Month cards, clipped (Recommended)", "11 months ago to today (Recommended)", "Month calendar (Recommended)".
+- D518 revises D330 (a from/to month picker opening on the last 12 whole months). The rest of D330 stands.
+- Claude's rulings, to confirm: the fourteen points of the implementation note in `DECISIONS.md`. The ones with a visible effect: To cannot be after today; From and To limit each other to 24 months; the phone calendar has no typing mode; on a 360 dp phone the calendar is drawn at about 82%, so a day cell is about 39.5 dp, under the 48 dp touch size; the ring on "today" follows the device's clock while the limit of To follows Asia/Jerusalem; the Windows app fixes "today" when the tab opens.
+- Paired (D431): the range rules, the two fields on one row, the opening range, the two messages and the days line of a cut month are in both apps. Not paired: the calendar window is the phone app's only; the Windows app uses the system's date input, as its other date fields do.
+
+**Verification**
+- On head `e180ffb8` (the code; the docs of this entry were not yet committed), after `npx supabase db reset`: `bash scripts/gate.sh` gave `typecheck ok`; db 98 files, 1914 passed; API 120 files, 2284 passed; domain 65 files, 1491 passed and 1 skipped; Windows 119 files, 2020 passed; hooks 241, 0 failed; exit 0. On the same head: the contract package's suite, 8 files, 81 passed; `openapi:check`, "openapi.json is current."
+- The phone app, on the same head `e180ffb8`, before the PC was restarted: `bash scripts/android-gate.sh` gave `android: tests ok`, 3116 passed, drift, Kotlin models, strings and calendar vectors ok, exit 0. It was not run again after the restart; nothing under `apps/android`, the strings or the contract changed since.
+- The server and phone tasks were built by workers and committed together in `e180ffb8` (its message starts with "wip:"); the Windows task is `30ccf69d`. Claude read the server and phone diffs and ran the Windows task's suites before its commit (client-core 336 passed, Windows 2020 passed, the three desktop type checks clean). Whether each test was seen failing before its code is not recorded for the workers' tasks.
+- The server worker's own whole API run had two failures while other suites ran beside it (`members.test.ts`, a connection reset for the whole file; one 60-second timeout in `standing-couples.test.ts`); both files passed when run again, and the gate above ran them green.
+- The pre-merge review, with the commit it reviewed, is recorded in its comment on the pull request; this entry cannot name it.
+- Nothing was run in a live app or an emulator, and nothing was deployed (slice 2 has one hand check when the whole file is done). No message was sent to any phone.
+
+**Open questions**
+- For the user to confirm: the fourteen rulings above and the three Hebrew texts (D319). Still open from earlier entries: the ten rulings of the D517 note, the sixteen rulings of the S07 note and its Hebrew draft, the readings of D516, the 31 rulings of the D512 note, the Hebrew drafts of S06 and the hatch the reviewer offered for tour blocks in the phone app.
+- For the hand check: the calendar on a 360 dp phone in Hebrew and in English, light and dark; whether 39.5 dp day cells are easy to tap; today's ring; the greyed days outside the range; the days line under a cut month.
+- The research file `docs/research/SLICE_2_UX_RESEARCH.md` is still untracked in the main checkout.
+
+**Next action**
+- S11 and the rest of the slice file (AskUserQuestion per item), then the queued D508 and the queued split of first and last name in both languages, then one hand check of the whole file.
+
+**Commit or PR**
+- Branch `worktree-s10-sales-dates`; commits `f02a8ef4`, `30ccf69d`, `e180ffb8` and the one that carries this text; the pull request is opened from this branch.
