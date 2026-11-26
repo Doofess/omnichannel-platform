@@ -1,0 +1,8 @@
+[
+  { "input": "+972501234567", "expected": "0501234567", "why": "a stored mobile number is seeded in the national form" },
+  { "input": "+97235551234", "expected": "035551234", "why": "a stored landline is seeded in the national form" },
+  { "input": "+97250123", "expected": "050123", "why": "a stored number of an impossible length is still seeded as national" },
+  { "input": "+9721700123456", "expected": "+9721700123456", "why": "a 1-700 number is seeded as stored" },
+  { "input": "+12125551234", "expected": "+12125551234", "why": "another country is seeded as stored" },
+  { "input": "", "expected": "", "why": "nothing stored" }
+]
