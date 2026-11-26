@@ -81,12 +81,31 @@ internal class PhotoPicker<S>(
                 false
             } else {
                 update { it.copy(preparing = true, error = null) }
-                pickJob = scope.launch(start = CoroutineStart.ATOMIC) { stageAndCrop(uri) }
+                pickJob = scope.launch(start = CoroutineStart.ATOMIC) {
+                    stageAndCrop(uri, recrop = false) { withContext(NonCancellable) { prep.stage(uri) } }
+                }
                 true
             }
         }
         replaced.forEach(discardPick)
         if (!started && !keep) discardPick(uri)
+    }
+
+    /**
+     * Crops the picture the editor already has once more. [source] is asked under [lock] with the editor's state and gives the
+     * step that makes a staged copy of that picture (null: nothing to crop); the editor's own file is never the one cropped, so
+     * Back leaves it as it was and [accept] replaces it only after the new file is prepared. The step may be cancelled (a
+     * download); whatever copy it made is deleted on every path, as for a pick. Ignored like a pick that cannot start.
+     */
+    fun recrop(source: (S) -> (suspend () -> Prep<File>)?) {
+        synchronized(lock) {
+            val s = state.value
+            val v = view(s)
+            if (closed || !ready(s) || !canPick(s) || v.preparing || v.cropping != null) return
+            val stage = source(s) ?: return
+            update { it.copy(preparing = true, error = null) }
+            pickJob = scope.launch(start = CoroutineStart.ATOMIC) { stageAndCrop(null, recrop = true, stage) }
+        }
     }
 
     /** The editor has its data now: run the held pick again through [picked], outside [lock]. */
@@ -95,14 +114,14 @@ internal class PhotoPicker<S>(
         picked(uri)
     }
 
-    private suspend fun stageAndCrop(uri: Uri) {
+    private suspend fun stageAndCrop(uri: Uri?, recrop: Boolean, stage: suspend () -> Prep<File>) {
         var file: File? = null
         var handedOver = false
         // Shown only after the finally below has deleted the copy, so whoever sees it finds nothing left.
         var failure: PrepFailure? = null
         try {
-            val copy = withContext(NonCancellable) { prep.stage(uri) }
-            discardPick(uri)
+            val copy = stage()
+            uri?.let(discardPick)
             val copied = when (copy) {
                 is Prep.Failed -> {
                     failure = copy.reason
@@ -124,10 +143,10 @@ internal class PhotoPicker<S>(
                 if (closed) return
                 staged = copied
                 handedOver = true
-                update { it.copy(cropping = CropRequest(slot, fileUri, purpose, image), preparing = false) }
+                update { it.copy(cropping = CropRequest(slot, fileUri, purpose, image, recrop), preparing = false) }
             }
         } finally {
-            discardPick(uri)
+            uri?.let(discardPick)
             if (!handedOver) file?.delete()
             failure?.let { fail(it) }
         }

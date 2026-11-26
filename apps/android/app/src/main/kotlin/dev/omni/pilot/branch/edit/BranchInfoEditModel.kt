@@ -16,11 +16,16 @@ import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.upload.CropRect
 import dev.omni.pilot.upload.MediaPrep
 import dev.omni.pilot.upload.PhotoPurpose
+import dev.omni.pilot.upload.Prep
+import dev.omni.pilot.upload.PrepFailure
 import dev.omni.pilot.upload.PreparedFile
 import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.UploadFailed
+import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -126,6 +131,7 @@ class BranchInfoEditModel(
     private val batch: UploadBatch,
     private val onSaved: (BranchInfo) -> Unit,
     private val scope: CoroutineScope,
+    private val loadSaved: suspend (mediaId: String, url: String) -> ByteArray? = { _, _ -> null },
     private val discardPick: (Uri) -> Unit = {},
 ) : AutoCloseable {
     private val _state = MutableStateFlow(BranchInfoEditState())
@@ -281,6 +287,26 @@ class BranchInfoEditModel(
             batch.forget(slot.file)
             prep.discard(slot.file)
         }
+    }
+
+    /**
+     * Crops the background again (S28): a new pick in the draft from a copy of its prepared file, the saved photo from its bytes
+     * ([loadSaved]: the image cache or the network). The crop screen opens on the staged copy with no whole-picture choice
+     * (see [CropRequest.recrop]); [cropApplied] puts the result in the draft and [cropCancelled] leaves the draft as it was. A
+     * saved photo that cannot be fetched shows `viewer.loadFailed`. Ignored when a pick could not start now, or when the slot has
+     * no picture.
+     */
+    fun recropBackground() = picker.recrop { s ->
+        when (val slot = s.draft.background) {
+            is PictureSlot.New -> suspend { withContext(NonCancellable) { prep.stage(Uri.fromFile(slot.file.file)) } }
+            PictureSlot.Keep -> s.info?.background?.let { stored -> suspend { stageSaved(stored.media_id, stored.url) } }
+            PictureSlot.Remove -> null
+        }
+    }
+
+    private suspend fun stageSaved(mediaId: String, url: String): Prep<File> {
+        val bytes = loadSaved(mediaId, url) ?: return Prep.Failed(PrepFailure.LoadFailed)
+        return withContext(NonCancellable) { prep.stageBytes(bytes) }
     }
 
     /** Marks the stored background for removal on Save (a prepared file in the slot is dropped). */

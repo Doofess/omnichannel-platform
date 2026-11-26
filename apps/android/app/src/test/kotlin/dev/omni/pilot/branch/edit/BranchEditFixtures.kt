@@ -70,8 +70,15 @@ class BranchKit(val h: EditHarness) {
 
     private fun batch() = UploadBatch(MediaUploader(h.fake.api, storageClient(), "b1"))
 
-    fun infoModel(acting: ActingContext = manager()) =
-        BranchInfoEditModel(h.fake.api, acting, h.prep, batch(), { saved += it }, h.scope) { discardCapture(h.context, it) }
+    /** What the saved background's download answers (null: it failed); a test may replace it. The calls are kept in [savedLoads] as `mediaId url`. */
+    @Volatile var savedPhoto: suspend (mediaId: String, url: String) -> ByteArray? = { _, _ -> EditFixtures.jpeg(200, 80) }
+    val savedLoads = CopyOnWriteArrayList<String>()
+
+    fun infoModel(acting: ActingContext = manager()) = BranchInfoEditModel(
+        h.fake.api, acting, h.prep, batch(), { saved += it }, h.scope,
+        loadSaved = { id, url -> savedLoads += "$id $url"; savedPhoto(id, url) },
+        discardPick = { discardCapture(h.context, it) },
+    )
 
     fun locationModel(acting: ActingContext = manager()) = LocationEditModel(h.fake.api, acting, { saved += it }, h.scope)
 

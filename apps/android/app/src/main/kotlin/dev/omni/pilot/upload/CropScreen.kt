@@ -56,14 +56,15 @@ private val DIM = Color.Black.copy(alpha = 0.62f)
  * The optional crop step (D342), a full-screen overlay. The frame stays fixed on screen and the picture moves under it:
  * drag pans, pinch or the zoom buttons zoom (1x to 8x). Everything is in picture coordinates through [cropFor], so a
  * right-to-left layout never mirrors the maths; the picture area is laid out left-to-right for the same reason.
- * Apply gives the rectangle, Skip means the whole picture, Back leaves without choosing.
+ * Apply gives the rectangle, Skip means the whole picture (no such button when [onSkip] is null: a picture being cropped
+ * again is already what it is), Back leaves without choosing.
  */
 @Composable
 fun CropScreen(
     image: ImageBitmap,
     shape: CropShape,
     onApply: (CropRect) -> Unit,
-    onSkip: () -> Unit,
+    onSkip: (() -> Unit)?,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -170,7 +171,7 @@ fun CropScreen(
                 )
             }
             OmniButton(str(K.CROP_APPLY), { onApply(rect()) }, Modifier.testTag("crop-apply"))
-            OmniButton(str(K.CROP_SKIP), onSkip, Modifier.testTag("crop-skip"), variant = ButtonVariant.Secondary)
+            if (onSkip != null) OmniButton(str(K.CROP_SKIP), onSkip, Modifier.testTag("crop-skip"), variant = ButtonVariant.Secondary)
         }
     }
     }

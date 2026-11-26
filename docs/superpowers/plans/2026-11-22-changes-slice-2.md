@@ -55,7 +55,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S25 | Branch page edit button as a round yellow icon in the corner | held: on 2026-11-22 the user said of the branch page "in this page specifcally leave it as it is"; confirm at S25 |
 | S26 | Bottom bar: appointments in the middle | open (meets S35) |
 | S27 | Request cards: hourglass icon instead of "open" | built with S14 (D523): an hourglass and "Today", "Yesterday" or "{n} days" |
-| S28 | Branch edit photo: trash and pencil icons over the photo; a pop-up for change and crop with "Take picture" and a camera icon | open |
+| S28 | Branch edit photo: trash and pencil icons over the photo; a pop-up for change and crop with "Take picture" and a camera icon | built (D526): a trash and a pencil over the branch background photo on a faint fade in both apps; on the phone the pencil's window chooses, takes or crops the photo (the saved one too), on Windows it opens the file window; the emulator and Windows check is part of the hand check |
 | S29 | Branch edit Save stays at the bottom, with a save icon, same size | built (D525): a pinned Save bar above the tab bar on every edit page of the phone, a floppy-disk icon on Save in both apps |
 | S30 | Weekly view: day names and numbers in a grid | built with S09 (D517); Windows already had it; the hand check waits for the end of the file |
 | S31 | Appointment search in the views pill (Outlook iOS) | open |

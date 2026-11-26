@@ -188,6 +188,31 @@ class MediaPrep(
         }
     }
 
+    /**
+     * The same as [stage] for a picture already in memory (the stored photo fetched to be cropped again): [bytes] (at most
+     * 52,428,800, never empty) become a file in [dir]. The caller owns the file and deletes it.
+     */
+    suspend fun stageBytes(bytes: ByteArray): Prep<File> = withContext(io) {
+        if (bytes.isEmpty()) return@withContext Prep.Failed(PrepFailure.Unreadable)
+        if (bytes.size > MAX_INPUT_BYTES) return@withContext Prep.Failed(PrepFailure.TooLarge)
+        val target = try {
+            dir.mkdirs()
+            File.createTempFile("src", ".src", dir)
+        } catch (_: IOException) {
+            return@withContext Prep.Failed(PrepFailure.Unreadable)
+        }
+        var done = false
+        try {
+            target.writeBytes(bytes)
+            done = true
+            Prep.Ok(target)
+        } catch (_: IOException) {
+            Prep.Failed(PrepFailure.Unreadable)
+        } finally {
+            if (!done) target.delete()
+        }
+    }
+
     /** A small picture of a prepared JPEG, longest edge at most [px]. Null for a PDF or an unreadable file. */
     suspend fun thumbnail(file: PreparedFile, px: Int): ImageBitmap? = withContext(io) {
         render(file.file, px, null)?.asImageBitmap()

@@ -22,6 +22,7 @@ export function FileDrop({
   onChosen,
   disabled = false,
   required = false,
+  overlay,
 }: {
   kind: FileKind;
   label: string;
@@ -31,6 +32,11 @@ export function FileDrop({
   disabled?: boolean;
   /** The red star on the label (D503); none while the drop is disabled. */
   required?: boolean;
+  /**
+   * Draws this in the drop area instead of `current`, the "Choose file" button and the hint (the picture with its controls over it). The
+   * owner gets `choose` (opens the Windows file window) and `busy` (a file is being read). A drop on it still replaces the file.
+   */
+  overlay?: (api: { choose: () => void; busy: boolean }) => ReactNode;
 }) {
   const bridge = useBridge();
   const t = useT();
@@ -93,9 +99,9 @@ export function FileDrop({
         {label}
         {required && !disabled ? <RequiredMark /> : null}
       </span>
-      {current ? <div className="filedrop-current">{current}</div> : null}
+      {overlay ? null : current ? <div className="filedrop-current">{current}</div> : null}
       <div
-        className="filedrop-zone"
+        className={overlay ? 'filedrop-frame' : 'filedrop-zone'}
         data-testid="file-drop"
         data-over={over || undefined}
         aria-disabled={disabled || undefined}
@@ -106,10 +112,16 @@ export function FileDrop({
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
       >
-        <Button variant="secondary" onClick={choose} disabled={disabled} busy={busy}>
-          {t('media.chooseFile')}
-        </Button>
-        <span className="filedrop-hint">{t('media.dropHint')}</span>
+        {overlay ? (
+          overlay({ choose, busy })
+        ) : (
+          <>
+            <Button variant="secondary" onClick={choose} disabled={disabled} busy={busy}>
+              {t('media.chooseFile')}
+            </Button>
+            <span className="filedrop-hint">{t('media.dropHint')}</span>
+          </>
+        )}
       </div>
       {firstOnly && !error ? <Banner onDismiss={() => setFirstOnly(false)}>{t('media.firstOnly')}</Banner> : null}
       {error ? <Banner tone="danger">{failureText(error)}</Banner> : null}

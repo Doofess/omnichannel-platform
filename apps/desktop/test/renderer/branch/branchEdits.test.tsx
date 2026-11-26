@@ -525,3 +525,109 @@ describe('branch info dialog', () => {
     expect(saveButton(host).disabled).toBe(true);
   });
 });
+
+describe('branch background controls (S28)', () => {
+  const stored = () => infoWith({ background: ref('bg') });
+  const trash = (host: ParentNode) => host.querySelector<HTMLButtonElement>('button[aria-label="Remove"]');
+  const pencil = (host: ParentNode) => host.querySelector<HTMLButtonElement>('button[aria-label="Edit Background Photo"]');
+  const open = async (info: BranchInfo, handlers: Record<string, Handler> = { saveBranchInfo: () => baseInfo }) => {
+    const m = mount({ kind: 'editInfo' }, info, handlers);
+    await flush();
+    return m;
+  };
+
+  it('a stored background shows a trash and a pencil over it, and no Remove or Choose file button', async () => {
+    const { host } = await open(stored());
+    expect(trash(host)).not.toBeNull();
+    expect(pencil(host)).not.toBeNull();
+    expect(trash(host)!.closest('.be-bg')).not.toBeNull();
+    expect(buttonByText(host, 'Remove')).toBeNull();
+    expect(buttonByText(host, 'Choose file')).toBeNull();
+    expect(host.querySelector('[data-icon="trash"]')).not.toBeNull();
+    expect(host.querySelector('[data-icon="pencil-simple"]')).not.toBeNull();
+  });
+
+  it('with no background the drop area is as before and there are no controls', async () => {
+    const { host } = await open(baseInfo);
+    expect(trash(host)).toBeNull();
+    expect(pencil(host)).toBeNull();
+    expect(buttonByText(host, 'Choose file')).not.toBeNull();
+    expect(host.querySelector('.filedrop-hint')).not.toBeNull();
+  });
+
+  it('the trash sends background_media_id null on Save and uploads nothing', async () => {
+    const { host, call, media } = await open(stored());
+    await click(trash(host));
+    expect(trash(host)).toBeNull();
+    expect(buttonByText(host, 'Choose file')).not.toBeNull();
+    expect(callsOf(call, 'saveBranchInfo')).toHaveLength(0);
+    await click(saveButton(host));
+    await flush();
+    expect(media.upload).not.toHaveBeenCalled();
+    expect((callsOf(call, 'saveBranchInfo')[0]![2] as Record<string, unknown>).background_media_id).toBeNull();
+  });
+
+  it('the pencil opens the file window and the pick replaces the background', async () => {
+    const { host, call, media } = await open(stored());
+    await click(pencil(host));
+    await flush();
+    expect(media.choose).toHaveBeenCalledWith('photo');
+    expect(host.querySelector('img.be-thumb')!.getAttribute('src')).toBe('data:image/jpeg;base64,AA');
+    await click(saveButton(host));
+    await flush();
+    expect(media.upload).toHaveBeenCalledWith('tok-1', 'branch_background', 'manager');
+    expect((callsOf(call, 'saveBranchInfo')[0]![2] as Record<string, unknown>).background_media_id).toBe('media-9');
+  });
+
+  it('a file dropped on the picture still replaces it', async () => {
+    const { host, media } = await open(stored());
+    const zone = host.querySelector('[data-testid="file-drop"]')!;
+    expect(zone.querySelector('.be-bg')).not.toBeNull();
+    const file = new File([new Uint8Array([1, 2])], 'a.jpg', { type: 'image/jpeg' });
+    (file as unknown as { arrayBuffer: () => Promise<ArrayBuffer> }).arrayBuffer = async () => new Uint8Array([1, 2]).buffer;
+    await act(async () => {
+      const event = new Event('drop', { bubbles: true, cancelable: true });
+      (event as unknown as { dataTransfer: unknown }).dataTransfer = { files: [file], types: ['Files'] };
+      zone.dispatchEvent(event);
+    });
+    await flush(6);
+    expect(media.fromBytes).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('img.be-thumb')!.getAttribute('src')).toBe('data:image/jpeg;base64,AA');
+  });
+
+  it('media locked: the picture shows, with no trash or pencil', async () => {
+    const { host } = await open(infoWith({ background: ref('bg'), media_complete: false }));
+    expect(trash(host)).toBeNull();
+    expect(pencil(host)).toBeNull();
+    expect(buttonByText(host, 'Choose file')!.disabled).toBe(true);
+  });
+
+  it('while saving, the trash and pencil are disabled', async () => {
+    const { host, media } = await open(stored());
+    await click(pencil(host));
+    await flush();
+    let release: (v: unknown) => void = () => {};
+    media.upload.mockImplementationOnce(() => new Promise((r) => (release = r)) as never);
+    await click(saveButton(host));
+    expect(trash(host)!.disabled).toBe(true);
+    expect(pencil(host)!.disabled).toBe(true);
+    release({ ok: true, data: { media_id: 'media-9' } });
+    await flush();
+  });
+
+  it('in Hebrew the trash comes first (the start, right side) and the pencil second', async () => {
+    installApi({ saveBranchInfo: () => baseInfo });
+    const w = window as unknown as { desktop: Record<string, unknown> };
+    w.desktop.media = { image: vi.fn(async () => ({ ok: true, data: 'data:image/jpeg;base64,AAA' })), choose: vi.fn(), fromBytes: vi.fn(), upload: vi.fn(), discard: vi.fn() };
+    const host = render(
+      <Providers me={{ language: 'he', form_of_address: null }}>
+        <BranchDialogs action={{ kind: 'editInfo' }} branchId="b1" role="manager" staff={powersOf('manager')} info={stored()} card={null} reload={{ branch: vi.fn(), team: vi.fn(), card: vi.fn() }} close={vi.fn()} />
+      </Providers>,
+    );
+    await flush();
+    expect(document.documentElement.dir).toBe('rtl');
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('.be-bg-controls button')];
+    expect(buttons.map((b) => b.querySelector('svg')!.getAttribute('data-icon'))).toEqual(['trash', 'pencil-simple']);
+  });
+
+});

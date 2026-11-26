@@ -34,8 +34,8 @@ class CropScreenTest {
     private var skipped = 0
     private var backed = 0
 
-    private fun show(shape: CropShape = CropShape.Square) = rule.setOmni(Lang.he) {
-        CropScreen(ImageBitmap(400, 300), shape, { applied += it }, { skipped++ }, { backed++ })
+    private fun show(shape: CropShape = CropShape.Square, skip: (() -> Unit)? = { skipped++ }) = rule.setOmni(Lang.he) {
+        CropScreen(ImageBitmap(400, 300), shape, { applied += it }, skip, { backed++ })
     }
 
     @Test fun `apply with no gesture gives the centred zoom 1 rect`() {
@@ -90,5 +90,14 @@ class CropScreenTest {
         rule.onNodeWithTag("crop-frame").assertExists()
         rule.onNodeWithText(hebrew("crop.title")).assertExists()
         rule.onNodeWithText(hebrew("crop.hint")).assertExists()
+    }
+
+    @Test fun `with no skip action there is no whole-picture button, and Apply and Back still work`() {
+        show(skip = null)
+        rule.onNodeWithTag("crop-skip").assertDoesNotExist()
+        rule.onNodeWithTag("crop-apply").performClick()
+        assertEquals(1, applied.size)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        assertEquals(1, backed)
     }
 }

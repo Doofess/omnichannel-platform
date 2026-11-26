@@ -95,6 +95,38 @@ class RemoteImages(
         return shown
     }
 
+    /**
+     * The stored picture's whole file, for editing it again (the crop screen): the disk cache first, then the network, within
+     * [maxBytes]. Null on any failure, or when what came is not a picture. A kept file that is not a picture is removed and
+     * the picture downloaded again; a download is kept on disk as [load] keeps it (same owner and sign-out rules).
+     */
+    suspend fun bytes(mediaId: String, variant: ImageVariant, url: String): ByteArray? {
+        val started = generation.get()
+        val who = owner()
+        val store = if (who != null) disk else null
+        if (store != null && who != null) {
+            val saved = store.get(who, mediaId, variant)
+            if (saved != null) {
+                if (withContext(io) { isPicture(saved) }) return saved
+                store.remove(who, mediaId, variant)
+            }
+        }
+        val bytes = http.downloadLimited(url, maxBytes) ?: return null
+        if (!withContext(io) { isPicture(bytes) }) return null
+        if (store != null && who != null) {
+            withContext(NonCancellable) {
+                store.put(who, mediaId, variant, bytes) { started == generation.get() && owner() == who }
+            }
+        }
+        return bytes
+    }
+
+    private fun isPicture(bytes: ByteArray): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        return bounds.outWidth > 0 && bounds.outHeight > 0
+    }
+
     /** The session ended while a load was on its way: the picture is returned but never kept for the next account. */
     private fun remember(started: Int, mediaId: String, variant: ImageVariant, entry: Entry): ImageBitmap {
         if (started == generation.get()) synchronized(cache) { if (started == generation.get()) cache.put("$mediaId/$variant", entry) }
