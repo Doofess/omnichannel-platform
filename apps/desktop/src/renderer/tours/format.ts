@@ -7,7 +7,8 @@ import { useT } from '../app/Providers';
 export const firstName = (tour: Pick<Tour, 'guest'>): string | null => tour.guest?.name.trim().split(/\s+/)[0] ?? null;
 
 /**
- * What a tour block says: the label and the first name, or just the label once the guest was erased. The full text
+ * What a tour block says: `short` is the label and the first name, `name` the first name alone (the label once the
+ * guest was erased, so a block is never empty). The full text
  * (`tours.a11y`) is its accessible name and tooltip, so colour is never the only cue.
  */
 export function useTourText() {
@@ -17,6 +18,7 @@ export function useTourText() {
       const time = formatRange(tour.starts_at, tour.ends_at);
       const first = firstName(tour);
       return {
+        name: first || t('tours.label'),
         short: first ? `${t('tours.label')} · ${first}` : t('tours.label'),
         full: tour.guest ? t('tours.a11y', { name: tour.guest.name, time, giver: tour.giver_name }) : t('tours.a11yErased', { time, giver: tour.giver_name }),
         time,

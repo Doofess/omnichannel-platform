@@ -11,7 +11,7 @@ import { useDragMove, type DragGhost } from './useDragMove';
 /** 06:00 to 23:00: the widest regular branch hours (D153). Later and earlier appointments are counted, not drawn. */
 export const START_HOUR = 6;
 export const END_HOUR = 23;
-export const PX_PER_HOUR = 72;
+export const PX_PER_HOUR = 144;
 const HOURS = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i);
 const pad = (n: number) => String(n).padStart(2, '0');
 const FIRST_SLOT = START_HOUR * 60;
@@ -205,7 +205,7 @@ export function TimeGrid({
               ) : null}
               {laned.map((l) =>
                 l.item.kind === 'tour' ? (
-                  <TourBlock key={`tour-${l.item.id}`} laned={l} selected={l.item.id === selectedTourId} onOpen={(id) => onOpenTour?.(id)} />
+                  <TourBlock key={`tour-${l.item.id}`} laned={l} selected={l.item.id === selectedTourId} nameOnly={days.length > 1} onOpen={(id) => onOpenTour?.(id)} />
                 ) : (
                   <AppointmentBlock
                     key={l.item.id}

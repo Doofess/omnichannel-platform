@@ -28,8 +28,8 @@ beforeEach(() => stubMatchMedia(() => false));
 afterEach(cleanup);
 
 describe('staff calendar', () => {
-  it('the hour is 72 px tall, as on Android (D421, D433)', () => {
-    expect(PX_PER_HOUR).toBe(72);
+  it('the hour is 144 px tall, as on Android (D517)', () => {
+    expect(PX_PER_HOUR).toBe(144);
   });
 
   it('the day arrows sit on the accent fill and draw the outline only (D445)', async () => {

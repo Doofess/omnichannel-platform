@@ -51,7 +51,9 @@ describe('tours on the calendar', () => {
     serve({ tours: [tour()] });
     const host = mount();
     await settle();
-    expect(block(host)).not.toBeNull(); // the week view is the default
+    const week = must(block(host), 'week block'); // the week view is the default
+    expect(week.querySelector('.ab-name')?.textContent).toBe('Gal');
+    expect(week.getAttribute('aria-label')).toBe('Tour, Gal Cohen, 10:00–10:10, Rina');
     await chooseView(host, 'day');
     const b = must(block(host), 'day block');
     expect(b.getAttribute('aria-label')).toBe('Tour, Gal Cohen, 10:00–10:10, Rina');
@@ -65,12 +67,27 @@ describe('tours on the calendar', () => {
     expect(host.querySelector('[data-list-row][data-tour="T1"]')).not.toBeNull();
   });
 
+  it('a ten-minute tour is 24 px tall', async () => {
+    serve({ tours: [tour()] });
+    const host = mount();
+    await settle();
+    expect(must(block(host), 'block').style.getPropertyValue('--h')).toBe('24px');
+  });
+
   it('a tour whose guest was erased is just "Tour", with a name that leaves the guest out', async () => {
     serve({ tours: [tour({ guest: null, guest_erased: true, allowed_actions: ['mark'] })] });
     const host = mount();
     await settle();
     const b = must(block(host), 'block');
     expect(b.getAttribute('aria-label')).toBe('Tour, 10:00–10:10, Rina');
+    expect(b.querySelector('.ab-name')?.textContent).toBe('Tour');
+  });
+
+  it('a guest whose name is only spaces shows "Tour" in the week view, never an empty block', async () => {
+    serve({ tours: [tour({ guest: { name: '  ', phone_e164: '+972501234567' } })] });
+    const host = mount();
+    await settle();
+    const b = must(block(host), 'block');
     expect(b.querySelector('.ab-name')?.textContent).toBe('Tour');
   });
 
