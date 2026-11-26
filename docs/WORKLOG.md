@@ -8301,3 +8301,56 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
   - The phone calendar's day cells are about 39 dp on a 360 dp phone, under the 48 dp touch size. Material's calendar is laid out 360 dp wide (seven 48 dp days between 12 dp edges) and the app's pop-up leaves 296 dp, so 48 dp cells need a pop-up as wide as the screen or the app's own calendar: a design choice for the user (ruling 11, and on the hand check's list).
 - Checks on this change before its commit: `typecheck ok`; domain 65 files, 1493 passed and 1 skipped; Windows 119 files, 2023 passed; `bash scripts/android-gate.sh`: `android: tests ok`, 3116 passed, drift, Kotlin models, strings and calendar vectors ok, exit 0. The database and API suites were not run again: nothing they read changed since the run above.
 - The review of the head after this text is recorded in the pull request's comments; this entry cannot name that commit.
+
+## November 26, 2026 — Claude — Typed reasons and notes stay as written and read in their own direction (S11, D519)
+
+**Changed**
+- Windows app: `apps/desktop/src/renderer/requests/RequestCard.tsx` (the reason and the decision note carry `dir="auto"`).
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/requests/RequestViews.kt` (the reason and the note are as wide as the card; test tags `request-reason` and `request-note`).
+- Demo data: `apps/api/src/local-seed/notices.ts` (a free-workout request's reason "חידוש מנוי - אימון מתנה מוצע", a no-charge request's reason "Cancelled at short notice", an approved request's note "Approved"; a rejected request's note is unchanged).
+- Tests: `apps/desktop/test/renderer/requests.test.tsx` (one new test), `apps/android/app/src/test/kotlin/dev/omni/pilot/requests/RequestViewsTest.kt` (two new tests).
+- Docs: `DECISIONS.md` (row D519 and the implementation note "Typed text in English mode (S11)"), `FRONTEND_PLAN.md` (a "Typed text" line in the Requests section), `STATUS.md`, the state table of `docs/superpowers/plans/2026-11-22-changes-slice-2.md` (S11), `FILE_MANIFEST.json`. No plan file: the change is two lines in each app.
+- No string keys, no contract, no migration.
+
+**Decisions**
+- User decisions, 2026-11-26, through AskUserQuestion, recorded in the D519 row: "Keep as typed (Recommended)" for typed text, and "Decide at the hand check (Recommended)" for the parts that follow the device's language.
+- Claude's rulings, to confirm: the eight points of the implementation note in `DECISIONS.md`. The ones with a visible effect: a Hebrew reason or note in the English app starts at the right edge of the card in both apps, and an English one in the Hebrew app at the left; the appointment WhatsApp reminder keeps the staff member's app language; a branch or an appointment type without an English name shows the Hebrew one.
+- Paired (D431): the direction and the edge of the two typed lines are in both apps. The means differ: the Windows app sets `dir="auto"`; the phone app sets no direction, because Compose takes it from the text, and only widens the two lines.
+- The research (`docs/research/SLICE_2_UX_RESEARCH.md`, section S11) said the phone app needs no change. That was half right: the direction was already taken from the text, but a short line was only as wide as its text and stayed at the left edge.
+
+**Verification**
+- Seen failing before the code: the Windows test ("expected null to be 'auto'"), and the phone tests' width check ("Actual width is 12.0.dp, expected 376.0.dp" for a Hebrew reason in the English app, 15.0 dp for an English one in the Hebrew app). The direction part of the phone tests passed before any change; a throwaway test, not committed, measured the same for plain `Text` lines.
+- On the working tree of this change before its commit (everything but this entry), after `npx supabase db reset`: `GATE_ANDROID=1 bash scripts/gate.sh` gave `typecheck ok`; db 98 files, 1914 passed; API 120 files, 2284 passed; domain 65 files, 1493 passed and 1 skipped; Windows 119 files, 2024 passed; hooks 241, 0 failed; `android: tests ok`, 3118 passed, drift, Kotlin models, strings and calendar vectors ok; exit 0.
+- An earlier run of the same gate in this new worktree failed in one Windows file, `test/main/idle.test.ts`: the worktree had no Electron binary yet, two test workers downloaded it at once and one failed to unpack it ("failed to create directory ... locales"). It is not a failure of this change: with the binary in place the Windows suite passed alone (119 files, 2024 passed), and then in the gate above. A new worktree can meet this again on its first Windows run.
+- The phone tests run in Robolectric, whose test font measures text differently from a phone. The tests therefore check the line's box against the card and the paragraph's direction, not pixel positions of letters. How the card looks is for the hand check.
+- The pre-merge review, with the commit it reviewed, is recorded in its comment on the pull request; this entry cannot name it.
+- Nothing was run in a live app or an emulator, and nothing was deployed (slice 2 has one hand check when the whole file is done). No message was sent to any phone.
+
+**Open questions**
+- For the user to confirm: the eight rulings above. Still open from earlier entries: the fifteen rulings of the D518 note and its three Hebrew texts, the ten rulings of the D517 note, the sixteen rulings of the S07 note and its Hebrew draft, the readings of D516, the 31 rulings of the D512 note, the Hebrew drafts of S06 and the hatch the reviewer offered for tour blocks in the phone app.
+- For the hand check, in English mode on a Hebrew phone and a Hebrew Windows: the requests list with Hebrew and English reasons and notes, in both app languages; the Android photo picker, permission and share windows and the notification category name; the Windows calendars that open from date and time fields. Only what really shows Hebrew there is changed (D519). The demo rows of a local database keep the old text until it is reset and seeded again.
+- The research file `docs/research/SLICE_2_UX_RESEARCH.md` is still untracked in the main checkout.
+
+**Next action**
+- S12 and the rest of the slice file (AskUserQuestion per item), then the queued D508 and the queued split of first and last name in both languages, then one hand check of the whole file.
+
+**Commit or PR**
+- Branch `worktree-s11-typed-text`; the commit that carries this text; the pull request is opened from this branch.
+
+**Follow-up to this entry: the pre-merge review of PR #208 (2026-11-26)**
+- Round 1 (head `88c23fe0`, four nits, nothing important). Changed in the commit that carries this text:
+  - The reviewer expected a Hebrew reason that starts with a number ("2 אימונים נוספים") to start at the left edge in the phone app and at the right in the Windows app. It does not: Compose goes by the first letter, as `dir="auto"` does (its documentation: "the first strong directional character"). A new phone test states it for a reason that starts with a number and a note that starts with a bracket; it passed without a code change. What does differ is a line with no letter at all, now ruling 9 of the note under D519 (nine rulings; this entry's "eight" is from before).
+  - The Windows test checks the `dir` attribute only, because jsdom lays nothing out; a comment on the test now says so. No end-to-end test was added for it.
+- Round 1, not changed:
+  - The phone tests take the card's inner width as the card's width less 24 dp. The reviewer proposes a tag on the inner column instead. The 12 dp padding is set in `RequestCard` itself, a few lines above the two typed lines (`RequestViews.kt`, the `Column` under `OmniCard`), `OmniCard` is a `Box` that adds no inset, the test's helper names the 12 dp, and a failure prints both widths. A tag on a layout column only for this was not added.
+  - The demo rows are inserted with "on conflict (id) do nothing", so a database seeded before this change keeps the old texts. The seed leaves every existing row alone on purpose, since a hand check may have decided a request with its own note; this entry's hand-check line already says that the rows change only after a reset and a new seed, and the local database was reset by this change's gate. A staging database seeded earlier keeps the old demo texts until it is seeded afresh.
+- Checks on this change before its commit: the Windows suite, 119 files, 2024 passed; `bash scripts/android-gate.sh`: `android: tests ok`, 3119 passed, drift, Kotlin models, strings and calendar vectors ok, exit 0. The type check and the database, API and domain suites were not run again: the change is one phone test, one comment in a Windows test and these docs.
+- The review of the head after this text is recorded in the pull request's comments; this entry cannot name that commit.
+- Round 2 (head `6c02ed58`, four nits). Changed in the commit that carries this text:
+  - The demo notice about the approved no-charge request still carried the note "אושר" while the request itself now says "Approved" (`apps/api/src/local-seed/notices.ts`, the `credit_request_approved` notice). The notice says "Approved" too. The rejected pair already matched.
+- Round 2, not changed:
+  - The reviewer reads "אימון מתנה" in the demo reason as slice item S12 done early. It is not: the option the user chose for S11 names it ("and says אימון מתנה, not אימון חינם", in the D519 row), `.claude/rules/strings.md` has had it as the fixed term since 2026-11-03, and no source file holds "חינם" any more (searched in `.ts`, `.tsx`, `.kt`, `.sql` and `.mjs` files). S12 is still open for the rest of its row.
+  - The phone tests' 24 dp: the same point as in round 1, and the same answer.
+  - A line with no letter: the reviewer proposes `TextDirection.Content` on the phone to make the choice explicit. By Compose's documentation `Content` also falls back to the layout's direction when a text has no letter, so it would change nothing and the difference from the Windows app would stay. It stays as ruling 9 records it.
+- Checks on this change before its commit, after `npx supabase db reset`: `bash scripts/gate.sh` gave `typecheck ok`; db 98 files, 1914 passed; API 120 files, 2284 passed; domain 65 files, 1493 passed and 1 skipped; Windows 119 files, 2024 passed; hooks 241, 0 failed; exit 0. The phone app's gate was not run again: nothing under `apps/android`, the strings or the contract changed since its run in round 1.
+- The review of the head after this text is recorded in the pull request's comments; this entry cannot name that commit.

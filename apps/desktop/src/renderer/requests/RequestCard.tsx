@@ -53,10 +53,17 @@ export function RequestCard({
       </header>
       <p className="rq-member">{couples ? `${request.member.display_name} + ${request.partner!.display_name}` : request.member.display_name}</p>
       {request.appointment ? <p className="rq-meta">{t('requests.session', { when: formatWhen(request.appointment.starts_at, lang) })}</p> : null}
-      <p className="rq-reason">{request.reason}</p>
+      {/* Typed text stays as written (S11, D519): the line takes its direction from its own text, as a tour's cancel note does. */}
+      <p className="rq-reason" dir="auto">
+        {request.reason}
+      </p>
       <p className="rq-meta">{t('requests.by', { name: request.requested_by.display_name })}</p>
       {request.decided_by ? <p className="rq-meta">{t('requests.decidedBy', { name: request.decided_by.display_name })}</p> : null}
-      {request.decision_note ? <p className="rq-note">{request.decision_note}</p> : null}
+      {request.decision_note ? (
+        <p className="rq-note" dir="auto">
+          {request.decision_note}
+        </p>
+      ) : null}
       {mine || decide || withdraw ? (
         <footer className="rq-actions">
           {mine ? <span className="rq-mine">{t('requests.mine')}</span> : null}
