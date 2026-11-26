@@ -62,7 +62,7 @@ describe('standing notices', () => {
   });
   it('copy_is_exact', () => {
     const en = render('standing_occurrence_skipped', { member_name: 'Avi', starts_at: T, reason: 'NO_CREDIT' }, EN);
-    expect(en.title).toBe('Standing session not booked');
+    expect(en.title).toBe('Standing Session Not Booked');
     expect(en.body).toBe("Avi's session on Tuesday 10/11 at 08:05 wasn't booked: no sessions left on the package. You can book another time from your availability.");
     const he = render('standing_occurrence_outside_hours', { member_name: 'Avi', starts_at: T }, { language: 'he', form: 'slash' });
     expect(he.body).toBe('האימון של Avi ביום שלישי 10/11 בשעה 08:05 נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום. הזז/י או בטל/י אותו.');
@@ -76,7 +76,7 @@ describe('assignment notices (D124)', () => {
     expect(call('trainee_assigned_to_you', he('masculine'), a, 'masculine')).toEqual({ title: 'מתאמן חדש', body: 'Avi שובץ אליך לאימונים אישיים.' });
     expect(call('trainee_assigned_to_you', he('masculine'), a, 'feminine')).toEqual({ title: 'מתאמנת חדשה', body: 'Avi שובצה אליך לאימונים אישיים.' });
     expect(call('trainee_assigned_to_you', he('masculine'), a, 'slash')).toEqual({ title: 'מתאמן/ת חדש/ה', body: 'Avi שובץ/ה אליך לאימונים אישיים.' });
-    expect(call('trainee_assigned_to_you', EN, a)).toEqual({ title: 'New trainee', body: 'Avi is now assigned to you for personal training.' });
+    expect(call('trainee_assigned_to_you', EN, a)).toEqual({ title: 'New Trainee', body: 'Avi is now assigned to you for personal training.' });
   });
   it('trainee_reassigned_from_you_copy_is_exact_in_three_forms_and_en', () => {
     const a = ARGS.trainee_reassigned_from_you;
@@ -85,7 +85,7 @@ describe('assignment notices (D124)', () => {
     expect(call('trainee_reassigned_from_you', he('feminine'), a, 'feminine')).toEqual({ title: 'שינוי מאמן', body: `Avi עברה להתאמן אצל Noa. ${tail}` });
     expect(call('trainee_reassigned_from_you', he('feminine'), a, 'slash')).toEqual({ title: 'שינוי מאמן', body: `Avi עבר/ה להתאמן אצל Noa. ${tail}` });
     expect(call('trainee_reassigned_from_you', EN, a)).toEqual({
-      title: 'Trainee reassigned',
+      title: 'Trainee Reassigned',
       body: 'Avi now trains with Noa. Sessions already booked with you stay until changed.',
     });
   });
@@ -218,7 +218,7 @@ describe('render', () => {
       expect(new Set(bodies).size).toBe(4);
     }
     const reversed = call('appointment_cancelled', EN, { ...ARGS.appointment_cancelled, credit_outcome: 'override_reversed' });
-    expect(reversed.body).toContain('no workout was returned');
+    expect(reversed.body).toContain('no session credit was returned');
     expect(() => call('appointment_cancelled', EN, { ...ARGS.appointment_cancelled, credit_outcome: 'bogus' })).toThrow();
   });
 
@@ -262,8 +262,8 @@ describe('render', () => {
     expect(call('couples_booked_by_partner', he, a, 'feminine').body).toBe('Dana קבעה אימון זוגי ב-10/11 בשעה 08:05.');
     expect(call('couples_booked_by_partner', he, a, 'slash').body).toBe('Dana קבע/ה אימון זוגי ב-10/11 בשעה 08:05.');
     expect(call('couples_booked_by_partner', EN, a)).toEqual({
-      title: 'Couples workout booked',
-      body: 'Dana booked a couples workout for you both on 10/11 at 08:05.',
+      title: 'Couples Session Booked',
+      body: 'Dana booked a couples session for you both on 10/11 at 08:05.',
     });
   });
 
@@ -271,7 +271,7 @@ describe('render', () => {
     const he: Locale = { language: 'he', form: 'feminine' };
     expect(call('couples_workouts_low', he, { usable: 1 }).body).toBe('נשאר אימון אחד בחבילה הזוגית. כדאי שתחדשי אותה בקרוב.');
     expect(call('couples_workouts_low', he, { usable: 0 }).body).toBe('לא נשארו אימונים בחבילה הזוגית. כדי להמשיך להתאמן, פני למזכירות.');
-    expect(call('couples_workouts_low', EN, { usable: 1 }).body).toMatch(/1 workout.*couples/);
+    expect(call('couples_workouts_low', EN, { usable: 1 }).body).toMatch(/1 session.*couples/);
     expect(call('couples_workouts_low', EN, { usable: 0 }).title).not.toEqual(call('couples_workouts_low', EN, { usable: 1 }).title);
   });
 
@@ -283,7 +283,7 @@ describe('render', () => {
   });
 
   it('credit_low_counts_workouts_left', () => {
-    expect(call('credit_low_1', EN).body).toMatch(/1 workout\b/);
+    expect(call('credit_low_1', EN).body).toMatch(/1 session\b/);
     expect(call('credit_low_0', EN).title).not.toEqual(call('credit_low_1', EN).title);
   });
 
@@ -493,8 +493,8 @@ describe('credit request notices (plan 32)', () => {
     expect(call('credit_request_approved', he).body).toContain('אימון מתנה');
     expect(call('credit_request_approved', he).body).toContain('ok');
     expect(call('credit_request_rejected', he).body).toContain('החזרת אימון');
-    expect(call('credit_request_rejected', EN).body).toBe('Your workout return request for Avi was rejected.');
-    expect(call('credit_request_approved', EN).body).toBe('Your free workout request for Avi was approved. Note: ok');
+    expect(call('credit_request_rejected', EN).body).toBe('Your session credit return request for Avi was rejected.');
+    expect(call('credit_request_approved', EN).body).toBe('Your free session request for Avi was approved. Note: ok');
   });
   it('the_start_is_shown_in_israel_time', () => {
     expect(call('credit_request_no_charge', EN).body).toContain('10/11 at 08:05');

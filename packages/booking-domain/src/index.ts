@@ -20,3 +20,4 @@ export * from './profile.js';
 export * from './colours.js';
 export * from './tours.js';
 export * from './image-scan.js';
+export * from './title-case.js';

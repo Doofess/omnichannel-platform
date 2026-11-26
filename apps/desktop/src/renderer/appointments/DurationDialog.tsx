@@ -103,7 +103,7 @@ function DurationForm({ branchId, role, appt, onDone, onConflict, onClose }: Omi
     <>
       <Dialog
         open
-        title={t('duration.action')}
+        title={t('duration.title')}
         onClose={onClose}
         closeDisabled={pending}
         actions={

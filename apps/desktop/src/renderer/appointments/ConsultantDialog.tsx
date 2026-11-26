@@ -100,7 +100,7 @@ export function ConsultantDialog({
   return (
     <Dialog
       open={open}
-      title={t(member.assigned_consultant === null ? 'booking.chooseConsultant' : 'consultant.action')}
+      title={t(member.assigned_consultant === null ? 'consultant.chooseTitle' : 'consultant.changeTitle')}
       onClose={close}
       closeDisabled={pending}
       actions={

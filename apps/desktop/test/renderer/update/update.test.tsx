@@ -140,7 +140,7 @@ describe('start-up and required screens', () => {
     expect(icon(first.host)).toBeNull();
     cleanup();
     const second = await mount(status({ kind: 'available', version: '0.2.0' }, { required: true }));
-    expect(second.host.textContent).toContain('Update required');
+    expect(second.host.textContent).toContain('Update Required');
     expect(icon(second.host)).toBeNull();
     cleanup();
     const third = await mount(status({ kind: 'available', version: '0.2.0' }));
@@ -159,24 +159,24 @@ describe('start-up and required screens', () => {
   it('startup_pending_shows_the_updating_screen_not_sign_in', async () => {
     const pending = status({ kind: 'downloading', version: '0.2.0', percent: 10 }, { startup: 'pending' });
     const { host, fake } = await mount(pending);
-    expect(host.textContent).toContain('Updating the app');
+    expect(host.textContent).toContain('Updating the App');
     expect(host.querySelector('progress')?.getAttribute('value')).toBe('10');
     expect(host.querySelector('input')).toBeNull();
     await act(async () => fake.push(status({ kind: 'none' }, { startup: 'done' })));
-    expect(host.textContent).not.toContain('Updating the app');
+    expect(host.textContent).not.toContain('Updating the App');
     expect(host.querySelector('input')).not.toBeNull();
   });
 
   it('startup_stays_up_while_installing', async () => {
     const installing = status({ kind: 'installing', version: '0.2.0' }, { startup: 'pending' });
     const { host } = await mount(installing, installing);
-    expect(host.textContent).toContain('Updating the app');
+    expect(host.textContent).toContain('Updating the App');
     expect(host.textContent).toContain('Installing the update…');
   });
 
   it('required_replaces_the_app_with_update_required', async () => {
     const { host, fake } = await mount(status({ kind: 'available', version: '0.2.0' }, { required: true }));
-    expect(host.textContent).toContain('Update required');
+    expect(host.textContent).toContain('Update Required');
     expect(host.textContent).toContain('This version is no longer supported.');
     expect(host.querySelector('input')).toBeNull();
     await click(buttonByText(host, 'Update and restart'));

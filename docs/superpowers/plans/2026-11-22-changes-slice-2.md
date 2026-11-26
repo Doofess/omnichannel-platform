@@ -39,8 +39,8 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S09 | Weekly grid: taller hours so tours are not thin lines | built (D517, plan `2026-11-26-taller-hours.md`): 144 dp an hour in Week and Day in both apps, no icon on tours; the hand check waits for the end of the file |
 | S10 | Sales: "from" and "to" date pickers on one row instead of previous/next month | built (D518, plan `2026-11-26-sales-date-range.md`): From and To date fields on one row in both apps, a calendar window in the phone app, a month cut by the range says its days; the hand check waits for the end of the file |
 | S11 | English mode: Hebrew left in elements that are not names | built (D519): typed reasons and notes stay as written and take their own direction in both apps; the demo data is in both languages; the device-language parts (Android system windows, Windows date calendars) are decided at the hand check, which waits for the end of the file |
-| S12 | "Workout" becomes "Session" everywhere; "חינם" becomes "מתנה" (the #48 copy question) | open |
-| S13 | Title Case in every title | open (research: Material uses sentence case; ask) |
+| S12 | "Workout" becomes "Session" everywhere; "חינם" becomes "מתנה" (the #48 copy question) | built (D520): English copy says "session" in the catalog, the errors and the notices ("Free session"; "session credit" where one is returned); Hebrew already said "אימון מתנה" |
+| S13 | Title Case in every title | built (D521): titles and headings in Title Case by Apple's rule in both apps and the notices; buttons, labels and messages stay; sentence and question titles stay as written |
 | S14 | Manager home: shorter request cards, round ✓ / ✗ | open |
 | S15 | Saving the branch edit screen returns to the branch page | open |
 | S16 | Phone fields accept 05X-XXX-XXXX as well as +972 | open |

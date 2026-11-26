@@ -116,7 +116,7 @@ fun AppointmentDetailScreen(
     }
     if (loaded != null && extras.choosing && loaded.partner_member_id != null) {
         val language = ctx.lang.name
-        OmniDialog(title = str(K.APPOINTMENTS_REMINDER), onDismiss = vm::dismissChoosing, testTag = "reminder-dialog") {
+        OmniDialog(title = str(K.APPOINTMENTS_REMINDER_TITLE), onDismiss = vm::dismissChoosing, testTag = "reminder-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(str(K.APPOINTMENTS_REMINDER_WHO), color = LocalOmniColors.current.text)
                 WhatsAppButton(

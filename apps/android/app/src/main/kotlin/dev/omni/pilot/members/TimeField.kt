@@ -83,7 +83,7 @@ fun TimeField(value: String?, onPick: (String) -> Unit, label: String, testTag: 
         }
     }
     if (open) {
-        OmniDialog(title = str(K.STANDING_START_TIME), onDismiss = { open = false }, testTag = "time-dialog") {
+        OmniDialog(title = str(K.STANDING_START_TIME_TITLE), onDismiss = { open = false }, testTag = "time-dialog") {
             val density = LocalDensity.current
             val optionPx = with(density) { OPTION_HEIGHT.roundToPx() }
             val maxScroll = (Standing.GRID.size * optionPx - with(density) { LIST_HEIGHT.roundToPx() }).coerceAtLeast(0)

@@ -8354,3 +8354,43 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
   - A line with no letter: the reviewer proposes `TextDirection.Content` on the phone to make the choice explicit. By Compose's documentation `Content` also falls back to the layout's direction when a text has no letter, so it would change nothing and the difference from the Windows app would stay. It stays as ruling 9 records it.
 - Checks on this change before its commit, after `npx supabase db reset`: `bash scripts/gate.sh` gave `typecheck ok`; db 98 files, 1914 passed; API 120 files, 2284 passed; domain 65 files, 1493 passed and 1 skipped; Windows 119 files, 2024 passed; hooks 241, 0 failed; exit 0. The phone app's gate was not run again: nothing under `apps/android`, the strings or the contract changed since its run in round 1.
 - The review of the head after this text is recorded in the pull request's comments; this entry cannot name that commit.
+
+## November 26, 2026 — Claude — English says "session", and English titles are in Title Case (S12, S13, D520, D521)
+
+**Changed**
+- Rule: `packages/booking-domain/src/title-case.ts` (`titleCase`, exported from the package) with `test/title-case.test.ts`.
+- Strings: `packages/strings/src/catalog.en.ts` (workout to session; titles in Title Case; 28 new title keys and 2 new button keys), `catalog.he.ts` (the 30 new keys with the Hebrew of the key each was split from; no existing Hebrew line changed), `errors.ts` (English only), the regenerated phone lookup `apps/android/app/src/main/kotlin/dev/omni/pilot/strings/Generated.kt`.
+- Notices: `packages/booking-domain/src/messages.ts` (English titles and bodies).
+- Server texts: `apps/api/src/booking/cancel.ts`, `credit-requests/decide.ts`, `standing/series.ts` (four validation messages); demo data `apps/api/src/local-seed/write.ts` (three appointment type names).
+- Windows app, title call sites moved to the title keys (20 files under `apps/desktop/src/renderer`): the appointment windows (`CancelDialog`, `ConsultantDialog`, `DurationDialog`, `RescheduleDialog`), `auth/PhoneSignIn`, `branch/LocationDialog`, `desk/DeskPage`, the member windows (`AddPackageDialog`, `ExtendExpiryDialog`, `FreeWorkoutDialog`, `LinkPartnerDialog`, `MemberPane`, `PurchaseHistoryDialog`, `ReassignDialog`, `SeriesDialog`, `UnlinkDialog`), `staff/SessionsRevokeDialog`, `staff/StaffWindow`, `tours/CancelTourDialog`, `tours/TourDialog`.
+- Phone app, the same (26 files under `apps/android/app/src/main/kotlin/dev/omni/pilot`): `accounts/SessionsRevokeDialog`, `appointments/detail` (`AppointmentDetailScreen`, `CancelDialog`, `DurationDialog`, `MoveScreen`, `MoveViewModel`: `MoveMode` now holds a title key and a button key), `appointments/member/SelfBookingScreen`, `appointments/staff/BookingScreen`, `branch/BranchPage`, `branch/edit` (`CertificateAddScreen`, `LocationEditScreen`), `home/HomeScreen`, `members` (`AddPackageDialog`, `ConsultantModel`, `ExtendExpiryDialog`, `FreeWorkoutDialog`, `LinkPartnerScreen`, `MemberPageScreen`, `PurchaseHistoryScreen`, `ReassignDialog`, `TimeField`, `UnlinkDialog`), `onboarding/PhoneScreen`, `staff/StaffViews`, `tours` (`TourBookScreen`, `TourDetailScreen`).
+- Tests: new `packages/strings/test/titles.ts` and `titles.test.ts`, new `packages/booking-domain/test/notice-titles.test.ts`; a new "English wording (S12)" group in `packages/strings/test/strings.test.ts`; English expectations in `packages/booking-domain/test` (`messages`, `tours`), in 34 files under `apps/desktop/test/renderer` and in three phone test classes (`LocationEditScreenTest`, `StringsTest`, `FeedbackTest`).
+- Docs: `DECISIONS.md` (rows D520 and D521, the implementation notes "Session in English (S12)" and "Title Case (S13)", and a correction to ruling 4 of the D519 note), `FRONTEND_PLAN.md` (a section "English wording and letter case"), `STATUS.md`, the state table of `docs/superpowers/plans/2026-11-22-changes-slice-2.md` (S12 and S13 built), `.claude/rules/strings.md` (two lines), the plan `docs/superpowers/plans/2026-11-26-session-and-title-case.md`, `FILE_MANIFEST.json`.
+- No contract change, no migration, no layout or style change.
+
+**Decisions**
+- User decisions, 2026-11-26, through AskUserQuestion, recorded in the D520 and D521 rows: "Free session (Recommended)"; "Standard Title Case (Recommended)"; "Titles and headings (Recommended)"; "Keep as sentences (Recommended)".
+- Claude's rulings, to confirm: the seven points of the note "Session in English (S12)" and the twelve of "Title Case (S13)" in `DECISIONS.md`. The ones with the most visible effect: a button that opens a window keeps sentence case while the window's title is Title Case ("Add a package" opens "Add a Package"); "session credit" where a credit is returned or missing; the names of package kinds and request kinds are Title Case wherever they show; the revoked sign-in text is "You were signed out. Please sign in again."; three notice lines say "reception" where they said "front desk".
+- Different from the plan: the plan moved the Windows move and hand-off window's title to the title key, and that window's main button draws the same text. The button now has the button key ("Move appointment", "Hand off to another trainer"), as on the phone.
+- The research (`docs/research/SLICE_2_UX_RESEARCH.md`, section S13) expected no code change. Thirty texts were both a button and a window title, so the call sites of the titles changed in both apps.
+- Paired (D431): every split key is used the same way in both apps where the same window exists. Not paired, because the other app has no such place: the phone's Home cards and its time window title ("Start Time") have no Windows twin; the Windows "Add a Standing Time" window title has no phone twin (the phone's form has another title); the phone's tour cancel window is titled with a question, which stays a sentence, while the Windows one is titled "Cancel Tour".
+
+**Verification**
+- Seen failing before the fixes: the Windows suite with the new texts and the old expectations, 326 tests in 38 files, each on a changed English text; three phone tests ("expected:<Sign [i]n> but was:<Sign [I]n>", "Couples workouts left: 4" not found, and a count of the old location key's text). The 297 changed lines of the Windows tests differ from the old ones only inside quoted text (checked by script); no Hebrew expectation changed.
+- On the working tree of this change before its commit (everything but this entry), after `npx supabase db reset`: `GATE_ANDROID=1 bash scripts/gate.sh` gave `typecheck ok`; db 98 files, 1914 passed; API 120 files, 2284 passed; domain 68 files, 1564 passed, 1 skipped; Windows 119 files, 2024 passed; `android: tests ok`, 3119 passed, drift, Kotlin models, strings and calendar vectors ok; exit 0.
+- `apps/desktop/e2e` holds none of the changed texts; it was not run.
+- The two source scans that keep a non-title key out of a `title` see one-line forms only.
+- The pre-merge review, with the commit it reviewed, is recorded in its comment on the pull request; this entry cannot name it.
+- Nothing was run in a live app or an emulator, and nothing was deployed (slice 2 has one hand check when the whole file is done). No message was sent to any phone.
+
+**Open questions**
+- For the user to confirm: the nineteen rulings above. Still open from earlier entries: the nine rulings of the D519 note, the fifteen of the D518 note and its three Hebrew texts, the ten of the D517 note, the sixteen of S07 and its Hebrew draft, the D516 readings, the 31 of D512, the S06 Hebrew drafts, and the offered hatch on the phone's tour blocks.
+- For the hand check, in English mode in both apps: titles in Title Case and buttons in sentence case throughout, the "session" wording, and the notices.
+- A database seeded before this change keeps the old demo type names ("Personal training"); the seed leaves existing rows alone.
+- The research file `docs/research/SLICE_2_UX_RESEARCH.md` is still untracked in the main checkout.
+
+**Next action**
+- S14 and the rest of the slice file (AskUserQuestion per item), then the queued D508 and the queued split of first and last name in both languages, then one hand check of the whole file.
+
+**Commit or PR**
+- Branch `worktree-s12-session-title-case`: `5ef4a517` (the rule and the plan) and the commit that carries this text; the pull request is opened from this branch.

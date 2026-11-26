@@ -99,7 +99,7 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
       <Dialog
         open
         size="wide"
-        title={t('branchEdit.location')}
+        title={t('branchEdit.locationTitle')}
         onClose={close}
         closeDisabled={pending}
         actions={
@@ -167,7 +167,7 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
       </Dialog>
       <ConfirmDialog
         open={removing}
-        title={t('branch.location.remove')}
+        title={t('branch.location.removeTitle')}
         body={t('branch.location.removeConfirm')}
         confirmLabel={t('branch.location.remove')}
         tone="danger"

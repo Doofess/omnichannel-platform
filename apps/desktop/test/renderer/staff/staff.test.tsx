@@ -784,7 +784,7 @@ describe('moving a client to staff (D500)', () => {
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
     const m = dialog(host);
-    expect(m.textContent).toContain('5 workouts are frozen');
+    expect(m.textContent).toContain('5 sessions are frozen');
     expect(m.textContent).not.toContain('Confirm to move it to staff.');
     expect(calls(call, 'createStaff')).toHaveLength(1);
     expect(calls(call, 'createStaff')[0]![2]).not.toHaveProperty('move_client');
@@ -866,7 +866,7 @@ describe('moving a client to staff (D500)', () => {
     await readyOpen(host);
     await click(sw(host));
     await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
-    expect(dialog(host).textContent).toContain('5 workouts are frozen');
+    expect(dialog(host).textContent).toContain('5 sessions are frozen');
     expect(host.textContent).not.toContain('Confirm to move it to staff.');
     await press(dialog(host), 'Move to staff');
     await vi.waitFor(() => expect(calls(call, 'setStaffAccess')).toHaveLength(2));
@@ -882,7 +882,7 @@ describe('moving a client to staff (D500)', () => {
     await readyOpen(host);
     await click(sw(host));
     await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
-    expect(dialog(host).textContent).toContain('1 workout is frozen');
+    expect(dialog(host).textContent).toContain('1 session is frozen');
     expect(dialog(host).textContent).not.toContain('1 workouts');
   });
 

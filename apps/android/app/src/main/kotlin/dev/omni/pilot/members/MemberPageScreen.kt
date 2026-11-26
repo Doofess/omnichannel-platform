@@ -118,7 +118,7 @@ fun MemberPageScreen(
             AccountSection(gates, onRevoke = vm::openRevokeSessions, onRecover = vm::openRecovery)
             UpcomingSection(state.upcoming, onOpenAppointment)
             if (gates.canBook) {
-                OmniButton(str(K.APPOINTMENTS_BOOK_TITLE), onClick = onBook, modifier = Modifier.testTag("member-book"))
+                OmniButton(str(K.APPOINTMENTS_BOOK_ACTION), onClick = onBook, modifier = Modifier.testTag("member-book"))
             }
         }
         // Outside the branches above: a refresh that fails must not tear down an open window or what was typed in it.

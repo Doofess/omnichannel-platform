@@ -35,8 +35,8 @@ describe.each(['vice_manager', 'fitness_manager'] as const)('a %s on the member 
     const { host } = mountStanding(role, { own: 'S9', handlers });
     await vi.waitFor(() => expect(buttonByText(host.querySelector('[data-testid="section-standing"]') ?? host, 'Add a standing time')).not.toBeNull());
     await click(must(buttonByText(host.querySelector('[data-testid="section-standing"]')!, 'Add a standing time'), 'add'));
-    await vi.waitFor(() => expect(dialogOf(host, 'Add a standing time')).not.toBeNull());
-    expect(dialogOf(host, 'Add a standing time')!.textContent).toContain('A manager must give a reason.');
+    await vi.waitFor(() => expect(dialogOf(host, 'Add a Standing Time')).not.toBeNull());
+    expect(dialogOf(host, 'Add a Standing Time')!.textContent).toContain('A manager must give a reason.');
   });
 });
 
@@ -54,8 +54,8 @@ describe('the other roles keep their scope', () => {
     const { host } = mountStanding('trainer', { own: 'S1', handlers });
     await vi.waitFor(() => expect(host.querySelector('[data-testid="section-standing"]')).not.toBeNull());
     await click(must(buttonByText(host.querySelector('[data-testid="section-standing"]')!, 'Add a standing time'), 'add'));
-    await vi.waitFor(() => expect(dialogOf(host, 'Add a standing time')).not.toBeNull());
-    expect(dialogOf(host, 'Add a standing time')!.textContent).not.toContain('A manager must give a reason.');
+    await vi.waitFor(() => expect(dialogOf(host, 'Add a Standing Time')).not.toBeNull());
+    expect(dialogOf(host, 'Add a Standing Time')!.textContent).not.toContain('A manager must give a reason.');
   });
 });
 

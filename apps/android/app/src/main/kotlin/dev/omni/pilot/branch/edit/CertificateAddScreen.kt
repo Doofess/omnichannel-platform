@@ -67,7 +67,7 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
     val draft = state.certificateDraft
     val prepared = draft?.prepared
     Box(Modifier.testTag("cert-add-screen")) {
-        Screen(title = str(K.CERTIFICATE_ADD), icon = AppIcons.Certificate) {
+        Screen(title = str(K.CERTIFICATE_ADD_TITLE), icon = AppIcons.Certificate) {
             state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("cert-add-error")) }
 
             Text(str(K.CERTIFICATE_FROM_PHOTO), style = MaterialTheme.typography.titleMedium, color = c.text)

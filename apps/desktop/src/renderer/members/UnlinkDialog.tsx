@@ -94,7 +94,7 @@ export function UnlinkDialog({ branchId, role, member, onConflict, onDone, onClo
   return (
     <Dialog
       open
-      title={t('unlink.action')}
+      title={t('unlink.title')}
       onClose={close}
       closeDisabled={pending}
       actions={

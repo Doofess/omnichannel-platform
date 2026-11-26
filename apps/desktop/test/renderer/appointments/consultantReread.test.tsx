@@ -35,7 +35,7 @@ function mount(handlers: Record<string, Handler>) {
   return { host, call };
 }
 async function fill(host: ParentNode) {
-  const d = must(dialogOf(host, 'Change assigned consultant'), 'dialog');
+  const d = must(dialogOf(host, 'Change Assigned Consultant'), 'dialog');
   await click(must(d.querySelector('[data-consultant="C9"]'), 'chip'));
   await typeArea(d.querySelector('textarea'), 'moved');
   return d;
@@ -49,7 +49,7 @@ describe('consultant dialog required marks', () => {
         <ConsultantDialog open branchId="b1" role="manager" member={member({ id: 'M1', assigned_consultant: null })} providers={PROVIDERS} onClose={() => {}} onDone={() => {}} />
       </Providers>,
     );
-    const d = must(dialogOf(host, 'Choose a consultant'), 'dialog');
+    const d = must(dialogOf(host, 'Choose a Consultant'), 'dialog');
     expect(must(d.querySelector('.appt-lead'), 'lead').querySelector('.field-required')).not.toBeNull();
     expectStarred(must(d.querySelector('textarea'), 'reason'));
   });
@@ -113,12 +113,12 @@ describe('consultant dialog title', () => {
 
   it('says choose for a member without a consultant', () => {
     const host = titled(null);
-    expect(dialogOf(host, 'Choose a consultant')).not.toBeNull();
-    expect(dialogOf(host, 'Change assigned consultant')).toBeNull();
+    expect(dialogOf(host, 'Choose a Consultant')).not.toBeNull();
+    expect(dialogOf(host, 'Change Assigned Consultant')).toBeNull();
   });
 
   it('says change for a member who has one', () => {
     const host = titled({ staff_id: 'C1', display_name: 'Noa Consultant' });
-    expect(dialogOf(host, 'Change assigned consultant')).not.toBeNull();
+    expect(dialogOf(host, 'Change Assigned Consultant')).not.toBeNull();
   });
 });

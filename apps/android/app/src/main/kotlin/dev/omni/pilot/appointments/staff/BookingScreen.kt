@@ -248,7 +248,7 @@ private fun Times(vm: BookingViewModel, state: BookingState, scope: CoroutineSco
             TimeChips(starts, state.chosen?.starts_at, onSelect = vm::choose, showDraft = true)
         }
         if (state.chosen != null) {
-            OmniButton(str(K.APPOINTMENTS_BOOK_TITLE), onClick = vm::openConfirm, enabled = state.member != null, modifier = Modifier.testTag("book-open"))
+            OmniButton(str(K.APPOINTMENTS_BOOK_ACTION), onClick = vm::openConfirm, enabled = state.member != null, modifier = Modifier.testTag("book-open"))
         }
     }
 }

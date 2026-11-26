@@ -309,7 +309,7 @@ describe('book dialog', () => {
       await pickMember(host);
       await confirmBook(host);
       const form = must(dialogOf(host), 'book dialog');
-      expect(form.textContent).toContain('No workouts left');
+      expect(form.textContent).toContain('No sessions left');
       expect(buttonByText(form, 'Book without a package workout')).toBeNull();
       expect(bookCalls(call)).toHaveLength(1);
       expect(JSON.stringify(bookCalls(call)[0]![2])).not.toContain('credit_override');
@@ -350,7 +350,7 @@ describe('book dialog', () => {
     expect(valueOf(d, 'book-staff')).toBe('C1');
     await click(must(d.querySelector('[data-time]'), 'a free time'));
     await confirmBook(host);
-    const o = must(dialogOf(host, 'Not the regular consultant'), 'other consultant dialog');
+    const o = must(dialogOf(host, 'Not the Regular Consultant'), 'other consultant dialog');
     expect(o.textContent).toContain('Eli C');
     expect(o.textContent).toContain('Noa Consultant');
     await click(must(buttonByText(o, 'Book anyway'), 'confirm'));

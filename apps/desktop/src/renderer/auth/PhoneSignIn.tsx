@@ -176,7 +176,7 @@ export function PhoneSignIn({
         ) : null}
         <div className="auth-actions">
           <Button variant="primary" type="submit" busy={pending} disabled={forWait} {...(deskOnly ? {} : { mark: 'whatsapp' as const })}>
-            {deskOnly ? t('deskPending.title') : t('phone.send')}
+            {deskOnly ? t('deskPending.action') : t('phone.send')}
           </Button>
           {gotCodeOffered && earlier && forNumber ? (
             <Button

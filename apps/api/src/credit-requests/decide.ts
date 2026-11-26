@@ -223,7 +223,7 @@ export async function approveCreditRequest(
 ): Promise<CreditRequest> {
   const row = await forDecision(tx, actor, id);
   if (row.kind !== 'free_workout' && body.expires_on !== undefined) {
-    throw new InvalidRequestError([{ field: 'expires_on', message: 'Only a free workout takes an expiry date.' }]);
+    throw new InvalidRequestError([{ field: 'expires_on', message: 'Only a free session takes an expiry date.' }]);
   }
   await lockOpen(tx, id, body.expected_version);
 

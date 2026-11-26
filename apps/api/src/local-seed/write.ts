@@ -61,9 +61,9 @@ function minNoticeHours(s: SeedStaff): 6 | 12 | 24 {
 }
 
 const TYPES = [
-  { kind: 'trainer_session', he: 'אימון אישי', en: 'Personal training', color: '#2563EB' },
-  { kind: 'consultant_meeting', he: 'ייעוץ כושר', en: 'Fitness counselling', color: '#B45309' },
-  { kind: 'couples_session', he: 'אימון זוגי', en: 'Couples training', color: '#00856A' },
+  { kind: 'trainer_session', he: 'אימון אישי', en: 'Personal Training', color: '#2563EB' },
+  { kind: 'consultant_meeting', he: 'ייעוץ כושר', en: 'Fitness Counselling', color: '#B45309' },
+  { kind: 'couples_session', he: 'אימון זוגי', en: 'Couples Training', color: '#00856A' },
 ] as const;
 
 /**

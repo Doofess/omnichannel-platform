@@ -69,7 +69,7 @@ fun FreeWorkoutDialog(model: FreeWorkoutModel, member: Member, onDone: () -> Uni
         return
     }
     OmniDialog(
-        title = str(if (model.gives) K.FREE_GIVE else K.FREE_ASK), onDismiss = onDismiss, dismissEnabled = !s.busy,
+        title = str(if (model.gives) K.FREE_GIVE_TITLE else K.FREE_ASK_TITLE), onDismiss = onDismiss, dismissEnabled = !s.busy,
         canDismiss = { !model.state.value.busy }, testTag = "free-dialog",
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

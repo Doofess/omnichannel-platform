@@ -75,7 +75,7 @@ fun LocationEditScreen(
     // True while a finger is down on the map: the page must not scroll under a map pan or a pin drag.
     var mapTouched by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().testTag("location-screen")) {
-        Screen(title = str(K.BRANCH_EDIT_LOCATION), icon = AppIcons.MapTrifold, scrollEnabled = !mapTouched) {
+        Screen(title = str(K.BRANCH_EDIT_LOCATION_TITLE), icon = AppIcons.MapTrifold, scrollEnabled = !mapTouched) {
             if (state.info == null) {
                 val error = state.error
                 if (error == null) {
@@ -177,7 +177,7 @@ private fun Form(
 private fun RemoveDialog(model: LocationEditModel, state: LocationEditState, onClose: () -> Unit) {
     val c = LocalOmniColors.current
     OmniDialog(
-        title = str(K.BRANCH_LOCATION_REMOVE),
+        title = str(K.BRANCH_LOCATION_REMOVE_TITLE),
         onDismiss = onClose,
         dismissEnabled = !state.busy,
         canDismiss = { !model.state.value.busy },

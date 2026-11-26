@@ -96,6 +96,6 @@ export function mountWeek(props: Partial<Parameters<typeof CalendarPage>[0]> = {
 }
 
 export const blockOf = (host: ParentNode, id = 'A1') => must(host.querySelector<HTMLElement>(`[data-appt="${id}"]`), `block ${id}`);
-export const moveDialog = (host: ParentNode) => host.querySelector<HTMLDialogElement>('dialog[aria-label="Move appointment"]');
+export const moveDialog = (host: ParentNode) => host.querySelector<HTMLDialogElement>('dialog[aria-label="Move Appointment"]');
 export const ghostOf = (host: ParentNode) => host.querySelector<HTMLElement>('[data-testid="drag-ghost"]');
 export const pressed = (host: ParentNode, selector: string) => host.querySelector(selector)?.getAttribute('aria-pressed');

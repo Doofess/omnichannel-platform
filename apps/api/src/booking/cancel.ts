@@ -117,7 +117,7 @@ export async function cancelAppointment(
   const request = body.no_charge_request;
   if (request !== undefined) {
     if (!isWorkoutKind(row.kind)) invalid('no_charge_request', 'Only for a trainer or couples session.');
-    if (mayReturnWorkoutCredit(viewer.role)) invalid('no_charge_request', 'Not needed: this role returns the workout itself.');
+    if (mayReturnWorkoutCredit(viewer.role)) invalid('no_charge_request', 'Not needed: this role returns the session credit itself.');
     if (!hasPermission(viewer.role, 'credits.request_no_charge')) throw new DomainError('FORBIDDEN');
     if (body.return_credit !== false) invalid('return_credit', 'Must be false with a no-charge request.');
   }
@@ -138,7 +138,7 @@ export async function cancelAppointment(
   }
   // an override-funded session returns nothing to ask for (D142): the request needs a consume entry to keep
   if (request !== undefined && !funding.some((f) => f.override_id === null)) {
-    invalid('no_charge_request', 'Nothing to return: no workout was used from a package.');
+    invalid('no_charge_request', 'Nothing to return: no session credit was used from a package.');
   }
   // Override funding is always reversed (D142), so for a trainer session the recorded choice is "returned"; a package
   // keeps the debit only when the actor chose so (every actor states return_credit on a workout session; the UI default

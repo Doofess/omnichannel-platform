@@ -46,7 +46,7 @@ export function SessionsRevokeDialog({
   return (
     <ConfirmDialog
       open
-      title={t('sessions.revoke')}
+      title={t('sessions.revokeTitle')}
       body={
         <>
           <p>{t('sessions.revokeConfirm', { name })}</p>

@@ -87,7 +87,7 @@ describe('link a partner', () => {
     await flush();
     await press(partnerSection(host), 'Link as a couple');
     await flush();
-    return dlg(host, 'Link as a couple');
+    return dlg(host, 'Link as a Couple');
   }
   /** Picks Dani Free and presses Link: the confirmation window is then the open "Link as a couple" dialog. */
   async function toConfirm(host: ParentNode) {
@@ -96,7 +96,7 @@ describe('link a partner', () => {
     await click(option(d, 'Dani Free'));
     await press(d, 'Link');
     await flush();
-    return dlg(host, 'Link as a couple');
+    return dlg(host, 'Link as a Couple');
   }
 
   it('link partner refuses the member themself and an already-linked member', async () => {
@@ -131,7 +131,7 @@ describe('link a partner', () => {
     await press(w, 'Link');
     await flush();
     expect(calls(call, 'linkCouple')[0]!.slice(0, 4)).toEqual(['linkCouple', 'b1', { member_ids: ['M1', 'M4'], expected_member_versions: [3, 5] }, 'manager']);
-    expect(dialogOf(host, 'Link as a couple')).toBeNull();
+    expect(dialogOf(host, 'Link as a Couple')).toBeNull();
     expect(calls(call, 'member').length).toBeGreaterThan(before);
     dlg(host, 'Dana Levi and Dani Free are linked as a couple');
   });
@@ -218,14 +218,14 @@ describe('who sees the couples and sale buttons', () => {
     await flush();
     await press(partnerSection(host), 'Link as a couple');
     await flush();
-    dlg(host, 'Link as a couple');
+    dlg(host, 'Link as a Couple');
     cleanup();
     const again = mount('receptionist', {}, {}, { mayCouples: true, maySell: true });
     await flush();
     await press(personalBlock(again.host), 'Add a package');
     await flush();
-    const d = dlg(again.host, 'Add a package');
-    expect(buttonByText(d, 'Couples workouts')).not.toBeNull();
+    const d = dlg(again.host, 'Add a Package');
+    expect(buttonByText(d, 'Couples Sessions')).not.toBeNull();
   });
 
   it('a consultant without packages.sell cannot add a personal package but can link', async () => {
@@ -241,7 +241,7 @@ describe('link inside a couples sale', () => {
     await flush();
     await press(personalBlock(host), 'Add a package');
     await flush();
-    return dlg(host, 'Add a package');
+    return dlg(host, 'Add a Package');
   }
   async function choosePrice(d: ParentNode, id: string) {
     const select = must(d.querySelector('select'), 'price select');
@@ -255,7 +255,7 @@ describe('link inside a couples sale', () => {
     const { host, call } = mount('consultant');
     const d = await openSale(host);
     expect(d.querySelector('[role="combobox"]')).toBeNull();
-    await press(d, 'Couples workouts');
+    await press(d, 'Couples Sessions');
     await search(d, 'da');
     expect(calls(call, 'members').at(-1)![3]).toMatchObject({ assigned_trainer_id: 'S1', search: 'da' });
     expect(option(d, 'Dana Levi').getAttribute('aria-disabled')).toBe('true');
@@ -266,15 +266,15 @@ describe('link inside a couples sale', () => {
   it('an expired member (switch on) gets no couples chip while unlinked, and an expired candidate is blocked', async () => {
     const a = mount('consultant', { bookable: false });
     const da = await openSale(a.host);
-    expect(buttonByText(da, 'Couples workouts')).toBeNull();
+    expect(buttonByText(da, 'Couples Sessions')).toBeNull();
     cleanup();
     const b = mount('consultant', { bookable: false, couple_id: 'c1', partner: { member_id: 'M2', display_name: 'Eli' } });
     const db = await openSale(b.host);
-    expect(buttonByText(db, 'Couples workouts')).not.toBeNull();
+    expect(buttonByText(db, 'Couples Sessions')).not.toBeNull();
     cleanup();
     const c = mount('consultant');
     const dc = await openSale(c.host);
-    await press(dc, 'Couples workouts');
+    await press(dc, 'Couples Sessions');
     await search(dc, 'do');
     expect(option(dc, 'Dori Expired').getAttribute('aria-disabled')).toBe('true');
   });
@@ -282,35 +282,35 @@ describe('link inside a couples sale', () => {
   it('no couples chip without a trainer, or without members.couples', async () => {
     const a = mount('consultant', { assigned_trainer: null });
     const da = await openSale(a.host);
-    expect(buttonByText(da, 'Couples workouts')).toBeNull();
+    expect(buttonByText(da, 'Couples Sessions')).toBeNull();
     cleanup();
     const b = mount('consultant', {}, {}, { mayCouples: false, maySell: true });
     const db = await openSale(b.host);
-    expect(buttonByText(db, 'Couples workouts')).toBeNull();
+    expect(buttonByText(db, 'Couples Sessions')).toBeNull();
   });
 
   it('a press with no partner shows the line under the picker and sends nothing', async () => {
     const { host, call } = mount('consultant');
     const d = await openSale(host);
-    await press(d, 'Couples workouts');
+    await press(d, 'Couples Sessions');
     await choosePrice(d, 'couples-price');
     expect(d.textContent).not.toContain('Choose a partner.');
     await press(d, 'Add the package');
     expect(d.textContent).toContain('Choose a partner.');
     expect(calls(call, 'createPackage')).toHaveLength(0);
-    expect(dialogOf(host, 'Link as a couple')).toBeNull();
+    expect(dialogOf(host, 'Link as a Couple')).toBeNull();
   });
 
   it('confirming opens the window naming both, then sends the partner and its version', async () => {
     const { host, call } = mount('consultant');
     const d = await openSale(host);
-    await press(d, 'Couples workouts');
+    await press(d, 'Couples Sessions');
     await choosePrice(d, 'couples-price');
     await search(d, 'da');
     await click(option(d, 'Dani Free'));
     await press(d, 'Add the package');
     await flush();
-    const w = dlg(host, 'Link as a couple');
+    const w = dlg(host, 'Link as a Couple');
     expect(w.textContent).toContain('Link as a couple: Dana Levi + Dani Free');
     expect(calls(call, 'createPackage')).toHaveLength(0);
     await press(w, 'Link');
@@ -322,8 +322,8 @@ describe('link inside a couples sale', () => {
       partner_member_id: 'M4',
       expected_partner_version: 5,
     });
-    expect(dialogOf(host, 'Link as a couple')).toBeNull();
-    expect(dialogOf(host, 'Add a package')).toBeNull();
+    expect(dialogOf(host, 'Link as a Couple')).toBeNull();
+    expect(dialogOf(host, 'Add a Package')).toBeNull();
     dlg(host, 'Package added');
   });
 
@@ -342,13 +342,13 @@ describe('link inside a couples sale', () => {
       },
     });
     const d = await openSale(host);
-    await press(d, 'Couples workouts');
+    await press(d, 'Couples Sessions');
     await choosePrice(d, 'couples-price');
     await search(d, 'da');
     await click(option(d, 'Dani Free'));
     await press(d, 'Add the package');
     await flush();
-    const w = dlg(host, 'Link as a couple');
+    const w = dlg(host, 'Link as a Couple');
     await press(w, 'Link');
     await flush();
     expect(w.isConnected).toBe(true);
@@ -361,27 +361,27 @@ describe('link inside a couples sale', () => {
   it('cancelling the window sends nothing and keeps the sale form', async () => {
     const { host, call } = mount('consultant');
     const d = await openSale(host);
-    await press(d, 'Couples workouts');
+    await press(d, 'Couples Sessions');
     await choosePrice(d, 'couples-price');
     await search(d, 'da');
     await click(option(d, 'Dani Free'));
     await press(d, 'Add the package');
     await flush();
-    await press(dlg(host, 'Link as a couple'), 'Cancel');
+    await press(dlg(host, 'Link as a Couple'), 'Cancel');
     await flush();
     expect(calls(call, 'createPackage')).toHaveLength(0);
-    expect(dialogOf(host, 'Add a package')).not.toBeNull();
+    expect(dialogOf(host, 'Add a Package')).not.toBeNull();
   });
 
   it("a linked member's couples sale has no picker and no window", async () => {
     const { host, call } = mount('consultant', { couple_id: 'c1', partner: { member_id: 'M2', display_name: 'Eli' } });
     const d = await openSale(host);
-    await press(d, 'Couples workouts');
+    await press(d, 'Couples Sessions');
     await choosePrice(d, 'couples-price');
     expect(d.querySelector('[role="combobox"]')).toBeNull();
     await press(d, 'Add the package');
     await flush();
-    expect(dialogOf(host, 'Link as a couple')).toBeNull();
+    expect(dialogOf(host, 'Link as a Couple')).toBeNull();
     expect(calls(call, 'createPackage')[0]![3]).not.toHaveProperty('partner_member_id');
   });
 });
@@ -392,7 +392,7 @@ describe('unlink', () => {
     await flush();
     await press(partnerSection(host), 'Unlink partner');
     await flush();
-    return dlg(host, 'Unlink partner');
+    return dlg(host, 'Unlink Partner');
   }
 
   it('unlink needs the reason the phone asks for', async () => {
@@ -408,7 +408,7 @@ describe('unlink', () => {
     await flush();
     expect(calls(call, 'couple')[0]!.slice(0, 3)).toEqual(['couple', 'b1', 'c1']);
     expect(calls(call, 'unlinkCouple')[0]!.slice(0, 5)).toEqual(['unlinkCouple', 'b1', 'c1', { reason: 'ended', expected_version: 7 }, 'manager']);
-    expect(dialogOf(host, 'Unlink partner')).toBeNull();
+    expect(dialogOf(host, 'Unlink Partner')).toBeNull();
     expect(calls(call, 'member').length).toBeGreaterThan(before);
     dlg(host, 'Couple link removed');
   });
@@ -464,7 +464,7 @@ describe('required marks (D503)', () => {
     await flush();
     await press(partnerSection(host), 'Link as a couple');
     await flush();
-    expect(searchStar(dlg(host, 'Link as a couple'))).not.toBeNull();
+    expect(searchStar(dlg(host, 'Link as a Couple'))).not.toBeNull();
   });
 
   it('the unlink dialog stars the reason', async () => {
@@ -472,7 +472,7 @@ describe('required marks (D503)', () => {
     await flush();
     await press(partnerSection(host), 'Unlink partner');
     await flush();
-    expectStarred(dlg(host, 'Unlink partner').querySelector('textarea'));
+    expectStarred(dlg(host, 'Unlink Partner').querySelector('textarea'));
   });
 
   it('the couples sale stars the partner search', async () => {
@@ -480,8 +480,8 @@ describe('required marks (D503)', () => {
     await flush();
     await press(personalBlock(host), 'Add a package');
     await flush();
-    const d = dlg(host, 'Add a package');
-    await press(d, 'Couples workouts');
+    const d = dlg(host, 'Add a Package');
+    await press(d, 'Couples Sessions');
     expect(searchStar(d)).not.toBeNull();
   });
 });

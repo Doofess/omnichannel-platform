@@ -40,7 +40,7 @@ class FeedbackTest {
     @Test fun `the same note follows English`() {
         Feedback.show(K.MEMBER_COUPLES_LEFT, mapOf("n" to 4))
         rule.setOmni(Lang.en) { FeedbackHost() }
-        rule.onNodeWithTag("feedback").assertTextContains("Couples workouts left: 4", substring = true)
+        rule.onNodeWithTag("feedback").assertTextContains("Couples sessions left: 4", substring = true)
     }
 
     @Test fun `the same note again within four seconds restarts the timer`() {

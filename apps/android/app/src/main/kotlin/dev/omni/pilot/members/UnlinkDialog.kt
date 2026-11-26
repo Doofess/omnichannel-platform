@@ -43,7 +43,7 @@ fun UnlinkDialog(model: UnlinkModel, member: Member, onDone: () -> Unit, onDismi
     val reasonAt = rememberFieldTarget()
     LaunchedEffect(model) { model.load() }
     LaunchedEffect(s.focusTick) { if (s.focusTick > 0 && s.reasonError) reasonAt.reveal(focusIt = true) }
-    OmniDialog(title = str(K.UNLINK_ACTION), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "unlink-dialog") {
+    OmniDialog(title = str(K.UNLINK_TITLE), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "unlink-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("unlink-error")) }
             s.loadError?.let {

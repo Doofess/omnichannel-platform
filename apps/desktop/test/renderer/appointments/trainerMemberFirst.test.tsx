@@ -88,7 +88,7 @@ describe('the trainer member-first form', () => {
     expect(listShown(host)).toBe(true);
     const empty = must(dlg(host).querySelector('.member-empty'), 'empty');
     expect(empty.textContent).toContain('No results.');
-    expect(empty.textContent).toContain('Only trainees with workouts left are listed.');
+    expect(empty.textContent).toContain('Only trainees with sessions left are listed.');
   });
 
   it('an_inactive_trainee_with_workouts_is_listed_greyed_and_cannot_be_picked', async () => {
@@ -141,7 +141,7 @@ describe('the trainer member-first form', () => {
     expect(typeSelect(host)!.value).toBe('T1');
     const couples = options(host).find((o) => o.value === 'T3')!;
     expect(couples.disabled).toBe(true);
-    expect(couples.textContent).toContain('Couples workouts left: 0');
+    expect(couples.textContent).toContain('Couples sessions left: 0');
     expect(options(host).find((o) => o.value === 'T1')!.disabled).toBe(false);
     expect(call.mock.calls.some((c) => c[0] === 'availability')).toBe(true);
   });
@@ -156,7 +156,7 @@ describe('the trainer member-first form', () => {
     expect(typeSelect(host)!.value).toBe('T1');
     const couples = options(host).find((o) => o.value === 'T3')!;
     expect(couples.disabled).toBe(true);
-    expect(couples.textContent).toContain('Their partner has no couples workouts left.');
+    expect(couples.textContent).toContain('Their partner has no couples sessions left.');
   });
 
   it('a_linked_trainee_with_both_usable_gets_no_type_chosen_and_no_times', async () => {
@@ -192,7 +192,7 @@ describe('the trainer member-first form', () => {
     const host = mountDialog('trainer', { initial: undefined, member: linked({ credit: credit(0), couples_credit: credit(0) }) });
     await flush();
     expect(options(host).filter((o) => o.value !== '').every((o) => o.disabled)).toBe(true);
-    expect(dlg(host).textContent).toContain('No workouts left. Please contact reception.');
+    expect(dlg(host).textContent).toContain('No sessions left. Please contact reception.');
     expect(call.mock.calls.some((c) => c[0] === 'availability')).toBe(false);
     expect(confirm(host).disabled).toBe(true);
   });
@@ -205,7 +205,7 @@ describe('the trainer member-first form', () => {
     });
     await flush();
     expect(dlg(host).textContent).toContain(errorMessage('PACKAGE_EXPIRED', { lang: 'en', form: 'slash' }));
-    expect(dlg(host).textContent).not.toContain('No workouts left. Please contact reception.');
+    expect(dlg(host).textContent).not.toContain('No sessions left. Please contact reception.');
     expect(confirm(host).disabled).toBe(true);
   });
 
@@ -218,8 +218,8 @@ describe('the trainer member-first form', () => {
     });
     await flush();
     expect(dlg(host).textContent).not.toContain('No results.');
-    expect(dlg(host).textContent).not.toContain('Only trainees with workouts left are listed.');
-    expect(dlg(host).textContent).toContain('No workouts left. Please contact reception.');
+    expect(dlg(host).textContent).not.toContain('Only trainees with sessions left are listed.');
+    expect(dlg(host).textContent).toContain('No sessions left. Please contact reception.');
   });
 });
 
@@ -247,9 +247,9 @@ describe('couples greying for other staff', () => {
     expect(byName('Una').getAttribute('aria-disabled')).toBe('true');
     expect(byName('Una').textContent).toContain('Not linked as a couple');
     expect(byName('Zed').getAttribute('aria-disabled')).toBe('true');
-    expect(byName('Zed').textContent).toContain('Couples workouts left: 0');
+    expect(byName('Zed').textContent).toContain('Couples sessions left: 0');
     expect(byName('Pia').getAttribute('aria-disabled')).toBe('true');
-    expect(byName('Pia').textContent).toContain('Their partner has no couples workouts left.');
+    expect(byName('Pia').textContent).toContain('Their partner has no couples sessions left.');
     expect(byName('Ora').getAttribute('aria-disabled')).toBeNull();
   });
 
@@ -260,7 +260,7 @@ describe('couples greying for other staff', () => {
     const host = mountDialog('manager', { initial: undefined, member: linked({ partner: { member_id: 'M3', display_name: 'X', couples_available: 0 } as never }) });
     await flush();
     expect(t3(host).disabled).toBe(true);
-    expect(t3(host).textContent).toContain('Their partner has no couples workouts left.');
+    expect(t3(host).textContent).toContain('Their partner has no couples sessions left.');
     expect(must(options(host).find((o) => o.value === 'T1'), 'T1').disabled).toBe(false);
   });
 
@@ -273,7 +273,7 @@ describe('couples greying for other staff', () => {
     await pickMember(dlg(host), 'Dana');
     await flush();
     expect(t3(host).disabled).toBe(true);
-    expect(t3(host).textContent).toContain('Couples workouts left: 0');
+    expect(t3(host).textContent).toContain('Couples sessions left: 0');
     await selectOption(must(typeSelect(host), 'type'), 'T3');
     expect(must(typeSelect(host), 'type').value).toBe('T1');
   });

@@ -170,7 +170,7 @@ function RescheduleForm({ mode, branchId, role, appt, initialStartsAt, onDone, o
       : t('appointments.moveSummary', { type: typeName, name: memberName, ...when })
     : '';
 
-  const title = t(handoff ? 'handoff.action' : 'appointments.moveAction');
+  const title = t(handoff ? 'handoff.title' : 'appointments.moveTitle');
   const press = () => {
     if (!base) {
       setAttempted(true);
@@ -195,7 +195,7 @@ function RescheduleForm({ mode, branchId, role, appt, initialStartsAt, onDone, o
               {t('common.cancel')}
             </Button>
             <Button variant="primary" onClick={press} disabled={!ready}>
-              {title}
+              {t(handoff ? 'handoff.action' : 'appointments.moveAction')}
             </Button>
           </>
         }
@@ -270,7 +270,7 @@ function RescheduleForm({ mode, branchId, role, appt, initialStartsAt, onDone, o
       {step === 'confirm' ? (
         <ConfirmDialog
           open
-          title={t(handoff ? 'handoff.confirm' : 'appointments.moveConfirm')}
+          title={t(handoff ? 'handoff.confirmTitle' : 'appointments.moveConfirmTitle')}
           body={
             handoff ? (
               <>

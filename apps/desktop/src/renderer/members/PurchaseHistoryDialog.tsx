@@ -27,7 +27,7 @@ export function PurchaseHistoryDialog({ rows, showAmounts, onClose }: { rows: Pu
         : t('purchases.imported');
 
   return (
-    <Dialog open title={t('purchases.open')} onClose={onClose} size="wide">
+    <Dialog open title={t('purchases.historyTitle')} onClose={onClose} size="wide">
       {rows.length === 0 ? (
         <p className="appt-note">{t('purchases.empty')}</p>
       ) : (

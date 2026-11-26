@@ -49,7 +49,7 @@ fun PurchaseHistoryScreen(model: PurchasesModel, modifier: Modifier = Modifier) 
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
     LaunchedEffect(model) { model.watch() }
-    Screen(title = str(K.PURCHASES_OPEN), icon = AppIcons.ClockCounterClockwise, modifier = modifier.testTag("purchases-screen")) {
+    Screen(title = str(K.PURCHASES_HISTORY_TITLE), icon = AppIcons.ClockCounterClockwise, modifier = modifier.testTag("purchases-screen")) {
         when (val s = state) {
             PurchasesState.Loading, PurchasesState.Hidden -> Unit
             is PurchasesState.Failed -> {

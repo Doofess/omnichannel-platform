@@ -91,12 +91,12 @@ async function linkWindow(host: ParentNode) {
   await flush();
   await press(partnerSection(host), 'Link as a couple');
   await flush();
-  const d = dlg(host, 'Link as a couple');
+  const d = dlg(host, 'Link as a Couple');
   await search(d, 'da');
   await click(option(d, 'Dani Free'));
   await press(d, 'Link');
   await flush();
-  return dlg(host, 'Link as a couple');
+  return dlg(host, 'Link as a Couple');
 }
 
 /** A couples sale for an unlinked member: Dani Free is the partner; the open "Link as a couple" dialog is the confirmation window. */
@@ -104,8 +104,8 @@ async function saleWindow(host: ParentNode) {
   await flush();
   await press(personalBlock(host), 'Add a package');
   await flush();
-  const d = dlg(host, 'Add a package');
-  await press(d, 'Couples workouts');
+  const d = dlg(host, 'Add a Package');
+  await press(d, 'Couples Sessions');
   const select = must(d.querySelector('select'), 'price select');
   await act(async () => {
     select.value = 'couples-price';
@@ -115,7 +115,7 @@ async function saleWindow(host: ParentNode) {
   await click(option(d, 'Dani Free'));
   await press(d, 'Add the package');
   await flush();
-  return dlg(host, 'Link as a couple');
+  return dlg(host, 'Link as a Couple');
 }
 
 /** The unlink dialog, with its reason typed. */
@@ -123,7 +123,7 @@ async function unlinkDialog(host: ParentNode) {
   await flush();
   await press(partnerSection(host), 'Unlink partner');
   await flush();
-  const d = dlg(host, 'Unlink partner');
+  const d = dlg(host, 'Unlink Partner');
   await typeArea(d.querySelector('textarea'), 'ended');
   return d;
 }
@@ -353,13 +353,13 @@ describe('a late partner re-read after a VERSION_CONFLICT', () => {
     expect(slow.waiting).toHaveLength(1);
     await press(w, 'Cancel');
     await flush();
-    const d = dlg(m.host, 'Link as a couple');
+    const d = dlg(m.host, 'Link as a Couple');
     await search(d, 'gi');
     await click(option(d, 'Gili Other'));
     await slow.answer(0, 6);
     await press(d, 'Link');
     await flush();
-    await press(dlg(m.host, 'Link as a couple'), 'Link');
+    await press(dlg(m.host, 'Link as a Couple'), 'Link');
     await flush();
     expect(calls(m.call, 'linkCouple')).toHaveLength(2);
     expect(calls(m.call, 'linkCouple')[1]![2]).toEqual({ member_ids: ['M1', 'M5'], expected_member_versions: [3, 8] });
@@ -399,13 +399,13 @@ describe('a late partner re-read after a VERSION_CONFLICT', () => {
     expect(slow.waiting).toHaveLength(1);
     await press(w, 'Cancel');
     await flush();
-    const d = dlg(m.host, 'Add a package');
+    const d = dlg(m.host, 'Add a Package');
     await search(d, 'gi');
     await click(option(d, 'Gili Other'));
     await slow.answer(0, 6);
     await press(d, 'Add the package');
     await flush();
-    await press(dlg(m.host, 'Link as a couple'), 'Link');
+    await press(dlg(m.host, 'Link as a Couple'), 'Link');
     await flush();
     expect(calls(m.call, 'createPackage')).toHaveLength(2);
     expect(calls(m.call, 'createPackage')[1]![3]).toMatchObject({ partner_member_id: 'M5', expected_member_version: 3, expected_partner_version: 8 });
@@ -447,12 +447,12 @@ describe('the member block outlives other input changes', () => {
     await flush();
     await press(w, 'Cancel');
     await flush();
-    const d = dlg(m.host, 'Link as a couple');
+    const d = dlg(m.host, 'Link as a Couple');
     await search(d, 'gi');
     await click(option(d, 'Gili Other'));
     await press(d, 'Link');
     await flush();
-    const w2 = dlg(m.host, 'Link as a couple');
+    const w2 = dlg(m.host, 'Link as a Couple');
     await press(w2, 'Link');
     await flush();
     expect(calls(m.call, 'linkCouple')).toHaveLength(1);
@@ -476,8 +476,8 @@ describe('the member block outlives other input changes', () => {
     await flush();
     await press(w, 'Cancel');
     await flush();
-    const d = dlg(m.host, 'Add a package');
-    await press(d, 'Personal workouts');
+    const d = dlg(m.host, 'Add a Package');
+    await press(d, 'Personal Sessions');
     const select = must(d.querySelector('select'), 'price select');
     await act(async () => {
       select.value = 'personal-price';
@@ -506,7 +506,7 @@ describe('a plain personal sale after a VERSION_CONFLICT', () => {
     await flush();
     await press(personalBlock(m.host), 'Add a package');
     await flush();
-    const d = dlg(m.host, 'Add a package');
+    const d = dlg(m.host, 'Add a Package');
     const select = must(d.querySelector('select'), 'price select');
     await act(async () => {
       select.value = 'personal-price';
@@ -565,7 +565,7 @@ describe('unlink: the couple read', () => {
     await flush();
     await press(partnerSection(m.host), 'Unlink partner');
     await flush();
-    const d = dlg(m.host, 'Unlink partner');
+    const d = dlg(m.host, 'Unlink Partner');
     expect(buttonByText(d, 'Confirm unlinking')?.disabled).toBe(true);
     await press(d, 'Try again');
     await flush();

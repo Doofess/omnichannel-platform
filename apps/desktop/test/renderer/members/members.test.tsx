@@ -183,7 +183,7 @@ describe('members section', () => {
     const m = mount('manager', {}, { selectedId: 'M1' });
     await flush();
     expect(buttonByLabel(m.host, 'Change trainer')).not.toBeNull();
-    expect(m.host.textContent).toContain('Standing weekly times');
+    expect(m.host.textContent).toContain('Standing Weekly Times');
   });
 
   it('a failed read shows a banner and Retry reads again', async () => {
@@ -209,7 +209,7 @@ describe('member page: upcoming and Book', () => {
     await flush();
     expect(calls(call, 'appointments')[0]).toEqual(['appointments', 'b1', 'manager', { member_id: 'M1', view: 'upcoming', limit: 20 }]);
     const section = must(host.querySelector<HTMLElement>('[data-testid="section-upcoming"]'), 'upcoming');
-    expect(section.textContent).toContain('Upcoming appointments');
+    expect(section.textContent).toContain('Upcoming Appointments');
     await click(must(section.querySelector('button.mp-appt'), 'row'));
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'U1' }));
   });
@@ -225,7 +225,7 @@ describe('member page: upcoming and Book', () => {
     await flush();
     await click(buttonByText(host, 'Book an appointment'));
     await flush();
-    const dlg = must(host.querySelector<HTMLDialogElement>('dialog[aria-label="Book an appointment"]'), 'book dialog');
+    const dlg = must(host.querySelector<HTMLDialogElement>('dialog[aria-label="Book an Appointment"]'), 'book dialog');
     expect((dlg.querySelector('[role="combobox"]') as HTMLInputElement).value).toBe('Dana Levi');
     expect(calls(call, 'book')).toHaveLength(0);
   });

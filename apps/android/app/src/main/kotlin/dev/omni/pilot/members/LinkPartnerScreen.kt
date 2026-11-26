@@ -52,7 +52,7 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
     // Leaving mid-send would not lose the link (it runs on the app scope), but the screen stays until it is answered.
     BackHandler(enabled = state.busy) {}
 
-    Screen(title = str(K.PARTNER_LINK), icon = AppIcons.Link, modifier = modifier.testTag("link-screen")) {
+    Screen(title = str(K.PARTNER_LINK_TITLE), icon = AppIcons.Link, modifier = modifier.testTag("link-screen")) {
         val member = state.member
         val error = state.error
         if (error != null) {
@@ -82,7 +82,7 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
         }
         val picked = state.picked
         if (member != null && picked != null) {
-            OmniDialog(title = str(K.PARTNER_LINK), onDismiss = vm::dismiss, dismissEnabled = !state.busy, canDismiss = { !vm.state.value.busy }, testTag = "link-dialog") {
+            OmniDialog(title = str(K.PARTNER_LINK_TITLE), onDismiss = vm::dismiss, dismissEnabled = !state.busy, canDismiss = { !vm.state.value.busy }, testTag = "link-dialog") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     state.windowError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("link-error")) }
                     Text(

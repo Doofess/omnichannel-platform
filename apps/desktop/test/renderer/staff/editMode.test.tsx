@@ -614,7 +614,7 @@ describe('the phone in the staff card (S07, D513)', () => {
     await click(tag(panel(), 'edit-details-gender-male'));
     await typeInto(phoneInput(panel()), '050-111-9999');
     await click(save(panel()));
-    expect(dialog(host).textContent).toContain('New phone number for Dana Coach');
+    expect(dialog(host).textContent).toContain('New Phone Number for Dana Coach');
     expect(dialog(host).textContent).toContain('Only after an ID check in person.');
     expect(dialog(host).textContent).toContain('I checked their ID in person');
     expect(calls(call, 'updateStaffNames')).toHaveLength(0);

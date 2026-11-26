@@ -50,7 +50,7 @@ fun TourBookScreen(vm: TourBookViewModel, onDone: (Tour) -> Unit, onType: (typeI
     LaunchedEffect(state.created) { state.created?.let(onDone) }
 
     Screen(title = null, modifier = modifier.testTag("tour-book-screen")) {
-        Text(str(K.TOURS_NEW), style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
+        Text(str(K.TOURS_NEW_TITLE), style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
         val error = state.error
         val noFree = error == "SLOT_UNAVAILABLE" && state.nextFree == null
         if (noFree) {

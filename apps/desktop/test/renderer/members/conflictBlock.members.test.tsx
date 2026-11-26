@@ -110,7 +110,7 @@ const cases: Case[] = [
       w.pkg = 2;
     },
     done: () => pkg(3),
-    open: openBy((h) => block(h, 'personal'), 'Extend expiry', 'Extend expiry'),
+    open: openBy((h) => block(h, 'personal'), 'Extend expiry', 'Extend Expiry'),
     start: reasonThenPress(null, 'Confirm the extension'),
     again: async (_h, d) => void (await press(d, 'Confirm the extension')),
   },
@@ -127,16 +127,16 @@ const cases: Case[] = [
     done: () => ({ package: {}, member: member({ id: 'M1', version: 10 }) }),
     open: async (host) => {
       await flush();
-      await press(host, 'Free workout');
+      await press(host, 'Free session');
       await flush();
-      return dlg(host, 'Free workout');
+      return dlg(host, 'Free Session');
     },
     start: async (host, d) => {
       await typeArea(d.querySelector('textarea'), 'keep me');
       await press(d, 'Add');
-      await press(dlg(host, 'Add a free workout'), 'Add');
+      await press(dlg(host, 'Add a Free Session'), 'Add');
     },
-    again: async (host) => void (await press(dlg(host, 'Add a free workout'), 'Add')),
+    again: async (host) => void (await press(dlg(host, 'Add a Free Session'), 'Add')),
     powers: ['credits.grant_free_workout'],
   },
   {
@@ -150,7 +150,7 @@ const cases: Case[] = [
       w.member = 9;
     },
     done: () => ({ assignment: {}, member: member({ id: 'M1', version: 10 }) }),
-    open: openBy((h) => section(h, 'trainer'), 'Change trainer', 'Change trainer'),
+    open: openBy((h) => section(h, 'trainer'), 'Change trainer', 'Change Trainer'),
     start: reasonThenPress('Eli Trainer', 'Confirm the change'),
     again: async (_h, d) => void (await press(d, 'Confirm the change')),
   },
@@ -165,7 +165,7 @@ const cases: Case[] = [
       w.member = 9;
     },
     done: () => member({ id: 'M1', version: 10, assigned_consultant: { staff_id: 'C9', display_name: 'Eli C' } }),
-    open: openBy((h) => section(h, 'trainer'), 'Change assigned consultant', 'Change assigned consultant'),
+    open: openBy((h) => section(h, 'trainer'), 'Change assigned consultant', 'Change Assigned Consultant'),
     start: reasonThenPress('Eli C', 'Confirm the change'),
     again: async (_h, d) => void (await press(d, 'Confirm the change')),
   },

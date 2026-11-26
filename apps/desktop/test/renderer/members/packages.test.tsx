@@ -99,7 +99,7 @@ async function openAdd(host: ParentNode, kind: 'personal' | 'counselling' = 'per
   await flush();
   await press(block(host, kind), 'Add a package');
   await flush();
-  return dlg(host, 'Add a package');
+  return dlg(host, 'Add a Package');
 }
 
 describe('add a package', () => {
@@ -122,9 +122,9 @@ describe('add a package', () => {
     const d = await openAdd(host);
     await choosePrice(d);
     expect(field(d, 'Valid until').value).toBe('2027-10-20');
-    expect([...d.querySelectorAll('option')].map((o) => o.textContent)).toContain('12 workouts · level 2 · ₪2,100');
-    expect(d.textContent).not.toContain('6 workouts · level 1');
-    expect(d.textContent).not.toContain('Number of workouts');
+    expect([...d.querySelectorAll('option')].map((o) => o.textContent)).toContain('12 sessions · level 2 · ₪2,100');
+    expect(d.textContent).not.toContain('6 sessions · level 1');
+    expect(d.textContent).not.toContain('Number of sessions');
     expect(d.textContent).not.toContain('Price per unit');
     await press(d, 'Add the package');
     await flush();
@@ -182,12 +182,12 @@ describe('add a package', () => {
     const { host, call } = mount('manager', { couple_id: 'c1', partner: { member_id: 'M2', display_name: 'Eli' } });
     const d = await openAdd(host);
     await choosePrice(d);
-    await press(d, 'Couples workouts');
+    await press(d, 'Couples Sessions');
     expect(d.textContent).toContain('The package is added for both partners, including Eli.');
     expect(d.querySelector('select')!.value).toBe('');
     expect(buttonByText(d, 'Add the package')?.disabled).toBe(true);
     await choosePrice(d, 'couples-price');
-    expect(d.textContent).not.toContain('12 workouts · level 2');
+    expect(d.textContent).not.toContain('12 sessions · level 2');
     await press(d, 'Add the package');
     await flush();
     expect(calls(call, 'createPackage')[0]![3]).toEqual({ kind: 'couples', price_id: 'couples-price', expires_on: '2027-10-20', expected_member_version: 3 });
@@ -236,13 +236,13 @@ describe('add a package', () => {
   it('an unlinked member with a trainer is offered the couples chip (the sale links the pair, D316)', async () => {
     const { host } = mount('manager');
     const d = await openAdd(host);
-    expect(buttonByText(d, 'Couples workouts')).not.toBeNull();
+    expect(buttonByText(d, 'Couples Sessions')).not.toBeNull();
   });
 
   it('no couples choice without a trainer to share', async () => {
     const { host } = mount('manager', { assigned_trainer: null });
     const d = await openAdd(host);
-    expect(buttonByText(d, 'Couples workouts')).toBeNull();
+    expect(buttonByText(d, 'Couples Sessions')).toBeNull();
   });
 
   it('a member with no trainer needs the first trainer', async () => {
@@ -308,7 +308,7 @@ describe('add a package', () => {
     await choosePrice(d);
     await press(d, 'Add the package');
     await flush();
-    expect(dialogOf(host, 'Add a package')).toBeNull();
+    expect(dialogOf(host, 'Add a Package')).toBeNull();
     const f = dlg(host, 'Package added');
     expect([...f.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Close']);
   });
@@ -319,7 +319,7 @@ describe('extend the expiry', () => {
     await flush();
     await press(block(host, 'personal'), 'Extend expiry');
     await flush();
-    return dlg(host, 'Extend expiry');
+    return dlg(host, 'Extend Expiry');
   }
 
   it('only a manager sees the button', async () => {
@@ -473,7 +473,7 @@ describe('required marks (D503)', () => {
     await flush();
     await press(block(host, 'personal'), 'Extend expiry');
     await flush();
-    const d = dlg(host, 'Extend expiry');
+    const d = dlg(host, 'Extend Expiry');
     expectStarred(d.querySelector('textarea'));
     expectNotStarred(field(d, 'New expiry'));
   });

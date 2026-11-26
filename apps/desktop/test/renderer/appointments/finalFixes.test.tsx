@@ -73,7 +73,7 @@ describe('6. an empty reason gets the cursor', () => {
     const pane = await openA1(host);
     await press(pane, 'Cancel appointment');
     await flush();
-    const d = dlg(host, 'Cancel appointment');
+    const d = dlg(host, 'Cancel Appointment');
     await press(d, 'Confirm cancellation');
     expect(d.textContent).toContain('Please write a reason');
     expect(document.activeElement).toBe(reasonOf(d));
@@ -85,7 +85,7 @@ describe('6. an empty reason gets the cursor', () => {
     const pane = await openA1(host);
     await press(pane, 'Move appointment');
     await flush();
-    const d = dlg(host, 'Move appointment');
+    const d = dlg(host, 'Move Appointment');
     await click(must(d.querySelector('[data-time]'), 'a free time'));
     await press(d, 'Move appointment');
     expect(d.textContent).toContain('Please write a reason');
@@ -98,7 +98,7 @@ describe('6. an empty reason gets the cursor', () => {
     const pane = await openA1(host);
     await press(pane, 'Hand off to another trainer');
     await flush();
-    const d = dlg(host, 'Hand off to another trainer');
+    const d = dlg(host, 'Hand Off to Another Trainer');
     await click(must(d.querySelector('[data-trainer="S2"]'), 'trainer chip'));
     await flush();
     await click(must(d.querySelector('[data-time]'), 'a free time'));
@@ -112,7 +112,7 @@ describe('6. an empty reason gets the cursor', () => {
     const pane = await openA1(host);
     await click(must(buttonByLabel(pane, 'Change duration'), 'Change duration'));
     await flush();
-    const d = dlg(host, 'Change duration');
+    const d = dlg(host, 'Change Duration');
     await click(must(d.querySelector('button[aria-label="Add 15 minutes"]'), 'plus'));
     await press(d, 'Confirm the change');
     expect(d.textContent).toContain('Please write a reason');
@@ -154,11 +154,11 @@ describe('7. VERSION_CONFLICT on the move confirmation goes back to the form', (
     const pane = await openA1(host);
     await press(pane, 'Move appointment');
     await flush();
-    const d = dlg(host, 'Move appointment');
+    const d = dlg(host, 'Move Appointment');
     await click(must(d.querySelector('[data-time]'), 'a free time'));
     await typeText(d.querySelector('textarea'), 'Because');
     await press(d, 'Move appointment');
-    expect(dialogOf(host, 'Confirm the move')).not.toBeNull();
+    expect(dialogOf(host, 'Confirm the Move')).not.toBeNull();
     return { call, host, d };
   }
 
@@ -166,16 +166,16 @@ describe('7. VERSION_CONFLICT on the move confirmation goes back to the form', (
     let version = 7;
     const { call, host, d } = await toConfirm(() => ['move'], () => version);
     version = 9; // someone else changed it
-    await press(dlg(host, 'Confirm the move'), 'Confirm the move');
+    await press(dlg(host, 'Confirm the Move'), 'Confirm the move');
     await flush();
-    expect(dialogOf(host, 'Confirm the move')).toBeNull();
+    expect(dialogOf(host, 'Confirm the Move')).toBeNull();
     expect(d.textContent).toContain('This was updated in the meantime');
     expect(callsOf(call, 'moveAppointment')).toHaveLength(1);
     // The reason and the time are kept; a new press asks again, and only then is the new version sent.
     expect(d.querySelector('textarea')!.value).toBe('Because');
     await press(d, 'Move appointment');
     expect(callsOf(call, 'moveAppointment')).toHaveLength(1);
-    await press(dlg(host, 'Confirm the move'), 'Confirm the move');
+    await press(dlg(host, 'Confirm the Move'), 'Confirm the move');
     expect(callsOf(call, 'moveAppointment')).toHaveLength(2);
     expect(callsOf(call, 'moveAppointment')[1]![3]).toMatchObject({ expected_version: 9 });
   });
@@ -184,9 +184,9 @@ describe('7. VERSION_CONFLICT on the move confirmation goes back to the form', (
     let allowed: Appointment['allowed_actions'] = ['move'];
     const { call, host, d } = await toConfirm(() => allowed, () => 9);
     allowed = ['cancel'];
-    await press(dlg(host, 'Confirm the move'), 'Confirm the move');
+    await press(dlg(host, 'Confirm the Move'), 'Confirm the move');
     await flush();
-    expect(dialogOf(host, 'Confirm the move')).toBeNull();
+    expect(dialogOf(host, 'Confirm the Move')).toBeNull();
     expect(d.textContent).toContain('You are not allowed to do this');
     expect(must(buttonByText(d, 'Move appointment'), 'move button').disabled).toBe(true);
     expect(callsOf(call, 'moveAppointment')).toHaveLength(1);
@@ -209,7 +209,7 @@ describe('2. the details pane shows what the phone shows', () => {
       status: 'cancelled',
     });
     const text = pane.textContent ?? '';
-    expect(pane.querySelector('[data-testid="detail-credit"]')?.textContent).toBe('No workout (manager approval)');
+    expect(pane.querySelector('[data-testid="detail-credit"]')?.textContent).toBe('No session credit (manager approval)');
     expect(text).toContain('Package expired');
     expect(text).toContain('Outside branch hours');
     expect(text).toContain('Reason: Member was ill');
@@ -224,7 +224,7 @@ describe('2. the details pane shows what the phone shows', () => {
     expect(pane.textContent).not.toContain('History');
     cleanup();
     pane = await open({ credit: { source: 'package', returned: true } });
-    expect(pane.querySelector('[data-testid="detail-credit"]')?.textContent).toBe('Workout returned');
+    expect(pane.querySelector('[data-testid="detail-credit"]')?.textContent).toBe('Session credit returned');
     cleanup();
     pane = await open({ credit: { source: 'manager_override', returned: false }, provider: { staff_id: 'C1', display_name: 'Noa', kind: 'consultant' } });
     expect(pane.querySelector('[data-testid="detail-credit"]')?.textContent).toBe('No counselling session (manager approval)');

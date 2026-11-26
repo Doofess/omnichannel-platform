@@ -15,7 +15,7 @@ class StringsTest {
     @After fun restore() { Strings.strictArgs = true }
 
     @Test fun `picks the English text`() {
-        assertEquals("Sign in", Strings.t(K.SIGN_IN_TITLE, StringContext(Lang.en, Form.slash)))
+        assertEquals("Sign In", Strings.t(K.SIGN_IN_TITLE, StringContext(Lang.en, Form.slash)))
     }
 
     @Test fun `picks the Hebrew form`() {

@@ -106,7 +106,7 @@ describe('details pane actions', () => {
       const pane = await openA1(host);
       await press(pane, 'Move appointment');
       await flush();
-      return { call, host, d: dlg(host, 'Move appointment') };
+      return { call, host, d: dlg(host, 'Move Appointment') };
     };
 
     it('stars the time and the reason and has no new-trainer legend', async () => {
@@ -123,12 +123,12 @@ describe('details pane actions', () => {
       await click(must(d.querySelector(`[data-time="${time}"]`), 'time chip'));
       await press(d, 'Move appointment'); // no reason yet
       expect(d.textContent).toContain('Please write a reason');
-      expect(dialogOf(host, 'Confirm the move')).toBeNull();
+      expect(dialogOf(host, 'Confirm the Move')).toBeNull();
       expect(callsOf(call, 'moveAppointment')).toHaveLength(0);
 
       await typeText(reasonOf(d), '  Trainer is out  ');
       await press(d, 'Move appointment');
-      const c = dlg(host, 'Confirm the move');
+      const c = dlg(host, 'Confirm the Move');
       expect(c.textContent).toContain('Dana Levi');
       expect(callsOf(call, 'moveAppointment')).toHaveLength(0);
       await press(c, 'Confirm the move');
@@ -136,7 +136,7 @@ describe('details pane actions', () => {
       expect(sent).toHaveLength(1);
       expect(sent[0]!.slice(1, 5)).toEqual(['b1', 'A1', { starts_at: time, expected_version: 7, confirmed: true, reason: 'Trainer is out' }, 'manager']);
       expect((sent[0]![5] as { idempotencyKey: string }).idempotencyKey).toMatch(/[0-9a-f-]{36}/);
-      expect(dialogOf(host, 'Move appointment')).toBeNull(); // done: closed
+      expect(dialogOf(host, 'Move Appointment')).toBeNull(); // done: closed
     });
 
     it('VERSION_CONFLICT shows its text, re-reads the appointment and reloads the calendar; nothing else is sent', async () => {
@@ -144,7 +144,7 @@ describe('details pane actions', () => {
       await click(must(d.querySelector('[data-time]'), 'time chip'));
       await typeText(reasonOf(d), 'Because');
       await press(d, 'Move appointment');
-      const c = dlg(host, 'Confirm the move');
+      const c = dlg(host, 'Confirm the Move');
       const readsBefore = callsOf(call, 'appointment').length;
       const reloadsBefore = callsOf(call, 'calendar').length;
       await press(c, 'Confirm the move');
@@ -171,14 +171,14 @@ describe('details pane actions', () => {
       await click(must(d.querySelector('[data-time]'), 'time chip'));
       await typeText(reasonOf(d), 'Because');
       await press(d, 'Move appointment');
-      await press(dlg(host, 'Confirm the move'), 'Confirm the move');
+      await press(dlg(host, 'Confirm the Move'), 'Confirm the move');
       const o = dlg(host, 'There is already an appointment at this time');
       expect(o.textContent).toContain('10:30–11:30'); // 22 Oct is still summer time
       await press(o, 'Book anyway');
       const sent = callsOf(call, 'moveAppointment');
       expect(sent).toHaveLength(2);
       expect(sent[1]![3]).toEqual({ ...(sent[0]![3] as object), overlap_confirmation: 'tok-1' });
-      expect(dialogOf(host, 'Move appointment')).toBeNull();
+      expect(dialogOf(host, 'Move Appointment')).toBeNull();
     });
 
     it('SLOT_UNAVAILABLE clears only the chosen time and keeps the reason', async () => {
@@ -186,9 +186,9 @@ describe('details pane actions', () => {
       await click(must(d.querySelector('[data-time]'), 'time chip'));
       await typeText(reasonOf(d), 'Because');
       await press(d, 'Move appointment');
-      await press(dlg(host, 'Confirm the move'), 'Confirm the move');
+      await press(dlg(host, 'Confirm the Move'), 'Confirm the move');
       await flush();
-      expect(dialogOf(host, 'Confirm the move')).toBeNull();
+      expect(dialogOf(host, 'Confirm the Move')).toBeNull();
       expect(d.textContent).toContain('That time was just taken');
       expect(d.querySelectorAll('[data-time][aria-pressed="true"]')).toHaveLength(0);
       expect(reasonOf(d)!.value).toBe('Because');
@@ -211,7 +211,7 @@ describe('details pane actions', () => {
       </Providers>,
     );
     await flush();
-    const d = dlg(host, 'Move appointment');
+    const d = dlg(host, 'Move Appointment');
     expect(d.querySelector('.week-day[data-day="2026-10-26"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(d.querySelector('[data-time="2026-10-26T07:30:00Z"]')?.getAttribute('aria-pressed')).toBe('true');
     // The appointment's own time counts as free, and the week is asked for its real length.
@@ -228,7 +228,7 @@ describe('details pane actions', () => {
       </Providers>,
     );
     await flush();
-    const d = dlg(host, 'Move appointment');
+    const d = dlg(host, 'Move Appointment');
     expect(d.textContent).toContain('You are not allowed to do this');
     expect(d.querySelector('[data-time], textarea')).toBeNull();
     expect(must(buttonByText(d, 'Move appointment'), 'move button').disabled).toBe(true);
@@ -258,7 +258,7 @@ describe('details pane actions', () => {
       const pane = await openA1(host);
       await press(pane, 'Hand off to another trainer');
       await flush();
-      return { call, host, d: dlg(host, 'Hand off to another trainer') };
+      return { call, host, d: dlg(host, 'Hand Off to Another Trainer') };
     };
 
     it('stars the new-trainer legend, the time and the reason', async () => {
@@ -284,7 +284,7 @@ describe('details pane actions', () => {
       expect(callsOf(call, 'moveAppointment')).toHaveLength(0);
       await typeText(reasonOf(d), 'Dana is away');
       await press(d, 'Hand off to another trainer');
-      const c = dlg(host, 'Confirm the hand-off');
+      const c = dlg(host, 'Confirm the Hand-Off');
       expect(c.textContent).toContain('Eli Trainer');
       expect(c.textContent).toContain('Both trainers are notified');
       expect(callsOf(call, 'moveAppointment')).toHaveLength(0);
@@ -314,7 +314,7 @@ describe('details pane actions', () => {
       const pane = await openA1(host);
       await click(must(buttonByLabel(pane, 'Change duration'), 'Change duration'));
       await flush();
-      return { call, host, d: dlg(host, 'Change duration') };
+      return { call, host, d: dlg(host, 'Change Duration') };
     };
 
     it('stars the reason', async () => {
@@ -341,7 +341,7 @@ describe('details pane actions', () => {
       const sent = callsOf(call, 'changeDuration');
       expect(sent).toHaveLength(1);
       expect(sent[0]!.slice(1, 5)).toEqual(['b1', 'A1', { duration_minutes: 75, expected_version: 7, confirmed: true, reason: 'Longer warm-up' }, 'manager']);
-      expect(dialogOf(host, 'Change duration')).toBeNull();
+      expect(dialogOf(host, 'Change Duration')).toBeNull();
     });
 
     it('the confirm button waits for a changed length', async () => {
@@ -374,7 +374,7 @@ describe('details pane actions', () => {
       const pane = await openA1(host);
       await press(pane, 'Cancel appointment');
       await flush();
-      return { call, host, d: dlg(host, 'Cancel appointment') };
+      return { call, host, d: dlg(host, 'Cancel Appointment') };
     };
 
     it('stars the reason', async () => {
@@ -386,7 +386,7 @@ describe('details pane actions', () => {
       const { call, host, d } = await open({}, { cancelAppointment: () => fresh({ version: 8, status: 'cancelled' }) });
       const sw = must(d.querySelector<HTMLInputElement>('input[type="checkbox"]'), 'return the workout');
       expect(sw.checked).toBe(true);
-      expect(d.textContent).toContain('Return the workout');
+      expect(d.textContent).toContain('Return the session credit');
       await press(d, 'Confirm cancellation');
       expect(d.textContent).toContain('Please write a reason');
       expect(callsOf(call, 'cancelAppointment')).toHaveLength(0);
@@ -395,7 +395,7 @@ describe('details pane actions', () => {
       const sent = callsOf(call, 'cancelAppointment');
       expect(sent).toHaveLength(1);
       expect(sent[0]!.slice(1, 5)).toEqual(['b1', 'A1', { expected_version: 7, confirmed: true, reason: 'Member is ill', return_credit: true }, 'manager']);
-      expect(dialogOf(host, 'Cancel appointment')).toBeNull();
+      expect(dialogOf(host, 'Cancel Appointment')).toBeNull();
     });
 
     it('switching the workout return off sends return_credit: false', async () => {
@@ -424,15 +424,15 @@ describe('details pane actions', () => {
         const pane = await openA1(host);
         await press(pane, 'Cancel appointment');
         await flush();
-        return { call, d: dlg(host, 'Cancel appointment') };
+        return { call, d: dlg(host, 'Cancel Appointment') };
       };
-      const toggle = (d: ParentNode) => [...d.querySelectorAll('label')].find((l) => l.textContent?.includes('Ask to return the workout'));
+      const toggle = (d: ParentNode) => [...d.querySelectorAll('label')].find((l) => l.textContent?.includes('Ask to return the session credit'));
 
       it('a trainer on a package-funded session sees the unchecked toggle with its help; unchecked sends what plan 32 sends', async () => {
         const { call, d } = await openAs(TRAINER, { credit: pkg }, { cancelAppointment: () => fresh({ version: 8, status: 'cancelled' }) });
         const t = must(toggle(d), 'ask toggle');
         expect(t.querySelector('input')!.checked).toBe(false);
-        expect(d.textContent).toContain('The workout counts as used until approved.');
+        expect(d.textContent).toContain('The session counts as used until approved.');
         await typeText(reasonOf(d), 'Late');
         await press(d, 'Confirm cancellation');
         expect(callsOf(call, 'cancelAppointment')[0]![3]).toEqual({ expected_version: 7, confirmed: true, reason: 'Late', return_credit: false });
@@ -457,7 +457,7 @@ describe('details pane actions', () => {
       it('a manager has no ask toggle (the return choice as today)', async () => {
         const { d } = await openAs(['credits.cancel_no_charge'], { credit: pkg });
         expect(toggle(d)).toBeUndefined();
-        expect(d.textContent).toContain('Return the workout');
+        expect(d.textContent).toContain('Return the session credit');
       });
 
       it('a consultant meeting has no ask toggle (the counselling choice as today)', async () => {
@@ -587,14 +587,14 @@ describe('details pane actions', () => {
     const pane = await openA1(host);
     expect(host.querySelector('[data-appt="A1"]')!.getAttribute('style')).toContain('--palette-blue');
     await click(must(pane.querySelector('[data-testid="colour-open"]'), 'colour row'));
-    const d = dlg(host, 'Appointment colour');
+    const d = dlg(host, 'Appointment Colour');
     expect(d.querySelector('[data-colour="default"]')?.getAttribute('aria-checked')).toBe('true');
     expect(d.querySelectorAll('svg[data-icon="check"]')).toHaveLength(1);
     expect(d.querySelector('[data-colour="default"] svg[data-icon="check"]')).not.toBeNull();
     await click(must(d.querySelector('[data-colour="teal"]'), 'teal'));
     await flush();
     expect(callsOf(call, 'setAppointmentColour')[0]!.slice(1)).toEqual(['A1', 'teal']);
-    expect(dialogOf(host, 'Appointment colour')).toBeNull();
+    expect(dialogOf(host, 'Appointment Colour')).toBeNull();
     expect(host.querySelector('[data-appt="A1"]')!.getAttribute('style')).toContain('--palette-teal');
   });
 
@@ -609,7 +609,7 @@ describe('details pane actions', () => {
     it('the colour dialog lists default and eleven colours', async () => {
       const host = mountDialog();
       await flush();
-      const d = dlg(host, 'Appointment colour');
+      const d = dlg(host, 'Appointment Colour');
       const keys = [...d.querySelectorAll('[role="radio"]')].map((b) => b.getAttribute('data-colour'));
       expect(keys).toEqual(['default', 'blue', 'navy', 'petrol', 'teal', 'green', 'brown', 'orange', 'pink', 'berry', 'violet', 'graphite']);
       expect(d.querySelectorAll('.colour-grid [role="radio"]')).toHaveLength(11);
@@ -626,13 +626,13 @@ describe('details pane actions', () => {
     it('trainee level shows the trainee title with the name', async () => {
       const host = mountDialog({ level: 'trainee', name: 'Dana' });
       await flush();
-      expect(dialogOf(host, 'Calendar colour for Dana')).not.toBeNull();
+      expect(dialogOf(host, 'Calendar Colour for Dana')).not.toBeNull();
     });
 
     it('couple level shows the couple title with both names', async () => {
       const host = mountDialog({ level: 'couple', name: 'Dana', partnerName: 'Noa' });
       await flush();
-      expect(dialogOf(host, 'Calendar colour for Dana and Noa')).not.toBeNull();
+      expect(dialogOf(host, 'Calendar Colour for Dana and Noa')).not.toBeNull();
     });
 
     it('default names the inherited colour from the wire without reading my colours', async () => {
@@ -644,7 +644,7 @@ describe('details pane actions', () => {
       const before = callsOf(call, 'myColours').length;
       await click(must(pane.querySelector('[data-testid="colour-open"]'), 'colour row'));
       await flush();
-      const d = dlg(host, 'Appointment colour');
+      const d = dlg(host, 'Appointment Colour');
       expect(must(d.querySelector('[data-colour="default"]'), 'default').textContent).toBe('Default (Green)');
       expect(callsOf(call, 'myColours')).toHaveLength(before);
     });

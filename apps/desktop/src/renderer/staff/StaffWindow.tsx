@@ -181,7 +181,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   };
 
   const person = (cur ?? row)?.display_name ?? '';
-  const title = t(mode === 'add' ? 'staff.addTitle' : 'staff.changeRoles');
+  const title = t(mode === 'add' ? 'staff.addTitle' : 'staff.rolesTitle');
   const summary =
     mode === 'add'
       ? t('staff.confirmAdd', { name: shownName(names.name_he, names.name_en, lang) || t('person.noName'), phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })

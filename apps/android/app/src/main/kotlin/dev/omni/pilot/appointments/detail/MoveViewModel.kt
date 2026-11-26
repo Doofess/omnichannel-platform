@@ -48,11 +48,11 @@ sealed interface MoveStep {
 
 /**
  * What the page changes: the time with the same provider, or the provider (a trainer hand-off, D136) at a new time.
- * [title] is the string key of the page's title and of its button.
+ * [title] is the string key of the page's title (Title Case), [button] that of its button (sentence case).
  */
-enum class MoveMode(val tag: String, val action: DetailAction, val title: String) {
-    Time("move", DetailAction.Move, K.APPOINTMENTS_MOVE_ACTION),
-    Handoff("handoff", DetailAction.Handoff, K.HANDOFF_ACTION),
+enum class MoveMode(val tag: String, val action: DetailAction, val title: String, val button: String) {
+    Time("move", DetailAction.Move, K.APPOINTMENTS_MOVE_TITLE, K.APPOINTMENTS_MOVE_ACTION),
+    Handoff("handoff", DetailAction.Handoff, K.HANDOFF_TITLE, K.HANDOFF_ACTION),
     ;
 
     /** The tag of the button that opens the page (on the appointment) and of the one that opens its confirm window. */
