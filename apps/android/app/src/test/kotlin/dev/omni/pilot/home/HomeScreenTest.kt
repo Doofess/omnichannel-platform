@@ -217,6 +217,19 @@ class HomeScreenTest {
         assertTrue(!exists("next-appointment"))
     }
 
+    @Test fun `a click on a recent decision reaches onOpenRequest with the request's id`() {
+        fake.on("GET", requestsPath) { r ->
+            if (r.query == "state=approved") RequestFixtures.list(RequestFixtures.json(id = "r9", state = "approved", decidedBy = "Maya")) else RequestFixtures.list()
+        }
+        var opened: String? = null
+        val acting = ActingContext(fake.api, "b1", ActingRole.manager, managerMe)
+        val requests = RequestsModel(fake.api, acting) { now }
+        rule.setOmni { HomeScreen(HomeViewModel(fake.api, acting), onOpen = {}, requests = requests, scope = appScope(), onOpenRequest = { opened = it }) }
+        rule.waitUntil(5_000) { exists("request-row") }
+        rule.onNodeWithTag("request-row").performClick()
+        assertEquals("r9", opened)
+    }
+
     @Test fun `a trainer's Home shows the next appointment and their own open requests`() {
         fake.on("GET", "/branches/b1/me/card", card)
         fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))

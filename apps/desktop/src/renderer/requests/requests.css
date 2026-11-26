@@ -44,8 +44,66 @@
   font-size: var(--step-0, 1rem);
 }
 .rq-age {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+.rq-age > span:first-child {
+  display: inline-flex;
+}
+/* The name takes the free width and wraps in its own column; the two round buttons keep their size at the end of the row. */
+.rq-who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+.rq-who .rq-member {
+  min-inline-size: 0;
+}
+.rq-decide {
+  display: flex;
+  flex: none;
+  gap: var(--space-s);
+}
+/* A decided request: one tight row, the state word never cut, the text before it is. */
+.rq-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  inline-size: 100%;
+  padding-block: var(--space-s);
+  padding-inline: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.rq-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rq-row:hover {
+    background: color-mix(in oklch, var(--text) 8%, var(--surface));
+  }
+}
+.rq-row-what {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rq-row .rq-state {
+  flex: none;
+  white-space: nowrap;
 }
 /* The outcome is a word in a bordered pill, so it never depends on colour alone. */
 .rq-state {

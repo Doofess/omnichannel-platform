@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,9 +19,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.CreditRequest
@@ -32,13 +36,16 @@ import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
+import dev.omni.pilot.ui.OmniIconButton
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.drawsIcon
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -50,12 +57,12 @@ private data class Acting(val id: String, val mode: DecideMode)
 
 /**
  * The Requests section of Home (D327): the open requests oldest first with their age, each decided in a centred window;
- * below them the last decisions, read-only. The header counts the open rows this role may decide. [scope] is the app
- * scope, so a decision is announced even if the window has gone.
- * Tags: `requests-section`, `requests-open-count`, `requests-error`, `requests-empty`, `requests-recent`.
+ * below them the last decisions as one-row cards (`RequestRow`), each of which runs [onOpen] with its id. The header counts the
+ * open rows this role may decide. [scope] is the app scope, so a decision is announced even if the window has gone.
+ * Tags: `requests-section`, `requests-open-count`, `requests-error`, `requests-empty`, `requests-recent`, `request-row`.
  */
 @Composable
-fun RequestsSection(model: RequestsModel, scope: CoroutineScope, modifier: Modifier = Modifier) {
+fun RequestsSection(model: RequestsModel, scope: CoroutineScope, modifier: Modifier = Modifier, onOpen: (String) -> Unit = {}) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
@@ -79,7 +86,7 @@ fun RequestsSection(model: RequestsModel, scope: CoroutineScope, modifier: Modif
                 str(K.REQUESTS_RECENT), color = c.text, style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.testTag("requests-recent").semantics { heading() },
             )
-            for (r in s.recent) RequestCard(r, model.role, model.powers, model.staffId, now, onAct = {})
+            for (r in s.recent) RequestRow(r, onOpen = { onOpen(r.id) })
         }
     }
     acting?.let { a ->
@@ -89,8 +96,10 @@ fun RequestsSection(model: RequestsModel, scope: CoroutineScope, modifier: Modif
 }
 
 /**
- * One request: what, for whom, who asked and why, and the buttons the acting role's rules allow. A decided row is read-only.
- * Tags: `request-card`, `request-age`, `request-state`, `request-mine`, `request-approve`, `request-reject`, `request-withdraw`.
+ * One request: what, for whom, who asked and why, and what the acting role's rules allow: round ✓ and ✗ on the name's row
+ * (they open the decision window) and Withdraw. A decided request is read-only.
+ * Tags: `request-card`, `request-age`, `request-age-icon`, `request-name`, `request-meta`, `request-state`, `request-mine`,
+ * `request-approve`, `request-reject`, `request-withdraw`, and the typed `request-reason`, `request-note`.
  */
 @Composable
 fun RequestCard(
@@ -104,54 +113,98 @@ fun RequestCard(
 ) {
     val c = LocalOmniColors.current
     val open = request.state == CreditRequestState.OPEN
-    val partner = request.partner
-    val kind = when {
-        request.kind == CreditRequestKind.FREE_WORKOUT && partner != null -> K.REQUESTS_KIND_FREE_COUPLES
-        request.kind == CreditRequestKind.FREE_WORKOUT -> K.REQUESTS_KIND_FREE
-        else -> K.REQUESTS_KIND_NO_CHARGE
-    }
-    val stateKey = when (request.state) {
-        CreditRequestState.APPROVED -> K.REQUESTS_STATE_APPROVED
-        CreditRequestState.REJECTED -> K.REQUESTS_STATE_REJECTED
-        CreditRequestState.WITHDRAWN -> K.REQUESTS_STATE_WITHDRAWN
-        else -> null
-    }
-    val ageText = when (val age = requestAge(request.created_at, now)) {
-        RequestAge.Today -> str(K.REQUESTS_AGE_TODAY)
-        RequestAge.Yesterday -> str(K.REQUESTS_AGE_YESTERDAY)
-        is RequestAge.Days -> str(K.REQUESTS_AGE_DAYS, "n" to age.n)
+    val kind = requestKindKey(request)
+    val stateKey = requestStateKey(request)
+    val (ageShort, ageLong) = when (val age = requestAge(request.created_at, now)) {
+        RequestAge.Today -> str(K.REQUESTS_AGE_TODAY_SHORT) to str(K.REQUESTS_AGE_TODAY)
+        RequestAge.Yesterday -> str(K.REQUESTS_AGE_YESTERDAY_SHORT) to str(K.REQUESTS_AGE_YESTERDAY)
+        is RequestAge.Days -> str(K.REQUESTS_AGE_DAYS_SHORT, "n" to age.n) to str(K.REQUESTS_AGE_DAYS, "n" to age.n)
     }
     val decide = mayDecide(request, powers, ownStaffId)
     val withdraw = mayWithdraw(request, powers, ownStaffId, role.wire)
     val mine = open && isOwn(request, ownStaffId)
+    val who = requestWho(request)
+    val by = str(K.REQUESTS_BY, "name" to request.requested_by.display_name)
+    // One muted line: who asked, and for a session credit return the cancelled session's time (S14).
+    val meta = request.appointment?.let { a ->
+        by + " · " + str(K.REQUESTS_SESSION, "when" to "${dateText(JerusalemTime.localDate(a.starts_at))} ${isolate(JerusalemTime.formatTime(a.starts_at))}")
+    } ?: by
     OmniCard(onClick = null, modifier = modifier.fillMaxWidth().testTag("request-card")) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(str(kind), color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (open) {
-                    MutedText(ageText, Modifier.testTag("request-age"))
+                    // The hourglass and a short word; a screen reader hears the long phrase ("Open 5 days").
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(AppIcons.HourglassMedium, contentDescription = null, tint = c.muted, modifier = Modifier.size(16.dp).drawsIcon("request-age-icon", AppIcons.HourglassMedium))
+                        MutedText(ageShort, Modifier.testTag("request-age").semantics { contentDescription = ageLong })
+                    }
                 } else if (stateKey != null) {
                     Text(str(stateKey), color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("request-state"))
                 }
             }
-            Text(if (partner != null) "${request.member.display_name} + ${partner.display_name}" else request.member.display_name, color = c.text)
-            request.appointment?.let { a ->
-                MutedText(str(K.REQUESTS_SESSION, "when" to "${dateText(JerusalemTime.localDate(a.starts_at))} ${isolate(JerusalemTime.formatTime(a.starts_at))}"))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(who, color = c.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).testTag("request-name"))
+                if (decide) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OmniIconButton(
+                            AppIcons.Check, str(K.REQUESTS_APPROVE_FOR, "name" to who), onClick = { onAct(DecideMode.Approve) },
+                            modifier = Modifier.testTag("request-approve"), variant = ButtonVariant.Primary,
+                        )
+                        OmniIconButton(
+                            AppIcons.outline(AppIcons.X), str(K.REQUESTS_REJECT_FOR, "name" to who), onClick = { onAct(DecideMode.Reject) },
+                            modifier = Modifier.testTag("request-reject"), variant = ButtonVariant.Secondary,
+                        )
+                    }
+                }
             }
             // Typed text stays as written (S11, D519). Compose reads each line in the direction of its own text; the full
             // width lets it also start at that direction's edge, so a Hebrew note in the English app sits on the right.
             Text(request.reason, color = c.text, modifier = Modifier.fillMaxWidth().testTag("request-reason"))
-            MutedText(str(K.REQUESTS_BY, "name" to request.requested_by.display_name))
+            MutedText(meta, Modifier.testTag("request-meta"))
             request.decided_by?.let { MutedText(str(K.REQUESTS_DECIDED_BY, "name" to it.display_name)) }
             request.decision_note?.let { Text(it, color = c.text, modifier = Modifier.fillMaxWidth().testTag("request-note")) }
             if (mine) MutedText(str(K.REQUESTS_MINE), Modifier.testTag("request-mine"))
-            if (decide) {
-                OmniButton(str(K.REQUESTS_APPROVE), onClick = { onAct(DecideMode.Approve) }, modifier = Modifier.testTag("request-approve"))
-                OmniButton(str(K.REQUESTS_REJECT), onClick = { onAct(DecideMode.Reject) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("request-reject"))
-            }
             if (withdraw) {
                 OmniButton(str(K.REQUESTS_WITHDRAW), onClick = { onAct(DecideMode.Withdraw) }, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("request-withdraw"))
             }
+        }
+    }
+}
+
+private fun requestKindKey(request: CreditRequest): String = when {
+    request.kind == CreditRequestKind.FREE_WORKOUT && request.partner != null -> K.REQUESTS_KIND_FREE_COUPLES
+    request.kind == CreditRequestKind.FREE_WORKOUT -> K.REQUESTS_KIND_FREE
+    else -> K.REQUESTS_KIND_NO_CHARGE
+}
+
+private fun requestStateKey(request: CreditRequest): String? = when (request.state) {
+    CreditRequestState.APPROVED -> K.REQUESTS_STATE_APPROVED
+    CreditRequestState.REJECTED -> K.REQUESTS_STATE_REJECTED
+    CreditRequestState.WITHDRAWN -> K.REQUESTS_STATE_WITHDRAWN
+    else -> null
+}
+
+/** The member's name, or both partners joined as `A + B`. */
+private fun requestWho(request: CreditRequest): String =
+    request.partner?.let { "${request.member.display_name} + ${it.display_name}" } ?: request.member.display_name
+
+/**
+ * A decided request as one tight row under "Recent decisions" (S14): `<kind> · <name>` on one line, cut with an ellipsis,
+ * and the state word at the end, never cut. The whole row opens the request through [onOpen].
+ * Tags: `request-row`, `request-state`.
+ */
+@Composable
+fun RequestRow(request: CreditRequest, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val c = LocalOmniColors.current
+    val stateKey = requestStateKey(request)
+    OmniCard(onClick = onOpen, modifier = modifier.fillMaxWidth().testTag("request-row")) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                str(requestKindKey(request)) + " · " + requestWho(request), color = c.text,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            if (stateKey != null) Text(str(stateKey), color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("request-state"))
         }
     }
 }

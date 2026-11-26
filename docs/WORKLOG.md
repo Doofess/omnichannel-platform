@@ -8394,3 +8394,39 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `worktree-s12-session-title-case`: `5ef4a517` (the rule and the plan) and the commit that carries this text; the pull request is opened from this branch.
+
+## November 26, 2026 — Claude — Shorter request cards with a round ✓ and ✗, and an hourglass for the age (S14, S27, D522, D523)
+
+**Changed**
+- Strings: five new keys in `packages/strings/src/catalog.en.ts` and `catalog.he.ts` (`requests.ageTodayShort`, `requests.ageYesterdayShort`, `requests.ageDaysShort`, `requests.approveFor`, `requests.rejectFor`); the regenerated phone lookup `apps/android/app/src/main/kotlin/dev/omni/pilot/strings/Generated.kt`. No existing text changed.
+- Icon: Phosphor `hourglass-medium` in `apps/desktop/src/renderer/ui/icons.ts` and as `HourglassMedium` in `apps/android/app/src/main/kotlin/dev/omni/pilot/ui/AppIcons.kt` (the same paths; the parity test now counts 48 icons).
+- Windows app: `apps/desktop/src/renderer/requests/RequestCard.tsx` (the compact card), new `requests/RequestRow.tsx` (a decided request as one row), `requests/RequestsPage.tsx` (the recent list draws rows; a row opens `RequestWindow`), `requests/requests.css`, new `ui/IconButton.tsx` (a round button holding one icon).
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/requests/RequestViews.kt` (the compact `RequestCard`, new `RequestRow`, `RequestsSection` takes `onOpen`), `home/HomeScreen.kt` (`onOpenRequest`), `shell/Tabs.kt` (Home opens the request screen).
+- Tests: `apps/desktop/test/renderer/requests.test.tsx`, new `apps/desktop/test/renderer/ui/iconButton.test.tsx`, `ui/titleIcon.test.tsx` (the count); `apps/android/app/src/test/kotlin/dev/omni/pilot/requests/RequestViewsTest.kt`, `home/HomeScreenTest.kt`.
+- Docs: `DECISIONS.md` (rows D522 and D523 and the implementation note "Shorter request cards (S14, S27)"), `FRONTEND_PLAN.md` (a "Card" line in the Requests section), `STATUS.md`, the state table of `docs/superpowers/plans/2026-11-22-changes-slice-2.md` (S14 and S27 built), the plan `docs/superpowers/plans/2026-11-26-request-cards.md`, `FILE_MANIFEST.json`.
+- No contract change, no migration, no rule change: who may decide or withdraw is as before.
+
+**Decisions**
+- User decisions, 2026-11-26, through AskUserQuestion, recorded in the D522 row: "Merge into one line (Recommended)" for what an open card drops, and "One tight row (Recommended)" for a decided request. S27 is the slice item itself; no question was asked.
+- Claude's rulings, to confirm: the eleven points of the implementation note in `DECISIONS.md`. The ones with a visible effect: the grey line keeps the words "Cancelled session" before the time, where the chosen option's picture showed the time alone; the ✓ is the yellow round button and the ✗ the outlined one, with no green or red; Withdraw stays a button with its word; the hourglass is Phosphor's `hourglass-medium`.
+- Hebrew drafts (D319): "היום", "אתמול", "{n} ימים" for the short age; "אישור הבקשה עבור {name}" and "דחיית הבקשה עבור {name}" as the round buttons' screen-reader names.
+- "Recent decisions" lists approved and rejected requests only, as before; a withdrawn request is not listed. The row can show "Withdrawn" all the same, and the tests cover it on the row itself.
+- Paired (D431): the card, the row and the tap that opens the request are in both apps. Not paired: the phone shows the requests on Home and Windows on its Requests page, as before. Windows got a round icon button of its own; the phone already had one.
+
+**Verification**
+- By the workers' reports, not seen by the main session: the Windows tests were written before the code; the phone worker wrote its tests before the code but did not run them red first, since its first Gradle run was the one that could not compile yet.
+- On the working tree of this change before its commit (everything but this entry), after `npx supabase db reset`: `GATE_ANDROID=1 bash scripts/gate.sh` gave `typecheck ok`; db 98 files, 1914 passed; API 120 files, 2284 passed; domain 68 files, 1564 passed, 1 skipped; Windows 120 files, 2039 passed; `android: tests ok`, 3134 passed, drift, Kotlin models, strings and calendar vectors ok; exit 0.
+- jsdom lays nothing out, so on Windows the long-name wrap and the uncut state word rest on the CSS (`min-inline-size: 0`, `flex: none`) and were not seen. The phone tests check boxes in Robolectric: the two buttons are 48 dp and inside the card at 360 dp with a long couples name, and their order in Hebrew and English.
+- The pre-merge review, with the commit it reviewed, is recorded in its comment on the pull request; this entry cannot name it.
+- Nothing was run in a live app or an emulator, and nothing was deployed (slice 2 has one hand check when the whole file is done). No message was sent to any phone.
+
+**Open questions**
+- For the user to confirm: the eleven rulings and the five Hebrew drafts above. Still open from earlier entries: the nineteen rulings of the D520 and D521 notes, the nine of the D519 note, the fifteen of the D518 note and its three Hebrew texts, the ten of the D517 note, the sixteen of S07 and its Hebrew draft, the D516 readings, the 31 of D512, the S06 Hebrew drafts, and the offered hatch on the phone's tour blocks.
+- For the hand check: the open card and the decided row in both apps, in Hebrew and English, light and dark; a long couples name on a narrow phone and in a narrow Windows window; the look of the ✓ and ✗ beside the name; the row opening the request.
+- The research file `docs/research/SLICE_2_UX_RESEARCH.md` is still untracked in the main checkout.
+
+**Next action**
+- S15 and the rest of the slice file (AskUserQuestion per item), then the queued D508 and the queued split of first and last name in both languages, then one hand check of the whole file.
+
+**Commit or PR**
+- Branch `worktree-s14-request-cards`; the commit that carries this text; the pull request is opened from this branch.
