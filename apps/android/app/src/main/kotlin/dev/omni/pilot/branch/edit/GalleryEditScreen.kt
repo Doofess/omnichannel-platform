@@ -121,7 +121,7 @@ private fun Editor(model: GalleryEditModel, state: GalleryEditState, reread: () 
     val bannerAt = rememberFieldTarget()
     // Save is pinned, so the error can be out of view (constraint 18).
     val shownError = state.error ?: state.pick.error
-    LaunchedEffect(shownError) { if (shownError != null) bannerAt.reveal() }
+    LaunchedEffect(shownError, state.pick.noCameraTick) { if (shownError != null) bannerAt.reveal() }
     shownError?.let {
         Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("gallery-edit-error"))
     }

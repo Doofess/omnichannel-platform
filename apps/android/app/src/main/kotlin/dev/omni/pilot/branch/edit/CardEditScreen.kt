@@ -125,11 +125,16 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
     val idle = !state.working && !state.preparing
     val bannerAt = rememberFieldTarget()
     val reasonAt = rememberFieldTarget()
+    val linkAt = rememberFieldTarget()
     // Save is pinned, so what a press shows can be out of view (constraint 18).
-    LaunchedEffect(state.error) { if (state.error != null) bannerAt.reveal() }
+    LaunchedEffect(state.error, state.noCameraTick) { if (state.error != null) bannerAt.reveal() }
     // A tick from before this composition (the page came back to the top) is not a press.
     val seen = remember { state.focusTick }
-    LaunchedEffect(state.focusTick) { if (state.focusTick > seen && state.reasonMissing) reasonAt.reveal(focusIt = true) }
+    LaunchedEffect(state.focusTick) {
+        if (state.focusTick > seen) {
+            if (state.reasonMissing) reasonAt.reveal(focusIt = true) else if (state.draft.links.any { it.invalid }) linkAt.reveal(focusIt = true)
+        }
+    }
     state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("card-edit-error")) }
 
     if (!state.mayUpload) {
@@ -205,7 +210,7 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
         MutedText(str(K.CARD_EDIT_SHOW_PHONE_HELP))
     }
 
-    SocialLinksEditor(state.draft.links, enabled = !state.busy, onChange = model::setLink)
+    SocialLinksEditor(state.draft.links, enabled = !state.busy, onChange = model::setLink, invalidAt = linkAt)
 
     CertificateList(model, state, card, onAdd = onAddCertificate)
 

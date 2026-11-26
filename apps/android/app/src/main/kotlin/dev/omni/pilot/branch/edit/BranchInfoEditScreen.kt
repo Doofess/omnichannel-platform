@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +31,7 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.members.FieldTarget
 import dev.omni.pilot.members.fieldTarget
 import dev.omni.pilot.members.rememberFieldTarget
 import dev.omni.pilot.ui.OmniTextField
@@ -122,7 +124,17 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
     val bannerAt = rememberFieldTarget()
     // Save is pinned, so the error can be out of view (constraint 18).
     val shownError = state.error ?: state.pick.error
-    LaunchedEffect(shownError) { if (shownError != null) bannerAt.reveal() }
+    LaunchedEffect(shownError, state.pick.noCameraTick) { if (shownError != null) bannerAt.reveal() }
+    val whatsappAt = rememberFieldTarget()
+    val serviceAt = rememberFieldTarget()
+    // A tick from before this composition is not a press.
+    val seen = remember { state.focusTick }
+    LaunchedEffect(state.focusTick) {
+        if (state.focusTick > seen) {
+            if (BranchPhone.Whatsapp in state.invalidPhones) whatsappAt.reveal(focusIt = true)
+            else if (BranchPhone.Service in state.invalidPhones) serviceAt.reveal(focusIt = true)
+        }
+    }
     shownError?.let {
         Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("branch-edit-error"))
     }
@@ -146,8 +158,8 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
         maxLength = ADDRESS_MAX,
         enabled = !state.busy,
     )
-    PhoneField(model, state, BranchPhone.Whatsapp, K.BRANCH_EDIT_WHATSAPP_PHONE, draft.whatsapp, "branch-edit-whatsapp")
-    PhoneField(model, state, BranchPhone.Service, K.BRANCH_EDIT_SERVICE_PHONE, draft.service, "branch-edit-service")
+    PhoneField(model, state, BranchPhone.Whatsapp, K.BRANCH_EDIT_WHATSAPP_PHONE, draft.whatsapp, "branch-edit-whatsapp", whatsappAt)
+    PhoneField(model, state, BranchPhone.Service, K.BRANCH_EDIT_SERVICE_PHONE, draft.service, "branch-edit-service", serviceAt)
 
     val controls = !state.mediaLocked
     val source = rememberPhotoSource(SLOT_BACKGROUND, model::picked, model::noCamera)
@@ -189,12 +201,12 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
 }
 
 @Composable
-private fun PhoneField(model: BranchInfoEditModel, state: BranchInfoEditState, which: BranchPhone, label: String, value: String, tag: String) {
+private fun PhoneField(model: BranchInfoEditModel, state: BranchInfoEditState, which: BranchPhone, label: String, value: String, tag: String, target: FieldTarget) {
     OmniTextField(
         value = value,
         onValueChange = { model.setPhone(which, it) },
         label = str(label),
-        modifier = Modifier.testTag(tag),
+        modifier = Modifier.fieldTarget(target, focusable = true).testTag(tag),
         required = which == BranchPhone.Whatsapp,
         keyboard = KeyboardType.Phone,
         ltr = true,

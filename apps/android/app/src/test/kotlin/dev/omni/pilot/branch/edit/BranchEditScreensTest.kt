@@ -7,6 +7,8 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -402,6 +404,49 @@ class BranchEditScreensTest {
         rule.onNodeWithTag("gallery-item-e5").performScrollTo()
         model.noCamera()
         rule.waitUntil(5_000) { exists("gallery-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("gallery-edit-error").assertIsDisplayed()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h400dp")
+    @Test fun `a Save with a bad WhatsApp number from the end of the form scrolls to that field and focuses it`() {
+        showInfo()
+        rule.onNodeWithTag("branch-edit-whatsapp").performScrollTo().performTextReplacement("12")
+        rule.onNodeWithTag("branch-edit-open-location").performScrollTo()
+        rule.onNodeWithTag("branch-edit-whatsapp").assertIsNotDisplayed()
+        rule.onNodeWithTag("branch-edit-save").performClick()
+        rule.waitUntil(5_000) { count(hebrew("branchEdit.phoneInvalid")) == 1 }
+        rule.waitForIdle()
+        rule.onNodeWithTag("branch-edit-whatsapp").assertIsDisplayed().assertIsFocused()
+        assertTrue(h.fake.requestsTo("PUT", INFO).isEmpty())
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a second no-camera press on the Edit branch page brings the banner into view again`() {
+        val model = showInfo()
+        rule.onNodeWithTag("branch-edit-open-location").performScrollTo()
+        model.noCamera()
+        rule.waitUntil(5_000) { exists("branch-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("branch-edit-error").assertIsDisplayed()
+        rule.onNodeWithTag("branch-edit-open-location").performScrollTo()
+        rule.onNodeWithTag("branch-edit-error").assertIsNotDisplayed()
+        model.noCamera()
+        rule.waitForIdle()
+        rule.onNodeWithTag("branch-edit-error").assertIsDisplayed()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a second no-camera press in the gallery brings the banner into view again`() {
+        val model = showGallery(info(gallery = List(6) { "e$it" }))
+        rule.onNodeWithTag("gallery-item-e5").performScrollTo()
+        model.noCamera()
+        rule.waitUntil(5_000) { exists("gallery-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("gallery-edit-error").assertIsDisplayed()
+        rule.onNodeWithTag("gallery-item-e5").performScrollTo()
+        rule.onNodeWithTag("gallery-edit-error").assertIsNotDisplayed()
+        model.noCamera()
         rule.waitForIdle()
         rule.onNodeWithTag("gallery-edit-error").assertIsDisplayed()
     }

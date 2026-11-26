@@ -263,4 +263,32 @@ class CardEditScreenTest {
         rule.waitForIdle()
         rule.onNodeWithTag("reason-input", useUnmergedTree = true).assertIsNotFocused()
     }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a Save with a bad link scrolls to that link and focuses it, and sends nothing`() {
+        show(ActingRole.trainer)
+        rule.onNodeWithTag("link-website").performScrollTo().performTextInput("not a link")
+        rule.onNodeWithTag("card-edit-bio").performScrollTo()
+        rule.onNodeWithTag("link-website").assertIsNotDisplayed()
+        rule.onNodeWithTag("card-save").performClick()
+        rule.waitUntil(5_000) { shown(hebrew("cardEdit.linkInvalid")) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("link-website").assertIsDisplayed().assertIsFocused()
+        assertTrue(h.fake.requestsTo("PATCH", cardPath()).isEmpty())
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a second no-camera press brings the banner into view again`() {
+        val model = show(ActingRole.trainer)
+        rule.onNodeWithTag("card-edit-bio").performScrollTo()
+        model.noCamera()
+        rule.waitUntil(5_000) { exists("card-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("card-edit-error").assertIsDisplayed()
+        rule.onNodeWithTag("link-website").performScrollTo()
+        rule.onNodeWithTag("card-edit-error").assertIsNotDisplayed()
+        model.noCamera()
+        rule.waitForIdle()
+        rule.onNodeWithTag("card-edit-error").assertIsDisplayed()
+    }
 }

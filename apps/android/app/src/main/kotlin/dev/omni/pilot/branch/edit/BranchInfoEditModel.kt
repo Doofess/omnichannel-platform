@@ -51,6 +51,8 @@ data class BranchInfoEditState(
     val error: String? = null,
     /** The phones the last Save refused; a mark goes when its field is edited. */
     val invalidPhones: Set<BranchPhone> = emptySet(),
+    /** Grows each time a Save found a bad phone, so a second press brings the first one into view again. */
+    val focusTick: Int = 0,
     val pick: PickState = PickState(),
     val done: Boolean = false,
 )
@@ -314,7 +316,7 @@ class BranchInfoEditModel(
         val parsed = BranchPhone.entries.associateWith { parsePhone(s.draft.phone(it), it) }
         val bad = parsed.filterValues { it is Phone.Bad }.keys
         if (bad.isNotEmpty()) {
-            _state.update { it.copy(invalidPhones = bad) }
+            _state.update { it.copy(invalidPhones = bad, focusTick = it.focusTick + 1) }
             return null
         }
         if (!s.hasChanges()) return null

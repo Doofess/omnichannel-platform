@@ -84,10 +84,12 @@ data class CardEditState(
     val error: String? = null,
     val reasonMissing: Boolean = false,
     /**
-     * Grows each time a Save, a move (up/down) or an add-certificate press found the reason missing, so a second press brings the
-     * field into view again. A rename or remove press does not grow it: its window shows its own reason field.
+     * Grows each time a Save, a move (up/down) or an add-certificate press found the reason missing, or a Save found a bad link,
+     * so a second press brings the field into view again. A rename or remove press does not grow it: its window shows its own reason field.
      */
     val focusTick: Int = 0,
+    /** Grows on each no-camera press, so a second press shows its banner again. */
+    val noCameraTick: Int = 0,
     val cropping: CropRequest? = null,
     val done: Boolean = false,
     /** The certificate being added; null when none is chosen. */
@@ -340,7 +342,7 @@ class CardEditModel(
         s.mayUpload && (slot != SLOT_BACKGROUND || s.mayBackground) && !s.mediaLocked && !s.working && s.card != null
 
     /** The phone has no camera app to open. */
-    fun noCamera() = _state.update { it.copy(error = K.MEDIA_NO_CAMERA) }
+    fun noCamera() = _state.update { it.copy(error = K.MEDIA_NO_CAMERA, noCameraTick = it.noCameraTick + 1) }
 
     /**
      * A picture was chosen or taken for [slot]. Its source is copied into media-prep at once (a picker grant is short-lived),
@@ -496,7 +498,7 @@ class CardEditModel(
         }
         val filled = d.links.filter { it.url.isNotBlank() }
         if (filled.any { !linkLooksValid(it.url) }) {
-            _state.update { st -> st.copy(draft = st.draft.copy(links = st.draft.links.map { it.copy(invalid = !linkLooksValid(it.url)) })) }
+            _state.update { st -> st.copy(draft = st.draft.copy(links = st.draft.links.map { it.copy(invalid = !linkLooksValid(it.url)) }), focusTick = st.focusTick + 1) }
             return null
         }
         val c = changesOf(s)
