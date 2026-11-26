@@ -135,6 +135,7 @@ export const ALLOWED_METHODS = [
   'changeStaffRoles',
   'updateStaffNames',
   'updateStaffDetails',
+  'recoverAccount',
   'setStaffAccess',
   'staffFutureAppointments',
   'revokeStaffSessions',

@@ -24,6 +24,7 @@ import { AccessOffDialog } from './AccessOffDialog';
 import { ClientMoveDialog, clientToMove, type MoveClient } from './ClientMoveDialog';
 import { usePersonForm } from '../members/usePersonForm';
 import { SessionsRevokeDialog } from './SessionsRevokeDialog';
+import { PhoneChangeDialog } from './PhoneChangeDialog';
 import { StaffPanel } from './StaffPanel';
 import { StaffWindow, type StaffMode } from './StaffWindow';
 import { tenureText } from './tenure';
@@ -42,6 +43,7 @@ export function StaffPage({
   ownStaffId,
   mayAccess = false,
   maySignOut = false,
+  mayRecover = false,
 }: {
   branchId: string;
   role: ActingRole;
@@ -49,6 +51,8 @@ export function StaffPage({
   mayAccess?: boolean;
   /** staff.sessions_revoke: the sign-out of all devices shows in edit mode (S06). */
   maySignOut?: boolean;
+  /** accounts.recover: another person's phone number is a field in edit mode (S07, D513). */
+  mayRecover?: boolean;
 }) {
   const { t, tAbout } = useLocale();
   const { success } = useFeedback();
@@ -105,11 +109,13 @@ export function StaffPage({
     role,
     subject: editRow ? { kind: 'staff', row: editRow } : null,
     contact: editRow !== undefined && !ownEdit,
+    canPhone: mayRecover && editRow !== undefined && !ownEdit,
     onConflict: () => void q.refetch(),
     onRefused: () => void q.refetch(),
-    onDone: () => {
+    onDone: (done) => {
       endEdit();
-      success(t('staff.detailsSaved'));
+      // A saved number tells the manager what the person must do next.
+      success(done?.phone ? t('recovery.done', { name: editRow?.display_name ?? '' }) : t('staff.detailsSaved'));
       void q.refetch();
     },
     onNothing: endEdit,
@@ -219,12 +225,20 @@ export function StaffPage({
                   </span>
                   <span className="st-meta">
                     <RoleLine roles={sortRoles(s.roles)} word={(r) => tAbout(null, `account.role.${r}` as StringKey)} trailing={tenureLine} />
-                    {s.state === 'invited' ? <span className="st-invited"> · {t('staff.invited')}</span> : null}
                   </span>
-                  {s.phone_e164 ? (
-                    <bdi dir="ltr" className="st-phone">
-                      {formatPhone(s.phone_e164)}
-                    </bdi>
+                  {s.phone_e164 || s.phone_verified === false ? (
+                    <span className="st-phone-line">
+                      {s.phone_e164 ? (
+                        <bdi dir="ltr" className="st-phone">
+                          {formatPhone(s.phone_e164)}
+                        </bdi>
+                      ) : null}
+                      {s.phone_verified === false ? (
+                        <span className="st-unverified" data-testid="staff-unverified">
+                          {t('staff.unverified')}
+                        </span>
+                      ) : null}
+                    </span>
                   ) : null}
                 </span>
                 {/* D432: kept on the PC unless the card or the picture is hidden. */}
@@ -260,7 +274,9 @@ export function StaffPage({
                         ? {
                             form,
                             contact: !own,
+                            canPhone: mayRecover && !own,
                             failure: form.failure ? failureText(form.failure) : null,
+                            phoneError: form.phoneError ? failureText(form.phoneError) : null,
                             // Each takes effect when confirmed in its own window; none on the viewer's own row.
                             rolesControl: own ? null : <EditButton label={t('staff.changeRoles')} data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })} />,
                             accessControl:
@@ -328,6 +344,9 @@ export function StaffPage({
         >
           <div data-testid="staff-discard" />
         </Dialog>
+      ) : null}
+      {form.question ? (
+        <PhoneChangeDialog name={editRow?.display_name ?? ''} pending={form.pending} onConfirm={() => void form.answerQuestion()} onClose={form.cancelQuestion} />
       ) : null}
       {revokeFor ? (
         <SessionsRevokeDialog branchId={branchId} role={role} staffId={revokeFor.staff_id} name={revokeFor.display_name} onClose={() => setRevokeFor(null)} />

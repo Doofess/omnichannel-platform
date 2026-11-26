@@ -36,14 +36,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import dev.omni.pilot.accounts.RecoveryDialog
-import dev.omni.pilot.accounts.RecoveryModel
 import dev.omni.pilot.accounts.SessionsRevokeDialog
 import dev.omni.pilot.accounts.SessionsRevokeModel
 import dev.omni.pilot.api.ClientToMove
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.model.StaffRowAccess
-import dev.omni.pilot.api.model.StaffRowState
 import dev.omni.pilot.members.ChoiceChip
 import dev.omni.pilot.members.EditNamesModel
 import dev.omni.pilot.members.StartedOnField
@@ -90,11 +87,9 @@ internal data class MoveConfirm(val row: StaffRow, val client: ClientToMove)
 /** The edit mode of the card of [id]: its form, which holds the draft. */
 internal class Editing(val id: String, val form: EditNamesModel)
 
-/** The sign-out or number-change window open over a staff row, with the model that holds its input. */
+/** The sign-out window open over a staff row, with the model that holds its input. */
 internal sealed interface AccountWindow {
     data class Revoke(val model: SessionsRevokeModel) : AccountWindow
-
-    data class Recover(val model: RecoveryModel) : AccountWindow
 }
 
 /** A role's label (`account.role.*`) about another person, so always in the neutral (slash) form, never the viewer's own. */
@@ -168,8 +163,8 @@ fun rememberStaffWindows(): StaffWindows = remember { StaffWindows() }
 /**
  * The staff list's items (D332-D334), for a [dev.omni.pilot.ui.LazyScreen]: Add, the error with Retry, the empty text, then one
  * item per row keyed by its staff id: `#{number}` and the name (with `staff.you` on the actor's own row), the role labels joined
- * with ` · `, `staff.invited` for a person not yet signed in and the phone. Change roles and the access switch (D499) sit on each
- * row the model allows (so do the account actions, `staff-recover` and `staff-revoke-sessions`); a row whose access is off is
+ * with ` · `, and the phone with the `staff.unverified` tag while the person's phone is not verified (D513c). Change roles and the access switch (D499) sit on each
+ * row the model allows (so does the account action `staff-revoke-sessions`; the number is changed in the card's edit mode, S07); a row whose access is off is
  * greyed and tagged. The caller loads the model and shows [StaffWindowsHost].
  * Tags: `staff-error`, `staff-retry`, `staff-access-error`, `staff-empty`, `staff-add`, `staff-row-<id>`, `staff-names` (the names window, `edit-names-*`), `staff-roles`,
  * `staff-access-switch`, `staff-access-tag` (the list's own `staff-list` is the screen's).
@@ -229,13 +224,12 @@ fun LazyListScope.staffItems(
         val edit = windows.editing?.takeIf { it.id == row.staff_id && open }?.let { e ->
             val mayAccess = !own && model.mayAccess(row)
             EditUi(
-                form = e.form, contact = !own, localities = localities,
+                form = e.form, contact = !own, phone = e.form.phoneEditable && model.mayRecover(row), localities = localities,
                 controls = EditControls(
                     onRoles = if (!own && model.mayChange(row)) ({ windows.opened = Opened(StaffMode.Roles, row) }) else null,
                     onAccess = if (mayAccess) onAccess else null,
                     accessBusy = s.savingId == row.staff_id || windows.accessLoading,
                     accessError = if (mayAccess && s.accessErrorId == row.staff_id) s.accessError else null,
-                    onRecover = if (!own && model.mayRecover(row)) ({ windows.account = AccountWindow.Recover(model.recoveryWindow(row)) }) else null,
                     onRevoke = if (!own && model.mayRevokeSessions(row)) ({ windows.account = AccountWindow.Revoke(model.revokeWindow(row)) }) else null,
                 ),
                 onCancel = { windows.leaveEdit {} },
@@ -291,10 +285,14 @@ fun StaffWindowsHost(model: StaffListModel, windows: StaffWindows, scope: Corout
     windows.discard?.let { go ->
         DiscardDialog(onKeep = { windows.discard = null }, onDiscard = { windows.discard = null; go() })
     }
+    // The ID-check question of a changed number (S07): it belongs to the form that asked it, so it goes when that edit mode ends.
+    windows.editing?.let { e ->
+        val asking by e.form.state.collectAsState()
+        if (asking.askId) PhoneChangeDialog(name = e.form.displayName, onConfirm = e.form::confirmIdChecked, onDismiss = e.form::dismissQuestion)
+    }
     when (val w = windows.account) {
         // The write runs in the app scope, so the list read after it outlives the window (live check 2026-11-08).
         is AccountWindow.Revoke -> SessionsRevokeDialog(w.model, work = scope, onDone = { windows.account = null }, onDismiss = { windows.account = null })
-        is AccountWindow.Recover -> RecoveryDialog(w.model, work = scope, onDone = { windows.account = null }, onDismiss = { windows.account = null })
         null -> {}
     }
 }
@@ -339,8 +337,12 @@ private fun StaffRowCard(
                         }
                         // The tenure follows the last role after the same separator; inside the tappable head the line is not merged on its own.
                         RoleLine(sortRoles(row.roles).map { it to roleLabel(it) }, ink, LocalTextStyle.current, Modifier.fillMaxWidth(), merge = false, trailing = tenureWords)
-                        if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED))
-                        row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
+                        if (row.phone_e164 != null || row.phone_verified == false) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                row.phone_e164?.let { MutedText(isolate(formatPhone(it))) }
+                                if (row.phone_verified == false) UnverifiedTag()
+                            }
+                        }
                     }
                     // Decorative: the name beside it already says who this is.
                     RemoteImage(
@@ -358,7 +360,6 @@ private fun StaffRowCard(
             } else {
                 Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("staff-row-open"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     StaffPanelHead(row, own, off, tenureWords, photo, canEdit = canEdit && edit == null, onEdit = onEdit, onCollapse = onToggle, onPhotoExpired = onPhotoExpired)
-                    if (row.state == StaffRowState.INVITED) MutedText(str(K.STAFF_INVITED), Modifier.padding(horizontal = 12.dp))
                     StaffFields(row, edit)
                     if (edit != null) StaffEditFoot(row, edit)
                 }

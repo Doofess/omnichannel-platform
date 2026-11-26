@@ -7,12 +7,15 @@ import dev.omni.pilot.api.model.Gender
 import dev.omni.pilot.api.model.HomeAddress
 import dev.omni.pilot.api.model.HomeAddressInput
 import dev.omni.pilot.api.model.Locality
+import dev.omni.pilot.api.model.RecoveryBody
 import dev.omni.pilot.api.model.StaffRow
+import dev.omni.pilot.api.model.StaffRowState
 import dev.omni.pilot.api.model.UpdateMemberDetailsBody
 import dev.omni.pilot.api.model.UpdateMemberNamesBody
 import dev.omni.pilot.api.model.UpdateStaffDetailsBody
 import dev.omni.pilot.api.model.UpdateStaffNamesBody
 import dev.omni.pilot.api.newIdempotencyKey
+import dev.omni.pilot.api.recoverAccount
 import dev.omni.pilot.api.updateMemberDetails
 import dev.omni.pilot.api.updateMemberNames
 import dev.omni.pilot.api.updateStaffDetails
@@ -20,6 +23,7 @@ import dev.omni.pilot.api.updateStaffNames
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.onboarding.errorRef
+import dev.omni.pilot.onboarding.normalizePhone
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.AddressDraft
@@ -33,6 +37,7 @@ import dev.omni.pilot.ui.addressErrors
 import dev.omni.pilot.ui.birthDateFromIso
 import dev.omni.pilot.ui.birthDateToIso
 import dev.omni.pilot.ui.checkNames
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.toDraft
 import dev.omni.pilot.ui.toValues
 import java.time.Instant
@@ -42,7 +47,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** Whose details the window edits: a member (page) or a staff row (staff list). */
 sealed interface NamesSubject {
@@ -60,6 +67,10 @@ sealed interface NamesSubject {
     /** The person's email and home address; only a staff row (the card of another person) carries them. */
     val email: String? get() = null
     val homeAddress: HomeAddress? get() = null
+
+    /** The person's number as E.164 and whether they were added and never signed in; only a staff row carries them. */
+    val phone: String? get() = null
+    val invited: Boolean get() = false
 
     data class Member(val member: dev.omni.pilot.api.model.Member) : NamesSubject {
         override val id get() = member.id
@@ -82,6 +93,8 @@ sealed interface NamesSubject {
         override val startedOn get() = row.started_on
         override val email get() = row.email
         override val homeAddress get() = row.home_address
+        override val phone get() = row.phone_e164
+        override val invited get() = row.state == StaffRowState.INVITED
     }
 }
 
@@ -110,6 +123,10 @@ data class EditNamesState(
     val address: AddressDraft = AddressDraft.Empty,
     /** [addressErrors]: the wire name of the field (`city_code`, `street`, `house_number`) to its `details.required` key. */
     val addressErrors: Map<String, String> = emptyMap(),
+    /** The number of the staff card (S07, D513): the typed text, an errorRef shown by the field, and whether the ID-check question is open. */
+    val phone: String = "",
+    val phoneError: String? = null,
+    val askId: Boolean = false,
 )
 
 /**
@@ -141,7 +158,7 @@ data class EditNamesState(
 class EditNamesModel(
     private val api: ApiClient,
     private val acting: ActingContext,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val subject: () -> NamesSubject?,
     onConflict: suspend () -> Boolean,
     private val onDone: suspend () -> Unit = {},
@@ -152,10 +169,14 @@ class EditNamesModel(
     private val lang: Lang = Lang.he,
     private val savedNote: String? = null,
     private val onRefused: suspend () -> Unit = {},
+    phoneEdit: Boolean = false,
 ) {
     private val first: NamesSubject? = subject()
     private val id: String = first?.id.orEmpty()
     private val isMember: Boolean = first is NamesSubject.Member
+
+    /** True when the form holds the number as an input (another person's staff card, the viewer may change numbers); a member never has one. */
+    val phoneEditable: Boolean = phoneEdit && !isMember
 
     /**
      * What each field of the form held when the window opened or when [follow] last moved it: the input's own text for every field
@@ -164,13 +185,14 @@ class EditNamesModel(
      */
     private data class Opened(
         val nameHe: String, val nameEn: String, val gender: String?, val birthDate: String, val startedOnText: String, val startedOn: String?,
-        val email: String, val address: AddressDraft,
+        val email: String, val address: AddressDraft, val phone: String,
     )
 
     private fun openedOf(p: NamesSubject?) = Opened(
         nameHe = p?.nameHe.orEmpty(), nameEn = p?.nameEn.orEmpty(), gender = p?.gender?.takeIf { it in PersonDetails.GENDERS },
         birthDate = birthDateFromIso(p?.birthDate), startedOnText = birthDateFromIso(p?.startedOn), startedOn = p?.startedOn,
         email = if (contact) p?.email.orEmpty() else "", address = if (contact) p?.homeAddress.toDraft(lang) else AddressDraft.Empty,
+        phone = if (phoneEditable) p?.phone?.let(::formatPhone).orEmpty() else "",
     )
 
     private val followLock = Any()
@@ -183,7 +205,7 @@ class EditNamesModel(
         opened.let {
             EditNamesState(
                 nameHe = it.nameHe, nameEn = it.nameEn, gender = it.gender, birthDate = it.birthDate, startedOn = it.startedOnText,
-                email = it.email, address = it.address,
+                email = it.email, address = it.address, phone = it.phone,
             )
         },
     )
@@ -195,9 +217,24 @@ class EditNamesModel(
     private data class Details(val gender: String?, val birth: String?, val startedOn: String?, val email: String?, val address: HomeAddressInput?, val clearAddress: Boolean)
 
     /** What one confirm sends: the names part and the details part, each null when it did not change (both null: nothing to send). */
-    private class Edit(val names: Pair<String?, String?>?, val details: Details?, val version: Int) {
-        val empty: Boolean get() = names == null && details == null
+    private class Edit(val names: Pair<String?, String?>?, val details: Details?, val version: Int, val phone: PhoneStep? = null) {
+        val empty: Boolean get() = names == null && details == null && phone == null
     }
+
+    /** The number part of one confirm: the new E.164 number and whether the ID check was ticked (false only for a person added and never signed in). */
+    private class PhoneStep(val e164: String, val idChecked: Boolean)
+
+    /** Set while the phone call of a confirm runs, so a refusal is shown by the phone field and not in the banner above Save. */
+    @Volatile private var phoneStepRunning = false
+
+    /** The server answered `ID_CHECK_REQUIRED` to a call sent without the tick: the question opens once the list was read again. */
+    @Volatile private var idCheckNeeded = false
+
+    /** Once the server said an account is involved, the question is asked whatever the row says, until the number is saved. */
+    @Volatile private var forceQuestion = false
+
+    /** The tick was given for the confirm that follows; any edit or a closed question takes it back. */
+    @Volatile private var idConfirmed = false
 
     private val write = ConfirmedWrite<Edit>(
         scope,
@@ -207,7 +244,12 @@ class EditNamesModel(
             finished.set(true)
             if (!edit.empty) {
                 if (isMember) MemberChanges.changed(id)
-                Feedback.show(savedNote ?: if (edit.details != null) K.FEEDBACK_SAVED else K.FEEDBACK_NAMES)
+                if (edit.phone != null) {
+                    forceQuestion = false
+                    Feedback.show(K.RECOVERY_DONE, mapOf("name" to displayName))
+                } else {
+                    Feedback.show(savedNote ?: if (edit.details != null) K.FEEDBACK_SAVED else K.FEEDBACK_NAMES)
+                }
                 try {
                     onDone()
                 } catch (e: CancellationException) {
@@ -218,7 +260,15 @@ class EditNamesModel(
             }
         },
         onError = { e ->
-            _state.update { it.copy(error = errorRef(e)) }
+            idConfirmed = false
+            val asked = phoneStepRunning && idCheckNeeded
+            idCheckNeeded = false
+            // The ID check is asked, not an error; every other refusal of the number is shown by the phone field, the rest above Save.
+            when {
+                asked -> forceQuestion = true
+                phoneStepRunning -> _state.update { it.copy(phoneError = errorRef(e)) }
+                else -> _state.update { it.copy(error = errorRef(e)) }
+            }
             if (e !is PageNotReloaded && (e as? ApiProblem)?.code != VERSION_CONFLICT) {
                 try {
                     onRefused()
@@ -228,14 +278,20 @@ class EditNamesModel(
                     // The list shows its own failure; the typed input stays.
                 }
             }
+            if (asked) _state.update { it.copy(askId = true) }
         },
         reload = if (isMember) reloadAndAnnounce(id, onConflict) else onConflict,
-        onBusy = { busy -> _state.update { if (busy) it.copy(busy = true, error = null) else it.copy(busy = false) } },
+        onBusy = { busy ->
+            if (busy) phoneStepRunning = false
+            _state.update { if (busy) it.copy(busy = true, error = null, phoneError = null) else it.copy(busy = false) }
+        },
         newKey = newKey,
     )
 
     /** The names call, then the details call with the version the names call answered. */
     private suspend fun sendEdit(edit: Edit, key: String) {
+        phoneStepRunning = false
+        idCheckNeeded = false
         var version = edit.version
         edit.names?.let { (he, en) ->
             version = if (isMember) {
@@ -256,6 +312,20 @@ class EditNamesModel(
                     acting.branchId, acting.role, id,
                     UpdateStaffDetailsBody(g, d.birth, version, d.startedOn, d.email, d.address), detailsKey, clearAddress = d.clearAddress,
                 )
+            }
+        }
+        // The number goes last: it signs the person out and it is the call most likely to be refused (S07).
+        edit.phone?.let { p ->
+            phoneStepRunning = true
+            try {
+                api.recoverAccount(
+                    acting.branchId, acting.role,
+                    RecoveryBody(member_id = null, staff_id = id, new_phone_e164 = p.e164, id_checked = p.idChecked, reason = STAFF_CARD_REASON),
+                    Mutation("$key:phone"),
+                )
+            } catch (e: ApiProblem) {
+                if (e.code == ID_CHECK_REQUIRED && !p.idChecked) idCheckNeeded = true
+                throw e
             }
         }
     }
@@ -295,6 +365,7 @@ class EditNamesModel(
                 startedOn = if (s.startedOn == was.startedOnText) now.startedOnText else s.startedOn,
                 email = if (s.email == was.email) now.email else s.email,
                 address = if (s.address == was.address) now.address else s.address,
+                phone = if (s.phone == was.phone) now.phone else s.phone,
             )
         }
         opened = now
@@ -304,6 +375,7 @@ class EditNamesModel(
     suspend fun confirm(): Boolean = write.confirm()
 
     private fun edit(change: (EditNamesState) -> EditNamesState) {
+        idConfirmed = false
         _state.update(change)
         write.inputsChanged()
     }
@@ -325,6 +397,24 @@ class EditNamesModel(
     fun setEmail(text: String) = edit { it.copy(email = text.take(PersonDetails.EMAIL_MAX + 1), emailError = null) }
 
     fun setAddress(draft: AddressDraft) = edit { it.copy(address = draft, addressErrors = emptyMap()) }
+
+    fun setPhone(text: String) = edit { it.copy(phone = text.take(PHONE_CHARS), phoneError = null) }
+
+    /** The ID-check question was ticked and confirmed: it closes and the save goes on with `id_checked` true (a press that is still out is waited for). */
+    fun confirmIdChecked() {
+        idConfirmed = true
+        _state.update { it.copy(askId = false) }
+        scope.launch {
+            write.busy.first { !it }
+            write.submit()
+        }
+    }
+
+    /** The ID-check question was closed without an answer: nothing is sent and the typed input stays. */
+    fun dismissQuestion() {
+        idConfirmed = false
+        _state.update { it.copy(askId = false) }
+    }
 
     private fun today(): String = Instant.ofEpochMilli(clock()).atZone(JerusalemTime.ZONE).toLocalDate().toString()
 
@@ -354,7 +444,12 @@ class EditNamesModel(
         val storedAddress = current.homeAddress.toValues()
         val addressChanged = contact && addressChanged(s.address, storedAddress)
 
-        val dirty get() = namesChanged || genderChanged || birthChanged || startedChanged || emailChanged || addressChanged
+        // The number is compared as E.164: the same number typed with spaces, dashes or as 05X is not a change; one that is not a number is.
+        val phoneTyped = s.phone.trim()
+        val phoneE164 = if (phoneTyped.isEmpty()) null else normalizePhone(phoneTyped)
+        val phoneChanged = phoneEditable && (if (phoneTyped.isEmpty()) !current.phone.isNullOrEmpty() else phoneE164 == null || phoneE164 != current.phone)
+
+        val dirty get() = namesChanged || genderChanged || birthChanged || startedChanged || emailChanged || addressChanged || phoneChanged
     }
 
     /** True when something typed differs from the stored values of [current] (the person as the list read them last). */
@@ -389,15 +484,29 @@ class EditNamesModel(
         val addressFound = if (resolvedChanged) addressErrors(resolved, m.storedAddress) else emptyMap()
 
         val namesBad = m.namesChanged && !names.ok
-        if (namesBad || birthBad || startedError != null || emailError != null || addressFound.isNotEmpty()) {
+        val phoneBad = m.phoneChanged && m.phoneE164 == null
+        if (namesBad || birthBad || startedError != null || emailError != null || addressFound.isNotEmpty() || phoneBad) {
             _state.update {
                 it.copy(
                     heError = if (namesBad) names.heError else it.heError, enError = if (namesBad) names.enError else it.enError,
                     missing = namesBad && names.missing, birthError = if (birthBad) K.DETAILS_BIRTH_DATE_INVALID else null,
                     startedError = startedError, emailError = emailError, addressErrors = addressFound, address = resolved,
+                    phoneError = if (phoneBad) PHONE_INVALID else null,
                 )
             }
             return null
+        }
+
+        // A changed number of a person who has an account (the server decides; the row's state says) is asked about first, with the ID tick.
+        val phoneStep = if (m.phoneChanged) {
+            val tick = !current.invited || forceQuestion
+            if (tick && !idConfirmed) {
+                _state.update { it.copy(askId = true) }
+                return null
+            }
+            PhoneStep(m.phoneE164!!, idChecked = tick)
+        } else {
+            null
         }
 
         val detailsChanged = m.genderChanged || m.birthChanged || m.startedChanged || m.emailChanged || resolvedChanged
@@ -413,10 +522,17 @@ class EditNamesModel(
                 null
             },
             version = current.version,
+            phone = phoneStep,
         )
     }
 
     private companion object {
         const val VERSION_CONFLICT = "VERSION_CONFLICT"
+        const val ID_CHECK_REQUIRED = "ID_CHECK_REQUIRED"
+        const val PHONE_INVALID = "PHONE_INVALID"
+        const val PHONE_CHARS = 20
+
+        /** The fixed reason the staff card sends; the manager types none (S07). */
+        const val STAFF_CARD_REASON = "staff_card"
     }
 }

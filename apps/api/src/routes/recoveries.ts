@@ -23,7 +23,7 @@ export function recoveryRoutes(_deps: AppDeps): Hono<AppEnv> {
     const body = parseBody(raw, RecoveryBody);
     return runIdempotent(c, 'accounts.recover', body, async (tx) => {
       const rows = await tx.execute<{ r: RecoveryStarted }>(
-        sql`select app.account_recover(${body.member_id}::uuid, ${body.staff_id}::uuid, ${body.new_phone_e164}, ${body.reason}) as r`,
+        sql`select app.account_recover(${body.member_id}::uuid, ${body.staff_id}::uuid, ${body.new_phone_e164}, ${body.reason}, ${body.id_checked}::boolean) as r`,
       );
       return { status: 201, data: rows[0]!.r };
     });

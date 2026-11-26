@@ -8164,3 +8164,44 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `docs/d516-rank-privacy`, PR #203; commits `1a721ae3`, `71f3b6fa`, `3339e19e`, `a51da670` and the one that carries this text.
+
+## November 26, 2026 — Claude — Staff phone change by Save, the "not verified" marker and rank privacy (S07, D513, D516)
+
+**Changed**
+- Database: `supabase/migrations/20261125000400_recover_without_id_tick.sql` (`app.account_recover` takes `p_id_checked`; `recovery_requests_attested` relaxed) and `20261125000500_staff_row_verified_hidden.sql` (`app.staff_details_hidden`, `app.staff_admin_contacts()` with `phone_verified` and `details_hidden`, the policy `audit_log_select`).
+- API and shared packages: `packages/api-contract/src/requests.ts` (`RecoveryBody.id_checked` is a boolean), `packages/api-contract/src/staff.ts` (`StaffRow.phone_verified`, `details_hidden`), `apps/api/src/routes/recoveries.ts`, `apps/api/src/staff/admin.ts`, `packages/booking-domain/src/errors.ts` (`ID_CHECK_REQUIRED`, 409), `packages/strings/src/errors.ts`, `catalog.he.ts`, `catalog.en.ts` (`staff.unverified`); regenerated `openapi.json`, the Kotlin `StaffRow` model and `strings/Generated.kt`.
+- Windows app: `members/usePersonForm.ts`, `staff/StaffPage.tsx`, `staff/StaffPanel.tsx`, the new `staff/PhoneChangeDialog.tsx`, `staff/api.ts`, `staff/staff.css`, `shared/bridge.ts` (`recoverAccount` allowed), `app/App.tsx`.
+- Phone app: `members/EditNamesModel.kt`, `staff/StaffListModel.kt`, `staff/StaffPanel.kt`, `staff/StaffViews.kt`, `staff/StaffScreen.kt`, the new `staff/PhoneChangeDialog.kt`. The separate number-change button and window left the staff card; `accounts/RecoveryDialog.kt` stays for clients.
+- Tests: `tests/integration/db/account-recovery.test.ts`, the new `tests/integration/db/staff-row-hidden.test.ts`, `apps/api/test/recoveries.test.ts`, `apps/api/test/staff-admin.test.ts`, `packages/booking-domain/test/errors.test.ts`, `apps/desktop/test/renderer/staff/editMode.test.tsx`, `staff.test.tsx`, `apps/desktop/test/main/api-bridge.test.ts`, `StaffScreenTest.kt`, `StaffFixtures.kt`, `EditNamesModelTest.kt`.
+- Docs: the plan `docs/superpowers/plans/2026-11-25-staff-phone-change.md`; `DECISIONS.md` (D513 and D516 marked built, three new answers in D513, the implementation note "The staff phone change and rank privacy (S07)"), `API.md`, `DATABASE.md`, `PERMISSIONS.md`, `FRONTEND_PLAN.md`, `STAFF_MEMBER_FLOWS.md`, `pilot/DATA_MODEL_AND_API.md`, `pilot/AUTHENTICATION.md`, `STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decisions**
+- User decisions, 2026-11-25, through AskUserQuestion, recorded in the D513 row as (d) to (f): "A question on Save" (the ID tick and the sign-out warning are a question that Save opens, not a tick on the card); "No typed reason (Recommended)"; "No tick before first sign-in (Recommended)".
+- D513 (a) to (c) and D516 are the user's earlier decisions; this entry builds them.
+- Claude's rulings, to confirm: the sixteen points of the implementation note "The staff phone change and rank privacy (S07)" in `DECISIONS.md`. The ones with a visible effect: Save sends names, details, then the number, so a refused number leaves the other changes saved (2); a number cannot be removed from the card (9); the marker is a small grey pill and also shows on a row with no number (5, 13); the `staff.details` audit rows of a hidden person are withheld whole (7).
+- Hebrew for the user's check (D319): the new error text "יש לאשר בדיקת תעודה מזהה לפני שינוי המספר." (`ID_CHECK_REQUIRED`). "לא מאומת" is the user's wording. The question on Save reuses existing strings ("מספר טלפון חדש עבור {name}", "רק אחרי בדיקת תעודה מזהה במקום. החיבור בכל המכשירים ינותק. הכניסה הבאה תהיה עם המספר החדש.", "בדקתי תעודה מזהה במקום", "שינוי מספר") and the note after a saved number is the existing "המספר הוחלף. הכניסה הבאה של {name} תהיה עם המספר החדש.".
+- Not paired (D431): a client's number change does not exist on Windows and was not built here; the staff number change is new on Windows.
+
+**Verification**
+- On head `ee1192ee`, after `npx supabase db reset`: `GATE_ANDROID=1 bash scripts/gate.sh` exit 0, with `typecheck ok`; db 98 files, 1911 passed; API 120 files, 2277 passed; domain 65 files, 1489 passed and 1 skipped; Windows 120 files, 2017 passed; hooks 241 tests, 0 failed; `android: 3076 tests passed`, with drift, Kotlin models, strings and calendar vectors ok. `openapi:check`: "openapi.json is current."
+- D513b (signed out when the number changes) was checked in the code: `app.account_recover` calls `app.account_revoke_sessions` whenever an account exists, for a member and for a staff member. Two new API tests pin it (`after a number change the staff member's session is refused`, `after a number change the member's session is refused`); both passed without a code change.
+- Tests were written first and seen failing, with these exceptions: the two session tests above and the API test `a higher role held only in another branch hides nothing and sends no flag` passed at once (the code already held); the database tests of the tick failed first on the missing five-argument function; the Windows allow-list test for `recoverAccount` was written after its one-line code.
+- Whole-branch review (Opus, range `b3efc89b..004d8d96`): no critical or important findings, nine minor. Four were fixed in `ee1192ee` (the Windows question stayed open when edit mode ended because the person left the list; the phone app ignored text that is not a number on a person with no stored number; the missing API test; a wrong statement in ruling 15). Five were left and are listed in the pull request and its issue.
+- The pre-merge review, with the commit it reviewed, is recorded in its comment on the pull request; this entry cannot name it.
+- Nothing was run in a live app or an emulator, and nothing was deployed (slice 2 has one hand check when the whole file is done). No message was sent to any phone.
+
+**Open questions**
+- For the user to confirm: the sixteen rulings above; the Hebrew draft; still open from earlier entries: the readings of D516, the 31 rulings of the D512 note and the Hebrew drafts of S06.
+- The look of the "לא מאומת" tag is for the slice's hand check.
+- The API and the database deploy together for this change: the four-argument `app.account_recover` is dropped, so an older API against the new database fails on number changes.
+
+**Next action**
+- The rest of the slice file from S09 (AskUserQuestion per item), then the queued D508 and the queued split of first and last name in both languages, then one hand check of the whole file.
+
+**Commit or PR**
+- Branch `feat/staff-phone-change`; commits `de5af1c3`, `fac2e5ae`, `375f8e58`, `876e1c9e`, `b6dc0ee4`, `8cf9e60c`, `004d8d96`, `ee1192ee` and the one that carries this text; the pull request is opened from this branch.
+
+**Follow-up to this entry: the pre-merge review of PR #204 (2026-11-26)**
+- Round 1 (head `b5536276`, four nits). Changed in `129b0f3d`: `app.account_recover` asks for the tick whenever a member record moves, also as the other record of a staff subject, and `recovery_requests_attested` is `CHECK (id_check_attested OR (old_account_id IS NULL AND member_id IS NULL))`. The case could not move a number before either: a new test saw the D473 guard refuse it with `PHONE_IS_CLIENT`. A test now pins that an area manager and a chain admin granted in the branch are hidden from the roles below them, and a stale comment in `StaffViews.kt` is corrected. Left as built: the tag on a row with no number (ruling 5), and the hiding rule, which by D516 is not the edit rule.
+- Round 2 (head `129b0f3d`, four nits). Changed in the commit that carries this text: the Hebrew draft of `ID_CHECK_REQUIRED` now reads "צריך לאשר בדיקת תעודה מזהה לפני שינוי המספר." (the string rules ask for "צריך" in neutral text; it replaces the wording quoted above in this entry), and the unused string `staff.invited` ("טרם בוצעה כניסה ראשונה" / "Not signed in yet") is removed from both catalogs and the generated Kotlin strings. Left as built, both the user's decisions: the hiding rule counts only roles in the acting branch (D516), and the staff card sends the fixed reason `staff_card` (D513e), so the record no longer says why a number moved.
+- The review of the head after this text, and the gate run on it, are recorded in the pull request's comments; this entry cannot name that commit.

@@ -12531,8 +12531,7 @@
             "pattern": "^\\+[1-9]\\d{7,14}$"
           },
           "id_checked": {
-            "type": "boolean",
-            "const": true
+            "type": "boolean"
           },
           "reason": {
             "type": "string",
@@ -13637,6 +13636,13 @@
             "items": {
               "$ref": "#/components/schemas/StaffBranch"
             }
+          },
+          "phone_verified": {
+            "type": "boolean"
+          },
+          "details_hidden": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [

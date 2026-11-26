@@ -40,10 +40,10 @@ const wrap = (ui: ReactNode) => (
   </QueryClientProvider>
 );
 /** `lists` is what each successive GET staff answers; the last one repeats. */
-function mount(role: string, handlers: Record<string, Handler> = {}, lists: StaffRow[][] = [ROWS()], mayAccess = true, maySignOut = true) {
+function mount(role: string, handlers: Record<string, Handler> = {}, lists: StaffRow[][] = [ROWS()], mayAccess = true, maySignOut = true, mayRecover = false) {
   let n = 0;
   const call = installApi({ staffList: () => ({ staff: lists[Math.min(n++, lists.length - 1)] }), ...handlers });
-  const host = render(wrap(<StaffPage branchId="b1" role={role as never} ownStaffId="s1" mayAccess={mayAccess} maySignOut={maySignOut} />));
+  const host = render(wrap(<StaffPage branchId="b1" role={role as never} ownStaffId="s1" mayAccess={mayAccess} maySignOut={maySignOut} mayRecover={mayRecover} />));
   return { host, call };
 }
 const calls = (call: ReturnType<typeof vi.fn>, m: string) => call.mock.calls.filter((c) => c[0] === m);
@@ -90,8 +90,8 @@ const key = (k: string) =>
     document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
   });
 /** Opens Dana's card and presses the pencil. */
-async function editing(handlers: Record<string, Handler> = {}, lists: StaffRow[][] = [LIST()], role = 'manager', mayAccess = true, maySignOut = true) {
-  const m = mount(role, handlers, lists, mayAccess, maySignOut);
+async function editing(handlers: Record<string, Handler> = {}, lists: StaffRow[][] = [LIST()], role = 'manager', mayAccess = true, maySignOut = true, mayRecover = false) {
+  const m = mount(role, handlers, lists, mayAccess, maySignOut, mayRecover);
   await ready(m.host);
   await openRow(m.host, 's2');
   await click(tag(panelOf(m.host), 'staff-edit'));
@@ -553,5 +553,159 @@ describe('the discard question and a save that succeeds', () => {
     await vi.waitFor(() => expect(host.querySelector('[data-testid="staff-discard"]')).toBeNull());
     expect(panel().querySelector('[data-testid="staff-save"]')).toBeNull();
     expect(panel().querySelector('[data-testid="staff-edit"]')).not.toBeNull();
+  });
+});
+
+/** The staff phone in edit mode (S07, D513): saved by Save, last, after the names and the details. */
+describe('the phone in the staff card (S07, D513)', () => {
+  const NEW_PHONE = '+972501119999';
+  const phoneEditing = (handlers: Record<string, Handler> = {}, lists: StaffRow[][] = [LIST()]) => editing(handlers, lists, 'manager', true, true, true);
+  const recovered = () => ({ state: 'completed' });
+  const phoneInput = (panel: HTMLElement) => input(panel, 'staff-phone');
+  const tick = (host: ParentNode) => click(must(dialog(host).querySelector<HTMLInputElement>('input[type="checkbox"]'), 'tick'));
+  const asked = (host: ParentNode) => host.querySelector('dialog[aria-label]:not(.feedback)');
+  const confirmButton = (host: ParentNode) => must(buttonByText(dialog(host), 'Change number'), 'Change number');
+
+  it('the phone is an input in edit mode for a holder of accounts.recover, and text on the own row and without the permission', async () => {
+    const { panel } = await phoneEditing();
+    expect(phoneInput(panel()).value).toBe('050-111-0000');
+    cleanup();
+    const without = await editing();
+    expect(without.panel().querySelector('[data-testid="staff-phone"]')).toBeNull();
+    expect(tag(without.panel(), 'staff-field-phone').textContent).toContain('050-111-0000');
+    cleanup();
+    const m = mount('manager', {}, [LIST()], true, true, true);
+    await ready(m.host);
+    await openRow(m.host, 's1');
+    await click(tag(panelOf(m.host, 's1'), 'staff-edit'));
+    expect(panelOf(m.host, 's1').querySelector('[data-testid="staff-phone"]')).toBeNull();
+    expect(tag(panelOf(m.host, 's1'), 'staff-field-phone').textContent).toContain('050-111-0000');
+  });
+
+  it('the same number typed with dashes or as 05X leaves Save off', async () => {
+    const { panel } = await phoneEditing();
+    for (const v of ['050 111 0000', '0501110000', '+972 50-111-0000', '+972-050-111-0000']) {
+      await typeInto(phoneInput(panel()), v);
+      expect(save(panel()).disabled, v).toBe(true);
+    }
+    await typeInto(phoneInput(panel()), '050-111-0001');
+    expect(save(panel()).disabled).toBe(false);
+    await typeInto(phoneInput(panel()), '050-111-0000');
+    expect(save(panel()).disabled).toBe(true);
+  });
+
+  it('a number that is not a phone shows the phone error and sends nothing', async () => {
+    const { host, panel, call } = await phoneEditing({ updateStaffNames: saved(), updateStaffDetails: saved(), recoverAccount: recovered });
+    await typeInto(phoneInput(panel()), '12345');
+    expect(save(panel()).disabled).toBe(false);
+    await click(save(panel()));
+    expect(tag(panel(), 'staff-field-phone').textContent).toContain('The phone number is not valid. Check it and try again.');
+    expect(asked(host)).toBeNull();
+    for (const m of ['updateStaffNames', 'updateStaffDetails', 'recoverAccount']) expect(calls(call, m)).toHaveLength(0);
+    await typeInto(phoneInput(panel()), '');
+    await click(save(panel()));
+    expect(tag(panel(), 'staff-field-phone').textContent).toContain('The phone number is not valid.');
+    expect(calls(call, 'recoverAccount')).toHaveLength(0);
+  });
+
+  it('Save with a changed number of a signed-in person opens the question; its confirm is off until the tick is on; confirming sends names, details, then the number with id_checked true and the reason staff_card', async () => {
+    const { host, panel, call } = await phoneEditing({ updateStaffNames: saved({ version: 4 }), updateStaffDetails: saved({ version: 5 }), recoverAccount: recovered });
+    await typeEn(panel(), 'Dana C');
+    await click(tag(panel(), 'edit-details-gender-male'));
+    await typeInto(phoneInput(panel()), '050-111-9999');
+    await click(save(panel()));
+    expect(dialog(host).textContent).toContain('New phone number for Dana Coach');
+    expect(dialog(host).textContent).toContain('Only after an ID check in person.');
+    expect(dialog(host).textContent).toContain('I checked their ID in person');
+    expect(calls(call, 'updateStaffNames')).toHaveLength(0);
+    expect(confirmButton(host).disabled).toBe(true);
+    await tick(host);
+    expect(confirmButton(host).disabled).toBe(false);
+    await click(confirmButton(host));
+    await vi.waitFor(() => expect(calls(call, 'recoverAccount')).toHaveLength(1));
+    const order = call.mock.calls.map((c) => c[0]).filter((m) => ['updateStaffNames', 'updateStaffDetails', 'recoverAccount'].includes(m as string));
+    expect(order).toEqual(['updateStaffNames', 'updateStaffDetails', 'recoverAccount']);
+    const rec = calls(call, 'recoverAccount')[0]!;
+    expect(rec.slice(1, 4)).toEqual(['b1', { member_id: null, staff_id: 's2', new_phone_e164: NEW_PHONE, id_checked: true, reason: 'staff_card' }, 'manager']);
+    expect(idemKey(rec)).toBe(`${idemKey(calls(call, 'updateStaffNames')[0]!)}:phone`);
+  });
+
+  it('Save with a changed number of a person who never signed in sends id_checked false and opens no question', async () => {
+    const { host, panel, call } = await phoneEditing({ recoverAccount: recovered }, [LIST({ state: 'invited' })]);
+    await typeInto(phoneInput(panel()), '0501119999');
+    await click(save(panel()));
+    await vi.waitFor(() => expect(calls(call, 'recoverAccount')).toHaveLength(1));
+    expect(asked(host)).toBeNull();
+    expect(calls(call, 'recoverAccount')[0]![2]).toEqual({ member_id: null, staff_id: 's2', new_phone_e164: NEW_PHONE, id_checked: false, reason: 'staff_card' });
+    expect(calls(call, 'updateStaffNames')).toHaveLength(0);
+    expect(calls(call, 'updateStaffDetails')).toHaveLength(0);
+  });
+
+  it('ID_CHECK_REQUIRED opens the question and the second send carries a new idempotency key', async () => {
+    let n = 0;
+    const { host, panel, call } = await phoneEditing({ recoverAccount: () => (n++ === 0 ? problem('ID_CHECK_REQUIRED') : recovered()) }, [LIST({ state: 'invited' })]);
+    await typeInto(phoneInput(panel()), '0501119999');
+    await click(save(panel()));
+    await vi.waitFor(() => expect(asked(host)).not.toBeNull());
+    expect(calls(call, 'recoverAccount')).toHaveLength(1);
+    await tick(host);
+    await click(confirmButton(host));
+    await vi.waitFor(() => expect(calls(call, 'recoverAccount')).toHaveLength(2));
+    const [first, second] = calls(call, 'recoverAccount');
+    expect((second![2] as { id_checked: boolean }).id_checked).toBe(true);
+    expect(idemKey(second!)).not.toBe(idemKey(first!));
+  });
+
+  it('the question closes with edit mode when the person leaves the list while it is open', async () => {
+    // The re-read after ID_CHECK_REQUIRED no longer holds the person: edit mode ends, and the question must not stay over the list.
+    const gone = [ROWS()[0]!, ROWS()[2]!];
+    const { host, call } = await phoneEditing({ recoverAccount: () => problem('ID_CHECK_REQUIRED') }, [LIST({ state: 'invited' }), gone]);
+    await typeInto(phoneInput(host.querySelector<HTMLElement>('[data-testid="staff-row-open"]')!), '0501119999');
+    await click(save(host.querySelector<HTMLElement>('[data-testid="staff-row-open"]')!));
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="staff-save"]')).toBeNull());
+    expect(asked(host)).toBeNull();
+  });
+
+  it('a refused number keeps edit mode, the typed number and the error by the field, and the list is read again', async () => {
+    const { host, panel, call } = await phoneEditing({ updateStaffNames: saved({ version: 4 }), recoverAccount: () => problem('STAFF_PHONE_TAKEN') });
+    await typeEn(panel(), 'Dana C');
+    await typeInto(phoneInput(panel()), '050-111-9999');
+    await click(save(panel()));
+    await tick(host);
+    await click(confirmButton(host));
+    await vi.waitFor(() => expect(calls(call, 'recoverAccount')).toHaveLength(1));
+    await vi.waitFor(() => expect(tag(panel(), 'staff-field-phone').textContent).toContain('This number already belongs to another staff member.'));
+    expect(asked(host)).toBeNull();
+    expect(phoneInput(panel()).value).toBe('050-111-9999');
+    expect(panel().querySelector('[data-testid="staff-save"]')).not.toBeNull();
+    expect(panel().querySelector('.banner')).toBeNull();
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+    expect(calls(call, 'updateStaffNames')).toHaveLength(1);
+  });
+
+  it('after a saved number the note is recovery.done with the name', async () => {
+    const { host, panel } = await phoneEditing({ recoverAccount: recovered });
+    await typeInto(phoneInput(panel()), '050-111-9999');
+    await click(save(panel()));
+    await tick(host);
+    await click(confirmButton(host));
+    await vi.waitFor(() => expect(host.textContent).toContain('The number was changed. Dana Coach signs in next time with the new number.'));
+    expect(host.textContent).not.toContain('Details saved');
+    expect(panel().querySelector('[data-testid="staff-save"]')).toBeNull();
+  });
+
+  it('an untouched phone follows the person when the row is read again', async () => {
+    const { panel, call } = await phoneEditing({}, [LIST(), LIST({ version: 4, phone_e164: '+972502223333' })]);
+    await readAgain(call, 2);
+    expect(phoneInput(panel()).value).toBe('050-222-3333');
+    expect(save(panel()).disabled).toBe(true);
+  });
+
+  it('a typed phone keeps its text when the row is read again', async () => {
+    const { panel, call } = await phoneEditing({}, [LIST(), LIST({ version: 4, phone_e164: '+972502223333' })]);
+    await typeInto(phoneInput(panel()), '050-111-9999');
+    await readAgain(call, 2);
+    expect(phoneInput(panel()).value).toBe('050-111-9999');
   });
 });

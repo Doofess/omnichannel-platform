@@ -116,7 +116,7 @@ class StaffScreenTest {
 
     private val list = StaffFixtures.list(
         StaffFixtures.row("s1", 3, "Dana Own", listOf("vice_manager")),
-        StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer", "receptionist"), state = "invited"),
+        StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer", "receptionist"), state = "invited", phoneVerified = false),
         StaffFixtures.row("s9", 15, "Boss Man", listOf("manager", "trainer")),
     )
 
@@ -143,7 +143,9 @@ class StaffScreenTest {
         val receptionist = rule.onNode(hasTestTag("role-word-receptionist") and hasAnyAncestor(hasTestTag("staff-row-s2")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val trainer = rule.onNode(hasTestTag("role-word-trainer") and hasAnyAncestor(hasTestTag("staff-row-s2")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("receptionist before trainer in reading order (right to left)", receptionist.left > trainer.left || receptionist.top < trainer.top)
-        assertTrue(within("staff-row-s2", hebrew(K.STAFF_INVITED)))
+        // The "not signed in yet" line is replaced by the Not verified tag (D513c).
+        assertTrue(within("staff-row-s2", hebrew(K.STAFF_UNVERIFIED)))
+        assertFalse(within("staff-row-s2", "טרם בוצעה כניסה ראשונה"))
         assertTrue(within("staff-row-s1", hebrew(K.STAFF_YOU)))
         assertFalse(shown("Avi Cohen " + hebrew(K.STAFF_YOU)))
         // Review Focus 3: a vice manager has no Change roles on a row holding manager; and, holding no staff.access, no access switch anywhere (D499).
@@ -388,29 +390,29 @@ class StaffScreenTest {
         return has(id, tag)
     }
 
-    @Test fun `the account buttons show on a row the actor outranks and hide on the own row and on a higher row`() {
+    @Test fun `the sign-out button and the phone input show on a row the actor outranks and hide on the own row and on a higher row`() {
         fake.on("GET", STAFF, list)
         showWith(ActingRole.vice_manager, *accountPerms)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
         assertTrue(inRowExists("s2", "staff-revoke-sessions"))
-        assertTrue(inRowExists("s2", "staff-recover"))
-        assertFalse("own row", inRowExists("s1", "staff-revoke-sessions") || inRowExists("s1", "staff-recover"))
-        assertFalse("a manager outranks a vice manager", inRowExists("s9", "staff-revoke-sessions") || inRowExists("s9", "staff-recover"))
+        assertTrue(inRowExists("s2", "staff-phone"))
+        assertFalse("own row", inRowExists("s1", "staff-revoke-sessions") || inRowExists("s1", "staff-phone"))
+        assertFalse("a manager outranks a vice manager", inRowExists("s9", "staff-revoke-sessions") || inRowExists("s9", "staff-phone"))
     }
 
-    @Test fun `each account button needs its own permission`() {
+    @Test fun `the sign-out button and the phone input each need their own permission`() {
         fake.on("GET", STAFF, list)
         showWith(ActingRole.manager, "staff.admin", "accounts.recover")
         rule.waitUntil(5_000) { exists("staff-row-s2") }
-        assertTrue(inRowExists("s2", "staff-recover"))
+        assertTrue(inRowExists("s2", "staff-phone"))
         assertFalse(inRowExists("s2", "staff-revoke-sessions"))
     }
 
-    @Test fun `no account button without the permissions`() {
+    @Test fun `no sign-out button and no phone input without the permissions`() {
         fake.on("GET", STAFF, list)
         showWith(ActingRole.manager, "staff.admin")
         rule.waitUntil(5_000) { exists("staff-row-s2") }
-        assertFalse(inRowExists("s2", "staff-revoke-sessions") || inRowExists("s2", "staff-recover"))
+        assertFalse(inRowExists("s2", "staff-revoke-sessions") || inRowExists("s2", "staff-phone"))
     }
 
     @Test fun `signing a staff member out of all devices sends the reason to the staff path`() {
@@ -428,42 +430,288 @@ class StaffScreenTest {
         assertEquals(K.SESSIONS_REVOKED, Feedback.message.value)
     }
 
-    @Test fun `a number change reloads the list so the new phone shows`() {
-        fake.on("GET", STAFF, list, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), phone = "+972509700002")))
-        fake.on("POST", "/branches/b1/recoveries", Answer.ok("""{"recovery_id":"r1","state":"completed","revoked_sessions":0,"revoked_devices":0}"""))
-        showWith(ActingRole.manager, *accountPerms)
+    // ---- the phone number in the card's edit mode, saved by Save (S07, D513, D516) ----
+
+    private val phoneUrl = "/branches/b1/recoveries"
+    private val recovered = Answer.ok("""{"recovery_id":"r1","state":"completed","revoked_sessions":0,"revoked_devices":0}""")
+
+    /** The list as a holder of every account permission sees it; the row of s2 (Avi) is the one the tests edit. */
+    private fun phoneEditor(vararg lists: Answer = arrayOf(editList), perms: Array<String> = allPerms): StaffListModel {
+        fake.on("GET", STAFF, *lists)
+        fake.on("GET", "/localities", Answer.ok(LOCALITIES_JSON))
+        val model = showWith(ActingRole.manager, *perms)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
-        inEdit("s2", "staff-recover").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("recovery-dialog") }
-        replacePhone("recovery-phone", "0509700002")
-        tap("recovery-id-checked")
-        type("recovery-reason", "New SIM")
-        tap("recovery-confirm")
-        rule.waitUntil(5_000) { !exists("recovery-dialog") }
-        rule.waitUntil(5_000) { fake.requestsTo("GET", STAFF).size >= 2 }
-        rule.waitUntil(5_000) { within("staff-row-s2", "050-970-0002") }
-        assertEquals(1, fake.requestsTo("POST", "/branches/b1/recoveries").size)
-        assertEquals(K.RECOVERY_DONE, Feedback.message.value)
+        return model
     }
 
-    // Live check 2026-11-08: the reload after a decision ran in the window's scope, which closing the window cancelled
-    // mid-read. The list read is held until the window is gone, then its answer must still land.
-    @Test fun `the new phone shows even when the list read answers after the window closed`() {
-        fake.on("GET", STAFF, list, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), phone = "+972509700002")))
-        fake.on("POST", "/branches/b1/recoveries", Answer.ok("""{"recovery_id":"r1","state":"completed","revoked_sessions":0,"revoked_devices":0}"""))
-        showWith(ActingRole.manager, *accountPerms)
-        rule.waitUntil(5_000) { exists("staff-row-s2") }
+    private fun avi(state: String = "active", phone: String = "+972501234567", version: Int = 5, verified: Boolean? = null) = StaffFixtures.row(
+        "s2", 12, "Avi Cohen", listOf("trainer"), state = state, phone = phone, version = version, nameHe = "אבי כהן", nameEn = "Avi Cohen", gender = "male",
+        birthDate = "1990-05-17", startedOn = "2024-08-25", email = "avi@example.test", address = addressJson(), access = "on", phoneVerified = verified,
+    )
+
+    private fun listWith(avi: String) = StaffFixtures.list(ownRow, avi, bossRow)
+
+    /** The writes the server has seen, in order. */
+    private fun writes() = fake.requests.filter { it.method != "GET" }.map { it.method + " " + it.path }
+
+    private fun phoneErrorText(code: String) = Strings.errorMessage(code, StringContext(Lang.he, Form.slash))!!
+
+    @Test fun `the phone is an input in edit mode for a holder of accounts-recover, and text on the own row and without the permission`() {
+        phoneEditor()
+        enterEdit("s2")
+        assertTrue(rule.onAllNodes(hasTestTag("staff-phone") and hasAnyAncestor(hasTestTag("staff-field-phone"))).fetchSemanticsNodes().isNotEmpty())
+        assertEquals("050-123-4567", text("staff-phone"))
+        assertTrue(inField("phone", hebrew(K.STAFF_PHONE)))
+        // The own row: the number is text, however many permissions the viewer has.
+        enterEdit("s1")
+        assertTrue(editing("s1"))
+        assertFalse(has("s1", "staff-phone"))
+        assertTrue(inField("phone", "050-123-4567"))
+    }
+
+    @Test fun `the phone stays text in edit mode without the accounts-recover permission`() {
+        phoneEditor(perms = arrayOf("staff.admin", "members.edit_names"))
+        enterEdit("s2")
+        assertTrue(editing("s2"))
+        assertFalse(has("s2", "staff-phone"))
+        assertTrue(inField("phone", "050-123-4567"))
+    }
+
+    @Test fun `the same number typed with dashes or as 05X leaves Save off`() {
+        phoneEditor()
+        enterEdit("s2")
+        for (same in listOf("050-123 4567", "+972 50 123 4567", "0501234567", "+9720501234567", "(050) 123-4567")) {
+            put("staff-phone", same)
+            save().assertIsNotEnabled()
+        }
+        put("staff-phone", "0501234568")
+        save().assertIsEnabled()
+        put("staff-phone", "050-123-4567")
+        save().assertIsNotEnabled()
+        assertFalse(exists("phone-change-dialog"))
+        assertEquals(emptyList<String>(), writes())
+    }
+
+    @Test fun `a number that is not a phone shows the phone error and sends nothing`() {
+        phoneEditor()
+        enterEdit("s2")
+        put("staff-phone", "12345")
+        save().assertIsEnabled().performClick()
+        rule.waitUntil(5_000) { inField("phone", phoneErrorText("PHONE_INVALID")) }
+        assertFalse(exists("phone-change-dialog"))
+        assertTrue(editing("s2"))
+        assertEquals("12345", text("staff-phone"))
+        assertEquals(emptyList<String>(), writes())
+        // Typing again clears the error.
+        put("staff-phone", "050-123-45")
+        rule.waitUntil(5_000) { !inField("phone", phoneErrorText("PHONE_INVALID")) }
+    }
+
+    @Test fun `text that is not a phone on a person with no number shows the phone error and sends nothing`() {
+        val noPhone = StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), state = "invited", phone = null, version = 5, nameEn = "Avi Cohen", access = "on")
+        phoneEditor(listWith(noPhone))
+        enterEdit("s2")
+        put("staff-phone", "12345")
+        save().assertIsEnabled().performClick()
+        rule.waitUntil(5_000) { inField("phone", phoneErrorText("PHONE_INVALID")) }
+        assertTrue(editing("s2"))
+        assertEquals(emptyList<String>(), writes())
+    }
+
+    @Test fun `Save with a changed number of a signed-in person opens the question, its confirm is off until the tick is on, and confirming sends names, details, then the number with id_checked true and the reason staff_card`() {
+        fake.on("PATCH", namesUrl, saveAnswer(6))
+        fake.on("PATCH", detailsUrl, saveAnswer(7))
+        fake.on("POST", phoneUrl, recovered)
+        phoneEditor()
+        enterEdit("s2")
+        put("edit-names-en", "Avi C")
+        tap("edit-details-gender-female")
+        put("staff-phone", "050-123-4568")
+        save().assertIsEnabled().performClick()
+        rule.waitUntil(5_000) { exists("phone-change-dialog") }
+        assertEquals("nothing is sent before the question is answered", emptyList<String>(), writes())
+        assertTrue(shown(hebrew(K.RECOVERY_TITLE, "name" to "Avi Cohen")))
+        assertTrue(shown(hebrew(K.RECOVERY_BODY)))
+        assertTrue(shown(hebrew(K.RECOVERY_ID_CHECKED)))
+        rule.onNodeWithTag("phone-change-confirm").assertIsNotEnabled()
+        tap("phone-change-id-checked")
+        rule.onNodeWithTag("phone-change-confirm").assertIsEnabled().performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("POST", phoneUrl).isNotEmpty() }
+        assertEquals(listOf("PATCH $namesUrl", "PATCH $detailsUrl", "POST $phoneUrl"), writes())
+        val call = fake.requestsTo("POST", phoneUrl).single()
+        val b = bodyOf(call)
+        assertEquals("s2", b["staff_id"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, b["member_id"])
+        assertEquals("+972501234568", b["new_phone_e164"]!!.jsonPrimitive.content)
+        assertEquals("true", b["id_checked"]!!.jsonPrimitive.content)
+        assertEquals("staff_card", b["reason"]!!.jsonPrimitive.content)
+        assertEquals(sent(namesUrl).single().headers["idempotency-key"] + ":phone", call.headers["idempotency-key"])
+        rule.waitUntil(5_000) { !exists("phone-change-dialog") }
+    }
+
+    @Test fun `Save with a changed number of a person who never signed in sends id_checked false and opens no question`() {
+        fake.on("POST", phoneUrl, recovered)
+        phoneEditor(listWith(avi(state = "invited", verified = false)))
+        enterEdit("s2")
+        put("staff-phone", "050-123-4568")
+        save().assertIsEnabled().performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("POST", phoneUrl).isNotEmpty() }
+        assertFalse(exists("phone-change-dialog"))
+        val b = bodyOf(fake.requestsTo("POST", phoneUrl).single())
+        assertEquals("false", b["id_checked"]!!.jsonPrimitive.content)
+        assertEquals("staff_card", b["reason"]!!.jsonPrimitive.content)
+        assertEquals("+972501234568", b["new_phone_e164"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `ID_CHECK_REQUIRED opens the question and the second send carries a new idempotency key`() {
+        fake.on("POST", phoneUrl, Answer.problem(409, "ID_CHECK_REQUIRED"), recovered)
+        phoneEditor(listWith(avi(state = "invited", verified = false)), listWith(avi(state = "active")))
+        enterEdit("s2")
+        put("staff-phone", "050-123-4568")
+        save().performClick()
+        rule.waitUntil(5_000) { exists("phone-change-dialog") }
+        assertEquals("the first call carried no tick", "false", bodyOf(fake.requestsTo("POST", phoneUrl).single())["id_checked"]!!.jsonPrimitive.content)
+        assertFalse("the answer is the question, not an error", has("s2", "staff-edit-error"))
+        assertTrue(editing("s2"))
+        tap("phone-change-id-checked")
+        rule.onNodeWithTag("phone-change-confirm").assertIsEnabled().performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("POST", phoneUrl).size >= 2 }
+        val calls = fake.requestsTo("POST", phoneUrl)
+        assertEquals("true", bodyOf(calls[1])["id_checked"]!!.jsonPrimitive.content)
+        assertEquals("+972501234568", bodyOf(calls[1])["new_phone_e164"]!!.jsonPrimitive.content)
+        assertTrue("a new key", calls[0].headers["idempotency-key"] != calls[1].headers["idempotency-key"])
+        rule.waitUntil(5_000) { !editing("s2") }
+    }
+
+    @Test fun `a refused number keeps edit mode, the typed number and the error by the field, and the list is read again`() {
+        fake.on("PATCH", namesUrl, saveAnswer(6))
+        fake.on("POST", phoneUrl, Answer.problem(409, "STAFF_PHONE_TAKEN"))
+        phoneEditor(editList, listWith(avi(version = 6)))
+        enterEdit("s2")
+        put("edit-names-en", "Avi C")
+        put("staff-phone", "050-123-4568")
+        val reads = fake.requestsTo("GET", STAFF).size
+        save().performClick()
+        rule.waitUntil(5_000) { exists("phone-change-dialog") }
+        tap("phone-change-id-checked")
+        rule.onNodeWithTag("phone-change-confirm").performClick()
+        rule.waitUntil(5_000) { inField("phone", phoneErrorText("STAFF_PHONE_TAKEN")) }
+        assertTrue(editing("s2"))
+        assertFalse(exists("phone-change-dialog"))
+        assertEquals("the typed number stays", "050-123-4568", text("staff-phone"))
+        rule.waitUntil(5_000) { fake.requestsTo("GET", STAFF).size > reads }
+        assertEquals("the names that were sent stay saved and are not sent again", 1, sent(namesUrl).size)
+        assertFalse("the error is by the phone field, not above Save", has("s2", "staff-edit-error"))
+    }
+
+    @Test fun `after a saved number the note is recovery-done with the name`() {
+        fake.on("POST", phoneUrl, recovered)
+        phoneEditor(editList, listWith(avi(phone = "+972501234568", verified = false)))
+        enterEdit("s2")
+        put("staff-phone", "050-123-4568")
+        save().performClick()
+        rule.waitUntil(5_000) { exists("phone-change-dialog") }
+        tap("phone-change-id-checked")
+        rule.onNodeWithTag("phone-change-confirm").performClick()
+        rule.waitUntil(5_000) { !editing("s2") }
+        assertEquals(K.RECOVERY_DONE, Feedback.message.value)
+        assertEquals("Avi Cohen", Feedback.note.value!!.args["name"])
+        rule.waitUntil(5_000) { inField("phone", "050-123-4568") }
+    }
+
+    // Live check 2026-11-08: the list read after a number change ran in the scope of the window, which closing the window cancelled mid-read.
+    // The read is held until the question is gone, then its answer must still land.
+    @Test fun `the new phone shows even when the list read answers after the question closed`() {
+        fake.on("POST", phoneUrl, recovered)
+        phoneEditor(editList, listWith(avi(phone = "+972501234568", verified = false)))
+        enterEdit("s2")
+        put("staff-phone", "050-123-4568")
         val reload = fake.hold("GET", STAFF)
-        inEdit("s2", "staff-recover").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("recovery-dialog") }
-        replacePhone("recovery-phone", "0509700002")
-        tap("recovery-id-checked")
-        type("recovery-reason", "New SIM")
-        tap("recovery-confirm")
+        save().performClick()
+        rule.waitUntil(5_000) { exists("phone-change-dialog") }
+        tap("phone-change-id-checked")
+        rule.onNodeWithTag("phone-change-confirm").performClick()
         rule.waitUntil(5_000) { reload.isReached }
-        rule.waitUntil(5_000) { !exists("recovery-dialog") }
+        rule.waitUntil(5_000) { !exists("phone-change-dialog") }
         reload.release()
-        rule.waitUntil(5_000) { within("staff-row-s2", "050-970-0002") }
+        rule.waitUntil(5_000) { within("staff-row-s2", "050-123-4568") }
+        rule.waitUntil(5_000) { !editing("s2") }
+    }
+
+    @Test fun `an untouched phone follows the person when the row is read again`() {
+        val model = phoneEditor(editList, listWith(avi(phone = "+972509999999", version = 6)))
+        enterEdit("s2")
+        reloadList(model)
+        rule.waitUntil(5_000) { model.state.value.rows.firstOrNull { it.staff_id == "s2" }?.version == 6 }
+        rule.waitForIdle()
+        assertEquals("050-999-9999", text("staff-phone"))
+        save().assertIsNotEnabled()
+    }
+
+    @Test fun `a typed phone keeps its text when the row is read again`() {
+        val model = phoneEditor(editList, listWith(avi(phone = "+972509999999", version = 6)))
+        enterEdit("s2")
+        put("staff-phone", "050-123-4568")
+        reloadList(model)
+        rule.waitUntil(5_000) { model.state.value.rows.firstOrNull { it.staff_id == "s2" }?.version == 6 }
+        rule.waitForIdle()
+        assertEquals("050-123-4568", text("staff-phone"))
+        save().assertIsEnabled()
+    }
+
+    @Test fun `Back while the question is open closes the question only`() {
+        phoneEditor()
+        enterEdit("s2")
+        put("staff-phone", "050-123-4568")
+        save().performClick()
+        rule.waitUntil(5_000) { exists("phone-change-dialog") }
+        back()
+        rule.waitUntil(5_000) { !exists("phone-change-dialog") }
+        assertTrue("edit mode stays", editing("s2"))
+        assertEquals("the typed number stays", "050-123-4568", text("staff-phone"))
+        assertFalse(exists("staff-discard"))
+        assertEquals(emptyList<String>(), writes())
+        // The window's own Back does the same.
+        save().performClick()
+        rule.waitUntil(5_000) { exists("phone-change-dialog") }
+        rule.dialogBack()
+        rule.waitUntil(5_000) { !exists("phone-change-dialog") }
+        assertTrue(editing("s2"))
+    }
+
+    @Test fun `a row with phone_verified false shows Not verified on the row and by the phone field, and no not signed in yet`() {
+        fake.on("GET", STAFF, StaffFixtures.list(ownRow, avi(state = "invited", verified = false), bossRow))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        // The head of a closed row merges its texts, so the tag is looked for in the unmerged tree.
+        assertTrue(rule.onAllNodes(hasTestTag("staff-unverified") and hasAnyAncestor(hasTestTag("staff-row-s2")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(within("staff-row-s2", hebrew(K.STAFF_UNVERIFIED)))
+        assertFalse("a verified row has no tag", has("s1", "staff-unverified"))
+        assertFalse(shown("טרם בוצעה כניסה ראשונה"))
+        openRow("s2")
+        assertTrue(rule.onAllNodes(hasTestTag("staff-unverified") and hasAnyAncestor(hasTestTag("staff-field-phone"))).fetchSemanticsNodes().isNotEmpty())
+        assertFalse(shown("טרם בוצעה כניסה ראשונה"))
+    }
+
+    @Test fun `a row with details_hidden draws no email, address or birth date field`() {
+        val hidden = StaffFixtures.row(
+            "s2", 12, "Avi Cohen", listOf("trainer"), version = 5, nameHe = "אבי כהן", nameEn = "Avi Cohen", gender = "male", startedOn = "2024-08-25",
+            access = "on", detailsHidden = true,
+        )
+        fake.on("GET", STAFF, StaffFixtures.list(ownRow, hidden, bossRow))
+        fake.on("GET", "/localities", Answer.ok(LOCALITIES_JSON))
+        showWith(ActingRole.manager, *allPerms)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        openRow("s2")
+        for (f in listOf("birth", "address", "email")) assertFalse("read view: $f", has("s2", "staff-field-$f"))
+        val rest = listOf("access", "roles", "phone", "name-he", "name-en", "gender", "started", "branches")
+        val tops = rest.map { f -> assertTrue("read view: $f", has("s2", "staff-field-$f")); inCard("s2", "staff-field-$f").fetchSemanticsNode().positionInRoot.y }
+        assertEquals("the other fields keep their order", tops.sorted(), tops)
+        enterEdit("s2")
+        assertTrue(editing("s2"))
+        for (f in listOf("birth", "address", "email")) assertFalse("edit mode: $f", has("s2", "staff-field-$f"))
+        for (t in listOf("staff-email", "staff-address-street", "edit-details-birth-date")) assertFalse(t, exists(t))
+        assertTrue(has("s2", "staff-phone"))
     }
 
     @Test fun `there is no Back button, Android back is left to the host`() {
@@ -947,7 +1195,7 @@ class StaffScreenTest {
         assertFalse(exists("staff-save"))
     }
 
-    @Test fun `the roles pencil, the access switch, the number change and the sign-out show in edit mode only`() {
+    @Test fun `the roles pencil, the access switch, the phone input and the sign-out show in edit mode only`() {
         fake.on("GET", STAFF, list)
         showWith(ActingRole.manager, *allPerms)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
@@ -981,18 +1229,31 @@ class StaffScreenTest {
         assertTrue(editing("s2"))
         assertFalse(has("s2", "staff-access-switch"))
         assertFalse(has("s2", "staff-revoke-sessions"))
-        assertTrue(has("s2", "staff-recover"))
+        assertTrue(has("s2", "staff-phone"))
         assertTrue(exactInField("access", hebrew(K.STAFF_ACCESS_ON_VALUE)))
     }
 
-    @Test fun `the number change opens its window only from edit mode`() {
+    @Test fun `the phone input shows in edit mode only, and the number-change button and its window are gone from the staff card`() {
         fake.on("GET", STAFF, list)
         showWith(ActingRole.manager, *allPerms)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
         openRow("s2")
-        assertFalse("not in the read view", has("s2", "staff-recover"))
-        inEdit("s2", "staff-recover").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("recovery-dialog") }
+        assertFalse("not in the read view", has("s2", "staff-phone"))
+        enterEdit("s2")
+        assertTrue(has("s2", "staff-phone"))
+        assertFalse(has("s2", "staff-recover"))
+        assertFalse(exists("recovery-dialog"))
+    }
+
+    @Test fun `the number-change button and its window are gone from the staff card`() {
+        fake.on("GET", STAFF, list)
+        showWith(ActingRole.manager, *allPerms)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        enterEdit("s2")
+        assertTrue(editing("s2"))
+        assertFalse(has("s2", "staff-recover"))
+        assertFalse(exists("recovery-dialog"))
+        assertFalse(within("staff-row-s2", hebrew(K.RECOVERY_ACTION)))
     }
 
     @Test fun `the sign-out window keeps the typed draft and edit mode`() {
@@ -1180,7 +1441,7 @@ class StaffScreenTest {
 
     // ---- the row: closed by default, opened by a tap on its head (S05, D511) ----
 
-    private val controls = listOf("staff-roles", "staff-access-switch", "staff-recover", "staff-revoke-sessions")
+    private val controls = listOf("staff-roles", "staff-access-switch", "staff-phone", "staff-revoke-sessions")
     private val allPerms = arrayOf("staff.admin", "staff.access", "staff.sessions_revoke", "accounts.recover", "members.edit_names")
     private fun head(id: String) = rule.onNode(hasTestTag("staff-row-head") and hasAnyAncestor(hasTestTag("staff-row-$id")))
     private fun panelHead(id: String) = rule.onNode(hasTestTag("staff-panel-head") and hasAnyAncestor(hasTestTag("staff-row-$id")))

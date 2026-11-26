@@ -98,6 +98,8 @@ function AppSections({
   const maySell = actingPermissions?.includes('packages.sell') ?? false;
   // Turning a staff member's access to the branch off or on follows staff.access of the acting role (D499); a missing list means none.
   const mayAccess = actingPermissions?.includes('staff.access') ?? false;
+  // Changing another person's phone number from the staff card follows accounts.recover of the acting role (S07, D513); a missing list means none.
+  const mayRecover = actingPermissions?.includes('accounts.recover') ?? false;
   // The desk belongs to receptionists and managers: acting as anything else leaves it for the calendar.
   // The Requests section and its badge follow the role's request permissions (D327); a role with none makes no call.
   const powers = requestPowers(actingPermissions);
@@ -212,7 +214,7 @@ function AppSections({
       />
     );
   else if (shown === 'sales' && role) page = <SalesPage branchId={branchId} role={role} powers={sales} />;
-  else if (shown === 'staff' && role) page = <StaffPage branchId={branchId} role={role} ownStaffId={ownStaffId} mayAccess={mayAccess} maySignOut={staff.revokesStaffSessions} />;
+  else if (shown === 'staff' && role) page = <StaffPage branchId={branchId} role={role} ownStaffId={ownStaffId} mayAccess={mayAccess} maySignOut={staff.revokesStaffSessions} mayRecover={mayRecover} />;
   else if (shown === 'branch') page = <BranchPage branchId={branchId} role={role} staff={staff} />;
   else if (shown === 'inbox' && role) page = (
       <InboxPage

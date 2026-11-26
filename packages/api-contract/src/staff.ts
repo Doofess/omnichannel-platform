@@ -87,6 +87,18 @@ export const StaffRow = z.object({
    * older server still parses.
    */
   branches: z.array(StaffBranch).optional(),
+  /**
+   * S07, D513: whether the person's account holds this same number as its verified phone. False for a person added and never
+   * signed in and for a number changed and not verified since. Every answer that carries a row has it. Last so that the
+   * generated Kotlin constructor keeps its order; optional so that an older server still parses.
+   */
+  phone_verified: z.boolean().optional(),
+  /**
+   * S07, D516: `true` only for a person one of whose live roles in the branch of the path ranks above the viewer's acting
+   * role; then `email`, `home_address` and `birth_date` are absent from the row, not null. A row that is not hidden has no
+   * such key. Last so that the generated Kotlin constructor keeps its order; optional so that an older server still parses.
+   */
+  details_hidden: z.literal(true).optional(),
 });
 export type StaffRow = z.output<typeof StaffRow>;
 

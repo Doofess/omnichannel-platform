@@ -1028,7 +1028,7 @@ export const he: Record<StringKey, HeEntry> = {
   'staff.changeRoles': 'שינוי תפקידים',
   'staff.number': '#{number}',
   'staff.you': g('(אתה)', '(את)', '(את/ה)'),
-  'staff.invited': 'טרם בוצעה כניסה ראשונה',
+  'staff.unverified': 'לא מאומת',
   'staff.empty': 'אין עדיין אנשי צוות בסניף.',
   'staff.name': 'שם',
   'staff.phone': 'טלפון',

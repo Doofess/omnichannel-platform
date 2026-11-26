@@ -106,7 +106,7 @@ describe('list', () => {
     expect(dana.textContent).toContain('Receptionist · Trainer');
     expect(dana.textContent).not.toContain('(you)');
     expect(dana.textContent).not.toContain('Not signed in yet');
-    expect(rowOf(host, 's3').textContent).toContain('Not signed in yet');
+    expect(rowOf(host, 's3').textContent).not.toContain('Not signed in yet');
     expect(host.querySelectorAll('[data-testid="staff-add"]')).toHaveLength(1);
     expect(host.querySelector('[data-testid="staff-remove"]')).toBeNull();
     await editRow(host, 's1');
@@ -276,13 +276,42 @@ describe('list', () => {
     expect(host.querySelector('[data-testid="staff-row-open"]')).toBeNull();
   });
 
-  it('a staff row shows an icon for each of its roles and keeps the invited note after them', async () => {
+  it('a staff row shows an icon for each of its roles', async () => {
     const { host } = mount('manager');
     await ready(host);
     const words = rowOf(host, 's2').querySelectorAll('.st-meta [data-role-word]');
     expect(words).toHaveLength(2);
     expect([...words].every((w) => w.querySelector('svg') !== null)).toBe(true);
-    expect(rowOf(host, 's3').querySelector('.st-meta')!.lastElementChild!.className).toBe('st-invited');
+  });
+
+  it('a row with phone_verified false shows Not verified on the row and by the phone field, and no "not signed in yet"', async () => {
+    const list = [ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer', 'receptionist'], { phone_verified: false }), row('s3', 13, 'Noa Invited', ['consultant'], { state: 'invited', phone_verified: true })];
+    const { host } = mount('manager', {}, [list]);
+    await ready(host);
+    expect(rowOf(host, 's2').textContent).toContain('Not verified');
+    expect(rowOf(host, 's1').textContent).not.toContain('Not verified');
+    expect(rowOf(host, 's3').textContent).not.toContain('Not verified');
+    await openRow(host, 's2');
+    expect(tag(rowOf(host, 's2'), 'staff-field-phone').textContent).toContain('Not verified');
+    expect(host.textContent).not.toContain('Not signed in yet');
+    expect(host.querySelector('.st-invited')).toBeNull();
+  });
+
+  it('a row with details_hidden draws no email, address or birth date field', async () => {
+    const full = { email: 'dana@example.test', birth_date: '1990-03-07', home_address: null, gender: 'female', started_on: '2024-06-25' } as const;
+    const list = [ROWS()[0]!, row('s2', 12, 'Dana Coach', ['trainer'], { ...full, details_hidden: true as const }), row('s3', 13, 'Noa Invited', ['consultant'], { ...full })];
+    const { host } = mount('manager', {}, [list]);
+    await ready(host);
+    await openRow(host, 's2');
+    const hidden = rowOf(host, 's2');
+    for (const k of ['email', 'address', 'birth']) expect(hidden.querySelector(`[data-testid="staff-field-${k}"]`), k).toBeNull();
+    for (const k of ['phone', 'name-he', 'name-en', 'gender', 'started', 'roles', 'branches']) expect(hidden.querySelector(`[data-testid="staff-field-${k}"]`), k).not.toBeNull();
+    expect(hidden.textContent).not.toContain('dana@example.test');
+    await click(tag(hidden, 'staff-edit'));
+    for (const k of ['email', 'address', 'birth']) expect(rowOf(host, 's2').querySelector(`[data-testid="staff-field-${k}"]`), k).toBeNull();
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-email"]')).toBeNull();
+    await openRow(host, 's3');
+    expect(rowOf(host, 's3').querySelector('[data-testid="staff-field-email"]')).not.toBeNull();
   });
 
   it('shows no access switch without the staff.access permission', async () => {
