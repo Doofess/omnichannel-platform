@@ -2,8 +2,8 @@ import type { MonthTotals, PriceEntry } from '@omni/api-contract';
 import { Temporal } from 'temporal-polyfill';
 import { describe, expect, it } from 'vitest';
 import {
-  addMonths, currentMonth, defaultRange, formatMonth, formatNis, isLive, monthCount, newestFirst, parseNis, rangeProblem,
-  salesPowers, seesSales, sortPrices, sumMonths,
+  dayRangeProblem, defaultDayRange, formatCoverage, formatMonth, formatNis, fromBounds, isLive, monthCoverage, newestFirst, parseNis,
+  salesPowers, seesSales, sortPrices, sumMonths, toBounds,
 } from '../src/sales.js';
 
 const MANAGER = ['reports.branch_totals', 'price_list.read', 'history.read_counts', 'history.read_amounts'];
@@ -41,25 +41,34 @@ describe('salesPowers', () => {
   });
 });
 
-describe('month arithmetic', () => {
-  it('opening range at 2026-01-15 is 2025-02 to 2026-01', () => {
-    expect(defaultRange(at('2026-01-15T10:00:00Z'))).toEqual({ from: '2025-02', to: '2026-01' });
+describe('day range rules', () => {
+  it('opens on the 1st of the month 11 months ago and today', () => {
+    expect(defaultDayRange(at('2026-11-26T10:00:00Z'))).toEqual({ from: '2025-12-01', to: '2026-11-26' });
   });
-  it('2026-11-30T22:30Z is already December in Jerusalem', () => {
-    expect(currentMonth(at('2026-11-30T22:30:00Z'))).toBe('2026-12');
+  it('2026-11-30T22:30Z is already 1 December in Jerusalem', () => {
+    expect(defaultDayRange(at('2026-11-30T22:30:00Z'))).toEqual({ from: '2026-01-01', to: '2026-12-01' });
   });
-  it('stepping back from January gives the previous December', () => {
-    expect(addMonths('2026-01', -1)).toBe('2025-12');
-    expect(addMonths('2026-12', 1)).toBe('2027-01');
+  it('dayRangeProblem', () => {
+    expect(dayRangeProblem('2026-11-11', '2026-11-10')).toBe('order');
+    expect(dayRangeProblem('2026-11-10', '2026-11-10')).toBeNull();
+    expect(dayRangeProblem('2024-12-15', '2026-11-10')).toBeNull();
+    expect(dayRangeProblem('2024-11-30', '2026-11-01')).toBe('tooLong');
   });
-  it('monthCount is inclusive', () => {
-    expect(monthCount('2026-05', '2026-05')).toBe(1);
-    expect(monthCount('2025-01', '2026-12')).toBe(24);
+  it('fromBounds', () => {
+    expect(fromBounds('2026-11-26')).toEqual({ min: '2024-12-01', max: '2026-11-26' });
   });
-  it('rangeProblem', () => {
-    expect(rangeProblem('2024-11', '2026-11')).toBe('tooLong');
-    expect(rangeProblem('2025-01', '2026-12')).toBeNull();
-    expect(rangeProblem('2026-05', '2026-04')).toBe('order');
+  it('toBounds', () => {
+    expect(toBounds('2025-12-01', '2026-11-26')).toEqual({ min: '2025-12-01', max: '2026-11-26' });
+    expect(toBounds('2023-01-15', '2026-11-26')).toEqual({ min: '2023-01-15', max: '2024-12-31' });
+  });
+  it('monthCoverage', () => {
+    expect(monthCoverage('2026-11', '2025-12-01', '2026-11-26')).toEqual({ first: '2026-11-01', last: '2026-11-26' });
+    expect(monthCoverage('2025-12', '2025-12-01', '2026-11-26')).toBeNull();
+    expect(monthCoverage('2025-12', '2025-12-05', '2026-11-26')).toEqual({ first: '2025-12-05', last: '2025-12-31' });
+    expect(monthCoverage('2026-02', '2026-02-01', '2026-02-28')).toBeNull();
+  });
+  it('formatCoverage', () => {
+    expect(formatCoverage('2026-11-01', '2026-11-26')).toBe('1.11–26.11');
   });
 });
 

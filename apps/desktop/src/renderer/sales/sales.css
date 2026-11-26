@@ -1,4 +1,4 @@
-/* Sales: tabs, month steppers and one plain table. Logical properties only (the page flips with the language).
+/* Sales: tabs, date range fields and one plain table. Logical properties only (the page flips with the language).
    The tokens are the requests page tokens; yellow is a bar or fill under --on-accent text and never colours text (D143). */
 .sl {
   display: flex;
@@ -42,18 +42,13 @@
   flex-wrap: wrap;
   gap: var(--space-l);
 }
-.sl-stepper {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-.sl-stepper-label {
+/* The days a cut first or last month covers, under its name. */
+.sl-coverage {
+  display: block;
   color: var(--muted);
-}
-.sl-stepper-value {
-  min-inline-size: 9ch;
-  text-align: center;
-  font-weight: 600;
+  font-size: 0.85em;
+  font-weight: 400;
+  unicode-bidi: isolate;
 }
 
 .sl-scroll {
