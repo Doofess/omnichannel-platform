@@ -19,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,7 +127,9 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
     val reasonAt = rememberFieldTarget()
     // Save is pinned, so what a press shows can be out of view (constraint 18).
     LaunchedEffect(state.error) { if (state.error != null) bannerAt.reveal() }
-    LaunchedEffect(state.focusTick) { if (state.focusTick > 0 && state.reasonMissing) reasonAt.reveal(focusIt = true) }
+    // A tick from before this composition (the page came back to the top) is not a press.
+    val seen = remember { state.focusTick }
+    LaunchedEffect(state.focusTick) { if (state.focusTick > seen && state.reasonMissing) reasonAt.reveal(focusIt = true) }
     state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("card-edit-error")) }
 
     if (!state.mayUpload) {

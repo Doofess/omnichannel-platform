@@ -121,8 +121,9 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
     val draft = state.draft
     val bannerAt = rememberFieldTarget()
     // Save is pinned, so the error can be out of view (constraint 18).
-    LaunchedEffect(state.error) { if (state.error != null) bannerAt.reveal() }
-    (state.error ?: state.pick.error)?.let {
+    val shownError = state.error ?: state.pick.error
+    LaunchedEffect(shownError) { if (shownError != null) bannerAt.reveal() }
+    shownError?.let {
         Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("branch-edit-error"))
     }
 

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,7 +72,9 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
     val reasonAt = rememberFieldTarget()
     // Save is pinned, so what a press shows can be out of view (constraint 18).
     LaunchedEffect(state.error) { if (state.error != null) bannerAt.reveal() }
-    LaunchedEffect(state.focusTick) { if (state.focusTick > 0 && state.reasonMissing) reasonAt.reveal(focusIt = true) }
+    // A tick from before this composition (the page came back to the top) is not a press.
+    val seen = remember { state.focusTick }
+    LaunchedEffect(state.focusTick) { if (state.focusTick > seen && state.reasonMissing) reasonAt.reveal(focusIt = true) }
     val prepared = draft?.prepared
     Box(Modifier.testTag("cert-add-screen")) {
         Screen(title = str(K.CERTIFICATE_ADD_TITLE), icon = AppIcons.Certificate,

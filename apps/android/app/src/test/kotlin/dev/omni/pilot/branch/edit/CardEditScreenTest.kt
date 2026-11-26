@@ -7,6 +7,10 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -236,5 +240,27 @@ class CardEditScreenTest {
         rule.onNodeWithTag("card-save").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("reason-input").assertIsDisplayed().assertIsFocused()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `coming back to the page does not focus the reason field without a press`() {
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson(phoneVisible = false)))
+        val model = h.model(h.acting(ActingRole.vice_manager, "s9", "cards.manage"))
+        var shownScreen by mutableStateOf(true)
+        rule.setOmni(Lang.he) { if (shownScreen) CardEditScreen(model, RemoteImages(OkHttpClient()), onDone = { done++ }) }
+        rule.waitUntil(5_000) { exists("card-save") }
+        rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
+        rule.onNodeWithTag("card-save").performClick()
+        rule.waitUntil(5_000) { shown(hebrew("common.reasonRequired")) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("reason-input").assertIsDisplayed().assertIsFocused()
+        shownScreen = false
+        rule.waitForIdle()
+        shownScreen = true
+        rule.waitUntil(5_000) { exists("card-save") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("card-edit-bio").performScrollTo()
+        rule.waitForIdle()
+        rule.onNodeWithTag("reason-input", useUnmergedTree = true).assertIsNotFocused()
     }
 }

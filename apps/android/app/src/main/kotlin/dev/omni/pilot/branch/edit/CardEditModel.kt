@@ -83,7 +83,10 @@ data class CardEditState(
     /** An errorRef (an API error code or a catalog key). */
     val error: String? = null,
     val reasonMissing: Boolean = false,
-    /** Grows each time a press found the reason missing, so a second press brings the field into view again. */
+    /**
+     * Grows each time a Save, a move (up/down) or an add-certificate press found the reason missing, so a second press brings the
+     * field into view again. A rename or remove press does not grow it: its window shows its own reason field.
+     */
     val focusTick: Int = 0,
     val cropping: CropRequest? = null,
     val done: Boolean = false,
@@ -578,9 +581,10 @@ class CardEditModel(
     /**
      * Starts one certificate write built by [build] from the card as it is now and the manager's reason (null for an owner).
      * A manager without a reason sends nothing (`reasonMissing`). The same intent pressed again after a dropped connection
-     * goes out under the same idempotency key; a different one is a new intent.
+     * goes out under the same idempotency key; a different one is a new intent. [reveal] says the press is from the card or add
+     * page (move, add), whose reason field is brought into view; the rename and remove windows show their own.
      */
-    private fun startCert(build: (StaffCard, String?) -> CertOp?) {
+    private fun startCert(reveal: Boolean, build: (StaffCard, String?) -> CertOp?) {
         val s = _state.value
         val card = s.card ?: return
         // Ruling 2: a role that may not upload (a receptionist owner) has the note instead of every certificate control.
@@ -588,7 +592,7 @@ class CardEditModel(
         val manager = s.viewer == CardViewer.Manager
         val reason = s.draft.reason.trim()
         if (manager && reason.isEmpty()) {
-            _state.update { it.copy(reasonMissing = true, focusTick = it.focusTick + 1) }
+            _state.update { it.copy(reasonMissing = true, focusTick = if (reveal) it.focusTick + 1 else it.focusTick) }
             return
         }
         val op = build(card, reason.takeIf { manager }) ?: return
@@ -620,7 +624,7 @@ class CardEditModel(
         val sorted = _state.value.card?.certificates?.sortedBy { it.position } ?: return
         val i = sorted.indexOfFirst { it.id == id }
         if (i < 0 || (up && i == 0) || (!up && i == sorted.lastIndex)) return
-        startCert { card, reason ->
+        startCert(reveal = true) { card, reason ->
             card.certificates.firstOrNull { it.id == id }?.let { CertOp.Patch(id, null, it.position + if (up) -1 else 1, it.version, reason) }
         }
     }
@@ -629,12 +633,12 @@ class CardEditModel(
     fun renameCertificate(id: String, title: String) {
         val t = title.trim()
         if (t.isEmpty() || t.length > CERTIFICATE_TITLE_MAX) return
-        startCert { card, reason -> card.certificates.firstOrNull { it.id == id }?.let { CertOp.Patch(id, t, null, it.version, reason) } }
+        startCert(reveal = false) { card, reason -> card.certificates.firstOrNull { it.id == id }?.let { CertOp.Patch(id, t, null, it.version, reason) } }
     }
 
     /** Removes certificate [id]; the screen asks for confirmation first. */
     fun removeCertificate(id: String) =
-        startCert { card, reason -> card.certificates.firstOrNull { it.id == id }?.let { CertOp.Remove(id, it.version, reason) } }
+        startCert(reveal = false) { card, reason -> card.certificates.firstOrNull { it.id == id }?.let { CertOp.Remove(id, it.version, reason) } }
 
     /**
      * A certificate source was chosen ([pdf]: a PDF file, otherwise a photo from the picker or the camera). Like a picture
@@ -737,7 +741,7 @@ class CardEditModel(
         val ready = d.prepared ?: return
         val title = d.title.trim()
         if (title.isEmpty() || title.length > CERTIFICATE_TITLE_MAX) return
-        startCert { _, reason -> CertOp.Add(title, ready, reason) }
+        startCert(reveal = true) { _, reason -> CertOp.Add(title, ready, reason) }
     }
 
     /** The add was abandoned: a pick still being prepared or held for the missing card is dropped and the prepared files are deleted. */

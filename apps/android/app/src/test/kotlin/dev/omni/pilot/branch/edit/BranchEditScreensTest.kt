@@ -385,4 +385,24 @@ class BranchEditScreensTest {
         rule.waitForIdle()
         rule.onNodeWithTag("gallery-edit-error").assertIsDisplayed()
     }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a picture error from the end of the Edit branch form is brought into view`() {
+        val model = showInfo()
+        rule.onNodeWithTag("branch-edit-open-location").performScrollTo()
+        model.noCamera()
+        rule.waitUntil(5_000) { exists("branch-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("branch-edit-error").assertIsDisplayed()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a picture error from the end of the gallery is brought into view`() {
+        val model = showGallery(info(gallery = List(6) { "e$it" }))
+        rule.onNodeWithTag("gallery-item-e5").performScrollTo()
+        model.noCamera()
+        rule.waitUntil(5_000) { exists("gallery-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("gallery-edit-error").assertIsDisplayed()
+    }
 }
