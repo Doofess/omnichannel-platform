@@ -117,24 +117,42 @@ type MonthRow = {
   free_couples: number;
 };
 
-/** Number of months from `from` to `to` inclusive; both are `YYYY-MM`. */
+/** Number of calendar months from the month of `from` to the month of `to` inclusive; both start `YYYY-MM`. */
 function monthSpan(from: string, to: string): number {
   const index = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
   return index(to) - index(from) + 1;
 }
 
-/** The branch's sales per month, every month from `from` to `to`, zeros included. A couples sale counts once. */
+/** The first day of a `YYYY-MM-DD` day or a `YYYY-MM` month. */
+function firstDayOf(value: string): string {
+  return value.length === 7 ? `${value}-01` : value;
+}
+
+/** The day itself for `YYYY-MM-DD`, the last day of the month for `YYYY-MM`. The contract has checked the shape. */
+function lastDayOf(value: string): string {
+  if (value.length > 7) return value;
+  const last = new Date(Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)), 0)).getUTCDate();
+  return `${value}-${String(last).padStart(2, '0')}`;
+}
+
+/**
+ * The branch's sales per month, every month the range from `from` to `to` touches, zeros included. Each of `from` and `to`
+ * is a day or a month (S10, D518); the first and last month count only the days inside the range. A couples sale counts once.
+ */
 export async function monthlyTotals(tx: Tx, actor: ActorContext, query: MonthlyQuery): Promise<MonthlyReport> {
   requirePermission(actor.role, 'reports.branch_totals');
-  const span = monthSpan(query.from, query.to);
-  if (span < 1) throw new InvalidRequestError([{ field: 'to', message: 'Must not be before from.' }]);
-  if (span > MAX_MONTHS) throw new InvalidRequestError([{ field: 'to', message: `At most ${MAX_MONTHS} months.` }]);
+  const fromDay = firstDayOf(query.from);
+  const toDay = lastDayOf(query.to);
+  if (toDay < fromDay) throw new InvalidRequestError([{ field: 'to', message: 'Must not be before from.' }]);
+  if (monthSpan(fromDay, toDay) > MAX_MONTHS) {
+    throw new InvalidRequestError([{ field: 'to', message: `At most ${MAX_MONTHS} months.` }]);
+  }
   const { org, branch } = scopeOf(actor);
 
   const rows = await tx.execute<MonthRow>(sql`
     with months as (
       select d::date as first_day, to_char(d, 'YYYY-MM') as month
-      from generate_series(${query.from + '-01'}::date, ${query.to + '-01'}::date, interval '1 month') d)
+      from generate_series(date_trunc('month', ${fromDay}::date)::date, ${toDay}::date, interval '1 month') d)
     select m.month,
            count(s.id) filter (where s.source in ('sale', 'import') and s.kind = 'personal')::int as personal_packages,
            coalesce(sum(s.price_minor) filter (where s.source in ('sale', 'import') and s.kind = 'personal'), 0)::text as personal_total,
@@ -145,7 +163,8 @@ export async function monthlyTotals(tx: Tx, actor: ActorContext, query: MonthlyQ
     from months m
     left join app.package_sales s
            on s.organization_id = ${org}::uuid and s.branch_id = ${branch}::uuid
-          and s.sold_on >= m.first_day and s.sold_on < (m.first_day + interval '1 month')::date
+          and s.sold_on >= greatest(m.first_day, ${fromDay}::date)
+          and s.sold_on <= least((m.first_day + interval '1 month')::date - 1, ${toDay}::date)
     group by m.month
     order by m.month`);
   return {

@@ -8,11 +8,13 @@ import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Currency
 import java.util.Locale
 
-// Port of `@omni/client-core/sales` (plan 35): who may see the Sales section, the month arithmetic of the monthly totals,
+// Port of `@omni/client-core/sales` (plan 35): who may see the Sales section, the day-range rules of the monthly totals,
 // and the money and price list helpers. Every gate is a pure function of the acting role's permission list from /me; never
 // a role literal.
 
@@ -41,45 +43,51 @@ fun salesPowers(permissions: Collection<String>?): SalesPowers {
     )
 }
 
-// ---- months (YYYY-MM) ----
+// ---- day ranges (port of the day-range rules of `@omni/client-core/sales`, S10) ----
 
-data class MonthRange(val from: String, val to: String)
+/** The range [from] to [to], both days included. */
+data class DayRange(val from: LocalDate, val to: LocalDate)
 
 enum class RangeProblem { Order, TooLong }
 
-/** The Asia/Jerusalem calendar month of an instant. */
-fun currentMonth(now: Instant): String {
-    val d = now.atZone(JerusalemTime.ZONE)
-    return ym(d.year, d.monthValue)
+/** The opening range: the 1st of the month 11 months before today's month, to today (the Asia/Jerusalem date). */
+fun defaultDayRange(now: Instant): DayRange {
+    val today = JerusalemTime.today(now)
+    return DayRange(YearMonth.from(today).minusMonths(11).atDay(1), today)
 }
 
-private fun index(ym: String): Int {
-    val (y, m) = ym.split('-').map { it.toInt() }
-    return y * 12 + (m - 1)
-}
+/** Months from the month of [from] to the month of [to], both counted. */
+private fun monthsTouched(from: LocalDate, to: LocalDate): Int =
+    ChronoUnit.MONTHS.between(YearMonth.from(from), YearMonth.from(to)).toInt() + 1
 
-// Locale.ROOT: a device in an Arabic locale would format the digits with its own numerals.
-private fun ym(year: Int, month: Int): String = String.format(Locale.ROOT, "%04d-%02d", year, month)
-
-private fun fromIndex(i: Int): String = ym(Math.floorDiv(i, 12), Math.floorMod(i, 12) + 1)
-
-fun addMonths(ym: String, n: Int): String = fromIndex(index(ym) + n)
-
-/** Months from [from] to [to], both included. */
-fun monthCount(from: String, to: String): Int = index(to) - index(from) + 1
-
-/** The opening range: the current month and the 11 before it. */
-fun defaultRange(now: Instant): MonthRange {
-    val to = currentMonth(now)
-    return MonthRange(addMonths(to, -11), to)
-}
-
-fun rangeProblem(from: String, to: String): RangeProblem? {
-    val n = monthCount(from, to)
-    if (n < 1) return RangeProblem.Order
-    if (n > MAX_MONTHS) return RangeProblem.TooLong
+fun dayRangeProblem(from: LocalDate, to: LocalDate): RangeProblem? {
+    if (to < from) return RangeProblem.Order
+    if (monthsTouched(from, to) > MAX_MONTHS) return RangeProblem.TooLong
     return null
 }
+
+/** The earliest and latest day From may take for this [to]: the 1st of the month 23 months before it, and [to] itself. */
+fun fromBounds(to: LocalDate): DayRange = DayRange(YearMonth.from(to).minusMonths(MAX_MONTHS - 1L).atDay(1), to)
+
+/** The earliest and latest day To may take for this [from]: [from] itself, and the earlier of [today] and the end of the 24th month. */
+fun toBounds(from: LocalDate, today: LocalDate): DayRange =
+    DayRange(from, minOf(today, YearMonth.from(from).plusMonths(MAX_MONTHS - 1L).atEndOfMonth()))
+
+/**
+ * The days of the calendar [month] (`YYYY-MM`) that the range counts, or null when it counts the whole month (or none of it).
+ */
+fun monthCoverage(month: String, from: LocalDate, to: LocalDate): DayRange? {
+    val ym = YearMonth.parse(month)
+    val first = maxOf(from, ym.atDay(1))
+    val last = minOf(to, ym.atEndOfMonth())
+    if (first > last) return null
+    if (first == ym.atDay(1) && last == ym.atEndOfMonth()) return null
+    return DayRange(first, last)
+}
+
+/** `1.11–26.11`: day.month with no leading zeros and an en dash. The screen shows it left to right in both languages. */
+fun formatCoverage(first: LocalDate, last: LocalDate): String =
+    "${first.dayOfMonth}.${first.monthValue}–${last.dayOfMonth}.${last.monthValue}"
 
 /** The server sends months oldest first; the screens show the newest first. */
 fun newestFirst(months: List<MonthTotals>): List<MonthTotals> = months.reversed()

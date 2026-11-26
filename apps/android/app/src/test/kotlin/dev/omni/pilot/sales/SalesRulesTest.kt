@@ -7,6 +7,7 @@ import dev.omni.pilot.api.model.PriceEntry
 import dev.omni.pilot.api.model.PriceEntryKind
 import dev.omni.pilot.strings.Lang
 import java.time.Instant
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,31 +53,47 @@ class SalesRulesTest {
         assertFalse(salesPowers(trainer).sees)
     }
 
-    // ---- month arithmetic ----
+    // ---- day ranges (the cases of sales.test.ts, one for one) ----
 
-    @Test fun `opening range at 2026-01-15 is 2025-02 to 2026-01`() {
-        assertEquals(MonthRange("2025-02", "2026-01"), defaultRange(at("2026-01-15T10:00:00Z")))
+    private fun day(s: String) = LocalDate.parse(s)
+
+    @Test fun `the opening range is the 1st of the month 11 months ago to today`() {
+        assertEquals(DayRange(day("2025-12-01"), day("2026-11-26")), defaultDayRange(at("2026-11-26T10:00:00Z")))
     }
 
-    @Test fun `2026-11-30T22-30Z is already December in Jerusalem`() {
-        assertEquals("2026-12", currentMonth(at("2026-11-30T22:30:00Z")))
+    @Test fun `2026-11-30T22-30Z is already 1 December in Jerusalem`() {
+        assertEquals(DayRange(day("2026-01-01"), day("2026-12-01")), defaultDayRange(at("2026-11-30T22:30:00Z")))
     }
 
-    @Test fun `stepping back from January gives the previous December`() {
-        assertEquals("2025-12", addMonths("2026-01", -1))
-        assertEquals("2027-01", addMonths("2026-12", 1))
-        assertEquals("2024-12", addMonths("2026-01", -13))
+    @Test fun `dayRangeProblem says order when To is before From`() {
+        assertEquals(RangeProblem.Order, dayRangeProblem(day("2026-11-11"), day("2026-11-10")))
+        assertNull(dayRangeProblem(day("2026-11-10"), day("2026-11-10")))
     }
 
-    @Test fun `monthCount is inclusive`() {
-        assertEquals(1, monthCount("2026-05", "2026-05"))
-        assertEquals(24, monthCount("2025-01", "2026-12"))
+    @Test fun `dayRangeProblem says tooLong over 24 months touched`() {
+        assertNull(dayRangeProblem(day("2024-12-15"), day("2026-11-10")))
+        assertEquals(RangeProblem.TooLong, dayRangeProblem(day("2024-11-30"), day("2026-11-01")))
     }
 
-    @Test fun `rangeProblem`() {
-        assertEquals(RangeProblem.TooLong, rangeProblem("2024-11", "2026-11"))
-        assertNull(rangeProblem("2025-01", "2026-12"))
-        assertEquals(RangeProblem.Order, rangeProblem("2026-05", "2026-04"))
+    @Test fun `fromBounds runs from 23 months before To's month to To`() {
+        assertEquals(DayRange(day("2024-12-01"), day("2026-11-26")), fromBounds(day("2026-11-26")))
+    }
+
+    @Test fun `toBounds runs from From to the earlier of today and 23 months after From's month`() {
+        assertEquals(DayRange(day("2025-12-01"), day("2026-11-26")), toBounds(day("2025-12-01"), day("2026-11-26")))
+        assertEquals(DayRange(day("2023-01-15"), day("2024-12-31")), toBounds(day("2023-01-15"), day("2026-11-26")))
+    }
+
+    @Test fun `monthCoverage names the covered days of a cut month and nothing for a whole one`() {
+        assertEquals(DayRange(day("2026-11-01"), day("2026-11-26")), monthCoverage("2026-11", day("2025-12-01"), day("2026-11-26")))
+        assertNull(monthCoverage("2025-12", day("2025-12-01"), day("2026-11-26")))
+        assertEquals(DayRange(day("2025-12-05"), day("2025-12-31")), monthCoverage("2025-12", day("2025-12-05"), day("2026-11-26")))
+        assertNull(monthCoverage("2026-02", day("2026-02-01"), day("2026-02-28")))
+    }
+
+    @Test fun `formatCoverage is day dot month, an en dash, no zeros`() {
+        assertEquals("1.11–26.11", formatCoverage(day("2026-11-01"), day("2026-11-26")))
+        assertEquals("15.12–31.12", formatCoverage(day("2025-12-15"), day("2025-12-31")))
     }
 
     // ---- money ----
