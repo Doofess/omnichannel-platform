@@ -1,5 +1,5 @@
 import type { MonthKindTotals, MonthTotals, PriceEntry } from '@omni/api-contract';
-import type { Temporal } from 'temporal-polyfill';
+import { Temporal } from 'temporal-polyfill';
 
 // Who may see the Sales section, the month arithmetic of the monthly totals, and the money and price list helpers
 // (plan 35). Every gate is a pure function of the acting role's permission list from /me; never a role literal.
@@ -33,44 +33,59 @@ export function seesSales(p: SalesPowers): boolean {
   return p.seesTotals || p.seesPrices;
 }
 
-// ---- months (YYYY-MM) ----
+// ---- day ranges (YYYY-MM-DD, Asia/Jerusalem); the same rules as sales/SalesRules.kt ----
 
-/** The Asia/Jerusalem calendar month of an instant. */
-export function currentMonth(now: Temporal.Instant): string {
-  const d = now.toZonedDateTimeISO(TZ);
-  return `${String(d.year).padStart(4, '0')}-${String(d.month).padStart(2, '0')}`;
+const day = (s: string): Temporal.PlainDate => Temporal.PlainDate.from(s);
+
+/** The opening range: the 1st of the month 11 months before today's month, and today (Asia/Jerusalem). */
+export function defaultDayRange(now: Temporal.Instant): { from: string; to: string } {
+  const today = now.toZonedDateTimeISO(TZ).toPlainDate();
+  return { from: today.with({ day: 1 }).subtract({ months: 11 }).toString(), to: today.toString() };
 }
 
-function index(ym: string): number {
-  const [y, m] = ym.split('-').map(Number) as [number, number];
-  return y * 12 + (m - 1);
+/** Calendar months touched from `from` through `to`, both counted. */
+function monthsTouched(from: Temporal.PlainDate, to: Temporal.PlainDate): number {
+  return (to.year - from.year) * 12 + (to.month - from.month) + 1;
 }
 
-function fromIndex(i: number): string {
-  const y = Math.floor(i / 12);
-  return `${String(y).padStart(4, '0')}-${String((i % 12) + 1).padStart(2, '0')}`;
-}
-
-export function addMonths(ym: string, n: number): string {
-  return fromIndex(index(ym) + n);
-}
-
-/** Months from `from` to `to`, both included. */
-export function monthCount(from: string, to: string): number {
-  return index(to) - index(from) + 1;
-}
-
-/** The opening range: the current month and the 11 before it. */
-export function defaultRange(now: Temporal.Instant): { from: string; to: string } {
-  const to = currentMonth(now);
-  return { from: addMonths(to, -11), to };
-}
-
-export function rangeProblem(from: string, to: string): 'order' | 'tooLong' | null {
-  const n = monthCount(from, to);
-  if (n < 1) return 'order';
-  if (n > MAX_MONTHS) return 'tooLong';
+export function dayRangeProblem(from: string, to: string): 'order' | 'tooLong' | null {
+  const f = day(from);
+  const t = day(to);
+  if (Temporal.PlainDate.compare(t, f) < 0) return 'order';
+  if (monthsTouched(f, t) > MAX_MONTHS) return 'tooLong';
   return null;
+}
+
+/** The earliest and latest day From may take. */
+export function fromBounds(to: string): { min: string; max: string } {
+  return { min: day(to).with({ day: 1 }).subtract({ months: MAX_MONTHS - 1 }).toString(), max: to };
+}
+
+/** The earliest and latest day To may take. */
+export function toBounds(from: string, today: string): { min: string; max: string } {
+  const lastAllowed = day(from).with({ day: 1 }).add({ months: MAX_MONTHS - 1 }).with({ day: 31 }, { overflow: 'constrain' });
+  const t = day(today);
+  return { min: from, max: (Temporal.PlainDate.compare(lastAllowed, t) < 0 ? lastAllowed : t).toString() };
+}
+
+/** The days of `month` (YYYY-MM) the range covers, or null when it covers the whole month (or none of it). */
+export function monthCoverage(month: string, from: string, to: string): { first: string; last: string } | null {
+  const first = day(`${month}-01`);
+  const last = first.with({ day: first.daysInMonth });
+  const f = day(from);
+  const t = day(to);
+  const a = Temporal.PlainDate.compare(f, first) > 0 ? f : first;
+  const b = Temporal.PlainDate.compare(t, last) < 0 ? t : last;
+  if (Temporal.PlainDate.compare(a, b) > 0) return null;
+  if (a.equals(first) && b.equals(last)) return null;
+  return { first: a.toString(), last: b.toString() };
+}
+
+/** "1.11–26.11": day.month without leading zeros; shown left to right in both languages. */
+export function formatCoverage(first: string, last: string): string {
+  const f = day(first);
+  const l = day(last);
+  return `${f.day}.${f.month}–${l.day}.${l.month}`;
 }
 
 /** The server sends months oldest first; the screens show the newest first. */

@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 60753,
-      "sha256": "21c6c6f6211c609f7a0fadb3050d7b9fd3f1d709d3f52bdc37c0ae5716a71df1"
+      "bytes": 61229,
+      "sha256": "52451b89a7e5cd14f9d878ca967cba6afbcac095b461418eb317716dde97e823"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 517416,
-      "sha256": "66cfdbf49f491dcae79489d561401547f6a1745c5f6592bf79a3296faac7a404"
+      "bytes": 522898,
+      "sha256": "7f15e664a56c37d08dc11a582f64f7c5c28059148f3867d2403b76fc6cdd855d"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 113654,
-      "sha256": "aa373e596153f02632b98bb0a698cd720a575824699105dbf96d6f71cadf6370"
+      "bytes": 114234,
+      "sha256": "986feaa597e248b19dfa21ccb6fbf06a8aee3c80ea5200e42f5bf05cbbc416f5"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 120201,
-      "sha256": "a4e6c7ec5c3f7b47f10794b4b4b7e603d332e222d14b86e527d128466247e318"
+      "bytes": 120808,
+      "sha256": "20f647016c6cc887cba28dfd22062137dc6d5869d3769927b0836bc65489cc62"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1129770,
-      "sha256": "7a074872ceb36274d8fb96a84de5da503f2477763d73e40fd0e98082a0134bcf"
+      "bytes": 1140589,
+      "sha256": "2a8c14004d7b054ecf7677dee8789ae5ef6de7f0683cf2139d2df3244192a91f"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1540,8 +1540,8 @@
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
-      "bytes": 17608,
-      "sha256": "1d0f67e12864782fc56fcf29f5f15a4c9d45840236da4d237fef98a7a375c534"
+      "bytes": 20746,
+      "sha256": "33181df82ce2c71db62ab23bde7772af0cf816b2bdcb8731834ff046701bec4f"
     },
     {
       "path": "packages/api-contract/tsconfig.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 48349,
-      "sha256": "37e5d60fbce316b3da8f1e50e1896e65ddb0b44e8e3b3d17dd152c1f6825e9c7"
+      "bytes": 48347,
+      "sha256": "7058ab237f60f4683c4682e5dc3f7e3504891fd99f990e6e41c4d95a0c42ebf9"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 68590,
-      "sha256": "1156aa6d931a8a255361974eb93cde6ce5042fb04e897c21c2794198b325787f"
+      "bytes": 68598,
+      "sha256": "24ec0bcdfc844930a78a579c5ac65e87c850bc1633516a417ade3ad0947c5210"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 20878,
-      "sha256": "1eb9dd3a6abe540a4f9191042333f07a44f26e9f77dad1c1ea41ef41746564f6"
+      "bytes": 21096,
+      "sha256": "949758e4e6546f93c66e41be2ca8681b7d4c78a656c0b924b547a4337084a15e"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
@@ -3462,6 +3462,11 @@
       "path": "docs/superpowers/plans/2026-11-26-taller-hours.md",
       "bytes": 15284,
       "sha256": "25ad57faab347a85de89aa0adff3977d65f788cda0696ddff15e7573d6267df4"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-26-sales-date-range.md",
+      "bytes": 18836,
+      "sha256": "29a87d2255b3ebcddf372ec76681e66d76e9373e4d973076942dc5e8aaff3505"
     }
   ]
 }

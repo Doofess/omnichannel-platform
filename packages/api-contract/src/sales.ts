@@ -59,13 +59,26 @@ export type PurchaseTotals = z.output<typeof PurchaseTotals>;
 export const PurchaseHistory = z.object({ sales: z.array(PurchaseRow), totals: PurchaseTotals });
 export type PurchaseHistory = z.output<typeof PurchaseHistory>;
 
-/** Query of the monthly totals: both months are `YYYY-MM`, `to` not before `from`, at most 24 months. */
+/**
+ * Query of the monthly totals (S10, D518): each of `from` and `to` is a day `YYYY-MM-DD` or a month `YYYY-MM`. A month as
+ * `from` means its first day and a month as `to` its last day. `to` is not before `from`; the range touches at most 24
+ * calendar months (the API checks both).
+ */
 // Years 1900-2099: a year the date type rejects (0000) must answer 400, not a database error.
-const MONTH = /^(19|20)\d{2}-(0[1-9]|1[0-2])$/;
-export const MonthlyQuery = z.strictObject({
-  from: z.string().regex(MONTH, 'Must be a month, YYYY-MM.'),
-  to: z.string().regex(MONTH, 'Must be a month, YYYY-MM.'),
-});
+const DAY_OR_MONTH = /^(19|20)\d{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
+const DAY_OR_MONTH_MESSAGE = 'Must be a day, YYYY-MM-DD, or a month, YYYY-MM.';
+/**
+ * A day such as 2026-02-30 matches the pattern but is no calendar day: the date round trip refuses it. A value the pattern
+ * already refused passes here, so it gets one issue and not two. The published schema carries the pattern only.
+ */
+const isRealDayOrMonth = (value: string): boolean => {
+  if (!DAY_OR_MONTH.test(value) || value.length === 7) return true;
+  const [y, m, d] = value.split('-').map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+};
+const dayOrMonth = z.string().regex(DAY_OR_MONTH, DAY_OR_MONTH_MESSAGE).refine(isRealDayOrMonth, DAY_OR_MONTH_MESSAGE);
+export const MonthlyQuery = z.strictObject({ from: dayOrMonth, to: dayOrMonth });
 export type MonthlyQuery = z.output<typeof MonthlyQuery>;
 
 /** Sold packages and NIS of one kind in one month; a couples sale counts once. */

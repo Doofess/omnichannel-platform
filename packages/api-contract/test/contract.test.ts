@@ -4,6 +4,7 @@ import {
   AdmissionResult,
   Appointment,
   Localities,
+  MonthlyQuery,
   MyContactBody,
   BookBody,
   BranchInfo,
@@ -429,5 +430,24 @@ describe('home address (D507)', () => {
     const list = { localities: [{ code: 3000, name_he: 'ירושלים', name_en: 'Jerusalem' }, { code: 1, name_he: 'א', name_en: null }] };
     expect(Localities.parse(list).localities).toHaveLength(2);
     expect(Localities.safeParse({ localities: [{ code: 1.5, name_he: 'א', name_en: null }] }).success).toBe(false);
+  });
+});
+
+describe('monthly totals query (S10, D518)', () => {
+  const issues = (from: string) => {
+    const r = MonthlyQuery.safeParse({ from, to: '2026-11' });
+    return r.success ? [] : r.error.issues.map((i) => i.path.join('.'));
+  };
+
+  it('a day or a month passes', () => {
+    expect(issues('2026-11-10')).toEqual([]);
+    expect(issues('2026-11')).toEqual([]);
+    expect(issues('2028-02-29')).toEqual([]);
+  });
+
+  it('a value that is no day and no month gives one issue for its field, not two', () => {
+    for (const bad of ['2026-02-30', '0000-01-01', '2026-13-01', '2026-11-1', 'x']) {
+      expect(issues(bad), bad).toEqual(['from']);
+    }
   });
 });

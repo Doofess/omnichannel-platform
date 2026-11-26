@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type ReactNode } from 'react';
+import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MonthTotals } from '@omni/api-contract';
 import { formatNis, salesPowers } from '@omni/client-core/sales';
@@ -11,7 +11,7 @@ import { SalesPage } from '../../../src/renderer/sales/SalesPage';
 import { dana, installAuth, okResult } from '../auth/fakeAuth';
 import { en, must } from '../appointments/bookFixtures';
 import { installApi, flush, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, flush as flushN, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
+import { buttonByText, cleanup, click, flush as flushN, pasteInto, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
 
 // Only Date is faked: Temporal.Now reads it, and real timers keep the query flushes working (as in the requests test).
 const NOW = '2026-11-10T10:00:00Z';
@@ -65,9 +65,7 @@ function mountPage(perms: string[], extra: Record<string, Handler> = {}) {
 
 const calls = (call: ReturnType<typeof vi.fn>, m: string) => call.mock.calls.filter((c) => c[0] === m);
 const queryOf = (c: unknown[]) => c[2] as { from: string; to: string };
-const stepper = (host: ParentNode, label: string) => must(host.querySelector<HTMLElement>(`[role="group"][aria-label="${label}"]`), label);
 const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
-const pressAria = (scope: ParentNode, label: string) => click(must(scope.querySelector<HTMLElement>(`[aria-label="${label}"]`), label));
 
 describe('sections', () => {
   it('Sales follows the permissions flag, placed right after members', () => {
@@ -89,13 +87,14 @@ describe('page', () => {
     expect(calls(call, 'monthlyTotals')).toHaveLength(0);
   });
 
-  it('a manager opens on Monthly totals with the last 12 months', async () => {
+  it('a manager opens on Monthly totals from the 1st of the month 11 months ago to today', async () => {
     const { host, call } = mountPage(MANAGER);
     await flush();
     expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Monthly totals');
     expect(buttonByText(host, 'Price list')).not.toBeNull();
     expect(calls(call, 'monthlyTotals')).toHaveLength(1);
-    expect(queryOf(calls(call, 'monthlyTotals')[0]!)).toEqual({ from: '2025-12', to: '2026-11' });
+    expect(queryOf(calls(call, 'monthlyTotals')[0]!)).toEqual({ from: '2025-12-01', to: '2026-11-10' });
+    expect([...host.querySelectorAll<HTMLInputElement>('.sl-range input[type="date"]')].map((i) => i.value)).toEqual(['2025-12-01', '2026-11-10']);
   });
 });
 
@@ -122,39 +121,110 @@ describe('monthly table', () => {
 });
 
 describe('range', () => {
-  it('the month buttons carry the previous and next carets', async () => {
+  const dates = (host: ParentNode) => [...host.querySelectorAll<HTMLInputElement>('.sl-range input[type="date"]')];
+
+  it('From and To are date inputs side by side with their limits', async () => {
     const { host } = mountPage(MANAGER);
     await flush();
-    const from = stepper(host, 'From');
-    expect(from.querySelector('button[aria-label="Previous month"] svg')?.getAttribute('data-icon')).toBe('caret-left');
-    expect(from.querySelector('button[aria-label="Next month"] svg')?.getAttribute('data-icon')).toBe('caret-right');
+    const [from, to] = dates(host) as [HTMLInputElement, HTMLInputElement];
+    expect(dates(host)).toHaveLength(2);
+    expect(host.querySelector('.sl-range')?.textContent).toContain('From');
+    expect(host.querySelector('.sl-range')?.textContent).toContain('To');
+    expect([from.min, from.max]).toEqual(['2024-12-01', '2026-11-10']);
+    expect([to.min, to.max]).toEqual(['2025-12-01', '2026-11-10']);
   });
 
-  it('stepping From forward past To shows the order message and makes no call', async () => {
+  it('choosing a From day asks for the new range', async () => {
     const { host, call } = mountPage(MANAGER);
     await flush();
-    const from = stepper(host, 'From');
-    for (let i = 0; i < 12; i++) await pressAria(from, 'Next month'); // 2025-12 -> 2026-12, after To 2026-11
+    await typeInto(dates(host)[0], '2026-09-15');
     await flush();
-    expect(host.textContent).toContain('The start month is after the end month.');
+    expect(dates(host)[0]!.value).toBe('2026-09-15');
+    const all = calls(call, 'monthlyTotals');
+    expect(all).toHaveLength(2);
+    expect(queryOf(all[1]!)).toEqual({ from: '2026-09-15', to: '2026-11-10' });
+  });
+
+  it('a cleared date keeps the old one and asks nothing', async () => {
+    const { host, call } = mountPage(MANAGER);
+    await flush();
+    await typeInto(dates(host)[0], '');
+    await typeInto(dates(host)[1], '');
+    await flush();
+    expect(dates(host).map((i) => i.value)).toEqual(['2025-12-01', '2026-11-10']);
+    expect(calls(call, 'monthlyTotals')).toHaveLength(1);
+    expect(calls(call, 'monthlyTotals').every((c) => queryOf(c as unknown[]).from !== '' && queryOf(c as unknown[]).to !== '')).toBe(true);
+  });
+
+  it('a year of five digits keeps the old date, asks nothing and does not break the page', async () => {
+    const { host, call } = mountPage(MANAGER);
+    await flush();
+    // Chromium's date input takes up to six year digits, and such a value is no day the range rules can read.
+    await typeInto(dates(host)[0], '20267-11-10');
+    await typeInto(dates(host)[1], '20267-11-10');
+    await flush();
+    expect(dates(host).map((i) => i.value)).toEqual(['2025-12-01', '2026-11-10']);
+    expect(host.querySelector('table')).not.toBeNull();
+    expect(calls(call, 'monthlyTotals')).toHaveLength(1);
+  });
+
+  it('a To after today keeps the old date and asks nothing', async () => {
+    const { host, call } = mountPage(MANAGER);
+    await flush();
+    await typeInto(dates(host)[1], '2026-11-11');
+    await typeInto(dates(host)[1], '2100-01-02');
+    await flush();
+    expect(dates(host)[1]!.value).toBe('2026-11-10');
+    expect(calls(call, 'monthlyTotals')).toHaveLength(1);
+  });
+
+  it('after midnight a date field that gets the focus allows the new day', async () => {
+    const { host } = mountPage(MANAGER);
+    await flush();
+    const to = dates(host)[1]!;
+    expect(to.max).toBe('2026-11-10');
+    // 23:30 in Jerusalem on the 10th, then 00:30 on the 11th.
+    vi.setSystemTime(new Date('2026-11-10T22:30:00Z'));
+    await act(async () => {
+      to.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
+    expect(dates(host)[1]!.max).toBe('2026-11-11');
+    await typeInto(dates(host)[1], '2026-11-11');
+    await flush();
+    expect(dates(host)[1]!.value).toBe('2026-11-11');
+  });
+
+  it('a From after To shows the order message and makes no call', async () => {
+    const { host, call } = mountPage(MANAGER);
+    await flush();
+    await typeInto(dates(host)[0], '2026-11-11');
+    await flush();
+    expect(host.textContent).toContain('The start date is after the end date.');
     expect(host.querySelector('table')).toBeNull();
-    // The 11 steps up to From = To still asked; the 12th, past it, did not.
-    expect(calls(call, 'monthlyTotals').every((c) => queryOf(c as unknown[]).from <= queryOf(c as unknown[]).to)).toBe(true);
-    expect(calls(call, 'monthlyTotals').some((c) => queryOf(c as unknown[]).from === '2026-12')).toBe(false);
+    expect(calls(call, 'monthlyTotals')).toHaveLength(1);
   });
 
-  it('stepping From back to 25 months shows the length message and makes no call', async () => {
+  it('a range over 24 months shows the length message and makes no call', async () => {
     const { host, call } = mountPage(MANAGER);
     await flush();
-    const from = stepper(host, 'From');
-    for (let i = 0; i < 12; i++) await pressAria(from, 'Previous month'); // 24 months: 2024-12
+    await typeInto(dates(host)[0], '2024-12-15');
     await flush();
-    expect(calls(call, 'monthlyTotals').some((c) => queryOf(c as unknown[]).from === '2024-12')).toBe(true);
     expect(host.textContent).not.toContain('Up to 24 months.');
-    await pressAria(from, 'Previous month'); // 25 months
+    expect(calls(call, 'monthlyTotals')).toHaveLength(2);
+    await typeInto(dates(host)[0], '2024-11-30');
     await flush();
     expect(host.textContent).toContain('Up to 24 months.');
-    expect(calls(call, 'monthlyTotals').some((c) => queryOf(c as unknown[]).from === '2024-11')).toBe(false);
+    expect(calls(call, 'monthlyTotals')).toHaveLength(2);
+  });
+
+  it('a month cut by the range says which days it covers', async () => {
+    const { host } = mountPage(MANAGER);
+    await vi.waitFor(() => expect(host.querySelectorAll('tbody tr[data-month]').length).toBe(3));
+    const row = (m: string) => must(host.querySelector<HTMLElement>(`tbody tr[data-month="${m}"]`), m);
+    const cov = must(row('2026-11').querySelector<HTMLElement>('.sl-coverage'), 'coverage');
+    expect(cov.textContent).toBe('1.11–10.11');
+    expect(cov.getAttribute('dir')).toBe('ltr');
+    expect(row('2026-10').querySelector('.sl-coverage')).toBeNull();
   });
 });
 

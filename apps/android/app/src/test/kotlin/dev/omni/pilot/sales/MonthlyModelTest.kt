@@ -7,6 +7,7 @@ import dev.omni.pilot.sales.SalesFixtures.MONTHLY
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -25,13 +26,15 @@ class MonthlyModelTest {
 
     private fun queries() = fake.requestsTo("GET", MONTHLY).map { it.query }
 
-    @Test fun `the first call asks for the last twelve months`() = runBlocking {
+    private fun day(s: String) = LocalDate.parse(s)
+
+    @Test fun `the first call asks from the 1st of the month 11 months ago to today`() = runBlocking {
         fake.on("GET", MONTHLY, SalesFixtures.report())
         val m = model()
-        assertEquals("2025-12", m.state.value.from)
-        assertEquals("2026-11", m.state.value.to)
+        assertEquals(day("2025-12-01"), m.state.value.from)
+        assertEquals(day("2026-11-10"), m.state.value.to)
         m.load()
-        assertEquals(listOf("from=2025-12&to=2026-11"), queries())
+        assertEquals(listOf("from=2025-12-01&to=2026-11-10"), queries())
         assertEquals("manager", fake.requestsTo("GET", MONTHLY).single().headers["x-acting-role"])
         assertTrue(m.state.value.loaded)
     }
@@ -43,24 +46,23 @@ class MonthlyModelTest {
         assertEquals(listOf("2026-11", "2026-10", "2026-09"), m.state.value.months.map { it.month })
     }
 
-    @Test fun `a step moves one month and a valid range asks again`() = runBlocking {
+    @Test fun `a new From day and a valid range asks again`() = runBlocking {
         fake.on("GET", MONTHLY, SalesFixtures.report())
         val m = model()
-        m.stepFrom(-1)
-        assertEquals("2025-11", m.state.value.from)
+        m.setFrom(day("2025-11-15"))
+        assertEquals(day("2025-11-15"), m.state.value.from)
         assertNull(m.state.value.problem)
         m.load()
-        m.stepTo(-1)
-        assertEquals("2026-10", m.state.value.to)
+        m.setTo(day("2026-10-31"))
+        assertEquals(day("2026-10-31"), m.state.value.to)
         m.load()
-        assertEquals(listOf("from=2025-11&to=2026-11", "from=2025-11&to=2026-10"), queries())
+        assertEquals(listOf("from=2025-11-15&to=2026-11-10", "from=2025-11-15&to=2026-10-31"), queries())
     }
 
-    @Test fun `a range that is longer than 24 months sets the problem and makes no call`() = runBlocking {
+    @Test fun `a range that touches more than 24 months sets the problem and makes no call`() = runBlocking {
         fake.on("GET", MONTHLY, SalesFixtures.report())
         val m = model()
-        repeat(13) { m.stepFrom(-1) }
-        assertEquals("2024-11", m.state.value.from)
+        m.setFrom(day("2024-10-31"))
         assertEquals(RangeProblem.TooLong, m.state.value.problem)
         m.load()
         assertEquals(0, fake.requests.size)
@@ -69,19 +71,23 @@ class MonthlyModelTest {
     @Test fun `a backwards range sets the order problem and makes no call`() = runBlocking {
         fake.on("GET", MONTHLY, SalesFixtures.report())
         val m = model()
-        m.stepFrom(12)
-        assertEquals("2026-12", m.state.value.from)
+        m.setFrom(day("2026-11-11"))
         assertEquals(RangeProblem.Order, m.state.value.problem)
         m.load()
         assertEquals(0, fake.requests.size)
     }
 
-    @Test fun `stepping back into a valid range clears the problem`() = runBlocking {
+    @Test fun `choosing a day back inside a valid range clears the problem`() = runBlocking {
         val m = model()
-        m.stepFrom(12)
+        m.setFrom(day("2026-11-11"))
         assertEquals(RangeProblem.Order, m.state.value.problem)
-        m.stepFrom(-1)
+        m.setFrom(day("2026-11-10"))
         assertNull(m.state.value.problem)
+    }
+
+    @Test fun `today comes from the model's clock in Jerusalem`() {
+        assertEquals(day("2026-11-10"), model().today())
+        assertEquals(day("2026-12-01"), MonthlyModel(fake.api, SalesFixtures.manager(fake)) { Instant.parse("2026-11-30T22:30:00Z") }.today())
     }
 
     @Test fun `a failed reload keeps the rows and sets the error`() = runBlocking {
@@ -106,7 +112,7 @@ class MonthlyModelTest {
         val m = model()
         m.load()
         assertEquals(listOf("2026-11"), m.state.value.months.map { it.month })
-        m.stepTo(-1)
+        m.setTo(day("2026-11-09"))
         assertTrue("the old range's rows are gone", m.state.value.months.isEmpty())
         assertFalse(m.state.value.loaded)
         fail = true
@@ -127,7 +133,7 @@ class MonthlyModelTest {
     @Test fun `a slow answer for an old range cannot overwrite the new one`() = runBlocking {
         // A handler runs under the fake's lock, so it must not block: the held answer waits in a one-shot hold instead.
         fake.on("GET", MONTHLY) { r ->
-            if (r.query == "from=2025-12&to=2026-11") {
+            if (r.query == "from=2025-12-01&to=2026-11-10") {
                 SalesFixtures.report(SalesFixtures.month("2026-11", p = 9 to 900))
             } else {
                 SalesFixtures.report(SalesFixtures.month("2026-10", p = 1 to 100))
@@ -137,12 +143,31 @@ class MonthlyModelTest {
         val m = model()
         val slow = launch(Dispatchers.IO) { m.load() }
         while (!hold.isReached) kotlinx.coroutines.delay(5)
-        m.stepFrom(1)
+        m.setFrom(day("2026-01-01"))
         m.load()
         hold.release()
         slow.join()
         assertEquals(listOf("2026-10"), m.state.value.months.map { it.month })
-        assertEquals("2026-01", m.state.value.from)
+        assertEquals(day("2026-01-01"), m.state.value.from)
+    }
+
+    @Test fun `a slow answer for the same months but other days cannot overwrite the new one`() = runBlocking {
+        fake.on("GET", MONTHLY) { r ->
+            if (r.query == "from=2025-12-01&to=2026-11-10") {
+                SalesFixtures.report(SalesFixtures.month("2026-11", p = 9 to 900))
+            } else {
+                SalesFixtures.report(SalesFixtures.month("2026-11", p = 1 to 100))
+            }
+        }
+        val hold = fake.hold("GET", MONTHLY, once = true)
+        val m = model()
+        val slow = launch(Dispatchers.IO) { m.load() }
+        while (!hold.isReached) kotlinx.coroutines.delay(5)
+        m.setTo(day("2026-11-09"))
+        m.load()
+        hold.release()
+        slow.join()
+        assertEquals(1, m.state.value.months.single().personal.packages)
     }
 
     @Test fun `a role without totals makes no call`() = runBlocking {

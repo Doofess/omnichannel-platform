@@ -807,7 +807,11 @@ suspend fun ApiClient.retirePrice(branchId: String, role: ActingRole, id: String
 suspend fun ApiClient.purchases(branchId: String, role: ActingRole, memberId: String): PurchaseHistory =
     one("GET", memberPath(branchId, memberId, "/purchases"), PurchaseHistory.serializer(), role = role)
 
-/** Branch sales per month, [from] to [to] (`YYYY-MM`, both included, at most 24 months), oldest first. */
+/**
+ * Branch sales per calendar month, oldest first. Each of [from] and [to] is a day `YYYY-MM-DD` or a month `YYYY-MM` (a month
+ * as [from] means its first day, as [to] its last day); both ends are included, and the range touches at most 24 months. The
+ * first and last month count only the days inside the range (D518).
+ */
 suspend fun ApiClient.monthlyTotals(branchId: String, role: ActingRole, from: String, to: String): MonthlyReport =
     one("GET", branchPath(branchId, "/reports/monthly"), MonthlyReport.serializer(), role = role, query = mapOf("from" to from, "to" to to))
 

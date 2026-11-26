@@ -426,6 +426,10 @@ describe('monthly branch totals', () => {
     expect(span.body['data']['months']).toHaveLength(24);
     expect(span.body['data']['months'][0]['month']).toBe('2024-12');
     expect(span.body['data']['months'][23]['month']).toBe('2026-11');
+    // a day as from with a month as to is accepted since S10 (it was refused before)
+    const mixed = await monthly(mgr, 'manager', 'from=2026-09-01&to=2026-11', mb);
+    expect(mixed.status, JSON.stringify(mixed.body)).toBe(200);
+    expect(mixed.body['data']['months'].map((m: Json) => m['month'])).toEqual(['2026-09', '2026-10', '2026-11']);
   });
 
   it('to before from, a span of 25 months, a malformed or missing month and an unknown parameter are INVALID_REQUEST', async () => {
@@ -434,7 +438,6 @@ describe('monthly branch totals', () => {
       'from=2024-11&to=2026-11',
       'from=2026-13&to=2026-13',
       'from=2026-1&to=2026-11',
-      'from=2026-09-01&to=2026-11',
       'from=2026-09',
       'to=2026-11',
       '',
@@ -482,6 +485,82 @@ describe('monthly branch totals', () => {
       { packages: 1, total_minor: 840000 },
       { packages: 1, total_minor: 840000 },
     ]);
+  });
+});
+
+// S10 (D518): `from` and `to` each take a day or a month; the first and last month count only the chosen days.
+describe('monthly branch totals by days', () => {
+  let db: Branch;
+  let dm: Person;
+
+  const counts = (res: Res): Array<[string, number]> =>
+    res.body['data']['months'].map((m: Json) => [m['month'], m['personal']['packages']]);
+
+  beforeAll(async () => {
+    db = await seedBranch();
+    dm = (await seedStaffActor(db, 'manager', { write: true })) as Person;
+    const x = (await seedMember(db)).memberId;
+    for (const soldOn of ['2026-10-14', '2026-10-15', '2026-11-10', '2026-11-11']) {
+      await seedSale({ branch: db, staff: dm.staffId!, memberId: x, soldOn, size: 1, level: 1, priceMinor: 20000 });
+    }
+  });
+
+  it('a day range counts only the chosen days of its first and last month', async () => {
+    const res = await monthly(dm, 'manager', 'from=2026-10-15&to=2026-11-10', db);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(counts(res)).toEqual([['2026-10', 1], ['2026-11', 1]]);
+    expect(res.body['data']['months'][0]['personal']['total_minor']).toBe(20000);
+  });
+
+  it('a range inside one month gives that one month', async () => {
+    const res = await monthly(dm, 'manager', 'from=2026-10-15&to=2026-10-15', db);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(counts(res)).toEqual([['2026-10', 1]]);
+  });
+
+  it('a month and a day may be mixed', async () => {
+    const a = await monthly(dm, 'manager', 'from=2026-10&to=2026-11-10', db);
+    expect(a.status, JSON.stringify(a.body)).toBe(200);
+    expect(counts(a)).toEqual([['2026-10', 2], ['2026-11', 1]]);
+    const b = await monthly(dm, 'manager', 'from=2026-10-15&to=2026-11', db);
+    expect(b.status, JSON.stringify(b.body)).toBe(200);
+    expect(counts(b)).toEqual([['2026-10', 1], ['2026-11', 2]]);
+  });
+
+  it('a day range may touch 24 months and not 25', async () => {
+    const ok = await monthly(dm, 'manager', 'from=2024-12-15&to=2026-11-10', db);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body['data']['months']).toHaveLength(24);
+    expect(ok.body['data']['months'][0]['month']).toBe('2024-12');
+    expect(ok.body['data']['months'][23]['month']).toBe('2026-11');
+    expectProblem(await monthly(dm, 'manager', 'from=2024-11-30&to=2026-11-01', db), 400, 'INVALID_REQUEST');
+  });
+
+  it('to before from by a day, and days that do not exist, are INVALID_REQUEST', async () => {
+    for (const q of [
+      'from=2026-11-11&to=2026-11-10',
+      'from=2026-02-30&to=2026-03-01',
+      'from=2026-13-01&to=2026-12-01',
+      'from=0000-01-01&to=0000-01-02',
+      'from=2026-11-1&to=2026-11-10',
+      'from=2027-02-29&to=2027-03-01',
+    ]) {
+      expectProblem(await monthly(dm, 'manager', q, db), 400, 'INVALID_REQUEST');
+    }
+  });
+
+  it('29 February 2028 is accepted as from', async () => {
+    const res = await monthly(dm, 'manager', 'from=2028-02-29&to=2028-03-01', db);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(counts(res)).toEqual([['2028-02', 0], ['2028-03', 0]]);
+  });
+
+  it('a sale the day before from or the day after to is not counted; the days themselves are', async () => {
+    const res = await monthly(dm, 'manager', 'from=2026-10-15&to=2026-11-10', db);
+    // 10-14 and 11-11 are outside, 10-15 and 11-10 are on the edges
+    expect(counts(res)).toEqual([['2026-10', 1], ['2026-11', 1]]);
+    const edges = await monthly(dm, 'manager', 'from=2026-10-14&to=2026-11-11', db);
+    expect(counts(edges)).toEqual([['2026-10', 2], ['2026-11', 2]]);
   });
 });
 

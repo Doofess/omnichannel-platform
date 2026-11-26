@@ -1,8 +1,17 @@
 package dev.omni.pilot.sales
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,7 +25,9 @@ import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
+import androidx.compose.ui.unit.dp
 import java.time.Instant
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -34,10 +45,11 @@ class SalesScreenTest {
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun shown(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
-    private fun show(acting: dev.omni.pilot.appointments.ActingContext) {
+    private fun show(acting: dev.omni.pilot.appointments.ActingContext, lang: Lang = Lang.he): MonthlyModel {
         val model = MonthlyModel(fake.api, acting) { now }
         val prices = PriceListModel(fake.api, acting)
-        rule.setOmni { SalesScreen(model, prices, acting.sales, appScope()) }
+        rule.setOmni(lang) { SalesScreen(model, prices, acting.sales, appScope()) }
+        return model
     }
 
     private val twoMonths = SalesFixtures.report(
@@ -65,7 +77,80 @@ class SalesScreenTest {
         // A month shows its own free workouts as one number, too.
         rule.onNodeWithTag("sales-month-2026-10").assertTextContains("3", substring = true)
         assertEquals(1, fake.requestsTo("GET", MONTHLY).size)
-        assertEquals("from=2025-12&to=2026-11", fake.requestsTo("GET", MONTHLY).single().query)
+        assertEquals("from=2025-12-01&to=2026-11-10", fake.requestsTo("GET", MONTHLY).single().query)
+    }
+
+    @Test fun `From and To sit side by side on one row`() {
+        fake.on("GET", MONTHLY, SalesFixtures.report())
+        show(SalesFixtures.manager(fake))
+        rule.waitUntil(5_000) { exists("sales-from-field") && exists("sales-to-field") }
+        val from = rule.onNodeWithTag("sales-from-field").getUnclippedBoundsInRoot()
+        val to = rule.onNodeWithTag("sales-to-field").getUnclippedBoundsInRoot()
+        assertEquals("one row", from.top, to.top)
+        assertTrue("From is at the start side: the right in Hebrew", from.left > to.left)
+        assertTrue("each field is at least 48 dp tall", (from.bottom - from.top) >= 48.dp && (to.bottom - to.top) >= 48.dp)
+        assertEquals("equal widths", from.right - from.left, to.right - to.left)
+    }
+
+    @Test fun `in English From is on the left`() {
+        fake.on("GET", MONTHLY, SalesFixtures.report())
+        show(SalesFixtures.manager(fake), Lang.en)
+        rule.waitUntil(5_000) { exists("sales-from-field") && exists("sales-to-field") }
+        assertTrue(rule.onNodeWithTag("sales-from-field").getUnclippedBoundsInRoot().left < rule.onNodeWithTag("sales-to-field").getUnclippedBoundsInRoot().left)
+    }
+
+    @Test fun `the fields show the days as d dot M dot yyyy and name the field and the day to a screen reader`() {
+        fake.on("GET", MONTHLY, SalesFixtures.report())
+        show(SalesFixtures.manager(fake))
+        rule.waitUntil(5_000) { exists("sales-from-field") }
+        rule.onNodeWithTag("sales-from-field").assertTextContains("1.12.2025", substring = true)
+        rule.onNodeWithTag("sales-to-field").assertTextContains("10.11.2026", substring = true)
+        rule.onNodeWithTag("sales-from-field").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        rule.onNodeWithTag("sales-from-field").assert(
+            SemanticsMatcher("describes the label and the day") { node ->
+                val d = node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ").orEmpty()
+                d.contains(hebrew(K.SALES_FROM)) && d.contains("1.12.2025")
+            },
+        )
+    }
+
+    @Test fun `a tap on From opens the picker with From's title, and choosing a day asks for the new range`() {
+        fake.on("GET", MONTHLY, twoMonths)
+        show(SalesFixtures.manager(fake))
+        rule.waitUntil(5_000) { exists("sales-total") }
+        assertTrue(!exists("date-picker"))
+        rule.onNodeWithTag("sales-from-field").performClick()
+        rule.waitUntil(5_000) { exists("date-picker") }
+        rule.onNode(hasText(hebrew(K.SALES_FROM)) and hasAnyAncestor(hasTestTag("date-picker"))).assertExists()
+        // The picker opens on From's month (December 2025); the 15th of it.
+        rule.onNode(hasAnyAncestor(hasTestTag("date-picker")) and hasClickAction() and hasText(", 15 ", substring = true)).performClick()
+        rule.onNodeWithTag("date-picker-choose").performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("GET", MONTHLY).any { it.query == "from=2025-12-15&to=2026-11-10" } }
+        assertTrue(!exists("date-picker"))
+    }
+
+    @Test fun `Cancel in the picker asks for nothing`() {
+        fake.on("GET", MONTHLY, twoMonths)
+        show(SalesFixtures.manager(fake))
+        rule.waitUntil(5_000) { exists("sales-total") }
+        rule.onNodeWithTag("sales-to-field").performClick()
+        rule.waitUntil(5_000) { exists("date-picker") }
+        rule.onNode(hasText(hebrew(K.SALES_TO)) and hasAnyAncestor(hasTestTag("date-picker"))).assertExists()
+        rule.onNodeWithTag("date-picker-cancel").performClick()
+        rule.waitUntil(5_000) { !exists("date-picker") }
+        assertEquals(1, fake.requestsTo("GET", MONTHLY).size)
+    }
+
+    @Config(qualifiers = "w400dp-h2000dp")
+    @Test fun `a month cut by the range says which days it covers`() {
+        fake.on("GET", MONTHLY, twoMonths)
+        show(SalesFixtures.manager(fake))
+        rule.waitUntil(5_000) { exists("sales-total") && exists("sales-month-2026-10") }
+        // The default range ends on the 10th of November: that card says so; October is whole.
+        // The card merges its texts into one node, so the line is read from the unmerged tree; the digits are isolated left to right.
+        rule.onNodeWithTag("sales-month-2026-11-days", useUnmergedTree = true).assertTextContains("1.11–10.11", substring = true)
+        rule.onNodeWithTag("sales-month-2026-10-days", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("sales-month-2026-11").assertTextContains("1.11–10.11", substring = true)
     }
 
     @Test fun `many months compose only the cards near the window until scrolled to`() {
@@ -86,11 +171,11 @@ class SalesScreenTest {
         rule.waitForIdle()
         assertTrue(exists("sales-tabs-totals"))
         assertTrue(exists("sales-tabs-prices"))
-        assertTrue(exists("sales-from-back"))
+        assertTrue(exists("sales-from-field"))
         assertTrue(!exists("sales-prices"))
         rule.onNodeWithTag("sales-tabs-prices").performClick()
         rule.waitUntil(5_000) { exists("sales-prices") }
-        assertTrue(!exists("sales-from-back"))
+        assertTrue(!exists("sales-from-field"))
     }
 
     @Test fun `a receptionist sees only the Price list tab and reads no totals`() {
@@ -100,37 +185,31 @@ class SalesScreenTest {
         assertTrue(!exists("sales-tabs-totals"))
         assertTrue(exists("sales-prices"))
         assertTrue(!exists("sales-total"))
-        assertTrue(!exists("sales-from-back"))
+        assertTrue(!exists("sales-from-field"))
         // The price list is read; the totals are not.
         rule.waitUntil(5_000) { fake.requestsTo("GET", SalesFixtures.PRICES).isNotEmpty() }
         assertEquals(0, fake.requestsTo("GET", MONTHLY).size)
     }
 
-    @Test fun `stepping From forward asks for the shorter range`() {
-        fake.on("GET", MONTHLY, twoMonths)
-        show(SalesFixtures.manager(fake))
-        rule.waitUntil(5_000) { exists("sales-total") }
-        rule.onNodeWithTag("sales-from-fwd").performClick()
-        rule.waitUntil(5_000) { fake.requestsTo("GET", MONTHLY).any { it.query == "from=2026-01&to=2026-11" } }
-    }
-
     @Test fun `a range over 24 months explains itself and sends no request for it`() {
         fake.on("GET", MONTHLY, twoMonths)
-        show(SalesFixtures.manager(fake))
+        val model = show(SalesFixtures.manager(fake))
         rule.waitUntil(5_000) { exists("sales-total") }
-        repeat(13) { rule.onNodeWithTag("sales-from-back").performClick() }
+        rule.runOnIdle { model.setFrom(LocalDate.of(2024, 10, 31)) }
         rule.waitUntil(5_000) { shown(hebrew(K.SALES_RANGE_TOO_LONG)) }
         assertTrue(exists("sales-problem"))
         rule.waitForIdle()
-        assertTrue(fake.requestsTo("GET", MONTHLY).none { it.query == "from=2024-11&to=2026-11" })
+        assertTrue(fake.requestsTo("GET", MONTHLY).none { it.query.startsWith("from=2024-10-31") })
     }
 
-    @Test fun `a backwards range says so`() {
+    @Test fun `a backwards range says so and sends no request for it`() {
         fake.on("GET", MONTHLY, twoMonths)
-        show(SalesFixtures.manager(fake))
+        val model = show(SalesFixtures.manager(fake))
         rule.waitUntil(5_000) { exists("sales-total") }
-        repeat(12) { rule.onNodeWithTag("sales-from-fwd").performClick() }
+        rule.runOnIdle { model.setFrom(LocalDate.of(2026, 11, 11)) }
         rule.waitUntil(5_000) { shown(hebrew(K.SALES_RANGE_ORDER)) }
+        rule.waitForIdle()
+        assertTrue(fake.requestsTo("GET", MONTHLY).none { it.query.startsWith("from=2026-11-11") })
     }
 
     @Test fun `a failed read shows the error with a retry that reads again`() {
