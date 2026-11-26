@@ -129,7 +129,7 @@ export function GalleryDialog({ branchId, role, info, onConflict, onImageExpired
           <Button variant="quiet" onClick={close} disabled={busy}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" busy={busy} disabled={locked || !changed} onClick={() => void save()}>
+          <Button variant="primary" icon="save" busy={busy} disabled={locked || !changed} onClick={() => void save()}>
             {t('branchEdit.save')}
           </Button>
         </>

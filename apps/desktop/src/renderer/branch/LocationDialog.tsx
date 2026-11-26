@@ -112,7 +112,7 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
             <Button variant="quiet" onClick={close} disabled={pending}>
               {t('common.cancel')}
             </Button>
-            <Button variant="primary" busy={pending} disabled={pin === null} onClick={() => void write(pin && { ...pin, ...(placeRef ? { google_place_id: placeRef } : {}) })}>
+            <Button variant="primary" icon="save" busy={pending} disabled={pin === null} onClick={() => void write(pin && { ...pin, ...(placeRef ? { google_place_id: placeRef } : {}) })}>
               {t('branchEdit.save')}
             </Button>
           </>

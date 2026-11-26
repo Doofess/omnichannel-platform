@@ -81,7 +81,7 @@ class SeriesFormFollowUpsTest {
         val vm = SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.trainer, MemberFixtures.me), appScope(), "m1", null)
         rule.setOmni { SeriesFormScreen(vm, onDone = {}) }
         rule.waitUntil(5_000) { exists("slot-0") }
-        rule.onNodeWithTag("series-save").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("series-save").assertIsNotEnabled()
         val expected = Strings.tAbout(Form.feminine, K.STANDING_NO_PROFILE, StringContext(Lang.he, Form.slash))
         rule.onNodeWithTag("series-no-profile").assertTextEquals(expected)
         assertTrue(expected.contains("המתאמנת"))

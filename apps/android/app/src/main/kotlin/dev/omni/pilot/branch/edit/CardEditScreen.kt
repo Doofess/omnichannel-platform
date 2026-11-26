@@ -73,7 +73,22 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Box(Modifier.fillMaxSize().testTag("card-editor")) {
             // While the crop screen is up the form behind it is out of the accessibility tree.
-            Screen(title = title, icon = AppIcons.IdentificationCard, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
+            Screen(title = title, icon = AppIcons.IdentificationCard,
+                modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier,
+                // Save stays at the bottom of the page, above the tab bar (S29); no bar while the card is not loaded.
+                pinned = if (card != null) {
+                    {
+                        OmniButton(
+                            str(K.CARD_EDIT_SAVE),
+                            onClick = model::save,
+                            busy = state.busy,
+                            enabled = state.hasChanges() && !state.preparing && !state.certBusy,
+                            modifier = Modifier.testTag("card-save"),
+                            icon = AppIcons.FloppyDisk,
+                        )
+                    }
+                } else null,
+            ) {
                 if (card == null) {
                     val error = state.error
                     if (error == null) {
@@ -196,12 +211,4 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
             enabled = !state.busy,
         )
     }
-
-    OmniButton(
-        str(K.CARD_EDIT_SAVE),
-        onClick = model::save,
-        busy = state.busy,
-        enabled = state.hasChanges() && !state.preparing && !state.certBusy,
-        modifier = Modifier.testTag("card-save"),
-    )
 }

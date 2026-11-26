@@ -162,7 +162,7 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
           <Button variant="quiet" onClick={close} disabled={busy}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" busy={busy} disabled={!valid} onClick={() => void save()}>
+          <Button variant="primary" icon="save" busy={busy} disabled={!valid} onClick={() => void save()}>
             {t('branchEdit.save')}
           </Button>
         </>

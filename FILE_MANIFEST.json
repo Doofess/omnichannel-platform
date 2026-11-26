@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 541577,
-      "sha256": "7bbbeeefc179519fe4e7870bc4ff84fff31c63bd34edec5c9d74b5d1daa04ba8"
+      "bytes": 546130,
+      "sha256": "748d352b99b299cbe2be8a56f4c06e958a8176af9028dd288503e2e0bc3c1418"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 116144,
-      "sha256": "b208ca8ad85bb08828907b06eb8446eec06e2eea6518806d813f7e80c7183af7"
+      "bytes": 116754,
+      "sha256": "9d46a6a0827ccde61ee6f62667cc063622d0eb6f898ba520372c4457297ea41d"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 122334,
-      "sha256": "215dbc2bb5a37dddc3c9cc7752efab6aae79c1d3a4aaf92ed01c40dd29372231"
+      "bytes": 122800,
+      "sha256": "9dedbb48102caeba98ac1575a616af6b5f05573a191b5f15f85efdd519ad1d07"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1163502,
-      "sha256": "e77e9e4c9e695fa71f381baa270b39315b2f9e4d580bb110e585c62407245c21"
+      "bytes": 1172640,
+      "sha256": "f8b6bf122f4ad23d998ebc18c22c793eae7ef48989077baa202a83e599db38e0"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 21891,
-      "sha256": "e5eea107923d95da7cd7c4e12a634c3171986bcb36e9b33f9baae281f2033ad4"
+      "bytes": 22126,
+      "sha256": "446da5c2dbf3895c8837ca4f6d2bbb848a1949fe82fd3a78d5103184a074db6d"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
@@ -3477,6 +3477,11 @@
       "path": "docs/superpowers/plans/2026-11-26-request-cards.md",
       "bytes": 17784,
       "sha256": "d092fb01cacde39b5aaefe77365dfef7b3e8012e54e18101fd0a0f00d69b87e0"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-26-pinned-save.md",
+      "bytes": 16513,
+      "sha256": "a8fb1bd26af9b191161645dc6c040feeae88a94122d0781f78995d6207cd9617"
     }
   ]
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -507,6 +508,21 @@ class AppRootTest {
         rule.systemBack()
         rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("branch-edit-screen") }
         rule.waitUntil(5_000) { s.retainedKeys().none { ":branchEdit:" in it } }
+    }
+
+    @Test fun `Save on the Edit branch page lands on the branch page (S15)`() {
+        val s = branchEditorServices()
+        env!!.fake.on("PUT", dev.omni.pilot.branch.edit.BranchEditFixtures.INFO, dev.omni.pilot.branch.edit.BranchEditFixtures.answer(dev.omni.pilot.branch.edit.BranchEditFixtures.info(version = 2)))
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
+        tap("branch-edit-open-info")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
+        rule.onNodeWithTag("branch-edit-address-he").performScrollTo().performTextReplacement("רחוב חדש 5")
+        rule.onNodeWithTag("branch-edit-save").assertIsEnabled().performClick()
+        rule.waitUntil(5_000) { !rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-open-info") }
+        assertEquals("the write went out once", 1, env!!.fake.requestsTo("PUT", dev.omni.pilot.branch.edit.BranchEditFixtures.INFO).size)
     }
 
     @Test fun `coming back from the gallery or the location editor, the edit page has the text typed before`() {

@@ -519,6 +519,12 @@ describe('the tour detail', () => {
     expect(dialog()).toBeNull();
   });
 
+  it('the Save of a move holds the floppy disk', async () => {
+    const host = await openLive(liveServer(tour()));
+    await openEdit(host);
+    expect(must(buttonByText(dialog()!, 'Save'), 'save').querySelector('[data-icon="floppy-disk"]')).not.toBeNull();
+  });
+
   it('nothing changed: Save sends nothing and closes', async () => {
     const live = liveServer(tour());
     const host = await openLive(live);

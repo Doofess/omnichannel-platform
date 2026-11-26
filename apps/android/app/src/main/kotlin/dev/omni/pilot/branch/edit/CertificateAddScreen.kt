@@ -67,7 +67,21 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
     val draft = state.certificateDraft
     val prepared = draft?.prepared
     Box(Modifier.testTag("cert-add-screen")) {
-        Screen(title = str(K.CERTIFICATE_ADD_TITLE), icon = AppIcons.Certificate) {
+        Screen(title = str(K.CERTIFICATE_ADD_TITLE), icon = AppIcons.Certificate,
+            // Save stays at the bottom of the page, above the tab bar (S29); no bar before a file is prepared.
+            pinned = if (prepared != null) {
+                {
+                    OmniButton(
+                        str(K.CARD_EDIT_SAVE),
+                        onClick = model::addCertificate,
+                        busy = state.certBusy,
+                        enabled = draft.title.isNotBlank() && !state.preparing,
+                        modifier = Modifier.testTag("cert-add-save"),
+                        icon = AppIcons.FloppyDisk,
+                    )
+                }
+            } else null,
+        ) {
             state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("cert-add-error")) }
 
             Text(str(K.CERTIFICATE_FROM_PHOTO), style = MaterialTheme.typography.titleMedium, color = c.text)
@@ -108,13 +122,6 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
                     )
                 }
                 if (state.certBusy) Text(str(K.MEDIA_UPLOADING), color = c.muted, modifier = Modifier.testTag("cert-add-uploading"))
-                OmniButton(
-                    str(K.CARD_EDIT_SAVE),
-                    onClick = model::addCertificate,
-                    busy = state.certBusy,
-                    enabled = draft.title.isNotBlank() && !state.preparing,
-                    modifier = Modifier.testTag("cert-add-save"),
-                )
             }
         }
     }

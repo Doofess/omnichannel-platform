@@ -8,6 +8,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -25,6 +26,7 @@ import dev.omni.pilot.branch.edit.BranchEditFixtures.info
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.assertPinnedShown
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import okhttp3.OkHttpClient
@@ -121,15 +123,15 @@ class BranchEditScreensTest {
         assertEquals(1, count(hebrew("media.pick")))
         assertEquals(1, count(hebrew("media.takePhoto")))
         assertEquals(1, count(hebrew("media.remove")))
-        rule.onNodeWithTag("branch-edit-save").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("branch-edit-save").assertIsNotEnabled()
         rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
-        rule.onNodeWithTag("branch-edit-save").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("branch-edit-save").assertIsEnabled()
     }
 
     @Test fun `an unreadable WhatsApp number shows the phone message under its field and nothing is sent`() {
         val model = showInfo()
         rule.onNodeWithTag("branch-edit-whatsapp").performScrollTo().performTextReplacement("12")
-        rule.onNodeWithTag("branch-edit-save").performScrollTo().performClick()
+        rule.onNodeWithTag("branch-edit-save").performClick()
         rule.waitUntil(5_000) { count(hebrew("branchEdit.phoneInvalid")) == 1 }
         assertTrue(h.fake.requestsTo("PUT", INFO).isEmpty())
         assertEquals(setOf(BranchPhone.Whatsapp), model.state.value.invalidPhones)
@@ -141,7 +143,7 @@ class BranchEditScreensTest {
         assertEquals(0, count(hebrew("media.pick")))
         assertEquals(0, count(hebrew("media.takePhoto")))
         rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
-        rule.onNodeWithTag("branch-edit-save").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("branch-edit-save").assertIsEnabled()
     }
 
     @Test fun `while a Save is out Back is off and the system back is swallowed, and both work again after it fails`() {
@@ -165,7 +167,7 @@ class BranchEditScreensTest {
         }
         rule.waitUntil(5_000) { exists("branch-edit-save") }
         rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
-        rule.onNodeWithTag("branch-edit-save").performScrollTo().performClick()
+        rule.onNodeWithTag("branch-edit-save").performClick()
         rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
         rule.waitForIdle()
         rule.onNodeWithTag("branch-edit-back").assertDoesNotExist()
@@ -180,14 +182,13 @@ class BranchEditScreensTest {
         assertEquals(0, done)
     }
 
-    @Test fun `the edit screen has the gallery and location buttons after Save and each calls its callback`() {
+    @Test fun `the edit screen has the gallery and location buttons beside the form, Save is pinned, and each calls its callback`() {
         showInfo()
         assertTrue(exists("branch-edit-open-gallery"))
         assertTrue(exists("branch-edit-open-location"))
         assertEquals(1, count(hebrew("branchEdit.gallery")))
         assertEquals(1, count(hebrew("branchEdit.openLocation")))
-        val save = rule.onNodeWithTag("branch-edit-save").fetchSemanticsNode().positionInRoot.y
-        assertTrue(save < rule.onNodeWithTag("branch-edit-open-gallery").fetchSemanticsNode().positionInRoot.y)
+        rule.assertPinnedShown("branch-edit-save")
         rule.onNodeWithTag("branch-edit-open-gallery").performScrollTo().performClick()
         rule.onNodeWithTag("branch-edit-open-location").performScrollTo().performClick()
         assertEquals(listOf("gallery", "location"), opened)
@@ -204,7 +205,7 @@ class BranchEditScreensTest {
         h.fake.on("PUT", INFO, Answer.problem(500, "INTERNAL"))
         val model = showInfo()
         rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
-        rule.onNodeWithTag("branch-edit-save").performScrollTo().performClick()
+        rule.onNodeWithTag("branch-edit-save").performClick()
         rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
         rule.waitForIdle()
         rule.onNodeWithTag("branch-edit-open-gallery").performScrollTo().assertIsNotEnabled()
@@ -219,7 +220,7 @@ class BranchEditScreensTest {
         h.fake.on("PUT", INFO, answer(info(version = 2)))
         val model = showInfo()
         rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
-        rule.onNodeWithTag("branch-edit-save").performScrollTo().performClick()
+        rule.onNodeWithTag("branch-edit-save").performClick()
         rule.waitUntil(5_000) { done == 1 }
         assertTrue(model.state.value.done)
     }
@@ -278,7 +279,7 @@ class BranchEditScreensTest {
         rule.onNodeWithTag("gallery-earlier-e2").assertIsNotEnabled()
         rule.onNodeWithTag("gallery-later-e1").assertIsNotEnabled()
         rule.onNodeWithTag("gallery-remove-e1").assertIsNotEnabled()
-        rule.onNodeWithTag("gallery-save").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("gallery-save").assertIsNotEnabled()
     }
 
     @Test fun `Save sends the list and calls onDone`() {
@@ -286,7 +287,7 @@ class BranchEditScreensTest {
         val m = showGallery()
         rule.onNodeWithTag("gallery-later-e1").performScrollTo().performClick()
         rule.waitUntil(5_000) { order(m) == listOf("e2", "e1") }
-        rule.onNodeWithTag("gallery-save").performScrollTo().performClick()
+        rule.onNodeWithTag("gallery-save").performClick()
         rule.waitUntil(5_000) { done == 1 }
         assertEquals(1, h.fake.requestsTo("PUT", GALLERY).size)
     }
@@ -311,7 +312,7 @@ class BranchEditScreensTest {
         }
         rule.waitUntil(5_000) { exists("gallery-save") }
         rule.onNodeWithTag("gallery-later-e1").performScrollTo().performClick()
-        rule.onNodeWithTag("gallery-save").performScrollTo().performClick()
+        rule.onNodeWithTag("gallery-save").performClick()
         rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
         rule.waitForIdle()
         rule.onNodeWithTag("gallery-edit-back").assertDoesNotExist()
@@ -331,5 +332,32 @@ class BranchEditScreensTest {
         rule.onNodeWithTag("branch-edit-address-en", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("branch-edit-whatsapp", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("branch-edit-service", useUnmergedTree = true).assertNotStarred()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `Save on the Edit branch page is pinned and shown without scrolling, at the top and at the end of the form`() {
+        showInfo()
+        rule.assertPinnedShown("branch-edit-save")
+        // A filled button draws the outline form of its icon.
+        val icon = rule.onNode(hasTestTag("button-icon") and hasAnyAncestor(hasTestTag("branch-edit-save")), useUnmergedTree = true)
+            .fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName]
+        assertEquals("FloppyDiskOutline", icon)
+        rule.onNodeWithTag("branch-edit-open-location").performScrollTo()
+        rule.assertPinnedShown("branch-edit-save")
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `the bar leaves the accessibility tree while cropping`() {
+        val model = showInfo()
+        model.picked(SLOT_BACKGROUND, h.gallery())
+        rule.waitUntil(5_000) { exists("crop-screen") }
+        assertFalse(exists("branch-edit-save"))
+        assertFalse(rule.onAllNodes(hasTestTag("screen-pinned")).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `Save in the gallery page is pinned and shown without scrolling`() {
+        showGallery(info(gallery = List(6) { "e$it" }))
+        rule.assertPinnedShown("gallery-save")
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
@@ -65,7 +66,10 @@ fun contentBottomPadding(base: Dp = 24.dp): Dp {
  * passes [clearNote]: while a [Feedback] note shows, the content is padded by the note's height, so the note (drawn over
  * the bottom of the page) never covers the action. [scrollEnabled] false holds the page still, for a child (a map) that
  * takes the vertical drag itself. [bottom] is a group that sits at the bottom of a screen taller than its content and
- * scrolls after the content on a short one (it is never pinned over the content).
+ * scrolls after the content on a short one (it is never pinned). [pinned] is what stays put: a bar (page colour, a thin
+ * line on top) at the bottom of the page, for an edit page's Save. It rides above the tab bar, the keyboard and a [Feedback]
+ * note, and the page scrolls in the space above it, never under it, so an item scrolled or focused into view is never behind
+ * the bar. It may be combined with [bottom].
  */
 @Composable
 fun Screen(
@@ -75,9 +79,10 @@ fun Screen(
     clearNote: Boolean = false,
     scrollEnabled: Boolean = true,
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
+    pinned: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ScreenFrame(title, modifier, icon, clearNote) { haze, padding ->
+    ScreenFrame(title, modifier, icon, clearNote, pinned) { haze, padding ->
         if (bottom != null) {
             // Modifier.weight does not work inside a scrolling column, so the content gets the viewport height as its minimum.
             BoxWithConstraints(Modifier.fillMaxSize().hazeSource(haze)) {
@@ -127,7 +132,14 @@ fun LazyScreen(
 
 /** What [Screen] and [LazyScreen] share: background, insets, the content's [PaddingValues] and the glass bar over it. */
 @Composable
-private fun ScreenFrame(title: String?, modifier: Modifier, icon: ImageVector?, clearNote: Boolean, body: @Composable (HazeState, PaddingValues) -> Unit) {
+private fun ScreenFrame(
+    title: String?,
+    modifier: Modifier,
+    icon: ImageVector?,
+    clearNote: Boolean,
+    pinned: (@Composable ColumnScope.() -> Unit)? = null,
+    body: @Composable (HazeState, PaddingValues) -> Unit,
+) {
     val c = LocalOmniColors.current
     val haze = rememberHazeState()
     // Under a bottom bar the bottom inset is content padding (below), not outer padding.
@@ -136,10 +148,25 @@ private fun ScreenFrame(title: String?, modifier: Modifier, icon: ImageVector?, 
     if (title == null) sides += WindowInsetsSides.Top
     if (!underBar) sides += WindowInsetsSides.Bottom
     val insets = WindowInsets.safeDrawing.only(sides)
-    val noteHeight = if (clearNote) with(LocalDensity.current) { Feedback.heightPx.collectAsState().value.toDp() } else 0.dp
+    val noteHeight = if (clearNote || pinned != null) with(LocalDensity.current) { Feedback.heightPx.collectAsState().value.toDp() } else 0.dp
     val top = if (title == null) 24.dp else TopBarHeight + WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets)) {
-        body(haze, PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = contentBottomPadding(24.dp + noteHeight)))
+        if (pinned == null) {
+            body(haze, PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = contentBottomPadding(24.dp + noteHeight)))
+        } else {
+            // The page scrolls above the bar, not under it: what is scrolled or focused into view is never behind Save (S29).
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) { body(haze, PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = 16.dp)) }
+                // The bar's colour runs down under the tab bar (or the keyboard, or a note): its bottom padding is that lift.
+                Column(Modifier.fillMaxWidth().testTag("screen-pinned").background(c.bg).padding(bottom = contentBottomPadding(0.dp) + noteHeight)) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+                    Column(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) { pinned() }
+                }
+            }
+        }
         if (title != null) {
             CompositionLocalProvider(LocalHazeState provides haze) { GlassTopBar(title, Modifier.align(Alignment.TopCenter), icon) }
         }

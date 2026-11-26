@@ -117,6 +117,8 @@ class CertificateListTest {
         rule.waitUntil(5_000) { exists("cert-rename-dialog") }
         rule.onNodeWithTag("cert-rename-field").performTextClearance()
         rule.onNodeWithTag("cert-rename-save").assertIsNotEnabled()
+        assertEquals("FloppyDiskOutline", rule.onNode(androidx.compose.ui.test.hasTestTag("button-icon") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("cert-rename-save")), useUnmergedTree = true)
+            .fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName])
         rule.onNodeWithTag("cert-rename-field").performTextInput("Nutrition")
         rule.onNodeWithTag("cert-rename-save").performClick()
         rule.waitUntil(5_000) { !exists("cert-rename-dialog") }

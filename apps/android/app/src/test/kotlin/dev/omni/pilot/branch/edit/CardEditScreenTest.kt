@@ -21,6 +21,7 @@ import dev.omni.pilot.branch.edit.EditFixtures.cardPath
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.assertPinnedShown
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import okhttp3.OkHttpClient
@@ -118,7 +119,7 @@ class CardEditScreenTest {
         assertTrue(exists("reason-input"))
         assertFalse("the phone switch is not offered while the phone is off", exists("card-edit-phone"))
         rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
-        rule.onNodeWithTag("card-save").performScrollTo().performClick()
+        rule.onNodeWithTag("card-save").performClick()
         rule.waitUntil(5_000) { shown(hebrew("common.reasonRequired")) }
         assertTrue(h.fake.requestsTo("PATCH", cardPath()).isEmpty())
     }
@@ -134,7 +135,7 @@ class CardEditScreenTest {
         show(ActingRole.trainer)
         rule.onNodeWithTag("card-save").assertIsNotEnabled()
         rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
-        rule.onNodeWithTag("card-save").performScrollTo().performClick()
+        rule.onNodeWithTag("card-save").performClick()
         rule.waitUntil(5_000) { done == 1 }
         assertEquals(1, h.fake.requestsTo("PATCH", cardPath()).size)
     }
@@ -183,7 +184,7 @@ class CardEditScreenTest {
         }
         rule.waitUntil(5_000) { exists("card-save") }
         rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
-        rule.onNodeWithTag("card-save").performScrollTo().performClick()
+        rule.onNodeWithTag("card-save").performClick()
         rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
         rule.waitForIdle()
         rule.onNodeWithTag("card-edit-back").assertDoesNotExist()
@@ -199,5 +200,11 @@ class CardEditScreenTest {
         show(ActingRole.vice_manager, cardJson(phoneVisible = false), "s9", "cards.manage")
         rule.onNodeWithTag("reason-input", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("card-edit-bio", useUnmergedTree = true).assertNotStarred()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `Save on the card editor is pinned and shown without scrolling`() {
+        show(ActingRole.trainer)
+        rule.assertPinnedShown("card-save")
     }
 }

@@ -68,7 +68,22 @@ fun GalleryEditScreen(model: GalleryEditModel, images: RemoteImages, onDone: () 
     val cropping = state.pick.cropping
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Box(Modifier.fillMaxSize().testTag("gallery-edit-screen")) {
-            Screen(title = str(K.BRANCH_EDIT_GALLERY), icon = AppIcons.Images, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
+            Screen(title = str(K.BRANCH_EDIT_GALLERY), icon = AppIcons.Images,
+                modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier,
+                // Save stays at the bottom of the page, above the tab bar (S29); no bar while the gallery is not loaded.
+                pinned = if (state.info != null) {
+                    {
+                        OmniButton(
+                            str(K.BRANCH_EDIT_SAVE),
+                            onClick = model::save,
+                            busy = state.busy,
+                            enabled = state.hasChanges() && !state.pick.preparing,
+                            modifier = Modifier.testTag("gallery-save"),
+                            icon = AppIcons.FloppyDisk,
+                        )
+                    }
+                } else null,
+            ) {
                 if (state.info == null) {
                     val error = state.error
                     if (error == null) {
@@ -152,11 +167,4 @@ private fun Editor(model: GalleryEditModel, state: GalleryEditState, reread: () 
         }
     }
     if (state.busy) Text(str(K.MEDIA_UPLOADING), color = c.muted, modifier = Modifier.testTag("gallery-edit-uploading"))
-    OmniButton(
-        str(K.BRANCH_EDIT_SAVE),
-        onClick = model::save,
-        busy = state.busy,
-        enabled = state.hasChanges() && !state.pick.preparing,
-        modifier = Modifier.testTag("gallery-save"),
-    )
 }

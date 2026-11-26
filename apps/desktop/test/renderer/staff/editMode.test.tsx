@@ -253,6 +253,11 @@ describe('the open card, edit mode (S06, D512)', () => {
     expect(panel().querySelector('[data-testid="staff-edit"]')).not.toBeNull();
   });
 
+  it('the Save of edit mode holds the floppy disk', async () => {
+    const { panel } = await editing();
+    expect(save(panel()).querySelector('[data-icon="floppy-disk"]')).not.toBeNull();
+  });
+
   it('a refusal keeps edit mode and the draft, shows the failure in a banner inside the card and reads the list again', async () => {
     const { panel, call } = await editing({ updateStaffNames: () => problem('FORBIDDEN', 403) });
     await typeEn(panel(), 'Dana C');

@@ -767,6 +767,8 @@ class StaffScreenTest {
         enterEdit("s2")
         assertFalse("the pencil hides while editing", has("s2", "staff-edit"))
         save().assertIsNotEnabled().assertTextContains(hebrew(K.CARD_EDIT_SAVE))
+        assertEquals("FloppyDiskOutline", rule.onNode(androidx.compose.ui.test.hasTestTag("button-icon") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("staff-save")), useUnmergedTree = true)
+            .fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName])
         cancel().assertIsEnabled().assertTextContains(hebrew(K.COMMON_CANCEL))
         put("edit-names-en", "Avi C")
         save().assertIsEnabled()

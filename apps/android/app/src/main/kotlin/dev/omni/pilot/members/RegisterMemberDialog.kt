@@ -83,16 +83,30 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
     OmniDialog(
         title = str(K.MEMBER_ADMIN_REGISTER_TITLE), onDismiss = onDismiss,
         dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "register-dialog",
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (failed) Banner(str(K.MEMBER_ADMIN_ACTIVATION_FAILED), tone = BannerTone.Danger, modifier = Modifier.testTag("register-activation-failed"))
-            s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("register-error")) }
+        // The buttons stay at the bottom of the window while the fields scroll.
+        actions = {
             when {
                 failed -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OmniButton(str(K.MEMBER_ADMIN_ACTIVATE_RETRY), onClick = model::retryActivation, busy = s.busy, modifier = Modifier.testTag("register-retry"))
                     OmniButton(str(K.MEMBER_ADMIN_OPEN_MEMBER), onClick = model::openRegistered, variant = ButtonVariant.Secondary, enabled = !s.busy, modifier = Modifier.testTag("register-open-member"))
                     OmniButton(str(K.COMMON_CANCEL), onClick = onDismiss, variant = ButtonVariant.Quiet, enabled = !s.busy, modifier = Modifier.testTag("register-cancel"))
                 }
+                s.confirming -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OmniButton(str(K.COMMON_BACK), onClick = model::back, variant = ButtonVariant.Secondary, enabled = !s.busy, modifier = Modifier.weight(1f).testTag("register-back"))
+                    OmniButton(str(K.STAFF_CONFIRM), onClick = model::confirm, busy = s.busy, modifier = Modifier.weight(1f).testTag("register-confirm"))
+                }
+                else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OmniButton(str(K.COMMON_CANCEL), onClick = onDismiss, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("register-cancel"))
+                    OmniButton(str(K.COMMON_CONTINUE), onClick = model::next, modifier = Modifier.weight(1f).testTag("register-continue"))
+                }
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (failed) Banner(str(K.MEMBER_ADMIN_ACTIVATION_FAILED), tone = BannerTone.Danger, modifier = Modifier.testTag("register-activation-failed"))
+            s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("register-error")) }
+            when {
+                failed -> {}
                 s.confirming -> {
                     val active = model.mayActivate && s.activateNow
                     val key = if (active) K.MEMBER_ADMIN_CONFIRM_REGISTER_ACTIVE else K.MEMBER_ADMIN_CONFIRM_REGISTER
@@ -105,10 +119,6 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                         str(K.NAMES_CONFIRM, "he" to (s.nameHe.trim().ifEmpty { str(K.NAMES_NONE) }), "en" to (s.nameEn.trim().ifEmpty { str(K.NAMES_NONE) })),
                         color = LocalOmniColors.current.text, modifier = Modifier.testTag("register-names"),
                     )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OmniButton(str(K.COMMON_BACK), onClick = model::back, variant = ButtonVariant.Secondary, enabled = !s.busy, modifier = Modifier.weight(1f).testTag("register-back"))
-                        OmniButton(str(K.STAFF_CONFIRM), onClick = model::confirm, busy = s.busy, modifier = Modifier.weight(1f).testTag("register-confirm"))
-                    }
                 }
                 else -> {
                     NameFields("register-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn, hint = false)
@@ -146,10 +156,6 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                         if (s.existingNotFound) {
                             Text(str(K.MEMBER_ADMIN_EXISTING_NOT_FOUND), color = LocalOmniColors.current.danger, modifier = Modifier.testTag("register-existing-not-found"))
                         }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OmniButton(str(K.COMMON_CANCEL), onClick = onDismiss, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("register-cancel"))
-                        OmniButton(str(K.COMMON_CONTINUE), onClick = model::next, modifier = Modifier.weight(1f).testTag("register-continue"))
                     }
                 }
             }

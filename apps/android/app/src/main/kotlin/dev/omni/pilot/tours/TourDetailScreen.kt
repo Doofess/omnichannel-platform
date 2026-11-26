@@ -40,6 +40,7 @@ import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
@@ -213,7 +214,7 @@ private fun EditWindow(vm: TourDetailViewModel, form: TourEditForm) {
                     TourGiverChips(form.givers, form.giverId, onPick = vm::editGiver, tag = "tour-edit")
                 }
             }
-            OmniButton(str(K.TOURS_SAVE), onClick = { scope.launch { vm.confirmEdit() } }, busy = form.busy, modifier = Modifier.testTag("tour-edit-confirm"))
+            OmniButton(str(K.TOURS_SAVE), onClick = { scope.launch { vm.confirmEdit() } }, busy = form.busy, modifier = Modifier.testTag("tour-edit-confirm"), icon = AppIcons.FloppyDisk)
         }
     }
 }

@@ -315,6 +315,8 @@ class SettingsScreenTest {
         for (t in listOf("form-masculine", "form-feminine", "form-neutral")) assertTrue(t, !has(t))
         rule.onNodeWithTag("settings-details").assertExists()
         rule.onNodeWithTag("my-name-he").assertTextEquals("דנה כהן")
+        assertEquals("FloppyDiskOutline", rule.onNode(androidx.compose.ui.test.hasTestTag("button-icon") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("my-details-save")), useUnmergedTree = true)
+            .fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName])
         assertEquals(hebrew(K.GENDER_FEMALE), text("my-gender"))
         rule.onNodeWithTag("my-email").assertExists()
         assertTrue(!has("my-address"))

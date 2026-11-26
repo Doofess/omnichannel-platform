@@ -289,7 +289,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onPa
       onClose={onClose}
       closeDisabled={pending}
       actions={
-        <Button variant="primary" busy={pending} disabled={!canSend} onClick={() => void send()}>
+        <Button variant="primary" {...(moving ? { icon: 'save' as const } : {})} busy={pending} disabled={!canSend} onClick={() => void send()}>
           {t(moving ? 'tours.save' : 'tours.book')}
         </Button>
       }

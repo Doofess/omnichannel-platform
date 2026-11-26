@@ -75,7 +75,22 @@ fun LocationEditScreen(
     // True while a finger is down on the map: the page must not scroll under a map pan or a pin drag.
     var mapTouched by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().testTag("location-screen")) {
-        Screen(title = str(K.BRANCH_EDIT_LOCATION_TITLE), icon = AppIcons.MapTrifold, scrollEnabled = !mapTouched) {
+        Screen(title = str(K.BRANCH_EDIT_LOCATION_TITLE), icon = AppIcons.MapTrifold,
+            scrollEnabled = !mapTouched,
+            // Save stays at the bottom of the page, above the tab bar (S29), also while the map holds the scroll.
+            pinned = if (state.info != null) {
+                {
+                    OmniButton(
+                        str(K.BRANCH_EDIT_SAVE),
+                        onClick = model::save,
+                        busy = state.busy,
+                        enabled = state.pin() != null,
+                        modifier = Modifier.testTag("location-save"),
+                        icon = AppIcons.FloppyDisk,
+                    )
+                }
+            } else null,
+        ) {
             if (state.info == null) {
                 val error = state.error
                 if (error == null) {
@@ -154,13 +169,6 @@ private fun Form(
         variant = ButtonVariant.Secondary,
         enabled = pin != null,
         modifier = Modifier.testTag("location-check"),
-    )
-    OmniButton(
-        str(K.BRANCH_EDIT_SAVE),
-        onClick = model::save,
-        busy = state.busy,
-        enabled = pin != null,
-        modifier = Modifier.testTag("location-save"),
     )
     if (state.info?.location != null) {
         OmniButton(

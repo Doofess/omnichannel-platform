@@ -68,7 +68,22 @@ fun BranchInfoEditScreen(
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Box(Modifier.fillMaxSize().testTag("branch-edit-screen")) {
             // While the crop screen is up the form behind it is out of the accessibility tree.
-            Screen(title = str(K.BRANCH_EDIT_TITLE), icon = AppIcons.Buildings, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
+            Screen(title = str(K.BRANCH_EDIT_TITLE), icon = AppIcons.Buildings,
+                modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier,
+                // Save stays at the bottom of the page, above the tab bar (S29); no bar while the form is not loaded.
+                pinned = if (state.info != null) {
+                    {
+                        OmniButton(
+                            str(K.BRANCH_EDIT_SAVE),
+                            onClick = model::save,
+                            busy = state.busy,
+                            enabled = state.hasChanges() && state.addressesOk() && !state.pick.preparing,
+                            modifier = Modifier.testTag("branch-edit-save"),
+                            icon = AppIcons.FloppyDisk,
+                        )
+                    }
+                } else null,
+            ) {
                 if (state.info == null) {
                     val error = state.error
                     if (error == null) {
@@ -145,14 +160,6 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
     )
     if (!controls) MutedText(str(K.BRANCH_MEDIA_UNAVAILABLE), Modifier.testTag("branch-edit-media-locked"))
     if (state.busy) Text(str(K.MEDIA_UPLOADING), color = c.muted, modifier = Modifier.testTag("branch-edit-uploading"))
-
-    OmniButton(
-        str(K.BRANCH_EDIT_SAVE),
-        onClick = model::save,
-        busy = state.busy,
-        enabled = state.hasChanges() && state.addressesOk() && !state.pick.preparing,
-        modifier = Modifier.testTag("branch-edit-save"),
-    )
 
     // The gallery and location editors are pages of their own (D413). What is typed here stays in the model while they are open.
     OmniButton(

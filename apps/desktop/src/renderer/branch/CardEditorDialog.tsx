@@ -220,7 +220,7 @@ export function CardEditorDialog({
             <Button variant="quiet" onClick={close} disabled={working}>
               {t('common.cancel')}
             </Button>
-            <Button variant="primary" busy={working || save.save.pending} disabled={!canSave} onClick={() => void onSave()} data-testid="card-save">
+            <Button variant="primary" icon="save" busy={working || save.save.pending} disabled={!canSave} onClick={() => void onSave()} data-testid="card-save">
               {t('cardEdit.save')}
             </Button>
           </>
@@ -280,6 +280,7 @@ export function CardEditorDialog({
                       />
                       <Button
                         variant="primary"
+                        icon="save"
                         busy={save.patch.pending}
                         disabled={certBusy || renaming.title.trim() === ''}
                         data-testid={`cert-rename-save-${c.id}`}

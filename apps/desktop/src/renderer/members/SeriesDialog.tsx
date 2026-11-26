@@ -227,7 +227,7 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
           <Button variant="quiet" onClick={close} disabled={pending}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" busy={pending} disabled={!ready} onClick={() => void save()}>
+          <Button variant="primary" icon="save" busy={pending} disabled={!ready} onClick={() => void save()}>
             {t('standing.save')}
           </Button>
         </>

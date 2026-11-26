@@ -551,6 +551,8 @@ class TourDetailTest {
         assertTrue(exists("tour-edit-phone"))
         assertTrue(exists("tour-edit-range"))
         assertTrue(exists("tour-edit-confirm"))
+        assertEquals("FloppyDiskOutline", rule.onNode(androidx.compose.ui.test.hasTestTag("button-icon") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("tour-edit-confirm")), useUnmergedTree = true)
+            .fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName])
     }
 
     @Test fun `in English the pencil is at the right end of the title row`() {

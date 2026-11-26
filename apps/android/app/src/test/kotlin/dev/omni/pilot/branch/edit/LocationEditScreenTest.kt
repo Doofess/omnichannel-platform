@@ -40,6 +40,7 @@ import dev.omni.pilot.branch.edit.BranchEditFixtures.answer
 import dev.omni.pilot.branch.edit.BranchEditFixtures.info
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.assertPinnedShown
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.util.concurrent.CopyOnWriteArrayList
@@ -118,16 +119,16 @@ class LocationEditScreenTest {
         assertFalse(exists("fake-map"))
         assertEquals(0, slotComposed)
         assertEquals(0, count(hebrew("branch.location.dragHint")))
-        rule.onNodeWithTag("location-save").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("location-save").assertIsNotEnabled()
 
         rule.onNodeWithTag("location-paste").performScrollTo().performTextInput("32.0718, 34.7867")
         rule.onNodeWithTag("location-lat").assertTextContains("32.0718")
         rule.onNodeWithTag("location-lng").assertTextContains("34.7867")
-        rule.onNodeWithTag("location-save").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("location-save").assertIsEnabled()
 
         rule.onNodeWithTag("location-lat").performScrollTo().performTextReplacement("32.1")
         rule.onNodeWithTag("location-lng").performScrollTo().performTextReplacement("34.8")
-        rule.onNodeWithTag("location-save").performScrollTo().performClick()
+        rule.onNodeWithTag("location-save").performClick()
         rule.waitUntil(5_000) { done == 1 }
         val sent = EditFixtures.body(h.fake.requestsTo("PUT", LOCATION).single())
         assertEquals("""{"lat":32.1,"lng":34.8}""", sent["location"].toString())
@@ -143,7 +144,7 @@ class LocationEditScreenTest {
         rule.waitForIdle()
         assertEquals(0, count(hebrew("branch.location.shortLink")))
         assertEquals(1, count(hebrew("branch.location.unrecognised")))
-        rule.onNodeWithTag("location-save").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("location-save").assertIsNotEnabled()
     }
 
     @Test fun `the coordinate fields and the pasted link are left to right in Hebrew`() {
@@ -174,7 +175,7 @@ class LocationEditScreenTest {
         rule.waitForIdle()
         assertEquals(LatLng(32.07, 34.79), slotPin)
         assertEquals(Pin(32.07, 34.79), model.state.value.pin())
-        rule.onNodeWithTag("location-save").performScrollTo().assertIsEnabled()
+        rule.onNodeWithTag("location-save").assertIsEnabled()
     }
 
     @Test fun `a vertical drag on the map moves the map and not the page, and the page scrolls again after the touch`() {
@@ -200,7 +201,7 @@ class LocationEditScreenTest {
         h.fake.on("PUT", LOCATION, answer(info(version = 2)))
         show(info(location = stored), mapAvailable = true)
         rule.onNodeWithTag("fake-map").performScrollTo().performClick()
-        rule.onNodeWithTag("location-save").performScrollTo().performClick()
+        rule.onNodeWithTag("location-save").performClick()
         rule.waitUntil(5_000) { done == 1 }
         assertFalse(h.fake.requestsTo("PUT", LOCATION).single().body.contains("google_place_id"))
     }
@@ -306,7 +307,7 @@ class LocationEditScreenTest {
         rule.waitUntil(5_000) { exists("location-save") }
         rule.onNodeWithTag("location-lat").performScrollTo().performTextInput("32.1")
         rule.onNodeWithTag("location-lng").performScrollTo().performTextInput("34.8")
-        rule.onNodeWithTag("location-save").performScrollTo().performClick()
+        rule.onNodeWithTag("location-save").performClick()
         rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
         rule.waitForIdle()
         rule.onNodeWithTag("location-back").assertDoesNotExist()
@@ -343,5 +344,14 @@ class LocationEditScreenTest {
         rule.onNodeWithTag("location-lat", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("location-lng", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("location-paste", useUnmergedTree = true).assertNotStarred()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `Save on the location page is pinned and shown without scrolling, also while the map is touched`() {
+        show(mapAvailable = true)
+        rule.assertPinnedShown("location-save")
+        rule.onNodeWithTag("fake-map").performTouchInput { down(center) }
+        rule.assertPinnedShown("location-save")
+        rule.onNodeWithTag("fake-map").performTouchInput { up() }
     }
 }
