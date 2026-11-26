@@ -77,7 +77,7 @@ class TourBlockTest {
         line().assertTextEquals("סיור")
     }
 
-    @Test fun `the first name ends at any white space, as in the Windows app`() {
+    @Test fun `the first name ends at a tab or a no-break space as well as at a space`() {
         // A tab and a no-break space, built from their codes so no invisible character sits in this file.
         for (gap in listOf(Char(0x0009), Char(0x00A0))) {
             assertEquals("גל", tour("גל${gap}כהן" to "+972501112222").guestFirstName())

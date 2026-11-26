@@ -210,7 +210,8 @@ class StaffCalendarToursTest {
         assertEquals(listOf(monday to null), booked)
     }
 
-    @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+    // 2600 dp tall: the 17 hours of 144 dp fit, so the tapped spot is on screen whatever the opening scroll would be.
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h2600dp")
     fun `a tap on an empty week spot on My tours opens New tour for that day with no giver`() {
         program()
         val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]

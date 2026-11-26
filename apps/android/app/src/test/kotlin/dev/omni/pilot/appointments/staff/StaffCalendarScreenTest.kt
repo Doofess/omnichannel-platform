@@ -149,7 +149,8 @@ class StaffCalendarScreenTest {
         assertEquals("s1", booked.single().provider)
     }
 
-    @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+    // 2600 dp tall: the 17 hours of 144 dp fit, so the tapped spot is on screen whatever the opening scroll would be.
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h2600dp")
     fun `a tap on an empty spot in a manager's week books that day, that hour and the provider`() {
         val booked = mutableListOf<Booked>()
         val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
@@ -162,7 +163,7 @@ class StaffCalendarScreenTest {
         assertEquals(day.atTime(10, 0).atZone(JerusalemTime.ZONE).toInstant(), Instant.parse(b.start))
     }
 
-    @Test @Config(sdk = [35], qualifiers = "w400dp-h1400dp")
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h2600dp")
     fun `a tap on an empty spot books nothing for a receptionist without consultant meetings`() {
         val booked = mutableListOf<Booked>()
         val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]

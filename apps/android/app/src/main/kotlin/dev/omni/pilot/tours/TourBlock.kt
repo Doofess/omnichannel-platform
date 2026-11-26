@@ -47,8 +47,10 @@ internal fun tourSwatch(tour: Tour): Color {
 private val KNOWN_KEYS = COLOUR_CHOICES.map { it.value }.toSet()
 
 /**
- * The guest's first name, or null once the details are erased or the name is blank. It ends at the first white space of
- * any kind (a tab and a no-break space too), as in the Windows app, so both apps show the same word.
+ * The guest's first name, or null once the details are erased or the name is blank. It ends at the first space, tab,
+ * line break, no-break space or other Unicode space, where the Windows app ends it too, so both apps show the same word.
+ * The two differ only on characters nobody types into a name: Kotlin also stops at the control separators U+001C to
+ * U+001F, and JavaScript also at U+FEFF.
  */
 internal fun Tour.guestFirstName(): String? = guest?.name?.trim()?.takeWhile { !it.isWhitespace() }?.takeIf { it.isNotEmpty() }
 
