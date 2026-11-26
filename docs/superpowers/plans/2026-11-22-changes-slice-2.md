@@ -30,13 +30,13 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | W3 | "I got the code" on the already-sent number step returns to the code already sent, while it is valid (user's hand check, 2026-11-22) | built (D498), confirmed by the user on the emulator and Windows, 2026-11-22 |
 | S01 | Edit buttons become a round yellow pencil | built (D496), confirmed by the user on the emulator and Windows, 2026-11-22 |
 | S02 | Branch manager and above disable or re-enable a staff account (disabled: no sign-in at all); new accounts start enabled | D499 built on `feat/staff-branch-access` (plan `2026-11-22-staff-branch-access.md`), waiting for the user's check; the per-branch number pools of D500 get their own plan after it; D500 built on `feat/phone-pools-per-branch` (plan `2026-11-22-phone-pools-per-branch.md`), waiting for the user's check |
-| S03 | Staff in several branches: choose the branch at sign-in; sign-ins and revocations kept per branch | open |
-| S04 | Staff: date they started working in the chain | open |
-| S05 | Staff card: round photo on the other side, tenure after the role, instead of the four buttons | open |
-| S06 | Expandable staff card: photo, edit pencil, read-only fields; vice manager and above edit | open |
-| S07 | Edit mode: Save and Cancel at the bottom (Android back = Cancel); a new phone gets a WhatsApp code, "unverified" until confirmed | open |
-| S08 | An icon per role in staff lists and menus | open |
-| S09 | Weekly grid: taller hours so tours are not thin lines | open |
+| S03 | Staff in several branches: choose the branch at sign-in; sign-ins and revocations kept per branch | built (D502 for the per-branch sign-out, D509 for the chooser, server and apps); the hand check waits for the end of the file |
+| S04 | Staff: date they started working in the chain | built (D510); the hand check waits for the end of the file |
+| S05 | Staff card: round photo on the other side, tenure after the role, instead of the four buttons | built (D511); the hand check waits for the end of the file |
+| S06 | Expandable staff card: photo, edit pencil, read-only fields; vice manager and above edit | built (D512, PR #201); the hand check waits for the end of the file |
+| S07 | Edit mode: Save and Cancel at the bottom (Android back = Cancel); a new phone gets a WhatsApp code, "unverified" until confirmed | built (D513, with D516, PR #204); the hand check waits for the end of the file |
+| S08 | An icon per role in staff lists and menus | built (D514); the hand check waits for the end of the file |
+| S09 | Weekly grid: taller hours so tours are not thin lines | built (D517, plan `2026-11-26-taller-hours.md`): 144 dp an hour in Week and Day in both apps, no icon on tours; the hand check waits for the end of the file |
 | S10 | Sales: "from" and "to" date pickers on one row instead of previous/next month | open |
 | S11 | English mode: Hebrew left in elements that are not names | open |
 | S12 | "Workout" becomes "Session" everywhere; "חינם" becomes "מתנה" (the #48 copy question) | open |
@@ -57,7 +57,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S27 | Request cards: hourglass icon instead of "open" | open |
 | S28 | Branch edit photo: trash and pencil icons over the photo; a pop-up for change and crop with "Take picture" and a camera icon | open |
 | S29 | Branch edit Save stays at the bottom, with a save icon, same size | open |
-| S30 | Weekly view: day names and numbers in a grid | open |
+| S30 | Weekly view: day names and numbers in a grid | built with S09 (D517); Windows already had it; the hand check waits for the end of the file |
 | S31 | Appointment search in the views pill (Outlook iOS) | open |
 | S32 | "Group" icon in the pill: scrollable list of the staff the viewer may see | open |
 | S33 | Views menu: the pill turns into the menu; an icon per view | open |
