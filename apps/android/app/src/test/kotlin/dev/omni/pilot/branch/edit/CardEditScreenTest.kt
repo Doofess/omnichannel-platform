@@ -4,6 +4,13 @@ import dev.omni.pilot.testing.assertNotStarred
 import dev.omni.pilot.testing.assertStarred
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.OnBackPressedDispatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -21,6 +28,7 @@ import dev.omni.pilot.branch.edit.EditFixtures.cardPath
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.assertPinnedShown
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import okhttp3.OkHttpClient
@@ -118,7 +126,7 @@ class CardEditScreenTest {
         assertTrue(exists("reason-input"))
         assertFalse("the phone switch is not offered while the phone is off", exists("card-edit-phone"))
         rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
-        rule.onNodeWithTag("card-save").performScrollTo().performClick()
+        rule.onNodeWithTag("card-save").performClick()
         rule.waitUntil(5_000) { shown(hebrew("common.reasonRequired")) }
         assertTrue(h.fake.requestsTo("PATCH", cardPath()).isEmpty())
     }
@@ -134,7 +142,7 @@ class CardEditScreenTest {
         show(ActingRole.trainer)
         rule.onNodeWithTag("card-save").assertIsNotEnabled()
         rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
-        rule.onNodeWithTag("card-save").performScrollTo().performClick()
+        rule.onNodeWithTag("card-save").performClick()
         rule.waitUntil(5_000) { done == 1 }
         assertEquals(1, h.fake.requestsTo("PATCH", cardPath()).size)
     }
@@ -183,7 +191,7 @@ class CardEditScreenTest {
         }
         rule.waitUntil(5_000) { exists("card-save") }
         rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
-        rule.onNodeWithTag("card-save").performScrollTo().performClick()
+        rule.onNodeWithTag("card-save").performClick()
         rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
         rule.waitForIdle()
         rule.onNodeWithTag("card-edit-back").assertDoesNotExist()
@@ -199,5 +207,88 @@ class CardEditScreenTest {
         show(ActingRole.vice_manager, cardJson(phoneVisible = false), "s9", "cards.manage")
         rule.onNodeWithTag("reason-input", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("card-edit-bio", useUnmergedTree = true).assertNotStarred()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `Save on the card editor is pinned and shown without scrolling`() {
+        show(ActingRole.trainer)
+        rule.assertPinnedShown("card-save")
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a failed Save from the bottom of a long form brings the error banner into view`() {
+        h.fake.on("PATCH", cardPath(), Answer.problem(500, "INTERNAL"))
+        show(ActingRole.vice_manager, cardJson(phoneVisible = false), "s9", "cards.manage")
+        rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
+        rule.onNodeWithTag("reason-input").performScrollTo().performTextInput("why")
+        rule.onNodeWithTag("card-save").performClick()
+        rule.waitUntil(5_000) { exists("card-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("card-edit-error").assertIsDisplayed()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `each Save with the reason missing scrolls to the reason field and focuses it`() {
+        show(ActingRole.vice_manager, cardJson(phoneVisible = false), "s9", "cards.manage")
+        rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
+        rule.onNodeWithTag("card-save").performClick()
+        rule.waitUntil(5_000) { shown(hebrew("common.reasonRequired")) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("reason-input").assertIsDisplayed().assertIsFocused()
+        rule.onNodeWithTag("card-edit-bio").performScrollTo()
+        rule.onNodeWithTag("reason-input").assertIsNotDisplayed()
+        rule.onNodeWithTag("card-save").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("reason-input").assertIsDisplayed().assertIsFocused()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `coming back to the page does not focus the reason field without a press`() {
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson(phoneVisible = false)))
+        val model = h.model(h.acting(ActingRole.vice_manager, "s9", "cards.manage"))
+        var shownScreen by mutableStateOf(true)
+        rule.setOmni(Lang.he) { if (shownScreen) CardEditScreen(model, RemoteImages(OkHttpClient()), onDone = { done++ }) }
+        rule.waitUntil(5_000) { exists("card-save") }
+        rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
+        rule.onNodeWithTag("card-save").performClick()
+        rule.waitUntil(5_000) { shown(hebrew("common.reasonRequired")) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("reason-input").assertIsDisplayed().assertIsFocused()
+        shownScreen = false
+        rule.waitForIdle()
+        shownScreen = true
+        rule.waitUntil(5_000) { exists("card-save") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("card-edit-bio").performScrollTo()
+        rule.waitForIdle()
+        rule.onNodeWithTag("reason-input", useUnmergedTree = true).assertIsNotFocused()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a Save with a bad link scrolls to that link and focuses it, and sends nothing`() {
+        show(ActingRole.trainer)
+        rule.onNodeWithTag("link-website").performScrollTo().performTextInput("not a link")
+        rule.onNodeWithTag("card-edit-bio").performScrollTo()
+        rule.onNodeWithTag("link-website").assertIsNotDisplayed()
+        rule.onNodeWithTag("card-save").performClick()
+        rule.waitUntil(5_000) { shown(hebrew("cardEdit.linkInvalid")) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("link-website").assertIsDisplayed().assertIsFocused()
+        assertTrue(h.fake.requestsTo("PATCH", cardPath()).isEmpty())
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a second no-camera press brings the banner into view again`() {
+        val model = show(ActingRole.trainer)
+        rule.onNodeWithTag("card-edit-bio").performScrollTo()
+        model.noCamera()
+        rule.waitUntil(5_000) { exists("card-edit-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("card-edit-error").assertIsDisplayed()
+        rule.onNodeWithTag("link-website").performScrollTo()
+        rule.onNodeWithTag("card-edit-error").assertIsNotDisplayed()
+        model.noCamera()
+        rule.waitForIdle()
+        rule.onNodeWithTag("card-edit-error").assertIsDisplayed()
     }
 }

@@ -63,7 +63,7 @@ internal class PhotoPicker<S>(
     private fun update(change: (PickState) -> PickState) = state.update { s -> with(s, change(view(s))) }
 
     /** The phone has no camera app to open. */
-    fun noCamera() = update { it.copy(error = K.MEDIA_NO_CAMERA) }
+    fun noCamera() = update { it.copy(error = K.MEDIA_NO_CAMERA, noCameraTick = it.noCameraTick + 1) }
 
     /** A picture was chosen or taken. A pick that cannot be used now (closed, locked, busy, full, another pick open) is dropped. */
     fun picked(uri: Uri) {

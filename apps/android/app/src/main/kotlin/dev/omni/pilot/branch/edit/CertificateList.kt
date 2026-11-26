@@ -187,6 +187,7 @@ private fun RenameDialog(model: CardEditModel, state: CardEditState, id: String,
                 busy = state.certBusy,
                 enabled = title.isNotBlank(),
                 modifier = Modifier.testTag("cert-rename-save"),
+                icon = AppIcons.FloppyDisk,
             )
         }
     }

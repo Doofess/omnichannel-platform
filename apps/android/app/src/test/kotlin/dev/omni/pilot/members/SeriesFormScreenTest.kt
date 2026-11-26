@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import dev.omni.pilot.testing.assertPinnedShown
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
@@ -89,6 +90,7 @@ class SeriesFormScreenTest {
         assertTrue(expected.contains("המתאמנת"))
         assertFalse(exists("slot-0"))
         assertFalse(exists("series-save"))
+        assertFalse("no pinned bar without a form", exists("screen-pinned"))
     }
 
     @Test fun `an edit shows the fixed type and the booked choice and ends with the summary`() {
@@ -102,8 +104,9 @@ class SeriesFormScreenTest {
         rule.onNodeWithTag("slot-0-time").assertTextContains("19:00")
         rule.onNodeWithTag("series-booked-keep").performScrollTo()
         assertTrue(exists("series-booked-cancel"))
-        rule.onNodeWithTag("series-save").performScrollTo().performClick()
+        rule.onNodeWithTag("series-save").performClick()
         rule.waitUntil(5_000) { exists("series-summary") }
+        assertFalse("no pinned bar without a form", exists("screen-pinned"))
         rule.onNodeWithTag("series-summary-line-0").assertTextContains(hebrew(K.STANDING_SUMMARY_BOOKED_ONE), substring = true)
         rule.onNodeWithTag("series-done").performScrollTo().performClick()
         assertEquals(1, done)
@@ -111,7 +114,7 @@ class SeriesFormScreenTest {
 
     @Test fun `an incomplete row shows the line under the slots`() {
         show()
-        rule.onNodeWithTag("series-save").performScrollTo().performClick()
+        rule.onNodeWithTag("series-save").performClick()
         rule.waitUntil(5_000) { exists("series-rows-error") }
         rule.onNodeWithTag("series-rows-error").assertTextContains(hebrew(K.STANDING_ROWS_INCOMPLETE))
         assertTrue(fake.requestsTo("POST", StandingFixtures.SERIES).isEmpty())
@@ -125,7 +128,7 @@ class SeriesFormScreenTest {
         rule.setOmni { SeriesFormScreen(vm, onDone = {}) }
         rule.waitUntil(5_000) { exists("slot-0") }
         rule.onNodeWithTag("slot-0-day-1").performScrollTo().performClick()
-        rule.onNodeWithTag("series-save").performScrollTo().assertIsNotEnabled().performClick()
+        rule.onNodeWithTag("series-save").assertIsNotEnabled().performClick()
         assertTrue(fake.requests.none { it.method == "POST" })
         assertFalse(vm.state.value.hasProfile)
     }
@@ -171,5 +174,11 @@ class SeriesFormScreenTest {
         rule.onNodeWithTag("series-booked-cancel").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("series-reason", useUnmergedTree = true).assertStarred()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `Save on the standing sessions form is pinned and shown without scrolling`() {
+        show()
+        rule.assertPinnedShown("series-save")
     }
 }

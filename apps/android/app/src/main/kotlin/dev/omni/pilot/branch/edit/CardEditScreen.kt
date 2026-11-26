@@ -19,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,8 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.members.fieldTarget
+import dev.omni.pilot.members.rememberFieldTarget
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
@@ -73,7 +76,22 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Box(Modifier.fillMaxSize().testTag("card-editor")) {
             // While the crop screen is up the form behind it is out of the accessibility tree.
-            Screen(title = title, icon = AppIcons.IdentificationCard, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
+            Screen(title = title, icon = AppIcons.IdentificationCard,
+                modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier,
+                // Save stays at the bottom of the page, above the tab bar (S29); no bar while the card is not loaded.
+                pinned = if (card != null) {
+                    {
+                        OmniButton(
+                            str(K.CARD_EDIT_SAVE),
+                            onClick = model::save,
+                            busy = state.busy,
+                            enabled = state.hasChanges() && !state.preparing && !state.certBusy,
+                            modifier = Modifier.testTag("card-save"),
+                            icon = AppIcons.FloppyDisk,
+                        )
+                    }
+                } else null,
+            ) {
                 if (card == null) {
                     val error = state.error
                     if (error == null) {
@@ -105,7 +123,19 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
 private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, onAddCertificate: () -> Unit) {
     val c = LocalOmniColors.current
     val idle = !state.working && !state.preparing
-    state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("card-edit-error")) }
+    val bannerAt = rememberFieldTarget()
+    val reasonAt = rememberFieldTarget()
+    val linkAt = rememberFieldTarget()
+    // Save is pinned, so what a press shows can be out of view (constraint 18).
+    LaunchedEffect(state.error, state.noCameraTick) { if (state.error != null) bannerAt.reveal() }
+    // A tick from before this composition (the page came back to the top) is not a press.
+    val seen = remember { state.focusTick }
+    LaunchedEffect(state.focusTick) {
+        if (state.focusTick > seen) {
+            if (state.reasonMissing) reasonAt.reveal(focusIt = true) else if (state.draft.links.any { it.invalid }) linkAt.reveal(focusIt = true)
+        }
+    }
+    state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("card-edit-error")) }
 
     if (!state.mayUpload) {
         Banner(str(K.CARD_EDIT_MEDIA_NEEDS_ROLE), modifier = Modifier.testTag("card-edit-needs-role"))
@@ -180,7 +210,7 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
         MutedText(str(K.CARD_EDIT_SHOW_PHONE_HELP))
     }
 
-    SocialLinksEditor(state.draft.links, enabled = !state.busy, onChange = model::setLink)
+    SocialLinksEditor(state.draft.links, enabled = !state.busy, onChange = model::setLink, invalidAt = linkAt)
 
     CertificateList(model, state, card, onAdd = onAddCertificate)
 
@@ -189,19 +219,11 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, on
             value = state.draft.reason,
             onValueChange = model::setReason,
             label = str(K.CARD_EDIT_REASON),
-            modifier = Modifier.testTag("reason-input"),
+            modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("reason-input"),
             required = true,
             maxLength = REASON_MAX,
             error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
             enabled = !state.busy,
         )
     }
-
-    OmniButton(
-        str(K.CARD_EDIT_SAVE),
-        onClick = model::save,
-        busy = state.busy,
-        enabled = state.hasChanges() && !state.preparing && !state.certBusy,
-        modifier = Modifier.testTag("card-save"),
-    )
 }

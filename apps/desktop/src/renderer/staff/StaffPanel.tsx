@@ -297,7 +297,7 @@ export function StaffPanel({
               <Button variant="quiet" data-testid="staff-cancel" disabled={edit.form.pending} onClick={edit.onCancel}>
                 {t('common.cancel')}
               </Button>
-              <Button variant="primary" data-testid="staff-save" busy={edit.form.pending} disabled={!edit.form.dirty} onClick={edit.onSave}>
+              <Button variant="primary" icon="save" data-testid="staff-save" busy={edit.form.pending} disabled={!edit.form.dirty} onClick={edit.onSave}>
                 {t('cardEdit.save')}
               </Button>
             </div>

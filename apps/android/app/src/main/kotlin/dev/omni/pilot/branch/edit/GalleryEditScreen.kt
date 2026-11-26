@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import dev.omni.pilot.members.fieldTarget
+import dev.omni.pilot.members.rememberFieldTarget
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,7 +70,22 @@ fun GalleryEditScreen(model: GalleryEditModel, images: RemoteImages, onDone: () 
     val cropping = state.pick.cropping
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Box(Modifier.fillMaxSize().testTag("gallery-edit-screen")) {
-            Screen(title = str(K.BRANCH_EDIT_GALLERY), icon = AppIcons.Images, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
+            Screen(title = str(K.BRANCH_EDIT_GALLERY), icon = AppIcons.Images,
+                modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier,
+                // Save stays at the bottom of the page, above the tab bar (S29); no bar while the gallery is not loaded.
+                pinned = if (state.info != null) {
+                    {
+                        OmniButton(
+                            str(K.BRANCH_EDIT_SAVE),
+                            onClick = model::save,
+                            busy = state.busy,
+                            enabled = state.hasChanges() && !state.pick.preparing,
+                            modifier = Modifier.testTag("gallery-save"),
+                            icon = AppIcons.FloppyDisk,
+                        )
+                    }
+                } else null,
+            ) {
                 if (state.info == null) {
                     val error = state.error
                     if (error == null) {
@@ -101,8 +118,12 @@ private fun Editor(model: GalleryEditModel, state: GalleryEditState, reread: () 
     val c = LocalOmniColors.current
     val unlocked = !state.mediaLocked
     val idle = unlocked && !state.busy
-    (state.error ?: state.pick.error)?.let {
-        Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("gallery-edit-error"))
+    val bannerAt = rememberFieldTarget()
+    // Save is pinned, so the error can be out of view (constraint 18).
+    val shownError = state.error ?: state.pick.error
+    LaunchedEffect(shownError, state.pick.noCameraTick) { if (shownError != null) bannerAt.reveal() }
+    shownError?.let {
+        Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("gallery-edit-error"))
     }
     state.items.forEachIndexed { i, item ->
         Row(
@@ -152,11 +173,4 @@ private fun Editor(model: GalleryEditModel, state: GalleryEditState, reread: () 
         }
     }
     if (state.busy) Text(str(K.MEDIA_UPLOADING), color = c.muted, modifier = Modifier.testTag("gallery-edit-uploading"))
-    OmniButton(
-        str(K.BRANCH_EDIT_SAVE),
-        onClick = model::save,
-        busy = state.busy,
-        enabled = state.hasChanges() && !state.pick.preparing,
-        modifier = Modifier.testTag("gallery-save"),
-    )
 }

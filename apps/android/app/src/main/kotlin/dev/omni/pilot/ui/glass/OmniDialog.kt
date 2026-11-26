@@ -62,7 +62,8 @@ internal const val SCRIM_ALPHA = 0.4f
  * A pop-up window centred on the screen (D236): a scrim ([SCRIM_ALPHA]) that closes it, a panel at most 480 dp wide
  * and 90% of the height, a title and a close button. While [dismissEnabled] is false, or [canDismiss] (asked at event
  * time) returns false (a write is out), the scrim, system Back and the close cross do nothing. In Blur mode the window
- * blurs what is behind it (API 31+).
+ * blurs what is behind it (API 31+). [actions] (the window's buttons) sit under the scrolling body, inside the panel, and do
+ * not scroll with it.
  */
 @Composable
 fun OmniDialog(
@@ -73,6 +74,7 @@ fun OmniDialog(
     dismissEnabled: Boolean = true,
     canDismiss: () -> Boolean = { true },
     testTag: String = "dialog",
+    actions: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalOmniColors.current
@@ -133,6 +135,7 @@ fun OmniDialog(
                     }
                 }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
+                if (actions != null) Column(Modifier.fillMaxWidth().padding(top = 12.dp), content = actions)
             }
         }
     }

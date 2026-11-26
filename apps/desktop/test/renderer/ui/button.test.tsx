@@ -39,6 +39,11 @@ describe('Button icon (D415)', () => {
     expect(host.querySelector('button')!.firstElementChild?.getAttribute('data-icon')).toBe('pencil-simple');
   });
 
+  it('the_save_icon_is_the_floppy_disk', () => {
+    const host = render(<Button icon="save">Save</Button>);
+    expect(host.querySelector('button')!.firstElementChild?.getAttribute('data-icon')).toBe('floppy-disk');
+  });
+
   it('a_busy_button_shows_the_spinner_not_the_icon', () => {
     const host = render(
       <Providers me={{ language: 'en', form_of_address: null }}>

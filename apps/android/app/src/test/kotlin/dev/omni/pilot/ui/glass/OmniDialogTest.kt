@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.robolectric.shadows.ShadowDialog
 import dev.omni.pilot.testing.setOmni
@@ -60,5 +62,27 @@ class OmniDialogTest {
         assertTrue("width $width <= 480", width <= 480.dp)
         assertTrue("width $width > 300", width > 300.dp)
         assertTrue("centred: left ${b.left}, right ${b.right}", kotlin.math.abs((b.left - (600.dp - b.right)).value) < 1f)
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `actions stay under a scrolling body`() {
+        rule.setOmni {
+            OmniDialog(title = "T", onDismiss = {}, actions = { dev.omni.pilot.ui.OmniButton("Go", {}, androidx.compose.ui.Modifier.testTag("go")) }) {
+                repeat(40) { Text("Row $it", androidx.compose.ui.Modifier.testTag("drow-$it")) }
+            }
+        }
+        rule.onNodeWithTag("go").assertIsDisplayed()
+        val go = rule.onNodeWithTag("go").getBoundsInRoot()
+        val first = rule.onNodeWithTag("drow-0").getBoundsInRoot()
+        assertTrue("go top ${go.top} below first row ${first.bottom}", go.top >= first.bottom)
+        rule.onNodeWithTag("drow-39").performScrollTo()
+        rule.onNodeWithTag("go").assertIsDisplayed()
+        assertTrue("last row ${rule.onNodeWithTag("drow-39").getBoundsInRoot().bottom} above go ${go.top}", rule.onNodeWithTag("drow-39").getBoundsInRoot().bottom <= go.top + 0.5.dp)
+    }
+
+    @Test fun `a dialog without actions is unchanged`() {
+        rule.setOmni { OmniDialog(title = "T", onDismiss = {}) { Text("body") } }
+        rule.onNodeWithText("body").assertIsDisplayed()
+        rule.onNodeWithTag("dialog").assertIsDisplayed()
     }
 }

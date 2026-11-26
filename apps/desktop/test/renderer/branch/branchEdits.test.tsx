@@ -86,6 +86,18 @@ const PLACE = 'https://www.google.com/maps/place/Gym/@32.0001,34.0001,17z/data=!
 const PLACE_WITH_CID =
   "https://www.google.com/maps/place/Gold's+Gym+Landmark/@32.0707627,34.7749377,15z/data=!3m1!4b1!4m6!3m5!1s0x151d4b006353851b:0xa74ce7bc37f1352f!8m2!3d32.0707449!4d34.7852374!16s%2Fg%2F11xf_m5btf";
 
+describe('Save icon', () => {
+  it.each([
+    ['editLocation', baseInfo],
+    ['editGallery', infoWith({ gallery: [ref('g1')] })],
+    ['editInfo', baseInfo],
+  ] as const)('the %s dialog Save holds the floppy disk', async (kind, info) => {
+    const { host } = mount({ kind } as BranchAction, info);
+    await flush();
+    expect(saveButton(host).querySelector('[data-icon="floppy-disk"]')).not.toBeNull();
+  });
+});
+
 describe('location dialog', () => {
   it('pasting a link moves the pin and enables Save', async () => {
     const { host } = mount({ kind: 'editLocation' }, baseInfo);

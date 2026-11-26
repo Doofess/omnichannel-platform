@@ -85,7 +85,26 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
         }
     }
     LaunchedEffect(s.error) { if (s.error != null) bannerAt.reveal() }
-    Screen(title = s.member?.display_name ?: str(K.STANDING_TITLE), icon = AppIcons.Repeat, modifier = modifier.testTag("series-form")) {
+    // The form (the last `when` branch below) is the only state that shows Save.
+    val showsForm = s.member != null && s.allowed == true && !s.waiting && s.result == null &&
+        !(vm.editing && !s.hasProfile) && !(vm.editing && s.existing == null)
+    Screen(
+        title = s.member?.display_name ?: str(K.STANDING_TITLE),
+        icon = AppIcons.Repeat,
+        modifier = modifier.testTag("series-form"),
+        // Save stays at the bottom of the page, above the tab bar (S29).
+        pinned = if (showsForm) {
+            {
+                OmniButton(
+                    str(K.STANDING_SAVE),
+                    onClick = vm::submit,
+                    enabled = s.ready(vm.editing),
+                    busy = s.busy, modifier = Modifier.testTag("series-save"),
+                    icon = AppIcons.FloppyDisk,
+                )
+            }
+        } else null,
+    ) {
         val member = s.member
         val loadError = s.loadError
         val result = s.result
@@ -164,12 +183,6 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                 if (s.managerReason) MutedText(str(K.STANDING_MANAGER_REASON), Modifier.testTag("series-manager-hint"))
                 // Save stays disabled without the trainer's enabled profile (D237): one muted line says why.
                 if (!s.hasProfile) MutedText(about(member, K.STANDING_NO_PROFILE), Modifier.testTag("series-no-profile"))
-                OmniButton(
-                    str(K.STANDING_SAVE),
-                    onClick = vm::submit,
-                    enabled = s.ready(vm.editing),
-                    busy = s.busy, modifier = Modifier.testTag("series-save"),
-                )
             }
         }
     }

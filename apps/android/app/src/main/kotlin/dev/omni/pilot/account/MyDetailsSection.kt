@@ -26,6 +26,7 @@ import dev.omni.pilot.api.model.Gender
 import dev.omni.pilot.api.model.DetailsKind
 import dev.omni.pilot.api.model.MyDetails
 import dev.omni.pilot.ui.AddressDraftSaver
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.HomeAddressFields
 import dev.omni.pilot.ui.addressChanged
 import dev.omni.pilot.ui.toDraft
@@ -138,6 +139,7 @@ internal fun MyDetailsSection(
             busy = state.busy,
             enabled = changed,
             modifier = Modifier.testTag("my-details-save"),
+            icon = AppIcons.FloppyDisk,
         )
         if (cardStaffId != null && onOpenCard != null) {
             OmniButton(

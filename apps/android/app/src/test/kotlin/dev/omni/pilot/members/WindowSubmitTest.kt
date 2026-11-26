@@ -142,7 +142,7 @@ class WindowSubmitTest {
         val hold = fake.hold("POST", StandingFixtures.SERIES)
         val members = MemberChanges.version.value
         val appointments = AppointmentChanges.version.value
-        rule.onNodeWithTag("series-save").performScrollTo().performClick()
+        rule.onNodeWithTag("series-save").performClick()
         rule.waitUntil(5_000) { hold.isReached }
 
         leave()
@@ -157,7 +157,7 @@ class WindowSubmitTest {
     @Test fun `system back is blocked on the series form while a save is out`() {
         seriesForm()
         val hold = fake.hold("POST", StandingFixtures.SERIES)
-        rule.onNodeWithTag("series-save").performScrollTo().performClick()
+        rule.onNodeWithTag("series-save").performClick()
         rule.waitUntil(5_000) { hold.isReached }
 
         rule.waitForIdle()

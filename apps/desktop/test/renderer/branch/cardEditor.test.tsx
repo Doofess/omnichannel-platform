@@ -223,6 +223,16 @@ describe('card editor', () => {
     expect(media.upload).toHaveBeenCalledTimes(2);
   });
 
+  it('the certificate Save holds the floppy disk', async () => {
+    install({});
+    media.choose.mockResolvedValue({ ok: true, data: { file: prepared('tok-cfile'), preview: prepared('tok-cprev'), pdf: null } });
+    const host = mount(card());
+    await click(buttonByText(host, 'Add certificate'));
+    await chooseFor(host, 'Certificate');
+    await flush(6);
+    expect(host.querySelector('[data-testid="cert-save"] [data-icon="floppy-disk"]')).not.toBeNull();
+  });
+
   it('a network retry of a certificate add reuses both media ids', async () => {
     let n = 0;
     install({ addCertificate: () => (n++ === 0 ? { ok: false, network: true } : { card: card() }) });

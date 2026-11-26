@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.unit.LayoutDirection
@@ -70,6 +71,12 @@ class InMemoryBranchMemory : BranchMemory {
     fun preload(accountId: String, branchId: String) {
         map[accountId] = branchId
     }
+}
+
+/** Asserts that [tag] is displayed, without scrolling, inside the page's pinned bar (`Screen(pinned = ...)`). */
+fun ComposeContentTestRule.assertPinnedShown(tag: String) {
+    onNode(androidx.compose.ui.test.hasTestTag(tag) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("screen-pinned")))
+        .assertIsDisplayed()
 }
 
 /** Sets the content under the theme and strings the app root provides: Hebrew and RTL by default. */

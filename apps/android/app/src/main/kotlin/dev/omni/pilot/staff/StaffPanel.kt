@@ -37,6 +37,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.RoleLine
@@ -299,7 +300,7 @@ internal fun StaffEditFoot(row: StaffRow, edit: EditUi) {
         s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("staff-edit-error")) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OmniButton(str(K.COMMON_CANCEL), onClick = edit.onCancel, variant = ButtonVariant.Secondary, enabled = !s.busy, modifier = Modifier.weight(1f).testTag("staff-cancel"))
-            OmniButton(str(K.CARD_EDIT_SAVE), onClick = edit.form::submit, busy = s.busy, enabled = dirty && !s.busy, modifier = Modifier.weight(1f).testTag("staff-save"))
+            OmniButton(str(K.CARD_EDIT_SAVE), onClick = edit.form::submit, busy = s.busy, enabled = dirty && !s.busy, modifier = Modifier.weight(1f).testTag("staff-save"), icon = AppIcons.FloppyDisk)
         }
     }
 }

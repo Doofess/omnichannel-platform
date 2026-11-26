@@ -42,7 +42,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S12 | "Workout" becomes "Session" everywhere; "חינם" becomes "מתנה" (the #48 copy question) | built (D520): English copy says "session" in the catalog, the errors and the notices ("Free session"; "session credit" where one is returned); Hebrew already said "אימון מתנה" |
 | S13 | Title Case in every title | built (D521): titles and headings in Title Case by Apple's rule in both apps and the notices; buttons, labels and messages stay; sentence and question titles stay as written |
 | S14 | Manager home: shorter request cards, round ✓ / ✗ | built (D522): round ✓ and ✗ beside the name, one grey line for who asked and the session, decided requests as one row that opens the request; both apps |
-| S15 | Saving the branch edit screen returns to the branch page | open |
+| S15 | Saving the branch edit screen returns to the branch page | done (D524): the flow already did this and stays; a navigation test pins it; the emulator check is part of the hand check |
 | S16 | Phone fields accept 05X-XXX-XXXX as well as +972 | open |
 | S17 | Unread count badge on the notifications tab | open (meets S34 and S35) |
 | S18 | Customer-service number opens a WhatsApp chat | open |
@@ -56,7 +56,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S26 | Bottom bar: appointments in the middle | open (meets S35) |
 | S27 | Request cards: hourglass icon instead of "open" | built with S14 (D523): an hourglass and "Today", "Yesterday" or "{n} days" |
 | S28 | Branch edit photo: trash and pencil icons over the photo; a pop-up for change and crop with "Take picture" and a camera icon | open |
-| S29 | Branch edit Save stays at the bottom, with a save icon, same size | open |
+| S29 | Branch edit Save stays at the bottom, with a save icon, same size | built (D525): a pinned Save bar above the tab bar on every edit page of the phone, a floppy-disk icon on Save in both apps |
 | S30 | Weekly view: day names and numbers in a grid | built with S09 (D517); Windows already had it; the hand check waits for the end of the file |
 | S31 | Appointment search in the views pill (Outlook iOS) | open |
 | S32 | "Group" icon in the pill: scrollable list of the staff the viewer may see | open |

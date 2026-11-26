@@ -62,6 +62,8 @@ class MembersScreenTest {
 
     private fun type(tag: String, text: String) = rule.onNodeWithTag(tag).performScrollTo().performTextInput(text)
     private fun tap(tag: String) = rule.onNodeWithTag(tag).performScrollTo().performClick()
+    /** The register window's buttons sit under its scrolling body and do not scroll (S29). */
+    private fun press(tag: String) = rule.onNodeWithTag(tag).performClick()
 
     @Test fun `the title bar shows the Members icon`() {
         show(MemberFixtures.member())
@@ -107,9 +109,9 @@ class MembersScreenTest {
         assertFalse("the form-of-address choice is gone", exists("register-form-masculine"))
         type("register-phone", "0521234567")
         type("register-client", "12345")
-        tap("register-continue")
+        press("register-continue")
         rule.waitUntil(5_000) { exists("register-confirm") }
-        tap("register-confirm")
+        press("register-confirm")
         rule.waitUntil(5_000) { opened == listOf("m1") }
         val body = fake.requestsTo("POST", "/branches/b1/members").single().body
         assertEquals("""{"phone_e164":"+972521234567","client_number":"12345"}""", body)
@@ -121,7 +123,7 @@ class MembersScreenTest {
         rule.waitUntil(5_000) { exists("register-dialog") }
         type("register-phone", "0521234567")
         type("register-client", "12345")
-        tap("register-continue")
+        press("register-continue")
         rule.waitUntil(5_000) { exists("register-confirm") }
         rule.onNodeWithTag("register-summary").assertTextEquals(
             hebrew(K.MEMBER_ADMIN_CONFIRM_REGISTER, "name" to hebrew(K.PERSON_NO_NAME), "phone" to "052-123-4567", "number" to "12345"),
@@ -186,9 +188,9 @@ class MembersScreenTest {
         type("register-name-en", "Dana Levi")
         type("register-phone", "0521234567")
         type("register-client", "12345")
-        tap("register-continue")
+        press("register-continue")
         rule.waitUntil(5_000) { exists("register-confirm") }
-        tap("register-confirm")
+        press("register-confirm")
         rule.waitUntil(5_000) { opened == listOf("m1") }
         rule.waitUntil(5_000) { !exists("register-dialog") }
         assertEquals(1, fake.requestsTo("POST", "/branches/b1/members").size)

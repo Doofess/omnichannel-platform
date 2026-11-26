@@ -114,7 +114,7 @@ class FieldFixesTest {
     @Test fun `an incomplete row brings the rows line into view`() {
         seriesForm()
         rule.onNodeWithTag("slot-0-day-1").performScrollTo().performClick()
-        rule.onNodeWithTag("series-save").performScrollTo().performClick()
+        rule.onNodeWithTag("series-save").performClick()
         rule.waitUntil(5_000) { exists("series-rows-error") }
         rule.waitForIdle()
         rule.onNodeWithTag("series-rows-error").assertIsDisplayed()

@@ -130,7 +130,7 @@ export function CertificateEditor({
       <FileDrop required kind="certificate" label={t('certificate.title')} onChosen={(c) => void onChosen(c)} disabled={working} />
       <div className="ce-row">
         {picked ? (
-          <Button variant="primary" busy={working} disabled={!titleOk} onClick={() => void submit()} data-testid="cert-save">
+          <Button variant="primary" icon="save" busy={working} disabled={!titleOk} onClick={() => void submit()} data-testid="cert-save">
             {t('cardEdit.save')}
           </Button>
         ) : null}

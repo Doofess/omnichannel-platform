@@ -202,7 +202,7 @@ export function MyDetails({
         />
         {staff ? <HomeAddressFields value={address} onChange={setAddress} localities={list.localities} errors={addressErrs} testIdPrefix="account" /> : null}
         <div className="account-actions">
-          <Button variant="primary" type="submit" busy={pending} disabled={!emailChanged && !addressChanged} data-testid="account-details-save">
+          <Button variant="primary" icon="save" type="submit" busy={pending} disabled={!emailChanged && !addressChanged} data-testid="account-details-save">
             {t('cardEdit.save')}
           </Button>
           {saved ? (

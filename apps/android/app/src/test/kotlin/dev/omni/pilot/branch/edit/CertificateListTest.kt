@@ -2,7 +2,10 @@ package dev.omni.pilot.branch.edit
 
 import dev.omni.pilot.testing.assertNotStarred
 import dev.omni.pilot.testing.assertStarred
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -117,6 +120,8 @@ class CertificateListTest {
         rule.waitUntil(5_000) { exists("cert-rename-dialog") }
         rule.onNodeWithTag("cert-rename-field").performTextClearance()
         rule.onNodeWithTag("cert-rename-save").assertIsNotEnabled()
+        assertEquals("FloppyDiskOutline", rule.onNode(androidx.compose.ui.test.hasTestTag("button-icon") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("cert-rename-save")), useUnmergedTree = true)
+            .fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName])
         rule.onNodeWithTag("cert-rename-field").performTextInput("Nutrition")
         rule.onNodeWithTag("cert-rename-save").performClick()
         rule.waitUntil(5_000) { !exists("cert-rename-dialog") }
@@ -186,5 +191,35 @@ class CertificateListTest {
         rule.waitUntil(5_000) { exists("cert-rename-dialog") }
         rule.onNodeWithTag("cert-rename-field", useUnmergedTree = true).assertStarred()
         check(!exists("cert-rename-reason"))
+    }
+
+    @Test fun `a manager's rename press with no reason leaves the page's reason field unfocused`() {
+        show(ActingRole.vice_manager, three(), "s9", "cards.manage")
+        tap("cert-rename-c2")
+        rule.waitUntil(5_000) { exists("cert-rename-dialog") }
+        rule.onNodeWithTag("cert-rename-field").performTextInput("x")
+        rule.onNodeWithTag("cert-rename-save").performClick()
+        rule.waitUntil(5_000) { shown(hebrew("common.reasonRequired")) }
+        rule.waitForIdle()
+        assertTrue(exists("cert-rename-dialog"))
+        rule.onNodeWithTag("reason-input", useUnmergedTree = true).assertIsNotFocused()
+    }
+
+    @Test fun `a manager's remove press with no reason leaves the page's reason field unfocused`() {
+        show(ActingRole.vice_manager, three(), "s9", "cards.manage")
+        tap("cert-remove-c2")
+        rule.waitUntil(5_000) { exists("cert-remove-confirm") }
+        rule.onNodeWithTag("cert-remove-confirm").performClick()
+        rule.waitUntil(5_000) { shown(hebrew("common.reasonRequired")) }
+        rule.waitForIdle()
+        assertTrue(exists("cert-remove-dialog"))
+        rule.onNodeWithTag("reason-input", useUnmergedTree = true).assertIsNotFocused()
+    }
+
+    @Test fun `a manager's move press with no reason brings the reason field into view and focuses it`() {
+        show(ActingRole.vice_manager, three(), "s9", "cards.manage")
+        tap("cert-down-c1")
+        rule.waitForIdle()
+        rule.onNodeWithTag("reason-input").assertIsDisplayed().assertIsFocused()
     }
 }

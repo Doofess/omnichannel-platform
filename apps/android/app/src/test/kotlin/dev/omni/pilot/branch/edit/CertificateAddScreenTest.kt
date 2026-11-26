@@ -23,6 +23,7 @@ import dev.omni.pilot.branch.edit.EditFixtures.cardJson
 import dev.omni.pilot.branch.edit.EditFixtures.cardPath
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.assertPinnedShown
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import kotlinx.coroutines.runBlocking
@@ -97,7 +98,7 @@ class CertificateAddScreenTest {
         pickPdf(model)
         assertTrue(exists("cert-add-preview"))
         assertTrue(shown(hebrew("certificate.titleLabel") + "\u00A0*"))
-        rule.onNodeWithTag("cert-add-save").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("cert-add-save").assertIsNotEnabled()
         rule.onNodeWithTag("cert-add-title").performScrollTo().performTextInput("First aid")
         assertEquals("First aid", model.state.value.certificateDraft!!.title)
     }
@@ -109,7 +110,7 @@ class CertificateAddScreenTest {
         h.fake.on("POST", cardPath() + "/certificates", Answer.Reply(201, """{"data":{"certificate":$added,"card":${cardJson(version = 4, certificates = listOf(added))}},"request_id":"r"}"""))
         pickPdf(model)
         rule.onNodeWithTag("cert-add-title").performScrollTo().performTextInput("First aid")
-        rule.onNodeWithTag("cert-add-save").performScrollTo().performClick()
+        rule.onNodeWithTag("cert-add-save").performClick()
         rule.waitUntil(5_000) { done == 1 }
         assertEquals(JsonPrimitive("First aid"), body(h.fake.requestsTo("POST", cardPath() + "/certificates").single())["title"])
         assertNull(model.state.value.certificateDraft)
@@ -171,5 +172,13 @@ class CertificateAddScreenTest {
         pickPdf(model)
         rule.onNodeWithTag("cert-add-title", useUnmergedTree = true).assertStarred()
         check(!exists("cert-add-reason"))
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `Save on the certificate page is pinned and shown without scrolling once a file is prepared`() {
+        val model = show()
+        assertFalse(exists("screen-pinned"))
+        pickPdf(model)
+        rule.assertPinnedShown("cert-add-save")
     }
 }
