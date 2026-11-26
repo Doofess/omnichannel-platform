@@ -860,8 +860,8 @@
     },
     {
       "path": "packages/booking-domain/src/index.ts",
-      "bytes": 689,
-      "sha256": "5b17075a5bb7356f74762e8dab2e903100d738622e8687bf2f01723022008ce9"
+      "bytes": 722,
+      "sha256": "af6400de4ddb0794b1651997f8549d8516694dc987bf1bd5eaf14cfcbf60553f"
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
@@ -3467,6 +3467,11 @@
       "path": "docs/superpowers/plans/2026-11-26-sales-date-range.md",
       "bytes": 18836,
       "sha256": "29a87d2255b3ebcddf372ec76681e66d76e9373e4d973076942dc5e8aaff3505"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-26-session-and-title-case.md",
+      "bytes": 33257,
+      "sha256": "a066808768996ce22aa9e922f79fba2ff049d1078ed237d43d62240939949149"
     }
   ]
 }
