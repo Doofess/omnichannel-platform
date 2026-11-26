@@ -81,6 +81,20 @@ describe('catalogs', () => {
   });
 });
 
+describe('English wording (S12)', () => {
+  it('says session, never workout, and reception, never front desk', () => {
+    const bad = /workout|front desk/i;
+    for (const [key, value] of Object.entries(en)) expect(bad.test(value), key).toBe(false);
+    for (const code of Object.keys(ERROR_HTTP_STATUS) as ErrorCode[]) {
+      expect(bad.test(errorMessage(code, { lang: 'en', form: 'slash' })), code).toBe(false);
+    }
+  });
+
+  it('SESSION_REVOKED does not call being signed in a session', () => {
+    expect(errorMessage('SESSION_REVOKED', { lang: 'en', form: 'slash' })).not.toMatch(/session/i);
+  });
+});
+
 describe('formFor', () => {
   it('maps missing and prefer_not_to_say to slash', () => {
     expect(formFor(undefined)).toBe('slash');
@@ -483,7 +497,7 @@ describe('a wrong code reads the one hint for everyone (D463)', () => {
 
 describe('branch chooser texts (S03 part 2)', () => {
   const approved: [StringKey, string, string][] = [
-    ['branch.choose.title', 'Choose a branch', 'בחירת סניף'],
+    ['branch.choose.title', 'Choose a Branch', 'בחירת סניף'],
     ['settings.switchBranch', 'Switch branch', 'החלפת סניף'],
     [
       'staff.access.confirmBody',

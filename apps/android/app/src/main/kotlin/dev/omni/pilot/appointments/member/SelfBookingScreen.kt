@@ -146,7 +146,7 @@ private fun Times(vm: SelfBookingViewModel, state: SelfBookingState) {
             TimeChips(state.starts[day].orEmpty(), state.chosen?.starts_at, onSelect = vm::choose, showDraft = false)
         }
         if (state.chosen != null) {
-            OmniButton(str(K.APPOINTMENTS_BOOK_TITLE), onClick = vm::openConfirm, modifier = Modifier.testTag("book-open"))
+            OmniButton(str(K.APPOINTMENTS_BOOK_ACTION), onClick = vm::openConfirm, modifier = Modifier.testTag("book-open"))
         }
     }
 }

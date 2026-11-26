@@ -44,7 +44,7 @@ async function openOn(host: HTMLElement, button: string, title: string) {
   await flush();
   return dlg(host, title);
 }
-const openAdd = (host: HTMLElement) => openOn(host, 'Add a standing time', 'Add a standing time');
+const openAdd = (host: HTMLElement) => openOn(host, 'Add a standing time', 'Add a Standing Time');
 
 describe('who sees the section (D188)', () => {
   it('a consultant sees no actions and sends no standing request', async () => {
@@ -143,7 +143,7 @@ describe('create', () => {
       key,
     ]);
     // The dialog closed, the member was read again and the summary window says what was booked.
-    expect(dialogOf(host, 'Add a standing time')).toBeNull();
+    expect(dialogOf(host, 'Add a Standing Time')).toBeNull();
     expect(dlg(host, 'Summary').textContent).toContain('2 sessions booked.');
     expect(calls(call, 'member').length).toBeGreaterThan(1);
   });
@@ -245,7 +245,7 @@ describe('create', () => {
     const before = calls(call, 'member').length;
     await press(d, 'Save');
     await flush();
-    dlg(host, 'Add a standing time');
+    dlg(host, 'Add a Standing Time');
     expect(timeSelect(d)!.value).toBe('09:00');
     expect(calls(call, 'member').length).toBeGreaterThan(before);
   });
@@ -345,7 +345,7 @@ describe('stop', () => {
       list: [series('sr1')],
       handlers: { stopSeries: () => ({ series: series('sr1', { state: 'stopped' }), cancelled: [] }) },
     });
-    const d = await openOn(host, 'Stop', 'Stop a standing time');
+    const d = await openOn(host, 'Stop', 'Stop a Standing Time');
     expect(calls(call, 'stopSeries')).toHaveLength(0);
     expect(d.textContent).toContain('Sessions already booked stay and go ahead as usual.');
     await press(d, 'Confirm the stop');
@@ -359,7 +359,7 @@ describe('stop', () => {
       list: [series('sr1')],
       handlers: { stopSeries: () => ({ series: series('sr1', { state: 'stopped' }), cancelled: ['a1'] }) },
     });
-    const d = await openOn(host, 'Stop', 'Stop a standing time');
+    const d = await openOn(host, 'Stop', 'Stop a Standing Time');
     await click(d.querySelector('input[value="cancel"]'));
     await press(d, 'Confirm the stop');
     expect(d.textContent).toContain('Please write a reason');
@@ -376,7 +376,7 @@ describe('stop', () => {
       list: [series('sr1')],
       handlers: { stopSeries: () => ({ series: series('sr1', { state: 'stopped' }), cancelled: ['a1'] }) },
     });
-    const d = await openOn(host, 'Stop', 'Stop a standing time');
+    const d = await openOn(host, 'Stop', 'Stop a Standing Time');
     await click(d.querySelector('input[value="cancel"]'));
     await press(d, 'Confirm the stop');
     expect(d.textContent).toContain('Please write a reason');
@@ -393,11 +393,11 @@ describe('stop', () => {
       list: [series('sr1')],
       handlers: { stopSeries: () => (n++ === 0 ? conflict : { series: series('sr1', { state: 'stopped' }), cancelled: [] }) },
     });
-    const d = await openOn(m.host, 'Stop', 'Stop a standing time');
+    const d = await openOn(m.host, 'Stop', 'Stop a Standing Time');
     m.setList([series('sr1', { version: 4 })]);
     await press(d, 'Confirm the stop');
     await settle();
-    dlg(m.host, 'Stop a standing time');
+    dlg(m.host, 'Stop a Standing Time');
     await press(d, 'Confirm the stop');
     await flush();
     const sent = calls(m.call, 'stopSeries').map((c) => (c[4] as { expected_version: number }).expected_version);
@@ -409,11 +409,11 @@ describe('stop', () => {
       list: [series('sr1')],
       handlers: { stopSeries: () => conflict },
     });
-    const d = await openOn(m.host, 'Stop', 'Stop a standing time');
+    const d = await openOn(m.host, 'Stop', 'Stop a Standing Time');
     m.setList([series('sr1', { state: 'stopped', version: 4 })]);
     await press(d, 'Confirm the stop');
     await settle();
-    expect(dialogOf(m.host, 'Stop a standing time')).toBeNull();
+    expect(dialogOf(m.host, 'Stop a Standing Time')).toBeNull();
   });
 });
 
@@ -446,15 +446,15 @@ describe('required marks (D503)', () => {
 
   it('the stop dialog stars the reason for a manager, and for a requester only with cancel and no no-charge right', async () => {
     const m = mountStanding('manager', { list: [series('sr1')] });
-    expectStarred((await openOn(m.host, 'Stop', 'Stop a standing time')).querySelector('textarea'));
+    expectStarred((await openOn(m.host, 'Stop', 'Stop a Standing Time')).querySelector('textarea'));
     cleanup();
     const a = mountStanding('trainer', { list: [series('sr1')] });
-    const d = await openOn(a.host, 'Stop', 'Stop a standing time');
+    const d = await openOn(a.host, 'Stop', 'Stop a Standing Time');
     await click(d.querySelector('input[value="cancel"]'));
     expectStarred(d.querySelector('textarea'));
     cleanup();
     const b = mountStanding('trainer', { list: [series('sr1')], noChargeCancel: true });
-    const e = await openOn(b.host, 'Stop', 'Stop a standing time');
+    const e = await openOn(b.host, 'Stop', 'Stop a Standing Time');
     await click(e.querySelector('input[value="cancel"]'));
     expectNotStarred(e.querySelector('textarea'));
   });

@@ -98,7 +98,7 @@ function CancelForm({ branchId, role, appt, noChargeCancel = false, requestPower
   return (
     <Dialog
       open
-      title={t('appointments.cancelAction')}
+      title={t('appointments.cancelTitle')}
       onClose={onClose}
       closeDisabled={pending}
       actions={

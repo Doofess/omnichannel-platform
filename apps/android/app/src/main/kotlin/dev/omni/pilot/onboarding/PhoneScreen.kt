@@ -110,7 +110,7 @@ fun PhoneScreen(
         Wordmark(Modifier.padding(top = 40.dp))
         if (state.step == PhoneStep.Enter) {
             Text(
-                str(if (showCard) K.AUTH_REMEMBERED_HEADING else K.SIGN_IN_PHONE_INSTEAD),
+                str(if (showCard) K.AUTH_REMEMBERED_HEADING else K.SIGN_IN_PHONE_TITLE),
                 modifier = Modifier.fillMaxWidth().semantics { heading() },
                 color = LocalOmniColors.current.text,
                 textAlign = TextAlign.Center,

@@ -117,7 +117,7 @@ private fun Form(vm: MoveViewModel, state: MoveState, scope: CoroutineScope) {
         error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
         modifier = Modifier.testTag("$tag-reason"), required = true,
     )
-    OmniButton(str(vm.mode.title), onClick = vm::openConfirm, modifier = Modifier.testTag(vm.mode.openTag))
+    OmniButton(str(vm.mode.button), onClick = vm::openConfirm, modifier = Modifier.testTag(vm.mode.openTag))
 }
 
 /** The hand-off's first step: the enabled trainers other than the current one, as radio chips. */

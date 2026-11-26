@@ -155,5 +155,5 @@ private fun GalleryRow(pictures: List<BranchInfoGallery>, onExpired: () -> Unit,
 /** The manager's one edit button under the contact buttons (D413); the gallery and location editors open from the edit screen. */
 @Composable
 private fun EditButtons(edit: BranchEditActions) {
-    OmniButton(str(K.BRANCH_EDIT_TITLE), onClick = edit.info, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-info"), icon = AppIcons.PencilSimple)
+    OmniButton(str(K.BRANCH_EDIT), onClick = edit.info, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-info"), icon = AppIcons.PencilSimple)
 }

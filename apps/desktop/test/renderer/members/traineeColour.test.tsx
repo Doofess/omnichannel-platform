@@ -112,7 +112,7 @@ describe('the trainee colour row on the member page', () => {
     await flush();
     await click(id(host, 'member-trainee-colour'));
     await flush();
-    expect(dlg(host).getAttribute('aria-label')).toBe('Calendar colour for Dana Levi');
+    expect(dlg(host).getAttribute('aria-label')).toBe('Calendar Colour for Dana Levi');
     expect(dlg(host).querySelectorAll('[data-colour]')).toHaveLength(12);
     expect(choice(host, 'teal').getAttribute('aria-checked')).toBe('true');
   });
@@ -153,6 +153,6 @@ describe('the couple colour row on the member page', () => {
     await flush();
     await click(id(host, 'member-couple-colour'));
     await flush();
-    expect(dlg(host).getAttribute('aria-label')).toBe('Calendar colour for Dana Levi and Avi Cohen');
+    expect(dlg(host).getAttribute('aria-label')).toBe('Calendar Colour for Dana Levi and Avi Cohen');
   });
 });

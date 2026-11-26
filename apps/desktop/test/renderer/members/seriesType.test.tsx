@@ -44,10 +44,10 @@ const reasonOf = (d: ParentNode, el: HTMLElement) => {
 describe('the standing-time type (D410, D472)', () => {
   it('couples_chip_is_disabled_with_reason_for_a_linked_member_at_zero', async () => {
     const { host } = mountStanding('trainer', { over: linked({ couples_credit: credit(0) }) });
-    const d = await openOn(host, 'Add a standing time', 'Add a standing time');
+    const d = await openOn(host, 'Add a standing time', 'Add a Standing Time');
     const couples = chip(d, 'Couples session');
     expect(couples.disabled).toBe(true);
-    expect(reasonOf(d, couples)).toBe('Couples workouts left: 0');
+    expect(reasonOf(d, couples)).toBe('Couples sessions left: 0');
     expect(chip(d, 'Personal session').getAttribute('aria-pressed')).toBe('true');
     expect(chip(d, 'Personal session').disabled).toBe(false);
   });
@@ -56,10 +56,10 @@ describe('the standing-time type (D410, D472)', () => {
     const { host } = mountStanding('trainer', {
       over: linked({ partner: { member_id: 'M2', display_name: 'Eli', couples_available: 0 } as never }),
     });
-    const d = await openOn(host, 'Add a standing time', 'Add a standing time');
+    const d = await openOn(host, 'Add a standing time', 'Add a Standing Time');
     const couples = chip(d, 'Couples session');
     expect(couples.disabled).toBe(true);
-    expect(reasonOf(d, couples)).toBe('Their partner has no couples workouts left.');
+    expect(reasonOf(d, couples)).toBe('Their partner has no couples sessions left.');
   });
 
   it('a_series_change_keeps_its_type', async () => {

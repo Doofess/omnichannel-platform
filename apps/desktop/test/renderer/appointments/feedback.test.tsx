@@ -57,7 +57,7 @@ describe('the summary window after an action', () => {
     await flush();
     await chooseTypeAndStaff(host, 'T1', 'S1');
     await pickMember(host);
-    await press(dlg(host, 'Book an appointment'), 'Confirm booking');
+    await press(dlg(host, 'Book an Appointment'), 'Confirm booking');
     await flush();
     const f = dlg(host, 'Appointment booked');
     const text = lines(f);
@@ -78,11 +78,11 @@ describe('the summary window after an action', () => {
     const pane = await openA1(host);
     await press(pane, 'Move appointment');
     await flush();
-    const d = dlg(host, 'Move appointment');
+    const d = dlg(host, 'Move Appointment');
     await click(must(d.querySelector(`[data-time="${FIRST_TIME}"]`), 'time chip'));
     await typeText(d.querySelector('textarea'), 'Trainer is out');
     await press(d, 'Move appointment');
-    await press(dlg(host, 'Confirm the move'), 'Confirm the move');
+    await press(dlg(host, 'Confirm the Move'), 'Confirm the move');
     await flush();
     const f = dlg(host, 'Appointment moved');
     expect(lines(f)[0]).toContain('22 October');
@@ -110,10 +110,10 @@ describe('the summary window after an action', () => {
     await flush();
     stubGrid(host);
     await drag(blockOf(host), { x: colX(1), y: yAt(9) + 2 }, [{ x: colX(1), y: yAt(9) + 2 + PX_PER_HOUR }]);
-    const d = dlg(host, 'Move appointment');
+    const d = dlg(host, 'Move Appointment');
     await typeText(d.querySelector('textarea'), 'Because');
     await press(d, 'Move appointment');
-    await press(dlg(host, 'Confirm the move'), 'Confirm the move');
+    await press(dlg(host, 'Confirm the Move'), 'Confirm the move');
     await flush();
     expect(lines(dlg(host, 'Appointment moved'))[0]).toContain('10:00–11:00');
   });
@@ -138,13 +138,13 @@ describe('the summary window after an action', () => {
     const pane = await openA1(host);
     await press(pane, 'Hand off to another trainer');
     await flush();
-    const d = dlg(host, 'Hand off to another trainer');
+    const d = dlg(host, 'Hand Off to Another Trainer');
     await click(must(d.querySelector('[data-trainer="S2"]'), 'trainer chip'));
     await flush();
     await click(must(d.querySelector(`[data-time="${FIRST_TIME}"]`), 'time chip'));
     await typeText(d.querySelector('textarea'), 'Dana is away');
     await press(d, 'Hand off to another trainer');
-    await press(dlg(host, 'Confirm the hand-off'), 'Confirm the hand-off');
+    await press(dlg(host, 'Confirm the Hand-Off'), 'Confirm the hand-off');
     await flush();
     const f = dlg(host, 'Session handed to Eli Trainer');
     expect(lines(f)[1]).toBe('With Eli Trainer');
@@ -160,7 +160,7 @@ describe('the summary window after an action', () => {
     const pane = await openA1(host);
     await click(must(buttonByLabel(pane, 'Change duration'), 'Change duration'));
     await flush();
-    const d = dlg(host, 'Change duration');
+    const d = dlg(host, 'Change Duration');
     await click(must(d.querySelector('button[aria-label="Add 15 minutes"]'), 'plus'));
     await typeText(d.querySelector('textarea'), 'Longer');
     await press(d, 'Confirm the change');
@@ -180,7 +180,7 @@ describe('the summary window after an action', () => {
     const pane = await openA1(host);
     await press(pane, 'Cancel appointment');
     await flush();
-    const d = dlg(host, 'Cancel appointment');
+    const d = dlg(host, 'Cancel Appointment');
     await typeText(d.querySelector('textarea'), 'Ill');
     await press(d, 'Confirm cancellation');
     await flush();
@@ -201,7 +201,7 @@ describe('the summary window after an action', () => {
     await flush();
     await chooseTypeAndStaff(host, 'T1', 'S1');
     await pickMember(host);
-    const form = dlg(host, 'Book an appointment');
+    const form = dlg(host, 'Book an Appointment');
     await click(must(form.querySelector('[data-time]'), 'a free time'));
     await press(form, 'Confirm booking');
     await flush();
@@ -216,12 +216,12 @@ describe('the summary window after an action', () => {
     const host = mountCalendar();
     await flush();
     await press(host, 'New appointment');
-    const form = dlg(host, 'Book an appointment');
+    const form = dlg(host, 'Book an Appointment');
     await chooseTypeAndStaff(host, 'T2', 'C1');
     await pickMember(host);
     await press(form, 'Choose a consultant');
     await flush();
-    const d = dlg(host, 'Choose a consultant'); // a first assignment (issue 48)
+    const d = dlg(host, 'Choose a Consultant'); // a first assignment (issue 48)
     await click(must(d.querySelector('[data-consultant="C1"]'), 'consultant chip'));
     await typeText(d.querySelector('textarea'), 'New plan');
     await press(d, 'Confirm the change');
@@ -239,7 +239,7 @@ describe('the summary window after an action', () => {
     const pane = await openA1(host);
     await click(must(pane.querySelector('[data-testid="colour-open"]'), 'colour row'));
     await flush();
-    await click(must(dlg(host, 'Appointment colour').querySelector('[data-colour="teal"]'), 'teal'));
+    await click(must(dlg(host, 'Appointment Colour').querySelector('[data-colour="teal"]'), 'teal'));
     await flush();
     expect(anyFeedback(host)).toBeNull();
   });
@@ -256,7 +256,7 @@ describe('closing the window', () => {
     const pane = await openA1(host);
     await press(pane, 'Cancel appointment');
     await flush();
-    const d = dlg(host, 'Cancel appointment');
+    const d = dlg(host, 'Cancel Appointment');
     await typeText(d.querySelector('textarea'), 'Ill');
     await press(d, 'Confirm cancellation');
     await flush();

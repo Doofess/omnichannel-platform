@@ -100,7 +100,7 @@ export const must = <T extends Element>(el: T | null | undefined, what: string):
   return el!;
 };
 
-export const dialogOf = (host: ParentNode, title = 'Book an appointment') =>
+export const dialogOf = (host: ParentNode, title = 'Book an Appointment') =>
   host.querySelector<HTMLDialogElement>(`dialog[aria-label="${title}"]`);
 
 /** A primary click at `y` px from the top of a day column (the jsdom rect starts at 0). */
@@ -125,7 +125,7 @@ export async function selectOption(select: HTMLSelectElement, value: string) {
 }
 
 /** Picks the type and then the staff member in the open booking dialog (a lone staff member needs no pick). */
-export async function chooseTypeAndStaff(host: ParentNode, typeId: string, staffId?: string, title = 'Book an appointment') {
+export async function chooseTypeAndStaff(host: ParentNode, typeId: string, staffId?: string, title = 'Book an Appointment') {
   const d = must(dialogOf(host, title), 'book dialog');
   await selectOption(must(d.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type select'), typeId);
   const staff = d.querySelector<HTMLSelectElement>('[data-testid="book-staff"]');

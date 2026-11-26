@@ -12,7 +12,7 @@ import dev.omni.pilot.ui.MutedText
 private val REASSIGN_TEXT = AssignText(
     prefix = "reassign",
     chipPrefix = "trainer",
-    title = K.REASSIGN_ACTION,
+    title = K.REASSIGN_TITLE,
     choose = K.REASSIGN_CHOOSE,
     pickRequired = K.REASSIGN_PICK_REQUIRED,
     none = K.REASSIGN_NONE,

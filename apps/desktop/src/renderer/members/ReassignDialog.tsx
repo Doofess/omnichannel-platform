@@ -77,7 +77,7 @@ export function ReassignDialog({ branchId, role, member, onConflict, onDone, onC
   return (
     <Dialog
       open
-      title={t('reassign.action')}
+      title={t('reassign.title')}
       onClose={close}
       closeDisabled={pending}
       actions={

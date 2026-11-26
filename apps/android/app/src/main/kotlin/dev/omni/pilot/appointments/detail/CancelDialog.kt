@@ -49,7 +49,7 @@ fun CancelDialog(
 ) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
-    OmniDialog(title = str(K.APPOINTMENTS_CANCEL_ACTION), onDismiss = onDismiss, testTag = "cancel-dialog") {
+    OmniDialog(title = str(K.APPOINTMENTS_CANCEL_TITLE), onDismiss = onDismiss, testTag = "cancel-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             form.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("cancel-error")) }
             OmniTextField(

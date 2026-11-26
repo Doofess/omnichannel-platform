@@ -279,7 +279,7 @@ describe('location dialog', () => {
     expect(input(host, 'Latitude').value).toBe('32.0718');
     await click(buttonByText(host, 'Remove pin'));
     expect(callsOf(call, 'saveBranchLocation')).toHaveLength(0);
-    const confirm = host.querySelector('dialog[aria-label="Remove pin"]')!;
+    const confirm = host.querySelector('dialog[aria-label="Remove Pin"]')!;
     await click(buttonByText(confirm, 'Remove pin'));
     await flush();
     expect(callsOf(call, 'saveBranchLocation')[0]).toEqual([

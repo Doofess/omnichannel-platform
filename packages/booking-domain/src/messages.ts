@@ -248,7 +248,7 @@ const SKIP_REASON_EN: Record<StandingSkipReason, string> = {
   OUTSIDE_AVAILABILITY: "that time isn't in this week's availability",
   NO_CREDIT: 'no sessions left on the package',
   PACKAGE_EXPIRED: 'the package has expired',
-  POLICY_UNRESOLVED: 'the package needs a check at the front desk',
+  POLICY_UNRESOLVED: 'the package needs a check at reception',
   MEMBER_OVERLAP: 'the trainee already has a booking then',
   SLOT_UNAVAILABLE: 'that time is already taken',
   MEMBER_INACTIVE: "the membership isn't active",
@@ -257,7 +257,7 @@ const SKIP_REASON_EN: Record<StandingSkipReason, string> = {
   INVALID_LOCAL_TIME: 'the clocks change at that time',
 };
 
-const workoutsEn = (n: number) => (n === 0 ? 'no workouts' : n === 1 ? '1 workout' : `${n} workouts`);
+const workoutsEn = (n: number) => (n === 0 ? 'no sessions' : n === 1 ? '1 session' : `${n} sessions`);
 const leftHe = (n: number) => (n === 0 ? 'לא נשארו אימונים' : n === 1 ? 'נשאר אימון אחד' : `נשארו ${n} אימונים`);
 
 type Kind = { appointment_kind: AppointmentKind };
@@ -266,8 +266,8 @@ const meeting = (a: Kind) => a.appointment_kind === 'consultant_meeting';
 const noun = (a: Kind) => (meeting(a) ? 'פגישה' : 'אימון');
 const the = (a: Kind) => `ה${noun(a)}`;
 const fem = (a: Kind, ending: string) => (meeting(a) ? ending : '');
-const nounEn = (a: Kind) => (meeting(a) ? 'meeting' : 'workout');
-const capEn = (a: Kind) => (meeting(a) ? 'Meeting' : 'Workout');
+const nounEn = (a: Kind) => (meeting(a) ? 'meeting' : 'session');
+const capEn = (a: Kind) => (meeting(a) ? 'Meeting' : 'Session');
 
 const OTHER_TRAINER_HE: Record<Form, string> = {
   masculine: 'למאמן אחר',
@@ -282,10 +282,10 @@ const CREDIT_HE: Record<CreditOutcome, string> = {
   none: '',
 };
 const CREDIT_EN: Record<CreditOutcome, string> = {
-  returned: ' The workout was returned to your package.',
-  kept: ' The workout was not returned to your package.',
+  returned: ' The session credit was returned to your package.',
+  kept: ' The session credit was not returned to your package.',
   override_reversed:
-    ' It had been booked as an exception; the exception was reversed and no workout was returned to your package.',
+    ' It had been booked as an exception; the exception was reversed and no session credit was returned to your package.',
   none: '',
 };
 // A counselling meeting spends a counselling session (plan 21): the same three outcomes, in the meeting's words.
@@ -355,7 +355,7 @@ const STAY_HE = 'אימונים שכבר נקבעו איתך נשארים עד �
 const STAY_MEETINGS_HE = 'פגישות שכבר נקבעו איתך נשארות עד שישונו.';
 
 const REQUEST_KIND_HE: Record<CreditRequestKind, string> = { free_workout: 'אימון מתנה', no_charge_cancel: 'החזרת אימון שבוטל' };
-const REQUEST_KIND_EN: Record<CreditRequestKind, string> = { free_workout: 'free workout', no_charge_cancel: 'workout return' };
+const REQUEST_KIND_EN: Record<CreditRequestKind, string> = { free_workout: 'free session', no_charge_cancel: 'session credit return' };
 /** The decider's note as a closing sentence, nothing when there is none. */
 const noteHe = (n: string | null) => (n === null || n.trim() === '' ? '' : ` הערה: ${n.trim()}`);
 const noteEn = (n: string | null) => (n === null || n.trim() === '' ? '' : ` Note: ${n.trim()}`);
@@ -369,7 +369,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `קבענו לך ${noun(a)} עם ${a.provider_name} ב-${dtHe(a.starts_at)}.`,
     })),
     en: (a) => ({
-      title: `${capEn(a)} booked`,
+      title: `${capEn(a)} Booked`,
       body: `A ${nounEn(a)} with ${a.provider_name} was booked for you on ${dtEn(a.starts_at)}.`,
     }),
   },
@@ -382,7 +382,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       feminine: (a) => ({ title: 'אימון חדש נקבע', body: `${a.member_name} קבעה אימון ב-${dtHe(a.starts_at)}.` }),
       slash: (a) => ({ title: 'אימון חדש נקבע', body: `${a.member_name} קבע/ה אימון ב-${dtHe(a.starts_at)}.` }),
     },
-    en: (a) => ({ title: 'New workout booked', body: `${a.member_name} booked a workout on ${dtEn(a.starts_at)}.` }),
+    en: (a) => ({ title: 'New Session Booked', body: `${a.member_name} booked a session on ${dtEn(a.starts_at)}.` }),
   },
 
   appointment_moved: {
@@ -406,8 +406,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `האימון של ${a.member_name} ב-${dtHe(a.starts_at)} הועבר אליך מ${a.other_trainer_name}.`,
     })),
     en: (a) => ({
-      title: 'Workout handed over to you',
-      body: `${a.member_name}'s workout on ${dtEn(a.starts_at)} was handed over to you by ${a.other_trainer_name}.`,
+      title: 'Session Handed Over to You',
+      body: `${a.member_name}'s session on ${dtEn(a.starts_at)} was handed over to you by ${a.other_trainer_name}.`,
     }),
   },
 
@@ -419,8 +419,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `האימון של ${a.member_name} ב-${dtHe(a.starts_at)} הועבר ל${a.other_trainer_name}.`,
     })),
     en: (a) => ({
-      title: 'Workout handed over',
-      body: `${a.member_name}'s workout on ${dtEn(a.starts_at)} was handed over to ${a.other_trainer_name}.`,
+      title: 'Session Handed Over',
+      body: `${a.member_name}'s session on ${dtEn(a.starts_at)} was handed over to ${a.other_trainer_name}.`,
     }),
   },
 
@@ -437,7 +437,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `משך ${the(a)} עם ${a.provider_name} ב-${dtHe(a.starts_at)} עודכן ל-${a.duration_minutes} דקות.`,
     })),
     en: (a) => ({
-      title: `${capEn(a)} length changed`,
+      title: `${capEn(a)} Length Changed`,
       body: `Your ${nounEn(a)} with ${a.provider_name} on ${dtEn(a.starts_at)} is now ${a.duration_minutes} minutes.`,
     }),
   },
@@ -455,7 +455,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `${the(a)} עם ${a.provider_name} ב-${dtHe(a.starts_at)} בוטל${fem(a, 'ה')}.${creditHe(a)}`,
     })),
     en: (a) => ({
-      title: `${capEn(a)} cancelled`,
+      title: `${capEn(a)} Cancelled`,
       body: `Your ${nounEn(a)} with ${a.provider_name} on ${dtEn(a.starts_at)} was cancelled.${creditEn(a)}`,
     }),
   },
@@ -469,7 +469,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'נשאר לך אימון אחד', body: `${leftHe(a.usable)} בחבילה. כדאי שתחדש/י אותה בקרוב.` }),
     },
     en: (a) => ({
-      title: 'One workout left',
+      title: 'One Session Left',
       body: `You have ${workoutsEn(a.usable)} left in your package. Consider renewing it soon.`,
     }),
   },
@@ -483,8 +483,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'האימונים בחבילה נגמרו', body: `${leftHe(a.usable)} בחבילה. כדי להמשיך להתאמן, פנה/י למזכירות.` }),
     },
     en: (a) => ({
-      title: 'No workouts left',
-      body: `You have ${workoutsEn(a.usable)} left in your package. Contact the front desk to renew it.`,
+      title: 'No Sessions Left',
+      body: `You have ${workoutsEn(a.usable)} left in your package. Contact reception to renew it.`,
     }),
   },
 
@@ -496,7 +496,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `${noun(a)} עם ${a.counterpart_name} ב-${dtHe(a.starts_at)}. נתראה!`,
     })),
     en: (a) => ({
-      title: `${capEn(a)} reminder`,
+      title: `${capEn(a)} Reminder`,
       body: `${capEn(a)} with ${a.counterpart_name} on ${dtEn(a.starts_at)}. See you there!`,
     }),
   },
@@ -542,8 +542,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       }),
     },
     en: (a) => ({
-      title: 'New availability',
-      body: `${a.trainer_name} has new availability starting ${D(a.period_start)}. You can book a workout now.`,
+      title: 'New Availability',
+      body: `${a.trainer_name} has new availability starting ${D(a.period_start)}. You can book a session now.`,
     }),
   },
 
@@ -556,7 +556,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'פורסמה זמינות חדשה', body: `פורסמה זמינות חדשה אצל ${a.consultant_name} החל מ-${D(a.period_start)}. קבע/י פגישות כבר עכשיו.` }),
     },
     en: (a) => ({
-      title: 'New availability published',
+      title: 'New Availability Published',
       body: `${a.consultant_name} has new availability starting ${D(a.period_start)}. Bookings can be made now.`,
     }),
   },
@@ -584,7 +584,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'אימון קבוע לא נקבע', body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} לא נקבע: ${SKIP_REASON_HE[a.reason]}. קבע/י מועד אחר דרך הזמינות.` }),
     },
     en: (a) => ({
-      title: 'Standing session not booked',
+      title: 'Standing Session Not Booked',
       body: `${a.member_name}'s session on ${dayEn(a.starts_at)} ${D(a.starts_at)} at ${T(a.starts_at)} wasn't booked: ${SKIP_REASON_EN[a.reason]}. You can book another time from your availability.`,
     }),
   },
@@ -598,7 +598,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'אימון קבוע מחוץ לשעות הפעילות', body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום. הזז/י או בטל/י אותו.` }),
     },
     en: (a) => ({
-      title: 'Standing session outside opening hours',
+      title: 'Standing Session Outside Opening Hours',
       body: `${a.member_name}'s session on ${dayEn(a.starts_at)} ${D(a.starts_at)} at ${T(a.starts_at)} is now outside the gym's hours. It's still booked; move or cancel it.`,
     }),
   },
@@ -611,7 +611,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       feminine: (a) => ({ title: 'מתאמנת חדשה', body: `${a.member_name} שובצה אליך לאימונים אישיים.` }),
       slash: (a) => ({ title: 'מתאמן/ת חדש/ה', body: `${a.member_name} שובץ/ה אליך לאימונים אישיים.` }),
     },
-    en: (a) => ({ title: 'New trainee', body: `${a.member_name} is now assigned to you for personal training.` }),
+    en: (a) => ({ title: 'New Trainee', body: `${a.member_name} is now assigned to you for personal training.` }),
   },
 
   trainee_reassigned_from_you: {
@@ -623,7 +623,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'שינוי מאמן', body: `${a.member_name} עבר/ה להתאמן אצל ${a.new_trainer_name}. ${STAY_HE}` }),
     },
     en: (a) => ({
-      title: 'Trainee reassigned',
+      title: 'Trainee Reassigned',
       body: `${a.member_name} now trains with ${a.new_trainer_name}. Sessions already booked with you stay until changed.`,
     }),
   },
@@ -637,8 +637,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'נקבע אימון זוגי', body: `${a.partner_name} קבע/ה אימון זוגי ב-${dtHe(a.starts_at)}.` }),
     },
     en: (a) => ({
-      title: 'Couples workout booked',
-      body: `${a.partner_name} booked a couples workout for you both on ${dtEn(a.starts_at)}.`,
+      title: 'Couples Session Booked',
+      body: `${a.partner_name} booked a couples session for you both on ${dtEn(a.starts_at)}.`,
     }),
   },
 
@@ -662,11 +662,11 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
     en: (a) =>
       a.usable === 0
         ? {
-            title: 'No couples workouts left',
-            body: `You have ${workoutsEn(a.usable)} left in your couples package. Contact the front desk to renew it.`,
+            title: 'No Couples Sessions Left',
+            body: `You have ${workoutsEn(a.usable)} left in your couples package. Contact reception to renew it.`,
           }
         : {
-            title: 'One couples workout left',
+            title: 'One Couples Session Left',
             body: `You have ${workoutsEn(a.usable)} left in your couples package. Consider renewing it soon.`,
           },
   },
@@ -690,11 +690,11 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
     en: (a) =>
       a.usable === 0
         ? {
-            title: 'No counselling sessions left',
+            title: 'No Counselling Sessions Left',
             body: 'You have no fitness counselling sessions left in your counselling package. Contact reception to renew it.',
           }
         : {
-            title: 'One counselling session left',
+            title: 'One Counselling Session Left',
             body: 'You have 1 fitness counselling session left in your counselling package. Consider renewing it soon.',
           },
   },
@@ -708,7 +708,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'שיוך חדש לייעוץ כושר', body: `${a.member_name} שובץ/ה אליך לייעוץ כושר.` }),
     },
     en: (a) => ({
-      title: 'New counselling member',
+      title: 'New Counselling Member',
       body: `${a.member_name} is now assigned to you for fitness counselling.`,
     }),
   },
@@ -722,7 +722,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'שינוי יועץ', body: `${a.member_name} עבר/ה ליועץ קבוע אחר. ${STAY_MEETINGS_HE}` }),
     },
     en: (a) => ({
-      title: 'Consultant changed',
+      title: 'Consultant Changed',
       body: `${a.member_name} now has another regular consultant. Meetings already booked with you stay until changed.`,
     }),
   },
@@ -735,8 +735,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `הצוות ביקש לקשר אותך עם ${a.partner_name} לאימוני זוגות.`,
     })),
     en: (a) => ({
-      title: 'Couples link request',
-      body: `The staff asked to link you with ${a.partner_name} for couples workouts.`,
+      title: 'Couples Link Request',
+      body: `The staff asked to link you with ${a.partner_name} for couples sessions.`,
     }),
   },
 
@@ -749,8 +749,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'בקשת הקישור נדחתה', body: `${a.member_name} דחה/תה את בקשת הקישור לאימוני זוגות.` }),
     },
     en: (a) => ({
-      title: 'Link request declined',
-      body: `${a.member_name} declined the request to link for couples workouts.`,
+      title: 'Link Request Declined',
+      body: `${a.member_name} declined the request to link for couples sessions.`,
     }),
   },
 
@@ -763,8 +763,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'הקישור אושר', body: `הקישור עם ${a.partner_name} לאימוני זוגות אושר. קבע/י אימוני זוגות כבר עכשיו.` }),
     },
     en: (a) => ({
-      title: 'Link confirmed',
-      body: `Your link with ${a.partner_name} for couples workouts is confirmed. Couples workouts can be booked now.`,
+      title: 'Link Confirmed',
+      body: `Your link with ${a.partner_name} for couples sessions is confirmed. Couples sessions can be booked now.`,
     }),
   },
 
@@ -776,8 +776,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `שני הצדדים אישרו, והקישור בין ${a.member_a_name} ל-${a.member_b_name} לאימוני זוגות הושלם.`,
     })),
     en: (a) => ({
-      title: 'Link completed',
-      body: `Both members confirmed. ${a.member_a_name} and ${a.member_b_name} are now linked for couples workouts.`,
+      title: 'Link Completed',
+      body: `Both members confirmed. ${a.member_a_name} and ${a.member_b_name} are now linked for couples sessions.`,
     }),
   },
 
@@ -790,8 +790,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'בקשה לאימון מתנה', body: `התקבלה בקשה מ${a.requester_name} לאימון מתנה עבור ${a.member_name}. אשר/י או דחה/י.` }),
     },
     en: (a) => ({
-      title: 'Free workout request',
-      body: `${a.requester_name} asked for a free workout for ${a.member_name}. You can approve or reject it.`,
+      title: 'Free Session Request',
+      body: `${a.requester_name} asked for a free session for ${a.member_name}. You can approve or reject it.`,
     }),
   },
 
@@ -804,8 +804,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       slash: (a) => ({ title: 'בקשה להחזרת אימון', body: `התקבלה בקשה מ${a.requester_name} להחזיר את האימון של ${a.member_name} ב-${dtHe(a.starts_at)}, שבוטל בלי להחזיר אותו. אשר/י או דחה/י.` }),
     },
     en: (a) => ({
-      title: 'Workout return request',
-      body: `${a.requester_name} asked to return ${a.member_name}'s workout on ${dtEn(a.starts_at)}, which was cancelled without returning it. You can approve or reject it.`,
+      title: 'Session Credit Return Request',
+      body: `${a.requester_name} asked to return the credit for ${a.member_name}'s session on ${dtEn(a.starts_at)}, which was cancelled without returning it. You can approve or reject it.`,
     }),
   },
 
@@ -817,7 +817,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `הבקשה ל${REQUEST_KIND_HE[a.request_kind]} עבור ${a.member_name} אושרה.${noteHe(a.note)}`,
     })),
     en: (a) => ({
-      title: 'Request approved',
+      title: 'Request Approved',
       body: `Your ${REQUEST_KIND_EN[a.request_kind]} request for ${a.member_name} was approved.${noteEn(a.note)}`,
     }),
   },
@@ -830,7 +830,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `הבקשה ל${REQUEST_KIND_HE[a.request_kind]} עבור ${a.member_name} נדחתה.${noteHe(a.note)}`,
     })),
     en: (a) => ({
-      title: 'Request rejected',
+      title: 'Request Rejected',
       body: `Your ${REQUEST_KIND_EN[a.request_kind]} request for ${a.member_name} was rejected.${noteEn(a.note)}`,
     }),
   },
@@ -845,7 +845,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `נקבע לך סיור ב-${dtHe(a.starts_at)}. נקבע על ידי ${a.actor_name}.`,
     })),
     en: (a) => ({
-      title: 'Tour booked for you',
+      title: 'Tour Booked for You',
       body: `A tour was booked for you on ${dtEn(a.starts_at)}. Booked by ${a.actor_name}.`,
     }),
   },
@@ -884,7 +884,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<BaseTemplateArgs[K]> } = {
       body: `הסיור ב-${dtHe(a.starts_at)} כבר לא אצלך. הועבר על ידי ${a.actor_name}.`,
     })),
     en: (a) => ({
-      title: 'Tour taken from you',
+      title: 'Tour Taken from You',
       body: `Your tour on ${dtEn(a.starts_at)} was given to another staff member. Changed by ${a.actor_name}.`,
     }),
   },

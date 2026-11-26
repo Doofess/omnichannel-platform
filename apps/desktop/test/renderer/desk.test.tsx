@@ -123,7 +123,7 @@ describe("today's list", () => {
     const { host, call } = mount({ calendar: () => [a, b] });
     await flush();
     expect(callsOf(call, 'calendar')[0]).toEqual(['calendar', 'b1', 'receptionist', dayRange(todayLocal())]);
-    expect(host.textContent).toContain('Today at the branch');
+    expect(host.textContent).toContain('Today at the Branch');
     const rows = [...host.querySelectorAll('[data-testid^="desk-appt-"]')].map((r) => r.textContent ?? '');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toContain('09:00–10:00');

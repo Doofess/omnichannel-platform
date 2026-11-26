@@ -65,7 +65,7 @@ describe('the new appointment dialog', () => {
     await selectOption(must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'tour');
     await flush();
     expect(dialogOf(host)).toBeNull();
-    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    const tour = must(dialogOf(host, 'New Tour'), 'tour dialog');
     expect(host.querySelectorAll('dialog')).toHaveLength(1);
     expect(must(tour.querySelector<HTMLInputElement>('input[type="date"]'), 'date').value).toBe('2026-10-26');
     expect(must(tour.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type').value).toBe('tour');
@@ -78,7 +78,7 @@ describe('the new appointment dialog', () => {
     await chooseTypeAndStaff(host, 'T1', 'S1');
     await selectOption(must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'tour');
     await flush();
-    expectNotStarred(must(must(dialogOf(host, 'New tour'), 'tour dialog').querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'));
+    expectNotStarred(must(must(dialogOf(host, 'New Tour'), 'tour dialog').querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'));
   });
 
   it('choosing_a_session_in_the_tour_form_shows_the_booking_form_on_it', async () => {
@@ -88,7 +88,7 @@ describe('the new appointment dialog', () => {
     await flush();
     await selectOption(must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'T3');
     await flush();
-    expect(dialogOf(host, 'New tour')).toBeNull();
+    expect(dialogOf(host, 'New Tour')).toBeNull();
     const book = must(dialogOf(host), 'book dialog');
     expect(host.querySelectorAll('dialog')).toHaveLength(1);
     expect(must(book.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type').value).toBe('T3');
@@ -106,7 +106,7 @@ describe('the new appointment dialog', () => {
     await flush();
     await pick('tour');
     await flush();
-    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    const tour = must(dialogOf(host, 'New Tour'), 'tour dialog');
     expect(host.querySelectorAll('dialog')).toHaveLength(1);
     tour.dispatchEvent(new Event('close'));
     await flush();
@@ -118,7 +118,7 @@ describe('the new appointment dialog', () => {
     const { host } = mountDialog({ role: 'manager', start: 'tour', tourGiverId: 'R1' });
     await flush();
     await flush();
-    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    const tour = must(dialogOf(host, 'New Tour'), 'tour dialog');
     expect(must(tour.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type').value).toBe('tour');
     expect(must(tour.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver').value).toBe('R1');
   });
@@ -172,7 +172,7 @@ describe('the new appointment dialog', () => {
     await flush();
     await selectOption(must(host.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'tour');
     await flush();
-    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    const tour = must(dialogOf(host, 'New Tour'), 'tour dialog');
     // The list the booking form read is handed over: the type field is a select at once, with no second read.
     expect(must(tour.querySelector('[data-testid="book-type"]'), 'type field').tagName).toBe('SELECT');
     expect(types).toHaveBeenCalledTimes(1);
@@ -183,7 +183,7 @@ describe('the new appointment dialog', () => {
     const { host } = mountDialog({ role: 'manager', start: 'tour' });
     await flush();
     await flush();
-    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    const tour = must(dialogOf(host, 'New Tour'), 'tour dialog');
     expect(tour.querySelector('[role="alert"]')).not.toBeNull();
     const book = must([...tour.querySelectorAll('button')].find((b) => b.textContent === 'Book tour'), 'book button');
     expect(book.disabled).toBe(true);
@@ -194,7 +194,7 @@ describe('the new appointment dialog', () => {
     const { host } = mountDialog({ role: 'manager', start: 'tour' });
     await flush();
     await flush();
-    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    const tour = must(dialogOf(host, 'New Tour'), 'tour dialog');
     // The field Book waits for is on show, empty and disabled, as on the phone: not a form with nothing missing.
     const giver = must(tour.querySelector<HTMLSelectElement>('[data-testid="tour-giver"]'), 'giver');
     expect(giver.disabled).toBe(true);
@@ -208,7 +208,7 @@ describe('the new appointment dialog', () => {
     const { host } = mountDialog({ start: 'tour' });
     await flush();
     await flush();
-    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    const tour = must(dialogOf(host, 'New Tour'), 'tour dialog');
     const date = must(tour.querySelector<HTMLInputElement>('input[type="date"]'), 'date');
     // React tracks the input's value: set it through the native setter, then tell React.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(date, '');
@@ -226,7 +226,7 @@ describe('the new appointment dialog', () => {
     const { host } = mountDialog({ start: 'tour' });
     await flush();
     await flush();
-    const tour = must(dialogOf(host, 'New tour'), 'tour dialog');
+    const tour = must(dialogOf(host, 'New Tour'), 'tour dialog');
     const field = must(tour.querySelector('[data-testid="book-type"]'), 'type field');
     expect(field.tagName).not.toBe('SELECT');
     expect(field.textContent).toBe('Tour');

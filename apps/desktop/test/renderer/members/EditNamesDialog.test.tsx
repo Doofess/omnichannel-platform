@@ -184,7 +184,7 @@ describe('the details dialog on the member page (D467)', () => {
     await click(id(host, 'member-edit-names'));
     await flush();
     const d = dlg(host);
-    expect(d.getAttribute('aria-label')).toContain('details');
+    expect(d.getAttribute('aria-label')).toContain('Details');
     expect(id(d, 'edit-details-gender-female')!.getAttribute('aria-pressed')).toBe('true');
     expect((id(d, 'edit-details-birth-date') as HTMLInputElement).value).toBe('2000-06-15');
     expect(d.querySelector('input[type="email"], [data-testid*="email"]')).toBeNull();

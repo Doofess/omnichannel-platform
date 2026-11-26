@@ -199,7 +199,7 @@ private fun CancelWindow(vm: TourDetailViewModel, t: Tour, form: TourCancelForm)
 private fun EditWindow(vm: TourDetailViewModel, form: TourEditForm) {
     val ctx = LocalStrings.current
     val scope = rememberCoroutineScope()
-    OmniDialog(title = str(K.TOURS_EDIT), onDismiss = vm::closeEdit, dismissEnabled = !form.busy, testTag = "tour-edit-dialog") {
+    OmniDialog(title = str(K.TOURS_EDIT_TITLE), onDismiss = vm::closeEdit, dismissEnabled = !form.busy, testTag = "tour-edit-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (form.timeSaved) Banner(str(K.TOURS_EDIT_TIME_SAVED), modifier = Modifier.testTag("tour-edit-saved"))
             form.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-edit-error")) }

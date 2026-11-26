@@ -46,7 +46,7 @@ fun ExtendExpiryDialog(model: ExtendExpiryModel, onDone: () -> Unit, onDismiss: 
         }
     }
     LaunchedEffect(s.error) { if (s.error != null) bannerAt.reveal() }
-    OmniDialog(title = str(K.PACKAGES_EXTEND), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "extend-dialog") {
+    OmniDialog(title = str(K.PACKAGES_EXTEND_TITLE), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "extend-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.let {
                 Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("extend-error"))

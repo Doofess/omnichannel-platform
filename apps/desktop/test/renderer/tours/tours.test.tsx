@@ -438,7 +438,7 @@ describe('the tour detail', () => {
     expect(p.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(p.querySelector('svg[data-icon="pencil-simple"]')).not.toBeNull();
     await openEdit(pane());
-    expect(dialog()?.getAttribute('aria-label')).toBe('Edit tour');
+    expect(dialog()?.getAttribute('aria-label')).toBe('Edit Tour');
     expect(dialog()?.querySelector('input[data-tour-name]')).not.toBeNull();
     expect(dialog()?.querySelector('input[type="time"]')).not.toBeNull();
   });

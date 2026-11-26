@@ -82,7 +82,7 @@ function ExtendForm({ branchId, role, memberId, pkg, onConflict, onDone, onClose
   return (
     <Dialog
       open
-      title={t('packages.extend')}
+      title={t('packages.extendTitle')}
       onClose={close}
       closeDisabled={pending}
       actions={

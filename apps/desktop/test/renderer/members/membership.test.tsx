@@ -107,7 +107,7 @@ describe('the membership section', () => {
 describe('activity', () => {
   it('sends the opposite of the current state with the version and the trimmed reason; a blank reason sends nothing', async () => {
     const { host, call } = mount('manager', { version: 7 }, { setMemberActivity: () => member({ id: 'M1', active: false }) });
-    const d = await open(host, 'Deactivate membership', 'Deactivate the membership of Dana Levi');
+    const d = await open(host, 'Deactivate membership', 'Deactivate the Membership of Dana Levi');
     await press(d, 'Confirm');
     expect(d.textContent).toContain('Please write a reason');
     expect(calls(call, 'setMemberActivity')).toHaveLength(0);
@@ -126,7 +126,7 @@ describe('activity', () => {
 
   it('an inactive member is activated', async () => {
     const { host, call } = mount('manager', { active: false }, { setMemberActivity: () => member({ id: 'M1' }) });
-    const d = await open(host, 'Activate membership', 'Activate the membership of Dana Levi');
+    const d = await open(host, 'Activate membership', 'Activate the Membership of Dana Levi');
     await typeArea(d.querySelector('textarea'), 'rejoined');
     await press(d, 'Confirm');
     await flush();
@@ -139,7 +139,7 @@ describe('activity', () => {
     const { host, call, setLive } = mount('manager', { version: 7 }, {
       setMemberActivity: () => (++n === 1 ? conflict : member({ id: 'M1', active: false })),
     });
-    const d = await open(host, 'Deactivate membership', 'Deactivate the membership of Dana Levi');
+    const d = await open(host, 'Deactivate membership', 'Deactivate the Membership of Dana Levi');
     await typeArea(d.querySelector('textarea'), 'keep me');
     setLive({ version: 8 });
     await press(d, 'Confirm');
@@ -158,12 +158,12 @@ describe('activity', () => {
     const { host, call, setLive } = mount('manager', { version: 7 }, {
       setMemberActivity: () => (++n === 1 ? conflict : member({ id: 'M1', active: false })),
     });
-    const d = await open(host, 'Deactivate membership', 'Deactivate the membership of Dana Levi');
+    const d = await open(host, 'Deactivate membership', 'Deactivate the Membership of Dana Levi');
     await typeArea(d.querySelector('textarea'), 'left the gym');
     setLive({ version: 8, active: false });
     await press(d, 'Confirm');
     await flush();
-    expect(d.textContent).toContain('Deactivate the membership of Dana Levi');
+    expect(d.textContent).toContain('Deactivate the Membership of Dana Levi');
     await press(d, 'Confirm');
     await flush();
     expect(calls(call, 'setMemberActivity')[1]![3]).toEqual({ active: false, expected_version: 8, reason: 'left the gym' });
@@ -173,7 +173,7 @@ describe('activity', () => {
 
   it('a VERSION_CONFLICT also reads the list again', async () => {
     const { host, call, setLive } = mount('manager', { version: 7 }, { setMemberActivity: () => conflict });
-    const d = await open(host, 'Deactivate membership', 'Deactivate the membership of Dana Levi');
+    const d = await open(host, 'Deactivate membership', 'Deactivate the Membership of Dana Levi');
     await typeArea(d.querySelector('textarea'), 'x');
     const before = calls(call, 'members').length;
     setLive({ version: 8 });
@@ -191,7 +191,7 @@ describe('activity', () => {
         return member({ id: 'M1', active: false });
       },
     });
-    const d = await open(host, 'Deactivate membership', 'Deactivate the membership of Dana Levi');
+    const d = await open(host, 'Deactivate membership', 'Deactivate the Membership of Dana Levi');
     await typeArea(d.querySelector('textarea'), 'once');
     const confirm = must(buttonByText(d, 'Confirm'), 'confirm');
     await click(confirm);
@@ -206,7 +206,7 @@ describe('activity', () => {
 describe('membership expiry', () => {
   it('opens on today plus one month when there is none and sends the date', async () => {
     const { host, call } = mount('manager', { version: 4 }, { setMembershipExpiry: () => member({ id: 'M1' }) });
-    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    const d = await open(host, 'Membership expiry', 'Membership Expiry of Dana Levi');
     expect(field(d, 'Valid until').value).toBe('2026-12-05');
     await press(d, 'Confirm');
     expect(d.textContent).toContain('Please write a reason');
@@ -225,7 +225,7 @@ describe('membership expiry', () => {
 
   it('opens on the current expiry, and today is allowed but yesterday is not', async () => {
     const { host, call } = mount('manager', { membership_expires_on: '2027-01-10' }, { setMembershipExpiry: () => member({ id: 'M1' }) });
-    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    const d = await open(host, 'Membership expiry', 'Membership Expiry of Dana Levi');
     expect(field(d, 'Valid until').value).toBe('2027-01-10');
     await typeArea(d.querySelector('textarea'), 'x');
     await typeInto(field(d, 'Valid until'), '2026-11-04');
@@ -240,7 +240,7 @@ describe('membership expiry', () => {
 
   it('a press after midnight in Israel checks the date against the new day', async () => {
     const { host, call } = mount('manager', { membership_expires_on: '2026-11-05' }, { setMembershipExpiry: () => member({ id: 'M1' }) });
-    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    const d = await open(host, 'Membership expiry', 'Membership Expiry of Dana Levi');
     expect(field(d, 'Valid until').value).toBe('2026-11-05');
     await typeArea(d.querySelector('textarea'), 'x');
     // 22:30 UTC is 00:30 on 6 November in Israel; the dialog has not drawn again since.
@@ -253,13 +253,13 @@ describe('membership expiry', () => {
 
   it('a current expiry that has passed opens on today plus one month', async () => {
     const { host } = mount('manager', { membership_expires_on: '2026-10-01' }, { setMembershipExpiry: () => member({ id: 'M1' }) });
-    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    const d = await open(host, 'Membership expiry', 'Membership Expiry of Dana Levi');
     expect(field(d, 'Valid until').value).toBe('2026-12-05');
   });
 
   it('no expiry sends expires_on null', async () => {
     const { host, call } = mount('manager', { membership_expires_on: '2027-01-10', version: 4 }, { setMembershipExpiry: () => member({ id: 'M1' }) });
-    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    const d = await open(host, 'Membership expiry', 'Membership Expiry of Dana Levi');
     await click(field(d, 'No expiry'));
     await typeArea(d.querySelector('textarea'), 'open ended');
     await press(d, 'Confirm');
@@ -270,7 +270,7 @@ describe('membership expiry', () => {
   it('a VERSION_CONFLICT keeps the input, reads again and resends under a new key', async () => {
     let n = 0;
     const { host, call, setLive } = mount('manager', { version: 4 }, { setMembershipExpiry: () => (++n === 1 ? conflict : member({ id: 'M1' })) });
-    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    const d = await open(host, 'Membership expiry', 'Membership Expiry of Dana Levi');
     await typeArea(d.querySelector('textarea'), 'keep me');
     setLive({ version: 5 });
     await press(d, 'Confirm');
@@ -292,7 +292,7 @@ describe('membership expiry', () => {
         return member({ id: 'M1' });
       },
     });
-    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    const d = await open(host, 'Membership expiry', 'Membership Expiry of Dana Levi');
     await typeArea(d.querySelector('textarea'), 'once');
     const confirm = must(buttonByText(d, 'Confirm'), 'confirm');
     await click(confirm);
@@ -305,7 +305,7 @@ describe('membership expiry', () => {
 });
 
 describe('client number', () => {
-  const OPEN = ['Correct client number', 'Correct the client number of Dana Levi'] as const;
+  const OPEN = ['Correct client number', 'Correct the Client Number of Dana Levi'] as const;
 
   it('sends client_number, the trimmed reason and expected_member_version', async () => {
     const { host, call } = mount('manager', { client_number: '12345', version: 6 }, { updateClientNumber: () => member({ id: 'M1' }) });
@@ -411,21 +411,21 @@ describe.each([
   {
     name: 'activity',
     method: 'setMemberActivity',
-    open: ['Deactivate membership', 'Deactivate the membership of Dana Levi'] as [string, string],
+    open: ['Deactivate membership', 'Deactivate the Membership of Dana Levi'] as [string, string],
     version: (b: Record<string, unknown>) => b.expected_version,
     fill: async (d: HTMLElement) => typeArea(d.querySelector('textarea'), 'keep me'),
   },
   {
     name: 'membership expiry',
     method: 'setMembershipExpiry',
-    open: ['Membership expiry', 'Membership expiry of Dana Levi'] as [string, string],
+    open: ['Membership expiry', 'Membership Expiry of Dana Levi'] as [string, string],
     version: (b: Record<string, unknown>) => b.expected_version,
     fill: async (d: HTMLElement) => typeArea(d.querySelector('textarea'), 'keep me'),
   },
   {
     name: 'client number',
     method: 'updateClientNumber',
-    open: ['Correct client number', 'Correct the client number of Dana Levi'] as [string, string],
+    open: ['Correct client number', 'Correct the Client Number of Dana Levi'] as [string, string],
     version: (b: Record<string, unknown>) => b.expected_member_version,
     fill: async (d: HTMLElement) => {
       await typeInto(field(d, 'New client number'), '54321');
@@ -522,20 +522,20 @@ describe('the status badge', () => {
 describe('required marks (D503)', () => {
   it('the activity dialog stars the reason', async () => {
     const { host } = mount('manager');
-    const d = await open(host, 'Deactivate membership', 'Deactivate the membership of Dana Levi');
+    const d = await open(host, 'Deactivate membership', 'Deactivate the Membership of Dana Levi');
     expectStarred(d.querySelector('textarea'));
   });
 
   it('the expiry dialog stars the reason, not the date', async () => {
     const { host } = mount('manager');
-    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    const d = await open(host, 'Membership expiry', 'Membership Expiry of Dana Levi');
     expectStarred(d.querySelector('textarea'));
     expectNotStarred(field(d, 'Valid until'));
   });
 
   it('the client number dialog stars the new number and the reason', async () => {
     const { host } = mount('manager', { client_number: '12345' });
-    const d = await open(host, 'Correct client number', 'Correct the client number of Dana Levi');
+    const d = await open(host, 'Correct client number', 'Correct the Client Number of Dana Levi');
     expectStarred(field(d, 'New client number'));
     expectStarred(d.querySelector('textarea'));
   });

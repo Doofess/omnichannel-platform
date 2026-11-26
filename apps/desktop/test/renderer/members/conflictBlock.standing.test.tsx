@@ -44,7 +44,7 @@ describe.each([
     name: 'stop',
     method: 'stopSeries',
     opener: 'Stop',
-    title: 'Stop a standing time',
+    title: 'Stop a Standing Time',
     confirm: 'Confirm the stop',
     done: () => ({ series: series('sr1', { state: 'stopped', version: 5 }), cancelled: [] }),
   },

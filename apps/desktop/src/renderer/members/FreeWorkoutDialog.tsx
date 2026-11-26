@@ -98,7 +98,7 @@ export function FreeWorkoutDialog({ branchId, role, member, mode, onDone, onConf
     <>
       <Dialog
         open
-        title={t(give ? 'free.give' : 'free.ask')}
+        title={t(give ? 'free.giveTitle' : 'free.askTitle')}
         onClose={close}
         closeDisabled={pending}
         actions={

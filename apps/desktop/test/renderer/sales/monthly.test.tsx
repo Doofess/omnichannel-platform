@@ -81,8 +81,8 @@ describe('page', () => {
   it('a receptionist opens on the price list with no Monthly totals tab and no totals call', async () => {
     const { host, call } = mountPage(RECEPTIONIST);
     await flush();
-    expect(buttonByText(host, 'Monthly totals')).toBeNull();
-    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Price list');
+    expect(buttonByText(host, 'Monthly Totals')).toBeNull();
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Price List');
     expect(calls(call, 'priceList')).toHaveLength(1);
     expect(calls(call, 'monthlyTotals')).toHaveLength(0);
   });
@@ -90,8 +90,8 @@ describe('page', () => {
   it('a manager opens on Monthly totals from the 1st of the month 11 months ago to today', async () => {
     const { host, call } = mountPage(MANAGER);
     await flush();
-    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Monthly totals');
-    expect(buttonByText(host, 'Price list')).not.toBeNull();
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Monthly Totals');
+    expect(buttonByText(host, 'Price List')).not.toBeNull();
     expect(calls(call, 'monthlyTotals')).toHaveLength(1);
     expect(queryOf(calls(call, 'monthlyTotals')[0]!)).toEqual({ from: '2025-12-01', to: '2026-11-10' });
     expect([...host.querySelectorAll<HTMLInputElement>('.sl-range input[type="date"]')].map((i) => i.value)).toEqual(['2025-12-01', '2026-11-10']);
@@ -272,7 +272,7 @@ describe('sidebar', () => {
     expect(nav(host)).toContain('Sales');
     await press(must(host.querySelector('nav'), 'nav'), 'Sales');
     await flushN(3);
-    expect(host.textContent).toContain('Monthly totals');
+    expect(host.textContent).toContain('Monthly Totals');
   });
 
   it('a receptionist sees Sales through price_list.read alone', async () => {

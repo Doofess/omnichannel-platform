@@ -58,7 +58,7 @@ async function openReassign(host: ParentNode) {
   await flush();
   await click(must(buttonByLabel(section(host, 'trainer'), 'Change trainer'), 'Change trainer'));
   await flush();
-  return dlg(host, 'Change trainer');
+  return dlg(host, 'Change Trainer');
 }
 
 describe('trainer reassignment', () => {
@@ -150,7 +150,7 @@ describe('trainer reassignment', () => {
     const before = calls(call, 'member').length;
     await press(d, 'Confirm the change');
     await flush();
-    expect(dialogOf(host, 'Change trainer')).toBeNull();
+    expect(dialogOf(host, 'Change Trainer')).toBeNull();
     expect(calls(call, 'member').length).toBeGreaterThan(before);
     dlg(host, 'Trainer changed to Eli Trainer');
   });
@@ -161,7 +161,7 @@ describe('consultant change', () => {
     await flush();
     await click(must(buttonByLabel(section(host, 'trainer'), 'Change assigned consultant'), 'Change assigned consultant'));
     await flush();
-    return dlg(host, 'Change assigned consultant');
+    return dlg(host, 'Change Assigned Consultant');
   }
 
   it('a receptionist changes the consultant with a reason, then the summary window shows and the page reloads', async () => {
@@ -181,7 +181,7 @@ describe('consultant change', () => {
       { consultant_staff_id: 'C9', expected_member_version: 3, reason: 'on leave' },
       'receptionist',
     ]);
-    expect(dialogOf(host, 'Change assigned consultant')).toBeNull();
+    expect(dialogOf(host, 'Change Assigned Consultant')).toBeNull();
     expect(calls(call, 'member').length).toBeGreaterThan(before);
     dlg(host, 'Assigned consultant changed to Eli C');
   });
@@ -220,7 +220,7 @@ describe('required marks (D503)', () => {
     await flush();
     await click(must(buttonByLabel(section(host, 'trainer'), 'Change assigned consultant'), 'Change assigned consultant'));
     await flush();
-    const d = dlg(host, 'Change assigned consultant');
+    const d = dlg(host, 'Change Assigned Consultant');
     expect(d.querySelector('.appt-lead .field-required')).not.toBeNull();
     expectStarred(d.querySelector('textarea'));
   });

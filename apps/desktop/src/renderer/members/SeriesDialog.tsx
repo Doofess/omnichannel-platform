@@ -218,7 +218,7 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
   return (
     <Dialog
       open
-      title={t(mode === 'change' ? 'standing.edit' : 'standing.add')}
+      title={t(mode === 'change' ? 'standing.edit' : 'standing.addTitle')}
       onClose={close}
       closeDisabled={pending}
       size="wide"

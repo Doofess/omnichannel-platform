@@ -38,7 +38,7 @@ fun SessionsRevokeDialog(model: SessionsRevokeModel, work: CoroutineScope, onDon
     val s by model.state.collectAsState()
     LaunchedEffect(s.done) { if (s.done) onDone() }
     val reasonMissing = s.error == K.COMMON_REASON_REQUIRED
-    OmniDialog(title = str(K.SESSIONS_REVOKE), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "revoke-dialog") {
+    OmniDialog(title = str(K.SESSIONS_REVOKE_TITLE), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "revoke-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.takeIf { !reasonMissing }?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("revoke-error")) }
             Text(str(K.SESSIONS_REVOKE_CONFIRM, "name" to model.name), color = c.text)

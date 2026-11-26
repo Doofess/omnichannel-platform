@@ -46,7 +46,7 @@ describe('standing times with the PC in America/New_York', () => {
     await flush();
     const section = must(host.querySelector<HTMLElement>('[data-testid="section-standing"]'), 'section');
     await press(section, 'Add a standing time');
-    const d = must(dialogOf(host, 'Add a standing time'), 'dialog');
+    const d = must(dialogOf(host, 'Add a Standing Time'), 'dialog');
     await press(d, 'Sun');
     await choose(d.querySelector('select[aria-label="Time 1"]'), '07:00');
     await press(d, 'Save');

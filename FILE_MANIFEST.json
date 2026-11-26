@@ -85,8 +85,8 @@
     },
     {
       "path": "apps/api/src/booking/cancel.ts",
-      "bytes": 12045,
-      "sha256": "da4819f76684a9b137ac3c108c24402bf05fcbf2bbd848499f490cadcfe37ee1"
+      "bytes": 13712,
+      "sha256": "d85316b39c222c99585cd50be0b84e7e197d29d0432d05579549c8baf274240c"
     },
     {
       "path": "apps/api/src/booking/containment.ts",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 528765,
-      "sha256": "3ead664f18ca875610c6e863855cd531a168b2a4ea6dc75c1d6ca58f27232cec"
+      "bytes": 536724,
+      "sha256": "720e33526920f0f771eb85f7f9ebdc21f233bcc06ac291b4af1b0d3f10d43579"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 114643,
-      "sha256": "70e76d42c941891cbf7c2fa9c8ec7f092e58ce6424c1b7757df00b7cec252488"
+      "bytes": 115544,
+      "sha256": "a70825e0c1169523cb3705ab90c5fa3ff2d64ae593deeb686947e2bd2226a396"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 121317,
-      "sha256": "04d42764731a61908fe7758f42d912e224fb8859c1d3d4ae0602d48edde0396b"
+      "bytes": 121846,
+      "sha256": "296f8e88c704dec0a34fe7765c4ae5af7ffba8de6f9f079697324d2feeddaf24"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1150295,
-      "sha256": "f474b04e6b528899863ef2e1f28c8bb7ac66a9f44b89179d32fae859c6a44826"
+      "bytes": 1157720,
+      "sha256": "e8e3b1af7931beed016000703425aa7442d64d09625766fc3deb31a15b386385"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -865,8 +865,8 @@
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
-      "bytes": 48705,
-      "sha256": "1b29028a89aac8f997cf8c60f6c2cfadaf8722327051fb25efe213c2e0001b8b"
+      "bytes": 48740,
+      "sha256": "153922df1a3c6ed89520b330c7278c3e13e175032185992b6999e1d2eb190261"
     },
     {
       "path": "packages/booking-domain/src/notice.ts",
@@ -940,8 +940,8 @@
     },
     {
       "path": "packages/booking-domain/test/messages.test.ts",
-      "bytes": 28797,
-      "sha256": "0778a9d829cb0ebd94884c5097fbef7955bf462556d169aa6a43b99699859fcf"
+      "bytes": 28811,
+      "sha256": "ed8f8545991cfefb93e050eec69d34dfc99575d3c03fcd3ed9cf357f1d8e7f60"
     },
     {
       "path": "packages/booking-domain/test/notice.test.ts",
@@ -1430,8 +1430,8 @@
     },
     {
       "path": "apps/api/src/standing/series.ts",
-      "bytes": 27810,
-      "sha256": "9a4ed48b57af265742348b39c57a8c5c67532013084de1e77787b365271567bc"
+      "bytes": 27817,
+      "sha256": "a538dd593b59096c13e48c973d1352b5254f64e72b63b44a077dd40b0f9aa19e"
     },
     {
       "path": "apps/api/src/worker/standing.ts",
@@ -1565,18 +1565,18 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 48347,
-      "sha256": "7058ab237f60f4683c4682e5dc3f7e3504891fd99f990e6e41c4d95a0c42ebf9"
+      "bytes": 49778,
+      "sha256": "bc67c15e6e051d21b6a64728a1f0f3711369ed2fe535db1c3cd9f24426ebe3fb"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 68598,
-      "sha256": "24ec0bcdfc844930a78a579c5ac65e87c850bc1633516a417ade3ad0947c5210"
+      "bytes": 70169,
+      "sha256": "f888d81ee59e3d25ac119fce0b00c4d937d29aa6d2258b0464f4678da6467e57"
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 27743,
-      "sha256": "eccbd93f4287c8c611a1a252fc9c5fb6ba70cc21b5856a6eccafcd7dca69daa1"
+      "bytes": 27751,
+      "sha256": "f6650fd40ece093a484a9092352fdcb701dc3c7bcb51cee3cbba92a1f38a115d"
     },
     {
       "path": "packages/strings/src/index.ts",
@@ -1585,8 +1585,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 23092,
-      "sha256": "556b29065ec4264b95566b4dc40a5ed13ef4ddd0d90521c5f2edc09a66558594"
+      "bytes": 23704,
+      "sha256": "7a1d2016607b0b8b9c46e1689b205e82a6a94f0a96cb06383b0f7b988352fc50"
     },
     {
       "path": "packages/strings/tsconfig.json",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 21366,
-      "sha256": "6ec4407c0a595f47b26239c9f63e7ffc3655016c8e1ffb663694e1292cfaee89"
+      "bytes": 21670,
+      "sha256": "d41e7f6eefcb5c400a9d7f33c43df240ce1787da96940bc14aed60616030f8df"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",

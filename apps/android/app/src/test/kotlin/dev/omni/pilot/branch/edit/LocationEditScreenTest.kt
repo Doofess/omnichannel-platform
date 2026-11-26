@@ -335,7 +335,7 @@ class LocationEditScreenTest {
 
     @Test fun `the screen reads in English too`() {
         show(lang = Lang.en)
-        assertEquals(1, count(dev.omni.pilot.testing.english("branchEdit.location")))
+        assertEquals(1, count(dev.omni.pilot.testing.english("branchEdit.locationTitle")))
     }
 
     @Test fun `latitude and longitude are starred, the pasted link is not`() {

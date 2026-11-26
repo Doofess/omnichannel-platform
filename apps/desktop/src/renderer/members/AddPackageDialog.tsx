@@ -211,7 +211,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
     return (
       <ConfirmDialog
         open
-        title={t('partner.link')}
+        title={t('partner.linkTitle')}
         body={
           <>
             {t('partner.summary', { a: member.display_name, b: partner.display_name })}
@@ -233,7 +233,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
   return (
     <Dialog
       open
-      title={t('packages.add')}
+      title={t('packages.addTitle')}
       onClose={close}
       closeDisabled={pending}
       actions={

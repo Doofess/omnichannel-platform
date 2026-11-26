@@ -132,7 +132,7 @@ describe('list', () => {
     await flush();
     expect(idsIn(must(host.querySelector('[data-section="open"]'), 'open'))).toEqual(['r1', 'r2', 'r3']);
     const c = card(host, 'r1');
-    expect(c.textContent).toContain('Free workout');
+    expect(c.textContent).toContain('Free Session');
     expect(c.textContent).toContain('Dana Levi');
     expect(c.textContent).toContain('Requested by Ron Trainer');
     expect(c.textContent).toContain('Open 3 days');
@@ -144,7 +144,7 @@ describe('list', () => {
   it('a couples row names both partners', async () => {
     const { host } = mountPage('manager', MANAGER, [req({ partner: { member_id: 'M9', display_name: 'Yael Dan' }, workout_kind: 'couples' })]);
     await flush();
-    expect(host.textContent).toContain('Couples free workout');
+    expect(host.textContent).toContain('Couples Free Session');
     expect(host.textContent).toContain('Dana Levi');
     expect(host.textContent).toContain('Yael Dan');
   });
@@ -153,7 +153,7 @@ describe('list', () => {
     const { host } = mountPage('manager', MANAGER, [R_NOCHARGE]);
     await flush();
     const c = card(host, 'r2');
-    expect(c.textContent).toContain('Workout return');
+    expect(c.textContent).toContain('Session Credit Return');
     expect(c.textContent).toContain('Cancelled session:');
     expect(c.textContent).toContain('18:00');
   });
@@ -238,8 +238,8 @@ describe('approve', () => {
     const { host, call } = mountPage('manager', MANAGER, [R_FREE]);
     await flush();
     await open(host);
-    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
-    expect(d.textContent).toContain('A free workout will be added for Dana Levi.');
+    const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
+    expect(d.textContent).toContain('A free session will be added for Dana Levi.');
     expect(calls(call, 'approveCreditRequest')).toHaveLength(0);
   });
 
@@ -247,7 +247,7 @@ describe('approve', () => {
     const { host, call } = mountPage('manager', MANAGER, [R_FREE], { approveCreditRequest: () => ({ ...R_FREE, state: 'approved' }) });
     await flush();
     await open(host);
-    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     await press(d, 'Approve');
     await flush();
     expect(calls(call, 'approveCreditRequest')[0]!.slice(0, 5)).toEqual(['approveCreditRequest', 'b1', 'r1', { expected_version: 1 }, 'manager']);
@@ -257,7 +257,7 @@ describe('approve', () => {
     const { host, call } = mountPage('manager', MANAGER, [R_FREE], { approveCreditRequest: () => ({ ...R_FREE, state: 'approved' }) });
     await flush();
     await open(host);
-    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     await typeArea(d.querySelector('textarea'), 'ok');
     await click(d.querySelector('input[type="checkbox"]'));
     await typeInto(d.querySelector('input[type="date"]'), '2099-01-01');
@@ -270,7 +270,7 @@ describe('approve', () => {
     const { host, call } = mountPage('manager', MANAGER, [R_FREE]);
     await flush();
     await open(host);
-    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     await click(d.querySelector('input[type="checkbox"]'));
     await typeInto(d.querySelector('input[type="date"]'), '2020-01-01');
     await press(d, 'Approve');
@@ -283,10 +283,10 @@ describe('approve', () => {
     const { host, call } = mountPage('manager', MANAGER, [R_NOCHARGE], { approveCreditRequest: () => ({ ...R_NOCHARGE, state: 'approved' }) });
     await flush();
     await open(host, 'r2');
-    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     expect(d.querySelector('input[type="date"]')).toBeNull();
     expect(d.querySelector('input[type="checkbox"]')).toBeNull();
-    expect(d.textContent).toContain("Noa Cohen's workout will go back to the package.");
+    expect(d.textContent).toContain("Noa Cohen's session credit will go back to the package.");
     await press(d, 'Approve');
     await flush();
     expect(calls(call, 'approveCreditRequest')[0]![3]).toEqual({ expected_version: 1 });
@@ -304,9 +304,9 @@ describe('approve', () => {
     await flush();
     const before = calls(call, 'creditRequests').length;
     await open(host);
-    await press(must(dialogOf(host, 'Approve the request'), 'dialog'), 'Approve');
+    await press(must(dialogOf(host, 'Approve the Request'), 'dialog'), 'Approve');
     await flush();
-    expect(dialogOf(host, 'Approve the request')).toBeNull();
+    expect(dialogOf(host, 'Approve the Request')).toBeNull();
     expect(dialogOf(host, 'Request approved')).not.toBeNull();
     expect(calls(call, 'creditRequests').length).toBeGreaterThan(before);
     expect(host.querySelector('[data-request="r1"]')).toBeNull();
@@ -319,8 +319,8 @@ describe('reject and withdraw', () => {
     await flush();
     await press(card(host, 'r1'), 'Reject');
     await flush();
-    const d = must(dialogOf(host, 'Reject the request'), 'dialog');
-    expect(d.textContent).toContain('No workout will be added or returned.');
+    const d = must(dialogOf(host, 'Reject the Request'), 'dialog');
+    expect(d.textContent).toContain('No session credit will be added or returned.');
     await typeArea(d.querySelector('textarea'), 'not eligible');
     await press(d, 'Reject');
     await flush();
@@ -333,7 +333,7 @@ describe('reject and withdraw', () => {
     await flush();
     await press(card(host, 'r3'), 'Withdraw');
     await flush();
-    const d = must(dialogOf(host, 'Withdraw the request'), 'dialog');
+    const d = must(dialogOf(host, 'Withdraw the Request'), 'dialog');
     expect(d.querySelector('textarea')).toBeNull();
     await press(d, 'Withdraw');
     await flush();
@@ -355,7 +355,7 @@ describe('races', () => {
     await flush();
     await press(card(host, 'r1'), 'Approve');
     await flush();
-    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     const before = calls(call, 'creditRequests').length;
     await press(d, 'Approve');
     await flush();
@@ -383,7 +383,7 @@ describe('races', () => {
     await flush();
     await press(card(host, 'r1'), 'Approve');
     await flush();
-    await press(must(dialogOf(host, 'Approve the request'), 'dialog'), 'Approve');
+    await press(must(dialogOf(host, 'Approve the Request'), 'dialog'), 'Approve');
     await flush();
     const recent = must(host.querySelector<HTMLElement>('[data-section="recent"]'), 'recent');
     expect(idsIn(recent)).toEqual(['r1']);
@@ -407,7 +407,7 @@ describe('races', () => {
     await flush();
     await press(card(host, 'r1'), 'Approve');
     await flush();
-    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     await press(d, 'Approve');
     await flush();
     expect(d.isConnected).toBe(true);
@@ -424,11 +424,11 @@ describe('races', () => {
     await flush();
     await press(card(host, 'r1'), 'Approve');
     await flush();
-    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
-    expect(d.textContent).toContain('A couples free workout will be added for Dana Levi and Yael Dan.');
+    const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
+    expect(d.textContent).toContain('A couples free session will be added for Dana Levi and Yael Dan.');
     await press(d, 'Approve');
     await flush();
-    expect(d.textContent).toContain('Couples workouts are only for members linked as a couple.');
+    expect(d.textContent).toContain('Couples sessions are only for members linked as a couple.');
     expect(buttonByText(d, 'Approve')!.disabled).toBe(false);
     expect(host.querySelector('[data-section="open"] [data-request="r1"]')).not.toBeNull();
   });
@@ -444,7 +444,7 @@ describe('races', () => {
     await flush();
     await press(card(host, 'r1'), 'Approve');
     await flush();
-    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     await press(d, 'Approve');
     await flush();
     await press(d, 'Approve');
@@ -454,7 +454,7 @@ describe('races', () => {
     expect(sent[1]![3]).toEqual(sent[0]![3]);
     expect(sent[1]![5]).toEqual(sent[0]![5]);
     expect(sent[0]![5]).toEqual({ idempotencyKey: expect.any(String) });
-    expect(dialogOf(host, 'Approve the request')).toBeNull();
+    expect(dialogOf(host, 'Approve the Request')).toBeNull();
   });
 });
 
@@ -472,7 +472,7 @@ describe('a failed background read', () => {
     await flush();
     await press(card(host, 'r1'), 'Approve');
     await flush();
-    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     await press(d, 'Approve');
     await flush();
     listFails = true;
@@ -539,7 +539,7 @@ describe('inbox', () => {
     await flush();
     await press(must(dialogOf(host, 'Requests'), 'window'), 'Approve');
     await flush();
-    await press(must(dialogOf(host, 'Approve the request'), 'd'), 'Approve');
+    await press(must(dialogOf(host, 'Approve the Request'), 'd'), 'Approve');
     await flush();
     expect(calls(call, 'approveCreditRequest')[0]![3]).toEqual({ expected_version: 1 });
   });
@@ -580,7 +580,7 @@ describe('inbox', () => {
     await flush();
     await press(must(dialogOf(host, 'Requests'), 'window'), 'Approve');
     await flush();
-    await press(must(dialogOf(host, 'Approve the request'), 'd'), 'Approve');
+    await press(must(dialogOf(host, 'Approve the Request'), 'd'), 'Approve');
     await flush();
     expect(host.querySelector('[data-badge]')!.textContent).toBe('0');
   });

@@ -58,7 +58,7 @@ export type TourDialogProps = {
 export function TourDialog(props: TourDialogProps) {
   const { t } = useLocale();
   const { tour } = props;
-  return <TourForm key={tour?.id ?? 'new'} {...props} title={t(tour ? 'tours.edit' : 'tours.new')} />;
+  return <TourForm key={tour?.id ?? 'new'} {...props} title={t(tour ? 'tours.editTitle' : 'tours.newTitle')} />;
 }
 
 function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onPartial, onConflict, onClose, types, onType, tourGiverId, initialDate }: TourDialogProps & { title: string }) {

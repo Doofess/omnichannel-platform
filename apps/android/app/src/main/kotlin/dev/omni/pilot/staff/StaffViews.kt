@@ -442,7 +442,7 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
     val mode = model.mode
     val title = when (mode) {
         StaffMode.Add -> K.STAFF_ADD_TITLE
-        StaffMode.Roles -> K.STAFF_CHANGE_ROLES
+        StaffMode.Roles -> K.STAFF_ROLES_TITLE
     }
     OmniDialog(title = str(title), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "staff-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

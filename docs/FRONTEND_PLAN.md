@@ -387,6 +387,11 @@ Built to the [branch chooser plan](superpowers/plans/2026-11-24-branch-chooser-a
 - **The build branch stays for:** reception sign-in, the admission check, the pending screen, the phone app's details form, the first preselection when no branch was used on the device yet, and the old role key.
 - **Not paired with Windows (D431):** the push re-registration and the tap switch (Windows has no push tokens and toasts only the chosen branch), Back handling, the now-staff return (Windows has no member side), the tile's photo at a switch (Windows reads names and roles only), and the place of the details form (before the chooser on the phone, after it on Windows).
 
+## English wording and letter case (S12, S13) — D520, D521
+
+- **Wording (D520):** English copy says "session" where it said "workout", and "session credit" where a credit is returned or missing. "Session" never means being signed in. Hebrew is unchanged.
+- **Letter case (D521):** English titles and headings are in Title Case: screen titles, window and dialog titles, card and section headings, tab names and notification titles. Buttons, field labels, messages and hints stay in sentence case, so a button and the window it opens differ only in case ("Add a package" opens "Add a Package"); the window title has its own key. Titles that are sentences or questions stay as written. The rule is `titleCase` (`packages/booking-domain/src/title-case.ts`); the case lives in the strings and neither app changes it when drawing. A new title goes into `TITLE_KEYS` in `packages/strings/test/titles.ts`.
+
 ## Review outcome and readiness
 
 Resolved this review: full staff/manager workflows on desktop and phone; member lists plus assigned-trainer self-booking under D101–D102; employee app workspace; one clear role/channel map. Older web-only/customer-only lead sketches are superseded and current documents are reconciled. Hours/announcements remain deferred roadmap proposals; their earlier member web presentation is revised by D146. One role-aware phone app remains a proposal.

@@ -66,7 +66,7 @@ export function DeskPage({
         <DeskToday branchId={branchId} role={role} refresh={refresh} onOpen={onOpenAppointment} seesTours={staff.seesTours} onOpenTour={onOpenTour} />
         <div className="desk-shortcuts">
           <Button variant="primary" icon="add" onClick={() => setBooking(true)}>
-            {t('appointments.bookTitle')}
+            {t('appointments.bookAction')}
           </Button>
           {staff.booksOwnTours || staff.booksAnyTour ? (
             <Button variant="primary" icon="add" onClick={() => setNewTour(true)}>

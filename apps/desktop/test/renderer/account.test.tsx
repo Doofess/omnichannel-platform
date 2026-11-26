@@ -259,7 +259,7 @@ describe('settings page (D425, D426)', () => {
     // The appointment colours are headed like Display, not labelled like one of its settings.
     const colours = host.querySelector('#account-colours')!;
     expect(colours.tagName).toBe('H2');
-    expect(colours.textContent).toBe('Appointment colours');
+    expect(colours.textContent).toBe('Appointment Colours');
   });
 });
 
@@ -327,7 +327,7 @@ describe('account page', () => {
     await flush();
     expect(host.querySelector('[data-form]')).toBeNull();
     const section = host.querySelector('[data-testid="account-details"]')!;
-    expect(section.querySelector('h2')!.textContent).toBe('My details');
+    expect(section.querySelector('h2')!.textContent).toBe('My Details');
     for (const text of ['Dana Levi', 'דנה לוי', 'Female', 'February', '1990']) expect(section.textContent, text).toContain(text);
     // the birth date reads as a date, not as the stored value
     expect(section.textContent).not.toContain('1990-02-03');
@@ -675,12 +675,12 @@ describe('appointment colours', () => {
     const host = mount('trainer');
     await flush();
     const rowOf = () => host.querySelector<HTMLElement>('[data-type-colour="T1"]');
-    expect(host.textContent).toContain('Appointment colours');
+    expect(host.textContent).toContain('Appointment Colours');
     expect(rowOf()!.textContent).toContain('Personal session');
     expect(rowOf()!.textContent).toContain('Blue');
     act(() => rowOf()!.click());
     await flush();
-    const dialog = document.querySelector<HTMLDialogElement>('dialog[aria-label="Colour for this appointment type"]')!;
+    const dialog = document.querySelector<HTMLDialogElement>('dialog[aria-label="Colour for This Appointment Type"]')!;
     expect(dialog).not.toBeNull();
     act(() => dialog.querySelector<HTMLElement>('[data-colour="violet"]')!.click());
     await flush();
@@ -688,7 +688,7 @@ describe('appointment colours', () => {
     expect(call.mock.calls.filter((c) => c[0] === 'setTypeColour').map((c) => c.slice(1))).toEqual([['T1', 'violet']]);
     expect(call.mock.calls.filter((c) => c[0] === 'myColours').length).toBeGreaterThan(1); // the list was read again
     expect(rowOf()!.textContent).toContain('Violet');
-    expect(document.querySelector('dialog[aria-label="Colour for this appointment type"]')).toBeNull();
+    expect(document.querySelector('dialog[aria-label="Colour for This Appointment Type"]')).toBeNull();
   });
 });
 

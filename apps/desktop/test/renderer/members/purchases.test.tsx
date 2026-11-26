@@ -124,7 +124,7 @@ describe('the totals', () => {
     await sectionShown(host);
     const s = must(section(host), 'section');
     expect(calls(call, 'purchases')[0]!.slice(1)).toEqual(['b1', 'M1', 'consultant']);
-    expect(headers(s)).toEqual(expect.arrayContaining(['Packages', 'Workouts', `Amount (${NIS})`]));
+    expect(headers(s)).toEqual(expect.arrayContaining(['Packages', 'Sessions', `Amount (${NIS})`]));
     const personal = must(s.querySelector('[data-row="personal"]'), 'personal row');
     expect(personal.textContent).toContain('Personal');
     expect(personal.textContent).toContain('2');
@@ -133,7 +133,7 @@ describe('the totals', () => {
     const couples = must(s.querySelector('[data-row="couples"]'), 'couples row');
     expect(couples.textContent).toContain('Couples');
     expect(couples.textContent).toContain('900');
-    expect(s.textContent).toContain('Free workouts: personal 1 · couples 2');
+    expect(s.textContent).toContain('Free sessions: personal 1 · couples 2');
   });
 });
 
@@ -142,10 +142,10 @@ describe('the history window', () => {
     const { host } = mount('consultant', CONSULTANT);
     await sectionShown(host);
     await click(must(buttonByText(host, 'Purchase history'), 'open button'));
-    const d = must(dialogOf(host, 'Purchase history'), 'history window');
+    const d = must(dialogOf(host, 'Purchase History'), 'history window');
     const rows = [...d.querySelectorAll<HTMLElement>('[data-sale]')];
     expect(rows.map((r) => r.dataset.sale)).toEqual(['s4', 's3', 's2', 's1']);
-    expect(rows[0]!.textContent).toContain('Free workout, Personal');
+    expect(rows[0]!.textContent).toContain('Free session, Personal');
     expect(rows[0]!.textContent).toContain('Given by Noa Seller');
     expect(rows[0]!.textContent).toContain('Reason: Make-up class');
     expect(rows[1]!.textContent).toContain('Couples, pack of 6, level 3');
@@ -165,7 +165,7 @@ describe('the history window', () => {
     const { host } = mount('consultant', CONSULTANT, { purchases: () => empty });
     await sectionShown(host);
     await click(must(buttonByText(host, 'Purchase history'), 'open button'));
-    expect(must(dialogOf(host, 'Purchase history'), 'window').textContent).toContain('No purchases yet.');
+    expect(must(dialogOf(host, 'Purchase History'), 'window').textContent).toContain('No purchases yet.');
   });
 });
 
@@ -178,7 +178,7 @@ describe('Review Focus 1: a trainer sees no NIS', () => {
     expect(s.textContent).not.toContain(NIS);
     expect(s.querySelectorAll('[data-amount]')).toHaveLength(0);
     await click(must(buttonByText(host, 'Purchase history'), 'open button'));
-    const d = must(dialogOf(host, 'Purchase history'), 'window');
+    const d = must(dialogOf(host, 'Purchase History'), 'window');
     expect(d.textContent).not.toContain(NIS);
     expect(d.querySelectorAll('[data-amount]')).toHaveLength(0);
     expect(d.textContent).toContain('Personal, pack of 12, level 2');
@@ -232,15 +232,15 @@ describe('after a write', () => {
     const { host, call } = mount('manager', CONSULTANT, {}, { give: true });
     await sectionShown(host);
     expect(calls(call, 'purchases')).toHaveLength(1);
-    await click(must(buttonByText(host, 'Free workout'), 'give'));
-    const d = must(dialogOf(host, 'Free workout'), 'give window');
+    await click(must(buttonByText(host, 'Free session'), 'give'));
+    const d = must(dialogOf(host, 'Free Session'), 'give window');
     await act(async () => {
       const el = d.querySelector('textarea')!;
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, 'Make-up');
       el.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await click(must(buttonByText(d, 'Add'), 'add'));
-    await click(must(buttonByText(must(dialogOf(host, 'Add a free workout'), 'confirm'), 'Add'), 'confirm add'));
+    await click(must(buttonByText(must(dialogOf(host, 'Add a Free Session'), 'confirm'), 'Add'), 'confirm add'));
     await until(() => expect(calls(call, 'giveFreeWorkout')).toHaveLength(1));
     await until(() => expect(calls(call, 'purchases').length).toBeGreaterThan(1));
   });

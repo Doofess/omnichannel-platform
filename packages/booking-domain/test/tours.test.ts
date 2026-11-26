@@ -261,6 +261,6 @@ describe('tour notices', () => {
     expect(moved.title).toBe('הסיור שלך הוזז');
     expect(moved.body).toContain('Dana');
     expect(render('tour_cancelled_for_you', cases[2][1] as never, he('feminine')).title).toBe('הסיור שלך בוטל');
-    expect(render('tour_booked_for_you', cases[0][1] as never, EN).title).toBe('Tour booked for you');
+    expect(render('tour_booked_for_you', cases[0][1] as never, EN).title).toBe('Tour Booked for You');
   });
 });

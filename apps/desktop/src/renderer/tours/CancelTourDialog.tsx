@@ -65,7 +65,7 @@ export function CancelTourDialog({
   return (
     <Dialog
       open
-      title={t('tours.cancel')}
+      title={t('tours.cancelTitle')}
       onClose={onClose}
       closeDisabled={pending}
       actions={

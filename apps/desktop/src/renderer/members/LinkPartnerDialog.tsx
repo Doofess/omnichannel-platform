@@ -111,7 +111,7 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
     return (
       <ConfirmDialog
         open
-        title={t('partner.link')}
+        title={t('partner.linkTitle')}
         body={
           <>
             {t('partner.summary', { a: member.display_name, b: picked.display_name })}
@@ -133,7 +133,7 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
   return (
     <Dialog
       open
-      title={t('partner.link')}
+      title={t('partner.linkTitle')}
       onClose={close}
       actions={
         <>

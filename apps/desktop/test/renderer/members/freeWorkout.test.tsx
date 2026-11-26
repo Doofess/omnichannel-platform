@@ -74,62 +74,62 @@ describe('who sees the free workout button', () => {
   it('a manager sees Free workout, a trainer sees Request a free workout, a role with neither sees neither', async () => {
     const m = mount('manager', GIVE);
     await flush();
-    expect(buttonByText(m.host, 'Free workout')).not.toBeNull();
-    expect(buttonByText(m.host, 'Request a free workout')).toBeNull();
+    expect(buttonByText(m.host, 'Free session')).not.toBeNull();
+    expect(buttonByText(m.host, 'Request a free session')).toBeNull();
     cleanup();
     const t = mount('trainer', ASK);
     await flush();
-    expect(buttonByText(t.host, 'Request a free workout')).not.toBeNull();
-    expect(buttonByText(t.host, 'Free workout')).toBeNull();
+    expect(buttonByText(t.host, 'Request a free session')).not.toBeNull();
+    expect(buttonByText(t.host, 'Free session')).toBeNull();
     cleanup();
     const r = mount('receptionist', []);
     await flush();
-    expect(buttonByText(r.host, 'Request a free workout')).toBeNull();
-    expect(buttonByText(r.host, 'Free workout')).toBeNull();
+    expect(buttonByText(r.host, 'Request a free session')).toBeNull();
+    expect(buttonByText(r.host, 'Free session')).toBeNull();
   });
 
   it('both show for an inactive member and for a member with no trainer', async () => {
     const m = mount('manager', GIVE, () => ({ active: false, bookable: false, assigned_trainer: null }));
     await flush();
-    expect(buttonByText(m.host, 'Free workout')).not.toBeNull();
+    expect(buttonByText(m.host, 'Free session')).not.toBeNull();
     cleanup();
     const t = mount('trainer', ASK, () => ({ active: false, bookable: false, assigned_trainer: null }));
     await flush();
-    expect(buttonByText(t.host, 'Request a free workout')).not.toBeNull();
+    expect(buttonByText(t.host, 'Request a free session')).not.toBeNull();
   });
 });
 
 describe('give', () => {
   it('offers the couples kind only while the member has a partner', async () => {
     const a = mount('manager', GIVE);
-    expect(chips(await open(a.host, 'Free workout', 'Free workout'))).toEqual(['personal']);
+    expect(chips(await open(a.host, 'Free Session', 'Free session'))).toEqual(['personal']);
     cleanup();
     const b = mount('manager', GIVE, () => ({ partner, couple_id: 'c1' }));
-    expect(chips(await open(b.host, 'Free workout', 'Free workout'))).toEqual(['personal', 'couples']);
+    expect(chips(await open(b.host, 'Free Session', 'Free session'))).toEqual(['personal', 'couples']);
   });
 
   it('a blank reason shows the error and sends nothing', async () => {
     const { host, call } = mount('manager', GIVE);
-    const d = await open(host, 'Free workout', 'Free workout');
+    const d = await open(host, 'Free Session', 'Free session');
     await press(d, 'Add');
     expect(d.textContent).toContain('Please write a reason');
-    expect(dialogOf(host, 'Add a free workout')).toBeNull();
+    expect(dialogOf(host, 'Add a Free Session')).toBeNull();
     expect(calls(call, 'giveFreeWorkout')).toHaveLength(0);
   });
 
   it('stars the reason (D503)', async () => {
     const { host } = mount('manager', GIVE);
-    const d = await open(host, 'Free workout', 'Free workout');
+    const d = await open(host, 'Free Session', 'Free session');
     expectStarred(d.querySelector('textarea'));
   });
 
   it('asks in a centred window naming the member, then sends kind, reason and the member version, and ends with the summary', async () => {
     const { host, call } = mount('manager', GIVE);
-    const d = await open(host, 'Free workout', 'Free workout');
+    const d = await open(host, 'Free Session', 'Free session');
     await typeArea(d.querySelector('textarea'), 'Make-up for a cancelled class');
     await press(d, 'Add');
-    const c = dlg(host, 'Add a free workout');
-    expect(c.textContent).toContain('A free workout for Dana Levi.');
+    const c = dlg(host, 'Add a Free Session');
+    expect(c.textContent).toContain('A free session for Dana Levi.');
     expect(calls(call, 'giveFreeWorkout')).toHaveLength(0);
     const before = calls(call, 'member').length;
     await press(c, 'Add');
@@ -140,20 +140,20 @@ describe('give', () => {
       { kind: 'personal', reason: 'Make-up for a cancelled class', expected_member_version: 3 },
       'manager',
     ]);
-    expect(dialogOf(host, 'Add a free workout')).toBeNull();
-    expect(dialogOf(host, 'Free workout')).toBeNull();
+    expect(dialogOf(host, 'Add a Free Session')).toBeNull();
+    expect(dialogOf(host, 'Free Session')).toBeNull();
     expect(calls(call, 'member').length).toBeGreaterThan(before);
-    expect(dlg(host, 'Free workout added')).not.toBeNull();
+    expect(dlg(host, 'Free session added')).not.toBeNull();
   });
 
   it('couples names both partners and sends kind couples', async () => {
     const { host, call } = mount('manager', GIVE, () => ({ partner, couple_id: 'c1' }));
-    const d = await open(host, 'Free workout', 'Free workout');
+    const d = await open(host, 'Free Session', 'Free session');
     await click(must(d.querySelector('[data-kind="couples"]'), 'couples chip'));
     await typeArea(d.querySelector('textarea'), 'Anniversary');
     await press(d, 'Add');
-    const c = dlg(host, 'Add a free workout');
-    expect(c.textContent).toContain('A couples free workout for Dana Levi and Dalia Linked.');
+    const c = dlg(host, 'Add a Free Session');
+    expect(c.textContent).toContain('A couples free session for Dana Levi and Dalia Linked.');
     await press(c, 'Add');
     await flush();
     expect(calls(call, 'giveFreeWorkout')[0]![3]).toEqual({ kind: 'couples', reason: 'Anniversary', expected_member_version: 3 });
@@ -161,16 +161,16 @@ describe('give', () => {
 
   it('sends expires_on only when the expiry is set, and refuses a past date', async () => {
     const { host, call } = mount('manager', GIVE);
-    const d = await open(host, 'Free workout', 'Free workout');
+    const d = await open(host, 'Free Session', 'Free session');
     await typeArea(d.querySelector('textarea'), 'Goodwill');
     await click(field(d, 'No expiry'));
     await typeInto(field(d, 'Valid until'), '2026-10-19');
     await press(d, 'Add');
     expect(d.querySelector('.field-error')?.textContent).toBe('The expiry cannot be before today');
-    expect(dialogOf(host, 'Add a free workout')).toBeNull();
+    expect(dialogOf(host, 'Add a Free Session')).toBeNull();
     await typeInto(field(d, 'Valid until'), '2026-12-31');
     await press(d, 'Add');
-    await press(dlg(host, 'Add a free workout'), 'Add');
+    await press(dlg(host, 'Add a Free Session'), 'Add');
     await flush();
     expect(calls(call, 'giveFreeWorkout')[0]![3]).toEqual({ kind: 'personal', reason: 'Goodwill', expires_on: '2026-12-31', expected_member_version: 3 });
   });
@@ -183,16 +183,16 @@ describe('give', () => {
         return problem('COUPLE_REQUIRED');
       },
     });
-    const d = await open(host, 'Free workout', 'Free workout');
+    const d = await open(host, 'Free Session', 'Free session');
     await click(must(d.querySelector('[data-kind="couples"]'), 'couples chip'));
     await typeArea(d.querySelector('textarea'), 'Anniversary');
     await press(d, 'Add');
     const before = calls(call, 'member').length;
-    await press(dlg(host, 'Add a free workout'), 'Add');
+    await press(dlg(host, 'Add a Free Session'), 'Add');
     await flush();
     expect(calls(call, 'member').length).toBeGreaterThan(before);
     // The confirmation closes: the person is back on the form, with the error, and nothing more is sent without a new confirm.
-    expect(dialogOf(host, 'Add a free workout')).toBeNull();
+    expect(dialogOf(host, 'Add a Free Session')).toBeNull();
     expect(d.querySelector('[role="alert"]')).not.toBeNull();
     expect(chips(d)).toEqual(['personal']);
     expect(d.querySelector('[data-kind="personal"]')?.getAttribute('aria-pressed')).toBe('true');
@@ -211,13 +211,13 @@ describe('give', () => {
         return { package: {}, member: member({ id: 'M1', version: 10 }) };
       },
     });
-    const d = await open(host, 'Free workout', 'Free workout');
+    const d = await open(host, 'Free Session', 'Free session');
     await typeArea(d.querySelector('textarea'), 'Goodwill');
     await press(d, 'Add');
-    await press(dlg(host, 'Add a free workout'), 'Add');
+    await press(dlg(host, 'Add a Free Session'), 'Add');
     await flush();
     expect(calls(call, 'giveFreeWorkout')).toHaveLength(1);
-    await press(dlg(host, 'Add a free workout'), 'Add');
+    await press(dlg(host, 'Add a Free Session'), 'Add');
     await flush();
     expect(calls(call, 'giveFreeWorkout')[1]![3]).toMatchObject({ expected_member_version: 9 });
   });
@@ -226,12 +226,12 @@ describe('give', () => {
 describe('ask', () => {
   it('has no expiry input and no confirmation window; Send request sends a personal request and says so', async () => {
     const { host, call } = mount('trainer', ASK);
-    const d = await open(host, 'Request a free workout', 'Request a free workout');
+    const d = await open(host, 'Request a Free Session', 'Request a free session');
     expect(d.textContent).not.toContain('No expiry');
     await typeArea(d.querySelector('textarea'), 'Missed a session through our error');
     await press(d, 'Send request');
     await flush();
-    expect(dialogOf(host, 'Add a free workout')).toBeNull();
+    expect(dialogOf(host, 'Add a Free Session')).toBeNull();
     expect(calls(call, 'requestFreeWorkout')[0]!.slice(1, 5)).toEqual(['b1', 'M1', { kind: 'personal', reason: 'Missed a session through our error' }, 'trainer']);
     expect(dlg(host, 'Request sent')).not.toBeNull();
   });

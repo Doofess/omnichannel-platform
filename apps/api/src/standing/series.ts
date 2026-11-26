@@ -106,7 +106,7 @@ function assertMayCancelBooked(actor: ActorContext, mode: 'keep' | 'cancel' | un
   if (!hasPermission(actor.role, 'credits.request_no_charge')) throw new DomainError('FORBIDDEN');
   const reason = body.reason?.trim() ?? '';
   if (reason.length < 1 || reason.length > 500) {
-    throw new InvalidRequestError([{ field: 'reason', message: 'Cancelling booked sessions without returning the workouts needs a reason, 1 to 500 characters.' }]);
+    throw new InvalidRequestError([{ field: 'reason', message: 'Cancelling booked sessions without returning the session credits needs a reason, 1 to 500 characters.' }]);
   }
   return reason;
 }

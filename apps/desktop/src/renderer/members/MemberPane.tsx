@@ -315,7 +315,7 @@ export function MemberPane({
       {member.bookable && (role !== 'trainer' || ownStaffId === trainer?.staff_id) ? (
         <div className="mp-section">
           <Button variant="primary" onClick={() => setBooking(true)}>
-            {t('appointments.bookTitle')}
+            {t('appointments.bookAction')}
           </Button>
         </div>
       ) : null}
