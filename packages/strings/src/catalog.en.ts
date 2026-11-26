@@ -821,7 +821,7 @@ export const en = {
   'sales.couplesPackages': 'Couples packages',
   'sales.couplesAmount': 'Couples (₪)',
   'sales.freeWorkouts': 'Free workouts',
-  'sales.rangeOrder': 'The start month is after the end month.',
+  'sales.rangeOrder': 'The start date is after the end date.',
   'sales.rangeTooLong': 'Up to 24 months.',
   'prices.item': '{kind}, pack of {size}, level {level}',
   'prices.empty': 'The price list is empty.',

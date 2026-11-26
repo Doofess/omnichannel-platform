@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 48349,
-      "sha256": "37e5d60fbce316b3da8f1e50e1896e65ddb0b44e8e3b3d17dd152c1f6825e9c7"
+      "bytes": 48347,
+      "sha256": "7058ab237f60f4683c4682e5dc3f7e3504891fd99f990e6e41c4d95a0c42ebf9"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 68590,
-      "sha256": "1156aa6d931a8a255361974eb93cde6ce5042fb04e897c21c2794198b325787f"
+      "bytes": 68598,
+      "sha256": "24ec0bcdfc844930a78a579c5ac65e87c850bc1633516a417ade3ad0947c5210"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3462,6 +3462,11 @@
       "path": "docs/superpowers/plans/2026-11-26-taller-hours.md",
       "bytes": 15284,
       "sha256": "25ad57faab347a85de89aa0adff3977d65f788cda0696ddff15e7573d6267df4"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-26-sales-date-range.md",
+      "bytes": 18836,
+      "sha256": "29a87d2255b3ebcddf372ec76681e66d76e9373e4d973076942dc5e8aaff3505"
     }
   ]
 }
