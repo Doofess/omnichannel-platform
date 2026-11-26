@@ -31,6 +31,7 @@ export const TITLE_KEYS: readonly string[] = [
   'packages.extendTitle', 'free.giveTitle', 'free.askTitle', 'purchases.historyTitle', 'reassign.title',
   'standing.addTitle', 'unlink.title', 'staff.rolesTitle', 'sessions.revokeTitle', 'tours.cancelTitle', 'tours.newTitle',
   'tours.editTitle', 'appointments.reminderTitle', 'standing.startTimeTitle', 'signIn.phoneTitle',
+  'branchEdit.backgroundEdit', 'branchEdit.backgroundAdd',
 ];
 
 /** Titles that are sentences, questions or greetings: kept as written. */

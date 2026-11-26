@@ -745,6 +745,8 @@ export const he: Record<StringKey, HeEntry> = {
     'הקלד/י מספר טלפון תקין, למשל 050-1234567.',
   ),
   'branchEdit.background': 'תמונת רקע',
+  'branchEdit.backgroundEdit': 'עריכת תמונת הרקע',
+  'branchEdit.backgroundAdd': 'הוספת תמונת רקע',
   'branchEdit.gallery': 'גלריה',
   'branchEdit.location': 'מיקום במפה',
   'branchEdit.locationTitle': 'מיקום במפה',

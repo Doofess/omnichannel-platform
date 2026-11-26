@@ -334,6 +334,16 @@ html:has(dialog:modal) {
 .filedrop-hint {
   color: var(--muted);
 }
+/* The drop area that holds a picture with controls over it (S28): no dashed box, a ring while a file is dragged over. While it
+   is disabled only the owner's controls dim, not the picture, as on the phone. */
+.filedrop-frame {
+  position: relative;
+  border-radius: var(--radius-s);
+}
+.filedrop-frame[data-over='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
 .btn > svg {
   flex: none;
 }

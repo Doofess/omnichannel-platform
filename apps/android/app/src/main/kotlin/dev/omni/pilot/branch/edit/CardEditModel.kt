@@ -61,7 +61,7 @@ data class CardDraft(
 )
 
 /** A picked picture waiting for its crop: [image] is what the crop screen shows, [uri] the staged copy. */
-data class CropRequest(val slot: String, val uri: Uri, val purpose: PhotoPurpose, val image: ImageBitmap)
+data class CropRequest(val slot: String, val uri: Uri, val purpose: PhotoPurpose, val image: ImageBitmap, val recrop: Boolean = false)
 
 /** A certificate being added: the prepared file and preview (null until the pick is ready), the title typed, and a small picture of the preview. */
 data class CertificateDraft(val title: String, val prepared: PreparedCertificate?, val thumb: ImageBitmap?)

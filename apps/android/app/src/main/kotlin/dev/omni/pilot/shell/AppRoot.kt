@@ -223,7 +223,10 @@ class AppServices(
 
     /** The branch information editor over [branch], the model the Branch tab shows: a save replaces what that page shows. [discardPick] drops a camera capture. */
     fun branchEdit(acting: ActingContext, branch: BranchModel, discardPick: (android.net.Uri) -> Unit = {}) =
-        BranchInfoEditModel(api, acting, prep, UploadBatch(MediaUploader(api, storage, branchId)), branch::replace, scope, discardPick)
+        BranchInfoEditModel(
+            api, acting, prep, UploadBatch(MediaUploader(api, storage, branchId)), branch::replace, scope,
+            loadSaved = { mediaId, url -> images.bytes(mediaId, dev.omni.pilot.media.ImageVariant.Full, url) }, discardPick = discardPick,
+        )
 
     /** The gallery editor over [branch], the model the Branch tab shows: a save replaces what that page shows. */
     fun galleryEdit(acting: ActingContext, branch: BranchModel, discardPick: (android.net.Uri) -> Unit = {}) =

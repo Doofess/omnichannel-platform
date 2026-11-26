@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,36 +57,60 @@ fun PictureSlotEditor(
     modifier: Modifier = Modifier,
 ) {
     val c = LocalOmniColors.current
-    val has = when (slot) {
-        PictureSlot.Remove -> false
-        is PictureSlot.New -> true
-        PictureSlot.Keep -> storedId != null
-    }
-    val shape = if (wide) RoundedCornerShape(12.dp) else CircleShape
-    val frame = if (wide) Modifier.fillMaxWidth().aspectRatio(12f / 5f) else Modifier.size(96.dp)
+    val has = slot.hasPicture(storedId)
     Column(modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.titleMedium, color = c.text)
-        Box(frame.clip(shape).background(c.border).testTag("$tag-preview")) {
-            when (slot) {
-                is PictureSlot.New -> {
-                    val thumb = slot.thumb
-                    if (thumb != null) Image(thumb, contentDescription = label, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-                }
-
-                PictureSlot.Remove -> fallback()
-
-                PictureSlot.Keep -> RemoteImage(
-                    mediaId = storedId,
-                    url = storedUrl,
-                    smallUrl = if (wide) null else storedSmallUrl,
-                    contentDescription = label,
-                    modifier = Modifier.matchParentSize(),
-                    targetPx = if (wide) 800 else 288,
-                    fallback = { fallback() },
-                    onExpired = {},
-                )
-            }
-        }
+        PictureSlotPicture(label, slot, storedId, storedUrl, storedSmallUrl, wide, fallback, tag)
         if (controls) PictureButtons(source, enabled = enabled, onRemove = if (has && (!keepStored || slot is PictureSlot.New)) onRemove else null)
+    }
+}
+
+/** Whether the slot will show a picture after Save: a new one, or the stored one ([storedId] not null) when kept. */
+internal fun PictureSlot.hasPicture(storedId: String?): Boolean = when (this) {
+    PictureSlot.Remove -> false
+    is PictureSlot.New -> true
+    PictureSlot.Keep -> storedId != null
+}
+
+/**
+ * The picture of a slot in its frame, tag `{tag}-preview`: a new one from its thumbnail, a kept one from its stored link, a
+ * removed one as [fallback]. [overlay] is drawn over the picture inside the frame (the background editor's controls).
+ */
+@Composable
+internal fun PictureSlotPicture(
+    label: String,
+    slot: PictureSlot,
+    storedId: String?,
+    storedUrl: String?,
+    storedSmallUrl: String?,
+    wide: Boolean,
+    fallback: @Composable () -> Unit,
+    tag: String,
+    overlay: @Composable BoxScope.() -> Unit = {},
+) {
+    val c = LocalOmniColors.current
+    val shape = if (wide) RoundedCornerShape(12.dp) else CircleShape
+    val frame = if (wide) Modifier.fillMaxWidth().aspectRatio(12f / 5f) else Modifier.size(96.dp)
+    Box(frame.clip(shape).background(c.border).testTag("$tag-preview")) {
+        when (slot) {
+            is PictureSlot.New -> {
+                val thumb = slot.thumb
+                if (thumb != null) Image(thumb, contentDescription = label, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            }
+
+            PictureSlot.Remove -> fallback()
+
+            PictureSlot.Keep -> RemoteImage(
+                mediaId = storedId,
+                url = storedUrl,
+                smallUrl = if (wide) null else storedSmallUrl,
+                contentDescription = label,
+                modifier = Modifier.matchParentSize(),
+                targetPx = if (wide) 800 else 288,
+                fallback = { fallback() },
+                onExpired = {},
+            )
+        }
+        overlay()
     }
 }

@@ -197,4 +197,57 @@ class RemoteImagesDiskTest {
         assertEquals(emptyList<String>(), files().filter { it != "owner" })
         assertTrue(!File(tmp.root, "escape.f").exists())
     }
+
+    // The saved picture's whole bytes (S28) ---------------------------------------------------------------------------
+
+    @Test
+    fun `bytes comes from the disk with no request when the picture was kept`() = runBlocking {
+        val server = Server({ picture })
+        assertNotNull(loader(server).load(id, ImageVariant.Full, "https://x/a", 64))
+        assertArrayEquals(picture, loader(server).bytes(id, ImageVariant.Full, "https://x/other-link"))
+        assertEquals(1, server.requests.get())
+    }
+
+    @Test
+    fun `bytes downloads when the disk has nothing and keeps the answer for next time`() = runBlocking {
+        val server = Server({ picture })
+        assertArrayEquals(picture, loader(server).bytes(id, ImageVariant.Full, "https://x/a"))
+        assertEquals(listOf("$id.f", "owner"), files())
+        assertArrayEquals(picture, loader(server).bytes(id, ImageVariant.Full, "https://x/a"))
+        assertEquals(1, server.requests.get())
+    }
+
+    @Test
+    fun `bytes drops a corrupt disk file and downloads again`() = runBlocking {
+        DiskImageCache(dir, io = Dispatchers.IO).put("u1", id, ImageVariant.Full, garbage) { true }
+        val server = Server({ picture })
+        assertArrayEquals(picture, loader(server).bytes(id, ImageVariant.Full, "https://x/a"))
+        assertEquals(1, server.requests.get())
+        assertArrayEquals(picture, File(dir, "$id.f").readBytes())
+    }
+
+    @Test
+    fun `bytes is null for an answer that is not a picture and stores nothing`() = runBlocking {
+        val server = Server({ garbage })
+        assertNull(loader(server).bytes(id, ImageVariant.Full, "https://x/a"))
+        assertTrue(files().none { it.endsWith(".f") })
+    }
+
+    @Test
+    fun `bytes is null when the download is over the limit or refused`() = runBlocking {
+        val big = RemoteImages(Server({ ByteArray(4_000) }).client, maxBytes = 1_000)
+        assertNull(big.bytes(id, ImageVariant.Full, "https://x/a"))
+        val refused = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(404).message("m")
+                .body(ByteArray(0).toResponseBody("image/png".toMediaType())).build()
+        }).build()
+        assertNull(RemoteImages(refused).bytes(id, ImageVariant.Full, "https://x/a"))
+    }
+
+    @Test
+    fun `with nobody signed in bytes downloads and writes nothing to disk`() = runBlocking {
+        val server = Server({ picture })
+        assertArrayEquals(picture, loader(server, owner = { null }).bytes(id, ImageVariant.Full, "https://x/a"))
+        assertTrue(!dir.exists())
+    }
 }

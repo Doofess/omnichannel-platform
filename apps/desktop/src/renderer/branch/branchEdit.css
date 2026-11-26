@@ -18,8 +18,48 @@
   justify-self: start;
   text-decoration: none;
 }
-.be-inline {
-  justify-self: start;
+/* The background picture with its trash and pencil over a faint dark fade along the top edge (S28). Logical sides only:
+   the trash sits at the start (right in Hebrew), the pencil at the end. White outline icons, no background; the fade keeps
+   them readable on any photo. */
+.be-bg {
+  position: relative;
+  max-inline-size: 360px;
+  aspect-ratio: 16 / 5;
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--text) 8%, transparent);
+  overflow: hidden;
+}
+.be-bg-controls {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-xs);
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.45), transparent);
+  pointer-events: none;
+}
+.be-bg-btn {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+.be-bg-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 4px rgb(0 0 0 / 0.6);
+}
+.be-bg-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 /* The Remove pin button sits at the start edge of the footer, apart from Cancel and Save. */
 .be-remove {

@@ -107,7 +107,8 @@ fun BranchInfoEditScreen(
                     image = cropping.image,
                     shape = cropping.purpose.cropShape,
                     onApply = { model.cropApplied(it) },
-                    onSkip = { model.cropApplied(null) },
+                    // A picture cropped again is already what it is: no "use the whole picture" (S28).
+                    onSkip = if (cropping.recrop) null else ({ model.cropApplied(null) }),
                     onBack = model::cropCancelled,
                 )
             }
@@ -163,17 +164,17 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
 
     val controls = !state.mediaLocked
     val source = rememberPhotoSource(SLOT_BACKGROUND, model::picked, model::noCamera)
-    PictureSlotEditor(
+    // The source stays here, in the form, not in the pencil's window: a camera result after the window closed still finds it.
+    BackgroundPhotoEditor(
         label = str(K.BRANCH_EDIT_BACKGROUND),
         slot = draft.background,
         storedId = info.background?.media_id,
         storedUrl = info.background?.url,
-        wide = true,
         controls = controls,
         enabled = idle,
         source = source,
         onRemove = model::removeBackground,
-        fallback = {},
+        onRecrop = model::recropBackground,
         tag = "branch-edit-background",
     )
     if (!controls) MutedText(str(K.BRANCH_MEDIA_UNAVAILABLE), Modifier.testTag("branch-edit-media-locked"))

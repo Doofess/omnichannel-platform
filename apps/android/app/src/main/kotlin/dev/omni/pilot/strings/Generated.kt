@@ -610,6 +610,8 @@ object K {
     const val BRANCH_EDIT_WHATSAPP_PHONE = "branchEdit.whatsappPhone"
     const val BRANCH_EDIT_PHONE_INVALID = "branchEdit.phoneInvalid"
     const val BRANCH_EDIT_BACKGROUND = "branchEdit.background"
+    const val BRANCH_EDIT_BACKGROUND_EDIT = "branchEdit.backgroundEdit"
+    const val BRANCH_EDIT_BACKGROUND_ADD = "branchEdit.backgroundAdd"
     const val BRANCH_EDIT_GALLERY = "branchEdit.gallery"
     const val BRANCH_EDIT_LOCATION = "branchEdit.location"
     const val BRANCH_EDIT_LOCATION_TITLE = "branchEdit.locationTitle"
@@ -1622,6 +1624,8 @@ internal object CatalogEn {
         "branchEdit.whatsappPhone" to "WhatsApp number",
         "branchEdit.phoneInvalid" to "Enter a valid phone number, for example 050-1234567.",
         "branchEdit.background" to "Background photo",
+        "branchEdit.backgroundEdit" to "Edit Background Photo",
+        "branchEdit.backgroundAdd" to "Add Background Photo",
         "branchEdit.gallery" to "Gallery",
         "branchEdit.location" to "Map location",
         "branchEdit.locationTitle" to "Map Location",
@@ -1657,11 +1661,11 @@ internal object CatalogEn {
         "colour.name.blue" to "Blue",
         "colour.name.navy" to "Navy",
         "colour.name.petrol" to "Petrol",
-        "colour.name.teal" to "Teal",
-        "colour.name.green" to "Green",
     )
 
     private fun part8(): Map<String, String> = mapOf(
+        "colour.name.teal" to "Teal",
+        "colour.name.green" to "Green",
         "colour.name.brown" to "Brown",
         "colour.name.orange" to "Orange",
         "colour.name.pink" to "Pink",
@@ -1740,11 +1744,11 @@ internal object CatalogEn {
         "auth.code.rateLimited" to "Too many attempts. You can try again in {count} min.",
         "auth.pin.title" to "Enter Your PIN",
         "auth.pin.box" to "PIN digit {n}",
-        "auth.pin.wrongOne" to "Wrong PIN. One try left.",
-        "auth.pin.wrongMany" to "Wrong PIN. {count} tries left.",
     )
 
     private fun part9(): Map<String, String> = mapOf(
+        "auth.pin.wrongOne" to "Wrong PIN. One try left.",
+        "auth.pin.wrongMany" to "Wrong PIN. {count} tries left.",
         "auth.pin.locked" to "Your PIN is locked. Sign in with a WhatsApp code.",
         "auth.pin.forgot" to "Forgot your PIN?",
         "auth.setPin.title" to "Choose a PIN",
@@ -1823,11 +1827,11 @@ internal object CatalogEn {
         "free.askTitle" to "Request a Free Session",
         "free.kindPersonal" to "Personal session",
         "free.kindCouples" to "Couples session",
-        "free.confirmTitle" to "Add a Free Session",
-        "free.confirmBody" to "A free session for {name}.",
     )
 
     private fun part10(): Map<String, String> = mapOf(
+        "free.confirmTitle" to "Add a Free Session",
+        "free.confirmBody" to "A free session for {name}.",
         "free.confirmBodyCouples" to "A couples free session for {a} and {b}.",
         "free.confirm" to "Add",
         "free.send" to "Send request",
@@ -1906,11 +1910,11 @@ internal object CatalogEn {
         "staff.roles" to "Roles",
         "staff.rolesRequired" to "Choose at least one role.",
         "staff.roleLocked" to "Only a more senior role can change this.",
-        "staff.reason" to "Reason",
-        "staff.confirm" to "Confirm",
     )
 
     private fun part11(): Map<String, String> = mapOf(
+        "staff.reason" to "Reason",
+        "staff.confirm" to "Confirm",
         "staff.confirmAdd" to "{name} ({phone}) will be added with: {roles}.",
         "staff.added" to "Roles added: {roles}",
         "staff.removed" to "Roles removed: {roles}",
@@ -1989,11 +1993,11 @@ internal object CatalogEn {
         "tours.reason.guest_cancelled" to "Guest cancelled",
         "tours.reason.guest_no_answer" to "No answer",
         "tours.reason.other" to "Other",
-        "tours.note" to "Note (optional)",
-        "tours.attendance" to "Attendance",
     )
 
     private fun part12(): Map<String, String> = mapOf(
+        "tours.note" to "Note (optional)",
+        "tours.attendance" to "Attendance",
         "tours.attendance.came" to "Came",
         "tours.attendance.didnt" to "Didn't come",
         "tours.joined" to "Joined",
@@ -2652,6 +2656,8 @@ internal object CatalogHe {
         "branchEdit.whatsappPhone" to HeEntry.Plain("מספר וואטסאפ"),
         "branchEdit.phoneInvalid" to HeEntry.Forms("הקלד מספר טלפון תקין, למשל 050-1234567.", "הקלידי מספר טלפון תקין, למשל 050-1234567.", "הקלד/י מספר טלפון תקין, למשל 050-1234567."),
         "branchEdit.background" to HeEntry.Plain("תמונת רקע"),
+        "branchEdit.backgroundEdit" to HeEntry.Plain("עריכת תמונת הרקע"),
+        "branchEdit.backgroundAdd" to HeEntry.Plain("הוספת תמונת רקע"),
         "branchEdit.gallery" to HeEntry.Plain("גלריה"),
         "branchEdit.location" to HeEntry.Plain("מיקום במפה"),
         "branchEdit.locationTitle" to HeEntry.Plain("מיקום במפה"),
@@ -2687,11 +2693,11 @@ internal object CatalogHe {
         "colour.name.blue" to HeEntry.Plain("כחול"),
         "colour.name.navy" to HeEntry.Plain("כחול כהה"),
         "colour.name.petrol" to HeEntry.Plain("פטרול"),
-        "colour.name.teal" to HeEntry.Plain("טורקיז"),
-        "colour.name.green" to HeEntry.Plain("ירוק"),
     )
 
     private fun part8(): Map<String, HeEntry> = mapOf(
+        "colour.name.teal" to HeEntry.Plain("טורקיז"),
+        "colour.name.green" to HeEntry.Plain("ירוק"),
         "colour.name.brown" to HeEntry.Plain("חום"),
         "colour.name.orange" to HeEntry.Plain("כתום"),
         "colour.name.pink" to HeEntry.Plain("ורוד"),
@@ -2770,11 +2776,11 @@ internal object CatalogHe {
         "auth.code.rateLimited" to HeEntry.Forms("בוצעו יותר מדי ניסיונות. נסה שוב בעוד {count} דק׳.", "בוצעו יותר מדי ניסיונות. נסי שוב בעוד {count} דק׳.", "בוצעו יותר מדי ניסיונות. נסה/י שוב בעוד {count} דק׳."),
         "auth.pin.title" to HeEntry.Plain("הזנת הקוד האישי"),
         "auth.pin.box" to HeEntry.Plain("ספרה {n} בקוד האישי"),
-        "auth.pin.wrongOne" to HeEntry.Plain("הקוד האישי שגוי. נותר ניסיון אחד."),
-        "auth.pin.wrongMany" to HeEntry.Plain("הקוד האישי שגוי. נותרו {count} ניסיונות."),
     )
 
     private fun part9(): Map<String, HeEntry> = mapOf(
+        "auth.pin.wrongOne" to HeEntry.Plain("הקוד האישי שגוי. נותר ניסיון אחד."),
+        "auth.pin.wrongMany" to HeEntry.Plain("הקוד האישי שגוי. נותרו {count} ניסיונות."),
         "auth.pin.locked" to HeEntry.Forms("הקוד האישי ננעל. היכנס עם קוד אימות בוואטסאפ.", "הקוד האישי ננעל. היכנסי עם קוד אימות בוואטסאפ.", "הקוד האישי ננעל. היכנס/י עם קוד אימות בוואטסאפ."),
         "auth.pin.forgot" to HeEntry.Plain("שכחת את הקוד האישי?"),
         "auth.setPin.title" to HeEntry.Plain("בחירת קוד אישי"),
@@ -2853,11 +2859,11 @@ internal object CatalogHe {
         "free.askTitle" to HeEntry.Plain("בקשת אימון מתנה"),
         "free.kindPersonal" to HeEntry.Plain("אימון אישי"),
         "free.kindCouples" to HeEntry.Plain("אימון זוגי"),
-        "free.confirmTitle" to HeEntry.Plain("הוספת אימון מתנה"),
-        "free.confirmBody" to HeEntry.Plain("אימון מתנה עבור {name}."),
     )
 
     private fun part10(): Map<String, HeEntry> = mapOf(
+        "free.confirmTitle" to HeEntry.Plain("הוספת אימון מתנה"),
+        "free.confirmBody" to HeEntry.Plain("אימון מתנה עבור {name}."),
         "free.confirmBodyCouples" to HeEntry.Plain("אימון זוגי מתנה עבור {a} ועבור {b}."),
         "free.confirm" to HeEntry.Plain("הוספה"),
         "free.send" to HeEntry.Plain("שליחת הבקשה"),
@@ -2936,11 +2942,11 @@ internal object CatalogHe {
         "staff.roles" to HeEntry.Plain("תפקידים"),
         "staff.rolesRequired" to HeEntry.Plain("צריך לבחור לפחות תפקיד אחד."),
         "staff.roleLocked" to HeEntry.Plain("רק תפקיד בכיר יותר יכול לשנות את זה."),
-        "staff.reason" to HeEntry.Plain("סיבה"),
-        "staff.confirm" to HeEntry.Plain("אישור"),
     )
 
     private fun part11(): Map<String, HeEntry> = mapOf(
+        "staff.reason" to HeEntry.Plain("סיבה"),
+        "staff.confirm" to HeEntry.Plain("אישור"),
         "staff.confirmAdd" to HeEntry.Plain("נוסיף את {name} ({phone}) לצוות בתפקידים: {roles}."),
         "staff.added" to HeEntry.Plain("תפקידים שנוספו: {roles}"),
         "staff.removed" to HeEntry.Plain("תפקידים שהוסרו: {roles}"),
@@ -3019,11 +3025,11 @@ internal object CatalogHe {
         "tours.reason.guest_cancelled" to HeEntry.Plain("ביטול לפי בקשה"),
         "tours.reason.guest_no_answer" to HeEntry.Plain("אין מענה"),
         "tours.reason.other" to HeEntry.Plain("אחר"),
-        "tours.note" to HeEntry.Plain("הערה (לא חובה)"),
-        "tours.attendance" to HeEntry.Plain("הגעה"),
     )
 
     private fun part12(): Map<String, HeEntry> = mapOf(
+        "tours.note" to HeEntry.Plain("הערה (לא חובה)"),
+        "tours.attendance" to HeEntry.Plain("הגעה"),
         "tours.attendance.came" to HeEntry.Plain("הגיע"),
         "tours.attendance.didnt" to HeEntry.Plain("לא הגיע"),
         "tours.joined" to HeEntry.Plain("הצטרפות"),

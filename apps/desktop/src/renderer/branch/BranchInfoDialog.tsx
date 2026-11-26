@@ -1,5 +1,5 @@
 import type { BranchInfo, BranchInfoBody } from '@omni/api-contract';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
@@ -9,6 +9,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { FileDrop } from '../ui/FileDrop';
+import { Icon } from '../ui/Icon';
 import { RemoteImage } from '../ui/RemoteImage';
 import { TextField } from '../ui/TextField';
 import { useMediaFailureText, useUpload } from '../ui/useUpload';
@@ -83,11 +84,19 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
     setUploadFailure(null);
     setBackground({ status: 'new', chosen, mediaId: null });
   };
-  const remove = () => {
+  // The trash disappears with the picture; focus goes to the drop area's Choose file button that replaces it, not to the page.
+  const refocus = useRef<HTMLElement | null>(null);
+  const remove = (e: MouseEvent<HTMLButtonElement>) => {
     if (background.status === 'new') release(background.chosen.file.token);
     setUploadFailure(null);
+    refocus.current = e.currentTarget.closest<HTMLElement>('.filedrop');
     setBackground({ status: 'removed' });
   };
+  useEffect(() => {
+    const drop = refocus.current;
+    refocus.current = null;
+    drop?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
+  }, [background]);
 
   const save = async () => {
     if (!valid || working.current) return;
@@ -150,6 +159,14 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
 
   const shownText = uploadFailure ? mediaText(uploadFailure) : failure ? failureText(failure) : null;
   const thumb = t('branchEdit.background');
+  const picture =
+    background.status === 'new' ? (
+      background.chosen.file.thumbDataUrl ? <img className="be-thumb" src={background.chosen.file.thumbDataUrl} alt={thumb} /> : null
+    ) : background.status === 'keep' && info.background ? (
+      <RemoteImage className="be-thumb" media={info.background} keep alt={thumb} fallback={null} onExpired={onImageExpired} />
+    ) : null;
+  // With a background and media allowed, the picture carries a trash (start) and a pencil (end) over its top edge.
+  const controls = hasBackground && !mediaLocked;
   return (
     <Dialog
       open
@@ -179,19 +196,25 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
           label={thumb}
           disabled={mediaLocked || busy}
           onChosen={choose}
-          current={
-            background.status === 'new' ? (
-              background.chosen.file.thumbDataUrl ? <img className="be-thumb" src={background.chosen.file.thumbDataUrl} alt={thumb} /> : null
-            ) : background.status === 'keep' && info.background ? (
-              <RemoteImage className="be-thumb" media={info.background} keep alt={thumb} fallback={null} onExpired={onImageExpired} />
-            ) : null
-          }
+          current={picture}
+          {...(controls
+            ? {
+                overlay: ({ choose: openFiles, busy: reading }: { choose: () => void; busy: boolean }) => (
+                  <div className="be-bg">
+                    {picture}
+                    <div className="be-bg-controls">
+                      <button type="button" className="be-bg-btn" aria-label={t('media.remove')} disabled={busy || reading} onClick={remove}>
+                        <Icon name="trash" size={24} tone={false} />
+                      </button>
+                      <button type="button" className="be-bg-btn" aria-label={t('branchEdit.backgroundEdit')} disabled={busy || reading} onClick={openFiles}>
+                        <Icon name="pencil-simple" size={24} tone={false} />
+                      </button>
+                    </div>
+                  </div>
+                ),
+              }
+            : {})}
         />
-        {hasBackground ? (
-          <Button variant="secondary" className="be-inline" disabled={mediaLocked || busy} onClick={remove}>
-            {t('media.remove')}
-          </Button>
-        ) : null}
       </div>
     </Dialog>
   );

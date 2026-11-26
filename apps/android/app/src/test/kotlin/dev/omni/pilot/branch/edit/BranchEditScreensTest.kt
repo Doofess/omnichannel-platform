@@ -4,7 +4,18 @@ import dev.omni.pilot.testing.assertNotStarred
 import dev.omni.pilot.testing.assertStarred
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityOptionsCompat
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -45,6 +56,19 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+private class Launch(val requestCode: Int, val contract: ActivityResultContract<*, *>, val input: Any?)
+
+/** An activity-result registry that records launches and lets a test answer them. */
+private class FakeRegistry : ActivityResultRegistry() {
+    val launches = mutableListOf<Launch>()
+
+    override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+        launches += Launch(requestCode, contract, input)
+    }
+
+    fun lastOf(type: Class<*>): Launch = launches.last { type.isInstance(it.contract) }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w400dp-h800dp")
@@ -67,6 +91,10 @@ class BranchEditScreensTest {
     private val images = RemoteImages(OkHttpClient())
 
     private val opened = mutableListOf<String>()
+    private val registry = FakeRegistry()
+    private val owner = object : ActivityResultRegistryOwner {
+        override val activityResultRegistry: ActivityResultRegistry = registry
+    }
 
     private fun showInfo(
         json: dev.omni.pilot.api.model.BranchInfo = info(),
@@ -75,7 +103,11 @@ class BranchEditScreensTest {
     ): BranchInfoEditModel {
         h.fake.on("GET", READ, answer(json))
         val model = kit.infoModel()
-        rule.setOmni(lang) { BranchInfoEditScreen(model, images, onDone = { done++ }, onOpenGallery = { opened += "gallery" }, onOpenLocation = location) }
+        rule.setOmni(lang) {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                BranchInfoEditScreen(model, images, onDone = { done++ }, onOpenGallery = { opened += "gallery" }, onOpenLocation = location)
+            }
+        }
         rule.waitUntil(5_000) { exists("branch-edit-save") }
         return model
     }
@@ -120,12 +152,18 @@ class BranchEditScreensTest {
         assertTrue("WhatsApp is above customer service", whatsapp < service)
     }
 
-    @Test fun `the background has the choose, take and remove buttons and Save waits for a change`() {
+    @Test fun `the background has its trash and pencil, the worded buttons are in the pencil's window, and Save waits for a change`() {
         showInfo()
         assertTrue(exists("branch-edit-background"))
+        assertTrue(exists("branch-edit-background-remove"))
+        assertTrue(exists("branch-edit-background-change"))
+        assertEquals(0, count(hebrew("media.pick")))
+        rule.onNodeWithTag("branch-edit-background-change").performClick()
+        rule.waitUntil(5_000) { exists("branch-edit-background-dialog") }
         assertEquals(1, count(hebrew("media.pick")))
         assertEquals(1, count(hebrew("media.takePhoto")))
-        assertEquals(1, count(hebrew("media.remove")))
+        rule.onNodeWithTag("branch-edit-background-dialog-cancel").performClick()
+        rule.waitUntil(5_000) { !exists("branch-edit-background-dialog") }
         rule.onNodeWithTag("branch-edit-save").assertIsNotEnabled()
         rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
         rule.onNodeWithTag("branch-edit-save").assertIsEnabled()
@@ -449,5 +487,217 @@ class BranchEditScreensTest {
         model.noCamera()
         rule.waitForIdle()
         rule.onNodeWithTag("gallery-edit-error").assertIsDisplayed()
+    }
+
+    // The background photo controls (S28) -----------------------------------------------------------------------------
+
+    private val remove = "branch-edit-background-remove"
+    private val change = "branch-edit-background-change"
+    private val add = "branch-edit-background-add"
+    private val dialog = "branch-edit-background-dialog"
+
+    private fun description(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
+
+    private fun iconOf(tag: String) = rule.onNode(hasTestTag("button-icon") and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+        .fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName]
+
+    private fun left(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.x
+
+    @Test fun `a stored background has a 48 dp trash and pencil over a top fade, in outline form, and no worded buttons under it`() {
+        showInfo()
+        for (tag in listOf(remove, change)) rule.onNodeWithTag(tag).assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+        assertEquals(listOf(hebrew("media.remove")), description(remove))
+        assertEquals(listOf(hebrew("branchEdit.backgroundEdit")), description(change))
+        assertEquals("TrashOutline", iconOf(remove))
+        assertEquals("PencilSimpleOutline", iconOf(change))
+        assertTrue(exists("branch-edit-background-fade"))
+        assertFalse(exists(add))
+        assertTrue(exists("branch-edit-background-preview"))
+        assertEquals(0, count(hebrew("media.pick")))
+        assertEquals(0, count(hebrew("media.takePhoto")))
+        assertEquals(0, count(hebrew("media.remove")))
+    }
+
+    @Test fun `with no background there is a 48 dp plus in the frame, no trash and no fade`() {
+        showInfo(info(background = false))
+        rule.onNodeWithTag(add).assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+        assertEquals(listOf(hebrew("branchEdit.backgroundAdd")), description(add))
+        assertEquals("Plus", iconOf(add))
+        assertFalse(exists(remove))
+        assertFalse(exists(change))
+        assertFalse(exists("branch-edit-background-fade"))
+    }
+
+    @Test fun `the trash sets the draft to remove at once, with no dialog and nothing sent, and the plus takes its place`() {
+        val model = showInfo()
+        rule.onNodeWithTag(remove).performClick()
+        rule.waitUntil(5_000) { exists(add) }
+        assertEquals(PictureSlot.Remove, model.state.value.draft.background)
+        assertFalse(exists(dialog))
+        assertFalse(exists(remove))
+        assertFalse(exists(change))
+        assertTrue(h.fake.requestsTo("PUT", INFO).isEmpty())
+        rule.onNodeWithTag("branch-edit-save").assertIsEnabled()
+    }
+
+    @Test fun `the pencil opens a centred window with Choose photo, Take photo, Crop the Picture and Cancel, and Cancel closes it`() {
+        showInfo()
+        assertFalse(exists(dialog))
+        rule.onNodeWithTag(change).performClick()
+        rule.waitUntil(5_000) { exists(dialog) }
+        for (tag in listOf("pick", "take", "crop", "cancel")) assertTrue(tag, exists("$dialog-$tag"))
+        assertEquals(1, count(hebrew("branchEdit.backgroundEdit")))
+        assertEquals(1, count(hebrew("media.pick")))
+        assertEquals(1, count(hebrew("media.takePhoto")))
+        assertEquals(1, count(hebrew("common.cancel")))
+        assertEquals("Images", iconOf("$dialog-pick"))
+        assertEquals("Camera", iconOf("$dialog-take"))
+        rule.onNodeWithTag("$dialog-cancel").performClick()
+        rule.waitUntil(5_000) { !exists(dialog) }
+        assertTrue("Cancel opens no picker", registry.launches.isEmpty())
+    }
+
+    @Test fun `the plus opens the same window titled Add Background Photo, without Crop the Picture`() {
+        showInfo(info(background = false))
+        rule.onNodeWithTag(add).performClick()
+        rule.waitUntil(5_000) { exists(dialog) }
+        assertEquals(1, count(hebrew("branchEdit.backgroundAdd")))
+        assertTrue(exists("$dialog-pick"))
+        assertTrue(exists("$dialog-take"))
+        assertTrue(exists("$dialog-cancel"))
+        assertFalse(exists("$dialog-crop"))
+    }
+
+    @Test fun `Choose photo closes the window and opens the picker`() {
+        showInfo()
+        rule.onNodeWithTag(change).performClick()
+        rule.waitUntil(5_000) { exists(dialog) }
+        rule.onNodeWithTag("$dialog-pick").performClick()
+        rule.waitUntil(5_000) { !exists(dialog) }
+        assertEquals(1, registry.launches.count { it.contract is ActivityResultContracts.PickVisualMedia })
+    }
+
+    @Test fun `a picture delivered after the window has closed still reaches the background slot`() {
+        val model = showInfo()
+        rule.onNodeWithTag(change).performClick()
+        rule.waitUntil(5_000) { exists(dialog) }
+        rule.onNodeWithTag("$dialog-pick").performClick()
+        rule.waitUntil(5_000) { !exists(dialog) }
+        val launch = registry.lastOf(ActivityResultContracts.PickVisualMedia::class.java)
+        rule.runOnUiThread { registry.dispatchResult(launch.requestCode, h.gallery()) }
+        rule.waitUntil(5_000) { exists("crop-screen") }
+        assertTrue("a first pick keeps 'Use the whole picture'", exists("crop-skip"))
+        rule.onNodeWithTag("crop-skip").performClick()
+        rule.waitUntil(10_000) { model.state.value.draft.background is PictureSlot.New }
+        rule.waitUntil(5_000) { !exists("crop-screen") }
+    }
+
+    @Test fun `Crop the Picture on a just-picked photo opens the crop without Use the whole picture, and Back keeps the photo`() {
+        val model = showInfo()
+        model.pickAndKeep(h.gallery())
+        rule.waitUntil(5_000) { exists(change) && !exists("crop-screen") }
+        val before = model.state.value.draft.background
+        rule.onNodeWithTag(change).performClick()
+        rule.waitUntil(5_000) { exists(dialog) }
+        rule.onNodeWithTag("$dialog-crop").performClick()
+        rule.waitUntil(10_000) { exists("crop-screen") }
+        assertFalse(exists(dialog))
+        assertTrue(exists("crop-apply"))
+        assertFalse("no whole-picture choice on a re-crop", exists("crop-skip"))
+        model.cropCancelled()
+        rule.waitUntil(5_000) { !exists("crop-screen") }
+        assertEquals(before, model.state.value.draft.background)
+        assertTrue(exists(change))
+    }
+
+    @Test fun `Crop the Picture on the saved photo downloads it, opens the crop, and Apply makes the draft a new picture`() {
+        val model = showInfo()
+        rule.onNodeWithTag(change).performClick()
+        rule.waitUntil(5_000) { exists(dialog) }
+        rule.onNodeWithTag("$dialog-crop").performClick()
+        rule.waitUntil(10_000) { exists("crop-screen") }
+        assertEquals(1, kit.savedLoads.size)
+        assertFalse(exists("crop-skip"))
+        rule.onNodeWithTag("crop-apply").performClick()
+        rule.waitUntil(10_000) { model.state.value.draft.background is PictureSlot.New }
+        rule.waitUntil(5_000) { !exists("crop-screen") }
+        assertTrue(exists(remove))
+    }
+
+    @Test fun `a failed download shows the load message, opens no crop and keeps the draft`() {
+        kit.savedPhoto = { _, _ -> null }
+        val model = showInfo()
+        rule.onNodeWithTag(change).performClick()
+        rule.waitUntil(5_000) { exists(dialog) }
+        rule.onNodeWithTag("$dialog-crop").performClick()
+        rule.waitUntil(10_000) { exists("branch-edit-error") }
+        assertEquals(1, count(hebrew("viewer.loadFailed")))
+        assertFalse(exists("crop-screen"))
+        assertFalse(exists(dialog))
+        assertEquals(PictureSlot.Keep, model.state.value.draft.background)
+        assertTrue(exists(change))
+    }
+
+    @Test fun `in Hebrew the trash is right of the pencil, in English left of it`() {
+        showInfo(lang = Lang.he)
+        assertTrue("trash right of the pencil in Hebrew", left(remove) > left(change))
+    }
+
+    @Test fun `in English the trash is left of the pencil`() {
+        showInfo(lang = Lang.en)
+        assertTrue("trash left of the pencil in English", left(remove) < left(change))
+    }
+
+    @Test fun `media locked shows the picture only, with no trash, pencil or plus`() {
+        showInfo(info(mediaComplete = false))
+        assertTrue(exists("branch-edit-background-preview"))
+        for (tag in listOf(remove, change, add, "branch-edit-background-fade")) assertFalse(tag, exists(tag))
+    }
+
+    @Test fun `media locked with no background shows no plus`() {
+        showInfo(info(mediaComplete = false, background = false))
+        for (tag in listOf(remove, change, add)) assertFalse(tag, exists(tag))
+    }
+
+    @Test fun `while a Save is out the trash, pencil and plus are disabled`() {
+        val hold = h.fake.hold("PUT", INFO)
+        h.fake.on("PUT", INFO, Answer.problem(500, "INTERNAL"))
+        val model = showInfo()
+        rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
+        rule.onNodeWithTag("branch-edit-save").performClick()
+        rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag(remove).assertIsNotEnabled()
+        rule.onNodeWithTag(change).assertIsNotEnabled()
+        hold.release()
+        rule.waitUntil(5_000) { !model.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag(remove).assertIsEnabled()
+        rule.onNodeWithTag(change).assertIsEnabled()
+    }
+
+    @Test fun `while a Save is out the plus is disabled`() {
+        val hold = h.fake.hold("PUT", INFO)
+        h.fake.on("PUT", INFO, Answer.problem(500, "INTERNAL"))
+        val model = showInfo(info(background = false))
+        rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
+        rule.onNodeWithTag("branch-edit-save").performClick()
+        rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag(add).assertIsNotEnabled()
+        hold.release()
+        rule.waitUntil(5_000) { !model.state.value.busy }
+    }
+
+    @Test fun `while a picture is being prepared the trash and pencil are disabled`() {
+        val model = showInfo()
+        h.gate = java.util.concurrent.CountDownLatch(1)
+        model.picked(SLOT_BACKGROUND, h.gallery())
+        rule.waitUntil(5_000) { model.state.value.pick.preparing }
+        rule.waitForIdle()
+        rule.onNodeWithTag(remove).assertIsNotEnabled()
+        rule.onNodeWithTag(change).assertIsNotEnabled()
+        h.gate!!.countDown()
+        rule.waitUntil(10_000) { exists("crop-screen") }
     }
 }

@@ -615,6 +615,8 @@ export const en = {
   'branchEdit.whatsappPhone': 'WhatsApp number',
   'branchEdit.phoneInvalid': 'Enter a valid phone number, for example 050-1234567.',
   'branchEdit.background': 'Background photo',
+  'branchEdit.backgroundEdit': 'Edit Background Photo',
+  'branchEdit.backgroundAdd': 'Add Background Photo',
   'branchEdit.gallery': 'Gallery',
   'branchEdit.location': 'Map location',
   'branchEdit.locationTitle': 'Map Location',

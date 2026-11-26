@@ -8,10 +8,13 @@ import dev.omni.pilot.branch.edit.EditFixtures.body
 import dev.omni.pilot.branch.edit.EditFixtures.waitFor
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.upload.CropRect
 import dev.omni.pilot.upload.CropShape
 import dev.omni.pilot.upload.PhotoPurpose
 import dev.omni.pilot.upload.cropShape
+import java.io.File
 import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -404,5 +407,167 @@ class BranchInfoEditModelTest {
         val m = kit.loadedInfo()
         m.close()
         m.close()
+    }
+
+    // Re-cropping the background (S28) ------------------------------------------------------------------------------
+
+    private fun BranchInfoEditModel.recropAndWait() {
+        recropBackground()
+        waitFor(what = "the crop screen or a failure") { state.value.pick.cropping != null || (!state.value.pick.preparing && state.value.pick.error != null) }
+    }
+
+    private fun names(vararg slots: PictureSlot.New) = slots.flatMap { listOfNotNull(it.file.file, it.file.small?.file) }.map { "media-prep/" + it.name }.sorted()
+
+    @Test fun `re-cropping a just-picked photo opens the crop on a copy without the whole-picture choice, and Back keeps the photo`() {
+        val m = kit.loadedInfo()
+        m.pickAndKeep(h.gallery())
+        val before = m.state.value.draft.background as PictureSlot.New
+        m.recropAndWait()
+        val crop = m.state.value.pick.cropping!!
+        assertTrue("the request says it is a re-crop", crop.recrop)
+        assertEquals(SLOT_BACKGROUND, crop.slot)
+        assertEquals(PhotoPurpose.BranchBackground, crop.purpose)
+        val copy = File(crop.uri.path!!)
+        assertTrue(copy.exists())
+        assertTrue("the copy is not the draft's own file", copy != before.file.file)
+        assertEquals("the draft keeps its prepared file meanwhile", before, m.state.value.draft.background)
+        assertEquals("one staged copy besides the draft's files", names(before).size + 1, h.leftovers().size)
+        m.cropCancelled()
+        assertEquals(before, m.state.value.draft.background)
+        assertTrue(before.file.file.exists())
+        assertEquals("the staged copy is gone", names(before), h.leftovers().sorted())
+        assertNull(m.state.value.pick.cropping)
+    }
+
+    @Test fun `Apply on a re-crop of a new photo replaces the draft, deletes the old file and the staged copy`() {
+        val m = kit.loadedInfo()
+        m.pickAndKeep(h.gallery())
+        val before = m.state.value.draft.background as PictureSlot.New
+        m.recropAndWait()
+        m.cropApplied(CropRect(0.25f, 0.25f, 0.75f, 0.75f))
+        waitFor(what = "the new picture") { !m.state.value.pick.preparing && m.state.value.draft.background != before }
+        val after = m.state.value.draft.background as PictureSlot.New
+        assertFalse("the earlier file is deleted", before.file.file.exists())
+        assertEquals(names(after), h.leftovers().sorted())
+        assertEquals("branch_background", after.file.purpose)
+    }
+
+    @Test fun `re-cropping the saved photo reads its bytes through the loader and opens the crop on a staged copy`() {
+        val m = kit.loadedInfo()
+        val stored = m.state.value.info!!.background!!
+        m.recropAndWait()
+        assertEquals(listOf("${stored.media_id} ${stored.url}"), kit.savedLoads.toList())
+        val crop = m.state.value.pick.cropping!!
+        assertTrue(crop.recrop)
+        assertEquals(PictureSlot.Keep, m.state.value.draft.background)
+        assertEquals("only the staged copy is on disk", 1, h.leftovers().size)
+        assertTrue(File(crop.uri.path!!).exists())
+        m.cropCancelled()
+        assertTrue("Back deletes the staged copy", h.leftovers().isEmpty())
+        assertEquals(PictureSlot.Keep, m.state.value.draft.background)
+    }
+
+    @Test fun `Apply on a re-crop of the saved photo makes the draft a new picture that Save uploads by id`() {
+        val m = kit.loadedInfo()
+        h.fake.on("PUT", INFO, answer(info(version = 2)))
+        h.okPut()
+        m.recropAndWait()
+        m.cropApplied(CropRect(0.1f, 0.1f, 0.9f, 0.9f))
+        waitFor(what = "the new picture") { !m.state.value.pick.preparing && m.state.value.draft.background is PictureSlot.New }
+        val after = m.state.value.draft.background as PictureSlot.New
+        assertEquals("the staged copy is gone", names(after), h.leftovers().sorted())
+        assertTrue(m.state.value.hasChanges())
+        m.saveAndWait()
+        assertEquals(JsonPrimitive("m1"), body(put.single())["background_media_id"])
+        assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `a failed download of the saved photo shows the load message and leaves the draft and the disk as they were`() {
+        kit.savedPhoto = { _, _ -> null }
+        val m = kit.loadedInfo()
+        m.recropAndWait()
+        assertEquals(K.VIEWER_LOAD_FAILED, m.state.value.pick.error)
+        assertNull(m.state.value.pick.cropping)
+        assertFalse(m.state.value.pick.preparing)
+        assertEquals(PictureSlot.Keep, m.state.value.draft.background)
+        assertFalse(m.state.value.hasChanges())
+        assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `bytes that are not a picture end in the unreadable message with nothing left behind`() {
+        kit.savedPhoto = { _, _ -> byteArrayOf(1, 2, 3) }
+        val m = kit.loadedInfo()
+        m.recropAndWait()
+        assertEquals(K.MEDIA_UNREADABLE, m.state.value.pick.error)
+        assertNull(m.state.value.pick.cropping)
+        assertEquals(PictureSlot.Keep, m.state.value.draft.background)
+        assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `a re-crop is ignored while one is loading, while the crop is open and while a Save is out`() {
+        val gate = CompletableDeferred<ByteArray?>()
+        kit.savedPhoto = { _, _ -> gate.await() }
+        val m = kit.loadedInfo()
+        m.recropBackground()
+        waitFor(what = "the load") { kit.savedLoads.size == 1 }
+        m.recropBackground()
+        assertEquals("a second press while preparing does nothing", 1, kit.savedLoads.size)
+        gate.complete(EditFixtures.jpeg(200, 80))
+        waitFor(what = "the crop screen") { m.state.value.pick.cropping != null }
+        val open = m.state.value.pick.cropping
+        m.recropBackground()
+        assertEquals(1, kit.savedLoads.size)
+        assertEquals(open, m.state.value.pick.cropping)
+        m.cropCancelled()
+        val hold = h.fake.hold("PUT", INFO)
+        h.fake.on("PUT", INFO, answer(info(version = 2)))
+        m.setAddressEn("1 Test St B")
+        m.save()
+        waitFor(what = "the save out") { hold.isReached && m.state.value.busy }
+        m.recropBackground()
+        assertEquals("no re-crop while a Save is out", 1, kit.savedLoads.size)
+        assertNull(m.state.value.pick.cropping)
+        hold.release()
+        waitFor(what = "the save") { !m.state.value.busy }
+    }
+
+    @Test fun `with no background, a removed one or the media locked there is nothing to re-crop`() {
+        val none = kit.loadedInfo(info(background = false))
+        none.recropBackground()
+        val removed = kit.loadedInfo()
+        removed.removeBackground()
+        removed.recropBackground()
+        val locked = kit.loadedInfo(info(mediaComplete = false))
+        locked.recropBackground()
+        Thread.sleep(200)
+        for (m in listOf(none, removed, locked)) {
+            assertNull(m.state.value.pick.cropping)
+            assertFalse(m.state.value.pick.preparing)
+            assertNull(m.state.value.pick.error)
+        }
+        assertTrue(kit.savedLoads.isEmpty())
+        assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `leaving the page in the middle of the download leaves no file`() {
+        val gate = CompletableDeferred<ByteArray?>()
+        kit.savedPhoto = { _, _ -> gate.await() }
+        val m = kit.loadedInfo()
+        m.recropBackground()
+        waitFor(what = "the load") { kit.savedLoads.size == 1 }
+        m.close()
+        gate.complete(EditFixtures.jpeg(200, 80))
+        Thread.sleep(500)
+        assertTrue(h.leftovers().isEmpty())
+        assertNull(m.state.value.pick.cropping)
+        assertFalse(m.state.value.pick.preparing)
+    }
+
+    @Test fun `leaving the page with the crop of a re-crop open deletes the staged copy`() {
+        val m = kit.loadedInfo()
+        m.recropAndWait()
+        assertEquals(1, h.leftovers().size)
+        m.close()
+        assertTrue(h.leftovers().isEmpty())
     }
 }

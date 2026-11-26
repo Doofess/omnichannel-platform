@@ -500,4 +500,20 @@ class MediaPrepTest {
         assertTrue(other.exists())
         sweepMediaTemp(File(cache, "nothing-here"))
     }
+
+    @Test fun `stageBytes writes a copy of the bytes into the folder and leaves the caller to delete it`() = runBlocking {
+        val bytes = encode(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888), Bitmap.CompressFormat.JPEG)
+        val staged = prep().stageBytes(bytes)
+        val file = (staged as Prep.Ok).value
+        assertTrue(file.exists())
+        assertEquals(File(tmp.root, "media-prep"), file.parentFile)
+        assertEquals(bytes.toList(), file.readBytes().toList())
+        file.delete()
+        assertTrue(File(tmp.root, "media-prep").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun `stageBytes refuses empty bytes and leaves no file`() = runBlocking {
+        assertEquals(Prep.Failed(PrepFailure.Unreadable), prep().stageBytes(ByteArray(0)))
+        assertTrue(File(tmp.root, "media-prep").listFiles().orEmpty().isEmpty())
+    }
 }

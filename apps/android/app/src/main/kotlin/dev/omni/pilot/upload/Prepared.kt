@@ -25,6 +25,9 @@ enum class PrepFailure(val key: String) {
     TooLarge("media.tooLarge"),
     Unreadable("media.unreadable"),
     PdfUnreadable("certificate.pdfUnreadable"),
+
+    /** The stored picture could not be fetched to be cropped again (S28); the viewer's own words. */
+    LoadFailed("viewer.loadFailed"),
 }
 
 sealed interface Prep<out T> {
