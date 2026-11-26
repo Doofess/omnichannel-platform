@@ -9,6 +9,8 @@ import { Spinner } from '../ui/Spinner';
 import type { ActingRole } from './api';
 import { DecideDialog, doneTitle } from './DecideDialog';
 import { RequestCard, type DecideMode } from './RequestCard';
+import { RequestRow } from './RequestRow';
+import { RequestWindow } from './RequestWindow';
 import { useOpenRequests, useRecentDecisions } from './useRequests';
 import './requests.css';
 import { TitleIcon } from '../ui/TitleIcon';
@@ -34,6 +36,7 @@ export function RequestsPage({
   const { open, failure, loaded, reload } = useOpenRequests(branchId, role, powers, ownStaffId);
   const { recent, reload: reloadRecent } = useRecentDecisions(branchId, role, true);
   const [acting, setActing] = useState<{ id: string; mode: DecideMode } | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const now = useMemo(() => Temporal.Now.instant(), [open]);
   const sorted = useMemo(() => openOldestFirst(open), [open]);
   const reloadAll = async () => {
@@ -59,10 +62,23 @@ export function RequestsPage({
           <h2 className="rq-subtitle">{t('requests.recent')}</h2>
           <div className="rq-list" data-section="recent">
             {recent.map((r) => (
-              <RequestCard key={r.id} request={r} role={role} powers={powers} ownStaffId={ownStaffId} now={now} onAct={() => {}} />
+              <RequestRow key={r.id} request={r} onOpen={() => setOpenId(r.id)} />
             ))}
           </div>
         </>
+      ) : null}
+      {openId ? (
+        <RequestWindow
+          branchId={branchId}
+          role={role}
+          id={openId}
+          powers={powers}
+          ownStaffId={ownStaffId}
+          onClose={() => {
+            setOpenId(null);
+            void reloadAll();
+          }}
+        />
       ) : null}
       {acting ? (
         <DecideDialog

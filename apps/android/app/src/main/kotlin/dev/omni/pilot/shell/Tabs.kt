@@ -607,7 +607,7 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
                             val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, requests = requests, scope = services.scope, name = displayNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, requests = requests, onOpenRequest = { id -> nav.openRequest(id) }, scope = services.scope, name = displayNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }

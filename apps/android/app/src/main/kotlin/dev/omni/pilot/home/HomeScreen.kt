@@ -57,7 +57,7 @@ import kotlinx.coroutines.delay
  * no name). The greeting is re-read from [now] at each boundary (05:00, 12:00, 17:00, 22:00), so an open Home changes by itself.
  * The tab label stays "Home". The next appointment as a card that runs [onOpen] with its id, or a line saying there is none. A role that decides or
  * files credit requests also gets the requests section from [requests] (D327), whether or not it has a next card; [scope] is
- * the app scope its decisions are written on. A role with a Sales section gets its card, which runs [onSales] (D328). A role
+ * the app scope its decisions are written on; a recent decision there runs [onOpenRequest] with the request's id. A role with a Sales section gets its card, which runs [onSales] (D328). A role
  * with none of these keeps the "coming soon" line.
  * A role that books tours also gets a New tour card that runs [onNewTour]. Every staff role gets a Members card that runs [onMembers],
  * right after the next-appointment card or line and the New tour card, above the requests (D417).
@@ -74,6 +74,7 @@ fun HomeScreen(
     onNewTour: () -> Unit = {},
     onMembers: () -> Unit = {},
     requests: RequestsModel? = null,
+    onOpenRequest: (String) -> Unit = {},
     scope: CoroutineScope = rememberCoroutineScope(),
     name: String? = null,
     now: () -> Instant = Instant::now,
@@ -117,7 +118,7 @@ fun HomeScreen(
         }
         if (vm.booksTours) LinkCard(str(K.TOURS_NEW_TITLE), "home-new-tour", onNewTour)
         if (vm.seesMembers) LinkCard(str(K.MEMBERS_TITLE), "home-members", onMembers)
-        if (requests != null && showsRequests) RequestsSection(requests, scope)
+        if (requests != null && showsRequests) RequestsSection(requests, scope, onOpen = onOpenRequest)
         if (vm.seesSales) LinkCard(str(K.SALES_TITLE), "home-sales", onSales)
         if (vm.seesStaff) LinkCard(str(K.STAFF_TITLE), "home-staff", onStaff)
         if (vm.seesDesk) LinkCard(str(K.DESK_TITLE), "home-desk", onDesk)

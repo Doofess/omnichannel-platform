@@ -1,8 +1,18 @@
 package dev.omni.pilot.requests
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import dev.omni.pilot.calendar.JerusalemTime
+import androidx.compose.ui.semantics.getOrNull
+import dev.omni.pilot.ui.isolate
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -54,6 +64,8 @@ class RequestViewsTest {
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun shown(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
+    private val opened = mutableListOf<String>()
+
     private fun show(role: ActingRole, me: Me, open: List<String>, recent: List<String> = emptyList()): RequestsModel {
         fake.on("GET", BASE) { r ->
             when (r.query) {
@@ -64,7 +76,7 @@ class RequestViewsTest {
         }
         val model = RequestsModel(fake.api, ActingContext(fake.api, "b1", role, me)) { now }
         runBlocking { model.refresh() }
-        rule.setOmni { RequestsSection(model, appScope()) }
+        rule.setOmni { RequestsSection(model, appScope(), onOpen = { opened += it }) }
         rule.waitUntil(5_000) { exists("requests-section") }
         return model
     }
@@ -80,7 +92,7 @@ class RequestViewsTest {
         assertTrue(shown(hebrew(K.REQUESTS_KIND_FREE)))
         assertTrue(shown("Dana"))
         assertTrue(shown(hebrew(K.REQUESTS_BY, "name" to "Noa")))
-        assertTrue(shown(hebrew(K.REQUESTS_AGE_DAYS, "n" to 2)))
+        assertTrue(shown(hebrew(K.REQUESTS_AGE_DAYS_SHORT, "n" to 2)))
         assertTrue(shown("birthday"))
     }
 
@@ -125,9 +137,157 @@ class RequestViewsTest {
         )
         assertTrue(shown(hebrew(K.REQUESTS_RECENT)))
         assertTrue(shown(hebrew(K.REQUESTS_STATE_APPROVED)))
-        assertTrue(shown(hebrew(K.REQUESTS_DECIDED_BY, "name" to "Maya")))
-        assertTrue(shown("fine"))
+        // A decided request is one tight row (S14): the decider and the note are on the request it opens.
+        assertFalse(shown(hebrew(K.REQUESTS_DECIDED_BY, "name" to "Maya")))
+        assertFalse(shown("fine"))
         assertEquals("only the open card has buttons", 1, rule.onAllNodesWithTag("request-approve").fetchSemanticsNodes().size)
+    }
+
+    // S14: compact card.
+    private fun bounds(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    private fun open(json: String): CreditRequest = OmniJson.json.decodeFromString(CreditRequest.serializer(), json)
+
+    private fun showOpen(lang: Lang, request: CreditRequest, width: Int = 400, mayDecide: Boolean = true, onAct: (DecideMode) -> Unit = {}) {
+        val powers = RequestPowers(decideFree = mayDecide, decideNoCharge = mayDecide, requestFree = false, requestNoCharge = false, giveFree = false, cancelNoCharge = false)
+        rule.setOmni(lang) { Box(Modifier.width(width.dp)) { RequestCard(request, ActingRole.manager, powers, "s1", now, onAct = onAct) } }
+    }
+
+    private fun english(key: String, vararg args: Pair<String, Any>) = dev.omni.pilot.testing.english(key, *args)
+
+    @Test fun `the decision buttons are two round icons with spoken names, no text, and open the same windows`() {
+        val acts = mutableListOf<DecideMode>()
+        showOpen(Lang.en, open(json(member = "Dana")), onAct = { acts += it })
+        for (tag in listOf("request-approve", "request-reject")) {
+            rule.onNodeWithTag(tag).assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+            assertTrue(tag, rule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text).isNullOrEmpty())
+        }
+        rule.onNodeWithTag("request-approve").assertContentDescriptionEquals(english(K.REQUESTS_APPROVE_FOR, "name" to "Dana"))
+        rule.onNodeWithTag("request-reject").assertContentDescriptionEquals(english(K.REQUESTS_REJECT_FOR, "name" to "Dana"))
+        assertFalse(rule.onAllNodesWithText(english(K.REQUESTS_APPROVE)).fetchSemanticsNodes().isNotEmpty())
+        assertFalse(rule.onAllNodesWithText(english(K.REQUESTS_REJECT)).fetchSemanticsNodes().isNotEmpty())
+        rule.onNodeWithTag("request-approve").performClick()
+        rule.onNodeWithTag("request-reject").performClick()
+        assertEquals(listOf(DecideMode.Approve, DecideMode.Reject), acts)
+    }
+
+    @Test fun `a couples request names both partners in the spoken names`() {
+        showOpen(Lang.en, open(json(member = "Dana", partner = "Eli")))
+        rule.onNodeWithTag("request-approve").assertContentDescriptionEquals(english(K.REQUESTS_APPROVE_FOR, "name" to "Dana + Eli"))
+        rule.onNodeWithTag("request-reject").assertContentDescriptionEquals(english(K.REQUESTS_REJECT_FOR, "name" to "Dana + Eli"))
+    }
+
+    @Test fun `the buttons sit on the name's row and keep their size beside a long couples name on a narrow phone`() {
+        val long = "Alexandrina Montgomery-Featherstonehaugh"
+        showOpen(Lang.en, open(json(member = long, partner = "Bartholomew Cumberbatch-Wolfeschlegelstein")), width = 360)
+        val card = bounds("request-card")
+        val name = bounds("request-name")
+        for (tag in listOf("request-approve", "request-reject")) {
+            val b = bounds(tag)
+            assertEquals(tag, 48f, (b.right - b.left).value, 0.5f)
+            assertTrue(tag, b.left >= card.left && b.right <= card.right)
+            val mid = (b.top.value + b.bottom.value) / 2
+            assertTrue(tag, mid >= name.top.value && mid <= name.bottom.value)
+        }
+    }
+
+    @Test fun `in English approve is left of reject at the end, in Hebrew the mirror`() {
+        showOpen(Lang.en, open(json()))
+        var name = bounds("request-name"); var a = bounds("request-approve"); var r = bounds("request-reject")
+        assertTrue(a.right <= r.left)
+        assertTrue(name.right <= a.left)
+    }
+
+    @Test fun `in Hebrew approve is right of reject and both are left of the name`() {
+        showOpen(Lang.he, open(json()))
+        val name = bounds("request-name"); val a = bounds("request-approve"); val r = bounds("request-reject")
+        assertTrue(r.right <= a.left)
+        assertTrue(a.right <= name.left)
+    }
+
+    private fun ageText(created: String): Triple<String?, String?, Boolean> {
+        showOpen(Lang.en, open(json(createdAt = created)), mayDecide = false)
+        val cfg = rule.onNodeWithTag("request-age", useUnmergedTree = true).fetchSemanticsNode().config
+        return Triple(
+            cfg.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text },
+            cfg.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(""),
+            exists("request-age-icon"),
+        )
+    }
+
+    @Test fun `the age is a hourglass and a short word, read out as the long phrase`() {
+        val (text, spoken, icon) = ageText("2026-10-29T08:00:00Z")
+        assertEquals(english(K.REQUESTS_AGE_DAYS_SHORT, "n" to 5), text)
+        assertEquals(english(K.REQUESTS_AGE_DAYS, "n" to 5), spoken)
+        assertTrue(icon)
+    }
+
+    @Test fun `the age reads Today and Yesterday short, with the long phrases spoken`() {
+        val (t1, s1, _) = ageText("2026-11-03T07:00:00Z")
+        assertEquals(english(K.REQUESTS_AGE_TODAY_SHORT), t1)
+        assertEquals(english(K.REQUESTS_AGE_TODAY), s1)
+    }
+
+    @Test fun `a request from yesterday reads Yesterday short`() {
+        val (t, s, _) = ageText("2026-11-02T08:00:00Z")
+        assertEquals(english(K.REQUESTS_AGE_YESTERDAY_SHORT), t)
+        assertEquals(english(K.REQUESTS_AGE_YESTERDAY), s)
+    }
+
+    private fun metaText(): String =
+        rule.onNodeWithTag("request-meta").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+
+    @Test fun `a credit return puts who asked and the cancelled session on one muted line`() {
+        val at = "2026-11-24T16:00:00Z"
+        showOpen(Lang.en, open(json(kind = "no_charge_cancel", byName = "Noa", appointmentAt = at)))
+        // dateText is composable, so the date part is checked by its frame and the time by its value.
+        val text = metaText()
+        assertTrue(text, text.startsWith(english(K.REQUESTS_BY, "name" to "Noa") + " · " + english(K.REQUESTS_SESSION, "when" to "").trimEnd()))
+        assertTrue(text, text.endsWith(isolate(JerusalemTime.formatTime(at))))
+    }
+
+    @Test fun `a free session and a credit return without a session show who asked alone`() {
+        showOpen(Lang.en, open(json(byName = "Noa")))
+        assertEquals(english(K.REQUESTS_BY, "name" to "Noa"), metaText())
+    }
+
+    @Test fun `a credit return whose session is missing shows who asked with no dangling dot`() {
+        showOpen(Lang.en, open(json(kind = "no_charge_cancel", byName = "Noa", appointmentAt = null)))
+        assertEquals(english(K.REQUESTS_BY, "name" to "Noa"), metaText())
+    }
+
+    @Test fun `recent decisions are one-row cards that open the request`() {
+        show(
+            ActingRole.manager, managerMe, emptyList(),
+            listOf(json(id = "r9", state = "approved", member = "Dana", decidedBy = "Maya"), json(id = "r8", state = "withdrawn", member = "Eli")),
+        )
+        assertFalse(exists("request-card"))
+        assertEquals(2, rule.onAllNodesWithTag("request-row").fetchSemanticsNodes().size)
+        assertTrue(shown("${hebrew(K.REQUESTS_KIND_FREE)} · Dana"))
+        assertTrue(shown(hebrew(K.REQUESTS_STATE_APPROVED)))
+        assertTrue(shown(hebrew(K.REQUESTS_STATE_WITHDRAWN)))
+        rule.onAllNodesWithTag("request-row")[0].performClick()
+        rule.onAllNodesWithTag("request-row")[1].performClick()
+        assertEquals(listOf("r9", "r8"), opened)
+    }
+
+    @Test fun `a long kind and name are cut but the state word never is`() {
+        val r = open(json(state = "approved", member = "Alexandrina Montgomery-Featherstonehaugh Bartholomew Cumberbatch", decidedBy = "Maya"))
+        rule.setOmni(Lang.en) { Box(Modifier.width(300.dp)) { RequestRow(r, onOpen = {}) } }
+        val row = bounds("request-row")
+        val state = bounds("request-state")
+        assertTrue(state.right <= row.right && state.left >= row.left)
+        assertEquals(english(K.REQUESTS_STATE_APPROVED), rule.onNodeWithTag("request-state", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text })
+    }
+
+    @Test fun `the viewer's own open request has no round buttons, and shows Your request and Withdraw`() {
+        val own = open(json(by = "s3", role = "trainer"))
+        val powers = RequestPowers(decideFree = true, decideNoCharge = true, requestFree = true, requestNoCharge = true, giveFree = false, cancelNoCharge = false)
+        rule.setOmni(Lang.en) { RequestCard(own, ActingRole.trainer, powers, "s3", now, onAct = {}) }
+        assertFalse(exists("request-approve"))
+        assertFalse(exists("request-reject"))
+        assertTrue(exists("request-mine"))
+        rule.onNodeWithTag("request-withdraw").assertTextEquals(english(K.REQUESTS_WITHDRAW))
     }
 
     @Test fun `pressing approve opens the centred decision window naming the member`() {

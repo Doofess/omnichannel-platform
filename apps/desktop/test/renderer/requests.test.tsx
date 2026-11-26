@@ -9,6 +9,7 @@ import { App } from '../../src/renderer/app/App';
 import { Providers } from '../../src/renderer/app/Providers';
 import { InboxPage } from '../../src/renderer/inbox/InboxPage';
 import { useOpenRequests } from '../../src/renderer/requests/useRequests';
+import { RequestRow } from '../../src/renderer/requests/RequestRow';
 import { RequestsPage } from '../../src/renderer/requests/RequestsPage';
 import { dana, installAuth, okResult } from './auth/fakeAuth';
 import { dialogOf, en, must } from './appointments/bookFixtures';
@@ -109,6 +110,10 @@ function mountPage(role: 'manager' | 'receptionist' | 'trainer', perms: string[]
 const calls = (call: ReturnType<typeof vi.fn>, m: string) => call.mock.calls.filter((c) => c[0] === m);
 const card = (host: ParentNode, id: string) => must(host.querySelector<HTMLElement>(`[data-request="${id}"]`), `card ${id}`);
 const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
+const byLabel = (scope: ParentNode, label: string) => scope.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+const pressLabel = (scope: ParentNode, label: string) => click(must(byLabel(scope, label), `button ${label}`));
+const approveFor = (name: string) => `Approve the request for ${name}`;
+const rejectFor = (name: string) => `Reject the request for ${name}`;
 const closed = { ok: false, problem: { status: 409, code: 'REQUEST_CLOSED', fieldErrors: [] } };
 const idsIn = (scope: ParentNode) => [...scope.querySelectorAll('[data-request]')].map((e) => e.getAttribute('data-request'));
 
@@ -135,10 +140,30 @@ describe('list', () => {
     expect(c.textContent).toContain('Free Session');
     expect(c.textContent).toContain('Dana Levi');
     expect(c.textContent).toContain('Requested by Ron Trainer');
-    expect(c.textContent).toContain('Open 3 days');
+    expect(c.querySelector('.rq-age')!.getAttribute('aria-label')).toBe('Open 3 days');
     expect(c.textContent).toContain('Missed a session because of an injury');
-    expect(card(host, 'r2').textContent).toContain('Opened yesterday');
-    expect(card(host, 'r3').textContent).toContain('Opened today');
+    expect(card(host, 'r2').querySelector('.rq-age')!.getAttribute('aria-label')).toBe('Opened yesterday');
+    expect(card(host, 'r3').querySelector('.rq-age')!.getAttribute('aria-label')).toBe('Opened today');
+  });
+
+  it('the age is an hourglass with a short text and its long phrase for a screen reader (S27)', async () => {
+    const { host } = mountPage('manager', MANAGER, [R_OWN, R_NOCHARGE, R_FREE]);
+    await flush();
+    for (const [id, short] of [['r1', '3 days'], ['r2', 'Yesterday'], ['r3', 'Today']] as const) {
+      const age = must(card(host, id).querySelector<HTMLElement>('.rq-age'), `age ${id}`);
+      expect(age.getAttribute('role')).toBe('img');
+      expect(age.textContent).toBe(short);
+      expect(age.querySelector('[data-testid="request-age-icon"]')).not.toBeNull();
+      expect(age.querySelector('[data-icon="hourglass-medium"]')).not.toBeNull();
+    }
+  });
+
+  it('a decided card has no age', async () => {
+    const { host } = mountPage('manager', MANAGER, [req({ id: 'd1', state: 'approved', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decided_at: ago(5) })]);
+    await flush();
+    await click(must(host.querySelector('.rq-row'), 'row'));
+    await flush();
+    expect(must(dialogOf(host, 'Requests'), 'window').querySelector('.rq-age')).toBeNull();
   });
 
   it('a couples row names both partners', async () => {
@@ -147,6 +172,69 @@ describe('list', () => {
     expect(host.textContent).toContain('Couples Free Session');
     expect(host.textContent).toContain('Dana Levi');
     expect(host.textContent).toContain('Yael Dan');
+    expect(byLabel(host, approveFor('Dana Levi + Yael Dan'))).not.toBeNull();
+    expect(byLabel(host, rejectFor('Dana Levi + Yael Dan'))).not.toBeNull();
+  });
+
+  it('the muted line joins who asked and the cancelled session; without a session it is who asked alone', async () => {
+    const credit = req({ id: 'c1', kind: 'no_charge_cancel', workout_kind: null, appointment: { id: 'A1', starts_at: '2026-11-03T16:00:00Z', kind: 'personal' } });
+    const credit2 = req({ id: 'c2', kind: 'no_charge_cancel', workout_kind: null, appointment: null });
+    const { host } = mountPage('manager', MANAGER, [R_FREE, credit, credit2]);
+    await flush();
+    const metaOf = (id: string) => [...card(host, id).querySelectorAll('.rq-meta')].map((e) => e.textContent);
+    expect(metaOf('r1')).toEqual(['Requested by Ron Trainer']);
+    expect(metaOf('c2')).toEqual(['Requested by Ron Trainer']);
+    expect(metaOf('c1')).toHaveLength(1);
+    expect(metaOf('c1')[0]).toMatch(/^Requested by Ron Trainer · Cancelled session: .*18:00/);
+  });
+
+  it('an open card the viewer may decide has round Approve and Reject buttons with screen-reader names only (S14)', async () => {
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE]);
+    await flush();
+    const c = card(host, 'r1');
+    for (const label of [approveFor('Dana Levi'), rejectFor('Dana Levi')]) {
+      const b = must(byLabel(c, label), label);
+      expect(b.classList.contains('btn-round')).toBe(true);
+      expect(b.textContent).toBe('');
+      expect(b.hasAttribute('title')).toBe(false);
+    }
+    expect(byLabel(c, approveFor('Dana Levi'))!.classList.contains('btn-primary')).toBe(true);
+    expect(buttonByText(c, 'Approve')).toBeNull();
+    expect(buttonByText(c, 'Reject')).toBeNull();
+    expect(must(c.querySelector('.rq-who'), 'who').contains(byLabel(c, approveFor('Dana Levi')))).toBe(true);
+    await pressLabel(c, approveFor('Dana Levi'));
+    await flush();
+    expect(dialogOf(host, 'Approve the Request')).not.toBeNull();
+    expect(calls(call, 'approveCreditRequest')).toHaveLength(0);
+  });
+
+  it('the round Reject opens the reject window', async () => {
+    const { host } = mountPage('manager', MANAGER, [R_FREE]);
+    await flush();
+    await pressLabel(card(host, 'r1'), rejectFor('Dana Levi'));
+    await flush();
+    expect(dialogOf(host, 'Reject the Request')).not.toBeNull();
+  });
+
+  it('in Hebrew the card and the row use the Hebrew texts', async () => {
+    const approved = req({ id: 'd1', state: 'approved', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decided_at: ago(5) });
+    const s = store([R_FREE, approved]);
+    installApi(s.handlers);
+    const host = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Providers me={{ language: 'he', form_of_address: null }}>
+          <RequestsPage branchId="b1" role="manager" powers={requestPowers(MANAGER)} ownStaffId="S1" />
+        </Providers>
+      </QueryClientProvider>,
+    );
+    await flush();
+    const c = card(host, 'r1');
+    expect(must(c.querySelector('.rq-age'), 'age').textContent).toBe('3 ימים');
+    expect(byLabel(c, 'אישור הבקשה עבור Dana Levi')).not.toBeNull();
+    expect(byLabel(c, 'דחיית הבקשה עבור Dana Levi')).not.toBeNull();
+    const row = must(host.querySelector('.rq-row'), 'row');
+    expect(row.textContent).toContain('אושרה');
+    expect(row.textContent).toContain('אימון מתנה · Dana Levi');
   });
 
   it('a no-charge row shows the session in Jerusalem time', async () => {
@@ -158,17 +246,47 @@ describe('list', () => {
     expect(c.textContent).toContain('18:00');
   });
 
-  it('recent decisions list approved and rejected rows with the state and the decider, and no buttons', async () => {
+  it('recent decisions are one-row buttons with kind, name and the state word, not cards (S14)', async () => {
     const approved = req({ id: 'd1', state: 'approved', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decided_at: ago(5) });
     const rejected = req({ id: 'd2', state: 'rejected', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decided_at: ago(2), decision_note: 'Not eligible' });
     const { host } = mountPage('manager', MANAGER, [approved, rejected]);
     await flush();
     const recent = must(host.querySelector<HTMLElement>('[data-section="recent"]'), 'recent');
     expect(idsIn(recent)).toEqual(['d2', 'd1']);
-    expect(recent.textContent).toContain('Approved');
-    expect(recent.textContent).toContain('Rejected');
-    expect(recent.textContent).toContain('Decided by Mia Boss');
-    expect(recent.querySelectorAll('button')).toHaveLength(0);
+    expect(recent.querySelectorAll('.rq-card')).toHaveLength(0);
+    const rows = [...recent.querySelectorAll<HTMLButtonElement>('button.rq-row')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.querySelector('.rq-row-what')!.textContent).toBe('Free Session · Dana Levi');
+    expect(rows[0]!.querySelector('.rq-state')!.textContent).toBe('Rejected');
+    expect(rows[1]!.querySelector('.rq-state')!.textContent).toBe('Approved');
+    expect(recent.textContent).not.toContain('Decided by');
+  });
+
+  it('a recent row opens the request window with the full read-only card and closing returns to the page (S14)', async () => {
+    const rejected = req({ id: 'd2', state: 'rejected', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decided_at: ago(2), decision_note: 'Not eligible' });
+    const { host, call } = mountPage('manager', MANAGER, [rejected]);
+    await flush();
+    await click(must(host.querySelector('.rq-row'), 'row'));
+    await flush();
+    expect(calls(call, 'creditRequest')[0]!.slice(0, 4)).toEqual(['creditRequest', 'b1', 'd2', 'manager']);
+    const w = must(dialogOf(host, 'Requests'), 'window');
+    expect(w.textContent).toContain('Missed a session because of an injury');
+    expect(w.textContent).toContain('Decided by Mia Boss');
+    expect(w.textContent).toContain('Not eligible');
+    expect(w.querySelectorAll('button[aria-label]')).toHaveLength(0);
+    await press(w, 'Close');
+    await flush();
+    expect(dialogOf(host, 'Requests')).toBeNull();
+    expect(host.querySelector('.rq-row')).not.toBeNull();
+  });
+
+  // The page's recent list reads approved and rejected only, so a withdrawn row is checked on the component.
+  it('a withdrawn request shows Withdrawn in its row and opens like the others', async () => {
+    const onOpen = vi.fn();
+    const host = render(wrap(<RequestRow request={req({ id: 'w1', state: 'withdrawn', decided_at: ago(2) })} onOpen={onOpen} />));
+    expect(must(host.querySelector('.rq-row .rq-state'), 'state').textContent).toBe('Withdrawn');
+    await click(host.querySelector('.rq-row'));
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   // jsdom lays nothing out, so this checks the attribute only; a style that forced a direction on these lines would not fail it.
@@ -184,7 +302,9 @@ describe('list', () => {
     });
     const { host } = mountPage('manager', MANAGER, [rejected]);
     await flush();
-    const c = card(host, 'd3');
+    await click(must(host.querySelector('.rq-row'), 'row'));
+    await flush();
+    const c = card(must(dialogOf(host, 'Requests'), 'window'), 'd3');
     expect(must(c.querySelector('.rq-reason'), 'reason').getAttribute('dir')).toBe('auto');
     expect(must(c.querySelector('.rq-note'), 'note').getAttribute('dir')).toBe('auto');
     expect(must(c.querySelector('.rq-reason'), 'reason').textContent).toBe('חידוש מנוי');
@@ -202,12 +322,11 @@ describe('rules on rows', () => {
   it('a manager approves or rejects another person row; an own row shows Your request and neither', async () => {
     const { host } = mountPage('manager', MANAGER, [R_FREE, R_OWN]);
     await flush();
-    expect(buttonByText(card(host, 'r1'), 'Approve')).not.toBeNull();
-    expect(buttonByText(card(host, 'r1'), 'Reject')).not.toBeNull();
+    expect(byLabel(card(host, 'r1'), approveFor('Dana Levi'))).not.toBeNull();
+    expect(byLabel(card(host, 'r1'), rejectFor('Dana Levi'))).not.toBeNull();
     expect(card(host, 'r3').textContent).toContain('Your request');
-    expect(buttonByText(card(host, 'r3'), 'Approve')).toBeNull();
-    expect(buttonByText(card(host, 'r3'), 'Reject')).toBeNull();
-    expect(buttonByText(card(host, 'r3'), 'Withdraw')).toBeNull();
+    expect(card(host, 'r3').querySelectorAll('.btn-round')).toHaveLength(0);
+    expect(card(host, 'r3').querySelectorAll('button')).toHaveLength(0);
   });
 
   it('a vice manager gets no buttons on a no-charge row', async () => {
@@ -220,6 +339,8 @@ describe('rules on rows', () => {
     const a = mountPage('receptionist', RECEPTIONIST, [R_OWN]);
     await flush();
     expect(buttonByText(card(a.host, 'r3'), 'Withdraw')).not.toBeNull();
+    expect(card(a.host, 'r3').textContent).toContain('Your request');
+    expect(card(a.host, 'r3').querySelectorAll('.btn-round')).toHaveLength(0);
     cleanup();
     const b = mountPage('trainer', TRAINER, [R_OWN]);
     await flush();
@@ -229,8 +350,8 @@ describe('rules on rows', () => {
 });
 
 describe('approve', () => {
-  const open = async (host: ParentNode, id = 'r1', text = 'Approve') => {
-    await press(card(host, id), text);
+  const open = async (host: ParentNode, id = 'r1', name = 'Dana Levi') => {
+    await pressLabel(card(host, id), approveFor(name));
     await flush();
   };
 
@@ -282,7 +403,7 @@ describe('approve', () => {
   it('a no-charge approval has no expiry input and no expires_on', async () => {
     const { host, call } = mountPage('manager', MANAGER, [R_NOCHARGE], { approveCreditRequest: () => ({ ...R_NOCHARGE, state: 'approved' }) });
     await flush();
-    await open(host, 'r2');
+    await open(host, 'r2', 'Noa Cohen');
     const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     expect(d.querySelector('input[type="date"]')).toBeNull();
     expect(d.querySelector('input[type="checkbox"]')).toBeNull();
@@ -317,7 +438,7 @@ describe('reject and withdraw', () => {
   it('reject sends its note and says so', async () => {
     const { host, call } = mountPage('manager', MANAGER, [R_FREE], { rejectCreditRequest: () => ({ ...R_FREE, state: 'rejected' }) });
     await flush();
-    await press(card(host, 'r1'), 'Reject');
+    await pressLabel(card(host, 'r1'), rejectFor('Dana Levi'));
     await flush();
     const d = must(dialogOf(host, 'Reject the Request'), 'dialog');
     expect(d.textContent).toContain('No session credit will be added or returned.');
@@ -353,7 +474,7 @@ describe('races', () => {
       creditRequests: (_b, _r, q) => (stateOf(q) === 'open' && !gone ? [R_FREE] : []),
     });
     await flush();
-    await press(card(host, 'r1'), 'Approve');
+    await pressLabel(card(host, 'r1'), approveFor('Dana Levi'));
     await flush();
     const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     const before = calls(call, 'creditRequests').length;
@@ -373,6 +494,7 @@ describe('races', () => {
         gone = true;
         return closed;
       },
+      creditRequest: () => (gone ? won : R_FREE),
       creditRequests: (_b, _r, q) => {
         const s = stateOf(q);
         if (s === 'open') return gone ? [] : [R_FREE];
@@ -381,13 +503,15 @@ describe('races', () => {
       },
     });
     await flush();
-    await press(card(host, 'r1'), 'Approve');
+    await pressLabel(card(host, 'r1'), approveFor('Dana Levi'));
     await flush();
     await press(must(dialogOf(host, 'Approve the Request'), 'dialog'), 'Approve');
     await flush();
     const recent = must(host.querySelector<HTMLElement>('[data-section="recent"]'), 'recent');
     expect(idsIn(recent)).toEqual(['r1']);
-    expect(recent.textContent).toContain('Decided by Mia Boss');
+    await click(must(recent.querySelector('.rq-row'), 'row'));
+    await flush();
+    expect(must(dialogOf(host, 'Requests'), 'window').textContent).toContain('Decided by Mia Boss');
   });
 
   it('VERSION_CONFLICT reloads and the next Confirm sends the reloaded version', async () => {
@@ -405,7 +529,7 @@ describe('races', () => {
       },
     });
     await flush();
-    await press(card(host, 'r1'), 'Approve');
+    await pressLabel(card(host, 'r1'), approveFor('Dana Levi'));
     await flush();
     const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     await press(d, 'Approve');
@@ -422,7 +546,7 @@ describe('races', () => {
       approveCreditRequest: () => ({ ok: false, problem: { status: 409, code: 'COUPLE_REQUIRED', fieldErrors: [] } }),
     });
     await flush();
-    await press(card(host, 'r1'), 'Approve');
+    await pressLabel(card(host, 'r1'), approveFor('Dana Levi + Yael Dan'));
     await flush();
     const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     expect(d.textContent).toContain('A couples free session will be added for Dana Levi and Yael Dan.');
@@ -442,7 +566,7 @@ describe('races', () => {
       },
     });
     await flush();
-    await press(card(host, 'r1'), 'Approve');
+    await pressLabel(card(host, 'r1'), approveFor('Dana Levi'));
     await flush();
     const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     await press(d, 'Approve');
@@ -470,7 +594,7 @@ describe('a failed background read', () => {
       },
     });
     await flush();
-    await press(card(host, 'r1'), 'Approve');
+    await pressLabel(card(host, 'r1'), approveFor('Dana Levi'));
     await flush();
     const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
     await press(d, 'Approve');
@@ -537,7 +661,7 @@ describe('inbox', () => {
     await flush();
     await press(host, 'Open request');
     await flush();
-    await press(must(dialogOf(host, 'Requests'), 'window'), 'Approve');
+    await pressLabel(must(dialogOf(host, 'Requests'), 'window'), approveFor('Dana Levi'));
     await flush();
     await press(must(dialogOf(host, 'Approve the Request'), 'd'), 'Approve');
     await flush();
@@ -578,7 +702,7 @@ describe('inbox', () => {
     await vi.waitFor(() => expect(host.querySelector('[data-badge]')!.textContent).toBe('1'));
     await press(host, 'Open request');
     await flush();
-    await press(must(dialogOf(host, 'Requests'), 'window'), 'Approve');
+    await pressLabel(must(dialogOf(host, 'Requests'), 'window'), approveFor('Dana Levi'));
     await flush();
     await press(must(dialogOf(host, 'Approve the Request'), 'd'), 'Approve');
     await flush();
@@ -597,6 +721,7 @@ describe('inbox', () => {
     expect(w.textContent).toContain('Fine');
     expect(buttonByText(w, 'Approve')).toBeNull();
     expect(buttonByText(w, 'Reject')).toBeNull();
+    expect(w.querySelectorAll('.btn-round')).toHaveLength(0);
   });
 
   it('NOT_FOUND shows that the request is not available', async () => {

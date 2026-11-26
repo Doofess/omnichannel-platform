@@ -774,9 +774,14 @@ object K {
     const val REQUESTS_AGE_TODAY = "requests.ageToday"
     const val REQUESTS_AGE_YESTERDAY = "requests.ageYesterday"
     const val REQUESTS_AGE_DAYS = "requests.ageDays"
+    const val REQUESTS_AGE_TODAY_SHORT = "requests.ageTodayShort"
+    const val REQUESTS_AGE_YESTERDAY_SHORT = "requests.ageYesterdayShort"
+    const val REQUESTS_AGE_DAYS_SHORT = "requests.ageDaysShort"
     const val REQUESTS_SESSION = "requests.session"
     const val REQUESTS_APPROVE = "requests.approve"
     const val REQUESTS_REJECT = "requests.reject"
+    const val REQUESTS_APPROVE_FOR = "requests.approveFor"
+    const val REQUESTS_REJECT_FOR = "requests.rejectFor"
     const val REQUESTS_WITHDRAW = "requests.withdraw"
     const val REQUESTS_NOTE = "requests.note"
     const val REQUESTS_APPROVE_TITLE = "requests.approveTitle"
@@ -1787,9 +1792,14 @@ internal object CatalogEn {
         "requests.ageToday" to "Opened today",
         "requests.ageYesterday" to "Opened yesterday",
         "requests.ageDays" to "Open {n} days",
+        "requests.ageTodayShort" to "Today",
+        "requests.ageYesterdayShort" to "Yesterday",
+        "requests.ageDaysShort" to "{n} days",
         "requests.session" to "Cancelled session: {when}",
         "requests.approve" to "Approve",
         "requests.reject" to "Reject",
+        "requests.approveFor" to "Approve the request for {name}",
+        "requests.rejectFor" to "Reject the request for {name}",
         "requests.withdraw" to "Withdraw",
         "requests.note" to "Note (optional)",
         "requests.approveTitle" to "Approve the Request",
@@ -1815,14 +1825,14 @@ internal object CatalogEn {
         "free.kindCouples" to "Couples session",
         "free.confirmTitle" to "Add a Free Session",
         "free.confirmBody" to "A free session for {name}.",
+    )
+
+    private fun part10(): Map<String, String> = mapOf(
         "free.confirmBodyCouples" to "A couples free session for {a} and {b}.",
         "free.confirm" to "Add",
         "free.send" to "Send request",
         "appointments.askNoCharge" to "Ask to return the session credit",
         "appointments.askNoChargeHelp" to "The session counts as used until approved.",
-    )
-
-    private fun part10(): Map<String, String> = mapOf(
         "feedback.requestApproved" to "Request approved",
         "feedback.requestRejected" to "Request rejected",
         "feedback.requestWithdrawn" to "Request withdrawn",
@@ -1898,14 +1908,14 @@ internal object CatalogEn {
         "staff.roleLocked" to "Only a more senior role can change this.",
         "staff.reason" to "Reason",
         "staff.confirm" to "Confirm",
+    )
+
+    private fun part11(): Map<String, String> = mapOf(
         "staff.confirmAdd" to "{name} ({phone}) will be added with: {roles}.",
         "staff.added" to "Roles added: {roles}",
         "staff.removed" to "Roles removed: {roles}",
         "staff.access.label" to "Access to this branch",
         "staff.access.offTag" to "Inactive",
-    )
-
-    private fun part11(): Map<String, String> = mapOf(
         "staff.access.onValue" to "Active",
         "staff.access.confirmTitle" to "Turn off {name}'s access?",
         "staff.access.confirmBody" to "This account can't sign in to this branch and is signed out of this branch on every device. Roles are kept and come back when access is turned on.",
@@ -1981,14 +1991,14 @@ internal object CatalogEn {
         "tours.reason.other" to "Other",
         "tours.note" to "Note (optional)",
         "tours.attendance" to "Attendance",
+    )
+
+    private fun part12(): Map<String, String> = mapOf(
         "tours.attendance.came" to "Came",
         "tours.attendance.didnt" to "Didn't come",
         "tours.joined" to "Joined",
         "tours.joined.yes" to "Joined",
         "tours.joined.no" to "Didn't join",
-    )
-
-    private fun part12(): Map<String, String> = mapOf(
         "tours.joined.auto" to "Detected automatically",
         "tours.whatsapp" to "WhatsApp",
         "tours.whatsappHe" to "Message in Hebrew",
@@ -2812,9 +2822,14 @@ internal object CatalogHe {
         "requests.ageToday" to HeEntry.Plain("נפתחה היום"),
         "requests.ageYesterday" to HeEntry.Plain("נפתחה אתמול"),
         "requests.ageDays" to HeEntry.Plain("פתוחה {n} ימים"),
+        "requests.ageTodayShort" to HeEntry.Plain("היום"),
+        "requests.ageYesterdayShort" to HeEntry.Plain("אתמול"),
+        "requests.ageDaysShort" to HeEntry.Plain("{n} ימים"),
         "requests.session" to HeEntry.Plain("האימון שבוטל: {when}"),
         "requests.approve" to HeEntry.Plain("אישור"),
         "requests.reject" to HeEntry.Plain("דחייה"),
+        "requests.approveFor" to HeEntry.Plain("אישור הבקשה עבור {name}"),
+        "requests.rejectFor" to HeEntry.Plain("דחיית הבקשה עבור {name}"),
         "requests.withdraw" to HeEntry.Plain("ביטול הבקשה"),
         "requests.note" to HeEntry.Plain("הערה (לא חובה)"),
         "requests.approveTitle" to HeEntry.Plain("אישור הבקשה"),
@@ -2840,14 +2855,14 @@ internal object CatalogHe {
         "free.kindCouples" to HeEntry.Plain("אימון זוגי"),
         "free.confirmTitle" to HeEntry.Plain("הוספת אימון מתנה"),
         "free.confirmBody" to HeEntry.Plain("אימון מתנה עבור {name}."),
+    )
+
+    private fun part10(): Map<String, HeEntry> = mapOf(
         "free.confirmBodyCouples" to HeEntry.Plain("אימון זוגי מתנה עבור {a} ועבור {b}."),
         "free.confirm" to HeEntry.Plain("הוספה"),
         "free.send" to HeEntry.Plain("שליחת הבקשה"),
         "appointments.askNoCharge" to HeEntry.Plain("בקשה להחזיר את האימון"),
         "appointments.askNoChargeHelp" to HeEntry.Plain("האימון נחשב מנוצל עד לאישור."),
-    )
-
-    private fun part10(): Map<String, HeEntry> = mapOf(
         "feedback.requestApproved" to HeEntry.Plain("הבקשה אושרה"),
         "feedback.requestRejected" to HeEntry.Plain("הבקשה נדחתה"),
         "feedback.requestWithdrawn" to HeEntry.Plain("הבקשה בוטלה"),
@@ -2923,14 +2938,14 @@ internal object CatalogHe {
         "staff.roleLocked" to HeEntry.Plain("רק תפקיד בכיר יותר יכול לשנות את זה."),
         "staff.reason" to HeEntry.Plain("סיבה"),
         "staff.confirm" to HeEntry.Plain("אישור"),
+    )
+
+    private fun part11(): Map<String, HeEntry> = mapOf(
         "staff.confirmAdd" to HeEntry.Plain("נוסיף את {name} ({phone}) לצוות בתפקידים: {roles}."),
         "staff.added" to HeEntry.Plain("תפקידים שנוספו: {roles}"),
         "staff.removed" to HeEntry.Plain("תפקידים שהוסרו: {roles}"),
         "staff.access.label" to HeEntry.Plain("גישה לסניף"),
         "staff.access.offTag" to HeEntry.Plain("לא פעיל"),
-    )
-
-    private fun part11(): Map<String, HeEntry> = mapOf(
         "staff.access.onValue" to HeEntry.Plain("פעיל"),
         "staff.access.confirmTitle" to HeEntry.Plain("להשבית את הגישה של {name}?"),
         "staff.access.confirmBody" to HeEntry.Plain("לא ניתן יהיה להתחבר לסניף הזה עם החשבון הזה. החשבון ינותק מהסניף הזה בכל המכשירים. התפקידים נשמרים וחוזרים כשהגישה מוחזרת."),
@@ -3006,14 +3021,14 @@ internal object CatalogHe {
         "tours.reason.other" to HeEntry.Plain("אחר"),
         "tours.note" to HeEntry.Plain("הערה (לא חובה)"),
         "tours.attendance" to HeEntry.Plain("הגעה"),
+    )
+
+    private fun part12(): Map<String, HeEntry> = mapOf(
         "tours.attendance.came" to HeEntry.Plain("הגיע"),
         "tours.attendance.didnt" to HeEntry.Plain("לא הגיע"),
         "tours.joined" to HeEntry.Plain("הצטרפות"),
         "tours.joined.yes" to HeEntry.Plain("נרשם"),
         "tours.joined.no" to HeEntry.Plain("לא נרשם"),
-    )
-
-    private fun part12(): Map<String, HeEntry> = mapOf(
         "tours.joined.auto" to HeEntry.Plain("זוהה אוטומטית"),
         "tours.whatsapp" to HeEntry.Plain("וואטסאפ"),
         "tours.whatsappHe" to HeEntry.Plain("הודעה בעברית"),
