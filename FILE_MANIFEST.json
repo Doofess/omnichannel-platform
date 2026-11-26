@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 522347,
-      "sha256": "f89d517c0e68812c190d31d3044370473e27c57819abbc7852d7d15c9e2fe5b9"
+      "bytes": 522898,
+      "sha256": "7f15e664a56c37d08dc11a582f64f7c5c28059148f3867d2403b76fc6cdd855d"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 120809,
-      "sha256": "b6b811e9eae181e24155c87e168146890f2c4622791c7581d267091765b6c1a8"
+      "bytes": 120808,
+      "sha256": "20f647016c6cc887cba28dfd22062137dc6d5869d3769927b0836bc65489cc62"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1135887,
-      "sha256": "7882d0fbc55271e70e5f4ba94435cba2e50901a82f14e92524ad0130a567ca84"
+      "bytes": 1138524,
+      "sha256": "4d70c9e2c30ef92bfc669f2b5f1207457aa2c42424a42ea799aa96254691a4a6"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1540,8 +1540,8 @@
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
-      "bytes": 17608,
-      "sha256": "1d0f67e12864782fc56fcf29f5f15a4c9d45840236da4d237fef98a7a375c534"
+      "bytes": 20746,
+      "sha256": "33181df82ce2c71db62ab23bde7772af0cf816b2bdcb8731834ff046701bec4f"
     },
     {
       "path": "packages/api-contract/tsconfig.json",

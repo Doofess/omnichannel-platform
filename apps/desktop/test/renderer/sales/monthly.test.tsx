@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type ReactNode } from 'react';
+import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MonthTotals } from '@omni/api-contract';
 import { formatNis, salesPowers } from '@omni/client-core/sales';
@@ -154,6 +154,44 @@ describe('range', () => {
     expect(dates(host).map((i) => i.value)).toEqual(['2025-12-01', '2026-11-10']);
     expect(calls(call, 'monthlyTotals')).toHaveLength(1);
     expect(calls(call, 'monthlyTotals').every((c) => queryOf(c as unknown[]).from !== '' && queryOf(c as unknown[]).to !== '')).toBe(true);
+  });
+
+  it('a year of five digits keeps the old date, asks nothing and does not break the page', async () => {
+    const { host, call } = mountPage(MANAGER);
+    await flush();
+    // Chromium's date input takes up to six year digits, and such a value is no day the range rules can read.
+    await typeInto(dates(host)[0], '20267-11-10');
+    await typeInto(dates(host)[1], '20267-11-10');
+    await flush();
+    expect(dates(host).map((i) => i.value)).toEqual(['2025-12-01', '2026-11-10']);
+    expect(host.querySelector('table')).not.toBeNull();
+    expect(calls(call, 'monthlyTotals')).toHaveLength(1);
+  });
+
+  it('a To after today keeps the old date and asks nothing', async () => {
+    const { host, call } = mountPage(MANAGER);
+    await flush();
+    await typeInto(dates(host)[1], '2026-11-11');
+    await typeInto(dates(host)[1], '2100-01-02');
+    await flush();
+    expect(dates(host)[1]!.value).toBe('2026-11-10');
+    expect(calls(call, 'monthlyTotals')).toHaveLength(1);
+  });
+
+  it('after midnight a date field that gets the focus allows the new day', async () => {
+    const { host } = mountPage(MANAGER);
+    await flush();
+    const to = dates(host)[1]!;
+    expect(to.max).toBe('2026-11-10');
+    // 23:30 in Jerusalem on the 10th, then 00:30 on the 11th.
+    vi.setSystemTime(new Date('2026-11-10T22:30:00Z'));
+    await act(async () => {
+      to.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
+    expect(dates(host)[1]!.max).toBe('2026-11-11');
+    await typeInto(dates(host)[1], '2026-11-11');
+    await flush();
+    expect(dates(host)[1]!.value).toBe('2026-11-11');
   });
 
   it('a From after To shows the order message and makes no call', async () => {

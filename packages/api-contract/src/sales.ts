@@ -67,9 +67,12 @@ export type PurchaseHistory = z.output<typeof PurchaseHistory>;
 // Years 1900-2099: a year the date type rejects (0000) must answer 400, not a database error.
 const DAY_OR_MONTH = /^(19|20)\d{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 const DAY_OR_MONTH_MESSAGE = 'Must be a day, YYYY-MM-DD, or a month, YYYY-MM.';
-/** A day such as 2026-02-30 matches the pattern but is no calendar day: the date round trip refuses it. */
+/**
+ * A day such as 2026-02-30 matches the pattern but is no calendar day: the date round trip refuses it. A value the pattern
+ * already refused passes here, so it gets one issue and not two. The published schema carries the pattern only.
+ */
 const isRealDayOrMonth = (value: string): boolean => {
-  if (value.length === 7) return true;
+  if (!DAY_OR_MONTH.test(value) || value.length === 7) return true;
   const [y, m, d] = value.split('-').map(Number) as [number, number, number];
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;

@@ -8281,3 +8281,14 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `worktree-s10-sales-dates`; commits `f02a8ef4`, `30ccf69d`, `e180ffb8` and the one that carries this text; the pull request is opened from this branch.
+
+**Follow-up to this entry: the pre-merge review of PR #207 (2026-11-26)**
+- Round 1 (head `7f84ced9`, one important finding and three nits). Changed in the commit that carries this text, each with a test seen failing first:
+  - Important: a year of five digits typed into From or To (Chromium's date input takes up to six) reached `Temporal.PlainDate.from` during render and threw a `RangeError`, and the Windows app has no error boundary, so the page went blank. `MonthlyTotals.tsx` now takes a value only when it is `YYYY-MM-DD` with a four-digit year; anything else keeps the old date, as a cleared date already did.
+  - A typed To after today was taken and sent (the `max` attribute only guides the picker). It now keeps the old date, so ruling 3 holds in the Windows app too. Not changed: a typed From or To outside its other limits is still taken and answered by one of the two messages, because a year typed digit by digit passes through such values (year 2, 20, 202) and a controlled input that refused them could not be typed in; two typed dates that are both before 1900 still reach the server and get its `INVALID_REQUEST` as the screen's failure banner.
+  - "Today" was fixed when the tab mounted. It is now read again whenever a date field gets the focus or changes, so a tab left open over midnight allows the new day (ruling 13 rewritten).
+  - `MonthlyQuery`: a value the pattern refuses and the calendar check also refuses (`0000-01-01`) got two issues for one field; the calendar check now passes what the pattern already refused, so there is one. Not changed: `openapi.json` publishes the pattern only, which accepts `2026-02-30`; a pattern cannot say which days exist, the contract describes no parameter in words anywhere, and the server answers `INVALID_REQUEST` with its message.
+- The note under D518 has fifteen rulings now: 3 and 13 follow the code and 15 is new (what a typed value does in the Windows app).
+- Not paired (D431): the phone app needed no change; its calendar cannot give a day outside the limits, and its model reads today each time the To calendar opens.
+- After `npx supabase db reset`, `bash scripts/gate.sh` on this change before its commit: `typecheck ok`; db 98 files, 1914 passed; API 120 files, 2284 passed; domain 65 files, 1493 passed and 1 skipped; Windows 119 files, 2023 passed; hooks 241, 0 failed; exit 0. `openapi:check`: "openapi.json is current." The phone app's gate was not run again: nothing under `apps/android`, the strings or `openapi.json` changed.
+- The review of the head after this text is recorded in the pull request's comments; this entry cannot name that commit.
