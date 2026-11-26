@@ -175,6 +175,26 @@ describe('GET /staff', () => {
     expect(mine).toHaveProperty('email');
   });
 
+  it('a higher role held only in another branch hides nothing and sends no flag', async () => {
+    // A trainer here who is a branch manager in the organization's other branch: only the roles of this branch count (D516, D408).
+    const id = randomUUID();
+    await owner`
+      insert into app.staff_members (id, organization_id, display_name, state, phone_e164, email)
+      values (${id}, ${w.b.orgId}, ${'staff-' + id}, 'invited', ${randomPhone()}, ${'p+' + id + '@example.invalid'})`;
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${w.b.orgId}, ${w.b.branchId}, ${id}, 'trainer', true, false), (${w.b.orgId}, ${b2.branchId}, ${id}, 'manager', true, true)`;
+    const list = (await send('GET', vice, 'vice_manager', 'staff')).body['data']['staff'] as Json[];
+    const row = list.find((s) => s['staff_id'] === id);
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty('details_hidden');
+    expect(row?.['roles']).toEqual(['trainer']);
+    expect(row?.['email']).toBe('p+' + id + '@example.invalid');
+    expect(row).toHaveProperty('birth_date');
+    expect(row).toHaveProperty('home_address');
+    await owner`delete from app.staff_role_grants where staff_id = ${id}`;
+  });
+
   it('the row read after a write follows the same rule', async () => {
     const person = await invitedTrainer();
     const id = person['staff_id'] as string;

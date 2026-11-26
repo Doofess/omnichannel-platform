@@ -507,6 +507,17 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { !inField("phone", phoneErrorText("PHONE_INVALID")) }
     }
 
+    @Test fun `text that is not a phone on a person with no number shows the phone error and sends nothing`() {
+        val noPhone = StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), state = "invited", phone = null, version = 5, nameEn = "Avi Cohen", access = "on")
+        phoneEditor(listWith(noPhone))
+        enterEdit("s2")
+        put("staff-phone", "12345")
+        save().assertIsEnabled().performClick()
+        rule.waitUntil(5_000) { inField("phone", phoneErrorText("PHONE_INVALID")) }
+        assertTrue(editing("s2"))
+        assertEquals(emptyList<String>(), writes())
+    }
+
     @Test fun `Save with a changed number of a signed-in person opens the question, its confirm is off until the tick is on, and confirming sends names, details, then the number with id_checked true and the reason staff_card`() {
         fake.on("PATCH", namesUrl, saveAnswer(6))
         fake.on("PATCH", detailsUrl, saveAnswer(7))

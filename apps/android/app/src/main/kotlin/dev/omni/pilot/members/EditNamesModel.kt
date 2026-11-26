@@ -447,7 +447,7 @@ class EditNamesModel(
         // The number is compared as E.164: the same number typed with spaces, dashes or as 05X is not a change; one that is not a number is.
         val phoneTyped = s.phone.trim()
         val phoneE164 = if (phoneTyped.isEmpty()) null else normalizePhone(phoneTyped)
-        val phoneChanged = phoneEditable && (if (phoneTyped.isEmpty()) !current.phone.isNullOrEmpty() else phoneE164 != current.phone)
+        val phoneChanged = phoneEditable && (if (phoneTyped.isEmpty()) !current.phone.isNullOrEmpty() else phoneE164 == null || phoneE164 != current.phone)
 
         val dirty get() = namesChanged || genderChanged || birthChanged || startedChanged || emailChanged || addressChanged || phoneChanged
     }

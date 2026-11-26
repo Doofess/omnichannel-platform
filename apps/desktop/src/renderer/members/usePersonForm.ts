@@ -340,7 +340,7 @@ export function usePersonForm({ branchId, role, subject, contact = false, canPho
     /** The phone's own error: a number that is not one, or the refusal of the number call (shown by the field, not in the card's banner). */
     phoneError: (phoneBad ? PHONE_BAD : phoneFailure) as Failure | null,
     /** The question on Save is open; the tick answers it, Cancel drops it. */
-    question: ask !== null,
+    question: ask !== null && subject !== null,
     answerQuestion: () => confirm({ answered: true, phoneOnly: ask?.phoneOnly === true }),
     cancelQuestion: () => (setAsk(null), reset()),
     localities: list.localities as Locality[] | null,

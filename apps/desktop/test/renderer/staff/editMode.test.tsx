@@ -656,6 +656,17 @@ describe('the phone in the staff card (S07, D513)', () => {
     expect(idemKey(second!)).not.toBe(idemKey(first!));
   });
 
+  it('the question closes with edit mode when the person leaves the list while it is open', async () => {
+    // The re-read after ID_CHECK_REQUIRED no longer holds the person: edit mode ends, and the question must not stay over the list.
+    const gone = [ROWS()[0]!, ROWS()[2]!];
+    const { host, call } = await phoneEditing({ recoverAccount: () => problem('ID_CHECK_REQUIRED') }, [LIST({ state: 'invited' }), gone]);
+    await typeInto(phoneInput(host.querySelector<HTMLElement>('[data-testid="staff-row-open"]')!), '0501119999');
+    await click(save(host.querySelector<HTMLElement>('[data-testid="staff-row-open"]')!));
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="staff-save"]')).toBeNull());
+    expect(asked(host)).toBeNull();
+  });
+
   it('a refused number keeps edit mode, the typed number and the error by the field, and the list is read again', async () => {
     const { host, panel, call } = await phoneEditing({ updateStaffNames: saved({ version: 4 }), recoverAccount: () => problem('STAFF_PHONE_TAKEN') });
     await typeEn(panel(), 'Dana C');
