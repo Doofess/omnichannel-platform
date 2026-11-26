@@ -41,7 +41,9 @@ import java.util.Locale
  * The calendar window of a day field (D236, S10): the Material 3 month calendar inside [OmniDialog], over [start], in the app's
  * colours and language. It is the calendar only: no typing mode, no Material title or headline (the window's [title] says which
  * date is being chosen). Days before [min] and after [max] are greyed out and cannot be chosen; both ends can. Choose answers
- * with the chosen day and waits until one is chosen; Cancel and Back close the window only. Tags: [testTag] (`date-picker`),
+ * with the chosen day and waits until one is chosen; Cancel and Back close the window only. The ring on today is Material's and
+ * follows the device's clock and time zone: it is no limit, and it can sit a day away from a [max] the caller counts in
+ * Asia/Jerusalem. Tags: [testTag] (`date-picker`),
  * `<tag>-cancel`, `<tag>-choose`, and the dialog's own `-scrim` and `-close`.
  */
 @OptIn(ExperimentalMaterial3Api::class)

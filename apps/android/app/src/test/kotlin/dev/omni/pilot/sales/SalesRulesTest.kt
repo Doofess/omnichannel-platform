@@ -89,6 +89,9 @@ class SalesRulesTest {
         assertNull(monthCoverage("2025-12", day("2025-12-01"), day("2026-11-26")))
         assertEquals(DayRange(day("2025-12-05"), day("2025-12-31")), monthCoverage("2025-12", day("2025-12-05"), day("2026-11-26")))
         assertNull(monthCoverage("2026-02", day("2026-02-01"), day("2026-02-28")))
+        // A month the range does not touch has no days to name (as in client-core).
+        assertNull(monthCoverage("2026-12", day("2026-10-15"), day("2026-11-10")))
+        assertNull(monthCoverage("2026-09", day("2026-10-15"), day("2026-11-10")))
     }
 
     @Test fun `formatCoverage is day dot month, an en dash, no zeros`() {

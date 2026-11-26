@@ -68,7 +68,7 @@ export function toBounds(from: string, today: string): { min: string; max: strin
   return { min: from, max: (Temporal.PlainDate.compare(lastAllowed, t) < 0 ? lastAllowed : t).toString() };
 }
 
-/** The days of `month` (YYYY-MM) the range covers, or null when it covers the whole month. */
+/** The days of `month` (YYYY-MM) the range covers, or null when it covers the whole month (or none of it). */
 export function monthCoverage(month: string, from: string, to: string): { first: string; last: string } | null {
   const first = day(`${month}-01`);
   const last = first.with({ day: first.daysInMonth });
@@ -76,6 +76,7 @@ export function monthCoverage(month: string, from: string, to: string): { first:
   const t = day(to);
   const a = Temporal.PlainDate.compare(f, first) > 0 ? f : first;
   const b = Temporal.PlainDate.compare(t, last) < 0 ? t : last;
+  if (Temporal.PlainDate.compare(a, b) > 0) return null;
   if (a.equals(first) && b.equals(last)) return null;
   return { first: a.toString(), last: b.toString() };
 }

@@ -66,6 +66,9 @@ describe('day range rules', () => {
     expect(monthCoverage('2025-12', '2025-12-01', '2026-11-26')).toBeNull();
     expect(monthCoverage('2025-12', '2025-12-05', '2026-11-26')).toEqual({ first: '2025-12-05', last: '2025-12-31' });
     expect(monthCoverage('2026-02', '2026-02-01', '2026-02-28')).toBeNull();
+    // A month the range does not touch has no days to name (as in SalesRules.kt).
+    expect(monthCoverage('2026-12', '2026-10-15', '2026-11-10')).toBeNull();
+    expect(monthCoverage('2026-09', '2026-10-15', '2026-11-10')).toBeNull();
   });
   it('formatCoverage', () => {
     expect(formatCoverage('2026-11-01', '2026-11-26')).toBe('1.11–26.11');
