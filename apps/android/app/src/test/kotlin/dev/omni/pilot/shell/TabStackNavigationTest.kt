@@ -32,6 +32,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.openMenuTab
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.testDeskTickets
 import dev.omni.pilot.testing.testInstallationId
@@ -127,7 +128,10 @@ class TabStackNavigationTest {
         rule.onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
     }
 
-    private fun tab(name: String) = rule.onNodeWithTag("tab-$name").performClick()
+    /** A bar tab, or (Branch and Settings) the same destination chosen from the side menu. */
+    private fun tab(name: String) {
+        if (name == "branch" || name == "settings") rule.openMenuTab(name) else rule.onNodeWithTag("tab-$name").performClick()
+    }
 
     private fun openMemberPage() {
         tab("home")
@@ -167,6 +171,16 @@ class TabStackNavigationTest {
         tab("activity")
         rule.waitUntil(5_000) { exists("activity-list") }
         assertTrue(!exists("inbox-detail"))
+    }
+
+    @Test fun `a decision made while Activity is not shown reads the count again`() {
+        staff("manager", unread = 2)
+        val reads = { env!!.fake.requestsTo("GET", "/branches/b1/me/activity/count").size }
+        rule.waitUntil(5_000) { exists("tab-home") && reads() > 0 && dev.omni.pilot.requests.RequestChanges.subscribers.value > 0 }
+        assertTrue("Activity is not shown", !exists("activity-list"))
+        val before = reads()
+        dev.omni.pilot.requests.RequestChanges.changed("r1")
+        rule.waitUntil(5_000) { reads() > before }
     }
 
     @Test fun `tapping the active tab does not leave a page that is mid-save`() {
@@ -342,7 +356,7 @@ class TabStackNavigationTest {
         staff("manager")
         tab("appointments")
         rule.waitUntil(5_000) { exists("staff-calendar") }
-        openAndBackAtOnce("tab-settings", backs = 1)
+        openAndBackAtOnce("tab-activity", backs = 1)
         rule.waitUntil(5_000) { exists("home") }
     }
 
@@ -566,7 +580,7 @@ class TabStackNavigationTest {
         openNextFromHome()
         tab("settings")
         rule.waitUntil(5_000) { exists("sign-out") }
-        rule.onNodeWithTag("tab-settings").assertIsSelected()
+        rule.onNodeWithTag("tab-home").assertIsNotSelected()
         tab("home")
         rule.waitUntil(5_000) { exists("appointment-detail") }
         rule.onNodeWithTag("tab-home").assertIsSelected()

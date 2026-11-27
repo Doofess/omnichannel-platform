@@ -1,0 +1,151 @@
+package dev.omni.pilot.shell
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.api.model.StaffCardPhoto
+import dev.omni.pilot.api.myCard
+import dev.omni.pilot.branch.Avatar
+import dev.omni.pilot.home.displayNameFor
+import dev.omni.pilot.media.RemoteImage
+import dev.omni.pilot.staff.isStaff
+import dev.omni.pilot.upload.discardCapture
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.AppIcons
+import dev.omni.pilot.ui.theme.LocalOmniColors
+
+/**
+ * The side menu's sheet (S35, D528), tagged and readable while [open]: the round photo, the name and the acting-role line, then Branch and Settings. The sheet is
+ * tagged `shell-menu`; the header parts `shell-menu-photo`, `shell-menu-name` and `shell-menu-role`; the items
+ * `shell-menu-branch` and `shell-menu-settings`; the round close button (spoken `shell.menu.close`) `shell-menu-close`.
+ */
+@Composable
+fun SideMenuSheet(
+    open: Boolean,
+    name: String?,
+    roleLine: String?,
+    photo: @Composable () -> Unit,
+    onBranch: () -> Unit,
+    onSettings: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val c = LocalOmniColors.current
+    val closeLabel = str(K.SHELL_MENU_CLOSE)
+    ModalDrawerSheet(if (open) Modifier.testTag("shell-menu") else Modifier.clearAndSetSemantics {}, drawerContainerColor = c.bg, drawerContentColor = c.text) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Box(Modifier.weight(1f).testTag("shell-menu-photo")) { photo() }
+                Surface(
+                    onClick = onClose,
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = closeLabel }.testTag("shell-menu-close"),
+                    shape = CircleShape,
+                    color = c.surface,
+                    contentColor = c.text,
+                    border = BorderStroke(0.5.dp, c.border),
+                ) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(AppIcons.X, contentDescription = null, tint = c.text) }
+                }
+            }
+            if (!name.isNullOrBlank()) {
+                Text(name, color = c.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("shell-menu-name"))
+            }
+            if (!roleLine.isNullOrBlank()) {
+                Text(roleLine, color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("shell-menu-role"))
+            }
+        }
+        MenuItem(AppIcons.MapPin, str(K.TABS_BRANCH), "shell-menu-branch", onBranch)
+        MenuItem(AppIcons.GearSix, str(K.TABS_SETTINGS), "shell-menu-settings", onSettings)
+    }
+}
+
+@Composable
+private fun MenuItem(icon: ImageVector, text: String, tag: String, onClick: () -> Unit) {
+    val c = LocalOmniColors.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp))
+        Text(text, color = c.text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/**
+ * The round 56 dp photo of the menu's header: a member's own photo while the acting role is member (the model Settings keeps,
+ * read once), a staff member's card photo otherwise; the initials when there is none or it cannot be read.
+ */
+@Composable
+internal fun MenuPhoto(me: Me, branchId: String, role: ActingRole?, services: AppServices, active: Boolean) {
+    val c = LocalOmniColors.current
+    val name = displayNameFor(me, branchId, role).orEmpty()
+    val entry = me.branches.firstOrNull { it.branch_id == branchId }
+    var mediaUrl: String? = null
+    var smallUrl: String? = null
+    val memberId = entry?.member_id
+    if (role == ActingRole.member && memberId != null) {
+        val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        val model = services.retained("Home:myPhoto:$memberId") { services.myPhoto(memberId) { discardCapture(app, it) } }
+        LaunchedEffect(model, active) { if (active) model.load() }
+        val stored = model.state.collectAsState().value.photo
+        mediaUrl = stored?.url
+        smallUrl = stored?.small_url
+    } else if (role != null && role.isStaff() && entry?.staff_id != null) {
+        val card by produceState<StaffCardPhoto?>(null, branchId, role, active) {
+            if (!active) return@produceState
+            value = try {
+                services.api.myCard(branchId, role).photo
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+        mediaUrl = card?.url
+        smallUrl = card?.small_url
+    }
+    Box(Modifier.size(56.dp).clip(CircleShape).background(c.border)) {
+        RemoteImage(
+            mediaId = mediaUrl?.substringBefore('?'),
+            url = mediaUrl,
+            smallUrl = smallUrl,
+            contentDescription = null,
+            modifier = Modifier.matchParentSize(),
+            targetPx = 168,
+            fallback = { Avatar(name, 56.dp) },
+        )
+    }
+}

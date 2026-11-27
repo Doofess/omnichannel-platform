@@ -162,17 +162,37 @@ class ActivityModel(
         }
     }
 
+    /**
+     * The [held] rows older than the last of [first] (by time at microsecond precision, then by id, newest first) that [first]
+     * does not hold: they stay below page 1 on a reload. The API sends `...:SS.ffffffZ`, which `Instant` keeps whole.
+     */
+    private fun rowsBelow(first: List<ActivityItem>, held: List<ActivityItem>): List<ActivityItem> {
+        val last = first.lastOrNull() ?: return emptyList()
+        val lastAt = Instant.parse(last.at)
+        return held.filter { h ->
+            first.none { it.type == h.type && it.id == h.id } && Instant.parse(h.at).let { at -> at < lastAt || (at == lastAt && h.id < last.id) }
+        }
+    }
+
     /** Reads one page of [filter]; true when it arrived. An answer for a filter that is no longer the chosen one is dropped. */
     private suspend fun read(cursor: String?, filter: ActivityFilter): Boolean {
         _state.update { it.copy(busy = true) }
         try {
             val page = api.activity(acting.branchId, acting.role, ActivityQuery(filter = filter.wire, cursor = cursor, limit = ACTIVITY_PAGE_SIZE))
             if (_state.value.filter != filter) return false
-            nextCursor = page.page?.next_cursor
-            _state.update { s ->
-                val fresh = page.data.map(::applyReads)
-                val items = if (cursor == null) fresh else s.items + fresh.filter { n -> s.items.none { it.id == n.id } }
-                s.copy(items = items, hasMore = page.page?.has_more == true, loaded = true, error = null)
+            val more = page.page?.has_more == true
+            val next = page.page?.next_cursor
+            val fresh = page.data.map(::applyReads)
+            if (cursor == null) {
+                // A reload keeps the older pages already loaded (as Windows does): page 1, then the held rows below its last row.
+                val older = if (more) rowsBelow(fresh, _state.value.items) else emptyList()
+                if (older.isEmpty()) nextCursor = next
+                _state.update { s -> s.copy(items = fresh + older, hasMore = if (older.isEmpty()) more else s.hasMore, loaded = true, error = null) }
+            } else {
+                nextCursor = next
+                _state.update { s ->
+                    s.copy(items = s.items + fresh.filter { n -> s.items.none { it.id == n.id } }, hasMore = more, loaded = true, error = null)
+                }
             }
             return true
         } catch (e: CancellationException) {

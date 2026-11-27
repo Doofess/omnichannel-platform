@@ -147,6 +147,56 @@ class ActivityModelTest {
         assertTrue(m.state.value.error != null)
     }
 
+    @Test fun `a reload keeps the pages already loaded, the new row first, and the next page asks by the second cursor`() = runBlocking {
+        fake.on(
+            "GET", PATH,
+            page(listOf(notice("n3", "2026-11-03T10:00:00Z"), notice("n2", "2026-11-03T09:00:00Z")), "c1"),
+            page(listOf(notice("n1", "2026-11-03T08:00:00Z"), notice("n0", "2026-11-03T07:00:00Z")), "c2"),
+            page(listOf(notice("n4", "2026-11-03T11:00:00Z"), notice("n3", "2026-11-03T10:00:00Z"), notice("n2", "2026-11-03T09:00:00Z")), "c1b"),
+            page(listOf(notice("n_1", "2026-11-03T06:00:00Z")), null),
+        )
+        val m = model()
+        m.refresh()
+        m.loadMore()
+        m.refresh()
+        assertEquals(listOf("n4", "n3", "n2", "n1", "n0"), m.state.value.items.map { it.id })
+        assertTrue(m.state.value.hasMore)
+        m.loadMore()
+        assertTrue(fake.requestsTo("GET", PATH).last().query, "cursor=c2" in fake.requestsTo("GET", PATH).last().query)
+        assertEquals(listOf("n4", "n3", "n2", "n1", "n0", "n_1"), m.state.value.items.map { it.id })
+    }
+
+    @Test fun `a reload whose first page has no more pages is the whole list`() = runBlocking {
+        fake.on(
+            "GET", PATH,
+            page(listOf(notice("n2", "2026-11-03T09:00:00Z")), "c1"),
+            page(listOf(notice("n1", "2026-11-03T08:00:00Z")), null),
+            page(listOf(notice("n2", "2026-11-03T09:00:00Z")), null),
+        )
+        val m = model()
+        m.refresh()
+        m.loadMore()
+        m.refresh()
+        assertEquals(listOf("n2"), m.state.value.items.map { it.id })
+        assertFalse(m.state.value.hasMore)
+    }
+
+    @Test fun `a reload compares times to the microsecond, then by id`() = runBlocking {
+        fake.on(
+            "GET", PATH,
+            page(listOf(notice("a", "2026-11-03T09:00:00.000002Z")), "c1"),
+            page(listOf(notice("older", "2026-11-03T09:00:00.000001Z"), notice("tieLow", "2026-11-03T09:00:00.000002Z"), notice("newer", "2026-11-03T09:00:00.000003Z")), "c2"),
+            page(listOf(notice("b", "2026-11-03T09:00:00.000002Z")), "c1b"),
+        )
+        val m = model()
+        m.refresh()
+        m.loadMore()
+        // Held: a, older, tieLow, newer. Page 1 now ends at b (same instant as a and tieLow).
+        m.refresh()
+        // Kept below b: older (earlier instant) and "a" (same instant, smaller id than "b"); "tieLow" > "b" by id and "newer" is later.
+        assertEquals(listOf("b", "a", "older"), m.state.value.items.map { it.id })
+    }
+
     @Test fun `a role with no request power sees no Requests chip`() {
         assertTrue(model().sees)
         val member = ActivityModel(fake.api, ActingContext(fake.api, "b1", ActingRole.member, dev.omni.pilot.appointments.member.MemberFixtures.me), count) { now }

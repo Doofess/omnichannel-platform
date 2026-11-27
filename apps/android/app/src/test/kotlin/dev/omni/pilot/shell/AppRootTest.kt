@@ -32,6 +32,7 @@ import dev.omni.pilot.onboarding.DeskTicket
 import dev.omni.pilot.onboarding.DeskTicketStore
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.testing.openMenuTab
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.english
@@ -131,13 +132,13 @@ class AppRootTest {
         assertTrue(!rule.onAllTags("phone-input"))
     }
 
-    @Test fun `with a home route the five tabs show in order with their Hebrew titles`() {
+    @Test fun `with a home route the three tabs show in order with their Hebrew titles`() {
         val s = services(SessionStatus.Authenticated("u1"))
         env!!.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
-        val keys = listOf(K.TABS_HOME, K.TABS_APPOINTMENTS, K.TABS_BRANCH, K.TABS_ACTIVITY, K.TABS_SETTINGS)
-        val tags = listOf("tab-home", "tab-appointments", "tab-branch", "tab-activity", "tab-settings")
+        val keys = listOf(K.TABS_HOME, K.TABS_APPOINTMENTS, K.TABS_ACTIVITY)
+        val tags = listOf("tab-home", "tab-appointments", "tab-activity")
         val lefts = tags.map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.left }
         // Right to left: each next tab sits further left.
         assertEquals(lefts.sortedDescending(), lefts)
@@ -160,7 +161,7 @@ class AppRootTest {
         ).fetchSemanticsNodes().map { it.config[dev.omni.pilot.ui.TodayIconDay] }
         assertEquals(listOf(18), days("tab-appointments"))
         assertEquals(emptyList<Int>(), days("tab-home"))
-        assertEquals(emptyList<Int>(), days("tab-settings"))
+        assertEquals(emptyList<Int>(), days("tab-activity"))
     }
 
     @Test fun `switching the language to English flips the layout direction without recreating`() {
@@ -194,8 +195,8 @@ class AppRootTest {
         runBlocking { s.gate.refreshMe() }
         val shown = mutableStateOf(true)
         rule.setContent { if (shown.value) AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-settings") }
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("settings")
         // The tab content runs under the glass bar, so scroll to the end of the page (clear of the bar) before tapping.
         rule.waitUntil(5_000) { rule.onAllTags("sign-out") }
         rule.onNodeWithTag("sign-out").performScrollTo()
@@ -274,13 +275,13 @@ class AppRootTest {
         fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
         fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
         return s
     }
 
-    @Test fun `a member Branch tab shows the branch page and the team, a row opens the card, Back returns, and the active tab pops to its root`() {
+    @Test fun `a member Branch tab shows the branch page and the team, a row opens the card, Back returns, and choosing the shown destination again keeps its root`() {
         memberTab()
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && rule.onAllTags("team-row-s1") }
         assertTrue(rule.onAllTags("branch-hours"))
         tap("team-row-s1")
@@ -295,15 +296,20 @@ class AppRootTest {
         tap("team-row-s1")
         rule.waitUntil(5_000) { rule.onAllTags("staff-card") }
         rule.waitForIdle()
-        rule.onNodeWithTag("tab-branch").performClick()
+        // The menu button is on a tab's root only, so a person with the card open goes Back to the root first; choosing the
+        // destination already on show from the menu then leaves the root as it is (D283).
+        rule.systemBack()
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
+        rule.openMenuTab("branch")
+        rule.waitUntil(5_000) { !rule.onAllTags("shell-menu") }
+        assertTrue(rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card"))
     }
 
     @Test fun `an inactive member sees the same tab, because D098 blocks only new bookings`() {
         val s = memberTab(memberId = "m-inactive", memberActive = false)
         // The fixture really sends an inactive member: the parsed branch entry says so.
         assertEquals(false, s.gate.state.value.me?.branches?.single()?.member_active)
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && rule.onAllTags("team-row-s1") }
         assertTrue(rule.onAllTags("branch-hours"))
     }
@@ -318,7 +324,7 @@ class AppRootTest {
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         runBlocking { s.gate.refreshMe() }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
         return s
     }
 
@@ -332,7 +338,7 @@ class AppRootTest {
 
     @Test fun `a role switch on the Branch tab returns it to its root, releases the old card model and reads the card as the new role`() {
         val s = staffBranchTab()
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.openMenuTab("branch")
         openCard()
         assertEquals("trainer", lastCardRole())
         assertEquals(cardModels(s).toString(), 1, cardModels(s, "trainer").size)
@@ -350,14 +356,14 @@ class AppRootTest {
 
     @Test fun `a role switch while another tab shows clears the saved Branch stack and releases its card model at the switch`() {
         val s = staffBranchTab()
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.openMenuTab("branch")
         openCard()
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.openMenuTab("settings")
         rule.waitUntil(5_000) { rule.onAllTags("sign-out") }
         assertEquals("a saved entry keeps its model", 1, cardModels(s, "trainer").size)
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.consultant) }
         rule.waitUntil(5_000) { cardModels(s, "trainer").isEmpty() }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
     }
 
@@ -372,8 +378,8 @@ class AppRootTest {
         runBlocking { s.gate.refreshMe() }
         val tester = StateRestorationTester(rule)
         tester.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("branch")
         openCard()
         tap("card-edit")
         rule.waitUntil(5_000) { rule.onAllTags("cert-add") }
@@ -402,8 +408,8 @@ class AppRootTest {
     @Test fun `a manager on another card opens the visibility page from Manage and Back returns to the card`() {
         val s = managerServices()
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("branch")
         openCard()
         rule.waitUntil(5_000) { rule.onAllTags("card-manage") }
         tap("card-manage")
@@ -418,8 +424,8 @@ class AppRootTest {
     @Test fun `a manager on their own card has Edit and no Manage, and the owner trainer has neither Manage nor the page`() {
         val s = managerServices(staffId = "s1")
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("branch")
         openCard()
         rule.waitUntil(5_000) { rule.onAllTags("card-edit") }
         assertTrue(!rule.onAllTags("card-manage"))
@@ -429,8 +435,8 @@ class AppRootTest {
         val s = managerServices()
         val tester = StateRestorationTester(rule)
         tester.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("branch")
         openCard()
         rule.waitUntil(5_000) { rule.onAllTags("card-manage") }
         tap("card-manage")
@@ -461,8 +467,8 @@ class AppRootTest {
     @Test fun `a branch manager sees the one Edit button on the Branch tab, and no Gallery or Location button`() {
         val s = branchEditorServices()
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
         assertTrue(!rule.onAllTags("branch-edit-open-gallery"))
         assertTrue(!rule.onAllTags("branch-edit-open-location"))
@@ -471,8 +477,8 @@ class AppRootTest {
     @Test fun `a fitness manager has no branch edit button`() {
         val s = branchEditorServices(ActingRole.fitness_manager)
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-hours") }
         assertTrue(!rule.onAllTags("branch-edit-open-info"))
         assertTrue(!rule.onAllTags("branch-edit-open-gallery"))
@@ -482,8 +488,8 @@ class AppRootTest {
     @Test fun `the edit page opens from the Edit button and the gallery and location open from inside it, each held per entry and released on Back`() {
         val s = branchEditorServices()
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
         tap("branch-edit-open-info")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
@@ -514,8 +520,8 @@ class AppRootTest {
         val s = branchEditorServices()
         env!!.fake.on("PUT", dev.omni.pilot.branch.edit.BranchEditFixtures.INFO, dev.omni.pilot.branch.edit.BranchEditFixtures.answer(dev.omni.pilot.branch.edit.BranchEditFixtures.info(version = 2)))
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
         tap("branch-edit-open-info")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
@@ -528,8 +534,8 @@ class AppRootTest {
     @Test fun `coming back from the gallery or the location editor, the edit page has the text typed before`() {
         val s = branchEditorServices()
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
         tap("branch-edit-open-info")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-address-en") }
@@ -548,8 +554,8 @@ class AppRootTest {
         val s = branchEditorServices()
         val tester = StateRestorationTester(rule)
         tester.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
-        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
+        rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
         tap("branch-edit-open-info")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
