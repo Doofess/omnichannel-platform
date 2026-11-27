@@ -626,11 +626,12 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
     // Composed only while the menu is open, so it is the newest Back handler and runs before the NavHost's and any page's.
     if (menuOpen) BackHandler { shellScope.launch { drawer.close() } }
     val openMenu: () -> Unit = { shellScope.launch { drawer.open() } }
-    // Customer service (a member's row only): the branch's https WhatsApp link, read at each open; no row while it is missing or unread.
+    // Customer service (a member's row only): the branch's https WhatsApp link; no row while it is missing or unread.
+    // An open reads the branch only while no copy is held (the Branch tab reads it again on each visit), so a failed read is tried again.
     var serviceUrl: String? = null
     if (role == ActingRole.member) {
         val branchModel = services.retained("Home:branch") { services.branch() }
-        LaunchedEffect(menuOpen) { if (menuOpen) branchModel.load() }
+        LaunchedEffect(menuOpen) { if (menuOpen && branchModel.state.value !is BranchState.Ready) branchModel.load() }
         val branchState = branchModel.state.collectAsState().value
         serviceUrl = (branchState as? BranchState.Ready)?.info?.phones?.customer_service?.whatsapp_url?.takeIf(::isHttps)
     }

@@ -8765,3 +8765,27 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s18-service-link`, PR #218; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 2 of PR #218: the side menu reads the branch once
+
+**Changed**
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt` (opening the side menu reads the branch only while no copy is held; a failed read is tried again at the next open, and the Branch tab still reads it on each visit).
+- Tests: phone `SideMenuTest` (one read for two opens; a failed read is tried again and the row then shows).
+- Docs: `docs/pilot/DATA_MODEL_AND_API.md` (the branch read's phones carry `whatsapp_url` beside `tel_url`, D531).
+
+**Decisions**
+- Review of PR #218 at head 8f2d6407 (`/code-review high`), 5 findings: 2 fixed, 3 not changed. Not changed: `whatsapp_url` stays required (as in round 1); the Windows customer-service row stays hidden without an https link, because the server builds an https link for every phone; `phones.whatsapp.whatsapp_url` stays beside the top-level `whatsapp_url`, because one phone shape serves both phones and both links come from the same function on the same column.
+- Not paired: the side-menu read is phone only; Windows has no side menu.
+
+**Verification**
+- Fail-first: `SideMenuTest` "once the branch is read, opening the menu again does not read it again" (`expected:<1> but was:<2>`).
+- After the fix: `SideMenuTest` 22 passed; `scripts/android-gate.sh` 3284 passed with drift, Kotlin models, strings and calendar vectors ok; `pnpm test:hooks` 241 passed. The other suites were not run again (no API, contract, Windows or database file changed).
+
+**Open questions**
+- As in the S18 entry above.
+
+**Next action**
+- Review the new head of PR #218 (round 3), then merge it; then slice 2 continues with S19.
+
+**Commit or PR**
+- Branch `worktree-s18-service-link`, PR #218; the commit that carries this text.

@@ -170,6 +170,34 @@ class SideMenuTest {
         assertTrue(!exists("shell-menu-customer-service"))
     }
 
+    private fun branchReads() = env!!.fake.requestsTo("GET", BranchFixtures.PATH).size
+
+    @Test fun `once the branch is read, opening the menu again does not read it again`() {
+        shell("he", meJson(admission = "admitted"), branch = withService())
+        openMenu()
+        rule.waitUntil(5_000) { exists("shell-menu-customer-service") }
+        rule.onNodeWithTag("shell-menu-customer-service").performClick()
+        rule.waitUntil(5_000) { !exists("shell-menu") }
+        openMenu()
+        rule.waitUntil(5_000) { exists("shell-menu-customer-service") }
+        rule.waitForIdle()
+        assertEquals(1, branchReads())
+    }
+
+    @Test fun `after a failed read, opening the menu again reads the branch again and shows the row`() {
+        shell("he", meJson(admission = "admitted"), branch = Answer.NetworkFailure)
+        env!!.fake.on("GET", BranchFixtures.PATH, Answer.NetworkFailure, withService())
+        openMenu()
+        rule.waitUntil(5_000) { branchReads() == 1 }
+        rule.waitForIdle()
+        assertTrue(!exists("shell-menu-customer-service"))
+        rule.systemBack()
+        rule.waitUntil(5_000) { !exists("shell-menu") }
+        openMenu()
+        rule.waitUntil(5_000) { exists("shell-menu-customer-service") }
+        assertEquals(2, branchReads())
+    }
+
     private fun assertNoServiceRow(branch: Answer) {
         shell("he", meJson(admission = "admitted"), branch = branch)
         openMenu()
