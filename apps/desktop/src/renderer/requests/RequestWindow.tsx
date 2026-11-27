@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import type { CreditRequest } from '@omni/api-contract';
@@ -25,6 +24,7 @@ export function RequestWindow({
   id,
   powers,
   ownStaffId,
+  onDecided,
   onClose,
 }: {
   branchId: string;
@@ -32,12 +32,13 @@ export function RequestWindow({
   id: string;
   powers: RequestPowers;
   ownStaffId: string | undefined;
+  /** A decision was made in this window: the caller reads its list and the Activity count again. */
+  onDecided?: () => void;
   onClose: () => void;
 }) {
   const { t } = useLocale();
   const failureText = useFailureText();
   const { success } = useFeedback();
-  const queryClient = useQueryClient();
   const [row, setRow] = useState<CreditRequest | null>(null);
   const [gone, setGone] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -93,8 +94,7 @@ export function RequestWindow({
             setRow(r);
             success(t(doneTitle(done)));
             void load();
-            // The sidebar badge reads the shared open list, so a decision made here reloads it too.
-            void queryClient.invalidateQueries({ queryKey: ['credit-requests', branchId] });
+            onDecided?.();
           }}
         />
       ) : null}

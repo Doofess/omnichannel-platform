@@ -312,8 +312,14 @@ describe('bridge ipc', () => {
     expect(s.media.upload).not.toHaveBeenCalled();
   });
 
-  it('answers the unread count from the inbox service', async () => {
+  it('answers the Activity count from the inbox service, for the acting role when one is named', async () => {
     expect(await invoke(CHANNELS.inboxUnreadCount, trusted)).toEqual({ ok: true, data: 3 });
+    expect(s.inbox.unreadCount).toHaveBeenLastCalledWith(undefined);
+    expect(await invoke(CHANNELS.inboxUnreadCount, trusted, 'manager')).toEqual({ ok: true, data: 3 });
+    expect(s.inbox.unreadCount).toHaveBeenLastCalledWith('manager');
+    s.inbox.unreadCount.mockClear();
+    expect(await invoke(CHANNELS.inboxUnreadCount, trusted, 'admin')).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
+    expect(s.inbox.unreadCount).not.toHaveBeenCalled();
   });
 
   it('branch.choose reaches auth.chooseBranch', async () => {

@@ -9,8 +9,6 @@ export function Shell({
   section,
   onSection,
   unread,
-  requestsOpen,
-  requests,
   sales,
   desk,
   staff,
@@ -21,8 +19,6 @@ export function Shell({
   section: Section;
   onSection: (s: Section) => void;
   unread?: number | undefined;
-  requestsOpen?: number | undefined;
-  requests?: boolean | undefined;
   sales?: boolean | undefined;
   desk?: boolean | undefined;
   staff?: boolean | undefined;
@@ -46,8 +42,6 @@ export function Shell({
           section={section}
           onSection={onSection}
           unread={unread}
-          requestsOpen={requestsOpen}
-          requests={requests}
           sales={sales}
           desk={desk}
           staff={staff}

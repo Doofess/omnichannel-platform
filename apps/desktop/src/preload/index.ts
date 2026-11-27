@@ -70,7 +70,7 @@ const bridge: DesktopBridge = {
   },
   inbox: {
     onOpen: (cb) => subscribe(CHANNELS.inboxOpen, (p): p is string | null => p === null || typeof p === 'string', cb),
-    unreadCount: () => invoke(CHANNELS.inboxUnreadCount),
+    unreadCount: (role) => invoke(CHANNELS.inboxUnreadCount, role),
   },
   media: {
     image: (url, keep) => invoke(CHANNELS.mediaImage, url, keep === true),

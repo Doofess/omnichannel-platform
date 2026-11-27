@@ -40,6 +40,7 @@ async function signedInApp(meOver: Record<string, unknown> = {}) {
     observances: () => ({ observances: [] }),
     myCard: () => ({ card: { staff_id: 's1' } }),
     notifications: () => ({ data: [], page: { has_more: false, next_cursor: null } }),
+    activity: () => ({ data: [], page: { has_more: false, next_cursor: null } }),
   });
   let openListener: ((id: string | null) => void) | null = null;
   const inbox = {
@@ -115,21 +116,22 @@ describe('signed-in window', () => {
     expect(window.localStorage.getItem('omni.desktop.brand')).toBe('golds');
   });
 
-  it('shows the unread count from main on the inbox badge', async () => {
+  it('shows the Activity count from main on the Activity badge, read for the acting role', async () => {
     const { host, inbox } = await signedInApp();
-    expect(inbox.unreadCount).toHaveBeenCalled();
+    expect(inbox.unreadCount).toHaveBeenCalledWith('trainer');
+    expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('4');
     expect(host.querySelector('nav')?.textContent).toContain('4');
   });
 
-  it('a clicked Windows notification opens the inbox', async () => {
+  it('a clicked Windows notification opens Activity', async () => {
     const { host, call, open } = await signedInApp();
-    expect(call.mock.calls.some(([m]) => m === 'notifications')).toBe(false);
+    expect(call.mock.calls.some(([m]) => m === 'activity')).toBe(false);
     await act(async () => open(null));
     await vi.waitFor(async () => {
       await flush(1);
-      expect(call.mock.calls.some(([m]) => m === 'notifications')).toBe(true);
+      expect(call.mock.calls.some(([m]) => m === 'activity')).toBe(true);
     });
-    expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Notifications');
+    expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Activity');
   });
 
   it('the sidebar entry for the account page reads Settings', async () => {

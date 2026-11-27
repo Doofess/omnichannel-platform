@@ -1,0 +1,81 @@
+/* Activity: the inbox layout (list first, the open notice beside it) with a chip row and day headings above the rows.
+   A selected chip is the accent fill under on-accent text, never yellow text on white (D143, D144). */
+.act-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+.act-chip {
+  padding: var(--space-xs) var(--space-l);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.act-chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.act-chip:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .act-chip[aria-pressed='false']:hover {
+    background: color-mix(in oklch, var(--text) 6%, transparent);
+  }
+}
+
+/* The scroll column is .inbox-list, so a heading sticks to its top while its day scrolls under it. */
+.act-day {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  margin: var(--space-s) 0 0;
+  padding-block: var(--space-xs);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.act-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.act-request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.act-request[data-unread] .rq-card,
+.act-request[data-unread] .rq-row {
+  border-color: var(--text);
+}
+.act-request-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+.act-request-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+.act-request-row .rq-row {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .act-chip {
+    transition:
+      background-color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+}

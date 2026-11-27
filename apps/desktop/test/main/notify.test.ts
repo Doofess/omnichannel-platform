@@ -108,7 +108,8 @@ describe('inbox service and the chosen branch', () => {
     let branch = initial;
     let now = new Date('2026-10-28T10:00:00.000Z');
     const notifications = vi.fn(async (_b: string, _r: string, _q?: unknown) => ({ data: [item(1)], page: { has_more: false } }));
-    const client = { me: vi.fn(async () => me), notifications };
+    const activityCount = vi.fn(async (_b: string, _r: string) => ({ count: 7 }));
+    const client = { me: vi.fn(async () => me), notifications, activityCount };
     const shown: Toast[] = [];
     const closeToasts = vi.fn();
     const inbox = createInboxService({
@@ -119,7 +120,7 @@ describe('inbox service and the chosen branch', () => {
       intervalMs: 1000,
       now: () => now,
     });
-    return { inbox, notifications, client, shown, closeToasts, choose: (b: string | null) => void (branch = b), setNow: (iso: string) => void (now = new Date(iso)) };
+    return { inbox, notifications, activityCount, client, shown, closeToasts, choose: (b: string | null) => void (branch = b), setNow: (iso: string) => void (now = new Date(iso)) };
   }
 
   it('nothing is polled before a branch is chosen', async () => {
@@ -131,6 +132,7 @@ describe('inbox service and the chosen branch', () => {
     expect(t.shown).toEqual([]);
     expect(await t.inbox.unreadCount()).toEqual({ ok: true, data: 0 });
     expect(t.notifications).not.toHaveBeenCalled();
+    expect(t.activityCount).not.toHaveBeenCalled();
     t.inbox.signedOut();
   });
 
@@ -139,14 +141,28 @@ describe('inbox service and the chosen branch', () => {
     t.inbox.signedIn();
     await vi.advanceTimersByTimeAsync(1000);
     expect(t.notifications.mock.calls.map((c) => [c[0], c[1]])).toEqual([['b1', 'trainer']]);
-    expect(await t.inbox.unreadCount()).toEqual({ ok: true, data: 1 });
-    expect(t.notifications.mock.calls.at(-1)?.[0]).toBe('b1');
+    expect(await t.inbox.unreadCount()).toEqual({ ok: true, data: 7 });
+    expect(t.activityCount.mock.calls.at(-1)).toEqual(['b1', 'trainer']);
     t.choose('b2');
     t.inbox.branchChosen();
     await vi.advanceTimersByTimeAsync(1000);
     expect(t.notifications.mock.calls.at(-1)?.slice(0, 2)).toEqual(['b2', 'manager']);
     expect(t.notifications.mock.calls.every((c) => c[0] === 'b1' || c[0] === 'b2')).toBe(true);
     t.inbox.signedOut();
+  });
+
+  it('the count reads /me/activity/count for the acting role the renderer names, and caps at 100', async () => {
+    const t = setup('b1');
+    t.activityCount.mockResolvedValueOnce({ count: 250 });
+    expect(await t.inbox.unreadCount()).toEqual({ ok: true, data: 100 });
+    // A role the person does not hold at the branch falls back to their first one.
+    expect(await t.inbox.unreadCount('manager')).toEqual({ ok: true, data: 7 });
+    expect(t.activityCount.mock.calls.at(-1)).toEqual(['b1', 'trainer']);
+    // The pop-up poll still reads the notices, not the feed.
+    expect(t.notifications).not.toHaveBeenCalled();
+    t.choose('b2');
+    expect(await t.inbox.unreadCount('manager')).toEqual({ ok: true, data: 7 });
+    expect(t.activityCount.mock.calls.at(-1)).toEqual(['b2', 'manager']);
   });
 
   it('branchChosen restarts the poller from now: earlier items of the new branch are not toasted', async () => {
