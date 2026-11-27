@@ -39,7 +39,6 @@ export function DeskPage({
   const { success } = useFeedback();
   const whenLines = useWhenLines();
   const [booking, setBooking] = useState(false);
-  const [newTour, setNewTour] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [key, setKey] = useState<GreetingKey>(() => greetingKey(new Date()));
   // Wakes at the next change of greeting, and at least once a minute: a timer does not follow a PC that slept or a
@@ -66,38 +65,29 @@ export function DeskPage({
         <DeskToday branchId={branchId} role={role} refresh={refresh} onOpen={onOpenAppointment} seesTours={staff.seesTours} onOpenTour={onOpenTour} />
         <div className="desk-shortcuts">
           <Button variant="primary" icon="add" onClick={() => setBooking(true)}>
-            {t('appointments.bookAction')}
+            {t('calendar.newAppointment')}
           </Button>
-          {staff.booksOwnTours || staff.booksAnyTour ? (
-            <Button variant="primary" icon="add" onClick={() => setNewTour(true)}>
-              {t('tours.new')}
-            </Button>
-          ) : null}
         </div>
       </div>
       <DeskApprovals branchId={branchId} role={role} />
-      {newTour || booking ? (
+      {booking ? (
         <NewAppointmentDialog
-          start={newTour ? 'tour' : 'book'}
           branchId={branchId}
           role={role}
           staff={staff}
           ownStaffId={ownStaffId}
           onTourDone={(x) => {
-            setNewTour(false);
             setBooking(false);
             setRefresh((n) => n + 1);
             onOpenTour?.(x);
           }}
           onBooked={(a) => {
             setBooking(false);
-            setNewTour(false);
             success(t('feedback.booked'), whenLines(a, { provider: true }));
             setRefresh((n) => n + 1);
           }}
           onClose={() => {
             setBooking(false);
-            setNewTour(false);
           }}
         />
       ) : null}
