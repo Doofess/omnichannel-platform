@@ -17,11 +17,13 @@ import { useFreshAppointment } from '../appointments/useFreshAppointment';
 import { useWhenLines } from '../appointments/useWhen';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { Icon } from '../ui/Icon';
 import { EditButton } from '../ui/EditButton';
 import { WhatsAppButton } from '../ui/WhatsAppButton';
 import { useFeedback } from '../ui/FeedbackDialog';
 import type { ActingRole } from './api';
 import { useDateText } from './dates';
+import { parseDay } from '../members/standingText';
 
 /** A member's name that opens their page on the Members section (D261). */
 function MemberLink({ name, onOpen }: { name: string; onOpen: () => void }) {
@@ -149,17 +151,54 @@ export function DetailPane({
     changed();
   };
 
-  // What the phone's detail shows staff (D128, D151/D154): where the workout came from, an expired package, hours the
-  // appointment now falls outside of, the cancel reason and the history tag.
-  const credit = a.credit;
+  // What the phone's detail shows staff (D128, D151/D154, D532): where the workout came from (which session of the package),
+  // the package's usage and expiry, an expired package, hours the appointment now falls outside of, the cancel reason and
+  // the history tag. The package detail comes from the single read (`fresh`), never from the calendar row.
   const counselling = a.provider.kind === 'consultant';
-  const creditLine = credit
-    ? credit.returned
+  const creditOf = (credit: Appointment['credit']) => {
+    if (!credit) return null;
+    const detail = credit.package_detail;
+    const line = credit.returned
       ? t(counselling ? 'appointments.credit.returnedCounselling' : 'appointments.credit.returned')
       : credit.source === 'manager_override'
         ? t(counselling ? 'appointments.credit.overrideCounselling' : 'appointments.credit.override')
-        : t('appointments.credit.package')
-    : null;
+        : !detail
+          ? t('appointments.credit.package')
+          : detail.free
+            ? t('appointments.credit.free')
+            : detail.count === 1
+              ? t(counselling ? 'appointments.credit.singleCounselling' : 'appointments.credit.single')
+              : t(counselling ? 'appointments.credit.packageNumberCounselling' : 'appointments.credit.packageNumber', { n: detail.number, count: detail.count });
+    const usage =
+      detail && !credit.returned && credit.source !== 'manager_override'
+        ? detail.expires_on
+          ? t('packages.row', { used: detail.used, count: detail.count, date: dateText.long(parseDay(detail.expires_on)) })
+          : t('packages.rowNoExpiry', { used: detail.used, count: detail.count })
+        : null;
+    return { line, usage, expired: credit.package_expired_now === true };
+  };
+  const own = creditOf(fresh ? fresh.credit : a.credit);
+  const partner = a.partner_display_name ? creditOf(fresh ? fresh.partner_credit : a.partner_credit) : null;
+  const creditBlock = (c: NonNullable<ReturnType<typeof creditOf>>, id: string, name: string | null) => (
+    <div className="detail-credit-block">
+      {name !== null ? <p className="detail-credit-name">{name}</p> : null}
+      <p className="detail-credit" data-testid={id}>
+        {c.line}
+      </p>
+      {c.usage ? (
+        <p className="detail-credit-usage" data-testid={`${id}-usage`}>
+          {c.usage}
+        </p>
+      ) : null}
+      {c.expired ? (
+        <p className="detail-note-warn">
+          <span className="detail-warn-icon"><Icon name="warning" size={18} /></span>
+          <span>{t('appointments.credit.expired')}</span>
+        </p>
+      ) : null}
+    </div>
+  );
+  const couples = Boolean(a.partner_display_name);
 
   const typeName = lang === 'en' ? (a.type.name_en ?? a.type.name_he) : a.type.name_he;
   const status = cancelled ? t('appointments.cancelled') : t('calendar.status.confirmed');
@@ -175,11 +214,6 @@ export function DetailPane({
         </Button>
       </div>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
-      {a.provider_access_off === true ? (
-        <p className="detail-provider-off" data-testid="detail-provider-off">
-          {t(a.provider.kind === 'consultant' ? 'appointments.providerAccessOffCancel' : 'appointments.providerAccessOff', { name: a.provider.display_name ?? '' })}
-        </p>
-      ) : null}
       <dl className="detail-list">
         <dt>{t('calendar.detail.member')}</dt>
         <dd>{a.member.display_name ? <MemberLink name={a.member.display_name} onOpen={() => openMember(a.member.id)} /> : '—'}</dd>
@@ -192,7 +226,20 @@ export function DetailPane({
           </>
         ) : null}
         <dt>{t('calendar.detail.type')}</dt>
-        <dd>{typeName}</dd>
+        <dd className="detail-type">
+          <span>{typeName}</span>
+          {fresh && !cancelled ? (
+            <button
+              type="button"
+              className="detail-colour"
+              data-testid="colour-open"
+              aria-label={`${t('colour.row')}: ${t(`colour.name.${fresh.colour.key}`)}`}
+              onClick={() => setDialog('colour')}
+            >
+              <span className="detail-colour-dot" style={{ '--swatch': `var(--palette-${fresh.colour.key})` } as CSSProperties} aria-hidden="true" />
+            </button>
+          ) : null}
+        </dd>
         <dt>{t('calendar.detail.time')}</dt>
         <dd className="detail-time">
           <span className="detail-time-text">
@@ -208,21 +255,29 @@ export function DetailPane({
         <dt>{t('calendar.detail.status')}</dt>
         <dd>{status}</dd>
       </dl>
+      {own ? (
+        <div className="detail-credits">
+          {creditBlock(own, 'detail-credit', couples ? (a.member.display_name ?? '') : null)}
+          {couples && partner ? creditBlock(partner, 'detail-partner-credit', a.partner_display_name) : null}
+        </div>
+      ) : null}
       <ul className="detail-notes">
-        {creditLine ? <li data-testid="detail-credit">{creditLine}</li> : null}
-        {credit?.package_expired_now ? <li className="detail-note-warn">{t('appointments.credit.expired')}</li> : null}
-        {a.outside_branch_hours ? <li className="detail-note-warn">{t('appointments.outsideHours')}</li> : null}
+        {a.provider_access_off === true ? (
+          <li className="detail-provider-off detail-note-warn" data-testid="detail-provider-off">
+            <span className="detail-warn-icon"><Icon name="warning" size={18} /></span>
+            <span>{t(a.provider.kind === 'consultant' ? 'appointments.providerAccessOffCancel' : 'appointments.providerAccessOff', { name: a.provider.display_name ?? '' })}</span>
+          </li>
+        ) : null}
+        {a.outside_branch_hours ? (
+          <li className="detail-note-warn">
+            <span className="detail-warn-icon"><Icon name="warning" size={18} /></span>
+            <span>{t('appointments.outsideHours')}</span>
+          </li>
+        ) : null}
         {a.cancel_reason ? <li>{t('appointments.reasonLine', { reason: a.cancel_reason })}</li> : null}
         {a.history ? <li>{t('appointments.historyTag')}</li> : null}
       </ul>
       {actionFailure ? <Banner tone="danger">{failureText(actionFailure)}</Banner> : null}
-      {fresh && !cancelled ? (
-        <button type="button" className="detail-colour" data-testid="colour-open" onClick={() => setDialog('colour')}>
-          <span className="detail-colour-dot" style={{ '--swatch': `var(--palette-${fresh.colour.key})` } as CSSProperties} aria-hidden="true" />
-          <span>{t('colour.row')}</span>
-          <span className="detail-colour-name">{t(`colour.name.${fresh.colour.key}`)}</span>
-        </button>
-      ) : null}
       {fresh ? (
         <div className="detail-actions" data-testid="detail-actions">
           {allowed.includes('prepared_reminder') ? (

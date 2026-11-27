@@ -479,16 +479,39 @@
 }
 /* A state that needs a decision (an expired package, hours the appointment no longer fits) keeps a mark beside it. */
 .detail-note-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
   padding-inline-start: var(--space-s);
   border-inline-start: 3px solid var(--danger);
+  margin: 0;
   font-weight: 600;
 }
-/* D499: the provider's access is off. A muted line near the top, not an error: the appointment is only handed off or cancelled. */
+.detail-warn-icon {
+  flex: none;
+  margin-block-start: 1px;
+}
+/* The package, one block per side (D532): the session number, then a muted usage line, then the expired warning. */
+.detail-credits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+.detail-credit-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.detail-credit-block p {
+  margin: 0;
+}
+.detail-credit-name,
+.detail-credit-usage {
+  color: var(--muted);
+}
+/* D499: the provider's access is off. A warning line with the others, not an error: the appointment is only handed off or cancelled. */
 .detail-provider-off {
   margin: 0;
-  padding-inline-start: var(--space-s);
-  border-inline-start: 3px solid var(--border);
-  color: var(--muted);
 }
 .detail-member {
   padding: 0;
@@ -551,35 +574,45 @@
   display: flex;
 }
 
-/* Detail pane actions: the colour row (a personal choice, D246), then the actions the server allows, one per line. */
-.detail-colour {
+/* The Type row ends with the personal colour (D246): a round dot button of at least 32 px, named by its aria-label. */
+.detail-type {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-s);
-  min-block-size: 40px;
-  padding-inline: var(--space-m);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--bg);
-  color: var(--text);
+}
+.detail-colour {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
   cursor: pointer;
-  text-align: start;
 }
 .detail-colour-dot {
-  flex: none;
-  inline-size: 16px;
-  block-size: 16px;
+  inline-size: 20px;
+  block-size: 20px;
   border-radius: var(--radius-pill);
   background: var(--swatch);
+  box-shadow: 0 0 0 1px var(--border);
 }
-.detail-colour-name {
-  margin-inline-start: auto;
-  color: var(--muted);
+.detail-colour:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
+/* The actions the server allows, one per line; Cancel keeps extra space above it. */
 .detail-actions,
 .detail-choose {
   display: grid;
   gap: var(--space-s);
+}
+.detail-actions > .btn-danger {
+  margin-block-start: var(--space-m);
 }
 @media (hover: hover) and (pointer: fine) {
   .detail-colour:hover {
