@@ -3492,6 +3492,11 @@
       "path": "docs/superpowers/plans/2026-11-27-phone-dashes.md",
       "bytes": 20931,
       "sha256": "3b20c0b390ce657cd32e20651d3217552ec450a0ca9d49a56b15ed76f464fbd4"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-27-activity-and-side-menu.md",
+      "bytes": 25799,
+      "sha256": "dc568b39db604a5f8a3025aed5906ab138013d23d175b0373d05eb7855f6c6b1"
     }
   ]
 }
