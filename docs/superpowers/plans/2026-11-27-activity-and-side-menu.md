@@ -232,3 +232,9 @@ Part B (bar and menu):
 
 ## Changed during execution
 
+Part A (2026-11-27):
+- Task 1: the Kotlin generator names the Activity item's `type` enum `ActivityItemType` (a `NAME_OVERRIDES` entry in `scripts/openapi/kotlin.mjs`), not a bare `Type`.
+- Task 1: a notice about a request the acting role cannot see stays a plain notice row and counts while unread.
+- Task 3: Windows has no generated client, so `activity` and `activityCount` were added to `packages/api-client` by hand; `bridge.inbox.unreadCount` takes the acting role through the preload and IPC (validated in main), so a manager who is also a trainer gets the count of the role they act in (D380). Open request cards also get a quiet "Open request" button for keyboard users.
+- Task 2: the phone has no foreground push handler, so the count is read on shell start, on return to the app, every 60 s, after an open, a decision or a read, and on a role change. `RequestCard` opens on a tap of its body with an `onClick` semantic, so its round ✓/✗ stay separate for TalkBack.
+- Tasks 2 and 3: both workers wrote the tests before the code but first ran them after it. The main session checked by breaking the code: Windows 5 of 5 caught; phone 2 of 4 at first. The role-switch test now also switches back (the models are kept per role, so only the return showed a kept list), and the phone badge draws and exposes one colour value; both then caught.
