@@ -8843,3 +8843,76 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s19-appointment-detail`; the commit that carries this text.
+
+## November 28, 2026 — Claude — S21: full-screen phone grids and soft-tone buttons (D533, D534)
+
+**Changed**
+- Theme tokens: `packages/client-core/src/theme.ts` gains `accentSoft` and `onAccentSoft`, mirrored in the phone's `ui/theme/Tokens.kt`; on Windows, `ui/tokens.css.ts` emits `--accent-soft` and `--on-accent-soft`. Gold's light `#FFE48A` under `#111111`, Gold's dark `#4A3D00` under `#FFE48A`, GymBro light `#CCCCC8` under `#111111`, GymBro dark `#575757` under `#F5F5F5`.
+- Phone app:
+  - The new `ui/AddFab.kt` (Material 3's floating action button, as Gmail for Android's compose button) replaces `ui/glass/GlassFab.kt`.
+  - `ui/Button.kt` (Primary and round buttons) and `calendar/CalendarTopBar.kt` (Today) take the soft tone; `calendar/PeriodHeader.kt` changes only in a comment.
+  - `calendar/MonthGrid.kt`: first names, bigger sizes, and the reserve under the plus.
+  - `calendar/WeekGrid.kt` and `DayTimeline.kt`: hour-label padding.
+  - `appointments/staff/StaffCalendarScreen.kt` and `appointments/member/MemberAppointmentsScreen.kt`: edge-to-edge grids; the Day view's week strip keeps its margins.
+- Windows app: `ui/ui.css` (`.btn-primary`), `calendar/calendar.css` (the arrows and Today) and `update/update.css` (the round update button) take the soft tone; `vitest.config.ts` lists the style sheets the new test reads.
+- Tests:
+  - Phone: the new `AddFabTest` (3) and `ButtonSoftToneTest` (5), `MonthGridTest` (31), `StaffCalendarScreenTest` (23), `MemberAppointmentsScreenTest` (15), `TokensTest`, `PeriodHeaderPixelTest` and `AppointmentFixtures`; `GlassFabTest` is deleted.
+  - client-core: `theme.test.ts`.
+  - Windows: the new `tokensCss.test.ts` and `softButtons.test.ts`.
+- Docs:
+  - DECISIONS: D533, D534, and the note "Full-screen grids and soft-tone buttons (S21; D533)".
+  - AGENTS.md and `.claude/rules/tools.md` (D534).
+  - FRONTEND_PLAN and STATUS.
+  - The slice-2 table: S21 built, and the queued rows Q1 (D508, the name split) and Q2 (the Android flagship research).
+  - Plan: `docs/superpowers/plans/2026-11-27-full-grids-soft-buttons.md`.
+
+**Decisions**
+- D533 records the user's answers, 2026-11-27, through AskUserQuestion: "First name, bigger (Recommended)", Gmail's compose button with its shape and shadow, "Gmail's soft tone (Recommended)", "Full width, ending at the bar (Recommended)", and "Every yellow button, both apps (Recommended)".
+- D534 is the user's design guideline: the Kotlin app follows today's Android flagship apps, not iOS patterns. Research is queued; the user supplies pictures.
+- Claude's rulings are listed in the DECISIONS note, to confirm:
+  - the soft hex values;
+  - which fills are buttons and which are marks;
+  - the dropped white edge;
+  - Today on the phone made soft like its arrows;
+  - the month sizes;
+  - the corner count;
+  - the strip's margins;
+  - the Windows grids unchanged.
+- The whole-branch review (Opus) of c9139699..68e9cbfe found 0 Critical, 4 Important and 9 Minor. Each Important finding was fixed with a test that failed first:
+  - The corner "+N" was drawn under the plus when a short week left no line above it. It now joins the day number.
+  - GymBro's first soft picks sat beside the disabled grey, so enabled and disabled buttons looked alike. They are now `#CCCCC8` and `#575757`, with a client-core rule and a four-theme disabled test.
+  - The Day view's week strip had lost its margins.
+  - The month cut a name only at a space or tab. It now cuts at any whitespace, as the Week view's tour block does.
+- Deferred minors:
+  - the reserve ignores the 4-second success note;
+  - the plus's show condition is written twice;
+  - four stale comments;
+  - the Week and Day hidden-item counts sit at the screen edge;
+  - FRONTEND_PLAN's D421 bullet has no pointer to D533;
+  - no LTR test of the reserve or of an English name.
+
+**Not paired**
+- The Windows grids, by D433: only the Windows buttons take the soft tone.
+
+**Verification**
+- Fail-first:
+  - the token tests in all three places (`Tests 2 failed`, `1 failed`);
+  - the worker's phone tests (`Unresolved reference 'AddFab'`; the soft-fill shares 0.0008 and 0.0100; the month name and size cases; the edge tests `expected (0.0, 400.0) but was (16.0, 384.0)`);
+  - the Windows `softButtons.test.ts` (`5 failed`);
+  - Today on the phone (share 0.0074);
+  - the review fixes: the corner count at 456 to 474 dp under the button at 456 to 512 dp, again with the fix switched off; the GymBro light disabled share 0.96; the strip at (0, 400); "Dana" followed by a no-break space and "Levi".
+- Full gate at 68e9cbfe: `pnpm typecheck` ok; `pnpm test:hooks` 241 passed; `pnpm test` 1643 passed, 1 skipped; `pnpm test:desktop` 2143 passed; `pnpm test:api` 2288 passed, 21 skipped; `scripts/android-gate.sh` 3324 passed, with drift, Kotlin models, strings and calendar vectors ok.
+- After the review fixes: `pnpm typecheck` ok, `pnpm test` 1644 passed, 1 skipped, and `pnpm test:desktop` 2143 passed. `scripts/android-gate.sh`: 3328 passed, with drift, Kotlin models, strings and calendar vectors ok.
+- `test:api` and `test:hooks` were not rerun, because the fixes changed neither. `test:db` was not run: no migration or database file changed.
+
+**Open questions**
+- The rulings in the DECISIONS note "Full-screen grids and soft-tone buttons (S21; D533)".
+- `docs/research/SLICE_2_UX_RESEARCH.md` is untracked in the main checkout. Nine DECISIONS notes since S11 cite it, this one included. Should it be committed?
+
+**Next action**
+- Pre-merge review of the S21 pull request, then merge.
+- Slice 2 then continues with S24, S31-S33 and S36 (S25 held). Recheck their iOS-based benchmarks against D534.
+- Then the queue: Q1 (D508, the first and last name split in both languages), then Q2 (the Android flagship research, with the user's pictures). One hand check of the whole file follows.
+
+**Commit or PR**
+- Branch `worktree-s21-full-grids`; the commit that carries this text.
