@@ -21,13 +21,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -104,9 +107,12 @@ private fun MenuItem(icon: ImageVector, text: String, tag: String, onClick: () -
     }
 }
 
+/** The photo link the menu's header shows, for tests: empty while it shows the initials. */
+internal val MenuPhotoUrl = SemanticsPropertyKey<String>("MenuPhotoUrl")
+
 /**
  * The round 56 dp photo of the menu's header: a member's own photo while the acting role is member (the model Settings keeps,
- * read once), a staff member's card photo otherwise; the initials when there is none or it cannot be read.
+ * read once), a staff member's card photo otherwise, read again at each open; the initials when there is none or none could be read.
  */
 @Composable
 internal fun MenuPhoto(me: Me, branchId: String, role: ActingRole?, services: AppServices, active: Boolean) {
@@ -124,20 +130,22 @@ internal fun MenuPhoto(me: Me, branchId: String, role: ActingRole?, services: Ap
         mediaUrl = stored?.url
         smallUrl = stored?.small_url
     } else if (role != null && role.isStaff() && entry?.staff_id != null) {
-        val card by produceState<StaffCardPhoto?>(null, branchId, role, active) {
-            if (!active) return@produceState
-            value = try {
-                services.api.myCard(branchId, role).photo
+        // Each open reads the card again; the last photo read stays on show meanwhile, as the menu closes, and when a read fails.
+        var card by remember(branchId, role) { mutableStateOf<StaffCardPhoto?>(null) }
+        LaunchedEffect(branchId, role, active) {
+            if (!active) return@LaunchedEffect
+            try {
+                card = services.api.myCard(branchId, role).photo
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
-                null
+                // Keeps the photo shown (the initials when none was read).
             }
         }
         mediaUrl = card?.url
         smallUrl = card?.small_url
     }
-    Box(Modifier.size(56.dp).clip(CircleShape).background(c.border)) {
+    Box(Modifier.size(56.dp).clip(CircleShape).background(c.border).semantics { this[MenuPhotoUrl] = mediaUrl.orEmpty() }) {
         RemoteImage(
             mediaId = mediaUrl?.substringBefore('?'),
             url = mediaUrl,

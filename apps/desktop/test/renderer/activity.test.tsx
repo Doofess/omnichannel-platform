@@ -264,6 +264,37 @@ describe('chips and headings', () => {
     expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ filter: 'unread', cursor: 'curUnread' });
   });
 
+  it('a Load more answer that lands after a plain reload began is dropped: the reloaded list keeps its own rows and cursor', async () => {
+    const a = noticeItem(notice('a', '2026-11-10T09:00:00Z'));
+    const b = noticeItem(notice('b', '2026-11-10T08:00:00Z'));
+    const n = noticeItem(notice('n', '2026-11-10T10:00:00Z'));
+    const old = noticeItem(notice('old', '2026-11-10T07:00:00Z'));
+    let release: (v: unknown) => void = () => {};
+    const held = new Promise((r) => (release = r));
+    let reloaded = false;
+    const { host, call } = mount({
+      activity: (_b, _r, q) => {
+        const { cursor } = q as { cursor?: string };
+        if (cursor === 'cur1') return held;
+        if (cursor) return page([]);
+        return reloaded ? page([n, a, b], 'curR') : page([a, b], 'cur1');
+      },
+    });
+    await flush();
+    await press(host, 'Load more');
+    reloaded = true;
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await flush();
+    release(page([old], 'curOld'));
+    await flush();
+    expect([...host.querySelectorAll('[data-notification]')].map((e) => e.getAttribute('data-notification'))).toEqual(['n', 'a', 'b']);
+    await press(host, 'Load more');
+    await flush();
+    expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ cursor: 'curR' });
+  });
+
   // A server of notices numbered by `rows` (a bigger number is newer), paged by an offset cursor `c<offset>` like the API's.
   const num = (i: number) => `n${String(i).padStart(3, '0')}`;
   const numbered = (i: number) => noticeItem(notice(num(i), Temporal.Instant.from('2026-11-01T00:00:00Z').add({ minutes: i }).toString()));

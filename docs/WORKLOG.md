@@ -8634,3 +8634,28 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 2 of PR #217: a Windows Load more no longer follows a reload; the menu keeps the staff photo
+
+**Changed**
+- Windows app: `apps/desktop/src/renderer/activity/ActivityPage.tsx` (a Load more answer that lands after a plain reload began is dropped, so it never adds an older page after the reloaded list or moves its cursor).
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/SideMenu.kt` (the staff header photo is kept in remembered state: each open still reads the card again, but the last photo stays on show while it is read, while the menu closes and when a read fails; `MenuPhotoUrl`, a test-only semantics value with the link shown).
+- Tests: Windows `activity.test.tsx`; phone `SideMenuTest`.
+
+**Decisions**
+- Review of PR #217 at head a0442dfd (`/code-review high`), 5 findings: 2 fixed, 3 not changed with the reasons recorded on the PR (two count reads per decision while Activity is shown; Home's booking card retried at the next showing of Home; the strict time parse, which the screen's day headings already use). No new user decision.
+- Not paired: the Load more race exists only on Windows (the phone's reads share one lock); the menu photo only on the phone (Windows has no side menu).
+
+**Verification**
+- Fail-first: `activity.test.tsx` "a Load more answer that lands after a plain reload began is dropped..." (`expected [ 'n', 'a', 'b', 'old' ] to deeply equal [ 'n', 'a', 'b' ]`); `SideMenuTest` "a staff header keeps the last photo when the card cannot be read again on the next open" (`expected:<[https://media.test/p1.jpg?sig=1]> but was:<[]>`).
+- After the fixes: `pnpm typecheck` ok; `pnpm test:desktop` 2115 passed; `scripts/android-gate.sh` 3270 passed with drift, Kotlin models, strings and calendar vectors ok. The db, API and domain suites were not run again (nothing under `apps/api`, `packages` or `supabase` changed).
+- Nothing was run in a live app or an emulator.
+
+**Open questions**
+- For the user to confirm: the rulings of this PR's entries above, and issue #213.
+
+**Next action**
+- Review the new head of PR #217, then merge it; then slice 2 continues with S18.
+
+**Commit or PR**
+- Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.

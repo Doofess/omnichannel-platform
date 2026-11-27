@@ -210,10 +210,13 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
   const more = async () => {
     if (!cursor) return;
     const mine = generation.current;
+    const read = latest.current;
     setLoadingMore(true);
     const r = await fetchActivity(branchId, role, filter, cursor);
     if (mine !== generation.current) return;
     setLoadingMore(false);
+    // A plain reload that began meanwhile sets the list and the cursor: this older page no longer follows them.
+    if (read !== latest.current) return;
     setFailure(failureOf(r));
     if (!r.ok) return;
     setItems((list) => {

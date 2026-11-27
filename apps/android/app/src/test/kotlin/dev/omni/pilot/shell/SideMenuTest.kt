@@ -2,6 +2,7 @@ package dev.omni.pilot.shell
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -46,9 +47,10 @@ class SideMenuTest {
 
     private fun exists(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
-    private fun shell(language: String, me: String, unread: Int? = null) {
+    private fun shell(language: String, me: String, unread: Int? = null, card: List<Answer> = emptyList()) {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         e.fake.on("GET", "/me", Answer.ok(me))
+        if (card.isNotEmpty()) e.fake.on("GET", "/branches/b1/me/card", *card.toTypedArray())
         e.fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
         e.fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
         if (unread != null) e.fake.on("GET", "/branches/b1/me/activity/count", Answer.ok("""{"count":$unread}"""))
@@ -151,6 +153,28 @@ class SideMenuTest {
         assertTrue(exists("shell-menu-photo"))
         rule.onNodeWithTag("shell-menu-name").assertTextEquals("Noa Levi")
         assertTrue(exists("shell-menu-role"))
+    }
+
+    private val photoUrl = "https://media.test/p1.jpg?sig=1"
+    private val cardWithPhoto =
+        """{"card":{"staff_id":"s1","display_name":"Noa","roles":["manager"],"bio":null,""" +
+            """"photo":{"media_id":"p1","url":"$photoUrl","expires_at":"2030-01-01T00:00:00Z","content_type":"image/jpeg","byte_size":10},""" +
+            """"background":null,"certificates":[],"social_links":[],"phone":null,"version":0}}"""
+
+    private fun shownPhoto(): String? =
+        rule.onNode(SemanticsMatcher.keyIsDefined(MenuPhotoUrl), useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(MenuPhotoUrl)
+
+    @Test fun `a staff header keeps the last photo when the card cannot be read again on the next open`() {
+        val me = meJson(admission = "admitted", staff = listOf("manager"), staffName = "Noa Levi", staffId = "s1")
+        shell("he", me, card = listOf(Answer.ok(cardWithPhoto), Answer.NetworkFailure))
+        openMenu()
+        rule.waitUntil(5_000) { shownPhoto() == photoUrl }
+        rule.onNodeWithTag("shell-menu-close").performClick()
+        rule.waitUntil(5_000) { !exists("shell-menu") }
+        openMenu()
+        rule.waitUntil(5_000) { env!!.fake.requestsTo("GET", "/branches/b1/me/card").size == 2 }
+        rule.waitForIdle()
+        assertEquals("not the initials", photoUrl, shownPhoto())
     }
 
     @Test fun `the button is spoken as Open menu and has no visible text`() {
