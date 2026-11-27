@@ -8864,11 +8864,15 @@
                       },
                       "tel_url": {
                         "type": "string"
+                      },
+                      "whatsapp_url": {
+                        "type": "string"
                       }
                     },
                     "required": [
                       "e164",
-                      "tel_url"
+                      "tel_url",
+                      "whatsapp_url"
                     ]
                   },
                   {
@@ -8886,11 +8890,15 @@
                       },
                       "tel_url": {
                         "type": "string"
+                      },
+                      "whatsapp_url": {
+                        "type": "string"
                       }
                     },
                     "required": [
                       "e164",
-                      "tel_url"
+                      "tel_url",
+                      "whatsapp_url"
                     ]
                   },
                   {

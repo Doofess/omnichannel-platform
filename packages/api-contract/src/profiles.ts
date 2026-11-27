@@ -179,7 +179,7 @@ export const TeamMember = z.object({
 });
 export type TeamMember = z.output<typeof TeamMember>;
 
-export const BranchPhone = z.object({ e164: z.string(), tel_url: z.string() });
+export const BranchPhone = z.object({ e164: z.string(), tel_url: z.string(), whatsapp_url: z.string() });
 export type BranchPhone = z.output<typeof BranchPhone>;
 
 /** One local date of the branch hours; a special date shows its effective windows, never the manager's reason. */

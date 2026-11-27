@@ -48,7 +48,7 @@ object BranchFixtures {
         location = null,
         map_links = if (maps) BranchInfoMapLinks("https://maps.google.com/?q=1", "https://waze.com/ul?q=1", "https://maps.apple.com/?q=1") else null,
         phones = BranchInfoPhones(
-            customer_service = BranchInfoPhonesCustomerService("+97239876543", "tel:+97239876543"),
+            customer_service = BranchInfoPhonesCustomerService("+97239876543", "tel:+97239876543", "https://wa.me/97239876543"),
             whatsapp = null,
         ),
         whatsapp_url = whatsapp,
@@ -60,13 +60,14 @@ object BranchFixtures {
     )
 
     /** The wire JSON (`data` content) of a branch with no pictures, for the fake server. */
-    fun json(nameEn: String = "Test Branch"): String {
+    fun json(nameEn: String = "Test Branch", customerServiceWhatsapp: String? = null): String {
+        val service = customerServiceWhatsapp?.let { """{"e164":"+97239876543","tel_url":"tel:+97239876543","whatsapp_url":"$it"}""" } ?: "null"
         val dayJson = days().joinToString(",") { d ->
             val w = d.windows.joinToString(",") { """{"local_start":"${it.local_start}","local_end":"${it.local_end}"}""" }
             """{"local_date":"${d.local_date}","weekday":${d.weekday},"closed":${d.closed},"windows":[$w],"special":${d.special}}"""
         }
         return """{"branch":{"branch_id":"b1","name_he":"סניף","name_en":"$nameEn","address_he":"כתובת","address_en":"Addr",""" +
-            """"location":null,"map_links":null,"phones":{"customer_service":null,"whatsapp":null},""" +
+            """"location":null,"map_links":null,"phones":{"customer_service":$service,"whatsapp":null},""" +
             """"whatsapp_url":null,"background":null,"gallery":[],"hours":{"timezone":"Asia/Jerusalem","days":[$dayJson]},"version":1}}"""
     }
 

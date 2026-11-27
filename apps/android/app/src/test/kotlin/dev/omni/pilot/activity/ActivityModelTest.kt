@@ -56,6 +56,14 @@ class ActivityModelTest {
         assertEquals("nothing more to load", 2, fake.requestsTo("GET", PATH).size)
     }
 
+    @Test fun `Load more keeps a request whose id equals a held notice's id`() = runBlocking {
+        fake.on("GET", PATH, page(listOf(notice("x")), "c1"), page(listOf(request("x")), null))
+        val m = model()
+        m.refresh()
+        m.loadMore()
+        assertEquals(listOf("notice" to "x", "request" to "x"), m.state.value.items.map { it.type.name to it.id })
+    }
+
     @Test fun `a filter change reads from a null cursor and replaces the list`() = runBlocking {
         fake.on("GET", PATH) { r ->
             when {

@@ -475,8 +475,8 @@
     },
     {
       "path": "docs/BRANCH_INFORMATION.md",
-      "bytes": 9905,
-      "sha256": "e8d54363753e916351ac929cc701f00a5b66ec164d1ed013e73e51ab402cac55"
+      "bytes": 10065,
+      "sha256": "8bcf3898022877c9bd9ebded84b54c8db8cf57114def7933c63ab68fd3c96224"
     },
     {
       "path": "docs/CLASSES_AND_NOTIFICATIONS.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 562258,
-      "sha256": "fe59b241f0ff1fa1f295c9869b897844290c89b8c15627de3bd5864d9ab0a8cf"
+      "bytes": 565097,
+      "sha256": "7d48b0ac93485aa4c1ace40fd09460226d917379a73508cd20e8c4e1e3142089"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 120584,
-      "sha256": "b253f53ccca6b0233671a71fe1ec038c132d97b33de8d04db7682dbb658fed7d"
+      "bytes": 120762,
+      "sha256": "c57329134cf7d128a65c2828a66f208d11baa206acad0c6ca62e7da71fcbd927"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 125348,
-      "sha256": "fbd53c4a77eda4eae89b529c15774d0fba075d10707ff3373a7517769feac29a"
+      "bytes": 125735,
+      "sha256": "ce575dc0bfb3c4c6c834b2f736f1b7ab366e1fecd899fc2fe9a7e5cd4bdd7b28"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1223682,
-      "sha256": "252b31bb0c71f88265ba7b339a1a49cccb7d42dcd364f261a970de5157e449cf"
+      "bytes": 1227801,
+      "sha256": "204bbf95f0fe8367c7024a3a2fc9314c0d8d7d0af515810e2332d5afdf4b591b"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 50565,
-      "sha256": "565775f0ce2747baa7f1d3482bcce5461c05f219ae077c62d39c345feb21c6ce"
+      "bytes": 50511,
+      "sha256": "b9703376d53dca1a741c36e3220ea3904d0427a29da9f4aee70bd83773213766"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 71102,
-      "sha256": "5026d5f3c1d48cec53dc3f87fff51d85dfd95a3b20ef4fabd43148aac3ce4db5"
+      "bytes": 71032,
+      "sha256": "01be23a5aebb9507036b4fcaee61eb8513acc5956068470e045f8b2249170fb7"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 23340,
-      "sha256": "7cc56947769318ba944b3d3c7e76a083a5edbff545bb1461c3adea6fcf4224e3"
+      "bytes": 23621,
+      "sha256": "9e8e4e309161b3194267ef3d2def4bbd16f32888505b12bf5306c2df8489867d"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
@@ -3497,6 +3497,11 @@
       "path": "docs/superpowers/plans/2026-11-27-activity-and-side-menu.md",
       "bytes": 28453,
       "sha256": "10f365bb24786eba2db1e2e653470dffd7cad19d9ad71d19984c2a0c3ab28e63"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-27-customer-service-whatsapp.md",
+      "bytes": 13739,
+      "sha256": "638d3807bfbf77a7e72bc693a44462977273a1a83e8ef0d2f264c283a608cb2e"
     }
   ]
 }

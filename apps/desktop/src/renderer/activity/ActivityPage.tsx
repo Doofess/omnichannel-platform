@@ -85,17 +85,22 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
   // Bumped each time a read of the list (fresh or plain) applies its rows and cursor: a Load more answer that lands after one
   // was applied no longer follows the list, however early that read began.
   const applied = useRef(0);
+  // Bumped when a Load more applies its page: a plain reload that began before it, and so asked for fewer rows than the list
+  // now holds, applies nothing and reads again at the new depth.
+  const extended = useRef(0);
 
   /**
    * Reads the list. A fresh list (a new branch, role or chip) reads one page of 30 and replaces what is held. A plain reload
    * reads from the newest row as many rows as are held (at least 30), in pages of at most 100, each after the previous page's
    * cursor, and stops when the API has no more, a page comes back short, or that many rows are read. The rows read replace the
    * list and the cursor is the last page's, so the list keeps its length and, when new rows arrived, the oldest held rows wait
-   * behind Load more. If a request fails, nothing is applied and the list stays as it was.
+   * behind Load more. If a request fails, nothing is applied and the list stays as it was. If a Load more applied its page
+   * while this read was out, the depth it fixed at its start is stale: it applies nothing and reads again at the current depth.
    */
   const load = useCallback(
     async (fresh: boolean) => {
       const mine = ++latest.current;
+      const extendedAtStart = extended.current;
       const target = Math.max(PAGE, fresh ? 0 : itemsHeld.current.length);
       const rows: ActivityItem[] = [];
       let from: string | undefined;
@@ -110,6 +115,10 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
         next = r.data.page.has_more ? r.data.page.next_cursor : null;
         if (next === null || r.data.data.length < limit || rows.length >= target) break;
         from = next;
+      }
+      if (!fresh && extended.current !== extendedAtStart) {
+        void load(false);
+        return;
       }
       setFailure(failureOf(r));
       if (r.ok) {
@@ -212,6 +221,7 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
       return [...list, ...r.data.data.filter((i) => !held.has(keyOf(i)))];
     });
     setCursor(r.data.page.has_more ? r.data.page.next_cursor : null);
+    extended.current += 1;
   };
 
   /** Opening a request marks each unread notice that was folded into its row, then reads the list and the count again. */

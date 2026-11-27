@@ -37,7 +37,7 @@ const info = (over: Partial<BranchInfo> = {}): BranchInfo => ({
     apple: 'https://maps.apple.com/?ll=32.07,34.78&q=x',
   },
   phones: {
-    customer_service: { e164: '+97235550101', tel_url: 'tel:+97235550101' },
+    customer_service: { e164: '+97235550101', tel_url: 'tel:+97235550101', whatsapp_url: 'https://wa.me/97235550101' },
     whatsapp: null,
   },
   whatsapp_url: 'https://wa.me/97235550101',
@@ -154,7 +154,7 @@ describe('branch section', () => {
     expect(host.querySelector('a[href^="tel:"]')).toBeNull();
     // D411: the branch has no separate reception phone, only customer service and the WhatsApp link
     expect(host.querySelector('.ca')!.textContent).not.toContain('Reception');
-    expect(host.querySelectorAll('.ca-phone')).toHaveLength(1);
+    expect(host.querySelectorAll('[data-testid^="phone-"]')).toHaveLength(1);
     const write = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
     await click(buttonByText(host, 'Copy'));
@@ -166,6 +166,31 @@ describe('branch section', () => {
     expect(hrefs).toContain('https://wa.me/97235550101');
     expect(host.querySelector('a[href="https://wa.me/97235550101"]')!.classList.contains('btn-whatsapp')).toBe(true); // D460
     expect(hrefs.some((h) => h?.includes('apple'))).toBe(false);
+  });
+
+  it('customer service is a green WhatsApp link holding the label and the isolated number, with Copy beside it', async () => {
+    const { host } = mount('receptionist');
+    await flush();
+    const row = host.querySelector('[data-testid="phone-+97235550101"]')!;
+    const link = row.querySelector<HTMLAnchorElement>('a.btn-whatsapp')!;
+    expect(link.getAttribute('href')).toBe('https://wa.me/97235550101');
+    expect(link.textContent).toContain('Customer service');
+    expect(link.querySelector('bdi[dir="ltr"]')!.textContent).toBe('03-555-0101');
+    expect(row.querySelector('button')!.textContent).toBe('Copy');
+    // the branch's own link is named for the branch
+    const branchLink = [...host.querySelectorAll('a.btn-whatsapp')].find((a) => a !== link)!;
+    expect(branchLink.textContent).toBe('Message the branch');
+  });
+
+  it('no customer-service number, or a link that is not https, shows no customer-service row', async () => {
+    const a = mount('receptionist', { branch: () => info({ phones: { customer_service: null, whatsapp: null } }) });
+    await flush();
+    expect(a.host.querySelector('[data-testid^="phone-"]')).toBeNull();
+    cleanup();
+    const cs = { e164: '+97235550101', tel_url: 'tel:+97235550101', whatsapp_url: 'http://wa.me/97235550101' };
+    const b = mount('receptionist', { branch: () => info({ phones: { customer_service: cs, whatsapp: null } }) });
+    await flush();
+    expect(b.host.querySelector('[data-testid^="phone-"]')).toBeNull();
   });
 
   it('choosing a person shows their card beside the list', async () => {

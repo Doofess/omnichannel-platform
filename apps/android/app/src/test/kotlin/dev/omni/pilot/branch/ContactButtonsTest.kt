@@ -77,7 +77,7 @@ class ContactButtonsTest {
 
     @Test fun `every contact button shows the note when nothing can open it, and none when it opens`() {
         show(MapMarks(google = standIn, waze = null))
-        val tags = listOf("branch-whatsapp", "branch-call-customer-service", "branch-map-google", "branch-map-waze")
+        val tags = listOf("branch-whatsapp", "branch-whatsapp-customer-service", "branch-map-google", "branch-map-waze")
         for (tag in tags) {
             linkResult = true
             rule.onNodeWithTag(tag).performClick()

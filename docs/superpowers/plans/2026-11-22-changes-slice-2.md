@@ -45,7 +45,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S15 | Saving the branch edit screen returns to the branch page | done (D524): the flow already did this and stays; a navigation test pins it; the emulator check is part of the hand check |
 | S16 | Phone fields accept 05X-XXX-XXXX as well as +972 | built (D527): every phone field in both apps shows the dashes as you type, the reader checks the length by the first digit and takes pasted numbers, and sign-in starts empty with a grey example; the emulator and Windows check is part of the hand check |
 | S17 | Unread count badge on the notifications tab | built (D529, plan `2026-11-27-activity-and-side-menu.md`): a red count on the Activity tab, where notifications and requests are one list; Windows' badge turns red too; the hand check waits for the end of the file |
-| S18 | Customer-service number opens a WhatsApp chat | open |
+| S18 | Customer-service number opens a WhatsApp chat | built (D531, plan `2026-11-27-customer-service-whatsapp.md`): a green WhatsApp button with the same words and number on both apps' branch page, the branch's own button says "Message the branch", and a member's side menu opens the same chat; the hand check waits for the end of the file |
 | S19 | Manager's appointment detail screen: rework; "session 7 of 48" instead of "from a package" | open |
 | S20 | Research world-leading examples for every UX item; is Figma worth it | standing rule; Figma: not now (see the answer below) |
 | S21 | Weekly and monthly grids fill the screen down to the bottom, plus button over the grid; monthly view revamped | open |

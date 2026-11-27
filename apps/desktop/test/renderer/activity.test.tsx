@@ -385,6 +385,37 @@ describe('chips and headings', () => {
     expect(ids(host)).toEqual(range(235, 146));
   });
 
+  it('a reload that began before a Load more landed reads again as deep as the list then is', async () => {
+    const base = serve(() => Array.from({ length: 200 }, (_, k) => k + 1));
+    let releaseReload: (v: unknown) => void = () => {};
+    const reloadHeld = new Promise((r) => (releaseReload = r));
+    let stall = false;
+    const { host, call } = mount({
+      activity: (b, r, q) => {
+        const { cursor } = q as { cursor?: string };
+        if (stall && !cursor) {
+          stall = false;
+          return reloadHeld;
+        }
+        return base(b, r, q);
+      },
+    });
+    await flush();
+    expect(ids(host)).toEqual(range(200, 171));
+    stall = true;
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await press(host, 'Load more');
+    await flush();
+    expect(ids(host)).toEqual(range(200, 141));
+    releaseReload(base(null, null, { limit: '30' }));
+    await flush();
+    expect(ids(host)).toEqual(range(200, 141));
+    expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ limit: '60' });
+    expect((calls(call, 'activity').at(-1)![3] as { cursor?: string }).cursor).toBeUndefined();
+  });
+
   it('a plain reload drops a held row the server no longer lists', async () => {
     let server = Array.from({ length: 100 }, (_, k) => k + 1);
     const { host } = mount({ activity: serve(() => server) });

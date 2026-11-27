@@ -137,7 +137,6 @@ export const en = {
   'branch.title': 'Branch',
   'branch.choose.title': 'Choose a Branch',
   'branch.customerService': 'Customer service',
-  'branch.contactWhatsApp': 'Message us on WhatsApp',
   'branch.mapsGoogle': 'Google Maps',
   'branch.mapsWaze': 'Waze',
   'branch.mapsApple': 'Apple Maps',

@@ -35,7 +35,7 @@ const info: BranchInfo = {
   address_en: '1 Example St',
   location: null,
   map_links: null,
-  phones: { customer_service: { e164: '+97235550101', tel_url: 'tel:+97235550101' }, whatsapp: null },
+  phones: { customer_service: { e164: '+97235550101', tel_url: 'tel:+97235550101', whatsapp_url: 'https://wa.me/97235550101' }, whatsapp: null },
   whatsapp_url: 'https://wa.me/97235550101',
   background: ref('bg0', 'https://s/branch-background'),
   gallery: [ref('g1', 'https://s/gallery-full', 'https://s/gallery-small')],

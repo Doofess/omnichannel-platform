@@ -42,7 +42,6 @@ data class ListState(
 data class MemberAppointmentsState(
     val list: ListState = ListState(),
     val member: Member? = null,
-    val trainerName: String? = null,
     val branchWhatsapp: String? = null,
     val range: List<Appointment> = emptyList(),
     val rangeLoaded: Boolean = false,
@@ -145,7 +144,7 @@ class MemberAppointmentsViewModel(
         } else {
             null
         }
-        _state.update { it.copy(member = member, trainerName = trainer?.display_name, branchWhatsapp = link) }
+        _state.update { it.copy(member = member, branchWhatsapp = link) }
     }
 
     private suspend fun readRange(from: LocalDate, to: LocalDate, clear: Boolean) {

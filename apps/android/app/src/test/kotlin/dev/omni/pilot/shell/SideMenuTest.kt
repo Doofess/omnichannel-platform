@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.strings.K
@@ -26,6 +27,7 @@ import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.systemBack
 import dev.omni.pilot.testing.testDeskTickets
 import dev.omni.pilot.testing.testInstallationId
+import dev.omni.pilot.ui.assertWhatsAppLogo
 import java.io.File
 import java.util.UUID
 import org.junit.After
@@ -52,16 +54,25 @@ class SideMenuTest {
 
     private fun exists(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
-    private fun shell(language: String, me: String, unread: Int? = null, card: List<Answer> = emptyList()) {
+    private val opened = mutableListOf<String>()
+
+    private fun shell(
+        language: String,
+        me: String,
+        unread: Int? = null,
+        card: List<Answer> = emptyList(),
+        branch: Answer = Answer.ok(BranchFixtures.json()),
+    ) {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         e.fake.on("GET", "/me", Answer.ok(me))
         if (card.isNotEmpty()) e.fake.on("GET", "/branches/b1/me/card", *card.toTypedArray())
-        e.fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
+        e.fake.on("GET", BranchFixtures.PATH, branch)
         e.fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
         if (unread != null) e.fake.on("GET", "/branches/b1/me/activity/count", Answer.ok("""{"count":$unread}"""))
         val s = AppServices(
             api = e.fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
             pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = e.scope, clock = { 0L },
+            external = ExternalLinks { url -> opened += url; true },
         )
         rule.setContent { AppRoot(s, deviceLanguage = language) }
         rule.waitUntil(5_000) { exists("tab-home") }
@@ -123,6 +134,56 @@ class SideMenuTest {
         rule.waitUntil(5_000) { exists("sign-out") }
         assertTrue(!exists("shell-menu"))
     }
+
+    private val serviceUrl = "https://wa.me/97239876543"
+    private fun withService(url: String? = serviceUrl) = Answer.ok(BranchFixtures.json(customerServiceWhatsapp = url))
+
+    @Test fun `a member's menu has a Customer service row after Settings that opens the branch's WhatsApp and closes the menu`() {
+        shell("he", meJson(admission = "admitted"), branch = withService())
+        openMenu()
+        rule.waitUntil(5_000) { exists("shell-menu-customer-service") }
+        rule.onNodeWithTag("shell-menu-customer-service").assertTextEquals(hebrew(K.BRANCH_CUSTOMER_SERVICE))
+        rule.assertWhatsAppLogo("shell-menu-customer-service")
+        val settings = rule.onNodeWithTag("shell-menu-settings").fetchSemanticsNode().boundsInRoot.top
+        val service = rule.onNodeWithTag("shell-menu-customer-service").fetchSemanticsNode().boundsInRoot.top
+        assertTrue("after Settings", service > settings)
+        rule.onNodeWithTag("shell-menu-customer-service").performClick()
+        rule.waitUntil(5_000) { !exists("shell-menu") }
+        assertEquals(listOf(serviceUrl), opened)
+    }
+
+    @Test fun `a staff acting role has no Customer service row`() {
+        shell("he", meJson(admission = "admitted", staff = listOf("manager")), branch = withService())
+        openMenu()
+        rule.waitForIdle()
+        assertTrue(exists("shell-menu-branch") && exists("shell-menu-settings"))
+        assertTrue(!exists("shell-menu-customer-service"))
+        assertEquals("the branch is not read for staff", 0, env!!.fake.requestsTo("GET", BranchFixtures.PATH).size)
+    }
+
+    @Test fun `a member who is also staff, acting as staff, has no Customer service row`() {
+        shell("he", meJson(admission = "admitted", memberId = "m1", staff = listOf("trainer")), branch = withService())
+        openMenu()
+        rule.waitForIdle()
+        assertTrue("acting as staff: the role line shows", exists("shell-menu-role"))
+        assertTrue(exists("shell-menu-branch") && exists("shell-menu-settings"))
+        assertTrue(!exists("shell-menu-customer-service"))
+    }
+
+    private fun assertNoServiceRow(branch: Answer) {
+        shell("he", meJson(admission = "admitted"), branch = branch)
+        openMenu()
+        rule.waitUntil(5_000) { env!!.fake.requestsTo("GET", BranchFixtures.PATH).isNotEmpty() }
+        rule.waitForIdle()
+        assertTrue(exists("shell-menu-branch") && exists("shell-menu-settings"))
+        assertTrue(!exists("shell-menu-customer-service"))
+    }
+
+    @Test fun `no Customer service row without a number`() = assertNoServiceRow(withService(null))
+
+    @Test fun `no Customer service row for an http link`() = assertNoServiceRow(withService("http://wa.me/97239876543"))
+
+    @Test fun `no Customer service row when the branch cannot be read`() = assertNoServiceRow(Answer.NetworkFailure)
 
     @Test fun `Back closes the menu and leaves the page as it was`() {
         shell("he", meJson(admission = "admitted"))

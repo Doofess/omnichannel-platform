@@ -8711,3 +8711,34 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.
+
+## November 27, 2026 — Claude — S18: customer service opens a WhatsApp chat; PR #217's deferred findings
+
+**Changed**
+- Contract and API: `packages/api-contract/src/profiles.ts` (`BranchPhone.whatsapp_url`), `apps/api/src/branch-info/load.ts` (built with `whatsappUrl()`), regenerated `packages/api-contract/openapi.json` and the Kotlin models `BranchInfoPhonesCustomerService.kt`, `BranchInfoPhonesWhatsapp.kt`.
+- Phone app: `branch/ContactButtons.kt` (customer service is a green `WhatsAppButton`, tag `branch-whatsapp-customer-service`; the branch button reads "Message the branch"), `shell/SideMenu.kt` and `shell/Tabs.kt` (a member's "Customer service" row with WhatsApp's logo, tag `shell-menu-customer-service`).
+- Windows app: `branch/ContactActions.tsx` (the customer-service row is a green `WhatsAppLink` with Copy beside it; the branch link reads "Message the branch").
+- Strings: `branch.contactWhatsApp` removed from both catalogs (no use left); the Kotlin lookup regenerated.
+- PR #217's round-5 findings, deferred here by the user's choice: phone `activity/ActivityModel.kt` (Load more compares type and id), `appointments/member/MemberAppointmentsViewModel.kt` (the unused `trainerName` removed), Windows `activity/ActivityPage.tsx` (a plain reload that began before a Load more applied reads again at the new depth).
+- Tests: API `branch-info.test.ts`; phone `ActivityModelTest`, `MemberAppointmentsViewModelTest`, `BranchPageTest`, `ContactButtonsTest`, `SideMenuTest` and the branch fixtures; Windows `activity.test.tsx`, `branch.test.tsx`, `keepPictures.test.tsx`.
+- Docs: `DECISIONS.md` (D531 and the note "Customer service (S18)"), `FRONTEND_PLAN.md`, `BRANCH_INFORMATION.md`, the slice-2 table, the plan `docs/superpowers/plans/2026-11-27-customer-service-whatsapp.md`, `STATUS.md`.
+
+**Decisions**
+- D531 from the user's answers of 2026-11-27 (AskUserQuestion): "WhatsApp chat only (Recommended)", "No, an empty chat (Recommended)", "Name the branch (Recommended)", "Yes, for members (Recommended)"; it revises D411's call button. Claude's rulings in the note "Customer service (S18)", to confirm.
+- PR #217 (merged 2026-11-27 as e0198c54 after five review rounds): the user chose "Merge now, fix in S18 (Recommended)" for round 5's three small findings.
+- Not paired (D431): the side-menu row, because Windows has no side menu; on Windows staff find customer service on the branch page.
+
+**Verification**
+- Fail-first: API `branch-info.test.ts` (1 of 26 failed: the phones had no `whatsapp_url`); phone `ActivityModelTest` "Load more keeps a request whose id equals a held notice's id" (`expected:<[(notice, x), (request, x)]> but was:<[(notice, x)]>`), `BranchPageTest` and `ContactButtonsTest` (4 of 26 failed), `SideMenuTest` (4 of 19 failed: the member row, and the three no-row cases that wait for the branch read); Windows `activity.test.tsx` "a reload that began before a Load more landed reads again as deep as the list then is" (30 rows instead of 60) and `branch.test.tsx` (2 of 13 failed: no green link, and a customer-service row with no https link). The test "a member who is also staff, acting as staff, has no Customer service row" failed against a mutation that offered the row to every role.
+- After the changes: `pnpm typecheck` ok; `pnpm test:hooks` 241 passed; `pnpm test` 1642 passed, 1 skipped; `pnpm test:desktop` 2119 passed; `pnpm test:api` 2274 passed, 21 skipped; `scripts/android-gate.sh` 3282 passed with drift, Kotlin models, strings and calendar vectors ok. `pnpm test:db` was not run: nothing under `supabase` changed.
+- Nothing was opened in a live app or an emulator, and no WhatsApp link was opened. The hand check waits for the end of slice 2.
+
+**Open questions**
+- The owner confirms once that the customer-service number +972 53-395-8019 has an active WhatsApp account.
+- For the user to confirm: Claude's rulings in the D531 note and the earlier slice-2 entries, and issue #213.
+
+**Next action**
+- Review and merge the S18 PR; then slice 2 continues with S19.
+
+**Commit or PR**
+- Branch `worktree-s18-service-link`; the commit that carries this text.

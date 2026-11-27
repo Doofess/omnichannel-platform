@@ -154,8 +154,8 @@ export async function readBranchInfo(tx: Tx, branchId: string, now: Date): Promi
   return { info, sunday, regular, specials: [...specialByDate.values()] };
 }
 
-const phone = (e164: string | null): { e164: string; tel_url: string } | null =>
-  e164 === null ? null : { e164, tel_url: `tel:${e164}` };
+const phone = (e164: string | null): { e164: string; tel_url: string; whatsapp_url: string } | null =>
+  e164 === null ? null : { e164, tel_url: `tel:${e164}`, whatsapp_url: whatsappUrl(e164) };
 
 const minutes = (t: Temporal.PlainTime): string => t.toString({ smallestUnit: 'minute' });
 
