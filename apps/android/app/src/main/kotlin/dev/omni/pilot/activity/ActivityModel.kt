@@ -133,7 +133,8 @@ class ActivityModel(
         RequestChanges.events.collect { reload() }
     }
 
-    private suspend fun reload(): Boolean {
+    /** Reads the newest page and the count again: when the tab is shown, on a pull down, and after any decision. */
+    suspend fun reload(): Boolean {
         val fresh = refresh()
         count.refresh()
         return fresh

@@ -1066,7 +1066,7 @@ Consequences (Claude analysis, not user decisions): D118 + D119 put real member 
   7. Not in S16: 1-700, 1-80X and star numbers typed without a prefix, Arabic-Indic digits, and showing the error when leaving the field on the phone.
   8. A saved number that the length check refuses (saved before S16) goes back as saved while its field is untouched: only a changed field is read and checked, so no edit form is locked by an old number (the pre-merge review's finding).
 - Activity (S17, S34; D529; 2026-11-27; plan `docs/superpowers/plans/2026-11-27-activity-and-side-menu.md`; the research is `docs/research/SLICE_2_UX_RESEARCH.md` sections S17 and S34). Claude's rulings, to confirm:
-  1. The manager's notice about a new request is still stored, because the phone buzz and the Windows pop-up come from it. Activity folds it into the request's row, so no separate row shows.
+  1. The manager's notice about a new request is still stored, because the phone buzz and the Windows pop-up come from it. Activity folds it into the request's row, so no separate row shows. This holds read or unread: a notice about a request the reader can see never has its own row, and the request's row, with its state and who decided it, stands for it (the notice still opens from its push or pop-up).
   2. The red count is the unread notices plus the open requests the acting role may decide. A request counts until it is decided, even after it is opened; a requester's decided request counts until they open it.
   3. A request sits at its latest event: when it was filed while it is open, and when it was decided after that. Withdrawn requests don't show.
   4. Activity keeps the bell icon (D437) and today's notice rows. The Requests chip uses the existing word "Requests" (בקשות).

@@ -76,29 +76,57 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
   const countChanged = useRef(onCountChange);
   countChanged.current = onCountChange;
 
-  const load = useCallback(async () => {
-    const mine = ++latest.current;
-    const r = await fetchActivity(branchId, role, filter);
-    if (mine !== latest.current) return;
-    setFailure(failureOf(r));
-    if (r.ok) {
-      setItems(r.data.data);
-      setCursor(r.data.page.has_more ? r.data.page.next_cursor : null);
-    }
-    setLoaded(true);
-  }, [branchId, role, filter]);
+  // Bumped by every fresh list (a new branch, role or chip): a Load more answer for an older list is dropped.
+  const generation = useRef(0);
+  const itemsHeld = useRef<ActivityItem[]>([]);
+  itemsHeld.current = items;
+
+  /** Reads page 1. A fresh list replaces what is held; a plain reload keeps the older pages already loaded. */
+  const load = useCallback(
+    async (fresh: boolean) => {
+      const mine = ++latest.current;
+      const r = await fetchActivity(branchId, role, filter);
+      if (mine !== latest.current) return;
+      setFailure(failureOf(r));
+      if (r.ok) {
+        const first = r.data.data;
+        const next = r.data.page.has_more ? r.data.page.next_cursor : null;
+        if (fresh || next === null) {
+          setItems(first);
+          setCursor(next);
+        } else {
+          const firstKeys = new Set(first.map(keyOf));
+          const last = first[first.length - 1];
+          const lastAt = Date.parse(last?.at ?? '');
+          const lastId = last?.id ?? '';
+          // Held rows older than page 1's last row (by time, then id, newest first) that page 1 does not hold stay below it.
+          const older = itemsHeld.current.filter((i) => {
+            if (firstKeys.has(keyOf(i))) return false;
+            const at = Date.parse(i.at);
+            return at < lastAt || (at === lastAt && i.id < lastId);
+          });
+          setItems([...first, ...older]);
+          if (older.length === 0) setCursor(next);
+        }
+      }
+      setLoaded(true);
+    },
+    [branchId, role, filter],
+  );
 
   // A new branch, role or chip starts a fresh list; a plain reload keeps what is shown until the answer comes.
   useEffect(() => {
+    generation.current += 1;
     marked.current.clear();
     setItems([]);
     setCursor(null);
     setLoaded(false);
-    void load();
+    setLoadingMore(false);
+    void load(true);
   }, [load]);
   // The list is current whenever the window is brought back (for example from a Windows notification).
   useEffect(() => {
-    const onFocus = () => void load();
+    const onFocus = () => void load(false);
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [load]);
@@ -161,8 +189,10 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
 
   const more = async () => {
     if (!cursor) return;
+    const mine = generation.current;
     setLoadingMore(true);
     const r = await fetchActivity(branchId, role, filter, cursor);
+    if (mine !== generation.current) return;
     setLoadingMore(false);
     setFailure(failureOf(r));
     if (!r.ok) return;
@@ -178,13 +208,13 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
     setRequestId(item.id);
     if (item.notice_ids.length === 0) return;
     void Promise.all(item.notice_ids.map((id) => markRead(branchId, role, id))).then(() => {
-      void load();
+      void load(false);
       countChanged.current();
     });
   };
   const requestsChanged = () => {
     countChanged.current();
-    void load();
+    void load(false);
   };
 
   const now = useMemo(() => Temporal.Now.instant(), [items]);
@@ -324,7 +354,7 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
           role={role}
           request={items.find((i) => i.type === 'request' && i.id === acting.id)?.request ?? null}
           mode={acting.mode}
-          onStale={load}
+          onStale={() => load(false)}
           onClose={() => setActing(null)}
           onDone={() => {
             const mode = acting.mode;

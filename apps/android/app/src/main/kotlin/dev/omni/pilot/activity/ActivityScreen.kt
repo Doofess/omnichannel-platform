@@ -145,7 +145,7 @@ fun ActivityScreen(
     val ui = rememberCoroutineScope()
     var acting by remember { mutableStateOf<Acting?>(null) }
     // The list is current whenever the tab is shown again, on a pull down, and after any decision.
-    LaunchedEffect(model) { model.refresh() }
+    LaunchedEffect(model) { model.reload() }
     LaunchedEffect(model) { model.watch() }
 
     // Under a bottom bar the list runs behind it: the bottom inset is content padding, so the last row scrolls clear.
@@ -154,13 +154,14 @@ fun ActivityScreen(
     val bottom = contentBottomPadding()
     val today = JerusalemTime.today(now())
     val open: (ActivityItem) -> Unit = { item ->
-        ui.launch { model.open(item) }
+        // On the app scope: opening the request leaves this screen, which cancels `ui` before the reads and the count finish.
+        scope.launch { model.open(item) }
         onOpenRequest(item.id)
     }
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("activity")) {
         PullToRefreshBox(
             isRefreshing = state.busy && state.loaded,
-            onRefresh = { ui.launch { model.refresh() } },
+            onRefresh = { ui.launch { model.reload() } },
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(

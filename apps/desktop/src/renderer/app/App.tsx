@@ -140,8 +140,10 @@ function AppSections({
   const countFor = useRef<{ role: typeof role; alive: boolean }>({ role, alive: true });
   countFor.current.role = role;
   const refreshCount = useCallback(() => {
-    void bridge.inbox.unreadCount(countFor.current.role ?? undefined).then((r) => {
-      if (countFor.current.alive && r.ok) setUnread(r.data);
+    // A reply for a role that is no longer the acting one is dropped; the effect below asks again for the new role.
+    const asked = countFor.current.role;
+    void bridge.inbox.unreadCount(asked ?? undefined).then((r) => {
+      if (countFor.current.alive && countFor.current.role === asked && r.ok) setUnread(r.data);
     });
   }, [bridge]);
   useEffect(() => {

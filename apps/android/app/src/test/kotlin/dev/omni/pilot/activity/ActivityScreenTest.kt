@@ -1,6 +1,9 @@
 package dev.omni.pilot.activity
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
@@ -170,6 +173,35 @@ class ActivityScreenTest {
         rule.waitUntil(5_000) { !exists("activity-unread-r1") }
         assertEquals(1, fake.requestsTo("POST", "$NOTICES/x1/read").size)
         assertEquals(listOf("r1"), openedRequests)
+    }
+
+    @Test fun `a request row opened marks its notices read even after the list has left the screen`() {
+        fake.on("POST", "$NOTICES/x1/read", dev.omni.pilot.testing.Answer.ok("""{"id":"x1","read_at":"2026-11-03T08:01:00Z"}"""))
+        fake.on("GET", PATH, page(listOf(request("r1", noticeIds = listOf("x1")))))
+        fake.on("GET", COUNT, count(0))
+        val model = ActivityModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, managerMe), ActivityCount(fake.api, "b1", ActingRole.manager)) { now }
+        var shown by mutableStateOf(true)
+        rule.setOmni {
+            if (shown) {
+                ActivityScreen(model, onOpenNotice = {}, onOpenRequest = { shown = false }, scope = appScope(), now = { now })
+            }
+        }
+        rule.waitUntil(5_000) { exists("activity-list") && model.state.value.loaded }
+        rule.waitForIdle()
+        val hold = fake.hold("POST", "$NOTICES/x1/read")
+        rule.onNodeWithTag("request-card").performClick()
+        rule.waitUntil(5_000) { hold.isReached && !exists("activity") }
+        val countReads = fake.requestsTo("GET", COUNT).size
+        hold.release()
+        rule.waitUntil(5_000) { fake.requestsTo("GET", COUNT).size > countReads }
+        assertTrue(model.state.value.items.first { it.id == "r1" }.notice_ids.isEmpty())
+    }
+
+    @Test fun `showing the list reads the count again`() {
+        show(emptyList())
+        // The count is read right after the list, so it may land a moment after the list shows.
+        rule.waitUntil(5_000) { fake.requestsTo("GET", COUNT).isNotEmpty() }
+        assertTrue(fake.requestsTo("GET", COUNT).isNotEmpty())
     }
 
     @Test fun `the last row can scroll fully above the bottom bar`() {

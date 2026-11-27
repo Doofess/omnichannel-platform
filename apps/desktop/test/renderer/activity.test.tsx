@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useState, type ReactNode } from 'react';
+import { act, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
 import type { ActivityItem, CreditRequest } from '@omni/api-contract';
@@ -236,6 +236,57 @@ describe('chips and headings', () => {
     expect(calls(call, 'activity')[1]![3]).toMatchObject({ cursor: 'cur1', filter: 'all' });
     expect([...host.querySelectorAll('[data-notification]')].map((e) => e.getAttribute('data-notification'))).toEqual(['a', 'b', 'c']);
     expect(buttonByText(host, 'Load more')).toBeNull();
+  });
+
+  it('a Load more answer that lands after the chip changed is dropped: the new list keeps its own rows and cursor', async () => {
+    const a = noticeItem(notice('a', '2026-11-10T09:00:00Z'));
+    const b = noticeItem(notice('b', '2026-11-10T08:00:00Z'));
+    const old = noticeItem(notice('old', '2026-11-10T07:00:00Z'));
+    const u1 = noticeItem(notice('u1', '2026-11-10T06:00:00Z'));
+    let release: (v: unknown) => void = () => {};
+    const held = new Promise((r) => (release = r));
+    const { host, call } = mount({
+      activity: (_b, _r, q) => {
+        const { cursor, filter } = q as { cursor?: string; filter: string };
+        if (filter === 'all') return cursor ? held : page([a, b], 'curAll');
+        return cursor ? page([]) : page([u1], 'curUnread');
+      },
+    });
+    await flush();
+    await press(host, 'Load more');
+    await click(chip(host, 'unread'));
+    await flush();
+    release(page([old], 'curAllNext'));
+    await flush();
+    expect([...host.querySelectorAll('[data-notification]')].map((e) => e.getAttribute('data-notification'))).toEqual(['u1']);
+    await press(host, 'Load more');
+    await flush();
+    expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ filter: 'unread', cursor: 'curUnread' });
+  });
+
+  it('a plain reload (the window gets the focus back) keeps the pages already loaded and the cursor of the last one', async () => {
+    const [n, a, b, c, d] = ['n', 'a', 'b', 'c', 'd'].map((id, i) => noticeItem(notice(id, `2026-11-10T0${9 - i}:00:00Z`)));
+    let first = 0;
+    const { host, call } = mount({
+      activity: (_b, _r, q) => {
+        if ((q as { cursor?: string }).cursor) return page([c!, d!], 'cur2');
+        first += 1;
+        return first === 1 ? page([a!, b!], 'cur1') : page([n!, a!, b!], 'cur1');
+      },
+    });
+    await flush();
+    await press(host, 'Load more');
+    await flush();
+    const ids = () => [...host.querySelectorAll('[data-notification]')].map((e) => e.getAttribute('data-notification'));
+    expect(ids()).toEqual(['a', 'b', 'c', 'd']);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await flush();
+    expect(ids()).toEqual(['n', 'a', 'b', 'c', 'd']);
+    await press(host, 'Load more');
+    await flush();
+    expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ cursor: 'cur2' });
   });
 });
 

@@ -160,6 +160,28 @@ describe('signed-in window', () => {
     await vi.waitFor(() => expect(calendarRoles().at(-1)).toBe('trainer'));
   });
 
+  it('an Activity count that answers late for the old role does not overwrite the new role count', async () => {
+    const roles = ['trainer', 'receptionist'];
+    const { host, inbox, open } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: roles, staff_id: 's1' }] });
+    let releaseOld: (v: unknown) => void = () => {};
+    const oldAnswer = new Promise((r) => (releaseOld = r));
+    // An earlier test may have left a remembered role: the one the window starts as is held back, the other answers at once.
+    const first = inbox.unreadCount.mock.calls[0]![0] as string;
+    const other = roles.find((r) => r !== first)!;
+    inbox.unreadCount.mockImplementation((r?: string) => (r === first ? oldAnswer : Promise.resolve(okResult(7))));
+    (window as unknown as { desktop: Record<string, unknown> }).desktop.settings = {
+      idleMinutes: vi.fn().mockResolvedValue(okResult(15)),
+      setIdleMinutes: vi.fn(),
+    };
+    await act(async () => open(null));
+    await click([...host.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.includes('Settings')));
+    await click(host.querySelector(`[data-acting-role="${other}"]`));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('7'));
+    await act(async () => releaseOld(okResult(99)));
+    await flush(2);
+    expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('7');
+  });
+
   it('the desk follows the acting role and leaves for the calendar when the role no longer has it', async () => {
     localStorage.clear(); // the previous test chose trainer for this account
     const roles = ['trainer', 'receptionist'];

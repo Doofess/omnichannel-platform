@@ -30,8 +30,12 @@ const COUNT_CAP = 100;
 type Scope = { orgId: string; branchId: string; now: string; staffId: string | null; requests: boolean };
 type Key = { type: 'notice' | 'request'; id: string; at: string; attention: boolean; notice_ids: string[] };
 
-/** The shared common table expressions: `req`, `nt`, `folded` and `items` (one row per feed item). */
-function itemsSql(s: Scope): SQL {
+/**
+ * The shared common table expressions: `req`, `nt`, `folded` and `items` (one row per feed item). With [unreadOnly]
+ * (the count), `nt` holds only unread notices: a read notice never needs attention and is never folded, so the count is
+ * the same while the poll that runs every minute on each client reads no notice history.
+ */
+function itemsSql(s: Scope, unreadOnly = false): SQL {
   return sql`
     req as (
       select r.id, r.kind, r.state,
@@ -50,6 +54,7 @@ function itemsSql(s: Scope): SQL {
       from app.notification_inbox n
       where n.organization_id = ${s.orgId}::uuid and n.branch_id = ${s.branchId}::uuid
         and n.visibility_state = 'visible' and n.not_before <= ${s.now}::timestamptz
+        ${unreadOnly ? sql`and n.read_at is null` : sql``}
     ),
     folded as (
       select nt.req_id, array_agg(nt.id order by nt.at desc, nt.id desc) as ids
@@ -160,7 +165,7 @@ export function activityRoutes(deps: AppDeps): Hono<AppEnv> {
     const count = await withActor(deps.db, actor, async (tx) => {
       const scope = await scopeOf(tx, actor, now);
       const rows = await tx.execute<{ n: number }>(sql`
-        with ${itemsSql(scope)}
+        with ${itemsSql(scope, true)}
         select count(*)::int as n from (select 1 from items i where i.attention limit ${COUNT_CAP}) c`);
       return rows[0]?.n ?? 0;
     });
