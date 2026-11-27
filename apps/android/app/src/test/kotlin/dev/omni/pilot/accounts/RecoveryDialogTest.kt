@@ -1,5 +1,6 @@
 package dev.omni.pilot.accounts
 
+import dev.omni.pilot.testing.editableText
 import dev.omni.pilot.testing.assertNotStarred
 import dev.omni.pilot.testing.assertStarred
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,12 +56,12 @@ class RecoveryDialogTest {
         rule.waitUntil(5_000) { exists("recovery-dialog") }
     }
 
-    @Test fun `the dialog shows the title with the name, the warning and the phone field starting with the Israeli prefix`() {
+    @Test fun `the dialog shows the title with the name, the warning and an empty phone field`() {
         show()
         assertTrue(shown(hebrew(K.RECOVERY_TITLE, "name" to "Dana Levi")))
         assertTrue(shown(hebrew(K.RECOVERY_BODY)))
         assertTrue(shown(hebrew(K.RECOVERY_ID_CHECKED)))
-        assertTrue(shown("+972"))
+        assertEquals("", rule.onNodeWithTag("recovery-phone").editableText())
     }
 
     @Test fun `confirm needs the id check and a reason`() {

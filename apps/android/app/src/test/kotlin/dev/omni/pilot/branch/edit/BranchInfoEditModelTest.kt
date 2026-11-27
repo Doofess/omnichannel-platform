@@ -54,8 +54,8 @@ class BranchInfoEditModelTest {
         val s = m.state.value
         assertEquals("רחוב הבדיקה 1", s.draft.addressHe)
         assertEquals("1 Test St", s.draft.addressEn)
-        assertEquals("+97238888888", s.draft.service)
-        assertEquals("+972501234567", s.draft.whatsapp)
+        assertEquals("the edit form shows a saved Israeli number in the national form (S16)", "038888888", s.draft.service)
+        assertEquals("0501234567", s.draft.whatsapp)
         assertEquals(PictureSlot.Keep, s.draft.background)
         assertFalse(s.mediaLocked)
         assertFalse(s.hasChanges())
@@ -161,7 +161,7 @@ class BranchInfoEditModelTest {
         assertEquals("VERSION_CONFLICT", s.error)
         assertEquals("the user's field stays", "My St", s.draft.addressEn)
         assertEquals("a field the user did not touch follows the newer branch", "כתובת חדשה", s.draft.addressHe)
-        assertEquals("+972509999999", s.draft.whatsapp)
+        assertEquals("0509999999", s.draft.whatsapp)
         assertFalse(s.done)
 
         m.saveAndWait()

@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.media.LocalRemoteImages
 import dev.omni.pilot.media.RemoteImages
@@ -38,6 +37,7 @@ import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.ui.OmniPhoneField
 import dev.omni.pilot.upload.CropScreen
 import dev.omni.pilot.upload.cropShape
 import dev.omni.pilot.upload.rememberPhotoSource
@@ -203,14 +203,12 @@ private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState, onOpenG
 
 @Composable
 private fun PhoneField(model: BranchInfoEditModel, state: BranchInfoEditState, which: BranchPhone, label: String, value: String, tag: String, target: FieldTarget) {
-    OmniTextField(
+    OmniPhoneField(
         value = value,
         onValueChange = { model.setPhone(which, it) },
         label = str(label),
         modifier = Modifier.fieldTarget(target, focusable = true).testTag(tag),
         required = which == BranchPhone.Whatsapp,
-        keyboard = KeyboardType.Phone,
-        ltr = true,
         error = if (which in state.invalidPhones) str(K.BRANCH_EDIT_PHONE_INVALID) else null,
         enabled = !state.busy,
     )

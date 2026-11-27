@@ -43,7 +43,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S13 | Title Case in every title | built (D521): titles and headings in Title Case by Apple's rule in both apps and the notices; buttons, labels and messages stay; sentence and question titles stay as written |
 | S14 | Manager home: shorter request cards, round ✓ / ✗ | built (D522): round ✓ and ✗ beside the name, one grey line for who asked and the session, decided requests as one row that opens the request; both apps |
 | S15 | Saving the branch edit screen returns to the branch page | done (D524): the flow already did this and stays; a navigation test pins it; the emulator check is part of the hand check |
-| S16 | Phone fields accept 05X-XXX-XXXX as well as +972 | open |
+| S16 | Phone fields accept 05X-XXX-XXXX as well as +972 | built (D527): every phone field in both apps shows the dashes as you type, the reader checks the length by the first digit and takes pasted numbers, and sign-in starts empty with a grey example; the emulator and Windows check is part of the hand check |
 | S17 | Unread count badge on the notifications tab | open (meets S34 and S35) |
 | S18 | Customer-service number opens a WhatsApp chat | open |
 | S19 | Manager's appointment detail screen: rework; "session 7 of 48" instead of "from a package" | open |

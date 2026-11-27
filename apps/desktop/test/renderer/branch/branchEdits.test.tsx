@@ -657,3 +657,42 @@ describe('branch background controls (S28)', () => {
   });
 
 });
+
+describe('phone fields in the branch dialog (S16)', () => {
+  const saved = (e164: string) => infoWith({ phones: { customer_service: null, whatsapp: { e164 } } } as unknown as Partial<BranchInfo>);
+
+  it('a saved number shows in the national form, and an untouched Save sends no phone change', async () => {
+    const { host, call } = mount({ kind: 'editInfo' }, saved('+972501234567'), { saveBranchInfo: () => baseInfo });
+    await flush();
+    expect(input(host, 'WhatsApp number').value).toBe('050-123-4567');
+    await click(saveButton(host));
+    await flush();
+    const body = callsOf(call, 'saveBranchInfo')[0]![2] as Record<string, unknown>;
+    expect(body.whatsapp_phone_e164).toBe('+972501234567');
+  });
+
+  it('a saved number of an impossible length shows cut and is still that saved number: Save is on, an address change sends it back, a typed digit makes it invalid', async () => {
+    const { host, call } = mount({ kind: 'editInfo' }, saved('+97250123'), { saveBranchInfo: () => baseInfo });
+    await flush();
+    expect(input(host, 'WhatsApp number').value).toBe('050-123');
+    await typeInto(input(host, 'Address in English'), 'Address 2');
+    expect(saveButton(host).disabled).toBe(false);
+    await click(saveButton(host));
+    await flush();
+    const body = callsOf(call, 'saveBranchInfo')[0]![2] as Record<string, unknown>;
+    expect(body.whatsapp_phone_e164).toBe('+97250123');
+  });
+
+  it('a digit typed into a saved number of an impossible length makes it invalid: Save is off and the error shows', async () => {
+    const { host, call } = mount({ kind: 'editInfo' }, saved('+97250123'), { saveBranchInfo: () => baseInfo });
+    await flush();
+    await typeInto(input(host, 'Address in English'), 'Address 2');
+    await typeInto(input(host, 'WhatsApp number'), '0501234');
+    await act(async () => {
+      input(host, 'WhatsApp number').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+    expect(saveButton(host).disabled).toBe(true);
+    expect(host.textContent).toContain('Enter a valid phone number');
+    expect(callsOf(call, 'saveBranchInfo')).toHaveLength(0);
+  });
+});

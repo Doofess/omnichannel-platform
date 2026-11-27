@@ -13,7 +13,7 @@ import { Dialog } from '../ui/Dialog';
 import { DateField } from '../ui/GenderBirthFields';
 import { NameFields } from '../ui/NameFields';
 import { TextArea } from '../ui/TextArea';
-import { TextField } from '../ui/TextField';
+import { PhoneField } from '../ui/PhoneField';
 import { changeStaffRoles, createStaff, type ActingRole } from './api';
 import { ClientMoveDialog, clientToMove, type MoveClient } from './ClientMoveDialog';
 import { RoleChips } from './RoleChips';
@@ -256,16 +256,14 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
                   shown={nameShown}
                   hint={false}
                 />
-                <TextField
+                <PhoneField
                   label={t('staff.phone')}
                   required
-                  type="tel"
-                  dir="ltr"
                   autoComplete="off"
                   inputMode="tel"
                   value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
+                  onValueChange={(held) => {
+                    setPhone(held);
                     setPhoneError(false);
                   }}
                   {...(phoneError ? { error: failureText(PHONE_BAD) } : {})}

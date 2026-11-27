@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import { errorMessage } from '@omni/strings';
-import { PHONE_E164 } from '@omni/api-contract';
 import type { BridgeResult } from '../../shared/bridge';
 import { useLocale } from '../app/Providers';
 import { answerMayBeLost } from '../app/failure';
@@ -49,17 +48,8 @@ export function useFailureText(): (r: Failure) => string {
   };
 }
 
-/** Israeli local numbers become +972; other + numbers are kept. Same rules as the phone app. */
-export function normalizePhone(input: string): string | null {
-  const compact = input.replace(/[\s\-().]/g, '');
-  let e164: string;
-  if (compact.startsWith('+972')) e164 = `+972${compact.slice(4).replace(/^0/, '')}`;
-  else if (compact.startsWith('+')) e164 = compact;
-  else if (compact.startsWith('972')) e164 = `+972${compact.slice(3).replace(/^0/, '')}`;
-  else if (compact.startsWith('0')) e164 = `+972${compact.slice(1)}`;
-  else return null;
-  return PHONE_E164.test(e164) ? e164 : null;
-}
+/** Reads a typed or pasted phone number as E.164 or null; the shared reader of both apps (S16). */
+export { normalizePhone } from '@omni/client-core';
 
 /** Runs one handler at a time: a second press while the first is pending does nothing. */
 export function useSingleFlight(): { pending: boolean; run: (fn: () => Promise<void>) => Promise<void> } {

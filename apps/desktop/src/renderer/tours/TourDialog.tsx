@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppointmentType, CreateTourBody, EditTourGuestBody, MoveTourBody, Tour, TourGiver } from '@omni/api-contract';
-import { formatTime, todayLocal } from '@omni/client-core';
+import { formatTime, phoneForEditing, readPhoneField, todayLocal } from '@omni/client-core';
 import type { StaffPowers } from '@omni/client-core/staff';
 import { answerMayBeLost, failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
@@ -83,7 +83,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onPa
   const [timeSaved, setTimeSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState(tour?.guest?.name ?? '');
-  const [phone, setPhone] = useState(tour?.guest?.phone_e164 ?? '');
+  const [phone, setPhone] = useState(phoneForEditing(tour?.guest?.phone_e164 ?? ''));
   const [phoneError, setPhoneError] = useState(false);
   const [date, setDate] = useState(() => (tour ? dateOf(tour.starts_at) : (initialDate ?? todayLocal().toString())));
   const [time, setTime] = useState(() => (tour ? timeOf(tour.starts_at) : timeOf(currentMark().toString())));
@@ -102,7 +102,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onPa
         setTime(timeOf(tour.starts_at));
       }
       if (name === (prev.guest?.name ?? '')) setName(tour.guest?.name ?? '');
-      if (phone === (prev.guest?.phone_e164 ?? '')) setPhone(tour.guest?.phone_e164 ?? '');
+      if (phone === phoneForEditing(prev.guest?.phone_e164 ?? '')) setPhone(phoneForEditing(tour.guest?.phone_e164 ?? ''));
     }
     known.current = tour;
   }, [tour]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -169,7 +169,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onPa
     let e164: string | null = null;
     if (editsGuest) {
       if (name.trim() === '') return;
-      e164 = normalizePhone(phone.trim());
+      e164 = readPhoneField(phone.trim(), base.guest?.phone_e164 ?? null);
       if (!e164) {
         setPhoneError(true);
         phoneRef.current?.focus();

@@ -41,6 +41,7 @@ import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.assertPinnedShown
+import dev.omni.pilot.testing.editableText
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import okhttp3.OkHttpClient
@@ -167,6 +168,32 @@ class BranchEditScreensTest {
         rule.onNodeWithTag("branch-edit-save").assertIsNotEnabled()
         rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
         rule.onNodeWithTag("branch-edit-save").assertIsEnabled()
+    }
+
+    @Test fun `a saved WhatsApp number shows with its dashes, and an untouched Save is not a change`() {
+        showInfo()
+        assertEquals("050-123-4567", rule.onNodeWithTag("branch-edit-whatsapp").editableText())
+        assertEquals("03-888-8888", rule.onNodeWithTag("branch-edit-service").editableText())
+        rule.onNodeWithTag("branch-edit-save").assertIsNotEnabled()
+    }
+
+    @Test fun `a saved number of an impossible length shows as typed and is still that saved number - an address change sends it back, a typed digit makes it invalid`() {
+        showInfo(info(whatsapp = "+97250123"))
+        assertEquals("050-123", rule.onNodeWithTag("branch-edit-whatsapp").editableText())
+        rule.onNodeWithTag("branch-edit-save").assertIsNotEnabled()
+        rule.onNodeWithTag("branch-edit-address-he").performScrollTo().performTextInput(" x")
+        rule.onNodeWithTag("branch-edit-save").assertIsEnabled()
+        rule.onNodeWithTag("branch-edit-save").performClick()
+        rule.waitUntil(5_000) { h.fake.requestsTo("PUT", INFO).isNotEmpty() }
+        assertTrue(h.fake.requestsTo("PUT", INFO).single().body.contains("\"whatsapp_phone_e164\":\"+97250123\""))
+    }
+
+    @Test fun `a digit typed into a saved number of an impossible length shows the invalid-number error and sends nothing`() {
+        showInfo(info(whatsapp = "+97250123"))
+        rule.onNodeWithTag("branch-edit-whatsapp").performScrollTo().performTextInput("4")
+        rule.onNodeWithTag("branch-edit-save").performClick()
+        rule.waitUntil(5_000) { count(hebrew("branchEdit.phoneInvalid")) == 1 }
+        assertTrue(h.fake.requestsTo("PUT", INFO).isEmpty())
     }
 
     @Test fun `an unreadable WhatsApp number shows the phone message under its field and nothing is sent`() {

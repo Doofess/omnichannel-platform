@@ -1,9 +1,9 @@
 import type { BranchInfo, BranchInfoBody } from '@omni/api-contract';
+import { phoneForEditing, readPhoneField } from '@omni/client-core';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
-import { normalizePhone } from '../auth/support';
 import type { Chosen } from '../../shared/bridge';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
@@ -11,6 +11,7 @@ import { Dialog } from '../ui/Dialog';
 import { FileDrop } from '../ui/FileDrop';
 import { Icon } from '../ui/Icon';
 import { RemoteImage } from '../ui/RemoteImage';
+import { PhoneField } from '../ui/PhoneField';
 import { TextField } from '../ui/TextField';
 import { useMediaFailureText, useUpload } from '../ui/useUpload';
 import { saveBranchInfo, type ActingRole } from './api';
@@ -51,8 +52,8 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
   const [addressHe, setAddressHe] = useState(info.address_he);
   const [addressEn, setAddressEn] = useState(info.address_en);
   const [phones, setPhones] = useState<Record<PhoneName, string>>({
-    whatsapp: info.phones.whatsapp?.e164 ?? '',
-    service: info.phones.customer_service?.e164 ?? '',
+    whatsapp: phoneForEditing(info.phones.whatsapp?.e164 ?? ''),
+    service: phoneForEditing(info.phones.customer_service?.e164 ?? ''),
   });
   const [blurred, setBlurred] = useState<Record<PhoneName, boolean>>({ whatsapp: false, service: false });
   const [background, setBackground] = useState<Background>({ status: 'keep' });
@@ -67,12 +68,13 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
   });
 
   const mediaLocked = !info.media_complete;
+  const stored = (name: PhoneName) => (name === 'whatsapp' ? info.phones.whatsapp?.e164 : info.phones.customer_service?.e164) ?? null;
   const phoneRequired = (name: PhoneName) => name === 'whatsapp';
   const phoneOk = (name: PhoneName) => {
     const v = phones[name].trim();
-    return v === '' ? !phoneRequired(name) : normalizePhone(v) !== null;
+    return v === '' ? !phoneRequired(name) : readPhoneField(v, stored(name)) !== null;
   };
-  const e164 = (name: PhoneName) => (phones[name].trim() === '' ? null : normalizePhone(phones[name].trim()));
+  const e164 = (name: PhoneName) => (phones[name].trim() === '' ? null : readPhoneField(phones[name].trim(), stored(name)));
   const textOk = (v: string) => v.trim().length >= 1 && v.trim().length <= ADDRESS_MAX;
   const valid = textOk(addressHe) && textOk(addressEn) && PHONES.every(phoneOk);
   const busy = pending || uploading;
@@ -141,15 +143,13 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
   };
 
   const phoneField = (name: PhoneName) => (
-    <TextField
+    <PhoneField
       key={name}
       label={t(PHONE_LABEL[name])}
       required={phoneRequired(name)}
-      type="tel"
-      dir="ltr"
       value={phones[name]}
-      onChange={(e) => {
-        setPhones((p) => ({ ...p, [name]: e.target.value }));
+      onValueChange={(held) => {
+        setPhones((p) => ({ ...p, [name]: held }));
         setBlurred((b) => ({ ...b, [name]: false }));
       }}
       onBlur={() => setBlurred((b) => ({ ...b, [name]: true }))}

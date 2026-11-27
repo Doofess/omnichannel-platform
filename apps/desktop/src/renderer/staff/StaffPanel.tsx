@@ -16,6 +16,7 @@ import { DateField, GenderChips } from '../ui/GenderBirthFields';
 import { HomeAddressFields } from '../ui/HomeAddressFields';
 import { RemoteImage } from '../ui/RemoteImage';
 import { RoleLine } from '../ui/RoleWord';
+import { PhoneField } from '../ui/PhoneField';
 import { TextField } from '../ui/TextField';
 import { addressLine } from './addressLine';
 import { tenureText } from './tenure';
@@ -150,15 +151,13 @@ export function StaffPanel({
       case 'phone':
         return edit.canPhone ? (
           <>
-            <TextField
+            <PhoneField
               label={t('staff.phone')}
               data-testid="staff-phone"
-              type="tel"
-              dir="ltr"
               autoComplete="off"
               inputMode="tel"
               value={f.phone}
-              onChange={(e) => f.onPhone(e.target.value)}
+              onValueChange={f.onPhone}
               {...(edit.phoneError ? { error: edit.phoneError } : {})}
             />
             {unverified}

@@ -12,6 +12,7 @@ import { Dialog } from '../ui/Dialog';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { GenderBirthFields } from '../ui/GenderBirthFields';
 import { NameFields } from '../ui/NameFields';
+import { PhoneField } from '../ui/PhoneField';
 import { TextField } from '../ui/TextField';
 import { fetchMembers } from '../appointments/api';
 import { readMember, registerMember, setMemberActivity, type ActingRole } from './api';
@@ -310,17 +311,15 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
               shown={nameShown}
               hint={false}
             />
-            <TextField
+            <PhoneField
               label={t('staff.phone')}
               required
               data-testid="register-phone"
-              type="tel"
-              dir="ltr"
               autoComplete="off"
               inputMode="tel"
               value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
+              onValueChange={(held) => {
+                setPhone(held);
                 setPhoneError(false);
                 edited();
               }}

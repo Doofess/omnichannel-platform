@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
@@ -28,6 +27,7 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.ui.OmniPhoneField
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -52,11 +52,10 @@ fun RecoveryDialog(model: RecoveryModel, work: CoroutineScope, onDone: () -> Uni
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("recovery-error")) }
             Text(str(K.RECOVERY_BODY), color = c.text)
-            OmniTextField(
+            OmniPhoneField(
                 value = s.phone,
                 onValueChange = model::setPhone,
                 label = str(K.RECOVERY_NEW_PHONE),
-                keyboard = KeyboardType.Phone, ltr = true,
                 error = s.phoneError?.let { resolveError(it, ctx) },
                 modifier = Modifier.testTag("recovery-phone"), required = true,
             )

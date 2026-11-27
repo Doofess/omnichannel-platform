@@ -3,7 +3,7 @@ import type { BridgeResult, DesktopChallenge } from '../../shared/bridge';
 import { useBridge, useLocale } from '../app/Providers';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
-import { TextField } from '../ui/TextField';
+import { PhoneField } from '../ui/PhoneField';
 import { AuthCard } from './AuthCard';
 import { LegalLine } from './LegalLine';
 import { CodeEntry, type Refusal } from './CodeEntry';
@@ -36,7 +36,7 @@ export function PhoneSignIn({
   const bridge = useBridge();
   const failureText = useFailureText();
   const { pending, run } = useSingleFlight();
-  const [input, setInput] = useState('+972');
+  const [input, setInput] = useState('');
   const [phone, setPhone] = useState('');
   const [challenge, setChallenge] = useState<DesktopChallenge | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -167,7 +167,7 @@ export function PhoneSignIn({
     <AuthCard title={t('signIn.title')} lead={deskOnly ? undefined : t('phone.neutral')}>
       <form className="auth-form" onSubmit={send}>
         {notice}
-        <TextField label={t('phone.field')} type="tel" dir="ltr" autoComplete="tel" value={input} onChange={(e) => setInput(e.target.value)} />
+        <PhoneField label={t('phone.field')} autoComplete="tel" value={input} onValueChange={setInput} />
         {error ? <Banner tone="danger">{error}</Banner> : null}
         {forWait ? (
           <div data-testid="already-sent">

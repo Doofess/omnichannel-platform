@@ -613,7 +613,7 @@ export const en = {
   'branchEdit.addressEn': 'Address in English',
   'branchEdit.servicePhone': 'Customer service phone',
   'branchEdit.whatsappPhone': 'WhatsApp number',
-  'branchEdit.phoneInvalid': 'Enter a valid phone number, for example 050-1234567.',
+  'branchEdit.phoneInvalid': 'Enter a valid phone number, for example 050-123-4567.',
   'branchEdit.background': 'Background photo',
   'branchEdit.backgroundEdit': 'Edit Background Photo',
   'branchEdit.backgroundAdd': 'Add Background Photo',

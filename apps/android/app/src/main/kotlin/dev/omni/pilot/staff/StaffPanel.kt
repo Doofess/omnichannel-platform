@@ -70,6 +70,7 @@ import dev.omni.pilot.ui.NameHeField
 import dev.omni.pilot.ui.NamesMissingLine
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.OmniPhoneField
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.LocalDate
 
@@ -222,9 +223,9 @@ internal fun StaffFields(row: StaffRow, edit: EditUi? = null) {
             val phoneInput = edit?.phone == true
             Field("staff-field-phone", if (phoneInput) null else str(K.STAFF_PHONE)) {
                 if (phoneInput) {
-                    OmniTextField(
+                    OmniPhoneField(
                         value = s.phone, onValueChange = edit!!.form::setPhone, label = str(K.STAFF_PHONE), modifier = Modifier.testTag("staff-phone"),
-                        keyboard = KeyboardType.Phone, ltr = true, error = s.phoneError?.let { resolveError(it, ctx) }, enabled = !s.busy,
+                        error = s.phoneError?.let { resolveError(it, ctx) }, enabled = !s.busy,
                     )
                 } else {
                     Selectable(editing) { Value(row.phone_e164?.let { isolate(formatPhone(it)) }, empty) }

@@ -280,6 +280,19 @@ describe('the New tour dialog', () => {
     expect(callsOf(call, 'bookTour')).toHaveLength(0);
   });
 
+  it('the guest phone stays as typed when it leaves the field, with its dashes (D527)', async () => {
+    serve();
+    const host = mount();
+    await settle();
+    await open(host);
+    const phone = field('input[type="tel"]');
+    await typeInto(phone, '0501234567');
+    await act(async () => {
+      phone.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+    expect(field('input[type="tel"]').value).toBe('050-123-4567');
+  });
+
   it('a manager picks the giver from tour-givers, busy ones marked', async () => {
     const call = serve({ handlers: { bookTour: () => tour() } });
     const host = mount('manager', 'M1');
@@ -502,6 +515,18 @@ describe('the tour detail', () => {
     expect(callsOf(live.call, 'editTourGuest')).toHaveLength(0);
     expect(callsOf(live.call, 'moveTour')).toHaveLength(1);
     expect(callsOf(live.call, 'moveTour')[0]![3]).toEqual({ starts_at: '2026-10-26T09:15:00Z', expected_version: 1 });
+    expect(dialog()).toBeNull();
+  });
+
+  it('a guest phone saved with an impossible length stays that number: moving the time saves with no phone error', async () => {
+    const live = liveServer(tour({ guest: { name: 'Gal Cohen', phone_e164: '+97250123' } }));
+    const host = await openLive(live, 'manager');
+    await openEdit(host);
+    await typeInto(field('input[type="time"]'), '11:15');
+    await settle();
+    await save();
+    expect(callsOf(live.call, 'moveTour')).toHaveLength(1);
+    expect(callsOf(live.call, 'editTourGuest')).toHaveLength(0);
     expect(dialog()).toBeNull();
   });
 

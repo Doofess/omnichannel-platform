@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
@@ -173,7 +174,7 @@ class PhoneScreenTest {
         screen()
         // The screen is Hebrew (RTL); the number is not.
         assertEquals(LayoutDirection.Ltr, rule.onNodeWithTag("phone-input").fetchSemanticsNode().layoutInfo.layoutDirection)
-        assertEquals("+972", rule.onNodeWithTag("phone-input").editableText())
+        assertEquals("the field starts empty", "", rule.onNodeWithTag("phone-input").editableText())
         sendCode()
         assertEquals(LayoutDirection.Ltr, rule.onNodeWithTag("code-input").fetchSemanticsNode().layoutInfo.layoutDirection)
         rule.onNodeWithTag("code-input").performTextInput("12a34b567890")
@@ -342,7 +343,21 @@ class PhoneScreenTest {
         tickets.save(DeskTicket("fake-pickup-token-for-tests", "A1B2C3", "+972509700001", "2026-11-08T10:00:00Z"))
         screen()
         // The ticket is still open here, but a model that holds one carries its phone as the last one.
-        assertEquals("+972509700001", rule.onNodeWithTag("phone-input").editableText())
+        assertEquals("050-970-0001", rule.onNodeWithTag("phone-input").editableText())
+    }
+
+    @Test fun `the sign-in field starts empty with the example, shows the dashes while typing, and sends E164`() {
+        screen()
+        assertEquals("", rule.onNodeWithTag("phone-input").editableText())
+        rule.onNodeWithTag("phone-input").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(dev.omni.pilot.ui.PHONE_EXAMPLE).assertExists()
+        rule.onNodeWithTag("phone-input").performTextInput("0501234567")
+        rule.waitForIdle()
+        assertEquals("050-123-4567", rule.onNodeWithTag("phone-input").editableText())
+        rule.onNodeWithTag("send-code").performClick()
+        rule.waitUntil(5_000) { exists("code-input") }
+        assertTrue(env.fake.requestsTo("POST", "/auth/sign-in/codes").single().body.contains("\"phone_e164\":\"+972501234567\""))
     }
 
     @Test fun `the desk button is not offered during the wait`() {
@@ -445,7 +460,7 @@ class PhoneScreenTest {
         screen()
         rule.onNodeWithTag("use-number").performClick()
         rule.waitUntil(5_000) { exists("phone-input") }
-        assertEquals("+972", rule.onNodeWithTag("phone-input").editableText())
+        assertEquals("", rule.onNodeWithTag("phone-input").editableText())
         assertEquals(false, exists("remembered-card"))
         rule.systemBack()
         rule.waitUntil(5_000) { exists("remembered-card") }
@@ -682,7 +697,7 @@ class PhoneScreenTest {
         screen()
         assertTrue(exists("phone-input"))
         assertEquals(false, exists("remembered-card"))
-        assertEquals("+972509700002", rule.onNodeWithTag("phone-input").editableText())
+        assertEquals("050-970-0002", rule.onNodeWithTag("phone-input").editableText())
     }
 
     @Test fun `a desk request for the remembered number keeps the card`() {

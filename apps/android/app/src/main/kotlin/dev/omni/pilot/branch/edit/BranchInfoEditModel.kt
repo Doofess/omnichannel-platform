@@ -9,10 +9,11 @@ import dev.omni.pilot.api.publicBranch
 import dev.omni.pilot.api.saveBranchInfo
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
-import dev.omni.pilot.onboarding.normalizePhone
+import dev.omni.pilot.onboarding.readPhoneField
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.phoneForEditing
 import dev.omni.pilot.upload.CropRect
 import dev.omni.pilot.upload.MediaPrep
 import dev.omni.pilot.upload.PhotoPurpose
@@ -80,15 +81,15 @@ private sealed interface Phone {
     data object Bad : Phone
 }
 
-private fun parsePhone(text: String, which: BranchPhone): Phone {
+private fun parsePhone(text: String, which: BranchPhone, stored: String?): Phone {
     val typed = text.trim()
     if (typed.isEmpty()) return if (which == BranchPhone.Whatsapp) Phone.Bad else Phone.Number(null)
-    return normalizePhone(typed)?.let { Phone.Number(it) } ?: Phone.Bad
+    return readPhoneField(typed, stored)?.let { Phone.Number(it) } ?: Phone.Bad
 }
 
 /** Whether the typed phone says what the branch already has (so an unchanged field is not a change). */
 private fun phoneUnchanged(text: String, stored: String?): Boolean =
-    if (text.isBlank()) stored == null else normalizePhone(text.trim()) == stored
+    if (text.isBlank()) stored == null else readPhoneField(text.trim(), stored) == stored
 
 private fun addressOk(text: String) = text.trim().length in 1..ADDRESS_MAX
 
@@ -186,8 +187,8 @@ class BranchInfoEditModel(
     private fun draftOf(info: BranchInfo, background: PictureSlot = PictureSlot.Keep) = BranchDraft(
         addressHe = info.address_he,
         addressEn = info.address_en,
-        service = info.phone(BranchPhone.Service).orEmpty(),
-        whatsapp = info.phone(BranchPhone.Whatsapp).orEmpty(),
+        service = info.phone(BranchPhone.Service)?.let(::phoneForEditing).orEmpty(),
+        whatsapp = info.phone(BranchPhone.Whatsapp)?.let(::phoneForEditing).orEmpty(),
         background = background,
     )
 
@@ -339,7 +340,7 @@ class BranchInfoEditModel(
         val s = _state.value
         val info = s.info ?: return null
         if (!s.addressesOk()) return null
-        val parsed = BranchPhone.entries.associateWith { parsePhone(s.draft.phone(it), it) }
+        val parsed = BranchPhone.entries.associateWith { parsePhone(s.draft.phone(it), it, info.phone(it)) }
         val bad = parsed.filterValues { it is Phone.Bad }.keys
         if (bad.isNotEmpty()) {
             _state.update { it.copy(invalidPhones = bad, focusTick = it.focusTick + 1) }

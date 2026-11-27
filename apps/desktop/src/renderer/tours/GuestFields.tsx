@@ -1,11 +1,11 @@
 import { useEffect, useRef, type Ref } from 'react';
 import { useT } from '../app/Providers';
-import { normalizePhone } from '../auth/support';
+import { PhoneField } from '../ui/PhoneField';
 import { TextField } from '../ui/TextField';
 
 /**
- * The guest's name and phone (D382: nothing else is recorded). The phone is a left-to-right tel field that becomes
- * E.164 when it leaves the field; what was typed stays beside the inline error when it is not a number.
+ * The guest's name and phone (D382: nothing else is recorded). The phone is a left-to-right tel field that shows its
+ * dashes as it is typed and stays as typed when it leaves the field (D527); a number that is not one keeps its inline error.
  */
 export function GuestFields({
   name,
@@ -42,21 +42,15 @@ export function GuestFields({
         data-tour-name=""
         onChange={(e) => onName(e.target.value)}
       />
-      <TextField
+      <PhoneField
         ref={phoneRef}
         label={t('tours.guestPhone')}
         required
-        type="tel"
-        dir="ltr"
         inputMode="tel"
         autoComplete="off"
         value={phone}
         {...(phoneError ? { error: t('tours.phoneInvalid') } : {})}
-        onChange={(e) => onPhone(e.target.value)}
-        onBlur={() => {
-          const e164 = normalizePhone(phone.trim());
-          if (e164) onPhone(e164);
-        }}
+        onValueChange={onPhone}
       />
     </>
   );

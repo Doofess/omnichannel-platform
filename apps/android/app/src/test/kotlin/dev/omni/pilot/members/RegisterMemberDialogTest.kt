@@ -56,7 +56,7 @@ class RegisterMemberDialogTest {
         assertFalse(exists("birth-picker"))
         assertTrue(exists("register-dialog"))
         assertFalse(dismissed)
-        assertEquals("0501234567", rule.onNodeWithTag("register-phone").editableText())
+        assertEquals("050-123-4567", rule.onNodeWithTag("register-phone").editableText())
     }
 
     @Test fun `Cancel closes only the picker`() {
@@ -66,7 +66,7 @@ class RegisterMemberDialogTest {
         assertFalse(exists("birth-picker"))
         assertTrue(exists("register-dialog"))
         assertFalse(dismissed)
-        assertEquals("0501234567", rule.onNodeWithTag("register-phone").editableText())
+        assertEquals("050-123-4567", rule.onNodeWithTag("register-phone").editableText())
     }
 
     @Test fun `the register window stars the phone and the client number, and not the email`() {

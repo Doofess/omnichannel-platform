@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.JoinedSource
@@ -54,6 +53,7 @@ import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.ui.OmniPhoneField
 import kotlinx.coroutines.launch
 
 /**
@@ -206,7 +206,7 @@ private fun EditWindow(vm: TourDetailViewModel, form: TourEditForm) {
             form.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("tour-edit-error")) }
             if (form.guest) {
                 OmniTextField(form.name, onValueChange = vm::setEditName, label = str(K.TOURS_GUEST_NAME), error = if (form.nameMissing) str(K.DETAILS_REQUIRED) else null, maxLength = TOUR_NAME_MAX, modifier = Modifier.testTag("tour-edit-name"), required = true)
-                OmniTextField(form.phone, onValueChange = vm::setEditPhone, label = str(K.TOURS_GUEST_PHONE), keyboard = KeyboardType.Phone, ltr = true, error = form.phoneError?.let { resolveError(it, ctx) }, modifier = Modifier.testTag("tour-edit-phone"), required = true)
+                OmniPhoneField(form.phone, onValueChange = vm::setEditPhone, label = str(K.TOURS_GUEST_PHONE), error = form.phoneError?.let { resolveError(it, ctx) }, modifier = Modifier.testTag("tour-edit-phone"), required = true)
             }
             if (form.moves) {
                 TourTimeFields(slot = form.slot, onDay = vm::editDay, onStep = vm::editStep, onNow = { vm.editNow() }, tag = "tour-edit")

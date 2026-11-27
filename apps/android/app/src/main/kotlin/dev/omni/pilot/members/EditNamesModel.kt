@@ -23,7 +23,7 @@ import dev.omni.pilot.api.updateStaffNames
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.onboarding.errorRef
-import dev.omni.pilot.onboarding.normalizePhone
+import dev.omni.pilot.onboarding.readPhoneField
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.AddressDraft
@@ -37,9 +37,9 @@ import dev.omni.pilot.ui.addressErrors
 import dev.omni.pilot.ui.birthDateFromIso
 import dev.omni.pilot.ui.birthDateToIso
 import dev.omni.pilot.ui.checkNames
-import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.toDraft
 import dev.omni.pilot.ui.toValues
+import dev.omni.pilot.ui.phoneForEditing
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -192,7 +192,7 @@ class EditNamesModel(
         nameHe = p?.nameHe.orEmpty(), nameEn = p?.nameEn.orEmpty(), gender = p?.gender?.takeIf { it in PersonDetails.GENDERS },
         birthDate = birthDateFromIso(p?.birthDate), startedOnText = birthDateFromIso(p?.startedOn), startedOn = p?.startedOn,
         email = if (contact) p?.email.orEmpty() else "", address = if (contact) p?.homeAddress.toDraft(lang) else AddressDraft.Empty,
-        phone = if (phoneEditable) p?.phone?.let(::formatPhone).orEmpty() else "",
+        phone = if (phoneEditable) p?.phone?.let(::phoneForEditing).orEmpty() else "",
     )
 
     private val followLock = Any()
@@ -446,7 +446,7 @@ class EditNamesModel(
 
         // The number is compared as E.164: the same number typed with spaces, dashes or as 05X is not a change; one that is not a number is.
         val phoneTyped = s.phone.trim()
-        val phoneE164 = if (phoneTyped.isEmpty()) null else normalizePhone(phoneTyped)
+        val phoneE164 = if (phoneTyped.isEmpty()) null else readPhoneField(phoneTyped, current.phone)
         val phoneChanged = phoneEditable && (if (phoneTyped.isEmpty()) !current.phone.isNullOrEmpty() else phoneE164 == null || phoneE164 != current.phone)
 
         val dirty get() = namesChanged || genderChanged || birthChanged || startedChanged || emailChanged || addressChanged || phoneChanged
