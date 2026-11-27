@@ -79,7 +79,7 @@ export type Brand = 'gymbro' | 'golds';
 export const brandTokens: Record<Brand, Record<ThemeName, ThemeColors>> = {
   golds: tokens,
   gymbro: {
-    light: { ...tokens.light, accent: '#111111', onAccent: '#FFFFFF', accentSoft: '#E4E4E1', onAccentSoft: '#111111' },
-    dark: { ...tokens.dark, accent: '#F5F5F5', onAccent: '#111111', accentSoft: '#454545', onAccentSoft: '#F5F5F5' },
+    light: { ...tokens.light, accent: '#111111', onAccent: '#FFFFFF', accentSoft: '#CCCCC8', onAccentSoft: '#111111' },
+    dark: { ...tokens.dark, accent: '#F5F5F5', onAccent: '#111111', accentSoft: '#575757', onAccentSoft: '#F5F5F5' },
   },
 };

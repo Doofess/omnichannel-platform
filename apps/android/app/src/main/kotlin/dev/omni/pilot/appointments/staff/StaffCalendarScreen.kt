@@ -200,6 +200,8 @@ private fun DayBody(
             prevLabel = str(K.APPOINTMENTS_PREV_WEEK), nextLabel = str(K.APPOINTMENTS_NEXT_WEEK),
             onShow = { start -> scope.launch { vm.select(carryInto(selected, start, ChronoUnit.WEEKS)) } },
             testTag = "strip-pager",
+            // The strip of day cards keeps the page margins; only the timeline under it runs edge to edge (D533).
+            modifier = Modifier.padding(horizontal = 16.dp),
         ) { start -> WeekStrip(JerusalemTime.weekOf(start), selected, onSelect = { d -> scope.launch { vm.select(d) } }) }
         PeriodPager(
             period = selected, unit = ChronoUnit.DAYS, vertical = false,

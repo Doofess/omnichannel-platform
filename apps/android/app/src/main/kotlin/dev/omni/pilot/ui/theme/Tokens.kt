@@ -46,8 +46,8 @@ object Tokens {
     )
 
     /** The GymBro default (D452): today's tokens with a black (dark: near-white) accent in place of yellow, and grey soft-tone buttons (D533). */
-    val gymbroLight = light.copy(accent = Color(0xFF111111), onAccent = Color(0xFFFFFFFF), accentSoft = Color(0xFFE4E4E1), onAccentSoft = Color(0xFF111111))
-    val gymbroDark = dark.copy(accent = Color(0xFFF5F5F5), onAccent = Color(0xFF111111), accentSoft = Color(0xFF454545), onAccentSoft = Color(0xFFF5F5F5))
+    val gymbroLight = light.copy(accent = Color(0xFF111111), onAccent = Color(0xFFFFFFFF), accentSoft = Color(0xFFCCCCC8), onAccentSoft = Color(0xFF111111))
+    val gymbroDark = dark.copy(accent = Color(0xFFF5F5F5), onAccent = Color(0xFF111111), accentSoft = Color(0xFF575757), onAccentSoft = Color(0xFFF5F5F5))
 }
 
 fun Tokens.colors(brand: Brand, dark: Boolean): OmniColors = when (brand) {

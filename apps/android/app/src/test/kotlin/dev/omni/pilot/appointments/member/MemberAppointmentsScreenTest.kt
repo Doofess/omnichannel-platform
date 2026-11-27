@@ -268,4 +268,14 @@ class MemberAppointmentsScreenTest {
         assertEquals(400f, b.right.value, 0.5f)
         assertEquals(16f, rule.onNodeWithTag("calendar-view-menu").getBoundsInRoot().left.value, 0.5f)
     }
+
+    @Test fun `the member's Day view keeps its week strip inside the page margins`() {
+        show()
+        rule.waitUntil(5_000) { exists("calendar-view-menu") }
+        pick("day")
+        rule.waitUntil(5_000) { exists("strip-pager") }
+        val b = rule.onNodeWithTag("strip-pager").getBoundsInRoot()
+        assertEquals(16f, b.left.value, 0.5f)
+        assertEquals(384f, b.right.value, 0.5f)
+    }
 }

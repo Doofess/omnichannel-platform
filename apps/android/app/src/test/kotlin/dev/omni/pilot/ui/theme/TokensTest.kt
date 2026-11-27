@@ -54,8 +54,8 @@ class TokensTest {
     @Test fun `the soft tone of the buttons mirrors client-core (D533)`() {
         assertEquals(Color(0xFFFFE48A), Tokens.light.accentSoft); assertEquals(Color(0xFF111111), Tokens.light.onAccentSoft)
         assertEquals(Color(0xFF4A3D00), Tokens.dark.accentSoft); assertEquals(Color(0xFFFFE48A), Tokens.dark.onAccentSoft)
-        assertEquals(Color(0xFFE4E4E1), Tokens.gymbroLight.accentSoft); assertEquals(Color(0xFF111111), Tokens.gymbroLight.onAccentSoft)
-        assertEquals(Color(0xFF454545), Tokens.gymbroDark.accentSoft); assertEquals(Color(0xFFF5F5F5), Tokens.gymbroDark.onAccentSoft)
+        assertEquals(Color(0xFFCCCCC8), Tokens.gymbroLight.accentSoft); assertEquals(Color(0xFF111111), Tokens.gymbroLight.onAccentSoft)
+        assertEquals(Color(0xFF575757), Tokens.gymbroDark.accentSoft); assertEquals(Color(0xFFF5F5F5), Tokens.gymbroDark.onAccentSoft)
     }
 
     @Test fun `the GymBro tokens change only the accent pair and the soft pair`() {

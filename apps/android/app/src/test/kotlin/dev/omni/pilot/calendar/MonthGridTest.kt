@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -43,6 +44,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h900dp")
@@ -258,6 +260,16 @@ class MonthGridTest {
         assertEquals("◆ Noa", lineText("t"))
     }
 
+    @Test fun `with first names a no-break space ends the first name, as in the Week view's tour block`() {
+        show(
+            listOf(appt("a", "2026-10-14", 7, member = "Dana\u00A0Levi")),
+            tours = listOf(tour("t", "2026-10-14", 8, guest = "Noa\u00A0Cohen" to "+972501112222")),
+            label = MonthLabel.FirstName,
+        )
+        assertEquals("Dana", lineText("a"))
+        assertEquals("\u25C6 Noa", lineText("t"))
+    }
+
     @Test fun `with first names a tour whose guest was erased reads its start time`() {
         show(tours = listOf(tour("t", "2026-10-14", 8, guest = null)), label = MonthLabel.FirstName)
         assertEquals("11:00", lineText("t"))
@@ -298,5 +310,19 @@ class MonthGridTest {
         show(items("2026-10-25") + items("2026-10-31"), height = 28 + 5 * 100, endReserve = DpSize(72.dp, 72.dp))
         rule.onNodeWithTag("month-more-2026-10-31", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("month-more-2026-10-25", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    // Real text measurement: the legacy graphics this class runs in measure "31" 2 dp wide.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun `the plus-N of the corner cell stays clear of the floating button, even when no line fits above it`() {
+        // Five 100 dp weeks: the button spans 16 to 72 dp up from the grid's bottom and in from its end (the left in Hebrew),
+        // which leaves the end cell of the last week no room for a line above it.
+        show((1..3).map { appt("2026-10-31-$it", "2026-10-31", 4 + it) }, height = 28 + 5 * 100, endReserve = DpSize(72.dp, 72.dp))
+        val grid = rule.onNodeWithTag("month-grid").getBoundsInRoot()
+        val more = rule.onNodeWithTag("month-more-2026-10-31", useUnmergedTree = true).getBoundsInRoot()
+        val clear = more.bottom <= grid.bottom - 72.dp || more.top >= grid.bottom - 16.dp ||
+            more.left >= grid.left + 72.dp || more.right <= grid.left + 16.dp
+        assertTrue("+N at $more, the button at ${grid.left + 16.dp}..${grid.left + 72.dp} x ${grid.bottom - 72.dp}..${grid.bottom - 16.dp}", clear)
+        rule.onNodeWithText("+3", useUnmergedTree = true).assertExists()
     }
 }

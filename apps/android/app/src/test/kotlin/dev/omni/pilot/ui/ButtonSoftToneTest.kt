@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.setOmni
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.ui.theme.Tokens
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -71,13 +72,21 @@ class ButtonSoftToneTest {
         assertTrue("share $s", s > 0.4f)
     }
 
-    @Test fun `a disabled primary button keeps the disabled fill`() {
-        var soft = Color.Unspecified
+    @Test fun `a disabled primary button keeps the disabled fill, clearly apart from the soft tone in all four themes`() {
+        val themes = listOf(Tokens.light, Tokens.dark, Tokens.gymbroLight, Tokens.gymbroDark)
         rule.setOmni(Lang.he) {
-            soft = LocalOmniColors.current.accentSoft
-            OmniButton("Save", onClick = {}, enabled = false, modifier = Modifier.testTag("d"))
+            androidx.compose.foundation.layout.Column {
+                themes.forEachIndexed { i, palette ->
+                    androidx.compose.runtime.CompositionLocalProvider(LocalOmniColors provides palette) {
+                        OmniButton("Save", onClick = {}, enabled = false, modifier = Modifier.testTag("d$i"))
+                    }
+                }
+            }
         }
         rule.waitForIdle()
-        assertTrue(share(rule.onNodeWithTag("d").captureToImage().asAndroidBitmap(), soft.toArgb()) < 0.05f)
+        themes.forEachIndexed { i, palette ->
+            val s = share(rule.onNodeWithTag("d$i").captureToImage().asAndroidBitmap(), palette.accentSoft.toArgb())
+            assertTrue("theme $i: share $s", s < 0.05f)
+        }
     }
 }

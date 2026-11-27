@@ -408,6 +408,12 @@ class StaffCalendarScreenTest {
         assertEquals(0f to 400f, edges("day-pager"))
     }
 
+    @Test fun `the Day view's week strip keeps the page margins`() {
+        showGrids(CalendarView.day)
+        rule.waitUntil(5_000) { exists("day-timeline") }
+        assertEquals(16f to 384f, edges("strip-pager"))
+    }
+
     @Test fun `the top row keeps its 16 dp margins`() {
         showGrids(CalendarView.week)
         rule.waitUntil(5_000) { exists("week-grid") }

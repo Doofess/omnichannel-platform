@@ -46,6 +46,7 @@ import dev.omni.pilot.api.model.Tour
 import dev.omni.pilot.appointments.blockLook
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.tours.guestFirstName
 import dev.omni.pilot.tours.tourSwatch
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.theme.Palette
@@ -101,6 +102,15 @@ enum class MonthLabel { Time, FirstName }
 private class MonthItem(val id: String, val startsAt: String, val appt: Appointment?, val tour: Tour?)
 
 private val LtrStyle = TextStyle(textDirection = TextDirection.Ltr)
+
+/** The muted "+N" of the items a month cell has no room for. */
+@Composable
+private fun MoreCount(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, modifier, color = LocalOmniColors.current.muted, fontSize = 11.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold,
+        maxLines = 1, softWrap = false, style = LtrStyle,
+    )
+}
 
 private val LETTERS_HEIGHT = 28.dp
 private val MIN_WEEK = 64.dp
@@ -191,8 +201,18 @@ fun MonthGrid(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(CHIP_GAP),
                         ) {
-                            MonthDayNumber(d, isToday, inMonth)
-                            if (items.isNotEmpty()) {
+                            // No line fits (the end cell of a short last week, under the floating button): the count joins the day number on
+                            // the start side, away from the button, instead of being drawn under it.
+                            val countByNumber = items.isNotEmpty() && lines == 0
+                            if (countByNumber) {
+                                Box(Modifier.fillMaxWidth().height(number)) {
+                                    Box(Modifier.align(Alignment.Center)) { MonthDayNumber(d, isToday, inMonth) }
+                                    MoreCount("+${items.size}", Modifier.align(Alignment.CenterStart).padding(start = 2.dp).testTag("month-more-$d"))
+                                }
+                            } else {
+                                MonthDayNumber(d, isToday, inMonth)
+                            }
+                            if (items.isNotEmpty() && !countByNumber) {
                                 val overflow = items.size > lines
                                 val shown = if (overflow) (lines - 1).coerceAtLeast(0) else items.size
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
@@ -202,12 +222,7 @@ fun MonthGrid(
                                             Modifier.fillMaxWidth().height(chipHeight).testTag("month-more-$d"),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Text(
-                                                "+${items.size - shown}",
-                                                color = c.muted, fontSize = 11.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold,
-                                                textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
-                                                style = LtrStyle.copy(textAlign = TextAlign.Center),
-                                            )
+                                            MoreCount("+${items.size - shown}")
                                         }
                                     }
                                 }
@@ -261,10 +276,11 @@ private fun MonthChip(item: MonthItem, height: Dp, label: MonthLabel) {
 }
 
 /** The first whitespace-separated word of [name], or null when it has none. */
-private fun firstWord(name: String?): String? = name?.trim()?.split(Regex("[ \t]+"))?.firstOrNull()?.takeIf { it.isNotEmpty() }
+// Cut at the first whitespace of any kind (a no-break space too), as `Tour.guestFirstName` and the Windows app cut a name.
+private fun firstWord(name: String?): String? = name?.trim()?.takeWhile { !it.isWhitespace() }?.takeIf { it.isNotEmpty() }
 
 /** A month line's name: the member's first name ("+" after it for a couples session), "◆ " and the guest's first name for a tour; null when there is none (no name, or a guest erased by D398). */
 private fun firstName(item: MonthItem): String? {
     item.appt?.let { a -> return firstWord(a.member.display_name)?.let { if (a.partner_member_id != null) "$it+" else it } }
-    return firstWord(item.tour?.guest?.name)?.let { "◆ $it" }
+    return item.tour?.guestFirstName()?.let { "◆ $it" }
 }
