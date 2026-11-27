@@ -643,7 +643,8 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                 onClose = { shellScope.launch { drawer.close() } },
             )
         },
-        gesturesEnabled = false,
+        // Gestures only while the menu is open: a tap on the dimmed page or a drag closes it, and no edge swipe opens it.
+        gesturesEnabled = menuOpen,
         drawerState = drawer,
     ) {
     Scaffold(

@@ -8659,3 +8659,29 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 3 of PR #217: a tap beside the phone menu closes it; a Windows Load more never lands after a reload
+
+**Changed**
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt` (the drawer's gestures are on only while the menu is open, so a tap on the dimmed page or a drag closes it, and still no edge swipe opens it).
+- Windows app: `apps/desktop/src/renderer/activity/ActivityPage.tsx` (a counter bumped when a read of the list applies its rows; a Load more answer that lands after one was applied is dropped, also when that reload began before the click).
+- Tests: phone `SideMenuTest` (a tap on the dimmed page and a swipe from the start edge, both on a 411 dp screen, since Robolectric's default 320 dp leaves no page beside the 360 dp menu); Windows `activity.test.tsx`.
+- Docs: `FRONTEND_PLAN.md` "Phone navigation" (how the menu closes; the reload line, stale since round 1), `DECISIONS.md` note "Phone navigation (S26, S35)" ruling 3.
+
+**Decisions**
+- Review of PR #217 at head ef8b132d (`/code-review high`), 4 findings: 2 fixed, 2 not changed (repeats of round 2's count and Home-card findings, same reasons). After a third round with changes, the review procedure asks the user: answer 2026-11-27, through AskUserQuestion, "Fix both, review again (Recommended)".
+- Not paired: the menu only exists on the phone; the Load more race only on Windows.
+
+**Verification**
+- Fail-first: `SideMenuTest` "a tap on the dimmed page beside the menu closes it" timed out waiting for the menu to close with gestures off (it passed with them on, and with them on only while open); "a swipe in from the start edge does not open the menu" failed with gestures always on; `activity.test.tsx` "a Load more clicked while a plain reload is out, answered after the reload lands, is dropped" (`expected [ 'n', 'a', 'b', 'old' ] to deeply equal [ 'n', 'a', 'b' ]`).
+- After the fixes: `pnpm typecheck` ok; `pnpm test:desktop` 2116 passed; `scripts/android-gate.sh` 3272 passed with drift, Kotlin models, strings and calendar vectors ok. The db, API and domain suites were not run again (nothing under `apps/api`, `packages` or `supabase` changed).
+- Nothing was run in a live app or an emulator; the hand check covers the tap beside the menu.
+
+**Open questions**
+- For the user to confirm: the rulings of this PR's entries above, and issue #213.
+
+**Next action**
+- Review the new head of PR #217, then merge it; then slice 2 continues with S18.
+
+**Commit or PR**
+- Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.

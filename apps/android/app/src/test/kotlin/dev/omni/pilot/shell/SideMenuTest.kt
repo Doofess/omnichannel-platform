@@ -1,15 +1,19 @@
 package dev.omni.pilot.shell
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.branch.BranchFixtures
@@ -32,6 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The bar of three and the side menu (S26, S35, D528). */
 @RunWith(RobolectricTestRunner::class)
@@ -136,6 +141,27 @@ class SideMenuTest {
         rule.waitUntil(5_000) { !exists("shell-menu") }
         rule.onNodeWithTag("tab-appointments").assertIsSelected()
         assertTrue("not back on Home", !exists("home"))
+    }
+
+    // A phone wide enough (411 dp) to leave a strip of the page beside the 360 dp menu.
+    @Config(qualifiers = "w411dp-h891dp")
+    @Test fun `a tap on the dimmed page beside the menu closes it`() {
+        shell("he", meJson(admission = "admitted"))
+        openMenu()
+        rule.waitForIdle()
+        // Hebrew: the menu is on the right, so the far left is the dimmed page.
+        rule.onNodeWithTag("tabs-root").performTouchInput { click(Offset(8f, centerY)) }
+        rule.waitUntil(5_000) { !exists("shell-menu") }
+        assertTrue("still on Home", exists("home"))
+    }
+
+    @Config(qualifiers = "w411dp-h891dp")
+    @Test fun `a swipe in from the start edge does not open the menu`() {
+        shell("he", meJson(admission = "admitted"))
+        // Hebrew: the start edge is on the right, so the swipe runs from the right edge to the left.
+        rule.onNodeWithTag("tabs-root").performTouchInput { swipeLeft(startX = right - 1f, endX = centerX) }
+        rule.waitForIdle()
+        assertTrue(!exists("shell-menu"))
     }
 
     @Test fun `the close button closes the menu and is spoken as Close menu`() {

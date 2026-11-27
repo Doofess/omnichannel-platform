@@ -96,6 +96,9 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
   const generation = useRef(0);
   const itemsHeld = useRef<ActivityItem[]>([]);
   itemsHeld.current = items;
+  // Bumped each time a read of the list (fresh or plain) applies its rows and cursor: a Load more answer that lands after one
+  // was applied no longer follows the list, however early that read began.
+  const applied = useRef(0);
 
   /**
    * Reads the list. A fresh list (a new branch, role or chip) reads one page of 30 and replaces what is held. A plain reload
@@ -128,6 +131,7 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
       if (r.ok) {
         setItems([...new Map(rows.map((i) => [keyOf(i), i] as const)).values()]);
         setCursor(next);
+        applied.current += 1;
       }
       setLoaded(true);
     },
@@ -210,13 +214,13 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
   const more = async () => {
     if (!cursor) return;
     const mine = generation.current;
-    const read = latest.current;
+    const seen = applied.current;
     setLoadingMore(true);
     const r = await fetchActivity(branchId, role, filter, cursor);
     if (mine !== generation.current) return;
     setLoadingMore(false);
-    // A plain reload that began meanwhile sets the list and the cursor: this older page no longer follows them.
-    if (read !== latest.current) return;
+    // A reload that landed meanwhile set the list and the cursor: this older page no longer follows them.
+    if (seen !== applied.current) return;
     setFailure(failureOf(r));
     if (!r.ok) return;
     setItems((list) => {

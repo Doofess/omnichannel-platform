@@ -1077,7 +1077,7 @@ Consequences (Claude analysis, not user decisions): D118 + D119 put real member 
 - Phone navigation (S26, S35; D528; 2026-11-27; plan `docs/superpowers/plans/2026-11-27-activity-and-side-menu.md`; the research is `docs/research/SLICE_2_UX_RESEARCH.md` sections S26 and S35). Claude's rulings, to confirm:
   1. The menu button is a round glass button with the List icon in the text colour, not yellow, because yellow stays on actions. It has no visible label, as in S01's answer; screen readers hear "Open menu" (פתיחת תפריט).
   2. The menu shows the photo, name and acting role, then Branch and Settings. The role switch stays in Settings (D426); S18's customer-service link joins the menu later.
-  3. Back closes an open menu before anything else. Choosing the destination already shown returns it to its first screen (D283).
+  3. Back closes an open menu before anything else. Choosing the destination already shown returns it to its first screen (D283). A tap on the dimmed page or a drag also closes it; only the button opens it (PR #217 review).
   4. Members get the same three tabs; their Activity shows only notices.
 - New appointment (S22; D530; 2026-11-27; plan `docs/superpowers/plans/2026-11-27-activity-and-side-menu.md`; the research is `docs/research/SLICE_2_UX_RESEARCH.md` section S22). Claude's rulings, to confirm:
   1. Staff's card says "New appointment" (תור חדש, the words of the Windows calendar's button). A member's card says "Book with {trainer}", because a member books only one kind.
