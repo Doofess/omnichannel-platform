@@ -171,6 +171,7 @@ import {
   UpdateStaffDetailsBody,
 } from '../staff.js';
 import { Device, DeviceRegistered, DeviceRevoked, RegisterDeviceBody, RevokeDeviceBody } from '../devices.js';
+import { ActivityCount, ActivityItem, ActivityQuery } from '../activity.js';
 import { SetColourBodySchema as SetColourBody } from '../colours.js';
 import { HomeAddress, Localities, Locality } from '../localities.js';
 
@@ -331,6 +332,8 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   Device,
   Notification,
   NotificationRead,
+  ActivityItem,
+  ActivityCount,
   Operation,
   Appointment: AppointmentDocument,
   AppointmentColour,
@@ -716,6 +719,25 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     response: { kind: 'one', schema: NotificationRead },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/me/activity',
+    operationId: 'activity',
+    summary: "The Activity feed of one branch: the reader's notices and the credit requests the acting role may see, newest first; a notice about a visible request is folded into that request's row",
+    ...branchRead,
+    pathParams: ['branch_id'],
+    query: ActivityQuery,
+    response: { kind: 'list', schema: ActivityItem },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/me/activity/count',
+    operationId: 'activityCount',
+    summary: 'How many Activity rows need the acting role (unread, or an open request it may decide), at most 100',
+    ...branchRead,
+    pathParams: ['branch_id'],
+    response: { kind: 'one', schema: ActivityCount },
   },
   {
     method: 'GET',

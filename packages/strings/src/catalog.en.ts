@@ -781,6 +781,17 @@ export const en = {
   'tabs.comingSoon': 'This screen arrives in a later update.',
   'inbox.notificationsOff': "Notifications are off for this app. Turn them on in the phone's settings to get reminders; the inbox still shows everything.",
 
+  // Activity (S17, S34, D529)
+  'tabs.activity': 'Activity',
+  'activity.title': 'Activity',
+  'activity.filterAll': 'All',
+  'activity.filterUnread': 'Unread',
+  'activity.empty': 'Nothing here yet.',
+  'activity.emptyUnread': 'Nothing unread.',
+  'activity.emptyRequests': 'No requests yet.',
+  'activity.dayToday': 'Today',
+  'activity.dayYesterday': 'Yesterday',
+
   // Credit requests and free workouts (plan 34)
   'requests.title': 'Requests',
   'requests.openCount': '{n} open',

@@ -19,6 +19,7 @@ import { deskSignInRoutes } from './routes/desk-sign-in.js';
 import { deskStaffRoutes } from './routes/desk-verification.js';
 import { desktopAuthRoutes } from './routes/desktop-auth.js';
 import { deviceRoutes } from './routes/devices.js';
+import { activityRoutes } from './routes/activity.js';
 import { inboxRoutes } from './routes/inbox.js';
 import { importRoutes } from './routes/imports.js';
 import { coupleRoutes } from './routes/couples.js';
@@ -150,6 +151,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', passkeyRoutes(deps));
   app.route('/api/v1', deviceRoutes(deps));
   app.route('/api/v1', inboxRoutes(deps));
+  app.route('/api/v1', activityRoutes(deps));
   app.route('/api/v1', importRoutes(deps));
   app.route('/api/v1', deskStaffRoutes(deps));
   // before the read routes: /appointments/outside-branch-hours must not be taken for /appointments/:id
