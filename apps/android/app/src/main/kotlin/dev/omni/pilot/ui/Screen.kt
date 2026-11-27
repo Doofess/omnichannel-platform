@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import dev.omni.pilot.shell.LocalOpenMenu
+import dev.omni.pilot.shell.MenuButton
 import dev.omni.pilot.ui.glass.GlassTopBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.glass.TopBarHeight
@@ -168,7 +170,14 @@ private fun ScreenFrame(
             }
         }
         if (title != null) {
-            CompositionLocalProvider(LocalHazeState provides haze) { GlassTopBar(title, Modifier.align(Alignment.TopCenter), icon) }
+            // A tab's root screen gets the side menu's button at the start of its title bar (S35); other pages have none.
+            val openMenu = LocalOpenMenu.current
+            CompositionLocalProvider(LocalHazeState provides haze) {
+                GlassTopBar(
+                    title, Modifier.align(Alignment.TopCenter), icon,
+                    navigationIcon = if (openMenu != null) ({ MenuButton(openMenu) }) else null,
+                )
+            }
         }
     }
 }

@@ -8575,3 +8575,139 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `worktree-s17-activity`; the commit that carries this text; the pull request is opened from this branch.
+
+## November 27, 2026 — Claude — The phone's bar is Home, Appointments and Activity with a side menu; New tour becomes New appointment (S26, S35, S22; D528, D530)
+
+**Changed**
+- Phone app, under `apps/android/app/src/main/kotlin/dev/omni/pilot/`: new `shell/SideMenu.kt` (the drawer sheet from the start edge, its header with the photo, the name and the role line, and the Branch and Settings items) and `shell/MenuButton.kt` (a glass button in the text colour with the List icon, spoken "Open menu"); `shell/Tabs.kt` (the bar loops over Home, Appointments and Activity; Branch and Settings keep their stacks and open from the menu; Back closes the menu first; the shell collects `RequestChanges` and reads the Activity count again; Home's card opens the booking form or self-booking on top of Home, and a save from there shows the new appointment in Appointments); `ui/Screen.kt` and `calendar/CalendarTopBar.kt` (the menu button at the start of each tab root's title bar); `ui/AppIcons.kt` (`List`); `activity/ActivityModel.kt` (a plain reload keeps the pages already loaded); `home/HomeViewModel.kt` and `HomeScreen.kt` (New tour becomes New appointment, or "Book with {trainer}" for a member); `appointments/staff/ProviderPicker.kt` (`canBookTypes`, `canBookSomewhere`, shared with `StaffCalendarViewModel.kt`); `appointments/member/MemberAppointmentsViewModel.kt` (`Member.bookingTrainerName()`, shared with `MemberAppointmentsScreen.kt`); `appointments/staff/BookingScreen.kt` and `member/SelfBookingScreen.kt` (an optional `onBooked`).
+- Windows app: `apps/desktop/src/renderer/desk/DeskPage.tsx` (one New appointment button opening the booking form, Tour last in the type list for a receptionist or manager; New tour removed); `src/renderer/ui/icons.ts` (`List`, paired with the phone's icon set).
+- Strings: `shell.menu.open` and `shell.menu.close` in both catalogs; `Generated.kt` regenerated.
+- Tests: phone new `shell/SideMenuTest.kt` and `testing/MenuHelpers.kt` (`openMenuTab`), updated `ActivityModelTest`, `HomeScreenTest`, `TabStackNavigationTest`, `AppRootTest`, `AppointmentsNavigationTest`, `SettingsScreenTest` and `AppIconsTest`; Windows `desk.test.tsx`, `tours/tours.test.tsx`, `appointments/feedback.test.tsx` and `ui/titleIcon.test.tsx`.
+- Docs: `DECISIONS.md` (rows D528 and D530 marked built), `FRONTEND_PLAN.md` (the lines "Phone navigation" and "New appointment"; the old Tabs line marked as before D528), `STATUS.md`, the slice file rows S22, S26 and S35, and the plan's "Changed during execution".
+
+**Decisions**
+- User answers, 2026-11-27, through AskUserQuestion, recorded in rows D528 and D530 (see the previous entry): "Bar of 3 + side menu (Recommended)", "Follow the language (Recommended)", "Everyone who can book (Recommended)". For the third review round of PR #216: "Merge now, fix in part B (Recommended)", so the two phone items it found are built here.
+- Claude's rulings, to confirm: the notes "Phone navigation (S26, S35)" and "New appointment (S22)" in `DECISIONS.md`, and the plan's execution notes for part B: the menu button only on tab roots and no edge swipe; the staff header photo read while the menu is open; "Book with {trainer}" under the Book button's condition, with no sessions-left check; staff's "can book" on Home as "some provider kind has a bookable type"; only a form opened from Home lands on the new appointment.
+- Paired (D431): the List icon, and New appointment on Home and on the Windows desk. Not paired, because Windows has no bottom bar: the bar of three and the side menu (Windows keeps its sidebar).
+
+**Verification**
+- Fail-first, by the workers' reports: phone `SideMenuTest` 10 of 10 failed, `ActivityModelTest` 2 of 11 (the kept pages and the microsecond tie), `TabStackNavigationTest` 1 of 1 (a decision while Activity is not shown), then for New appointment `HomeScreenTest` 4 of 38 and `TabStackNavigationTest` 5 of 44; Windows `titleIcon.test.tsx` (`expected [...] to have a length of 52 but got 51`), `desk.test.tsx` (`expected [] to have a length of 1 but got +0`) and `tours.test.tsx` (`New appointment not found`).
+- The main session after each task: `scripts/android-gate.sh` 3254 passed with `pnpm test:desktop` 2109 passed (Task 5 and the Windows desk), then `scripts/android-gate.sh` passed again on the New appointment commit.
+- On the three code commits of this branch with these docs in the working tree (all but this entry), after `npx supabase db reset`, `GATE_ANDROID=1 bash scripts/gate.sh`, exit 0:
+typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped, `pnpm test:desktop` 2109 passed, hooks 241 with 0 failed, and `scripts/android-gate.sh` 3259 passed with drift, Kotlin models, strings and calendar vectors ok.
+- Robolectric and jsdom do not judge the look or the gestures: the drawer's slide from the right in Hebrew and the left in English, the menu button's glass, the header photo, and New appointment on Home go to the hand check.
+- Nothing was run in a live app or an emulator, and nothing was deployed (slice 2 has one hand check when the file is done).
+
+**Open questions**
+- For the user to confirm: the rulings above, and the earlier lists (S17/S34, S16, S28, S15/S29, D522/D523), and issue #213.
+- For the hand check: the bar of three and Appointments in the middle in both languages; the menu button on each tab root, the menu from the right in Hebrew, Back closing it, Branch and Settings; the Activity count after deciding a request and going to Home; New appointment on Home as a receptionist (Tour last in the list), a trainer and a member ("Book with {trainer}"); the Windows desk's New appointment.
+
+**Next action**
+- Slice 2: S18 (customer-service link, which goes into the side menu), S19, S21, S24, S31-S33 and S36 (S25 held), queued D508 and the first/last name split, then one hand check of the whole file.
+
+**Commit or PR**
+- Branch `worktree-s35-side-menu`; the commit that carries this text; the pull request is opened from this branch.
+
+## November 27, 2026 — Claude — Review round 1 of PR #217: Activity reloads re-read the loaded depth; a booking from a member page goes back to it; Back closes the menu first
+
+**Changed**
+- Phone app, under `apps/android/app/src/main/kotlin/dev/omni/pilot/`: `activity/ActivityModel.kt` (a plain reload re-reads the list as deep as it was loaded and replaces it, instead of merging page 1 with held rows); `shell/Tabs.kt` (`openedFromHome`: only a booking form or self-booking sitting right on Home's page shows the saved appointment in Appointments, any other opener gets Back; the menu's Back handler is composed only while the menu is open); `home/HomeViewModel.kt` (a role that books tours gets New appointment; the booking card is read beside the next appointment and a failed read keeps the card shown); `ui/AppIcons.kt` (a spacing slip).
+- Windows app: `apps/desktop/src/renderer/activity/ActivityPage.tsx` (`load(false)` re-reads the loaded depth by the same rule) and `activity/api.ts` (`fetchActivity` takes an optional limit, 30 by default).
+- Tests: phone `ActivityModelTest`, `HomeViewModelTest`, `SideMenuTest`, `TabStackNavigationTest`; Windows `activity.test.tsx`.
+- Docs: `DECISIONS.md`, the implementation note "New appointment (S22)", rulings 2 and 4 (tour rights; a form opened from another page goes back to it).
+
+**Decisions**
+- Review of PR #217 at head d3ba32c6 (`/code-review high`), 8 findings, all fixed; the triage is recorded on the PR. No new user decision.
+- Claude's rulings, to confirm: a plain Activity reload (phone: the tab shown, a pull down, after a decision; Windows: window focus, after an open or a decision) asks for as many rows as are held, from 30 to 100 per request, and pages on while the last row read is newer than the oldest held row, at most ceil(held / limit) + 1 requests; if any request fails nothing changes. This replaces the merge built in part B and in PR #216's round 3 on Windows, which could leave stale rows and a gap. A Windows focus now costs one request per 100 rows held. The New appointment card also shows for a role that books tours, with no type read.
+- Paired (D431): the Activity reload in both apps. Phone only, because Windows has no such path: the booking form's return (Windows books in a dialog), the menu's Back handler (Windows has no side menu), and Home's booking card read (the Windows desk button has no type gate).
+
+**Verification**
+- Fail-first: phone `HomeViewModelTest` 3 new tests (`the form still offers Tour`, `kept on a failed read` twice), `TabStackNavigationTest` "an appointment booked from a member page opened on Home returns to that member page" (`back on the member page, not the saved appointment`), `SideMenuTest` "Back closes the menu opened on another tab's root, and that tab stays on show" (with the old handler restored, it timed out waiting for the menu to close); by the worker's report, `ActivityModelTest` and `activity.test.tsx` gap, stale-row, request-size and failed-page tests (for example Windows `expected [ '30' ] to deeply equal [ '100', '100' ]`).
+- After the fixes: `pnpm typecheck` ok; `pnpm test:desktop` 2114 passed; `scripts/android-gate.sh` 3269 passed with drift, Kotlin models, strings and calendar vectors ok. The db, API and domain suites were not run again, because nothing under `apps/api`, `packages` or `supabase` changed (round 0 ran them on d3ba32c6).
+- Nothing was run in a live app or an emulator.
+
+**Open questions**
+- For the user to confirm: the rulings above, the earlier lists of this PR's first entry, and issue #213.
+
+**Next action**
+- Review the new head of PR #217, then merge it; then slice 2 continues with S18.
+
+**Commit or PR**
+- Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 2 of PR #217: a Windows Load more no longer follows a reload; the menu keeps the staff photo
+
+**Changed**
+- Windows app: `apps/desktop/src/renderer/activity/ActivityPage.tsx` (a Load more answer that lands after a plain reload began is dropped, so it never adds an older page after the reloaded list or moves its cursor).
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/SideMenu.kt` (the staff header photo is kept in remembered state: each open still reads the card again, but the last photo stays on show while it is read, while the menu closes and when a read fails; `MenuPhotoUrl`, a test-only semantics value with the link shown).
+- Tests: Windows `activity.test.tsx`; phone `SideMenuTest`.
+
+**Decisions**
+- Review of PR #217 at head a0442dfd (`/code-review high`), 5 findings: 2 fixed, 3 not changed with the reasons recorded on the PR (two count reads per decision while Activity is shown; Home's booking card retried at the next showing of Home; the strict time parse, which the screen's day headings already use). No new user decision.
+- Not paired: the Load more race exists only on Windows (the phone's reads share one lock); the menu photo only on the phone (Windows has no side menu).
+
+**Verification**
+- Fail-first: `activity.test.tsx` "a Load more answer that lands after a plain reload began is dropped..." (`expected [ 'n', 'a', 'b', 'old' ] to deeply equal [ 'n', 'a', 'b' ]`); `SideMenuTest` "a staff header keeps the last photo when the card cannot be read again on the next open" (`expected:<[https://media.test/p1.jpg?sig=1]> but was:<[]>`).
+- After the fixes: `pnpm typecheck` ok; `pnpm test:desktop` 2115 passed; `scripts/android-gate.sh` 3270 passed with drift, Kotlin models, strings and calendar vectors ok. The db, API and domain suites were not run again (nothing under `apps/api`, `packages` or `supabase` changed).
+- Nothing was run in a live app or an emulator.
+
+**Open questions**
+- For the user to confirm: the rulings of this PR's entries above, and issue #213.
+
+**Next action**
+- Review the new head of PR #217, then merge it; then slice 2 continues with S18.
+
+**Commit or PR**
+- Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 3 of PR #217: a tap beside the phone menu closes it; a Windows Load more never lands after a reload
+
+**Changed**
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt` (the drawer's gestures are on only while the menu is open, so a tap on the dimmed page or a drag closes it, and still no edge swipe opens it).
+- Windows app: `apps/desktop/src/renderer/activity/ActivityPage.tsx` (a counter bumped when a read of the list applies its rows; a Load more answer that lands after one was applied is dropped, also when that reload began before the click).
+- Tests: phone `SideMenuTest` (a tap on the dimmed page and a swipe from the start edge, both on a 411 dp screen, since Robolectric's default 320 dp leaves no page beside the 360 dp menu); Windows `activity.test.tsx`.
+- Docs: `FRONTEND_PLAN.md` "Phone navigation" (how the menu closes; the reload line, stale since round 1), `DECISIONS.md` note "Phone navigation (S26, S35)" ruling 3.
+
+**Decisions**
+- Review of PR #217 at head ef8b132d (`/code-review high`), 4 findings: 2 fixed, 2 not changed (repeats of round 2's count and Home-card findings, same reasons). After a third round with changes, the review procedure asks the user: answer 2026-11-27, through AskUserQuestion, "Fix both, review again (Recommended)".
+- Not paired: the menu only exists on the phone; the Load more race only on Windows.
+
+**Verification**
+- Fail-first: `SideMenuTest` "a tap on the dimmed page beside the menu closes it" timed out waiting for the menu to close with gestures off (it passed with them on, and with them on only while open); "a swipe in from the start edge does not open the menu" failed with gestures always on; `activity.test.tsx` "a Load more clicked while a plain reload is out, answered after the reload lands, is dropped" (`expected [ 'n', 'a', 'b', 'old' ] to deeply equal [ 'n', 'a', 'b' ]`).
+- After the fixes: `pnpm typecheck` ok; `pnpm test:desktop` 2116 passed; `scripts/android-gate.sh` 3272 passed with drift, Kotlin models, strings and calendar vectors ok. The db, API and domain suites were not run again (nothing under `apps/api`, `packages` or `supabase` changed).
+- Nothing was run in a live app or an emulator; the hand check covers the tap beside the menu.
+
+**Open questions**
+- For the user to confirm: the rulings of this PR's entries above, and issue #213.
+
+**Next action**
+- Review the new head of PR #217, then merge it; then slice 2 continues with S18.
+
+**Commit or PR**
+- Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 4 of PR #217: an Activity reload re-reads as many rows as it showed
+
+**Changed**
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/activity/ActivityModel.kt` (`reread()` asks for exactly the rows held, at least 30 and at most 100 a request, from the newest, and stops when it has them or the API has no more; the round-1 rule, paging on while the last row read was newer than the oldest held row, read a whole extra page whenever one new row had arrived, so the list doubled on each such reload).
+- Windows app: `apps/desktop/src/renderer/activity/ActivityPage.tsx` (`load(false)`, the same rule; D431).
+- Tests: phone `ActivityModelTest`, Windows `activity.test.tsx` (the list keeps its length across reloads with new rows and Load more continues with no gap; depth over 100; the gap and failed-later-page tests adapted; the tests of the old stop rule replaced).
+- Docs: `FRONTEND_PLAN.md` "Phone navigation" (the reload line).
+
+**Decisions**
+- Review of PR #217 at head b0369226 (`/code-review high`), 3 findings: 1 fixed, 2 not changed (repeats of rounds 2 and 3's count and Home-card findings, same reasons). After a fourth round with a change, the user answered on 2026-11-27, through AskUserQuestion, "Fix it, review again (Recommended)".
+- Claude's ruling, to confirm: when new rows arrive, a reload keeps the list's length, so the oldest rows it showed move behind Load more, which continues from the new cursor with no gap.
+
+**Verification**
+- Fail-first: phone `ActivityModelTest` "a reload keeps the list as long as it was, one request of 30 for 30 held, and Load more follows with no gap" (60 rows instead of 30), "a reload of more than 100 held rows reads pages of 100 and then the rest" (`expected:<[100, 50]> but was:<[100, 100]>`) and the adapted gap test (120 rows instead of 60); the same three in Windows `activity.test.tsx` (`expected [ '100', '100' ] to deeply equal [ '100', '50' ]`, the other two on the list's length). The adapted failed-later-page test (150 held: 100, then 50 that fails) passed on the old code too, which also made a second request there. The reload also stops on a short page in both apps, so a test page shorter than its limit that still carries a cursor ends the read; the API can also return a short page with more to come (`apps/api/src/routes/activity.ts:141` leaves out a row that changed between its two reads), and then the read stops early and the rest waits behind Load more with no gap, since the cursor is that page's.
+- After the fix: `pnpm typecheck` ok; `pnpm test:desktop` 2116 passed; `scripts/android-gate.sh` 3272 passed with drift, Kotlin models, strings and calendar vectors ok. The db, API and domain suites were not run again (nothing under `apps/api`, `packages` or `supabase` changed).
+- Nothing was run in a live app or an emulator.
+
+**Open questions**
+- For the user to confirm: the rulings of this PR's entries above, and issue #213.
+
+**Next action**
+- Review the new head of PR #217, then merge it; then slice 2 continues with S18.
+
+**Commit or PR**
+- Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.

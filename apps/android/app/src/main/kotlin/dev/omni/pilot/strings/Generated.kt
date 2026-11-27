@@ -707,6 +707,8 @@ object K {
     const val SHELL_NAV_CALENDAR = "shell.nav.calendar"
     const val SHELL_UNREAD = "shell.unread"
     const val SHELL_DISMISS = "shell.dismiss"
+    const val SHELL_MENU_OPEN = "shell.menu.open"
+    const val SHELL_MENU_CLOSE = "shell.menu.close"
     const val AUTH_REMEMBERED_HEADING = "auth.remembered.heading"
     const val AUTH_REMEMBERED_PICK = "auth.remembered.pick"
     const val AUTH_REMEMBERED_FORGET = "auth.remembered.forget"
@@ -1733,6 +1735,8 @@ internal object CatalogEn {
         "shell.nav.calendar" to "Calendar",
         "shell.unread" to "{n} unread",
         "shell.dismiss" to "Dismiss",
+        "shell.menu.open" to "Open menu",
+        "shell.menu.close" to "Close menu",
         "auth.remembered.heading" to "Quick Sign-In",
         "auth.remembered.pick" to "Sign in as {name}",
         "auth.remembered.forget" to "Remove {name} from this computer",
@@ -1751,11 +1755,11 @@ internal object CatalogEn {
         "auth.code.box" to "Digit {n}",
         "auth.code.resendIn" to "You can ask for a new code in {seconds} s",
         "auth.code.rateLimited" to "Too many attempts. You can try again in {count} min.",
-        "auth.pin.title" to "Enter Your PIN",
-        "auth.pin.box" to "PIN digit {n}",
     )
 
     private fun part9(): Map<String, String> = mapOf(
+        "auth.pin.title" to "Enter Your PIN",
+        "auth.pin.box" to "PIN digit {n}",
         "auth.pin.wrongOne" to "Wrong PIN. One try left.",
         "auth.pin.wrongMany" to "Wrong PIN. {count} tries left.",
         "auth.pin.locked" to "Your PIN is locked. Sign in with a WhatsApp code.",
@@ -1834,11 +1838,11 @@ internal object CatalogEn {
         "requests.rejectBody" to "No session credit will be added or returned.",
         "requests.withdrawBody" to "The request will be closed.",
         "requests.stateApproved" to "Approved",
-        "requests.stateRejected" to "Rejected",
-        "requests.stateWithdrawn" to "Withdrawn",
     )
 
     private fun part10(): Map<String, String> = mapOf(
+        "requests.stateRejected" to "Rejected",
+        "requests.stateWithdrawn" to "Withdrawn",
         "requests.decidedBy" to "Decided by {name}",
         "requests.gone" to "This request is not available.",
         "requests.open" to "Open request",
@@ -1917,11 +1921,11 @@ internal object CatalogEn {
         "staff.startedOnMissing" to "Fill in the start date.",
         "staff.startedOnInvalid" to "The date must be between 1980 and one year from today.",
         "staff.tenure.label" to "Tenure: {tenure}",
-        "staff.tenure.lessThanMonth" to "less than a month",
-        "staff.tenure.yearOne" to "1 year",
     )
 
     private fun part11(): Map<String, String> = mapOf(
+        "staff.tenure.lessThanMonth" to "less than a month",
+        "staff.tenure.yearOne" to "1 year",
         "staff.tenure.yearTwo" to "2 years",
         "staff.tenure.years" to "{n} years",
         "staff.tenure.monthOne" to "1 month",
@@ -2000,11 +2004,11 @@ internal object CatalogEn {
         "tours.bookAt" to "Book at {time}",
         "tours.range" to "{from}-{to}",
         "tours.guestName" to "Name",
-        "tours.guestPhone" to "Phone",
-        "tours.phoneInvalid" to "Enter a valid phone number.",
     )
 
     private fun part12(): Map<String, String> = mapOf(
+        "tours.guestPhone" to "Phone",
+        "tours.phoneInvalid" to "Enter a valid phone number.",
         "tours.giver" to "Giver",
         "tours.giverBusy" to "Busy",
         "tours.erased" to "Contact details erased",
@@ -2774,6 +2778,8 @@ internal object CatalogHe {
         "shell.nav.calendar" to HeEntry.Plain("יומן"),
         "shell.unread" to HeEntry.Plain("{n} שלא נקראו"),
         "shell.dismiss" to HeEntry.Plain("סגירה"),
+        "shell.menu.open" to HeEntry.Plain("פתיחת תפריט"),
+        "shell.menu.close" to HeEntry.Plain("סגירת תפריט"),
         "auth.remembered.heading" to HeEntry.Plain("כניסה מהירה"),
         "auth.remembered.pick" to HeEntry.Plain("כניסה כ-{name}"),
         "auth.remembered.forget" to HeEntry.Plain("הסרת {name} מהמחשב הזה"),
@@ -2792,11 +2798,11 @@ internal object CatalogHe {
         "auth.code.box" to HeEntry.Plain("ספרה {n}"),
         "auth.code.resendIn" to HeEntry.Forms("בקש קוד חדש בעוד {seconds} שנ׳", "בקשי קוד חדש בעוד {seconds} שנ׳", "בקש/י קוד חדש בעוד {seconds} שנ׳"),
         "auth.code.rateLimited" to HeEntry.Forms("בוצעו יותר מדי ניסיונות. נסה שוב בעוד {count} דק׳.", "בוצעו יותר מדי ניסיונות. נסי שוב בעוד {count} דק׳.", "בוצעו יותר מדי ניסיונות. נסה/י שוב בעוד {count} דק׳."),
-        "auth.pin.title" to HeEntry.Plain("הזנת הקוד האישי"),
-        "auth.pin.box" to HeEntry.Plain("ספרה {n} בקוד האישי"),
     )
 
     private fun part9(): Map<String, HeEntry> = mapOf(
+        "auth.pin.title" to HeEntry.Plain("הזנת הקוד האישי"),
+        "auth.pin.box" to HeEntry.Plain("ספרה {n} בקוד האישי"),
         "auth.pin.wrongOne" to HeEntry.Plain("הקוד האישי שגוי. נותר ניסיון אחד."),
         "auth.pin.wrongMany" to HeEntry.Plain("הקוד האישי שגוי. נותרו {count} ניסיונות."),
         "auth.pin.locked" to HeEntry.Forms("הקוד האישי ננעל. היכנס עם קוד אימות בוואטסאפ.", "הקוד האישי ננעל. היכנסי עם קוד אימות בוואטסאפ.", "הקוד האישי ננעל. היכנס/י עם קוד אימות בוואטסאפ."),
@@ -2875,11 +2881,11 @@ internal object CatalogHe {
         "requests.rejectBody" to HeEntry.Plain("לא יתווסף ולא יוחזר אימון."),
         "requests.withdrawBody" to HeEntry.Plain("הבקשה תיסגר."),
         "requests.stateApproved" to HeEntry.Plain("אושרה"),
-        "requests.stateRejected" to HeEntry.Plain("נדחתה"),
-        "requests.stateWithdrawn" to HeEntry.Plain("בוטלה"),
     )
 
     private fun part10(): Map<String, HeEntry> = mapOf(
+        "requests.stateRejected" to HeEntry.Plain("נדחתה"),
+        "requests.stateWithdrawn" to HeEntry.Plain("בוטלה"),
         "requests.decidedBy" to HeEntry.Plain("החלטה של {name}"),
         "requests.gone" to HeEntry.Plain("הבקשה לא זמינה."),
         "requests.open" to HeEntry.Plain("פתיחת הבקשה"),
@@ -2958,11 +2964,11 @@ internal object CatalogHe {
         "staff.startedOnMissing" to HeEntry.Plain("צריך למלא תאריך תחילת עבודה."),
         "staff.startedOnInvalid" to HeEntry.Plain("התאריך צריך להיות בין 1980 לשנה מהיום."),
         "staff.tenure.label" to HeEntry.Plain("ותק: {tenure}"),
-        "staff.tenure.lessThanMonth" to HeEntry.Plain("פחות מחודש"),
-        "staff.tenure.yearOne" to HeEntry.Plain("שנה"),
     )
 
     private fun part11(): Map<String, HeEntry> = mapOf(
+        "staff.tenure.lessThanMonth" to HeEntry.Plain("פחות מחודש"),
+        "staff.tenure.yearOne" to HeEntry.Plain("שנה"),
         "staff.tenure.yearTwo" to HeEntry.Plain("שנתיים"),
         "staff.tenure.years" to HeEntry.Plain("{n} שנים"),
         "staff.tenure.monthOne" to HeEntry.Plain("חודש"),
@@ -3041,11 +3047,11 @@ internal object CatalogHe {
         "tours.bookAt" to HeEntry.Plain("קביעה ל-{time}"),
         "tours.range" to HeEntry.Plain("{from}-{to}"),
         "tours.guestName" to HeEntry.Plain("שם"),
-        "tours.guestPhone" to HeEntry.Plain("טלפון"),
-        "tours.phoneInvalid" to HeEntry.Plain("צריך להזין מספר טלפון תקין."),
     )
 
     private fun part12(): Map<String, HeEntry> = mapOf(
+        "tours.guestPhone" to HeEntry.Plain("טלפון"),
+        "tours.phoneInvalid" to HeEntry.Plain("צריך להזין מספר טלפון תקין."),
         "tours.giver" to HeEntry.Plain("הסיור עם"),
         "tours.giverBusy" to HeEntry.Plain("אין זמן פנוי"),
         "tours.erased" to HeEntry.Plain("פרטי הקשר נמחקו"),

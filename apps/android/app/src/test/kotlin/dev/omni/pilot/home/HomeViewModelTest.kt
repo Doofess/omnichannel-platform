@@ -87,6 +87,39 @@ class HomeViewModelTest {
         assertEquals("a1", vm.state.value.next?.id)
     }
 
+    private val types = "/branches/b1/appointment-types"
+
+    @Test fun `a receptionist who books tours gets New appointment with no meeting type to book`() = runBlocking {
+        fake.on("GET", types, page(emptyList()))
+        val me = dev.omni.pilot.appointments.staff.ToursFixtures.receptionist()
+        val vm = HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.receptionist, me))
+        vm.refresh()
+        assertTrue("the form still offers Tour", vm.state.value.canBook)
+    }
+
+    @Test fun `a failed booking read keeps the New appointment card, and the next card still updates`() = runBlocking {
+        fake.on("GET", "/branches/b1/me/card", card)
+        fake.on("GET", list, page(listOf(MemberFixtures.appointment("a1"))), page(listOf(MemberFixtures.appointment("a2"))))
+        fake.on("GET", types, page(listOf(dev.omni.pilot.appointments.staff.StaffFixtures.typeJson("t1", "trainer_session"))), Answer.NetworkFailure)
+        val me = dev.omni.pilot.appointments.staff.ToursFixtures.trainer()
+        val vm = HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.trainer, me))
+        vm.refresh()
+        assertTrue(vm.state.value.canBook)
+        vm.refresh()
+        assertTrue("kept on a failed read", vm.state.value.canBook)
+        assertEquals("a2", vm.state.value.next?.id)
+    }
+
+    @Test fun `a failed member read keeps Book with the trainer`() = runBlocking {
+        fake.on("GET", list, page(emptyList()))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()), Answer.NetworkFailure)
+        val vm = vm(ActingRole.member)
+        vm.refresh()
+        assertEquals("Noa", vm.state.value.bookWith)
+        vm.refresh()
+        assertEquals("kept on a failed read", "Noa", vm.state.value.bookWith)
+    }
+
     @Test fun `a change event refreshes`() = runBlocking {
         fake.on("GET", list, page(listOf(MemberFixtures.appointment("a1"))), page(listOf(MemberFixtures.appointment("a2"))))
         val vm = vm(ActingRole.member)

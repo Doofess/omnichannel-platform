@@ -7,5 +7,5 @@ export type ActivityFilter = 'all' | 'unread' | 'requests';
 // Reading and marking one notice, and the request calls, stay in `../inbox/api` and `../requests/api`.
 const api = () => window.desktop.api;
 
-export const fetchActivity = (branchId: string, role: ActingRole, filter: ActivityFilter, cursor?: string) =>
-  api().call('activity', branchId, role, { filter, limit: '30', ...(cursor ? { cursor } : {}) });
+export const fetchActivity = (branchId: string, role: ActingRole, filter: ActivityFilter, cursor?: string, limit = 30) =>
+  api().call('activity', branchId, role, { filter, limit: String(limit), ...(cursor ? { cursor } : {}) });

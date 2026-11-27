@@ -38,15 +38,9 @@ export interface ActivityPageProps {
   onOpenTarget?: (target: { kind: string; id: string }) => void;
 }
 
+const PAGE = 30;
+const MAX_PAGE = 100;
 const keyOf = (i: ActivityItem) => `${i.type}:${i.id}`;
-/**
- * An item's UTC instant as text that sorts as the server ranks it: the API sends microseconds (`...:SS.ffffffZ`), which
- * `Date.parse` would cut to milliseconds, so the fraction is padded to six digits and the strings are compared.
- */
-const instantKey = (at: string) => {
-  const m = /^([^.Z]*)(?:\.(\d+))?Z$/.exec(at);
-  return m ? `${m[1]}.${(m[2] ?? '').padEnd(6, '0')}Z` : at;
-};
 
 /**
  * Activity (S17, D529): notices and credit requests in one newest-first list under day headings, with the chips All, Unread and
@@ -88,34 +82,40 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
   const generation = useRef(0);
   const itemsHeld = useRef<ActivityItem[]>([]);
   itemsHeld.current = items;
+  // Bumped each time a read of the list (fresh or plain) applies its rows and cursor: a Load more answer that lands after one
+  // was applied no longer follows the list, however early that read began.
+  const applied = useRef(0);
 
-  /** Reads page 1. A fresh list replaces what is held; a plain reload keeps the older pages already loaded. */
+  /**
+   * Reads the list. A fresh list (a new branch, role or chip) reads one page of 30 and replaces what is held. A plain reload
+   * reads from the newest row as many rows as are held (at least 30), in pages of at most 100, each after the previous page's
+   * cursor, and stops when the API has no more, a page comes back short, or that many rows are read. The rows read replace the
+   * list and the cursor is the last page's, so the list keeps its length and, when new rows arrived, the oldest held rows wait
+   * behind Load more. If a request fails, nothing is applied and the list stays as it was.
+   */
   const load = useCallback(
     async (fresh: boolean) => {
       const mine = ++latest.current;
-      const r = await fetchActivity(branchId, role, filter);
-      if (mine !== latest.current) return;
+      const target = Math.max(PAGE, fresh ? 0 : itemsHeld.current.length);
+      const rows: ActivityItem[] = [];
+      let from: string | undefined;
+      let next: string | null = null;
+      let r: Awaited<ReturnType<typeof fetchActivity>>;
+      for (;;) {
+        const limit = Math.min(MAX_PAGE, target - rows.length);
+        r = await fetchActivity(branchId, role, filter, from, limit);
+        if (mine !== latest.current) return;
+        if (!r.ok) break;
+        rows.push(...r.data.data);
+        next = r.data.page.has_more ? r.data.page.next_cursor : null;
+        if (next === null || r.data.data.length < limit || rows.length >= target) break;
+        from = next;
+      }
       setFailure(failureOf(r));
       if (r.ok) {
-        const first = r.data.data;
-        const next = r.data.page.has_more ? r.data.page.next_cursor : null;
-        if (fresh || next === null) {
-          setItems(first);
-          setCursor(next);
-        } else {
-          const firstKeys = new Set(first.map(keyOf));
-          const last = first[first.length - 1];
-          const lastAt = instantKey(last?.at ?? '');
-          const lastId = last?.id ?? '';
-          // Held rows older than page 1's last row (by time, then id, newest first) that page 1 does not hold stay below it.
-          const older = itemsHeld.current.filter((i) => {
-            if (firstKeys.has(keyOf(i))) return false;
-            const at = instantKey(i.at);
-            return at < lastAt || (at === lastAt && i.id < lastId);
-          });
-          setItems([...first, ...older]);
-          if (older.length === 0) setCursor(next);
-        }
+        setItems([...new Map(rows.map((i) => [keyOf(i), i] as const)).values()]);
+        setCursor(next);
+        applied.current += 1;
       }
       setLoaded(true);
     },
@@ -198,10 +198,13 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
   const more = async () => {
     if (!cursor) return;
     const mine = generation.current;
+    const seen = applied.current;
     setLoadingMore(true);
     const r = await fetchActivity(branchId, role, filter, cursor);
     if (mine !== generation.current) return;
     setLoadingMore(false);
+    // A reload that landed meanwhile set the list and the cursor: this older page no longer follows them.
+    if (seen !== applied.current) return;
     setFailure(failureOf(r));
     if (!r.ok) return;
     setItems((list) => {

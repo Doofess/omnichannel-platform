@@ -18,6 +18,7 @@ import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -145,6 +146,139 @@ class ActivityModelTest {
         m.refresh()
         assertEquals(listOf("n1"), m.state.value.items.map { it.id })
         assertTrue(m.state.value.error != null)
+    }
+
+    /** A server of notices numbered by [rows] (a bigger number is newer), paged by an offset cursor `c<offset>` like the API's. */
+    private fun serve(rows: () -> List<Int>) = fake.on("GET", PATH) { r ->
+        val limit = Regex("limit=(\\d+)").find(r.query)!!.groupValues[1].toInt()
+        val from = Regex("cursor=c(\\d+)").find(r.query)?.groupValues?.get(1)?.toInt() ?: 0
+        val all = rows().sortedDescending()
+        page(all.drop(from).take(limit).map(::row), if (from + limit < all.size) "c${from + limit}" else null)
+    }
+
+    private fun row(i: Int) = notice("n%03d".format(i), Instant.parse("2026-11-01T00:00:00Z").plusSeconds(i * 60L).toString())
+    private fun ids(rows: IntProgression) = rows.map { "n%03d".format(it) }
+    private fun limits() = fake.requestsTo("GET", PATH).map { Regex("limit=(\\d+)").find(it.query)!!.groupValues[1].toInt() }
+
+    @Test fun `a reload keeps the list as long as it was, one request of 30 for 30 held, and Load more follows with no gap`() = runBlocking {
+        var server = (1..200).toList()
+        serve { server }
+        val m = model()
+        m.refresh()
+        assertEquals(ids(200 downTo 171), m.state.value.items.map { it.id })
+        server = (1..201).toList()
+        m.refresh()
+        assertEquals(ids(201 downTo 172), m.state.value.items.map { it.id })
+        assertEquals(listOf(30, 30), limits())
+        server = (1..202).toList()
+        m.refresh()
+        assertEquals(ids(202 downTo 173), m.state.value.items.map { it.id })
+        assertEquals(listOf(30, 30, 30), limits())
+        assertTrue(m.state.value.hasMore)
+        m.loadMore()
+        assertTrue(fake.requestsTo("GET", PATH).last().query, "cursor=c30" in fake.requestsTo("GET", PATH).last().query)
+        assertEquals(ids(202 downTo 143), m.state.value.items.map { it.id })
+    }
+
+    @Test fun `a reload re-reads as many rows as are held, so more than a page of new rows leave no gap`() = runBlocking {
+        var server = (1..200).toList()
+        serve { server }
+        val m = model()
+        m.refresh()
+        m.loadMore()
+        assertEquals(ids(200 downTo 141), m.state.value.items.map { it.id })
+        server = (1..235).toList()
+        m.refresh()
+        assertEquals(ids(235 downTo 176), m.state.value.items.map { it.id })
+        assertEquals(listOf(30, 30, 60), limits())
+        assertTrue(m.state.value.hasMore)
+        m.loadMore()
+        assertTrue(fake.requestsTo("GET", PATH).last().query, "cursor=c60" in fake.requestsTo("GET", PATH).last().query)
+        assertEquals(ids(235 downTo 146), m.state.value.items.map { it.id })
+    }
+
+    @Test fun `a reload drops a held row the server no longer lists`() = runBlocking {
+        var server = (1..100).toList()
+        serve { server }
+        val m = model()
+        m.setFilter(ActivityFilter.Unread)
+        m.loadMore()
+        assertEquals(60, m.state.value.items.size)
+        assertTrue("n050" in m.state.value.items.map { it.id })
+        server = server - 50
+        m.refresh()
+        assertEquals(ids(100 downTo 51) + ids(49 downTo 40), m.state.value.items.map { it.id })
+        assertFalse("n050" in m.state.value.items.map { it.id })
+    }
+
+    @Test fun `a reload of more than 100 held rows reads pages of 100 and then the rest`() = runBlocking {
+        serve { (1..300).toList() }
+        val m = model()
+        m.refresh()
+        repeat(4) { m.loadMore() }
+        assertEquals(150, m.state.value.items.size)
+        val before = limits().size
+        m.refresh()
+        assertEquals(listOf(100, 50), limits().drop(before))
+        assertEquals(ids(300 downTo 151), m.state.value.items.map { it.id })
+        assertTrue(m.state.value.hasMore)
+    }
+
+    @Test fun `a reload with fewer than 30 rows held asks for 30`() = runBlocking {
+        serve { (1..10).toList() }
+        val m = model()
+        m.refresh()
+        m.refresh()
+        assertEquals(listOf(30, 30), limits())
+        assertEquals(10, m.state.value.items.size)
+    }
+
+    @Test fun `a reload that fails on a later page applies nothing`() = runBlocking {
+        serve { (1..300).toList() }
+        val m = model()
+        m.refresh()
+        repeat(4) { m.loadMore() }
+        val held = m.state.value.items.map { it.id }
+        assertEquals(150, held.size)
+        fake.on("GET", PATH) { r -> if ("cursor=" in r.query) Answer.problem(500, "INTERNAL") else page((0 until 100).map { row(300 - it) }, "c100") }
+        assertFalse(m.refresh())
+        assertEquals(held, m.state.value.items.map { it.id })
+        assertTrue(m.state.value.error != null)
+    }
+
+    @Test fun `a reload whose answer comes after the filter changed is dropped`() = runBlocking {
+        fake.on("GET", PATH) { r -> if ("filter=unread" in r.query) page(listOf(notice("u1")), null) else page(listOf(notice("a1"), notice("a2")), null) }
+        val m = model()
+        m.refresh()
+        val hold = fake.hold("GET", PATH, once = true)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val reload = scope.async { m.refresh() }
+            withTimeout(5_000) { while (!hold.isReached) delay(10) }
+            val change = scope.launch { m.setFilter(ActivityFilter.Unread) }
+            withTimeout(5_000) { while (m.state.value.filter != ActivityFilter.Unread) delay(10) }
+            hold.release()
+            assertFalse(reload.await())
+            change.join()
+            assertEquals(listOf("u1"), m.state.value.items.map { it.id })
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test fun `a reload whose first page has no more pages is the whole list`() = runBlocking {
+        fake.on(
+            "GET", PATH,
+            page(listOf(notice("n2", "2026-11-03T09:00:00Z")), "c1"),
+            page(listOf(notice("n1", "2026-11-03T08:00:00Z")), null),
+            page(listOf(notice("n2", "2026-11-03T09:00:00Z")), null),
+        )
+        val m = model()
+        m.refresh()
+        m.loadMore()
+        m.refresh()
+        assertEquals(listOf("n2"), m.state.value.items.map { it.id })
+        assertFalse(m.state.value.hasMore)
     }
 
     @Test fun `a role with no request power sees no Requests chip`() {

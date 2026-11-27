@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.appointments.TimeChips
 import dev.omni.pilot.appointments.WeekStrip
 import dev.omni.pilot.appointments.noCreditCode
@@ -41,15 +42,17 @@ import kotlinx.coroutines.CoroutineStart
  * confirm window (D236). A member never sees drafts or free windows. [onDone] runs once the booking succeeded.
  */
 @Composable
-fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Modifier = Modifier, onBooked: ((Appointment) -> Unit)? = null) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(vm) { vm.load() }
     LaunchedEffect(state.done) {
-        if (state.done != null) {
+        val done = state.done
+        if (done != null) {
             Feedback.show(K.FEEDBACK_BOOKED)
-            onDone()
+            // [onBooked], when given, takes over from [onDone] and gets the saved appointment (Home opens it in Appointments, D414).
+            if (onBooked != null) onBooked(done) else onDone()
         }
     }
 

@@ -714,6 +714,8 @@ export const en = {
   'shell.nav.calendar': 'Calendar',
   'shell.unread': '{n} unread',
   'shell.dismiss': 'Dismiss',
+  'shell.menu.open': 'Open menu',
+  'shell.menu.close': 'Close menu',
 
   // Staff desktop sign-in and gate screens (plan 23, task 7).
   'auth.remembered.heading': 'Quick Sign-In',

@@ -8,6 +8,7 @@ import { DeskPage } from '../../src/renderer/desk/DeskPage';
 import { act } from 'react';
 import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from './helpers';
 import { powersOf } from './powers';
+import { TYPES } from './appointments/bookFixtures';
 import { appt, flush, installApi, type Handler } from './calendar/fakeApi';
 
 const en = { language: 'en', form_of_address: null } as const;
@@ -148,12 +149,36 @@ describe("today's list", () => {
     expect(onOpen).toHaveBeenCalledWith(a);
   });
 
-  it('"Book an appointment" opens the book dialog', async () => {
-    const { host } = mount({ appointmentTypes: () => [], providers: () => [] });
+  it('has one New appointment button and no New tour or Book an appointment button, for a receptionist and a manager', async () => {
+    for (const role of ['receptionist', 'manager'] as const) {
+      const { host } = mount({ appointmentTypes: () => [], providers: () => [] }, role);
+      await flush();
+      expect([...host.querySelectorAll('button')].filter((b) => b.textContent?.includes('New appointment'))).toHaveLength(1);
+      expect(buttonByText(host, 'New tour')).toBeNull();
+      expect(buttonByText(host, 'Book an appointment')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('"New appointment" opens the booking form, not the tour form, with Tour last in the type list', async () => {
+    const { host } = mount({ appointmentTypes: () => TYPES, providers: () => [] });
     await flush();
     expect(dialog()).toBeNull();
-    await click(buttonByText(host, 'Book an appointment'));
+    await click(buttonByText(host, 'New appointment'));
+    await flush();
     expect(dialog()).not.toBeNull();
+    expect(dialog()?.querySelector('input[data-tour-name]')).toBeNull();
+    const types = [...must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type select').options].map((o) => o.textContent);
+    expect(types.at(-1)).toBe('Tour');
+  });
+
+  it('a role that cannot book tours gets New appointment but no Tour in the list', async () => {
+    const { host } = mount({ appointmentTypes: () => TYPES, providers: () => [] }, 'consultant');
+    await flush();
+    await click(buttonByText(host, 'New appointment'));
+    await flush();
+    const types = [...must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type select').options].map((o) => o.textContent);
+    expect(types).not.toContain('Tour');
   });
 });
 

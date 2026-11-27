@@ -427,6 +427,14 @@ object AppIcons {
         )
     }
 
+    val List: ImageVector by lazy {
+        duotone(
+            "List",
+            tone = "M216,64V192H40V64Z",
+            line = "M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z",
+        )
+    }
+
     private val outlines = java.util.concurrent.ConcurrentHashMap<String, ImageVector>()
 
     /** The icon's outline alone, for an icon on its own filled accent disc, where the tone layer shows as a darker patch (D445). Built once per icon name from the icon's second path; refused unless the icon is exactly two paths. */

@@ -6,11 +6,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -45,6 +48,7 @@ import androidx.navigation.navArgument
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import dev.omni.pilot.account.SettingsBranch
+import dev.omni.pilot.account.roleKey
 import dev.omni.pilot.account.SettingsScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.api.ActingRole
@@ -98,6 +102,7 @@ import dev.omni.pilot.members.MemberPageScreen
 import dev.omni.pilot.members.MembersScreen
 import dev.omni.pilot.members.PurchaseHistoryScreen
 import dev.omni.pilot.members.SeriesFormScreen
+import dev.omni.pilot.requests.RequestChanges
 import dev.omni.pilot.requests.RequestScreen
 import dev.omni.pilot.sales.SalesScreen
 import dev.omni.pilot.staff.StaffScreen
@@ -127,6 +132,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+/** The bottom bar (S26, D528): Branch and Settings are not on it, they open from the side menu. Home first, Activity last. */
+val barTabs: List<Tab> = listOf(Tab.Home, Tab.Appointments, Tab.Activity)
 
 enum class Tab(val key: String, val titleKey: String) {
     Home("home", K.TABS_HOME),
@@ -364,6 +372,40 @@ fun NavController.newTour(day: LocalDate? = null, giver: String? = null) {
     navigate(tourNewRoute(day, giver))
 }
 
+/**
+ * Opens the booking form on top of Home (S22, D530); Back returns to Home. A second call while the form is on top does nothing.
+ * The form's type list carries Tour for a role that books tours, so the receptionist's tour is one pick away.
+ */
+fun NavController.newAppointment() {
+    if (currentBackStackEntry?.destination?.route == BOOK) return
+    navigate(bookRoute(null, null, null))
+}
+
+/** Opens a member's self-booking on top of Home (S22, D530); a second call while it is on top does nothing. */
+fun NavController.bookSelf() {
+    if (currentBackStackEntry?.destination?.route == BOOK_SELF) return
+    navigate(BOOK_SELF)
+}
+
+/**
+ * Whether the booking form [entry] on top was opened from Home's own page, by its New appointment or Book with card (S22,
+ * D530). A form opened from any other page (the calendar, a member page) goes back to that page when it is saved.
+ */
+private fun NavController.openedFromHome(entry: NavBackStackEntry): Boolean =
+    currentBackStackEntry?.id == entry.id && previousBackStackEntry?.destination?.route == Tab.Home.key
+
+/**
+ * Leaves the booking form [entry] opened from Home's own page for the saved appointment [id], in the Appointments tab:
+ * Back then goes to the calendar and on to Home (D414). The pages left open in the tab are popped, so the calendar is
+ * right under the appointment. A second call for the same entry does nothing.
+ */
+private fun NavController.showBooked(entry: NavBackStackEntry, id: String) {
+    if (!popEntry(entry)) return
+    openTab(Tab.Appointments)
+    popBackStack(Tab.Appointments.key, inclusive = false)
+    navigate("appointments/${android.net.Uri.encode(id)}")
+}
+
 /** The New tour page for [day] (today when null) and, when a manager came from one, that [giver]. */
 fun tourNewRoute(day: LocalDate?, giver: String?): String =
     buildString {
@@ -569,17 +611,49 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
             }
         }
     }
+    // A decision made on the request page, with Activity not shown, changes the count too: read it again at once.
+    LaunchedEffect(activityCount) {
+        if (activityCount == null) return@LaunchedEffect
+        RequestChanges.events.collect { activityCount.refresh() }
+    }
     val unread = activityCount?.count?.collectAsState()?.value ?: 0
+    // The side menu (S35): Back closes it first; Branch and Settings open from it like a bar tab (D283).
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val menuOpen = drawer.currentValue != DrawerValue.Closed || drawer.targetValue != DrawerValue.Closed
+    // Composed only while the menu is open, so it is the newest Back handler and runs before the NavHost's and any page's.
+    if (menuOpen) BackHandler { shellScope.launch { drawer.close() } }
+    val openMenu: () -> Unit = { shellScope.launch { drawer.open() } }
+    val chooseFromMenu: (Tab) -> Unit = { tab ->
+        shellScope.launch { drawer.close() }
+        if (current != tab.key) nav.openTab(tab) else if (!LeaveGuard.active) nav.popToRoot(tab)
+    }
     val c = LocalOmniColors.current
     val haze = rememberHazeState()
     CompositionLocalProvider(LocalHazeState provides haze) {
+    ModalNavigationDrawer(
+        drawerContent = {
+            // Always composed (the drawer measures its anchors from it); hidden from a screen reader while it is shut.
+            SideMenuSheet(
+                open = menuOpen,
+                name = displayNameFor(me, branchId, role),
+                roleLine = if (role != null && roles.any { it.isStaff() }) str(roleKey(role)) else null,
+                photo = { MenuPhoto(me, branchId, role, services, active = menuOpen) },
+                onBranch = { chooseFromMenu(Tab.Branch) },
+                onSettings = { chooseFromMenu(Tab.Settings) },
+                onClose = { shellScope.launch { drawer.close() } },
+            )
+        },
+        // Gestures only while the menu is open: a tap on the dimmed page or a drag closes it, and no edge swipe opens it.
+        gesturesEnabled = menuOpen,
+        drawerState = drawer,
+    ) {
     Scaffold(
         modifier = modifier.testTag("tabs-root"),
         containerColor = c.bg,
         snackbarHost = { FeedbackHost() },
         bottomBar = {
             GlassNavigationBar {
-                for (tab in Tab.entries) {
+                for (tab in barTabs) {
                     NavigationBarItem(
                         selected = current == tab.key,
                         onClick = {
@@ -617,6 +691,7 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
         ) {
             for (tab in Tab.entries) {
                 composable(tab.key) {
+                    CompositionLocalProvider(LocalOpenMenu provides openMenu) {
                     when {
                         tab == Tab.Settings -> {
                             // Colours belong to the account, not to a role: one model, kept across a role switch.
@@ -644,7 +719,7 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, name = displayNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewAppointment = { nav.newAppointment() }, onBookSelf = { nav.bookSelf() }, onMembers = { nav.openMembers() }, name = displayNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
                         }
                         tab == Tab.Activity && role != null -> {
                             val vm = activityModel(services, me, role)
@@ -676,6 +751,7 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                             )
                         }
                         else -> PlaceholderScreen(tab.titleKey, icon = tab.icon())
+                    }
                     }
                 }
             }
@@ -847,6 +923,12 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                         // Back to the calendar, on the day just booked.
                         nav.popEntry(backStack)
                         shellScope.launch { calendar.select(day) }
+                    }, onBooked = { appt ->
+                        // From Home's card, the saved appointment opens in Appointments (D414); from any other page (the
+                        // calendar, a member page), Back to it. The calendar shows that day.
+                        val day = JerusalemTime.localDate(appt.starts_at)
+                        if (nav.openedFromHome(backStack)) nav.showBooked(backStack, appt.id) else nav.popEntry(backStack)
+                        shellScope.launch { calendar.select(day) }
                     }, onTour = { day ->
                         // Tour is another form: it takes this one's place (one Back leaves), on the same day.
                         if (!swapped) {
@@ -990,7 +1072,10 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                 // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                 val acting = services.retained("Home:acting:${ActingRole.member.wire}") { services.acting(ActingRole.member, me) }
                 val vm = backStack.retainedModel(services, "Home:selfBooking:${backStack.id}") { services.selfBooking(acting) }
-                SelfBookingScreen(vm, onDone = { nav.popEntry(backStack) })
+                SelfBookingScreen(vm, onDone = { nav.popEntry(backStack) }, onBooked = { appt ->
+                    // From Home's card, the saved appointment opens in Appointments (D414); from the calendar, Back to it.
+                    if (nav.openedFromHome(backStack)) nav.showBooked(backStack, appt.id) else nav.popEntry(backStack)
+                })
             }
             composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
@@ -1091,6 +1176,7 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
             if (!lastMove.returned) nav.popBackStack()
         }
         }
+    }
     }
     }
 }

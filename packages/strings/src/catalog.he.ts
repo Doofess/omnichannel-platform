@@ -860,6 +860,8 @@ export const he: Record<StringKey, HeEntry> = {
   'shell.nav.calendar': 'יומן',
   'shell.unread': '{n} שלא נקראו',
   'shell.dismiss': 'סגירה',
+  'shell.menu.open': 'פתיחת תפריט',
+  'shell.menu.close': 'סגירת תפריט',
 
   // Staff desktop sign-in and gate screens (plan 23, task 7).
   'auth.remembered.heading': 'כניסה מהירה',

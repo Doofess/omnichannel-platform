@@ -197,7 +197,7 @@ describe('the summary window after an action', () => {
       </Providers>,
     );
     await flush();
-    await press(host, 'Book an appointment');
+    await press(host, 'New appointment');
     await flush();
     await chooseTypeAndStaff(host, 'T1', 'S1');
     await pickMember(host);

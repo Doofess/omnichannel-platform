@@ -27,6 +27,9 @@ import kotlinx.coroutines.sync.withLock
 
 const val ACTIVITY_PAGE_SIZE = 30
 
+/** The API's largest page, which a reload asks for when it re-reads a longer list. */
+const val ACTIVITY_MAX_PAGE_SIZE = 100
+
 /** The chips above the list; [wire] is the API's `filter` value. */
 enum class ActivityFilter(val wire: String) { All("all"), Unread("unread"), Requests("requests") }
 
@@ -73,8 +76,12 @@ class ActivityModel(
     /** The instant ages and day headings are counted against. */
     fun now(): Instant = clock()
 
-    /** Reads the newest page of the chosen filter and replaces the list. True when the rows arrived. */
-    suspend fun refresh(): Boolean = mutex.withLock { read(cursor = null, filter = _state.value.filter) }
+    /**
+     * Reads the chosen filter again from the newest row and replaces the list with what the server lists now, as many rows as are
+     * held (at least 30): the newest rows, so new rows push the oldest held ones behind Load more. Nothing is applied when any
+     * page fails. True when the rows arrived.
+     */
+    suspend fun refresh(): Boolean = mutex.withLock { reread(_state.value.filter) }
 
     /** Appends the next older page, when there is one. */
     suspend fun loadMore() {
@@ -133,7 +140,7 @@ class ActivityModel(
         RequestChanges.events.collect { reload() }
     }
 
-    /** Reads the newest page and the count again: when the tab is shown, on a pull down, and after any decision. */
+    /** Reads the list again (as [refresh] does) and the count: when the tab is shown, on a pull down, and after any decision. */
     suspend fun reload(): Boolean {
         val fresh = refresh()
         count.refresh()
@@ -162,17 +169,61 @@ class ActivityModel(
         }
     }
 
-    /** Reads one page of [filter]; true when it arrived. An answer for a filter that is no longer the chosen one is dropped. */
+    /**
+     * A plain reload: reads from the newest row as many rows as are held (at least 30), in pages of at most 100, each after the
+     * previous page's cursor, and stops when the API has no more, a page comes back short, or that many rows are read. The rows
+     * read then replace the list, and the cursor and [ActivityState.hasMore] are the last page's, so the list keeps its length
+     * and, when new rows arrived, the oldest held rows wait behind Load more. If a request fails, nothing is applied. An answer
+     * for a filter that is no longer the chosen one is dropped. True when the rows arrived.
+     */
+    private suspend fun reread(filter: ActivityFilter): Boolean {
+        _state.update { it.copy(busy = true) }
+        try {
+            val target = _state.value.items.size.coerceAtLeast(ACTIVITY_PAGE_SIZE)
+            val rows = mutableListOf<ActivityItem>()
+            var cursor: String? = null
+            var more: Boolean
+            var next: String?
+            while (true) {
+                val limit = minOf(ACTIVITY_MAX_PAGE_SIZE, target - rows.size)
+                val page = api.activity(acting.branchId, acting.role, ActivityQuery(filter = filter.wire, cursor = cursor, limit = limit))
+                if (_state.value.filter != filter) return false
+                rows += page.data
+                more = page.page?.has_more == true
+                next = page.page?.next_cursor
+                if (!more || next == null || page.data.size < limit || rows.size >= target) break
+                cursor = next
+            }
+            val fresh = rows.map(::applyReads).distinctBy { it.type to it.id }
+            nextCursor = next
+            _state.update { s -> s.copy(items = fresh, hasMore = more, loaded = true, error = null) }
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(error = errorRef(e)) }
+            return false
+        } finally {
+            _state.update { it.copy(busy = false) }
+        }
+    }
+
+    /** Reads one page of [filter] after [cursor] (the newest page for none, which replaces the list); true when it arrived. An answer for a filter that is no longer the chosen one is dropped. */
     private suspend fun read(cursor: String?, filter: ActivityFilter): Boolean {
         _state.update { it.copy(busy = true) }
         try {
             val page = api.activity(acting.branchId, acting.role, ActivityQuery(filter = filter.wire, cursor = cursor, limit = ACTIVITY_PAGE_SIZE))
             if (_state.value.filter != filter) return false
-            nextCursor = page.page?.next_cursor
-            _state.update { s ->
-                val fresh = page.data.map(::applyReads)
-                val items = if (cursor == null) fresh else s.items + fresh.filter { n -> s.items.none { it.id == n.id } }
-                s.copy(items = items, hasMore = page.page?.has_more == true, loaded = true, error = null)
+            val more = page.page?.has_more == true
+            val next = page.page?.next_cursor
+            val fresh = page.data.map(::applyReads)
+            nextCursor = next
+            if (cursor == null) {
+                _state.update { s -> s.copy(items = fresh, hasMore = more, loaded = true, error = null) }
+            } else {
+                _state.update { s ->
+                    s.copy(items = s.items + fresh.filter { n -> s.items.none { it.id == n.id } }, hasMore = more, loaded = true, error = null)
+                }
             }
             return true
         } catch (e: CancellationException) {

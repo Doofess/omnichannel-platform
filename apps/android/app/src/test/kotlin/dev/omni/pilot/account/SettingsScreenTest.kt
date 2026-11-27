@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import dev.omni.pilot.testing.openMenuTab
 import dev.omni.pilot.testing.systemBack
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -518,8 +519,8 @@ class SettingsScreenTest {
         val two = dev.omni.pilot.testing.meJsonBranches(dev.omni.pilot.testing.branchJson("b1"), dev.omni.pilot.testing.branchJson("b2"))
         val s = appServices(two)
         rule.setContent { dev.omni.pilot.shell.AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { has("tab-settings") }
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.waitUntil(5_000) { has("tab-home") }
+        rule.openMenuTab("settings")
         rule.waitUntil(5_000) { has("settings-switch-branch") }
         rule.onNodeWithTag("settings-switch-branch").performClick()
         rule.waitUntil(5_000) { has("chooser-row-b2") }
@@ -546,8 +547,8 @@ class SettingsScreenTest {
     @Test fun `the app shows no Branch row with one listed branch`() {
         val s = appServices(dev.omni.pilot.testing.meJsonBranches(dev.omni.pilot.testing.branchJson("b1")))
         rule.setContent { dev.omni.pilot.shell.AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { has("tab-settings") }
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.waitUntil(5_000) { has("tab-home") }
+        rule.openMenuTab("settings")
         rule.waitUntil(5_000) { has("sign-out") }
         assertTrue(!has("settings-switch-branch"))
     }

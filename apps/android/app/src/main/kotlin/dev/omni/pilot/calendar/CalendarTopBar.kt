@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.omni.pilot.appointments.CalendarView
+import dev.omni.pilot.shell.LocalOpenMenu
+import dev.omni.pilot.shell.MenuButton
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.AppIcons
@@ -103,7 +105,10 @@ fun CalendarTopBar(
     val titleStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
     val measurer = rememberTextMeasurer()
     val iconRoom = with(LocalDensity.current) { (28.dp + 8.dp).roundToPx() }
+    // The side menu's button leads the row on a tab's root screen (S35); a calendar opened anywhere else has none.
+    val openMenu = LocalOpenMenu.current
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (openMenu != null) MenuButton(openMenu)
         // The icon gives way to a title that needs its room (a week across two months on a narrow phone). The title is
         // measured in the room the icon would leave it before anything is drawn, so the icon never shows beside a title
         // it would cut, and the answer follows the width, the text and the font size with nothing remembered.

@@ -143,10 +143,11 @@ private fun MemberTop(state: MemberAppointmentsState, onBookSelf: () -> Unit) {
     val links = LocalExternalLinks.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         member.credit?.let { MutedText(str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to it.available), Modifier.testTag("workouts-left")) }
+        val trainer = member.bookingTrainerName()
         if (!member.bookable) {
             Banner(str(K.APPOINTMENTS_REJOIN), modifier = Modifier.testTag("rejoin"))
-        } else if (state.trainerName != null) {
-            OmniButton(str(K.APPOINTMENTS_BOOK_WITH, "trainer" to state.trainerName), onClick = onBookSelf, modifier = Modifier.testTag("book-self"))
+        } else if (trainer != null) {
+            OmniButton(str(K.APPOINTMENTS_BOOK_WITH, "trainer" to trainer), onClick = onBookSelf, modifier = Modifier.testTag("book-self"))
         } else {
             MutedText(str(K.APPOINTMENTS_NO_TRAINER), Modifier.testTag("no-trainer"))
             state.branchWhatsapp?.let { url ->

@@ -20,6 +20,7 @@ import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.testing.openMenuTab
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.hebrew
@@ -290,7 +291,7 @@ class AppointmentsNavigationTest {
         rule.onNodeWithTag("free-w1:0").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("booking") }
         // The manager's booking page stays on the Appointments tab's stack while the account switches to the trainer.
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.openMenuTab("settings", via = "tab-home")
         rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitForIdle()
@@ -344,8 +345,8 @@ class AppointmentsNavigationTest {
         )
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
-        rule.waitUntil(5_000) { exists("tab-settings") }
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.waitUntil(5_000) { exists("tab-home") }
+        rule.openMenuTab("settings")
         rule.waitUntil(5_000) { exists("sign-out") }
         rule.waitUntil(5_000) { exists("type-colour-t1") }
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
@@ -355,7 +356,7 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) {
             e.fake.requests.any { it.path == "/branches/b1/calendar" && it.headers["x-acting-role"] == "trainer" }
         }
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.openMenuTab("settings")
         rule.waitUntil(5_000) { exists("type-colour-t1") }
         assertEquals("one colours model", listOf("Home:colours"), s.retainedKeys().filter { "colours" in it })
     }
@@ -415,7 +416,7 @@ class AppointmentsNavigationTest {
         val (_, s) = staffEnv("manager", "trainer")
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         openMemberPage(s)
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.openMenuTab("settings")
         rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitForIdle()
@@ -455,7 +456,7 @@ class AppointmentsNavigationTest {
     @Test fun `a role switch leaves the hand-off screen`() {
         val (e, s) = staffEnv("manager", "trainer")
         openHandoff(e, s)
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.openMenuTab("settings")
         rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitForIdle()
@@ -473,7 +474,7 @@ class AppointmentsNavigationTest {
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         openMemberPage(s)
         assertEquals(memberModels(s).toString(), 1, memberModels(s).size)
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.openMenuTab("settings")
         rule.waitUntil(5_000) { exists("sign-out") }
         // The page is only saved now, so it keeps its model.
         assertEquals("a saved entry keeps its model", 1, memberModels(s).size)
@@ -489,7 +490,7 @@ class AppointmentsNavigationTest {
         val (_, s) = staffEnv("manager", "trainer")
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
         openMemberPage(s)
-        rule.onNodeWithTag("tab-settings").performClick()
+        rule.openMenuTab("settings")
         rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitUntil(5_000) { memberModels(s).isEmpty() }

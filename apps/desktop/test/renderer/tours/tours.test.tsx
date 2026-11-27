@@ -22,6 +22,12 @@ const open = async (host: HTMLElement, label = 'New tour') => {
   await click(must(buttonByText(host, label), label));
   await settle();
 };
+/** The desk's way to a tour: New appointment, then Tour in the type list. */
+const openDeskTour = async (host: HTMLElement) => {
+  await open(host, 'New appointment');
+  await selectOption(must(dialog()?.querySelector<HTMLSelectElement>('[data-testid="book-type"]'), 'type'), 'tour');
+  await settle();
+};
 const field = (name: string) => must(dialog()?.querySelector<HTMLInputElement>(name), name);
 const bookCall = (call: ReturnType<typeof serve>) => callsOf(call, 'bookTour')[0]!;
 
@@ -935,7 +941,7 @@ describe('the desk page', () => {
   it('New tour books and hands the tour to the owner to open', async () => {
     const { host, onOpenTour } = mountDesk();
     await settle();
-    await open(host);
+    await openDeskTour(host);
     await typeInto(field('input[data-tour-name]'), 'Gal');
     await typeInto(field('input[type="tel"]'), '0501234567');
     await click(must(buttonByText(dialog()!, 'Book tour'), 'Book'));
@@ -963,7 +969,7 @@ describe('the desk page', () => {
     expect(host.querySelector('[data-testid="desk-tour-T1"]')).not.toBeNull();
     expect(host.querySelector('.desk-today [role="alert"]')).toBeNull();
     fail = true;
-    await open(host);
+    await openDeskTour(host);
     await typeInto(field('input[data-tour-name]'), 'Gal');
     await typeInto(field('input[type="tel"]'), '0501234567');
     await click(must(buttonByText(dialog()!, 'Book tour'), 'Book'));
