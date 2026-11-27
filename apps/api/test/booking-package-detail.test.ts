@@ -260,6 +260,35 @@ describe('credit.package_detail on the single read', () => {
     expect(data['partner_credit']?.['package_detail']).toBeUndefined();
   });
 
+  it('a former trainer of a couples partner gets no detail on that side, even after a personal session with them (D133)', async () => {
+    const x = (await seedMemberActor(w.b)) as MemberPerson;
+    const y = (await seedMemberActor(w.b)) as MemberPerson;
+    const [A, B] = x.memberId < y.memberId ? [x, y] : [y, x];
+    await assignTrainer(w.b, A.memberId, w.trainerA.staffId);
+    await assignTrainer(w.b, B.memberId, w.trainerA.staffId);
+    // B once had a personal session with trainer A, so B's ledger stays readable to A after the hand-off (D380)
+    await seedPackage(w.b, B.memberId, { count: 10, expiresOn: EXPIRES });
+    await book(B.memberId);
+    await linkCouple(w.b, A.memberId, B.memberId);
+    await seedCouplesPackage(w.b, A.memberId, B.memberId, { count: 3, expiresOn: EXPIRES });
+    const id = (await bookAnswer(A.memberId, nextSlot(), coupleType))['id'] as string;
+    await owner.begin(async (tx) => {
+      await tx`
+        update app.couples set unlinked_at = now(), unlinked_by_staff_id = ${w.manager.staffId}, unlink_reason = 'test'
+        where member_a = ${A.memberId} and member_b = ${B.memberId}`;
+      await tx`update app.member_records set couple_id = null where id in (${A.memberId}, ${B.memberId})`;
+      await tx`update app.trainer_assignments set valid_until = now() where member_id = ${B.memberId} and valid_until is null`;
+    });
+    const data = await readData(id, w.trainerA, 'trainer');
+    expect(data['history']).toBe(false);
+    expect(data['credit']['package_detail']).toEqual(detail(1, 3, 1));
+    // B's package details belong to B's new trainer (D133)
+    expect(data['partner_credit']).toBeDefined();
+    expect(data['partner_credit']['package_detail']).toBeUndefined();
+    // a manager still reads both sides
+    expect((await readData(id))['partner_credit']['package_detail']).toEqual(detail(1, 3, 1));
+  });
+
   it('a trainer reads a current trainee session with the detail, and a session of a member they no longer train without it (D133)', async () => {
     const m = await newMember();
     const id = await book(m.memberId);

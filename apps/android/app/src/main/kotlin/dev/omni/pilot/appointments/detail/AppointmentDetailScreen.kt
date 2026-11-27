@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -143,23 +142,21 @@ fun AppointmentDetailScreen(
     }
 }
 
-/** A member's name that opens their page: underlined, at least 48 dp tall, announced as a button. */
-@Composable
-private fun NameLink(name: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Text(
-        name, color = LocalOmniColors.current.text, textDecoration = TextDecoration.Underline,
-        modifier = modifier.testTag(tag).clickable(role = Role.Button, onClick = onClick)
-            .defaultMinSize(minHeight = 48.dp).wrapContentHeight(Alignment.CenterVertically),
-    )
-}
-
-/** A member's name link with a chevron at its end (it mirrors in right-to-left): the row says "opens their page". */
+/**
+ * A member's name that opens their page, with a chevron at the row's end (it mirrors in right-to-left). The whole row is
+ * one button, at least 48 dp tall: the name, the chevron and the space between all open the page. The underline stays
+ * under the name only.
+ */
 @Composable
 private fun PersonRow(name: String, tag: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // The link keeps its own width (an underline under the name only); the chevron follows the row's end.
-        Box(Modifier.weight(1f)) { NameLink(name, tag, onClick = onClick) }
-        Icon(AppIcons.CaretRight, contentDescription = null, tint = LocalOmniColors.current.muted, modifier = Modifier.size(20.dp))
+    val c = LocalOmniColors.current
+    Row(
+        Modifier.fillMaxWidth().testTag(tag).clickable(role = Role.Button, onClick = onClick).defaultMinSize(minHeight = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, color = c.text, textDecoration = TextDecoration.Underline, modifier = Modifier.weight(1f, fill = false))
+        Spacer(Modifier.weight(1f))
+        Icon(AppIcons.CaretRight, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp).testTag("$tag-chevron"))
     }
 }
 

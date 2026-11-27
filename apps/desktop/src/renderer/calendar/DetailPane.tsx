@@ -177,8 +177,11 @@ export function DetailPane({
         : null;
     return { line, usage, expired: credit.package_expired_now === true };
   };
-  const own = creditOf(fresh ? fresh.credit : a.credit);
-  const partner = a.partner_display_name ? creditOf(fresh ? fresh.partner_credit : a.partner_credit) : null;
+  // Until the single read answers there is no package block, so the calendar row's "from a package" never flashes
+  // before the session number; only a failed read falls back to the row.
+  const creditSource = fresh ?? (failure ? appt : null);
+  const own = creditSource ? creditOf(creditSource.credit) : null;
+  const partner = creditSource && a.partner_display_name ? creditOf(creditSource.partner_credit) : null;
   const creditBlock = (c: NonNullable<ReturnType<typeof creditOf>>, id: string, name: string | null) => (
     <div className="detail-credit-block">
       {name !== null ? <p className="detail-credit-name">{name}</p> : null}

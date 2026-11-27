@@ -70,6 +70,37 @@ describe('the detail pane package block', () => {
     expect(pane.querySelector('[data-testid="detail-credit-usage"]')).toBeNull();
   });
 
+  it('shows no package line until the single read answers, so the old text never flashes', async () => {
+    let answer: (a: Appointment) => void = () => {};
+    installBookApi({
+      calendar: () => [row({ credit: { source: 'package', returned: false } })],
+      appointment: () => new Promise<Appointment>((resolve) => (answer = resolve)),
+    });
+    const host = mountCalendar();
+    await flush();
+    await click(must(host.querySelector('[data-appt="A1"]'), 'block'));
+    await flush();
+    let pane = must(host.querySelector<HTMLElement>('[data-testid="detail-pane"]'), 'pane');
+    expect(pane.querySelector('[data-testid="detail-credit"]')).toBeNull();
+    answer(fresh({ credit: { source: 'package', returned: false, package_detail: detail } }));
+    await flush();
+    pane = must(host.querySelector<HTMLElement>('[data-testid="detail-pane"]'), 'pane');
+    expect(text(pane, 'detail-credit')).toBe('Session 7 of 48 in the package');
+  });
+
+  it('falls back to the line of the calendar row when the single read fails', async () => {
+    installBookApi({
+      calendar: () => [row({ credit: { source: 'package', returned: false } })],
+      appointment: () => ({ ok: false, problem: { status: 503, code: 'UNAVAILABLE', fieldErrors: [] } }),
+    });
+    const host = mountCalendar();
+    await flush();
+    await click(must(host.querySelector('[data-appt="A1"]'), 'block'));
+    await flush();
+    const pane = must(host.querySelector<HTMLElement>('[data-testid="detail-pane"]'), 'pane');
+    expect(text(pane, 'detail-credit')).toBe('From a package');
+  });
+
   it('returned and override keep their texts with no usage line', async () => {
     let pane = await open({ credit: { source: 'package', returned: true, package_detail: detail } });
     expect(text(pane, 'detail-credit')).toBe('Session credit returned');

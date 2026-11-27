@@ -1,3 +1,4 @@
+import { ROLE } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import type { AppointmentRow, Viewer } from './load.js';
@@ -12,9 +13,11 @@ export type PackageDetail = { number: number; count: number; used: number; expir
  * Adds `package_detail` to `credit` and `partner_credit` of one appointment projection. Only staff get it, never a
  * history read (D133) and never for a returned workout or a manager override (those have no session number).
  *
- * The query runs in the request's transaction, so row security decides what is readable (a trainer reads only current
- * trainees' packages, a receptionist only counselling ones); a package the viewer cannot read yields no row and so no
- * detail, and the apps fall back to "from a package". `free` needs the package's sale to be readable too.
+ * The query runs in the request's transaction, so row security decides what is readable (a receptionist reads only
+ * counselling packages); a package the viewer cannot read yields no row and so no detail, and the apps fall back to
+ * "from a package". An acting trainer also gets it only for a member they train now: row security still shows a
+ * trainer the packages of anyone they once provided a session for (D380), but after a hand-off the package details
+ * belong to the new trainer (D133), side by side for a couples session. `free` needs the package's sale to be readable.
  *
  * The number is booking order: the package's used count at import, plus the rank of this consume among the package's
  * consumes that were not returned (ordered by creation, then id). A move changes nothing, a returned workout frees its
@@ -52,7 +55,8 @@ async function detailOf(tx: Tx, entryId: string): Promise<PackageDetail | undefi
            coalesce((select s.source = 'free_workout' from app.package_sales s where s.id = p.sale_id), false) as free
     from app.credit_ledger c
     join app.workout_packages p on p.id = c.package_id
-    where c.id = ${entryId}::uuid`);
+    where c.id = ${entryId}::uuid
+      and (app.ctx_role() <> ${ROLE.trainer} or app.actor_trains_member(c.member_id))`);
   const r = rows[0];
   return r === undefined ? undefined : { number: r.number, count: r.count, used: r.used, expires_on: r.expires_on, free: r.free };
 }
